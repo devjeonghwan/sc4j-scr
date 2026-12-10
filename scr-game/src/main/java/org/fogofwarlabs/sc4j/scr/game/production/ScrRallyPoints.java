@@ -206,6 +206,11 @@ public final class ScrRallyPoints implements RallyPoints {
     /**
      * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkNativeOrder}), then the rally trait of the
      * producer's type.
+     *
+     * @param producer    the producing unit
+     * @param rallyOrder  the rally order
+     * @param rallyTarget the target of the rally order
+     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for a type without the rally trait
      */
     private @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
                                                    @NotNull OrderType rallyOrder, @NotNull OrderTarget rallyTarget) {

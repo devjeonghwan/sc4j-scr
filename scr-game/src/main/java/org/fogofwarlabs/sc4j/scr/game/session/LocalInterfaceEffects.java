@@ -14,8 +14,8 @@ import org.jetbrains.annotations.NotNull;
  * Applies local interface effects directly, outside the command stream.
  * <p>
  * These effects are not recorded commands, so replaying the command stream does not reproduce them. The attack-alert marks run through the game's
- * local action journal ({@link org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink#runLocalAction}), so that a restore that undid them
- * applies them again.
+ * local action journal ({@link org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink#runLocalAction}): a restore that undid them applies
+ * them again.
  */
 public final class LocalInterfaceEffects {
     /**
@@ -24,6 +24,7 @@ public final class LocalInterfaceEffects {
     private static final int CRITTER_EFFECT_SPRITE = 0x10B;
     private static final int CRITTER_EFFECT_OWNER = 0;
     private static final int CRITTER_EFFECT_ELEVATION = 4;
+
     private static final int ATTACK_ALERT_MARK = 100;
     private static final int ATTACK_ALERT_MARK_RADIUS = 352;
 

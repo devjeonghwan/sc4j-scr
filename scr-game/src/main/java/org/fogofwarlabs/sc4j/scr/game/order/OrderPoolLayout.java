@@ -13,10 +13,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Lays out the engine order pool of each SC:R game ({@link Order#KIND}): its slots are the game's orders, zero-based as the native order table, and
- * its slot policy keeps the native free list and the unit queues in the pool's links ({@link OrderSlotPolicy}). The order storage of the game
- * ({@link OrderPool}) is created with the pool's factory, because every order names it, and is bound to the created pool. The pool starts empty and
- * grows only when asked: to the order limit when the game's order storage is established ({@link Game#initializeOrderPool}), and by the entries the
- * EUD emulation adds to the free list. When the setup has its limits, the storage is established at once.
+ * its slot policy keeps the native free list and the unit queues in the pool's links ({@link OrderSlotPolicy}). The pool's factory creates the
+ * order storage of the game ({@link OrderPool}), which is then bound to the created pool. The pool starts empty and grows on request: to the order
+ * limit when the game's order storage is established ({@link Game#initializeOrderPool}), and by the entries the EUD emulation adds to the free
+ * list. When the setup has its limits, the storage is established at once.
  */
 public final class OrderPoolLayout implements PoolLayout<Order> {
     /**

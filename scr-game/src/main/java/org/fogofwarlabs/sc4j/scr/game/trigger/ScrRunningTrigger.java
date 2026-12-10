@@ -261,7 +261,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return the action cursor: the index of the action the next run resumes at while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}); while they do not, the next run tests the conditions first and starts the actions at {@code 0}
+     * @return the action cursor, the index of the action the next run resumes at while the actions run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING})
      */
     @Override
     public int getActionIndex() {
@@ -271,7 +271,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     /**
      * Sets the action cursor, truncated to its BYTE.
      *
-     * @param actionIndex the action index: while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}), the next run resumes the actions there, at {@code 0} too; the conditions are tested first only while the actions do not run
+     * @param actionIndex the action index the next run resumes at while the actions run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING})
      */
     @Override
     public void setActionIndex(int actionIndex) {
@@ -436,16 +436,14 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         if (offset < TriggerRecordCodec.ACTIONS_OFFSET) {
             int index = offset / TriggerRecordCodec.CONDITION_SIZE;
+            int position = index * TriggerRecordCodec.CONDITION_SIZE;
 
-            this.definition = this.definition.withCondition(index,
-                                                            TriggerRecordCodec.decodeCondition(bytes, index * TriggerRecordCodec.CONDITION_SIZE));
+            this.definition = this.definition.withCondition(index, TriggerRecordCodec.decodeCondition(bytes, position));
         } else if (offset < TriggerRecordCodec.FLAGS_OFFSET) {
             int index = (offset - TriggerRecordCodec.ACTIONS_OFFSET) / TriggerRecordCodec.ACTION_SIZE;
+            int position = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
 
-            this.definition = this.definition.withAction(index,
-                                                         TriggerRecordCodec.decodeAction(bytes,
-                                                                                         TriggerRecordCodec.ACTIONS_OFFSET +
-                                                                                         index * TriggerRecordCodec.ACTION_SIZE));
+            this.definition = this.definition.withAction(index, TriggerRecordCodec.decodeAction(bytes, position));
 
             if (isActionFlagsByte(offset)) {
                 this.startedActions = updateStartedAction(this.startedActions, index, value);
@@ -502,18 +500,16 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         for (int changed = changedConditions; changed != 0; changed &= changed - 1) {
             int index = Integer.numberOfTrailingZeros(changed);
+            int position = index * TriggerRecordCodec.CONDITION_SIZE;
 
-            this.definition = this.definition.withCondition(index,
-                                                            TriggerRecordCodec.decodeCondition(bytes, index * TriggerRecordCodec.CONDITION_SIZE));
+            this.definition = this.definition.withCondition(index, TriggerRecordCodec.decodeCondition(bytes, position));
         }
 
         for (long changed = changedActions; changed != 0; changed &= changed - 1) {
             int index = Long.numberOfTrailingZeros(changed);
+            int position = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
 
-            this.definition = this.definition.withAction(index,
-                                                         TriggerRecordCodec.decodeAction(bytes,
-                                                                                         TriggerRecordCodec.ACTIONS_OFFSET +
-                                                                                         index * TriggerRecordCodec.ACTION_SIZE));
+            this.definition = this.definition.withAction(index, TriggerRecordCodec.decodeAction(bytes, position));
         }
     }
 

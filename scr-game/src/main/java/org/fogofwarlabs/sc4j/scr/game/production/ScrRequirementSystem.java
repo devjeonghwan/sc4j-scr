@@ -465,9 +465,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     }
 
     /**
-     * Returns the Spider Mine count the Spider Mines word reads: the unit byte the unit union holds as the Spider Mine count of a Vulture. Its only
-     * script use is the Spider Mines entry ({@code 0xFF1B} before the Vulture types), so for any other type the result is a failure either way
-     * ({@code 8} here, {@code 0x19} from the type words); other types answer {@code 0}.
+     * Returns the Spider Mine count the Spider Mines word ({@code 0xFF1B}) reads: the Spider Mine count of a Vulture, {@code 0} for other types.
      *
      * @param units the unit type table
      * @param unit  the tested unit
@@ -514,7 +512,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     /**
      * Reads a requirement index from the game's DAT column, building the whole column first when the entry is {@code 0xFFFF}: as the index builders
      * at the start of the tests, each ID of the live script gets the position after it, then every entry still {@code 0xFFFF} below the limit
-     * becomes {@code 0}. A map that rewrites a script before the first test is therefore indexed by its own layout.
+     * becomes {@code 0}.
      *
      * @param column the game's DAT index column
      * @param script the live script
@@ -767,8 +765,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
             return FAILURE_REQUIREMENT;
         }
 
-        if ((baseType == ScrUnitIds.PROTOSS_ARCHON || baseType == ScrUnitIds.PROTOSS_DARK_ARCHON) &&
-            primary == ScrOrderIds.COMPLETING_ARCHON_SUMMON) {
+        if ((baseType == ScrUnitIds.PROTOSS_ARCHON || baseType == ScrUnitIds.PROTOSS_DARK_ARCHON) && primary ==ScrOrderIds.COMPLETING_ARCHON_SUMMON) {
             return FAILURE_REQUIREMENT;
         }
 

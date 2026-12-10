@@ -202,8 +202,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public interface SavedGameHandler {
         /**
          * Captures the running game as a saved game on every machine executing the Save Game command, at the command's execution; the
-         * returned write stores it. The live game runs the write once the tick that executed the command is confirmed, so that a saved game
-         * holds a confirmed state.
+         * returned write stores it. The live game runs the write once the tick that executed the command is confirmed.
          *
          * @param time the command's time DWORD, {@code time(0)} of the issuing machine
          * @param name the command's name bytes without terminator, as received: the file name without extension
@@ -221,7 +220,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * The view of this game that its turn rate rules adjust.
+     * Provides the view of this game that its turn rate rules adjust.
      */
     private final class TurnRateSession implements DynamicTurnRate.Session {
         /**
@@ -260,7 +259,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * The turn sender of a network game: its transport.
+     * Sends the turns of a network game through its transport.
      */
     private static final class TransportTurnSender implements OutgoingTurnBuffer.TurnSender {
         private final @NotNull LockstepTransport transport;
@@ -294,7 +293,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * The turn sender of a session game: hands a turn sent early to the session's outgoing sink at once, so no turn stays in transit.
+     * Sends the turns of a session game: hands a turn sent early to the session's outgoing sink at once, so no turn stays in transit.
      */
     private final class SessionTurnSender implements OutgoingTurnBuffer.TurnSender {
         /**
@@ -1085,8 +1084,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
      * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
      * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a player id {@code 0..7} whose
-     * turns the transport or the session awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
-     * shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
+     * turns the transport or the session awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order
+     * the game seed shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
      * ({@link WaitingState#getConnectionState}).
      *
      * @param runtimeRandom the game's C runtime generator
@@ -1762,7 +1761,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      *
      * @param transport      the turn stream
      * @param turnsInTransit the local turns kept in transit
-     * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()}), so that peers do not drop this player
+     * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()})
      */
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
         this.transport    = transport;
@@ -2389,8 +2388,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.sessionMismatches = mismatchCount;
 
         if (mismatchCount <= MISMATCH_LOG_FIRST || mismatchCount % MISMATCH_LOG_INTERVAL == 0) {
-            LOGGER.warning(String.format("SESSION GAME DESYNC: tick %d, player %d, %s; %d mismatches", currentTick, playerId, mismatch.getDescription(),
-                                         mismatchCount));
+            LOGGER.warning(String.format("SESSION GAME DESYNC: tick %d, player %d, %s; %d mismatches", currentTick, playerId,
+                                         mismatch.getDescription(), mismatchCount));
         }
 
         if (mismatchCount == 1) {
@@ -2637,8 +2636,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Writes the played game as a SC:R replay with chat records merged in frame order: the executed commands, in a session game those of the
-     * confirmed ticks ({@link #recordConfirmedCommands}) with the frames up to the last confirmed tick ({@link #recordConfirmedFrames}). The commands and chat lines are copied under the lock their appends take, so the
-     * replay can be written from another thread while the game runs. A game with a speed override
+     * confirmed ticks ({@link #recordConfirmedCommands}) with the frames up to the last confirmed tick ({@link #recordConfirmedFrames}). The
+     * commands and chat lines are copied under the lock their appends take; another thread may write the replay while the game runs. A game
+     * with a speed override
      * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its lobby slot races in the
      * {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started game
      * ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
@@ -2671,9 +2671,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             recorded.addAll(this.chatRecords.subList(chat, this.chatRecords.size()));
         }
 
-        ReplayWriter writer = new ReplayWriter(this.buildHeader(recordedFrames, false), ReplayWriter.encodeCommands(recorded), this.setup.getMapData(),
-                                               ReplayWriter.encodeNames(names), new byte[ReplayWriter.SKIN_SIZE], this.getLimits(),
-                                               ReplayWriter.CURRENT_FIX_FLAGS,
+        ReplayWriter writer = new ReplayWriter(this.buildHeader(recordedFrames, false), ReplayWriter.encodeCommands(recorded),
+                                               this.setup.getMapData(), ReplayWriter.encodeNames(names), new byte[ReplayWriter.SKIN_SIZE],
+                                               this.getLimits(), ReplayWriter.CURRENT_FIX_FLAGS,
                                                PlayerColorRows.encodeCustomColors(this.setup.getResolvedCustomColors()),
                                                ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, unixSeconds),
                                                this.setup.getSpeedOverrideIndex());

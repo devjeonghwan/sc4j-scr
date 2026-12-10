@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * allocated bullets: each bullet has one previous and one next link, of the free list while it is free and of the active list while it is
  * allocated. Bullet indices are zero-based; a link is the slot position (index {@code + 1}), {@link SlotList#NONE} for no bullet.
  * <p>
- * Every list write is a raw link write, as natively: the free list has a head and no tail, a commit moves the head to the slot's next link, a
+ * Every list write is a raw link write: the free list has a head and no tail, a commit moves the head to the slot's next link, a
  * freed slot goes right after the head (or becomes the head of an empty list), and added slots replace the free list with the first added slot
  * as head and every further one inserted right after it. The size and the tail of the engine free list are not kept.
  * <p>

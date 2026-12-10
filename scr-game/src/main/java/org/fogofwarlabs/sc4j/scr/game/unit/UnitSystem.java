@@ -106,7 +106,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the explicitly initialized unit pool, or {@code null} before initialization
+     * @return the unit pool, or {@code null} before initialization
      */
     public @Nullable UnitPool getUnitPool() {
         return this.unitPool;
@@ -172,7 +172,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the established unit-creation inputs for the current phase, or {@code null} if unknown
+     * @return the unit-creation inputs of the current phase, or {@code null} if none are set
      */
     public @Nullable UnitCreationContext getUnitCreationContext() {
         return this.unitCreationContext;
@@ -197,7 +197,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     /**
      * Sets the unit-creation inputs of the current phase.
      *
-     * @param context the explicitly established creation inputs for the current phase, or {@code null} if unknown
+     * @param context the creation inputs of the current phase, or {@code null} for none
      */
     public void setUnitCreationContext(@Nullable UnitCreationContext context) {
         this.unitCreationContext = context;
@@ -263,11 +263,11 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Initializes persistent native unit storage with an established capacity and the players of the game: in an engine game the native
-     * capacity of the unit pool over its engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one a
-     * unit pool of its own.
+     * Initializes the unit pool with its native capacity and the players of the game: in an engine game it establishes the native capacity of
+     * the unit pool over the engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one it creates a unit
+     * pool of its own.
      *
-     * @param capacity the established runtime unit capacity
+     * @param capacity the runtime unit capacity
      * @throws IllegalStateException    if unit storage is already initialized
      * @throws IllegalArgumentException if the capacity exceeds the slots of the engine unit pool
      */
@@ -331,9 +331,9 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Resets native edge storage after establishing unit capacity.
+     * Creates the unit finder over the initialized unit pool and initializes its query bounds.
      *
-     * @param units the unit type table (query bounds)
+     * @param units the unit type table that gives the query bounds
      * @throws IllegalStateException if unit storage is absent or the index is already initialized
      */
     public void initializeUnitSpatialIndex(@NotNull ScrUnitTypeView units) {

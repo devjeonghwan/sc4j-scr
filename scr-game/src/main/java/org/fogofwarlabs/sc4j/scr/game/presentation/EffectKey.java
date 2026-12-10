@@ -8,10 +8,15 @@ import java.util.Arrays;
 
 /**
  * Represents the kind of one presentation effect of a tick ({@link PresentationEffects}), compared by its content: the kind, the operands, the
- * text bytes and the occurrence among the effects of equal content in the same run of the tick. A run again of the tick makes equal keys for the
+ * text bytes and the occurrence among the effects of equal content in the same run of the tick. A rerun of the tick makes equal keys for the
  * effects it raises again, which the effect journal skips as duplicates ({@link TickEffects#submit}).
  */
 public final class EffectKey {
+    /**
+     * The text bytes of an effect without text.
+     */
+    private static final byte @NotNull [] NO_TEXT = new byte[0];
+
     /**
      * The kinds of presentation effects.
      */
@@ -78,7 +83,6 @@ public final class EffectKey {
         OUTCOME
     }
 
-    private static final byte @NotNull [] NO_TEXT = new byte[0];
 
     /**
      * Creates an {@link EffectKey} instance without text bytes, the first of its content.
@@ -90,6 +94,7 @@ public final class EffectKey {
     public static @NotNull EffectKey of(@NotNull Kind kind, int @NotNull ... operands) {
         return new EffectKey(kind, operands, null, 0);
     }
+
 
     private final @NotNull Kind kind;
     private final int @NotNull [] operands;

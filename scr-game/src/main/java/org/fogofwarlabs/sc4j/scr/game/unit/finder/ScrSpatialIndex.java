@@ -11,14 +11,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Serves the SC:R unit finder ({@link UnitSpatialIndex}, a view over the engine {@link SortedEdgeIndex} of the unit pool) as the engine
- * {@link SpatialIndex}. The SC:R finder is created with the unit pool of a map, after the systems attach, so this view resolves it at every call
- * instead of registering the engine {@link org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex}. The view holds no simulation state and is
- * no state hash contributor: the SC:R game mixes the finder.
+ * {@link SpatialIndex}. The view resolves the finder, which is created with the unit pool of a map after the systems attach, at every call. It
+ * holds no simulation state and is no state hash contributor: the SC:R game mixes the finder.
  * <p>
  * A rectangle query returns the expanded candidates of {@link UnitSpatialIndex#findAllInRectangle} in its query order
  * ({@link SortedEdgeIndex#findInRectangle}); a nearest query is the finder's radius search around a point, whose candidate test runs before the
- * distance comparison ({@link SortedEdgeIndex#findNearestAccepted}). The finder moves a unit by the displacement of its
- * sprite ({@link UnitSpatialIndex#relocate}). The queries allocate nothing.
+ * distance comparison ({@link SortedEdgeIndex#findNearestAccepted}). The finder moves a unit by the displacement of its sprite
+ * ({@link UnitSpatialIndex#relocate}). The queries allocate nothing.
  */
 public final class ScrSpatialIndex implements SpatialIndex {
     private @Nullable Game game;
@@ -87,8 +86,8 @@ public final class ScrSpatialIndex implements SpatialIndex {
     }
 
     /**
-     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in
-     * index order up to its capacity.
+     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in index order up to its
+     * capacity.
      * <p>
      * The candidates are those of {@link UnitSpatialIndex#findAllInRectangle} (the rectangle as signed WORDs, expanded by the largest unit
      * extents), in its query order.

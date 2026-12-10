@@ -42,7 +42,9 @@ public final class SyncRing implements SnapshotContributor {
     private static final int KIND_UNITS = 1;
     private static final int KIND_RESOURCES = 2;
     private static final int KIND_COUNT = 2;
+
     private static final int FIRST_ROW_MARGIN = 4;
+
     /**
      * The records made at load, before the first drawing.
      */
@@ -99,7 +101,7 @@ public final class SyncRing implements SnapshotContributor {
     private boolean @NotNull [] checkedSprites;
 
     /**
-     * Whether a turn step ran since the last drawing values were taken, so that the next drawing takes them.
+     * Whether a turn step ran since the last drawing values were taken: the next drawing then takes them.
      */
     private boolean drawingDue;
     private int drawnRow;

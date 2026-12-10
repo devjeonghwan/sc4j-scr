@@ -111,8 +111,8 @@ final class NativeCommandTable {
                  ReplayCommandIds.REPLAY_SEEK);
         // The dispatcher consumes these session commands without a simulation effect.
         register(registry, raw, ScrCommandType.Dispatch.SESSION, (game, commandPlayer, command) -> {
-                 }, ReplayCommandIds.SAVE_GAME, ReplayCommandIds.LOAD_GAME, ReplayCommandIds.LATENCY, ReplayCommandIds.REPLAY_SPEED,
-                 ReplayCommandIds.TURN_RATE, ReplayCommandIds.DYNAMIC_TURN_RATE);
+        }, ReplayCommandIds.SAVE_GAME, ReplayCommandIds.LOAD_GAME, ReplayCommandIds.LATENCY, ReplayCommandIds.REPLAY_SPEED,
+           ReplayCommandIds.TURN_RATE, ReplayCommandIds.DYNAMIC_TURN_RATE);
 
         register(registry,
                  raw,

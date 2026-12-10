@@ -19,11 +19,6 @@ import java.io.IOException;
  */
 public final class ClassicSpriteTableRegion implements ClassicRegion {
     /**
-     * The mask that reads a DWORD as an unsigned value.
-     */
-    private static final long DWORD_MASK = 0xFFFFFFFFL;
-
-    /**
      * The classic address of the sprite table.
      */
     public static final int BASE = 0x629D98;
@@ -35,6 +30,11 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
      * The number of classic entries.
      */
     public static final int ENTRY_COUNT = 2500;
+
+    /**
+     * The mask that reads a DWORD as an unsigned value.
+     */
+    private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     private static final int PREVIOUS_LINK = 0x00;
     private static final int NEXT_LINK = 0x04;

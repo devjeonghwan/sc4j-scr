@@ -30,11 +30,6 @@ import java.util.Arrays;
  */
 public final class ClassicUnitTableRegion implements ClassicRegion {
     /**
-     * The mask that reads a DWORD as an unsigned value.
-     */
-    private static final long DWORD_MASK = 0xFFFFFFFFL;
-
-    /**
      * The classic address of the unit table.
      */
     public static final int BASE = 0x59CCA8;
@@ -46,6 +41,11 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
      * The number of classic entries.
      */
     public static final int ENTRY_COUNT = 1700;
+
+    /**
+     * The mask that reads a DWORD as an unsigned value.
+     */
+    private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     /**
      * {classic DWORD offset, native offset}: the classic DWORDs that copy four native bytes, a native layout transcription.

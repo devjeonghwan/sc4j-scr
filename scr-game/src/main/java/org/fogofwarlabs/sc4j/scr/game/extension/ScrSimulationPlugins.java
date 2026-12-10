@@ -46,7 +46,7 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
     private final @NotNull Game game;
     private final @NotNull ScrSimulationPlugin @NotNull [] plugins;
 
-    /* Whether the plugins are deciding a decision of each kind. */
+    // Whether the plugins are deciding a decision of each kind.
     private boolean decidingWeaponDamage;
     private boolean decidingOrder;
     private boolean decidingTarget;

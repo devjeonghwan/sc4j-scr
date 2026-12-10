@@ -421,7 +421,7 @@ public final class GameSetup {
     }
 
     /**
-     * @return the setup seed of the replay header or lobby, independent of the random generator's state (foliage and map object initialization read it)
+     * @return the setup seed of the replay header or lobby, independent of the random generator's state; foliage and map objects read it
      */
     public int getSeed() {
         return this.seed;

@@ -19,10 +19,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Retains the prepopulation registry and bounded replay production records.
+ * Holds the replay production records of the units of the replay owners.
  * <p>
- * The registry starts with an empty owner vector and populates owners after map unit creation. Unresolved replay
- * subscriber effects remain explicitly tracked.
+ * The registry starts without owners and populates them after the map units are created ({@link #populateReplayOwners}). It flags the
+ * subscriber effects that are not delivered ({@link #hasPendingSubscriberEffects}).
  */
 public final class UnitRegistry {
     /**
@@ -58,8 +58,7 @@ public final class UnitRegistry {
     private static final int EVENT_VALUES = 5;
 
     /**
-     * Retains the exact numeric fields of {@code OnBuildingUnitUpdated}. Localized unit-name resolution and subscriber
-     * delivery remain pending.
+     * Holds the numeric fields of a production event ({@code OnBuildingUnitUpdated}).
      * <p>
      * The event keeps its durations in frames; the millisecond durations are the frames times the registry's frame duration.
      */
@@ -97,7 +96,7 @@ public final class UnitRegistry {
         }
 
         /**
-         * @return the normalized type, also supplied to localized-name resolution
+         * @return the produced unit type
          */
         public int getUnitType() {
             return this.unitType;
@@ -111,17 +110,61 @@ public final class UnitRegistry {
         }
 
         /**
-         * @return the original signed DWORD total duration: the build time in frames times the frame duration
+         * @return the signed total duration in milliseconds: the build time in frames times the frame duration
          */
         public int getTotalMilliseconds() {
             return this.totalFrames * this.frameDuration;
         }
 
         /**
-         * @return the original signed DWORD remaining duration: the remaining build time in frames times the frame duration
+         * @return the signed remaining duration in milliseconds: the remaining build time in frames times the frame duration
          */
         public int getRemainingMilliseconds() {
             return this.remainingFrames * this.frameDuration;
+        }
+    }
+
+
+    /**
+     * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining build time in frames.
+     *
+     * @param events the events
+     * @return the encoded values
+     */
+    private static int @NotNull [] encodeEvents(@NotNull List<@NotNull ProductionEvent> events) {
+        int[] values = new int[events.size() * EVENT_VALUES];
+
+        for (int index = 0; index < events.size(); index++) {
+            ProductionEvent event = events.get(index);
+            int offset = index * EVENT_VALUES;
+
+            values[offset]     = event.handle;
+            values[offset + 1] = event.owner;
+            values[offset + 2] = event.unitType;
+            values[offset + 3] = event.totalFrames;
+            values[offset + 4] = event.remainingFrames;
+        }
+
+        return values;
+    }
+
+    /**
+     * Decodes production events encoded by {@link #encodeEvents}, replacing the events of a list.
+     *
+     * @param values        the encoded values
+     * @param frameDuration the frame duration of the decoded events
+     * @param events        receives the events
+     * @throws IOException if the values are no whole number of events
+     */
+    private static void decodeEvents(int @NotNull [] values, int frameDuration, @NotNull List<@NotNull ProductionEvent> events) throws IOException {
+        if (values.length % EVENT_VALUES != 0) {
+            throw Exceptions.newIOException("The state snapshot holds a production event list of {0} values.", values.length);
+        }
+
+        events.clear();
+
+        for (int offset = 0; offset < values.length; offset += EVENT_VALUES) {
+            events.add(new ProductionEvent(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4], frameDuration));
         }
     }
 
@@ -144,9 +187,9 @@ public final class UnitRegistry {
     private int subscriberRecordType;
 
     /**
-     * Creates a {@link UnitRegistry} instance, the explicitly established empty registry used before map creation.
+     * Creates a {@link UnitRegistry} instance without owners, in its initialization phase.
      *
-     * @param unitPool the persistent unit storage
+     * @param unitPool the unit pool of the game
      */
     public UnitRegistry(@NotNull UnitPool unitPool) {
         this.unitPool = unitPool;
@@ -172,7 +215,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * @return {@code true} if the established empty-owner initialization phase is active, {@code false} otherwise
+     * @return {@code true} if the initialization phase is active, {@code false} otherwise
      */
     public boolean isInitializationActive() {
         return this.initializationActive;
@@ -194,7 +237,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * @return the retained completed-event count
+     * @return the number of stored completed production events
      */
     public int getProductionEventCount() {
         return this.productionEvents.size();
@@ -202,7 +245,7 @@ public final class UnitRegistry {
 
     /**
      * @param index the event sequence index
-     * @return the retained numeric production event
+     * @return the stored production event
      */
     public @NotNull ProductionEvent getProductionEvent(int index) {
         return this.productionEvents.get(index);
@@ -255,9 +298,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * Registers a stored unit for an eligible replay owner.
-     * <p>
-     * Neither handle encoding nor the empty owner search tests slot allocation or changes unit storage.
+     * Registers a stored unit of a replay owner as a pending production record.
      *
      * @param unit             the stored unit
      * @param includeCompleted whether a completed unit is registered too
@@ -404,9 +445,7 @@ public final class UnitRegistry {
     /**
      * Binds the replay bus node to its decoded BroadcastObserver UI record.
      * <p>
-     * The binding registers node {@code 1}, matches the record ID WORD and sets the record's enable flag.
-     * Callers must supply decoded resource metadata; this method does not load the resource or resolve localized
-     * production-event names.
+     * The binding registers node {@code 1}, matches the record ID WORD and sets the record's enable flag. The caller decodes the record.
      *
      * @param recordId    the decoded record ID WORD
      * @param recordType  the decoded record type WORD
@@ -489,56 +528,13 @@ public final class UnitRegistry {
     }
 
     /**
-     * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining build time in frames.
-     *
-     * @param events the events
-     * @return the encoded values
-     */
-    private static int @NotNull [] encodeEvents(@NotNull List<@NotNull ProductionEvent> events) {
-        int[] values = new int[events.size() * EVENT_VALUES];
-
-        for (int index = 0; index < events.size(); index++) {
-            ProductionEvent event = events.get(index);
-            int offset = index * EVENT_VALUES;
-
-            values[offset]     = event.handle;
-            values[offset + 1] = event.owner;
-            values[offset + 2] = event.unitType;
-            values[offset + 3] = event.totalFrames;
-            values[offset + 4] = event.remainingFrames;
-        }
-
-        return values;
-    }
-
-    /**
-     * Decodes production events encoded by {@link #encodeEvents}, replacing the events of a list.
-     *
-     * @param values        the encoded values
-     * @param frameDuration the frame duration of the decoded events
-     * @param events        receives the events
-     * @throws IOException if the values are no whole number of events
-     */
-    private static void decodeEvents(int @NotNull [] values, int frameDuration, @NotNull List<@NotNull ProductionEvent> events) throws IOException {
-        if (values.length % EVENT_VALUES != 0) {
-            throw Exceptions.newIOException("The state snapshot holds a production event list of {0} values.", values.length);
-        }
-
-        events.clear();
-
-        for (int offset = 0; offset < values.length; offset += EVENT_VALUES) {
-            events.add(new ProductionEvent(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4], frameDuration));
-        }
-    }
-
-    /**
-     * Includes registry phase, subscriber state, owner flags and production records in the hash.
+     * Mixes the registry phase, the subscriber state, the owner flags and the production records into a state hash.
      * <p>
-     * The records are mixed with their build times in frames. The frame duration, which follows the frame timing of the machine (a live game's
-     * game speed, a replay viewer's playback speed), stays out.
+     * The records are mixed with their build times in frames. The frame duration, which depends on the game speed or the playback speed, stays
+     * out.
      *
      * @param hash the preceding simulation hash
-     * @return the hash including the retained registry state
+     * @return the hash including the registry state
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * (HASH_MULTIPLIER * (HASH_MULTIPLIER * hash)) + (this.initializationActive ? 1 : 0);

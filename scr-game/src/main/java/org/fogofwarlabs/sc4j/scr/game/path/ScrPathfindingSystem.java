@@ -18,6 +18,9 @@ import org.jetbrains.annotations.Nullable;
  * The SC:R movement states call {@link UnitPath#update} directly where they pass their own collision inputs.
  */
 public final class ScrPathfindingSystem implements PathfindingSystem {
+    /**
+     * The mask of an unsigned WORD: the X coordinate of a packed destination.
+     */
     private static final int WORD_MASK = 0xFFFF;
 
     private @Nullable Game game;

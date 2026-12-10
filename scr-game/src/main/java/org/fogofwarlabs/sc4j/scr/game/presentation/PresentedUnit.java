@@ -7,8 +7,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents the unit of a presentation effect as it was when the effect was submitted: its pool slot with the slot's generation, its type and
- * its position. The effect plays later, when the slot may hold another unit, so the unit itself is found only while the slot still holds it
- * ({@link #findUnit()}). A freed slot keeps its generation and the fields of its last unit until it holds another unit.
+ * its position. The unit itself is found only while the slot still holds it ({@link #findUnit()}). A freed slot keeps its generation and the
+ * fields of its last unit until it holds another unit.
  */
 public final class PresentedUnit {
     /**
@@ -24,6 +24,7 @@ public final class PresentedUnit {
 
         return new PresentedUnit(pool, unit, pool.getGeneration(poolIndex), unit.getUnitId(), unit.getPositionX(), unit.getPositionY());
     }
+
 
     private final @NotNull UnitPool pool;
     private final @NotNull Unit unit;

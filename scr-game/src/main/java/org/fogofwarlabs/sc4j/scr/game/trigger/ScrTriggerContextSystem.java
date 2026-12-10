@@ -18,9 +18,9 @@ import java.io.IOException;
  * Holds the trigger context of one SC:R game: the trigger scheduling and record state ({@link ScrTriggerContext}), which world initialization
  * installs.
  * <p>
- * The SC:R game creates its trigger context system with itself, and the engine game registers that instance under {@link #KEY}, so the engine
- * state hash and the state snapshot hold the trigger context through this system; the local section of the snapshot holds the context's values that
- * follow the local player ({@link ScrTriggerContext#writeLocalSnapshot}).
+ * The engine game registers the instance under {@link #KEY}. The engine state hash and the state snapshot hold the trigger context through this
+ * system; the local section of the snapshot holds the context's values that follow the local player
+ * ({@link ScrTriggerContext#writeLocalSnapshot}).
  */
 public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**

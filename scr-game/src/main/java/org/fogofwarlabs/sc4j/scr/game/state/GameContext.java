@@ -27,10 +27,9 @@ import java.util.Arrays;
  * the game started from, the map file, the committed {@code stat_txt} table, the pool limits, the elapsed-time base, and the host tables that
  * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
  * <p>
- * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it: the
- * values that follow the local player (the local relation table and the visible fog level) in its local section ({@link #writeLocalSnapshot}),
- * the others in its shared part.
+ * The engine game registers this system under {@link #KEY}. The state hash mixes the context values the later ticks read, and the state
+ * snapshot holds every value of the context: the values that follow the local player (the local relation table and the visible fog level) in
+ * its local section ({@link #writeLocalSnapshot}), the others in its shared part.
  */
 public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -116,7 +115,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         return start >= table.length ? new byte[0] : Arrays.copyOfRange(table, start, end);
     }
 
-
     private final @NotNull GameMap map;
 
     /**
@@ -193,7 +191,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Creates a {@link GameContext} instance for a new game.
      *
-     * @param gameData the game data tables (the code constants of the installed executable), or {@code null} in unit tests that build worlds without game data
+     * @param gameData the game data tables (the code constants of the installed executable), or {@code null} for a world without game data
      * @param map      the map (the default context tileset)
      */
     public GameContext(@Nullable GameData gameData, @NotNull GameMap map) {
@@ -240,9 +238,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Returns the tileset WORD of the game context: the map loader stores the map's tileset there and the iscript tile
-     * frame reads it live, so an EUD write changes the frames that follow; the terrain tables stay those loaded for
-     * {@link GameMap#getTileset()}.
+     * Returns the tileset WORD of the game context: the map's tileset unless an EUD write replaced it. The iscript tile frame reads it; the
+     * terrain tables stay those loaded for {@link GameMap#getTileset()}.
      *
      * @return the tileset WORD
      */
@@ -412,14 +409,14 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * @return the pauses left of players 0..7 in the game context, shared and mutable: the network pause handling and the EUD game-data block read and write them
+     * @return the pauses left of players 0..7 in the game context, shared and mutable
      */
     public byte @NotNull [] getContextPauses() {
         return this.contextPauses;
     }
 
     /**
-     * @return the game-context bytes no simulation object owns ({@link #CONTEXT_SIZE} bytes indexed by context offset), shared and mutable: the EUD emulation and the saved game serve them
+     * @return the game-context bytes no simulation object owns ({@link #CONTEXT_SIZE} bytes indexed by context offset), shared and mutable
      */
     public byte @NotNull [] getContextStorage() {
         return this.contextStorage;
@@ -454,10 +451,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Returns the {@code stat_txt} string table the EUD emulation last committed, or {@code null} while the installed
-     * table is in effect. When a trigger pass wrote the emulation's copy of {@code rez\stat_txt.tbl}, the end of the pass
-     * points the game's table view at that buffer, so the game's {@code stat_txt} texts read the written bytes from then
-     * on.
+     * Returns the {@code stat_txt} string table the EUD emulation last committed, or {@code null} while the installed table is in effect.
+     * The game's {@code stat_txt} texts read the committed table.
      *
      * @return a copy of the committed table bytes (the whole buffer), or {@code null}
      */
@@ -497,7 +492,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * @return the path bytes of the file the game was loaded from (the replay file of replay playback, the map file of a live game), or {@code null} when the game has no source file
+     * @return the path bytes of the file the game was loaded from (replay file or map file), or {@code null} when the game has no source file
      */
     public byte @Nullable [] getMapArchivePath() {
         return this.mapArchivePath;
@@ -525,10 +520,9 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the file the game was loaded from: the replay file of replay playback, the map file of a live game. The game
-     * start keeps the path in the game context, cut as a buffer of {@link #MAP_PATH_SIZE} bytes holds it
-     * ({@link TerminatedStringUtils#putText}: at most 259 bytes and the terminating zero, a longer path loses its end), which
-     * a saved game keeps and from which the EUD emulation builds its Storm archive list.
+     * Sets the file the game was loaded from: the replay file of replay playback, the map file of a live game. The path is also stored in
+     * the game context, cut to a buffer of {@link #MAP_PATH_SIZE} bytes ({@link TerminatedStringUtils#putText}: at most 259 bytes and the
+     * terminating zero); the EUD emulation builds its Storm archive list from it.
      *
      * @param path the path bytes, retained
      * @param file the file bytes, retained
@@ -559,7 +553,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * @return the fog level of visible tiles (default {@code 0x1F}): the world fog builder gives visible tiles this level and explored tiles half of it, so it sets the world's brightness
+     * @return the fog level of visible tiles (default {@code 0x1F}); explored tiles get half of it
      */
     public int getVisibleFogLevel() {
         return this.visibleFogLevel;
@@ -745,6 +739,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.mapArchiveFile = reader.readBoolean() ? reader.readByteArray() : null;
 
         this.hostButtonSets.readSnapshot(reader);
+
         this.lastErrorBytes = reader.readBoolean() ? reader.readByteArray() : null;
     }
 

@@ -20,15 +20,14 @@ import java.util.Arrays;
  */
 public final class LocalKeyStates implements MachineInputSource {
     /**
-     * The mask of the low BYTE.
-     */
-    private static final int BYTE_MASK = 0xFF;
-
-    /**
      * The number of key-state bytes of the region.
      */
     public static final int SIZE = 0xFF;
 
+    /**
+     * The mask of the low BYTE.
+     */
+    private static final int BYTE_MASK = 0xFF;
     /**
      * The number of virtual-key codes.
      */

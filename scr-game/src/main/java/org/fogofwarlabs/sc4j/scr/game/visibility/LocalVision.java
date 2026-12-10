@@ -19,12 +19,12 @@ import java.io.IOException;
  * stops flashing and, for a building, leaves a fog sprite. A game view shows the players of the comparison mask, the local player's bit. A replay or
  * observer view shows the players of the replay vision mask and, while the map is revealed, every tile and every neutral sprite. A replay or observer
  * view starts with every player's vision, the replay viewer's vision dialog changes it, and a player removed from play leaves it. A restarted replay
- * and a seek back keep the reveal and the players the dialog unchecked ({@link #keepViewerChoice}). Every client keeps its own values, so they are
+ * and a seek back keep the reveal and the players the dialog unchecked ({@link #keepViewerChoice}). Every client keeps its own values; they are
  * not part of the synchronized game state.
  * <p>
  * The values are part of the local section of the game's state snapshot ({@link #writeLocalSnapshot}): the ticks a restored game runs again
  * compare visibility with the vision the captured game had, and the restored view shows it. The vision dialog's choice runs through the game's
- * local action journal ({@link #acceptDialog}), so that a restore that undid it applies it again.
+ * local action journal ({@link #acceptDialog}); a restore that undid it applies it again.
  */
 public final class LocalVision implements LocalSnapshotContributor {
     /**

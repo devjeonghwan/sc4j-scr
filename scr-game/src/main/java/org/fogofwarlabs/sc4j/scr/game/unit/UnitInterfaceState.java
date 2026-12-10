@@ -20,11 +20,13 @@ public final class UnitInterfaceState {
     /**
      * The under-attack area mark BYTE ({@link Unit#getAlertMark()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> ALERT_MARK_COLUMN = ColumnKey.ofInt("alertMark", 0, ColumnReset.KEEP).withScope(ColumnScope.RESTORED_LOCAL);
+    public static final @NotNull ColumnKey<IntColumn> ALERT_MARK_COLUMN = ColumnKey.ofInt("alertMark", 0, ColumnReset.KEEP)
+                                                                                   .withScope(ColumnScope.RESTORED_LOCAL);
     /**
      * The local event bytes of the classic unit as a little-endian WORD ({@link Unit#getLocalEventBytes()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> LOCAL_EVENT_BYTES_COLUMN = ColumnKey.ofInt("localEventBytes", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    public static final @NotNull ColumnKey<IntColumn> LOCAL_EVENT_BYTES_COLUMN = ColumnKey.ofInt("localEventBytes", 0, ColumnReset.KEEP)
+                                                                                          .withScope(ColumnScope.LOCAL);
     /**
      * The local unit pool columns of the local interface bytes.
      */

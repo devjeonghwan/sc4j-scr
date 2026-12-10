@@ -425,7 +425,9 @@ final class ComputerScripts {
      *
      * @throws NullPointerException if the world was built without game data
      */
-    private void issueSpellOrderAtLocationCenter(int scriptIndex, int casterType, int technology, @NotNull OrderType orderType, int instructionLimit) {
+    private void issueSpellOrderAtLocationCenter(int scriptIndex,
+                                                 int casterType, int technology, @NotNull OrderType orderType,
+                                                 int instructionLimit) {
         int energy = this.game.requireGameData().getTechTypes().getEnergyCost(technology);
         Unit caster = this.findCaster(this.owners[scriptIndex], casterType, energy);
 
@@ -509,15 +511,15 @@ final class ComputerScripts {
         this.addresses[index] = (int) resolved;
         this.waits[index]     = 0;
         this.owners[index]    = owner;
-        // As native, a reused record keeps its killable and release bits and replaces the expansion bit with the directory selector.
-        this.flags[index]   = this.flags[index] & FLAGS_KEPT_ON_START | (int) (resolved >>> Integer.SIZE);
-        this.left[index]    = left;
-        this.top[index]     = top;
-        this.right[index]   = right;
-        this.bottom[index]  = bottom;
-        this.centerX[index] = centerX;
-        this.centerY[index] = centerY;
-        this.towns[index]   = null;
+        // A reused record keeps its killable and release bits and replaces the expansion bit with the directory selector.
+        this.flags[index]     = this.flags[index] & FLAGS_KEPT_ON_START | (int) (resolved >>> Integer.SIZE);
+        this.left[index]      = left;
+        this.top[index]       = top;
+        this.right[index]     = right;
+        this.bottom[index]    = bottom;
+        this.centerX[index]   = centerX;
+        this.centerY[index]   = centerY;
+        this.towns[index]     = null;
 
         return true;
     }
@@ -1384,7 +1386,7 @@ final class ComputerScripts {
 
             if (opcode != ComputerScriptOpcodes.DO_MORPH) {
                 this.addresses[index] -= COUNT_TYPE_INSTRUCTION_SIZE;
-                this.waits[index] =      RETRY_WAIT;
+                this.waits[index] = RETRY_WAIT;
 
                 return false;
             }
@@ -1470,7 +1472,7 @@ final class ComputerScripts {
 
         if (this.countUnits(unitType, owner, true) < count) {
             this.addresses[index] -= COUNT_TYPE_INSTRUCTION_SIZE;
-            this.waits[index] =      RETRY_WAIT;
+            this.waits[index] = RETRY_WAIT;
 
             return false;
         }
@@ -2594,7 +2596,8 @@ final class ComputerScripts {
      * Applies {@code create_nuke}: the first Nuclear Silo of the owner without a ready missile receives a Nuclear
      * Missile created at it with its creation tag, completed, hidden, attached and registered with the Silo's town.
      *
-     * @throws UnsupportedOperationException if the unit accounting is missing or the game has no unit creation context, or the unit pool is not initialized
+     * @throws UnsupportedOperationException if the unit accounting is missing or the game has no unit creation context, or the unit pool is
+     *                                       not initialized
      * @throws IllegalStateException         if the chosen Nuclear Silo has no sprite
      */
     private void createNuke(@NotNull ComputerPlayerPhase phase, int owner, int instructionLimit) {

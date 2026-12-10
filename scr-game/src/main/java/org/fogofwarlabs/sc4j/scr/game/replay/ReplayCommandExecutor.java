@@ -30,10 +30,12 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      * The offset of the Chat command's text in its payload, after the sender byte.
      */
     static final int CHAT_TEXT_OFFSET = 1;
+
     /**
      * The default instruction budget per script invocation.
      */
     private static final int DEFAULT_INSTRUCTION_LIMIT = 100000;
+
     /**
      * The size of the name length DWORD that starts a Save Game or Load Game payload.
      */
@@ -70,7 +72,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      * session it does nothing.
      *
      * @param game the simulation state
-     * @throws IllegalStateException if the game has no trigger context, which holds the network session BYTE
+     * @throws IllegalStateException if the game has no trigger context
      */
     public static void restartGame(@NotNull Game game) {
         ScrTriggerContext triggers = game.getTriggerContext();
@@ -83,6 +85,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
             game.end(GameEnd.RESTART);
         }
     }
+
 
     /**
      * The replay's frame count, the largest frame a Replay Seek command seeks to (an unsigned DWORD).
@@ -142,7 +145,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * @return the native command types of this dispatcher by type byte: their codecs encode and decode the command payloads, their cases run with this dispatcher's script budget and playback
+     * @return the native command types of this dispatcher by type byte, run with this dispatcher's script budget and playback
      */
     public @NotNull CommandRegistry<ScrCommandType<?>> getCommandTypes() {
         return this.commandTypes;
@@ -161,11 +164,11 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
 
     /**
-     * Checks whether the command and its current represented issuer are supported.
+     * Checks whether the command and its current represented issuer are supported. Production requirements are checked during execution.
      *
      * @param game    the simulation state
      * @param command the replay command
-     * @return {@code true} if dispatch is supported with a resolved issuer, {@code false} otherwise; production requirements are checked during execution
+     * @return {@code true} if dispatch is supported with a resolved issuer, {@code false} otherwise
      */
     public boolean canExecute(@NotNull Game game, @NotNull ReplayCommand command) {
         if (command.getPlayerId() < 0 || command.getPlayerId() > ReplayCommandIssuer.LAST_ISSUER) {

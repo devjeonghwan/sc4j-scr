@@ -24,7 +24,6 @@ public interface ClassicRegion extends SnapshotContributor {
      * The mask of the low BYTE.
      */
     int BYTE_MASK = 0xFF;
-
     /**
      * The mask of a byte's position inside its aligned DWORD.
      */

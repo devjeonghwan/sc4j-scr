@@ -47,6 +47,7 @@ public final class ReplayCommandBuffer implements SnapshotContributor {
     private static final int DATA_OFFSET = ISSUER_OFFSET + CAPACITY;
     private static final int SIZES_OFFSET = DATA_OFFSET + CAPACITY;
     private static final int IMAGE_SIZE = SIZES_OFFSET + CAPACITY * Integer.BYTES;
+
     /**
      * The frame result when no block is left to load.
      */

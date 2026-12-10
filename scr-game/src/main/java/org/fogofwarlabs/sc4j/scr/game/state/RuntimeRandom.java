@@ -8,16 +8,14 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the one C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from
- * the simulation generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
+ * Holds the C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from the simulation
+ * generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
  * <p>
- * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses all draw
- * from and reseed this one state in the order they run, so a reseed or a draw by one of them changes what the next one
- * draws. The state is local to this client: it is not synchronized and replays do not record it.
+ * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses draw from and reseed this one
+ * state in the order they run. The state is local to this client: it is not synchronized and replays do not record it.
  * <p>
- * The state is a per-tick machine input of the game ({@link #writeMachineInputs}): the client draws from it between ticks, and a run again of a
- * tick starts from the state its first run started from. The local section of the game's snapshot also holds it ({@link #writeSnapshot}), for a
- * run again of a tick whose record was confirmed away.
+ * The state is a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick starts from the state its first run
+ * started from. The local section of the game's snapshot also holds it ({@link #writeSnapshot}).
  */
 public final class RuntimeRandom implements MachineInputSource {
     /**

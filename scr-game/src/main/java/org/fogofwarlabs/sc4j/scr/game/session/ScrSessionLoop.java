@@ -63,6 +63,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * The tick of no pending recording.
      */
     private static final int NO_TICK = -1;
+
     /**
      * The first capacity of the history ends by tick.
      */
@@ -137,10 +138,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         /**
          * Submits one command of a player.
          *
+         * @param <C>     the command class
          * @param player  the issuing player
          * @param type    the command type
          * @param command the command
-         * @param <C>     the command class
          * @throws IllegalStateException if the player's slot holds no record of a player in the network ids {@code 0} to {@code 7}
          */
         @Override
@@ -159,7 +160,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * A departure of another participant with the tick the session took it at.
+     * Holds a departure of another participant with the tick the session took it at.
      */
     private static final class LoggedDeparture {
         private final @NotNull PeerDeparture departure;
@@ -178,7 +179,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * The write of a saved game that a run of a tick captured, held until the tick is confirmed.
+     * Holds the write of a saved game that a run of a tick captured until the tick is confirmed.
      */
     private static final class HeldSave {
         private final @NotNull Runnable write;
@@ -412,10 +413,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     /**
      * Receives one session command of a recorded tick; the live game's turn steps carry the commands, so the loop keeps none.
      *
+     * @param <C>     the command class
      * @param player  the issuing player
      * @param type    the command type
      * @param command the command
-     * @param <C>     the command class
      */
     @Override
     public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {

@@ -40,15 +40,6 @@ import java.util.Arrays;
  */
 public final class LocalInterfaceState implements MachineInputSource, LocalSnapshotContributor {
     /**
-     * The mask of the low WORD.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The mask of the low BYTE.
-     */
-    private static final int BYTE_MASK = 0xFF;
-
-    /**
      * The classic address of the mouse button WORD.
      */
     public static final int MOUSE_BUTTONS_ADDRESS = 0x6CDDC0;
@@ -127,6 +118,15 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
      * The number of scroll steps of one scroll speed row.
      */
     public static final int SCROLL_STEP_COUNT = 7;
+
+    /**
+     * The mask of the low WORD.
+     */
+    private static final int WORD_MASK = 0xFFFF;
+    /**
+     * The mask of the low BYTE.
+     */
+    private static final int BYTE_MASK = 0xFF;
 
     /**
      * The milliseconds that must pass for an interface tick.
@@ -345,7 +345,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * @return the displayed button set WORD, which an EUD write may have changed (the next refresh then finds the shown set different and redraws it)
+     * @return the displayed button set WORD, which an EUD write may have changed
      * @throws UnsupportedOperationException if the interface did not supply it
      */
     public int getDisplayedButtonSet() {
@@ -374,7 +374,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * @return the glue palette DWORD, which an EUD write may have changed (the next glue screen then reloads its palette when it differs)
+     * @return the glue palette DWORD, which an EUD write may have changed
      * @throws UnsupportedOperationException if the interface did not supply it
      */
     public int getGluePalette() {
@@ -393,7 +393,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * @return the unit-speech mute DWORD ({@code 0} at game start: the sound init resets it)
+     * @return the unit-speech mute DWORD, {@code 0} at game start
      */
     public int getUnitSpeechMuted() {
         return this.unitSpeechMuted;
@@ -454,7 +454,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * @return the selection refresh BYTE ({@code 0} whenever triggers run: the interface clears it in the same call that sets it); nonzero asks the interface to re-copy the selection
+     * @return the selection refresh BYTE, {@code 0} whenever triggers run; nonzero asks the interface to re-copy the selection
      */
     public int getSelectionRefresh() {
         return this.selectionRefresh;
@@ -579,7 +579,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     /**
      * Sets one DWORD of the status panel cache as the panel builders do (DWORD 0 with the displayed unit's hit points,
      * the cargo view DWORDs 1..8 with the carried units'); the other DWORDs keep their values. A cache the interface never
-     * supplied starts as zeros, the interface's memory at process start.
+     * supplied starts as zeros.
      *
      * @param index the DWORD index {@code 0..11}
      * @param value the value

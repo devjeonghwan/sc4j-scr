@@ -5,9 +5,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The native policy of the waiting-for-players dialog: the countdown never holds. It counts down from its full count, or from two less than the
- * last count when the previous dialog closed less than two minutes before, one second per second, to zero, at which a person may drop the
- * awaited players.
+ * Applies the native policy of the waiting-for-players dialog: the countdown never holds. It counts down from its full count, or from two
+ * less than the last count when the previous dialog closed less than two minutes before, one second per second, to zero, at which a person
+ * may drop the awaited players.
  */
 public final class NativeWaitPolicy implements WaitPolicy {
     /**

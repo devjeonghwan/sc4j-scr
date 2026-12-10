@@ -292,7 +292,7 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * @return the owned count grid ({@link #FLYING_GRID_SIZE} bytes), borrowed by state hashing and by the EUD region of the grid, or {@code null} before allocation
+     * @return the owned count grid ({@link #FLYING_GRID_SIZE} bytes), which state hashing and EUD read, or {@code null} before allocation
      */
     public byte @Nullable [] getFlyingUnitCounts() {
         return this.repulsion.getCellCounts();
@@ -352,8 +352,7 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Empties edge storage, query markers and the flying-unit grid before saved units are registered again. The grid
-     * retains its storage for EUD access.
+     * Empties edge storage, query markers and the flying-unit grid before saved units are registered again. The grid keeps its storage.
      */
     public void clear() {
         this.repulsion.clear();
@@ -466,8 +465,8 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Moves a flyer to the grid cell of its sprite when it left its cell, and makes a displaced flyer close to its
-     * destination take the given position as its destination ({@link FlyerRepulsion#updateCell}).
+     * Moves a flyer to the grid cell of its sprite when it left its cell, and makes a displaced flyer close to its destination take the given
+     * position as its destination ({@link FlyerRepulsion#updateCell}).
      *
      * @param unit      the flyer to move between cells
      * @param units     the unit type table
@@ -521,11 +520,11 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     /**
      * Inserts sprite coordinates and signed WORD unit extents, minimum edges before maximum edges ({@link SortedEdgeIndex#insert}).
      * <p>
-     * Subunits do not enter the index. A primary unit may still be the uncommitted free head because building registration precedes pool commitment.
+     * Subunits do not enter the index. A primary unit may still be the uncommitted free head of the pool.
      *
      * @param unit  the unit to insert
      * @param units the unit type table
-     * @throws UnsupportedOperationException if the unit is not from the owning pool, its type lies past {@link ScrUnitIds#NONE}, it has no sprite or the edge storage is full
+     * @throws UnsupportedOperationException if the unit is foreign, its type is past {@link ScrUnitIds#NONE}, it has no sprite or no edge is free
      */
     public void insert(@NotNull Unit unit, @NotNull ScrUnitTypeView units) {
         int unitIndex = unit.getIndex();
@@ -560,10 +559,9 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Removes both edges on each axis without changing the order of surviving entries: the count drops by one, the
-     * maximum edges go, the count drops again and the minimum edges go. Each removal renumbers the following entries'
-     * units and moves them down one slot, leaving the old last entry in place past the count, so the bytes past the
-     * count retain the removed traversal's trailing entries.
+     * Removes both edges on each axis without changing the order of surviving entries: the count drops by one, the maximum edges go, the count
+     * drops again and the minimum edges go. Each removal renumbers the following entries' units and moves them down one slot, leaving the old
+     * last entry in place past the count, so the bytes past the count retain the removed traversal's trailing entries.
      * <p>
      * All reciprocal indices of the removed unit become {@code -1}. Pool allocation, terrain occupancy and flying-unit registration remain the
      * caller's responsibility.
@@ -598,8 +596,8 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Moves a unit's edges by the displacement of its sprite and swaps them past their neighbors until the arrays are
-     * sorted again (the leading edge first).
+     * Moves a unit's edges by the displacement of its sprite and swaps them past their neighbors until the arrays are sorted again (the leading
+     * edge first).
      *
      * @param unit             the unit whose sprite has already moved
      * @param horizontalChange the signed DWORD horizontal displacement
@@ -610,8 +608,8 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Notifies the collisions of a unit with the indexed candidates of its extent: a grounded building candidate marks
-     * the unit as colliding, and an overlapping ground candidate is marked as colliding.
+     * Notifies the collisions of a unit with the indexed candidates of its extent: a grounded building candidate marks the unit as colliding, and
+     * an overlapping ground candidate is marked as colliding.
      * <p>
      * Candidates are traversed in query order with inclusive overlap comparisons, using shared result storage.
      *
@@ -843,15 +841,15 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Collects moving ground candidates near an indexed unit in four ordered edge scans (horizontal forward and
-     * backward, then vertical forward and backward), up to a limit.
+     * Collects moving ground candidates near an indexed unit in four ordered edge scans (horizontal forward and backward, then vertical forward
+     * and backward), up to a limit.
      *
      * @param rules    the collision rules of the game
      * @param incoming the indexed incoming unit
-     * @param range    the original unsigned WORD expansion on both axes
+     * @param range    the unsigned WORD expansion on both axes
      * @param limit    the positive accepted-entry limit
      * @param results  caller-owned storage for one-based pool indices
-     * @return the number of accepted entries, including original duplicates
+     * @return the number of accepted entries, including duplicates
      * @throws IllegalArgumentException if the limit is not positive or exceeds the result storage
      * @throws IllegalStateException    if the incoming unit or a scanned candidate has no sprite
      */
@@ -915,8 +913,8 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Returns the first unit of the ordered destination query whose extent, grown by the moving unit's extent, contains
-     * the destination and that blocks the path of the moving unit.
+     * Returns the first unit of the ordered destination query whose extent, grown by the moving unit's extent, contains the destination and that
+     * blocks the path of the moving unit.
      *
      * @param rules             the collision rules of the game
      * @param incoming          the moving unit
@@ -973,8 +971,8 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Collects the units of the unexpanded rectangle query into the shared result storage, read back with
-     * {@link #getPlacementCandidate}; the next query of the index replaces them.
+     * Collects the units of the unexpanded rectangle query into the shared result storage, read back with {@link #getPlacementCandidate}; the
+     * next query of the index replaces them.
      *
      * @param left  the left WORD boundary
      * @param upper the upper WORD boundary

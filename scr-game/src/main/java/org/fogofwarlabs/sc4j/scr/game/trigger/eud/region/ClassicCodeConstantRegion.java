@@ -80,7 +80,6 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
     @Override
     public void writeByte(int offset, int value) {
         int shift = offset * Byte.SIZE;
-
         int previous = this.written ? this.storedValue : this.constants.getValue(this.base);
 
         this.storedValue = LittleEndianUtils.replaceByte(previous, shift, value);

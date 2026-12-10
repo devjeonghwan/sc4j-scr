@@ -21,7 +21,7 @@ import java.util.Locale;
  * Sending copies the used bytes, Keep Alive for an empty turn, and queues the next turn's Sync command. Bytes beyond the
  * length retain earlier turns. Once a game starts its Sync records ({@link #startSync}), the queued Sync command carries
  * the newest record of its ring at the time it is queued, and a sent turn's leading Sync command carries the newest record
- * at the time it is sent. EUD writes that change the Sync command stop explicitly.
+ * at the time it is sent. An EUD write that changes the queued Sync command throws.
  * <p>
  * A command that does not fit the turn sends the turn early through the game's turn sender ({@link #setTurnSender}), as an extra turn,
  * and starts the next turn with it; while too many turns are in transit ({@link #MAXIMUM_TURNS_IN_TRANSIT}) the command is dropped.
@@ -38,10 +38,12 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
      * The buffer size.
      */
     public static final int SIZE = 0x200;
+
     /**
      * The bound on the turns in transit plus the game's base turns in transit below which a command that does not fit sends the turn early.
      */
     public static final int MAXIMUM_TURNS_IN_TRANSIT = 16;
+
     /**
      * The Sync command type.
      */
@@ -60,7 +62,9 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
      * The offset of the first Sync record byte, after the command type.
      */
     private static final int RECORD_START = 1;
+
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The upper-case hexadecimal digits of the byte values in the messages.
      */
@@ -209,9 +213,10 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
             TurnSender sender = this.turnSender;
 
             if (sender == null) {
-                throw Exceptions.newIllegalStateException("Queuing {0} command bytes on {1} passes the maximum turn bytes 0x{2}, and no turn sender is set.",
-                                                          command.length, this.length,
-                                                          Integer.toHexString(this.maximumBytes).toUpperCase(Locale.ROOT));
+                throw Exceptions.newIllegalStateException(
+                        "Queuing {0} command bytes on {1} passes the maximum turn bytes 0x{2}, and no turn sender is set.",
+                        command.length, this.length, Integer.toHexString(this.maximumBytes).toUpperCase(Locale.ROOT)
+                );
             }
 
             if (sender.getTurnsInTransit() >= MAXIMUM_TURNS_IN_TRANSIT - this.baseTurnsInTransit) {

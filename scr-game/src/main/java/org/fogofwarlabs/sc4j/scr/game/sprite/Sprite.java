@@ -492,7 +492,7 @@ public final class Sprite extends Entity {
     /**
      * Links an unowned image at the head of the list: above every image, drawn after them, or as the only image of an empty list.
      * <p>
-     * Main-image identity is assigned separately by creation and retirement logic.
+     * The main image does not change; the caller sets it ({@link #setMainImage}).
      *
      * @param image the detached image
      * @throws IllegalStateException if the image already belongs to a sprite
@@ -565,7 +565,7 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * Unlinks a list member without changing the independently retained main-image reference.
+     * Unlinks an image from the list; the main image does not change.
      *
      * @param image the image to detach
      * @return {@code true} if the image was attached to this sprite, {@code false} otherwise
@@ -581,7 +581,7 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * Detaches all images while retaining the main-image reference until its caller replaces it.
+     * Detaches every image; the main image does not change.
      */
     public void clearImages() {
         for (SpriteImage image : this.images) {

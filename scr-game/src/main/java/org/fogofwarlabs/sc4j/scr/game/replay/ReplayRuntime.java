@@ -758,9 +758,11 @@ public final class ReplayRuntime implements AutoCloseable {
      * Returns the engine replay player that runs the session's game loops as ticks of the game's simulation. Its pacer takes the game's frame
      * duration ({@link GameSpeed#getTickRate()}) at the start, after a restore and when the replay speed is configured ({@link #configureSpeed}),
      * and a driver that updates the player sets the current frame duration on the pacer before each update.
+     * <p>
+     * A runtime whose session the engine's replay player runs ({@link #createStart}) and a live game whose network session runs the game loops
+     * ({@link #setSimulationDriver}) have no player.
      *
-     * @return the player, or {@code null} until all startup effects complete, for a runtime whose session the engine's replay player runs
-     *         ({@link #createStart}) and for a live game whose network session runs the game loops ({@link #setSimulationDriver})
+     * @return the player, or {@code null} until all startup effects complete or without a player of the runtime
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -855,7 +857,7 @@ public final class ReplayRuntime implements AutoCloseable {
     /**
      * Makes a live game's network session run the game loops: the start creates no replay player of the runtime, and each game loop runs
      * through the driver ({@link #runTick()}). The driver runs the ticks of the runtime's simulation ({@link #getSimulation()}), which stays
-     * without inputs after the startup phases, so that the session binds its inputs; the session's inputs run the replay session's game loop
+     * without inputs after the startup phases; the network session binds its own inputs, which run the replay session's game loop
      * ({@link ReplaySession#prepare}, {@link ReplaySession#submitInputs}).
      *
      * @param driver the driver of the runtime's simulation, whose session may be created after the start; until then it runs no tick
@@ -1205,8 +1207,7 @@ public final class ReplayRuntime implements AutoCloseable {
      * display update ({@link ReplayDisplay}). A failed call retains its partial state and its failure ({@link #getFailure()}), which prevents
      * subsequent attempts.
      *
-     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended, or a network
-     *         session's driver ran no tick)
+     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished, the game ended or a network session's driver ran no tick)
      * @throws IllegalStateException if startup is incomplete or a failure is retained
      */
     public boolean runTick() {

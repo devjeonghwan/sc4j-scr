@@ -21,7 +21,7 @@ public final class PauseNotices {
     }
 
     /**
-     * @return the held notices
+     * @return the number of held notices
      */
     public int getCount() {
         return this.notices.size();

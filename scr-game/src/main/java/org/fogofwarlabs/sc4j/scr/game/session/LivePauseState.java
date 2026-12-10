@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * The {@link PauseState} a {@link LiveGame} keeps for its pause rule and updates at its executed turn steps.
+ * Holds the {@link PauseState} a {@link LiveGame} keeps for its pause rule and updates at its executed turn steps.
  * <p>
  * The state snapshot holds every value ({@link #writeSnapshot}).
  */
@@ -17,6 +17,7 @@ final class LivePauseState implements PauseState, SnapshotContributor {
     private static boolean isSlotSet(int slots, int slot) {
         return slot >= 0 && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && (slots & 1 << slot) != 0;
     }
+
 
     private boolean networkGame;
     /**

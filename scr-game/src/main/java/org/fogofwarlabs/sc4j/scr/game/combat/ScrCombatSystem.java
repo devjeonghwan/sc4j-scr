@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * damage after armor and shields ({@link UnitDamage#dealUnitDamage}). The view holds no state and is no state hash contributor.
  * <p>
  * The weapon mounts of a unit are its {@code units.dat} ground weapon and air weapon, in that order, each present only if the unit has it; a
- * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's native hit points DWORD. The engine
+ * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's hit points DWORD. The engine
  * operations without an instruction limit run the SC:R routines with the limit of the current frame.
  * <p>
  * A weapon hit (armor, shields, the hit count and the facing of the attacker) stays inside the SC:R weapon rules of {@link UnitDamage}.
@@ -242,7 +243,7 @@ public final class ScrCombatSystem implements CombatSystem {
      * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range; the mount then waits
      * for its weapon's cooldown.
      * <p>
-     * The SC:R weapon fire aims at the order target: a target that is not the unit's order target is not fired at. The fire is the native fire
+     * The SC:R weapon fire aims at the order target: a target that is not the unit's order target is not fired at. The fire is the weapon fire
      * of the order target ({@link UnitAttack#fireWeapon}), which starts the attack animation and both weapon cooldowns.
      *
      * @param unit       the attacking unit
@@ -331,10 +332,10 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
-     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A
-     * projectile system calls it when a projectile arrives.
+     * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A projectile system calls it when a
+     * projectile arrives.
      * <p>
-     * An SC:R weapon hit needs its attacking unit, whose owner and facing the native rules read.
+     * An SC:R weapon hit needs its attacking unit, whose owner and facing the weapon rules read.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives

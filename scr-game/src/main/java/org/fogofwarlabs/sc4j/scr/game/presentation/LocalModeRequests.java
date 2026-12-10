@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the requests that the simulation makes to the local interface's cursor modes inside its ticks, in order, so that they reach the local
- * interface as effects of their tick ({@link PresentationEffects}) instead of at once: the cursor modes of a game whose effects are presented
+ * Holds the requests that the simulation makes to the local interface's cursor modes inside its ticks, in order; they reach the local interface
+ * as effects of their tick ({@link PresentationEffects}). These are the cursor modes of a game whose effects are presented
  * ({@link InterfaceLink#setEffectsPresented}). They are presentation only: neither the state hash nor the state snapshot covers them.
  */
 public final class LocalModeRequests implements LocalInterfaceMode {
@@ -30,6 +30,7 @@ public final class LocalModeRequests implements LocalInterfaceMode {
         LEAVE_MODES
     }
 
+
     private final @NotNull List<@NotNull Request> requests;
 
     /**
@@ -40,7 +41,7 @@ public final class LocalModeRequests implements LocalInterfaceMode {
     }
 
     /**
-     * @return the held requests
+     * @return the number of held requests
      */
     public int getCount() {
         return this.requests.size();

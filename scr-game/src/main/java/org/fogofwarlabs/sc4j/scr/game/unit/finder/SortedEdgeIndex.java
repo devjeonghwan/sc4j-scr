@@ -136,7 +136,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     private final int @NotNull [] queryMarkers;
     private final int @NotNull [] queryResults;
     /**
-     * The candidates of {@link #findInRectangle}, apart from the shared results so that its filter may run other queries.
+     * The candidates of {@link #findInRectangle}, kept apart from the shared results: its filter may run other queries.
      */
     private final int @NotNull [] filteredResults;
 

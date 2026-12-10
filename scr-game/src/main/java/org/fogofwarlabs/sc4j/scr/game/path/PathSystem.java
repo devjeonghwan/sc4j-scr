@@ -125,7 +125,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the original persistent path storage, or {@code null} before initialization
+     * @return the persistent path storage, or {@code null} before initialization
      */
     public @Nullable PathPool getPathPool() {
         return this.pathPool;
@@ -148,9 +148,9 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Sets the original persistent path storage.
+     * Sets the persistent path storage.
      *
-     * @param pathPool the initialized original persistent path storage
+     * @param pathPool the initialized persistent path storage
      */
     public void setPathPool(@NotNull PathPool pathPool) {
         this.pathPool = pathPool;

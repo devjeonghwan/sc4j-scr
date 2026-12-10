@@ -10,10 +10,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Runs the host display update of a game as a tick listener of the game's simulation: the local interface's display panels finish their frame
- * ({@link InterfaceLink#requestDisplayFrame}). The update runs after each startup phase ({@link #onSetupTick}), where the message lines then
- * expire on the host clock ({@link MessageLines#expireByHostClock}), and after each game loop that ran a frame and did not end the game
- * ({@link #onTick}), whose last frame step expired them ({@link ReplayFrameRunner#updateDisplayClock()}). After a restore the display panels
- * finish a frame of the restored game ({@link #onRestore}).
+ * ({@link InterfaceLink#requestDisplayFrame}). The update runs after each startup phase ({@link #onSetupTick}), after each game loop that
+ * completed its frame ({@link #onTick}) and after a restore ({@link #onRestore}).
  * <p>
  * The display listens after the replay session ({@link ReplaySession#createStart}).
  */
@@ -41,8 +39,8 @@ public final class ReplayDisplay implements TickListener {
      * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
      * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
-     * Runs the host display update of the startup phase, then expires the message lines on the host clock: a startup phase runs once and never
-     * again.
+     * Runs the host display update of the startup phase, then expires the message lines on the host clock
+     * ({@link MessageLines#expireByHostClock}).
      *
      * @param game the game in its state after the setup tick
      * @throws UnsupportedOperationException if the local interface refuses the display frame

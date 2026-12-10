@@ -79,7 +79,6 @@ public final class SpriteEffect extends Entity {
         return this.life;
     }
 
-
     /**
      * Sets the sprite; only the owning pool attaches and clears it.
      *

@@ -136,8 +136,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     }
 
     /**
-     * Checks the computer-unit prelude of the queue activation: whether a burrowed unit with a computer record must unburrow before the queued order.
-     * Die, Burrowed, Unburrowing and ComputerAI orders, Spider Mines and a Lurker's Guard or AttackFixedRange keep the unit burrowed.
+     * Checks the computer-unit prelude of the queue activation: whether a burrowed unit with a computer record must unburrow before the queued
+     * order. Die, Burrowed, Unburrowing and ComputerAI orders, Spider Mines and a Lurker's Guard or AttackFixedRange keep the unit burrowed.
      *
      * @param baseType the base type of the burrowed unit with a computer record ({@link Game#getBaseType(Unit)})
      * @param orderId  the order of the queue head

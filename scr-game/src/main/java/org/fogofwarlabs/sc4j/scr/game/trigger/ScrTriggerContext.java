@@ -2771,7 +2771,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
                 execution.bind(this, player);
 
                 this.playerRecords[player][index] = execution;
-                                                    offset += TriggerRecordCodec.RECORD_SIZE;
+                offset += TriggerRecordCodec.RECORD_SIZE;
             }
         }
     }
@@ -3222,9 +3222,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The hash leaves out the state that follows the local player or the playback, so peers and a replay of the game hash equal games: the local
      * player, the replay observation, the multiplayer session flag, which a network game sets and its replay playback clears, the victory
      * countdown, the outcome display, the pending Center View and the shadows of the local player's identity in the address space
-     * ({@link ClassicShadowedHostRegion#computeStateHash}). It also leaves out the wait frame duration and the
-     * instruction limit, which the caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an
-     * update takes, and the countdown display, which is presentation.
+     * ({@link ClassicShadowedHostRegion#computeStateHash}). It also leaves out the wait frame duration and the instruction limit, which the
+     * caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an update takes, and the
+     * countdown display, which is presentation.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including retained scheduling effects

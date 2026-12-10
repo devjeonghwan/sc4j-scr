@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,8 +37,8 @@ public final class ScrComputerController implements ComputerController {
 
 
     /**
-     * Runs the decisions of this computer player at the point of the frame where its system's schedule reaches it: the player issues its
-     * orders and uses the other systems of the game.
+     * Runs the decisions of this computer player at the point of the tick where its system's schedule reaches it: the player issues its
+     * orders ({@link OrderSystem}) and uses the other systems of the game.
      * <p>
      * Runs the computer branch of the player update of the running scheduler step: the budgets, the pending construction, the supply budget,
      * the military records, the region defense and the town requests, with the elapsed trigger clock of that step.

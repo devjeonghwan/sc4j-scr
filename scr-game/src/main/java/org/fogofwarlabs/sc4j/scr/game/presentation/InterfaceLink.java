@@ -243,16 +243,14 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * @return the local interface's selection the simulation reports to; without a local interface a {@link HeadlessLocalSelection} holding {@link LocalSelection#CAPACITY} slots
+     * @return the local interface's selection the simulation reports to, or a {@link HeadlessLocalSelection} without a local interface
      */
     public @NotNull LocalSelection getLocalSelection() {
         return this.localSelection;
     }
 
     /**
-     * @return the cursor modes the simulation ends: the requests that a presentation effect of the tick presents while the effects are presented
-     *         ({@link #setEffectsPresented}), otherwise the local interface's cursor modes, or {@link LocalInterfaceMode#NONE} without a local
-     *         interface
+     * @return the held requests while the effects are presented, else the local cursor modes or {@link LocalInterfaceMode#NONE}
      */
     public @NotNull LocalInterfaceMode getLocalInterfaceMode() {
         return this.effectsPresented ? this.modeRequests : this.localInterfaceMode;

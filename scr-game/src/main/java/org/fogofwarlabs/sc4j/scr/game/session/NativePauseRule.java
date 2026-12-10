@@ -7,10 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * The native pause rule: outside a network game a player always pauses; in one a human player pauses while it has pauses left, each pause takes
- * one of its {@value GameContext#INITIAL_PAUSES}, and any player resumes. The game never resumes by itself. The counts are the game context's pause bytes
- * ({@link GameContext#getContextPauses()}), which the EUD emulation and the saved game serve; the game context's state snapshot holds them, so the
- * rule writes no state of its own ({@link #canSnapshot()}).
+ * Applies the native pause rule: outside a network game a player always pauses; in one a human player pauses while it has pauses left,
+ * each pause takes one of its {@value GameContext#INITIAL_PAUSES}, and any player resumes. The game never resumes by itself.
+ * <p>
+ * The counts are the game context's pause bytes ({@link GameContext#getContextPauses()}), which the EUD emulation and the saved game serve. The
+ * game context's state snapshot holds them; the rule writes no state of its own ({@link #canSnapshot()}).
  */
 public final class NativePauseRule implements PauseRule {
     /**

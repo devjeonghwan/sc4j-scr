@@ -35,6 +35,7 @@ public final class TextReport {
         LINE_MEMORY
     }
 
+
     private final @NotNull Kind kind;
     private final MessageLines.@Nullable TextSource source;
     private final int sender;
@@ -100,8 +101,7 @@ public final class TextReport {
     }
 
     /**
-     * @return the kind of the text of a {@link Kind#CHAT} or {@link Kind#TEXT} report, or {@code null} for a chat line without one and for the
-     *         other kinds
+     * @return the kind of the text of a {@link Kind#CHAT} or {@link Kind#TEXT} report, or {@code null} for a chat line without one and other kinds
      */
     public MessageLines.@Nullable TextSource getSource() {
         return this.source;
@@ -115,8 +115,7 @@ public final class TextReport {
     }
 
     /**
-     * @return the formatted line of a {@link Kind#CHAT} or {@link Kind#TEXT} report, the same array every delivery passes on, or the line bytes
-     *         up to the first zero of the other kinds
+     * @return the formatted line of a {@link Kind#CHAT} or {@link Kind#TEXT} report, shared by every delivery, else the line bytes up to the first zero
      */
     public byte @NotNull [] getText() {
         return this.text;
@@ -248,9 +247,8 @@ public final class TextReport {
 
     /**
      * Creates the key of the presentation effect of this report by its content: its kind, text source and sender, with its text, and for a line
-     * that a memory write changed the written line. The rotating line positions of a written text stay out of the key, so that a run again of
-     * the tick after a tick that added or removed a line keys the same text alike; equal texts of one run are told apart by their occurrence
-     * ({@link EffectKey#getOccurrence()}).
+     * that a memory write changed the written line. The rotating line positions of a written text are not part of the key; equal texts of one
+     * run differ by their occurrence ({@link EffectKey#getOccurrence()}).
      *
      * @return the created {@link EffectKey} instance, the first of its content
      */

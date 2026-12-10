@@ -46,6 +46,7 @@ public final class TriggerLocations implements TriggerRegions {
      * The location elevation flag of an air unit over height {@code 0}; heights {@code 1} and {@code 2} follow.
      */
     static final int AIR_ELEVATION_FLAG = 0x8;
+
     private static final int WORD_MASK = 0xFFFF;
 
     /**
@@ -275,8 +276,7 @@ public final class TriggerLocations implements TriggerRegions {
      * Finds the game's location of a region.
      *
      * @param region the region as the map names it
-     * @return the game's location of the region's index, or {@code null} if the region is no location of the game's map or the game has no
-     *         trigger state
+     * @return the game's location of the region's index, or {@code null} if the region is no location of the game's map or the game has no trigger state
      */
     private @Nullable TriggerLocation findLocation(@NotNull WorldRegion region) {
         ScrTriggerContext context = this.game.getTriggerContext();

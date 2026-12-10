@@ -85,8 +85,7 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
     /**
      * Creates a {@link ClassicUnitPointerRegion} instance for the unit-list heads {@link #UNIT_LISTS}: first hidden unit, last dying unit, first
-     * active unit, first map revealer, first free slot and last free slot (the tail that the initialization clears and the free-list insertion and
-     * removal then keep, {@link UnitPool#getLastFreeIndex()}).
+     * active unit, first map revealer, first free slot and last free slot ({@link UnitPool#getLastFreeIndex()}).
      *
      * @param pool the unit pool of at least 1700 slots
      * @return the created {@link ClassicUnitPointerRegion} instance
@@ -106,8 +105,7 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
     }
 
     /**
-     * Creates a {@link ClassicUnitPointerRegion} instance for the owner-list heads {@link #OWNER_LISTS}: the first unit of each owner's list (the
-     * game start clears the twelve pointers; storage initialization prepends).
+     * Creates a {@link ClassicUnitPointerRegion} instance for the owner-list heads {@link #OWNER_LISTS}: the first unit of each owner's list.
      *
      * @param pool the unit pool of at least 1700 slots
      * @return the created {@link ClassicUnitPointerRegion} instance

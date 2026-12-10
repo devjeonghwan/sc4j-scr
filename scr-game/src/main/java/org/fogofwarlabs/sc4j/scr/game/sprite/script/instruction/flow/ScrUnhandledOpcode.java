@@ -31,6 +31,7 @@ public final class ScrUnhandledOpcode extends ScrInstruction {
      * @param context the running animation of one object
      * @return how the program continues
      * @throws UnsupportedOperationException if a bounded update meets the instruction and does not run it
+     * @throws IllegalStateException         if any other update runs the instruction
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {

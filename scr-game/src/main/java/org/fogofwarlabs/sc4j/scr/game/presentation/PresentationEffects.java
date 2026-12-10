@@ -26,8 +26,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Submits the presentation effects of a game's ticks to the effect journal of its simulation ({@link TickEffects}) as a tick listener, so that a
- * tick that runs again after a restore presents nothing twice and takes back what its new run no longer has; the client plays them through a
+ * Submits the presentation effects of a game's ticks to the effect journal of its simulation ({@link TickEffects}) as a tick listener: a tick
+ * that runs again after a restore presents nothing twice and takes back what its new run no longer has. The client plays them through a
  * {@link PresentationSink}. After every setup tick and every run of a tick, it submits in this order:
  * <ul>
  *     <li>the text reports of the message lines ({@link MessageLines#takeTextReports()}) and the cursor mode requests
@@ -45,8 +45,8 @@ import java.util.function.Supplier;
  */
 public final class PresentationEffects implements TickListener {
     /**
-     * The ticks after its own within which a later trigger sound of the same path takes over a trigger sound that a run again of its tick no
-     * longer plays ({@link TickEffects#submit(int, Object, Object, TickEffect, int)}): one second of game time at the fastest speed.
+     * The ticks after its own within which a later trigger sound of the same path takes over a trigger sound that a rerun of its tick no longer
+     * plays ({@link TickEffects#submit(int, Object, Object, TickEffect, int)}): one second of game time at the fastest speed.
      */
     public static final int TRIGGER_SOUND_MATCH_WINDOW = 24;
 
@@ -101,6 +101,7 @@ public final class PresentationEffects implements TickListener {
             }
         }
     }
+
 
     private final @NotNull ReplayRuntime runtime;
     private final @NotNull PresentationSink sink;

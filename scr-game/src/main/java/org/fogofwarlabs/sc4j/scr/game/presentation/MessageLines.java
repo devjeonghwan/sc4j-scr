@@ -243,8 +243,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
          * @param color     the packed {@code 0xRRGGBBAA} starting color (the sender's player color), or {@code 0}
          * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a whisper of a player outside the game
          * @param textStart the index of the text in the line, after the sender prefix
-         * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a line it does not receive, such as the
-         *                  local player's own line, a sent whisper or a line of a slot without a prefix
+         * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a line it does not receive
          */
         void onChatWritten(byte @NotNull [] line, int style, int color, int sender, int textStart, @Nullable TextSource source);
     }
@@ -388,6 +387,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
         return line;
     }
+
 
     private final byte @NotNull [] lines;
     private final int @NotNull [] deadlines;
@@ -983,7 +983,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * @param unitType  the unit type
      * @param positionX the horizontal position the format receives
      * @param positionY the vertical position the format receives
-     * @throws UnsupportedOperationException if the localized format has a conversion other than {@code %%}, the first {@code %s} and the first two {@code %d}
+     * @throws UnsupportedOperationException if the format has a conversion other than {@code %%}, the first {@code %s} and the first two {@code %d}
      */
     public void writeUnplaceable(@Nullable String mapName, int unitType, int positionX, int positionY) {
         StatusTexts texts = this.statusTexts;
@@ -1165,8 +1165,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * @param color     the packed {@code 0xRRGGBBAA} starting color, or {@code 0}
      * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a player outside the game
      * @param textStart the index of the sender's text in the line
-     * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a text it does not receive, such as the
-     *                  local player's
+     * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a text it does not receive
      */
     private void writeChatLine(byte @NotNull [] line, int style, int color, int sender, int textStart, @Nullable TextSource source) {
         long clock = this.readHostClock();

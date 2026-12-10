@@ -36,37 +36,30 @@ public final class ClassicPoolHeads {
      * The first free bullet head.
      */
     private static final int BULLET_FIRST_FREE = 0x64EED8;
-
     /**
      * The last free bullet head.
      */
     private static final int BULLET_LAST_FREE = 0x64EEDC;
-
     /**
      * The first free image head.
      */
     private static final int IMAGE_FIRST_FREE = 0x57EB68;
-
     /**
      * The last free image head.
      */
     private static final int IMAGE_LAST_FREE = 0x57EB70;
-
     /**
      * The first free sprite head.
      */
     private static final int SPRITE_FIRST_FREE = 0x63FE30;
-
     /**
      * The last free sprite head.
      */
     private static final int SPRITE_LAST_FREE = 0x63FE34;
-
     /**
      * The first free order head.
      */
     private static final int ORDER_FIRST_FREE = 0x64B2E0;
-
     /**
      * The last free order head.
      */
@@ -325,7 +318,6 @@ public final class ClassicPoolHeads {
 
 
     private final @NotNull List<ClassicRegion> regions;
-
     private final @NotNull List<PoolList> lists;
 
     private ClassicPoolHeads() {

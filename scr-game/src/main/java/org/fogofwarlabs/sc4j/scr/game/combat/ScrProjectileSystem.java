@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -19,16 +20,14 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Serves the native bullet list of an SC:R game ({@link ProjectilePhase.Context}) as the engine {@link ProjectileSystem}: the active bullet
- * count, the weapon of a bullet in flight and the launch of a weapon's bullet through the native bullet launch of the attack routines
- * ({@link UnitAttack}). The view holds no state and is no state hash contributor: the SC:R game hashes the bullet list with its frame
+ * Serves the bullet list of an SC:R game ({@link ProjectilePhase.Context}) as the engine {@link ProjectileSystem}: the active bullet count, the
+ * weapon of a bullet in flight and the launch of a weapon's bullet through the bullet launch of the attack routines ({@link UnitAttack}). The view holds no state and is no state hash contributor: the SC:R game hashes the bullet list with its frame
  * ({@link GameFrame#computeStateHash}). The engine game snapshots the bullets with their pool; this system's snapshot writes the rest of the
  * bullet list, its list state and the references of the bullets ({@link #writeSnapshot}).
  * <p>
- * The bullets move in the bullet step of the world phases ({@link ProjectilePhase#updateBullets}), which the SC:R frame runs at the native
- * position of the step; this system is no tick phase of its own. The motion of the bullets is their native flingy state
- * ({@link org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity}), not the engine motion state columns ({@link #getMotionState} is
- * {@code null}).
+ * The bullets move in the bullet step of the world phases ({@link ProjectilePhase#updateBullets}), which the SC:R frame runs in native order;
+ * this system is no tick phase of its own. The motion of the bullets is their flingy state ({@link FlingyEntity}), not the engine motion state
+ * columns ({@link #getMotionState} is {@code null}).
  */
 public final class ScrProjectileSystem implements ProjectileSystem, SnapshotContributor {
     private @Nullable Game game;

@@ -71,8 +71,8 @@ public final class ClassicStorageRegion implements ClassicRegion {
                                                             0x66D8C0, 0x68C238, 0x6CEFF0, 0x6D0F24};
 
     /**
-     * The terrain contour tables of the contour builder (read only while a map loads, so a write during a game changes
-     * nothing it uses): {base, host bytes}, the bytes that hold the constants of {@link TerrainContours}.
+     * The terrain contour tables of the contour builder, read only while a map loads: {base, host bytes}, the bytes that hold the constants
+     * of {@link TerrainContours}.
      */
     private static final Object @NotNull [] @NotNull [] TERRAIN_CONTOURS = {
             {0x515AF8, "ff000100020001000300010002000100"}, // Initial directions

@@ -12,9 +12,8 @@ import java.io.IOException;
  * One location of a game: the current pixel rectangle, name string and elevation flags of a map location ({@link MapLocation}), which Move
  * Location and EUD writes change.
  * <p>
- * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the region with its current
- * bounds ({@link WorldRegion}) that the trigger regions of its game ({@link TriggerLocations#resolve}) resolve the map location of the same index
- * to, and it reads them on every query.
+ * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the {@link WorldRegion} that
+ * {@link TriggerLocations#resolve} returns for the map location of the same index, and it reads its current bounds on every query.
  */
 public final class TriggerLocation implements WorldRegion {
     /**

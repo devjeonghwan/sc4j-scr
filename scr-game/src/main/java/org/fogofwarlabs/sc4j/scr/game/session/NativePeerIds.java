@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,7 +11,7 @@ import java.util.*;
 /**
  * Maps the participants of an engine network session to the native network ids of the game's records: each participant's peer to the
  * network id its player or observer record holds, the same on every machine. Players hold ids {@code 0} to {@code 7}, observers the ids of
- * their observer records ({@link org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup#getObserverSlot}).
+ * their observer records ({@link MeleeGameSetup#getObserverSlot}).
  */
 public final class NativePeerIds {
     private final @NotNull Map<@NotNull LockstepPeer, @NotNull Integer> playerIds;

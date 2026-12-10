@@ -83,14 +83,15 @@ import java.util.function.IntSupplier;
  * {@link RecordedCommandType} command whose player is the engine player of the record its issuer resolves to (the neutral player for an issuer
  * without one); the command handler runs each record as it is. A command that fails fails the engine tick, so the game runs no further tick.
  * <p>
- * The session's state between ticks is part of its game's state snapshot ({@link Game#writeSnapshot}, {@link #writeSnapshot}), so that the ticks
- * a restored game runs again take the commands and turns they took the first time.
+ * The session's state between ticks is part of its game's state snapshot ({@link Game#writeSnapshot}, {@link #writeSnapshot}): the ticks a
+ * restored game runs again take the commands and turns they took the first time.
  */
 public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListener, SnapshotContributor {
     /**
      * The block frame when no block is loaded.
      */
     private static final int NO_BLOCK = -1;
+
     /**
      * The offset of the Replay Speed command's paused byte (the speed configuration's mode) in its payload.
      */
@@ -103,6 +104,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * The offset of the Replay Speed command's factor DWORD in its payload.
      */
     private static final int REPLAY_SPEED_FACTOR_OFFSET = REPLAY_SPEED_SETTING_OFFSET + Integer.BYTES;
+
     /**
      * The factor above which Slow Down at {@link GameSpeed#FASTEST} and Speed Up at speed {@code 0} halve the factor.
      */

@@ -67,9 +67,9 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     }
 
     /**
-     * Sets the unit registry before owner population; it is installed once.
+     * Sets the unit registry once, before owner population.
      *
-     * @param registry the established registry context
+     * @param registry the unit registry
      * @throws IllegalStateException if a unit registry is already installed
      */
     public void setRegistry(@NotNull UnitRegistry registry) {

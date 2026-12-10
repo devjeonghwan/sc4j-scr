@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The {@code stat_txt} strings a plugin shows instead of those of the game's table, by their one-based IDs. An overridden string wins over
+ * Holds the {@code stat_txt} strings a plugin shows instead of those of the game's table, by their one-based IDs. An overridden string wins over
  * the installed table and over the table the EUD emulation commits; an overridden unit name also wins over the map's name of the unit type
  * ({@link org.fogofwarlabs.sc4j.scr.game.state.Game#getUnitDisplayName}). The change count grows with every change.
  * <p>

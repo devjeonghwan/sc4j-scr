@@ -174,8 +174,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
             return null;
         }
 
-        return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
-                                            unitType);
+        return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND), unitType);
     }
 
     /**
@@ -650,8 +649,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Checks whether a unit is a building under construction: a {@code units.dat} building without the completed status.
      */
     private boolean isUnderConstruction(@NotNull Unit unit) {
-        return (this.getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 &&
-               (unit.getStatus() & UnitStatusFlags.COMPLETED) == 0;
+        return (this.getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 && (unit.getStatus() & UnitStatusFlags.COMPLETED) == 0;
     }
 
     private int toUnitType(@NotNull UnitType type) {
