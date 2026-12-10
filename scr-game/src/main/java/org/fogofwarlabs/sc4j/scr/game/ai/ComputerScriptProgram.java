@@ -263,10 +263,10 @@ final class ComputerScriptProgram implements SnapshotContributor {
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * Reads the buffers in place, as the EUD regions of the two programs hold them.
+     * Reads the buffers in place.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds a buffer of another size or marks a resource with other bytes than this program's
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -109,9 +109,11 @@ public final class NativePauseRule implements PauseRule {
     }
 
     /**
-     * Tests whether this rule can write and read its state in a state snapshot.
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
-     * @return {@code true}: the counts are the game context's pause bytes, which the game context's snapshot holds
+     * @return {@code true}
      */
     @Override
     public boolean canSnapshot() {

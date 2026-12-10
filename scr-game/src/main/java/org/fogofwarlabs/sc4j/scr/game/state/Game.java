@@ -809,8 +809,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
+     * <p>
+     * The default declares nothing.
      * <p>
      * Declares the unit pool columns ({@link UnitPool#getColumns()}) on the engine unit pool, the flingy motion columns of the bullets
      * ({@link FlingyMotion#COLUMNS}) on the engine projectile pool, the sprite columns ({@link SpritePool#getColumns()}) on the engine sprite pool
@@ -841,11 +843,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the engine game, its random generator and its SC:R systems, creates the SC:R upgrade effects of the stats ({@link ScrStatModifiers}),
-     * and replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}); with
-     * game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}). The interface link takes the engine game's
-     * local action journal ({@link InterfaceLink#setLocalActions}). Then the plugins and memory sources of the mod's game extensions
-     * ({@link ScrGameExtensionUtils}) and the plugins of its simulation extensions ({@link ScrSimulationExtensionUtils}) are created.
+     * Replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}) and
+     * creates the plugins of the mod's game and simulation extensions.
      *
      * @param game the game
      * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
@@ -2738,8 +2737,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Brings the local state in line with the shared state the game just read from a snapshot: clears or rebuilds the local values that follow
-     * the shared entities, such as the local entities derived from them.
+     * Rebuilds the local state from the shared state just read from a snapshot.
      * <p>
      * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool unless the local section brought them back
      * ({@link SpriteSystem#rebuildSecondarySpriteEffects}), then links the selection nodes again: those of the local section when the restore read
@@ -2827,8 +2825,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Tests whether this part can write and read its state in its game: every simulation plugin can ({@link ScrSimulationPlugins#canSnapshot()}),
-     * and so can the replay session ({@link ReplaySession#canSnapshot()}).
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -2942,11 +2941,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. The temporary creep flag of the map tiles, which marks the
-     * creep graphics the local view shows, stays as it is.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The temporary creep flag of the map tiles stays as it is.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in which parts exist, or the values do not fit the parts
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -3053,12 +3053,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the state of the C runtime
-     * generator, the temporary creep flag of the map tiles, the local state of the interface link, the local vision and the linked selection
-     * nodes, which the restore links again ({@link #rebuildLocalState}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or its values do not fit the map or the sprites
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -3070,8 +3068,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-     * live values for the next first run.
+     * Writes the current values that the next tick reads.
      * <p>
      * Writes the state of the C runtime generator ({@link RuntimeRandom#writeMachineInputs}) and the values the client supplies before every tick
      * ({@link InterfaceLink#writeMachineInputs}).
@@ -3085,8 +3082,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
-     * before the next first run after a restore.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      *
      * @param reader the reader of the values
      * @throws IOException if the values end early or do not fit this source

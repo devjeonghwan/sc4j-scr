@@ -68,7 +68,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The game plugin system uses nothing from the engine game: it reads the plugins the SC:R game created.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -77,7 +77,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
     }
 
     /**
-     * Tests whether this part can write and read its state in its game: every plugin that writes its state with the snapshot can.
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -120,7 +122,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another number of plugins or other plugins that write their state, or values that do not fit a plugin
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -163,7 +165,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early, holds another number of plugins or other plugins that write local state, or values that do not fit a plugin
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -182,8 +184,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the state of the game's simulation plugins that hash their state
-     * ({@link ScrSimulationPlugins#contributeStateHash}); nothing for a game without simulation plugins or with none that hashes its state.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the state of the game's simulation plugins that hash their state ({@link ScrSimulationPlugins#contributeStateHash}).
      *
      * @param hash the hash being computed
      */

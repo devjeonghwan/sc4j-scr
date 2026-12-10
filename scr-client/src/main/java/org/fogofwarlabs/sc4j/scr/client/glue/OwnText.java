@@ -47,7 +47,9 @@ public enum OwnText implements TranslatedText {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.scr.client.glue.own", OwnText.class.getClassLoader());
 
     /**
-     * @return the key of the text in the catalog, {@code glue.} and the lower-case name
+     * The key is {@code glue.} followed by the lower-case name.
+     *
+     * @return the key of the text in its catalog
      */
     @Override
     public @NotNull String getTranslationKey() {

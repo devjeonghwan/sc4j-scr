@@ -662,7 +662,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * Color rows the snapshot does not hold are created again from the start colors at their next use.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, differs in the occupied slots or installed tables, or its values do not fit the tables
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

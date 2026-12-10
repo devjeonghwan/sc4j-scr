@@ -3459,9 +3459,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash: the position, the owner, the type
+     * ({@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#hashOf}), the lifecycle state and the release time.
      * <p>
-     * Mixes the engine unit state, then the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
+     * After them, mixes the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
      *
      * @param hash the hash being computed
      */

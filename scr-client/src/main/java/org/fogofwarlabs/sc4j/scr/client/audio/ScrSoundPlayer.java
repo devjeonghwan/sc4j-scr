@@ -61,13 +61,13 @@ public final class ScrSoundPlayer implements SoundPlayer {
 
 
     /**
-     * Plays a sound a tick raised and returns its playback, by which a rollback that removes the sound's tick stops it.
+     * Plays a sound a tick raised.
      * <p>
      * Plays nothing while the player is muted. Otherwise plays the sound at its world position by the native values the game took when it raised
      * it: its sound id and its voice.
      *
-     * @param effect the sound with its source entity or none, its sound type, its world position and the values the game took when it raised it
-     * @return the playback of the sound, or {@code null} if nothing started
+     * @param effect the sound
+     * @return the playback of the sound, or {@code null} if the sound did not start or cannot be stopped
      * @throws IllegalStateException if the sound has no native values
      * @throws NullPointerException  if the game was built without game data
      */

@@ -1016,7 +1016,7 @@ final class ReplaySessionTest {
              * Called once per recorded tick, before the tick's commands.
              *
              * @param tick     the tick
-             * @param tickHash supplies the state hash of the tick before its commands on demand ({@link Simulation#computeTickHash()})
+             * @param tickHash supplies the shared state hash before the tick's commands ({@link Simulation#computeSharedTickHash()})
              */
             @Override
             public void recordTick(int tick, @NotNull LongSupplier tickHash) {

@@ -1096,9 +1096,11 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Writes this part of the simulation state: the edge count, both axes' slot indices and coordinates (every entry, also those past the
-     * count), the minimum query dimensions and whether they are set. The edge indices on the units are written with the units; the query
-     * markers and the search counter are in the local section ({@link #writeLocalSnapshot}).
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the edge count, both axes' slot indices and coordinates (every entry, also those past the count), the minimum query dimensions and
+     * whether they are set. The edge indices on the units are written with the units; the query markers and the search counter are in the local
+     * section ({@link #writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -1115,11 +1117,12 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the edges and the query dimensions. The query markers and the
-     * search counter keep their values.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the edges and the query dimensions; the query markers and the search counter keep their values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another capacity or an edge count outside it
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -1142,7 +1145,9 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the query markers and the search counter value.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the query markers and the search counter value.
      *
      * @param writer the writer of the snapshot
      */
@@ -1153,11 +1158,12 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the query markers and
-     * the search counter value.
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the query markers and the search counter value.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

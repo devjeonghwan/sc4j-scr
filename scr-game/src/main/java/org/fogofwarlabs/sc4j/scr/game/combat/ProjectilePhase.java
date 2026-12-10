@@ -1240,7 +1240,7 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Writes this part of the simulation state.
+         * Writes this part of the simulation state: the position.
          * <p>
          * Writes the position, whether the bullet is active and its generation, the owner, weapon and behavior, the order state and signal, the
          * remaining time, the hit flags and whether the bullet is held, the target position, the remaining bounces and the near target index, and

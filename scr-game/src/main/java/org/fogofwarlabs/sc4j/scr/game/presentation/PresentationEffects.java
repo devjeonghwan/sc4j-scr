@@ -86,7 +86,7 @@ public final class PresentationEffects implements TickListener {
         }
 
         /**
-         * Cancels the effect after a rollback removed it from its tick, where it can still be taken back (a long sound that still plays).
+         * Cancels the effect after a rollback removed it from its tick, such as a sound that still plays.
          * <p>
          * Takes back the presentation through the handle of its play.
          */
@@ -122,8 +122,8 @@ public final class PresentationEffects implements TickListener {
     }
 
     /**
-     * Called after a setup tick ran, before the first tick ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick}). A setup tick
-     * runs once and never again: the effects it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * Called after a setup tick ran, before the first tick ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick}). A setup tick never runs again; its effects are
+     * submitted with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
      * Submits the effects of the setup tick that a setup tick can raise: those of every tick without the completed frame, the minimap pings and
      * the outcome.
@@ -149,8 +149,7 @@ public final class PresentationEffects implements TickListener {
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-     * systems rebuilt their local state already.
+     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
      * <p>
      * Clears the held presentation output of the discarded run that the state snapshot does not cover: the trigger events, the under-attack
      * alerts, the command errors, the unit notifications, the unit sounds, the text reports, the cursor mode requests, the pause notices and the

@@ -779,7 +779,7 @@ public final class SpriteImage extends Entity {
      * The visual type of the visual state stays as it is; the pool reads it with its columns.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -34,8 +34,6 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -45,11 +43,8 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
     }
 
     /**
-     * Brings the path of a unit to a destination up to date: a unit that has not reached its current waypoint keeps it,
-     * a unit at its waypoint advances to the next one, and a unit without a usable path gets a new one. The current
-     * waypoint afterwards is read with {@link #getWaypoint}.
-     * <p>
-     * The SC:R update is {@link UnitPath#update} with the destination WORD pair, the considered collision unit and without other moving units.
+     * Updates the path of a unit to a destination: the unit keeps its current waypoint until it reaches it, then advances to the next one; a
+     * unit without a usable path gets a new one. {@link #getWaypoint} reads the current waypoint.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the destination
@@ -69,8 +64,6 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
 
     /**
      * Checks whether a unit can reach a point over the terrain.
-     * <p>
-     * The SC:R test is {@link UnitPositioning#isGroundReachable}: a ground unit reaches a point of its terrain component.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the point
@@ -87,8 +80,6 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
 
     /**
      * Reads the current waypoint of a unit's path.
-     * <p>
-     * The waypoint is the movement waypoint of an SC:R unit that holds a path record.
      *
      * @param unit     the unit
      * @param waypoint receives the waypoint
@@ -109,9 +100,7 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
     }
 
     /**
-     * Releases the path of a unit, for example when it stops or dies.
-     * <p>
-     * A unit with a path record returns it to the path pool ({@link PathPool#release}) and holds none afterwards.
+     * Releases the path of a unit.
      *
      * @param unit the unit
      * @throws IllegalArgumentException      if the unit is not an SC:R unit

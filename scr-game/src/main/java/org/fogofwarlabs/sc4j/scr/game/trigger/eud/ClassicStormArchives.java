@@ -195,7 +195,7 @@ public final class ClassicStormArchives {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early or holds a head of another size
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -295,7 +295,7 @@ public final class ClassicStormArchives {
         /**
          * Writes this part of the simulation state.
          * <p>
-         * Writes the links and the object bytes, which the header slice of the archive ({@link Slice}) also serves.
+         * Writes the links and the object bytes.
          *
          * @param writer the writer of the snapshot
          */
@@ -310,7 +310,7 @@ public final class ClassicStormArchives {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early or holds an object of another size
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -62,7 +62,7 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
     }
 
     /**
-     * @return the network of the lobby and the game
+     * @return the network of the game
      */
     @Override
     public @NotNull GameNetwork<A> getNetwork() {
@@ -79,9 +79,7 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
     }
 
     /**
-     * Returns the started game: the lobby's start with the resolved room.
-     *
-     * @return the started game, or {@code null} before the lobby started or while this machine does not know the room's lobby table
+     * @return the started game, the same on every machine, or {@code null} before the start
      * @throws IllegalStateException if the lobby's start carries a room key
      */
     @Override
@@ -125,7 +123,8 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
 
 
     /**
-     * Handles the lobby's waiting messages.
+     * Handles the waiting messages of the source. After the start the source keeps answering while it is polled until the start reached every
+     * participant, and leaves the connections to the peers to the game.
      *
      * @throws IOException if the network fails
      */
@@ -135,7 +134,8 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
     }
 
     /**
-     * Closes the lobby; before the start this machine leaves the room.
+     * Closes the source and what it opened on the network. Before the start this machine leaves the room. A port that cannot be closed is
+     * logged and ignored; calling it again does nothing.
      */
     @Override
     public void close() {

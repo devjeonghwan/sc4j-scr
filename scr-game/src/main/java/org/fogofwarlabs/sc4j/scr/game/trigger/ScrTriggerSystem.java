@@ -587,8 +587,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -598,7 +596,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * @return the ticks the triggers run in: {@link PhaseSchedule#RUNNING_AND_PAUSED}
+     * @return {@link PhaseSchedule#RUNNING_AND_PAUSED}
      */
     @Override
     public @NotNull PhaseSchedule getSchedule() {
@@ -608,7 +606,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Runs the native trigger step of the frame, also while paused: {@link ReplayFrameRunner#updateTriggers()} of the game's frame caller.
+     * Runs the native trigger step of the frame ({@link ReplayFrameRunner#updateTriggers()}).
      *
      * @param game the game
      * @throws UnsupportedOperationException if the frame caller is not established

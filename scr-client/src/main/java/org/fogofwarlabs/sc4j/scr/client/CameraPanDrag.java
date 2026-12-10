@@ -81,10 +81,12 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
-     * Moves the camera against the client's pointer movement since the last position.
+     * Follows a pointer move while the drag runs.
+     * <p>
+     * Moves the camera against the client's pointer movement since the last position; {@code x} and {@code y} are not used.
      *
-     * @param x the pointer column in the units of the capture, unused
-     * @param y the pointer row in the units of the capture, unused
+     * @param x the pointer column
+     * @param y the pointer row
      */
     @Override
     public void move(float x, float y) {
@@ -100,8 +102,10 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
+     * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+     *
      * @param event the button release
-     * @return {@code true} for the release of the button that started the drag, {@code false} otherwise
+     * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
@@ -109,7 +113,9 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
-     * Ends the drag; the camera stays where it is.
+     * Drops the drag without its release action.
+     * <p>
+     * The camera stays where it is.
      */
     @Override
     public void cancel() {

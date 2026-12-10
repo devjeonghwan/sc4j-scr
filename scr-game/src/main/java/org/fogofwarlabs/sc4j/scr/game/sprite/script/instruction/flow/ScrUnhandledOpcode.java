@@ -25,8 +25,6 @@ public final class ScrUnhandledOpcode extends ScrInstruction {
 
     /**
      * Runs this instruction for the animated object of the context.
-     * <p>
-     * Fails with an {@link IllegalStateException}.
      *
      * @param context the running animation of one object
      * @return how the program continues

@@ -331,8 +331,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
      * Writes this part of the simulation state.
      * <p>
      * Writes the game's speed configuration ({@link GameSpeed#writeSnapshot}), whether the replay rules apply and the game speed option that
-     * replay trigger timers count with. The frame state of a tick is set at its command point before any step reads it, and the display clock is
-     * the local interface's, so neither is written.
+     * replay trigger timers count with.
      *
      * @param writer the writer of the snapshot
      */
@@ -348,7 +347,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the speed configuration does not fit or the speed option is neither {@code -1} nor a speed setting
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

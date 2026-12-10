@@ -206,12 +206,6 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}),
-     * binds the object links of the unit pool over the engine unit pool to the game's sprite, sprite effect and order pools
-     * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}) and its computer records to the record pools
-     * of the SC:R game's computer-player phase ({@link UnitPool#bindComputerRecords}), which world initialization installs later; the game holds
-     * no records until then.
      *
      * @param game the game
      */
@@ -370,9 +364,11 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Writes this part of the simulation state: whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether
-     * the unit pool is initialized and its lists and creation tags ({@link UnitPool#writeSnapshot}), then whether the creation inputs of the
-     * current phase are established and their values ({@link UnitCreationContext#writeSnapshot}).
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether the unit pool is initialized
+     * and its lists and creation tags ({@link UnitPool#writeSnapshot}), then whether the creation inputs of the current phase are established
+     * and their values ({@link UnitCreationContext#writeSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -398,11 +394,10 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the state of the unit finder and of the unit pool, which the game
-     * must have as the snapshot does, and the creation inputs of the current phase, which the snapshot decides.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -422,8 +417,9 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: whether the unit finder is created and its query markers
-     * and search counter value ({@link UnitSpatialIndex#writeLocalSnapshot}).
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes whether the unit finder is created and its query markers and search counter value ({@link UnitSpatialIndex#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -437,11 +433,10 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the unit finder's query
-     * markers and search counter value, which the game must have as the snapshot does.
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or one side lacks the unit finder
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

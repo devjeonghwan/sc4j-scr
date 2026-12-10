@@ -348,7 +348,7 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
     }
 
     /**
-     * Finds the unit picked at a world position ({@link #pickUnit}).
+     * Finds the unit picked at a world position.
      *
      * @param x the world x
      * @param y the world y

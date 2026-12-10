@@ -333,7 +333,7 @@ public final class OrderPool {
          * Reads the order BYTE, the target unit type and the target point; the order type follows the order BYTE.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

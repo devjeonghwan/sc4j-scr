@@ -169,8 +169,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
         }
 
         /**
-         * Tells whether a playing sound keeps this sound from starting: a single-instance sound waits for its own definition, unit speech for
-         * the speech of the same unit type.
+         * Tells whether a playing sound keeps this sound from starting.
+         * <p>
+         * A single-instance sound waits for its own definition, unit speech for the speech of the same unit type.
          *
          * @param playing the cue of a playing sound
          * @return {@code true} if this sound must not start while that one plays, {@code false} otherwise

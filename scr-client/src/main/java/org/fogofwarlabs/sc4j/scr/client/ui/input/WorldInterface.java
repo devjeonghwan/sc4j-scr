@@ -232,7 +232,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     private final class MapClicks implements InterfaceMode.TargetHandler, CommandAction {
         /**
-         * @return {@code true}: the right click is issued at the pointed target
+         * @return {@code true}
          */
         @Override
         public boolean isTargeted() {

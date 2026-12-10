@@ -93,7 +93,9 @@ final class LanDesyncDumpTest {
         }
 
         /**
-         * Sends the local participant's next turn.
+         * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
+         * <p>
+         * Keeps the array without copying it.
          *
          * @param turn the turn bytes
          */
@@ -103,7 +105,7 @@ final class LanDesyncDumpTest {
         }
 
         /**
-         * Takes the next turn of every participant once all of them arrived.
+         * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
          *
          * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
          * @implSpec Returns the host's turn, then the joiner's.

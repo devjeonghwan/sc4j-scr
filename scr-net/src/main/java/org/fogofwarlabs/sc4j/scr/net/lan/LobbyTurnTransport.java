@@ -78,8 +78,7 @@ final class LobbyTurnTransport implements LockstepTransport {
     }
 
     /**
-     * Takes the next turn of every participant once all of them arrived. The list and its turns may be the transport's own, reused at its next
-     * receive: the caller reads them before it receives again.
+     * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
      *
      * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
      * @implSpec Takes the next turn of every slot once every present player's turn arrived, keeping the batch ({@link #getLastBatch()}): the

@@ -31,8 +31,6 @@ public final class ScrSpatialIndex implements SpatialIndex {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -70,9 +68,6 @@ public final class ScrSpatialIndex implements SpatialIndex {
 
     /**
      * Moves a unit in the index by the displacement of its position; the unit has already moved. Its size is unchanged.
-     * <p>
-     * The SC:R move is {@link UnitSpatialIndex#relocate}: the unit's edges move by the signed DWORD displacement and are swapped past their
-     * neighbors until the edge arrays are sorted again.
      *
      * @param unit             the unit
      * @param horizontalChange the horizontal displacement
@@ -86,11 +81,10 @@ public final class ScrSpatialIndex implements SpatialIndex {
     }
 
     /**
-     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in index order up to its
-     * capacity.
+     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in
+     * index order up to its capacity.
      * <p>
-     * The candidates are those of {@link UnitSpatialIndex#findAllInRectangle} (the rectangle as signed WORDs, expanded by the largest unit
-     * extents), in its query order.
+     * The units are collected in the query order of {@link UnitSpatialIndex#findAllInRectangle}; the rectangle is taken as signed WORDs.
      *
      * @param left   the left edge
      * @param top    the top edge
@@ -112,9 +106,6 @@ public final class ScrSpatialIndex implements SpatialIndex {
 
     /**
      * Finds the unit nearest to a point, measured between the point and the unit bounds.
-     * <p>
-     * The search is {@link UnitSpatialIndex#findNearest(int, int, int, java.util.function.Predicate)}: the point and the distance as WORDs, the
-     * filter as its candidate test.
      *
      * @param x               the x coordinate of the point
      * @param y               the y coordinate of the point

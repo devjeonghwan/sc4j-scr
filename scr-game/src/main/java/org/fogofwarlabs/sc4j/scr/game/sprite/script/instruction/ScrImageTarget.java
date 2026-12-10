@@ -136,7 +136,7 @@ public final class ScrImageTarget implements Animated {
     }
 
     /**
-     * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state
+     * @return the animated entity
      * @throws IllegalStateException if no update runs
      */
     @Override
@@ -154,7 +154,7 @@ public final class ScrImageTarget implements Animated {
     }
 
     /**
-     * @return the frame the entity's visual shows: the frame index base of the image
+     * @return the frame the entity's visual shows
      * @throws IllegalStateException if no update runs
      */
     @Override
@@ -221,11 +221,9 @@ public final class ScrImageTarget implements Animated {
     }
 
     /**
-     * Shows a frame on the entity's visual.
-     * <p>
-     * Sets the frame index base of the SC:R image ({@link SpriteImage#showFrame}); its direction offset selects the drawn frame.
+     * Shows a frame on the entity's visual. Changes nothing else and draws no random value.
      *
-     * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+     * @param frame the frame number of the visual
      * @throws IllegalStateException if no update runs
      */
     @Override

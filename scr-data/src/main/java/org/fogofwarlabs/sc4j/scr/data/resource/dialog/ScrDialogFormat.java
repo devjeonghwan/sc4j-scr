@@ -230,7 +230,7 @@ public final class ScrDialogFormat implements DialogFormat {
     }
 
     /**
-     * @return the format name, for an explicit choice and for diagnostics: {@value #NAME}
+     * @return {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -238,7 +238,7 @@ public final class ScrDialogFormat implements DialogFormat {
     }
 
     /**
-     * @return the name suffix of the format's files: {@value #FILE_SUFFIX}
+     * @return {@value #FILE_SUFFIX}
      */
     @Override
     public @NotNull String getFileSuffix() {
@@ -247,12 +247,12 @@ public final class ScrDialogFormat implements DialogFormat {
 
 
     /**
-     * Reads a dialog file; control kinds named in the file resolve through a registry.
+     * Reads a dialog file.
      * <p>
      * The installed dialog gets the overlay of the same name that the format's class loader holds ({@link #applyOverlay}).
      *
      * @param file  the dialog file
-     * @param name  the dialog's id, its name for diagnostics
+     * @param name  the dialog id, used as its name in diagnostics
      * @param kinds the control kinds the file may name
      * @return the dialog definition
      * @throws IOException if the file is not a dialog of the format, or names a kind or property the registry does not hold

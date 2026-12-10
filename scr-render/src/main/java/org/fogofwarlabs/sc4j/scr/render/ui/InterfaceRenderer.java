@@ -105,7 +105,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -143,15 +143,15 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
-     * the window afterwards). Only color target {@code 0} is drawn.
+     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
-     * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
-     * @throws IllegalStateException    if the renderer is closed
+     * @throws UnsupportedOperationException if the canvas draws into no render target
+     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalStateException         if the renderer is closed
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
@@ -159,11 +159,12 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit.
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      */
     @Override
@@ -174,7 +175,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     /**
      * Draws a whole texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -189,7 +190,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     /**
      * Draws part of a texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -208,11 +209,10 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
-     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value #DISTANCE_FIELD_EDGE} of
-     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
+     * shadow. The field value {@value #DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
-     * The canvas draws it through its distance field shader.
+     * The default draws the page as a picture.
      *
      * @param page         the page texture, of the canvas's device
      * @param x            the left coordinate
@@ -293,8 +293,9 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint: an axis-aligned rectangle as
-     * {@link #fillRectangle}, other outlines as two triangles of the engine canvas.
+     * Fills a convex quadrilateral.
+     * <p>
+     * An axis-aligned rectangle fills as {@link #fillRectangle}. The default fills other outlines row by row with one-pixel high rectangles.
      *
      * @param corners the x and y of the four corners in order around the outline, {@value QuadrilateralUtils#CORNER_VALUES} values
      * @param color   the packed colour

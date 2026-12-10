@@ -693,8 +693,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-     * live values for the next first run.
+     * Writes the current values that the next tick reads.
      * <p>
      * Writes the values the client supplies before every tick, each with whether it is known: the mouse buttons, the chat mode, the glue palette
      * and the displayed button set.
@@ -714,8 +713,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
-     * before the next first run after a restore.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      *
      * @param reader the reader of the values
      * @throws IOException if the values end early or do not fit this source
@@ -733,9 +731,11 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the unit-speech mute, the interface selection copy with
-     * its refresh BYTE, the waiting-for-players stamp and countdown, the portrait refresh BYTE, the chat label, the status panel cache, the
-     * interface tick stamp and the scroll steps, each value the interface supplies with whether it is known.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the unit-speech mute, the interface selection copy with its refresh BYTE, the waiting-for-players stamp and countdown, the
+     * portrait refresh BYTE, the chat label, the status panel cache, the interface tick stamp and the scroll steps, each value the interface
+     * supplies with whether it is known.
      *
      * @param writer the writer of the snapshot
      */
@@ -772,7 +772,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or one of its arrays has another length
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

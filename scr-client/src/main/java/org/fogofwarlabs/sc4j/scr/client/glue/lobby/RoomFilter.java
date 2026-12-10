@@ -224,8 +224,8 @@ public final class RoomFilter {
             }
 
             /**
-             * Returns the room's texts the search text is also found in besides the room and map names, for example the host's name or the
-             * game type.
+             * Returns the room's texts the search text is also found in besides the room and map names, for example the host's name or the game
+             * type.
              *
              * @param room a found room
              * @return the texts, empty for none

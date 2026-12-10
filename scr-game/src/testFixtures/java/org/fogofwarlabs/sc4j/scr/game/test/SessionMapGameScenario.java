@@ -165,8 +165,10 @@ public final class SessionMapGameScenario {
         }
 
         /**
+         * Chooses the delay and the mode for the local inputs from the first tick on, before anything is measured.
+         *
          * @param rules the session's rules
-         * @return the policy's choice
+         * @return the choice
          */
         @Override
         public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
@@ -174,8 +176,10 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @param context what the session measured
-         * @return the policy's choice
+         * Chooses the delay and the mode for the local inputs from the context's tick on.
+         *
+         * @param context what the session measured, with the current choice
+         * @return the choice, the current one to keep it
          */
         @Override
         public @NotNull DelayChoice choose(@NotNull DelayContext context) {
@@ -212,7 +216,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return the simulation this driver runs
+         * @return the simulation the driver runs
          */
         @Override
         public @NotNull Simulation getSimulation() {
@@ -220,9 +224,9 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * Runs the next tick if it may run now.
+         * Runs the next tick of the simulation if it may run now.
          *
-         * @return {@code true} if a tick ran, {@code false} otherwise
+         * @return {@code true} if a new tick ran, {@code false} otherwise
          */
         @Override
         public boolean runTick() {
@@ -230,7 +234,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return the session's participants
+         * @return the participants of the session in execution order, the local one included
          */
         @Override
         public @NotNull SessionRoster getRoster() {
@@ -238,7 +242,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return the departures of the session so far
+         * @return the departures the session took from its transport so far, in their order
          */
         @Override
         public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -246,7 +250,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return the waiting state of the session, or {@code null} before the session is created
+         * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
          */
         @Override
         public @Nullable WaitingState getWaitingState() {
@@ -256,7 +260,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return the statistics of the session
+         * @return what the session counted and measured so far
          */
         @Override
         public @NotNull SessionStatistics getStatistics() {
@@ -264,7 +268,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * @return {@code true} if the session settled, {@code false} otherwise
+         * @return {@code true} if every tick that ran is final and ran with its final inputs, {@code false} otherwise
          */
         @Override
         public boolean isSettled() {
@@ -272,7 +276,7 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * Drops the overdue participants on a person's request.
+         * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
          */
         @Override
         public void dropWaitingPeers() {
@@ -280,9 +284,9 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * Leaves the session.
+         * Leaves the session through its transport ({@link LockstepTransport#leave}).
          *
-         * @param reason the departure reason
+         * @param reason the departure reason, such as {@link DepartureReason#LEAVE}
          */
         @Override
         public void leave(@NotNull DepartureReason reason) {
@@ -290,12 +294,12 @@ public final class SessionMapGameScenario {
         }
 
         /**
-         * Submits one command of the local player to the session's outgoing sink.
+         * Submits one command of a player.
          *
+         * @param <C>     the command class
          * @param player  the issuing player
          * @param type    the command type
          * @param command the command
-         * @param <C>     the command class
          */
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {

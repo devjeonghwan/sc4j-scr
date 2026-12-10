@@ -516,8 +516,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Tests whether this part can write and read its state in its game: the state of the live game's network session can, if one is set
-     * ({@link #setSessionState}).
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -624,8 +625,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
-     * @implSpec {@code 0}: a {@code .rep} file records no state hash checkpoints.
+     * @return the checkpoints that did not match so far, {@code 0} for a format without checkpoints
+     * @implSpec {@code 0}.
      */
     @Override
     public int getMismatchCount() {
@@ -633,13 +634,13 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Tests whether the replay ended before its next tick: then the player runs no further tick of that kind.
+     * Tests whether the replay ended before its next tick. An end may let paused ticks run on after the last recorded tick.
      * <p>
-     * No game loop runs after the game ended ({@link #isEnded()}), and none with a frame past the replay's last frame ({@link #isFinished()});
-     * the paused loops of a finished replay go on, so its viewer's controls still run.
+     * The next tick does not run once the game ended ({@link #isEnded()}), nor once the replay finished ({@link #isFinished()}) unless it
+     * runs paused.
      *
      * @param game       the replayed game, between ticks
-     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
+     * @param pausedTick whether the next tick runs paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS})
      * @return {@code true} if the next tick does not run, {@code false} otherwise
      */
     @Override
@@ -663,12 +664,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Writes this part of the simulation state, between ticks: the command cursor (the next command, the command index the due commands end
-     * at, the loaded block's frame and end and whether it has not run), whether the startup turn step is pending, the latency setting and the
-     * last completed frame, then the replay command buffer ({@link ReplayCommandBuffer#writeSnapshot}) and, in replay playback, the local
-     * player's turns in transit ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and the Sync
-     * records its Sync commands carry ({@link SyncRing#writeSnapshot}), then the state of a live game's network session
-     * ({@link #setSessionState}). The due commands all ran by the end of a tick, so none is written.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the command cursor, whether the startup turn step is pending, the latency setting and the last completed frame, then the replay
+     * command buffer ({@link ReplayCommandBuffer#writeSnapshot}); in replay playback the local player's turns in transit
+     * ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and its Sync records
+     * ({@link SyncRing#writeSnapshot}); then the state of a live game's network session ({@link #setSessionState}).
      *
      * @param writer the writer of the snapshot
      */
@@ -706,11 +707,10 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the session goes on from the restored tick without due
-     * commands, executed commands or a loaded block's commands read ahead.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, or the session and the snapshot differ in whether they run replay playback or keep a network session's state
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -842,13 +842,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Called before every run of a tick, between ticks: the inputs may complete the tick's commands here, for example with predicted ones.
+     * Called before every run of a tick, between ticks. The inputs may complete the tick's commands here, such as with predicted ones.
      * <p>
-     * Prepares the game loop of the tick: reads the host clock of a tick that is not held ({@link #setHostTickSource}), clears the interface
-     * events the previous loop raised and checks the established contexts before any pending command is consumed
-     * ({@link ReplayFrameRunner#prepareCommands()}).
+     * Reads the host clock for a tick that is not held ({@link #setHostTickSource}) and clears the interface events of the previous tick.
      *
-     * @param game the engine game, in its state before the tick
+     * @param game the game in its state before the tick
      * @param tick the tick
      * @throws IllegalStateException         if an earlier frame stopped part way, or the host clock's platform call fails
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
@@ -874,11 +872,10 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Hands over the commands of a tick at its command point, in their order.
      * <p>
-     * Runs the game loop of the tick: takes the turn-wait budget, runs the startup turn step in the first loop, delivers the due commands to
-     * the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured host ticks
-     * ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game ended.
+     * Runs the game loop of the tick and delivers its due commands to the sink. A tick held paused, or a tick after the game ended, runs no
+     * frame.
      *
-     * @param game the engine game, in its state before the tick's commands
+     * @param game the game in its state before the tick's commands
      * @param tick the tick
      * @param sink the sink of the commands, which executes them
      */

@@ -366,7 +366,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         /**
-         * @return {@code true} if the player's waiting byte is set, so the player's triggers wait, {@code false} otherwise
+         * @return {@code true} if the wait runs, {@code false} otherwise
          */
         @Override
         public boolean isRunning() {
@@ -374,7 +374,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         /**
-         * @return the player's wait DWORD in milliseconds while the player waits, {@code 0} while it does not; {@link TriggerWait#WITHOUT_EXPIRY} for the wait without expiry and for a DWORD at or above {@code 2^31}
+         * @return the remaining time in the wait unit, {@code 0} if the wait does not run, {@link #WITHOUT_EXPIRY} for a wait without expiry
          */
         @Override
         public int getRemaining() {
@@ -390,9 +390,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         /**
-         * Starts the wait: sets the player's waiting byte and wait DWORD, as the Wait action does.
+         * Starts the wait for a time.
          *
-         * @param time the time in milliseconds; {@code 0} or less starts no wait, {@link TriggerWait#WITHOUT_EXPIRY} waits until the game ends the wait
+         * @param time the time in the wait unit; {@code 0} or less starts no wait, {@link #WITHOUT_EXPIRY} waits until {@link #end()}
          */
         @Override
         public void start(int time) {
@@ -404,8 +404,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         /**
-         * Ends the wait as the countdown ends a wait that ran out: clears the player's waiting byte and wait DWORD and sets the trigger cycle WORD
-         * to {@code 1}.
+         * Ends the wait.
          */
         @Override
         public void end() {
@@ -414,11 +413,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
 
         /**
-         * Counts the wait down by a time, as a trigger update counts a player's wait down by its frame duration: a wait DWORD above the time
-         * loses it, any other ends the wait and sets the trigger cycle WORD to {@code 1}. A player that does not wait and the wait without
-         * expiry stay as they are.
+         * Counts the wait down by a time, to {@code 0} at the least. A wait that does not run and a wait of {@link #WITHOUT_EXPIRY} stay as they
+         * are.
          *
-         * @param time the time that passed in milliseconds, unsigned
+         * @param time the time that passed, in the wait unit
          */
         @Override
         public void countDown(int time) {
@@ -874,7 +872,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * @return the player of the current-player DWORD while the evaluation walk runs a playable player's triggers, {@code null} otherwise
+     * @return the player whose triggers run, or {@code null} outside the triggers of a player
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
     @Override
@@ -891,10 +889,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs, in the wait unit of
-     * its triggers.
+     * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the
+     * triggers ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}). The value may change from one update to the next.
+     * <p>
+     * The default returns {@code 1}: waits in ticks, counted down every tick.
+     * <p>
+     * The wait unit is the millisecond of game time: returns the frame duration of the update, {@link GameSpeed#FASTEST_DURATION} before the
+     * first update.
      *
-     * @return the frame duration of the update in milliseconds of game time, by which it counts the players' waits down ({@link GameSpeed#FASTEST_DURATION} before the first update)
+     * @return the time of the update, in the wait unit
      */
     @Override
     public int getWaitCountdown() {
@@ -903,8 +906,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Finds the timers of the trigger system.
+     * <p>
+     * The default returns {@code null}: a trigger system without timers.
      *
-     * @return the timers: the native countdown as one timer in game seconds, whose elapsed time is the native elapsed game seconds
+     * @return the timers: the native countdown as one timer in game seconds
      */
     @Override
     public @NotNull TriggerTimers findTimers() {
@@ -912,9 +917,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Finds where the messages of triggers go.
+     * Finds the messages service of the trigger system.
+     * <p>
+     * The default returns {@code null}: a trigger system without messages.
+     * <p>
+     * A message for the local player is written as trigger text; a message for another player shows nowhere.
      *
-     * @return the messages: a message for the local player is written as trigger text, as Display Text Message writes a map string; a message for another player shows nowhere
+     * @return the messages
      */
     @Override
     public @NotNull TriggerMessages findMessages() {
@@ -922,9 +931,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Finds the regions the triggers move.
+     * Finds the regions service of the trigger system.
+     * <p>
+     * The default returns {@code null}: a trigger system whose regions never move.
      *
-     * @return the locations of the world ({@link Game#getTriggerLocations()}): every location of its map ({@link MapLocation}) resolves to the game's location of its index, which Move Location and {@link TriggerRegions#move} move with the native clamp; {@code null} before the context has its world
+     * @return the locations of the world ({@link Game#getTriggerLocations()}), or {@code null} before the context has its world
      */
     @Override
     public @Nullable TriggerRegions findRegions() {
@@ -957,9 +968,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * {@link #getTriggers()}. A trigger system that walks it reads and writes the native execution state.
      *
      * @param trigger      the trigger
-     * @param triggerIndex the index of the trigger in the system's trigger list, the list of {@link #getTriggers()}
+     * @param triggerIndex the index of the trigger in the system's trigger list
      * @param player       the player it runs for
-     * @return the execution
+     * @return the created running trigger
      * @throws IllegalArgumentException if the trigger lists have no execution at the index, or it is not an execution of the player's list or of the trigger
      */
     @Override

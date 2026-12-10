@@ -436,9 +436,11 @@ public final class SyncRing implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the number of records made and whether the next record's drawing values were sampled, each
-     * record's WORD, kind, drawing values, visibility block, frame and hashes, and the drawing values of the next records. The states the
-     * records of a multiplayer session hashed ({@link SyncState}) are diagnostics and are not written.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the number of records made and whether the next record's drawing values were sampled, each record's WORD, kind, drawing values,
+     * visibility block, frame and hashes, and the drawing values of the next records. The hashed states of the records ({@link SyncState}) are
+     * not written.
      *
      * @param writer the writer of the snapshot
      */
@@ -477,10 +479,10 @@ public final class SyncRing implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the values {@link #writeSnapshot} writes.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or one of its arrays has another length
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

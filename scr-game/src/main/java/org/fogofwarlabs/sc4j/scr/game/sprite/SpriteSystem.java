@@ -379,9 +379,6 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game, whose game data a snapshot read loads the graphics of the images with; the layouts of the engine
-     * pools bind the storage when the pools are created.
      *
      * @param game the game
      */
@@ -424,12 +421,12 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the startup sprite effect and the snapshot sides of the pools,
-     * after the engine game read their slots and columns. The snapshot fits the game when it agrees on which pools are created and on their
-     * capacities, names entries the game has and holds graphics the game data loads.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the startup sprite effect and the snapshot sides of the pools, after the engine game read their slots and columns.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or does not fit the game
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -471,12 +468,13 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the slots and the snapshot
-     * side of the secondary sprite effect pool ({@link SpriteEffectPool#readLocalSnapshot}), after the shared part read the sprite pool. The
-     * restore's rebuild then keeps the read secondary sprite effects ({@link #rebuildSecondarySpriteEffects}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the slots and the snapshot side of the secondary sprite effect pool ({@link SpriteEffectPool#readLocalSnapshot}), after the shared
+     * part read the sprite pool. The restore's rebuild keeps the read secondary sprite effects ({@link #rebuildSecondarySpriteEffects}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early, its values do not fit the secondary pool, or it holds a secondary pool where this system has none, or the other way round
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -493,9 +491,8 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
      * Mixes this part of the simulation state into the hash.
      * <p>
      * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is
-     * created, its free list and slot state and the hashed fields of every slot. The values that follow the local player stay out: the
-     * secondary sprite effects and the selection images, which their local pools hold. The sprite and image sections follow the fog sprites of
-     * the local vision, which take sprites and images from the shared pools in local order, so the shared state hash leaves this system out.
+     * created, its free list and slot state and the hashed fields of every slot. The secondary sprite effects and the selection images stay
+     * out. The shared state hash leaves this system out: its sprite and image sections follow the fog sprites of the local vision.
      *
      * @param hash the hash being computed
      */

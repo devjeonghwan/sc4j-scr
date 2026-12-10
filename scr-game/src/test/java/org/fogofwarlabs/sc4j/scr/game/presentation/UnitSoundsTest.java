@@ -98,7 +98,7 @@ final class UnitSoundsTest {
         }
 
         /**
-         * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state
+         * @return the animated entity
          */
         @Override
         public @NotNull Entity getEntity() {
@@ -122,9 +122,9 @@ final class UnitSoundsTest {
         }
 
         /**
-         * Shows a frame on the entity's visual.
+         * Shows a frame on the entity's visual. Changes nothing else and draws no random value.
          *
-         * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+         * @param frame the frame number of the visual
          */
         @Override
         public void showFrame(int frame) {

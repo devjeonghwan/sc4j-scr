@@ -867,7 +867,7 @@ public final class UnitSelection implements SnapshotContributor {
      * The team marks of the selections are local state; the restore links them again ({@link SelectionImages#rebuildNodes}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or does not fit the game, or a command identity, pool index or timestamp lies outside its range
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

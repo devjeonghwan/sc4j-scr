@@ -289,7 +289,9 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     }
 
     /**
-     * Writes this part of the simulation state: the turn bytes, also those beyond the length, and the length.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the turn bytes, also those beyond the length, and the length.
      *
      * @param writer the writer of the snapshot
      */
@@ -300,10 +302,10 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the turn bytes and the length.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its turn bytes have another size
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -312,8 +314,9 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     }
 
     /**
-     * Writes the bytes and the length the run of the next tick reads, as they are now: the turn bytes, also those beyond the length, and the
-     * length.
+     * Writes the current values that the next tick reads.
+     * <p>
+     * Writes the turn bytes, also those beyond the length, and the length.
      *
      * @param writer the writer of the values
      */
@@ -323,10 +326,10 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     }
 
     /**
-     * Reads the bytes and the length back as the values the next run reads, replacing the turn bytes and the length.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      *
      * @param reader the reader of the values
-     * @throws IOException if the values end early or their turn bytes have another size
+     * @throws IOException if the values end early or do not fit this source
      */
     @Override
     public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {

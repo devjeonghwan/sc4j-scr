@@ -85,7 +85,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
 
         /**
-         * Called before every run of a tick, between ticks: the inputs may complete the tick's commands here, for example with predicted ones.
+         * Called before every run of a tick, between ticks. The inputs may complete the tick's commands here, such as with predicted ones.
          * <p>
          * Runs the session's preparation and the replay session's.
          *
@@ -319,10 +319,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Wraps the inputs of a network session into the inputs its simulation runs.
+     * Wraps the inputs of a session into the inputs the session's simulation runs.
      *
-     * @param sessionInputs the inputs of the session, which hand over the session's commands of a tick
-     * @return the inputs the session's simulation runs
+     * @param sessionInputs the inputs of the session
+     * @return the inputs the simulation runs
      */
     @Override
     public @NotNull TickInputs wrap(@NotNull TickInputs sessionInputs) {
@@ -335,7 +335,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * Logs the departure of another participant for the turn step of its tick; the live game takes the local participant's.
      *
      * @param departure the departure
-     * @param tick      the tick about to run when the departure was taken, with the game in its state before it; the same on every machine for another participant's departure
+     * @param tick      the tick about to run, the same on every machine for another participant's departure
      */
     @Override
     public void onDeparture(@NotNull PeerDeparture departure, int tick) {
@@ -351,7 +351,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * ({@link LiveGame#recordConfirmedFrames}).
      *
      * @param game the game in its state after the tick
-     * @param tick the tick
+     * @param tick the tick, {@code 0} for the first
      */
     @Override
     public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
@@ -380,15 +380,14 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Called once per confirmed tick, before the tick's commands.
+     * Called once per recorded tick, before the tick's commands.
      * <p>
      * Hands the live game's commands recorded up to the tick and the frames completed after it to its replay
      * ({@link LiveGame#recordConfirmedCommands}, {@link LiveGame#recordConfirmedFrames}) and runs the writes of the saved games the tick's run
-     * captured: at once for a tick that ran on the current course, else at the end of the tick's command point, whose frames follow at the end
-     * of its run.
+     * captured.
      *
      * @param tick     the tick
-     * @param tickHash supplies the state hash of the tick on demand, which the loop does not read
+     * @param tickHash supplies the shared state hash before the tick's commands ({@link Simulation#computeSharedTickHash()})
      */
     @Override
     public void recordTick(int tick, @NotNull LongSupplier tickHash) {
@@ -400,10 +399,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Tests whether the recorder reads the state hash of a tick.
+     * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}).
      *
      * @param tick the tick
-     * @return {@code false}: the loop reads no state hash
+     * @return {@code false}
      */
     @Override
     public boolean isHashTick(int tick) {
@@ -411,7 +410,9 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Receives one session command of a recorded tick; the live game's turn steps carry the commands, so the loop keeps none.
+     * Submits one command of a player.
+     * <p>
+     * Does nothing.
      *
      * @param <C>     the command class
      * @param player  the issuing player
@@ -423,7 +424,9 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Tests whether this part can write and read its state: the live game's pause rule can ({@link PauseRule#canSnapshot()}).
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -433,8 +436,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Writes this part of the simulation state: the held commands of each network id, the present players, the number of recorded departures,
-     * the number of held saved games and the live game's session state ({@link LiveGame#writeSessionSnapshot}).
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the held commands of each network id, the present players, the number of recorded departures, the number of held saved games and
+     * the live game's session state ({@link LiveGame#writeSessionSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -452,11 +457,12 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the saved games held after the snapshot are dropped, since
-     * the runs of their ticks capture them again.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Drops the saved games held after the snapshot.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, or names more recorded departures than the log holds or more history than the live game's
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

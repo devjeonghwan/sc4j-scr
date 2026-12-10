@@ -46,7 +46,9 @@ public final class FixedVolume implements VolumeSource {
 
 
     /**
-     * Adds a listener of the gain's changes; it hears none, as the gain never changes.
+     * Adds a listener of the gain's changes, called after the listeners added before it.
+     * <p>
+     * Does nothing: the gain never changes.
      *
      * @param listener the listener
      */
@@ -55,7 +57,9 @@ public final class FixedVolume implements VolumeSource {
     }
 
     /**
-     * Removes a listener of the gain's changes; does nothing, as no listener is held.
+     * Removes a listener of the gain's changes.
+     * <p>
+     * Does nothing.
      *
      * @param listener the listener
      */

@@ -322,10 +322,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Returns the countdown of the wait: the time until the overdue participants are dropped, or until a person may drop them for a transport
-     * that drops only on a person's request.
+     * Returns the countdown of the wait: the least next time over the overdue participants. The next time of a participant is its running drop
+     * request countdown, else its drop countdown, else {@code 0}.
      *
-     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while no countdown runs (no participant is overdue)
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while no participant is overdue
      * @implSpec The whole seconds of the waiting dialog's {@link WaitCountdown} in milliseconds: {@code 0} once a person may drop the overdue
      *         participants ({@link #dropWaitingPeers()}), {@link #NO_COUNTDOWN} while no dialog shows.
      */
@@ -339,7 +339,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Returns the time until a person may drop a participant ({@link #dropWaitingPeers()}).
+     * Returns the time until a person may drop a participant ({@link #requestDrop}).
      *
      * @param peer an awaited participant
      * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not
@@ -361,10 +361,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Returns the time until a participant is dropped by itself.
+     * Returns the time until a participant is dropped automatically.
      *
      * @param peer an awaited participant
-     * @return {@link #NO_COUNTDOWN}: the waiting state never drops a participant by itself
+     * @return {@link #NO_COUNTDOWN}
      */
     @Override
     public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
@@ -379,7 +379,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+     * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}, and with {@link LiveGame#DROP_REASON} after the waiting
      *         dialog's drop left because fewer players respond than stall or the local network is offline ({@link #dropWaitingPeers()}).
      */
@@ -398,7 +398,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @param peer an awaited participant, the peer its network id
+     * @param peer an awaited participant
      * @return the state of the connection to the participant, {@link ConnectionState#CONNECTED} for a transport that cannot tell
      * @implSpec The network's state of the address of the session's peer with the participant's network id
      *         ({@link NetworkProvider#getConnectionState}); {@link ConnectionState#CONNECTED} without a client or without such a peer.
@@ -411,7 +411,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return the policy that may hold the countdown, at first the native policy ({@link NativeWaitPolicy})
+     * @return the policy that may hold the countdowns
      */
     @Override
     public @NotNull WaitPolicy getWaitPolicy() {
@@ -421,7 +421,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Sets the policy that may hold the countdown, from the next update of the state on.
+     * Sets the policy that may hold the countdowns, from the next update of the state on.
      *
      * @param policy the policy
      */
@@ -434,7 +434,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
 
     /**
-     * Sends the local participant's next turn.
+     * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
      *
      * @param turn the turn bytes
      */
@@ -461,10 +461,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Takes the next turn of every player once all of them arrived. A player who left since the last turn comes first with
-     * its Leave Game command and reason byte.
+     * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
+     * <p>
+     * A player who left since the last turn comes first with its Leave Game command and reason byte.
      *
-     * @return the players' turns in execution order, each peer the sender's network id, or {@code null} while a player's turn is missing
+     * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
      * @implSpec Runs the network pump first and starts the waiting countdown after {@value #WAIT_DELAY_MILLISECONDS} milliseconds without a turn.
      *         A receive that takes every turn reports the departures of the session's events since the last such receive ({@link #takeDepartures()}).
      */
@@ -556,8 +557,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Takes the departures of the participants that the receives since the previous call no longer waited for: a departure is reported at
-     * the first receive without a turn of the participant, on every machine the same turn step. A transport without departures reports none.
+     * Takes the departures reported by the receives since the previous call. A departure is reported at the first receive without a turn of
+     * the participant, the same turn step on every machine.
      *
      * @return the departures in the order of the receives, the participants' execution order within one receive; empty if there is none
      * @implSpec A departure is a player or observer that the session reported as left, {@link DepartureKind#DROPPED} with the drop reason
@@ -576,10 +577,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Leaves the session: the other participants take the local participant's departure once they received every turn sent
-     * before it.
+     * Leaves the session. The other participants take the local participant's departure ({@link #takeDepartures()}) after every turn sent
+     * before it. A transport without departures ignores it.
      *
-     * @param reason the departure reason, its code the session's own
+     * @param reason the departure reason
      * @implSpec Leaves through {@link ProviderSession#leave} with the reason's code and pumps pending work for {@value #LEAVE_PUMP_MILLISECONDS}
      *         milliseconds. A player that already left only ends the client's game state. An interrupted pump restores the interrupt flag.
      */
@@ -624,12 +625,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Requests the drop of an overdue participant on a person's request; the transport drops it at its next receive. The state refuses a
-     * participant that is not overdue; a transport that drops only all overdue participants at once refuses every single request.
+     * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
-     * @return {@code false}: the waiting dialog drops all stalled players at once ({@link #dropWaitingPeers()}), also while a person may drop
-     *         them ({@link #canRequestDrop})
+     * @return {@code false}
      */
     @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {
@@ -637,7 +636,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Drops the overdue participants on a person's request, the waiting dialog's drop button. A transport without waiting state ignores it.
+     * Drops the overdue participants a person may drop now ({@link WaitingState#canRequestDrop}). A transport without waiting state ignores
+     * it.
      *
      * @implSpec Only while the countdown is at zero: leaves with {@link LiveGame#DROP_REASON} while the local network is offline
      *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the stalled players or leaves through {@link #dropStalledPlayers} at once.

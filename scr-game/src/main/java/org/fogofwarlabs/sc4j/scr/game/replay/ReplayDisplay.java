@@ -36,8 +36,8 @@ public final class ReplayDisplay implements TickListener {
     }
 
     /**
-     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
-     * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick never runs again; its effects are
+     * submitted with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
      * Runs the host display update of the startup phase, then expires the message lines on the host clock
      * ({@link MessageLines#expireByHostClock}).
@@ -69,8 +69,7 @@ public final class ReplayDisplay implements TickListener {
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-     * systems rebuilt their local state already.
+     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
      * <p>
      * Finishes a display frame of the restored game, so the display panels show its frame ({@link #finishFrame}); the message lines keep their
      * restored state.

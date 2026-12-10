@@ -1376,10 +1376,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-     * live values for the next first run.
+     * Writes the current values that the next tick reads.
      * <p>
-     * Writes the host clock as it is now ({@link #setHostClock}), which the run of the tick reads.
+     * Writes the host clock ({@link #setHostClock}).
      *
      * @param writer the writer of the values
      */
@@ -1395,10 +1394,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
-     * before the next first run after a restore.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      * <p>
-     * Reads the host clock that the run of the tick reads.
+     * Reads the host clock.
      *
      * @param reader the reader of the values
      * @throws IOException if the values end early or do not fit this source
@@ -1427,8 +1425,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the bytes, deadlines, styles, colors and trigger flags of
-     * every line and the next rotating line.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the bytes, deadlines, styles, colors and trigger flags of every line and the next rotating line.
      *
      * @param writer the writer of the snapshot
      */
@@ -1443,13 +1442,14 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values. Without reporting
-     * ({@link #setReporting}) it tells the text listener that every rotating line and the system line were written
-     * ({@link TextListener#onLineWritten}). A run of a tick after the read uses the host clock of the tick's record, or the live host clock as the
-     * tick begins for a tick without one ({@link #prepareTickClock}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Without reporting ({@link #setReporting}), tells the text listener that every rotating line and the system line were written
+     * ({@link TextListener#onLineWritten}). A tick that runs after the read uses the host clock of the tick's record, or the live host clock for
+     * a tick without one ({@link #prepareTickClock}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or one of its arrays has another length
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

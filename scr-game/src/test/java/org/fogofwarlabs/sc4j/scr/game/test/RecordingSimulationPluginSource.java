@@ -419,7 +419,9 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * Tests whether this part can write and read its state in its game: as the recording says.
+         * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+         * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+         * change once the game's systems are attached.
          *
          * @return {@code true} if this part can write and read its state, {@code false} otherwise
          */
@@ -429,7 +431,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * Writes this part of the simulation state: the frame starts the plugin counted.
+         * Writes this part of the simulation state.
          *
          * @param writer the writer of the snapshot
          */
@@ -442,7 +444,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

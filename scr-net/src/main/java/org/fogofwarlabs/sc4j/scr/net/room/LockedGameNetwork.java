@@ -63,8 +63,8 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
         }
 
         /**
-         * Receives the next waiting datagram into the buffer, from its position; a datagram longer than the remaining space is cut. Returns at
-         * once when none is waiting.
+         * Receives the next waiting datagram into the buffer, from its position; a datagram longer than the remaining space is cut. Returns at once
+         * when none is waiting.
          *
          * @param buffer the buffer that receives the datagram
          * @return the sender's address, or {@code null} if no datagram is waiting
@@ -78,7 +78,7 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
         }
 
         /**
-         * Closes the link; it receives and sends nothing afterwards, and the network's port is free again.
+         * Closes the link; it receives and sends nothing afterwards.
          *
          * @throws IOException if the link cannot be closed
          */
@@ -125,7 +125,8 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
 
 
         /**
-         * Connects a peer: the network opens what it needs to reach it.
+         * Connects a peer: the network opens what it needs to reach it. Connecting a peer again does nothing more while its connection is open or
+         * opening; a peer whose connection failed or was closed gets a new one.
          *
          * @param peer the peer's address
          * @throws IllegalArgumentException if the address is the network's own
@@ -139,8 +140,8 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
         }
 
         /**
-         * Keeps a peer: connects it, and from then on the network opens the connection again whenever it is lost, until the peer is released
-         * or disconnected.
+         * Keeps a peer: connects it ({@link #connect}), and from then on the network opens the connection again whenever it is lost, until the peer
+         * is released ({@link #release}) or disconnected. A running game keeps its participants until they depart.
          *
          * @param peer the peer's address
          * @throws IllegalStateException if the network cannot hold another connection or is closed
@@ -153,7 +154,7 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
         }
 
         /**
-         * Releases a kept peer: the network no longer opens its connection again.
+         * Releases a kept peer: the network stops opening its connection again. Releasing a peer that is not kept does nothing.
          *
          * @param peer the peer's address
          */
@@ -165,7 +166,7 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
         }
 
         /**
-         * Disconnects a peer and closes its connection; a kept peer is released.
+         * Disconnects a peer and closes its connection; a kept peer is released. Disconnecting a peer that is not connected does nothing.
          *
          * @param peer the peer's address
          */
@@ -223,7 +224,7 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
     }
 
     /**
-     * @return whether the peers can be reached, and the connections to them, under the lock
+     * @return whether the peers can be reached, and the connections to them
      */
     @Override
     public @NotNull PeerReachability<A> getReachability() {
@@ -231,7 +232,9 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
     }
 
     /**
-     * Returns the longest datagram a port of the network carries.
+     * Returns the longest datagram a port of the network carries. The length is known from the network's creation, before any port is opened,
+     * so a protocol may size its messages first; every port reports the same ({@link DatagramLink#getMaximumDatagramLength()}). A game port
+     * that carries the room key tag carries {@value org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink#TAG_LENGTH} bytes less.
      *
      * @return the longest datagram a port carries, in bytes
      */
@@ -243,7 +246,7 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
     }
 
     /**
-     * @return {@code true} if the network authenticates every datagram of its ports itself, {@code false} otherwise
+     * @return {@code true} if the network authenticates every datagram of its ports itself (an encrypted channel), {@code false} if any machine that reaches the network's address can send a datagram to a port
      */
     @Override
     public boolean isAuthenticated() {
@@ -254,12 +257,12 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
 
 
     /**
-     * Opens a port of the network: the returned link sends, receives and closes under the lock. Closing the link closes the port.
+     * Opens a port of the network: the returned link sends and receives the datagrams of the port. Closing the link closes the port.
      *
-     * @param port the port number
+     * @param port the port number, {@code 0} to {@value org.fogofwarlabs.sc4j.net.DatagramPorts#MAXIMUM_PORT}
      * @return the port's link
      * @throws IllegalArgumentException if the port number is out of range
-     * @throws IllegalStateException    if the port is open already, or this view or the network is closed
+     * @throws IllegalStateException    if the port is open already or the network is closed
      */
     @Override
     public @NotNull DatagramLink<A> openPort(int port) {
@@ -277,7 +280,8 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
     }
 
     /**
-     * Polls the network under the lock: its own work between the protocols' polls.
+     * Carries out the network's own work between the protocols' polls: a network over connections maintains them. A network of plain
+     * sockets does nothing.
      *
      * @throws IOException if the network fails
      */

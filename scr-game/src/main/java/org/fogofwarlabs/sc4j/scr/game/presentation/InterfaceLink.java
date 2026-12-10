@@ -523,8 +523,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-     * live values for the next first run.
+     * Writes the current values that the next tick reads.
      * <p>
      * Writes the view ({@link LocalView#writeMachineInputs}), the key states ({@link LocalKeyStates#writeMachineInputs}), the interface values
      * of each tick ({@link LocalInterfaceState#writeMachineInputs}) and the turn limits.
@@ -542,8 +541,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
-     * before the next first run after a restore.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      *
      * @param reader the reader of the values
      * @throws IOException if the values end early or do not fit this source
@@ -559,9 +557,11 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the message lines ({@link MessageLines#writeLocalSnapshot}),
-     * the pool indices of the local selection slots, the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and
-     * the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the message lines ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface
+     * values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings
+     * ({@link StatTextOverrides#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -578,8 +578,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values. The local selection
-     * takes its slots without a command or sound ({@link LocalSelection#setSelectedPoolIndexRaw}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the local section ends early or its values do not fit this part

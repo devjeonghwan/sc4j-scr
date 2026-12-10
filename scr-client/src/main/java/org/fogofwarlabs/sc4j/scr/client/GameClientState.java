@@ -470,9 +470,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles one input event no layer takes through the game screen while it is built, else through the input route without a screen
-     * ({@link #getInputRoute}): a key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, and a pointer movement,
-     * a button event and a wheel movement to the console and map steps.
+     * Handles one input event.
      *
      * @param event the event
      */

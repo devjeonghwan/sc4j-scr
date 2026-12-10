@@ -216,8 +216,9 @@ public final class LocalVision implements LocalSnapshotContributor {
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the replay vision mask, the comparison mask, whether the
-     * map is revealed and the players the vision dialog unchecked.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the replay vision mask, the comparison mask, whether the map is revealed and the players the vision dialog unchecked.
      *
      * @param writer the writer of the snapshot
      */
@@ -233,7 +234,7 @@ public final class LocalVision implements LocalSnapshotContributor {
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

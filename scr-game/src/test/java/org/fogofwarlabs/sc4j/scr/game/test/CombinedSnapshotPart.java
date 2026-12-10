@@ -26,7 +26,7 @@ public final class CombinedSnapshotPart implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: every part in its order.
+     * Writes this part of the simulation state.
      *
      * @param writer the writer of the snapshot
      */
@@ -38,10 +38,10 @@ public final class CombinedSnapshotPart implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: every part in its order.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit a part
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

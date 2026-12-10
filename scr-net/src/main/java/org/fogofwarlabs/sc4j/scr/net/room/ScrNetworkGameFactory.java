@@ -106,8 +106,9 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
          * Creates a game of a setup in its start state, ready for its first tick.
          *
          * @param setup the setup, whose map is one of the source's
-         * @return the attached runtime's game
-         * @throws IllegalStateException if no runtime is attached
+         * @return the created {@link Game} instance
+         * @throws IllegalArgumentException if the source has no map of the setup
+         * @throws IllegalStateException    if no runtime is attached
          */
         @Override
         public @NotNull Game createGame(@NotNull GameSetup setup) {
@@ -228,7 +229,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the engine's resend time and the waiting times this factory was created with
+     * @return the resend time and the waiting times of the game's transport, by default {@link TransportTimeouts#DEFAULTS}
      */
     @Override
     public @NotNull TransportTimeouts getTimeouts() {
@@ -236,11 +237,13 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * Creates this machine's game of a start.
+     * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
+     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
+     * run from the start on. A game that loads later returns {@code null} until it is ready.
      *
      * @param start the started game
      * @param games the source of the game of the start's setup
-     * @return the attached runtime's game, or {@code null} before a runtime is attached
+     * @return the created game, or {@code null} if it is not ready yet
      */
     @Override
     public synchronized @Nullable Game createGame(@NotNull NetworkGameStart<A> start, @NotNull GameSource games) {
@@ -250,10 +253,10 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * Creates the simulation of this machine's game.
+     * Creates the simulation of this machine's game, which the session runs.
      *
      * @param game this machine's game ({@link #createGame})
-     * @return the attached runtime's simulation
+     * @return the created simulation without inputs, by default {@code new Simulation(game)}
      * @throws IllegalArgumentException if the game is not the attached runtime's
      * @throws IllegalStateException    if no runtime is attached
      */
@@ -269,7 +272,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the attached session loop, which wraps the session's inputs, or {@link SessionInputsWrapper#NONE} before a runtime is attached
+     * @return the wrapper of the session's inputs into the inputs the simulation runs, by default {@link SessionInputsWrapper#NONE}
      */
     @Override
     public synchronized @NotNull SessionInputsWrapper getInputsWrapper() {
@@ -279,9 +282,11 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * Creates the choice of the local delay and mode.
+     * Creates the choice of the local delay and mode of a tick-stamped session; a turn-based session takes none.
+     * <p>
+     * The policy's delay is at least the minimum delay ({@link #setMinimumDelay}).
      *
-     * @return the created policy: an {@link AdaptiveDelayPolicy} whose delay is at least the minimum delay ({@link #setMinimumDelay})
+     * @return the created policy, by default an {@link AdaptiveDelayPolicy}
      */
     @Override
     public @NotNull DelayPolicy createDelayPolicy() {
@@ -289,7 +294,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the attached receiver of detected desyncs, or {@code null}
+     * @return the receiver of detected desyncs, or {@code null} (the default) to only count them
      */
     @Override
     public synchronized @Nullable DesyncListener getDesyncListener() {
@@ -297,7 +302,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the attached session loop, which receives the transport's departures, or {@code null} before a runtime is attached
+     * @return the receiver of the transport's departures, or {@code null} (the default) to only keep them
      */
     @Override
     public synchronized @Nullable PeerDepartureListener getDepartureListener() {
@@ -305,10 +310,12 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * Creates the recorder of this machine's game.
+     * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
+     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players, and
+     * the session's rules ({@link NetworkGameStart#createRecordingStart}).
      *
-     * @param start the start of this machine's game
-     * @return the attached session loop, which hands the live game's commands of each confirmed tick to its replay, or {@code null} before a runtime is attached
+     * @param start the start of this machine's game, created from the start's setup, before its first tick
+     * @return the created recorder, or {@code null} (the default) to record nothing
      */
     @Override
     public synchronized @Nullable TickRecorder createRecorder(@NotNull RecordingStart start) {

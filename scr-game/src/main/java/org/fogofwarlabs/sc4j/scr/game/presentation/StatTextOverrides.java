@@ -65,8 +65,9 @@ public final class StatTextOverrides implements LocalSnapshotContributor {
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the count of overridden strings, then the ID and the
-     * UTF-8 bytes of each, by ascending ID.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the number of overridden strings, then the ID and the UTF-8 bytes of each, by ascending ID.
      *
      * @param writer the writer of the snapshot
      */
@@ -81,11 +82,12 @@ public final class StatTextOverrides implements LocalSnapshotContributor {
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values; the change count
-     * grows when the strings differ.
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * The change count grows when the strings differ.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or its count is negative
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

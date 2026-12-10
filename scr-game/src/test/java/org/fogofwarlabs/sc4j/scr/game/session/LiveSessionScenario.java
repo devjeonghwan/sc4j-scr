@@ -55,7 +55,7 @@ final class LiveSessionScenario {
 
 
         /**
-         * Sends the local player's next turn.
+         * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
          *
          * @param turn the turn bytes
          */
@@ -65,7 +65,7 @@ final class LiveSessionScenario {
         }
 
         /**
-         * Takes the next turn of every participant once all of them arrived.
+         * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
          * <p>
          * This fixture takes the oldest local turn not yet received.
          *

@@ -595,7 +595,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The game context uses nothing from the engine game: the SC:R game and world initialization set its values.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -633,8 +633,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * <p>
      * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
      * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage with zeros in the local relation table,
-     * the committed {@code stat_txt} table, the map file, the button sets and the last error string. The code constants are the installation's;
-     * the local relation table and the visible fog level are in the local section ({@link #writeLocalSnapshot}).
+     * the committed {@code stat_txt} table, the map file, the button sets and the last error string. The local relation table and the
+     * visible fog level are written in the local section ({@link #writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -700,11 +700,12 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. The arrays that other holders share (the game header section
-     * and the force snapshot) are restored in place while they keep their length; the local relation table keeps its values.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The game header section and the force snapshot are restored in place; the local relation table keeps its values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit the context
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -744,7 +745,9 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the local relation table and the visible fog level.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the local relation table and the visible fog level.
      *
      * @param writer the writer of the snapshot
      */
@@ -760,7 +763,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or holds a table of another size
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

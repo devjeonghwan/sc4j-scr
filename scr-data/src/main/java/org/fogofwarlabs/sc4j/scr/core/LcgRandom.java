@@ -197,9 +197,11 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Draws the next value as a call of no native call site: it counts toward the total only.
+     * Draws the next value.
+     * <p>
+     * Returns {@code 0} while the enable flag is zero. The draw counts toward the total call count only.
      *
-     * @return the drawn value, {@code 0} up to {@code 32767}, or {@code 0} while the enable flag is zero
+     * @return the drawn value, {@code 0} up to {@code (1 << getOutputBits()) - 1}
      */
     @Override
     public int next() {
@@ -242,12 +244,13 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Draws the next value of an inclusive range as a call of no native call site: the range mapping of
-     * {@link #next(int, int, int)}, which does not check the bounds, over one value of {@link #next()}.
+     * Draws the next value of an inclusive range. One call draws exactly one value of {@link #next}.
+     * <p>
+     * Returns {@code minimum} while the enable flag is zero. The draw counts toward the total call count only.
      *
      * @param minimum the lowest value
      * @param maximum the highest value, at least {@code minimum}
-     * @return the drawn value, {@code minimum} up to {@code maximum}, or {@code minimum} while the enable flag is zero
+     * @return the drawn value, {@code minimum} up to {@code maximum}
      */
     @Override
     public int nextRange(int minimum, int maximum) {
@@ -255,8 +258,9 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Saves the complete game state of the generator: the state, the enable flag and the counters; the runner's active flag
-     * is not part of it.
+     * Saves the generator state, without the active flag.
+     * <p>
+     * The saved state holds the generator state, the enable flag and the call counters.
      *
      * @return the saved state
      */
@@ -274,10 +278,10 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Restores a state saved by a generator of the same implementation; the runner's active flag stays as it is.
+     * Restores a state saved by a generator of the same implementation; the active flag stays as it is.
      *
      * @param state the saved state
-     * @throws IllegalArgumentException if the state was not saved by a generator of this implementation and source count
+     * @throws IllegalArgumentException if the state was not saved by a generator of this implementation
      */
     @Override
     public void restoreState(@NotNull RandomState state) {
@@ -295,7 +299,9 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Mixes the state and the enable flag into the hash. The call counters are not mixed.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the state and the enable flag; the call counters are not mixed.
      *
      * @param hash the hash being computed
      */

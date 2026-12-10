@@ -41,7 +41,7 @@ public final class HdTerrainLoadTask implements LoadingTask {
     }
 
     /**
-     * @return {@code true} if the preload is complete or the skin no longer shows the scene, {@code false} otherwise
+     * @return {@code true} if the task is complete or canceled, {@code false} otherwise
      */
     @Override
     public boolean isFinished() {
@@ -50,9 +50,9 @@ public final class HdTerrainLoadTask implements LoadingTask {
 
 
     /**
-     * Does up to about {@code budgetNanoseconds} of the preload on the render thread (with the graphics context current).
+     * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
      *
-     * @param budgetNanoseconds the time after which the call returns
+     * @param budgetNanoseconds the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
      */
     @Override

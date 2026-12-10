@@ -56,7 +56,7 @@ public final class RecordedCommandType implements CommandType<ReplayCommand> {
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull ReplayCommand read(@NotNull CommandInput input) throws IOException {

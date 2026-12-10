@@ -295,7 +295,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the simulation the driver runs: the simulation of the runtime's game
+         * @return the simulation the driver runs
          */
         @Override
         public @NotNull Simulation getSimulation() {
@@ -304,11 +304,9 @@ public final class ClientSession implements AutoCloseable {
 
 
         /**
-         * Runs the next tick of the simulation if it may run now: a game loop with a frame ({@link ClientSession#runFrame()}), which a live
-         * game runs once the players' turns for its frame arrived. No tick runs while the driver waits for a player's turn, after the replay
-         * finished, or after the game ended or stopped.
+         * Runs the next tick of the simulation if it may run now.
          *
-         * @return {@code true} if a new tick ran and completed its frame, {@code false} otherwise
+         * @return {@code true} if a new tick ran, {@code false} otherwise
          */
         @Override
         public boolean runTick() {
@@ -501,7 +499,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the simulation the network session runs
+         * @return the simulation the driver runs
          * @throws IllegalStateException if the network session does not exist yet
          */
         @Override
@@ -510,7 +508,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Runs the network game's next tick once the participants' inputs let it: polls the network game until its network session exists.
+         * Runs the next tick of the simulation if it may run now.
          *
          * @return {@code true} if a new tick ran, {@code false} otherwise
          * @throws UncheckedIOException if the network fails
@@ -527,7 +525,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the network session's participants
+         * @return the participants of the session in execution order, the local one included
          * @throws IllegalStateException if the network session does not exist yet
          */
         @Override
@@ -536,7 +534,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the network session's departures, none before it exists
+         * @return the departures the session took from its transport so far, in their order
          */
         @Override
         public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -546,7 +544,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the network session's waiting state, or {@code null} before it exists
+         * Returns {@code null} before the network session exists.
+         *
+         * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
          */
         @Override
         public @Nullable WaitingState getWaitingState() {
@@ -556,7 +556,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the network session's statistics
+         * @return what the session counted and measured so far
          * @throws IllegalStateException if the network session does not exist yet
          */
         @Override
@@ -565,7 +565,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return {@code true} if the network session settled, {@code false} otherwise or before it exists
+         * Returns {@code false} before the network session exists.
+         *
+         * @return {@code true} if every tick that ran is final and ran with its final inputs, {@code false} otherwise
          */
         @Override
         public boolean isSettled() {
@@ -575,7 +577,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Drops the overdue participants; before the network session exists it does nothing.
+         * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
+         * <p>
+         * Does nothing before the network session exists.
          */
         @Override
         public void dropWaitingPeers() {
@@ -587,9 +591,11 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Leaves the network game ({@link NetworkGame#leave(DepartureReason)}); before the hand-over the leave is held for it.
+         * Leaves the session through its transport ({@link LockstepTransport#leave}).
+         * <p>
+         * Before the hand-over, holds the leave until the hand-over.
          *
-         * @param reason the departure reason
+         * @param reason the departure reason, such as {@link DepartureReason#LEAVE}
          */
         @Override
         public void leave(@NotNull DepartureReason reason) {
@@ -603,12 +609,12 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Submits one command of the local player to the network session's outgoing sink.
+         * Submits one command of a player.
          *
+         * @param <C>     the command class
          * @param player  the issuing player
          * @param type    the command type
          * @param command the command
-         * @param <C>     the command class
          * @throws IllegalStateException if the network session does not exist yet
          */
         @Override
@@ -685,8 +691,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-         * systems rebuilt their local state already.
+         * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
          * <p>
          * Drops what the session derived from the game loops after the restored tick and tells the restore listener
          * ({@link ClientSession#onRestore}).

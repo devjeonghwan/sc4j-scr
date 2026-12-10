@@ -17,11 +17,11 @@ public final class NativeWaitPolicy implements WaitPolicy {
     }
 
     /**
-     * Tells whether the countdown holds at its count, asked at every update of the waiting state while a participant is overdue.
+     * Tests whether the countdown holds; called at every update of the waiting state while a participant is overdue.
      *
      * @param waiting      the waiting state, with its awaited participants and their connection states
      * @param waitedMillis the time since the wait started, in milliseconds of the transport's clock
-     * @return {@code false} always: the countdown counts down
+     * @return {@code false}
      */
     @Override
     public boolean holdsCountdown(@NotNull WaitingState waiting, long waitedMillis) {

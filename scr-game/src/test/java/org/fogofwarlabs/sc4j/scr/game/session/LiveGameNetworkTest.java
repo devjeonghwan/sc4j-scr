@@ -144,7 +144,9 @@ final class LiveGameNetworkTest {
 
 
         /**
-         * Sends the local player's next turn.
+         * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
+         * <p>
+         * Keeps the array without copying it.
          *
          * @param turn the turn bytes
          */
@@ -154,7 +156,7 @@ final class LiveGameNetworkTest {
         }
 
         /**
-         * Takes the next turn of every participant once all of them arrived.
+         * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
          * <p>
          * This fixture takes the oldest local turn not yet received.
          *
@@ -203,7 +205,9 @@ final class LiveGameNetworkTest {
 
 
                 /**
-                 * Sends the local player's next turn.
+                 * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
+                 * <p>
+                 * Keeps the array without copying it.
                  *
                  * @param turn the turn bytes
                  */
@@ -213,7 +217,7 @@ final class LiveGameNetworkTest {
                 }
 
                 /**
-                 * Takes the next turn of every participant once all of them arrived.
+                 * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
                  * <p>
                  * This fixture takes both players' next turns, the joiner's first.
                  *

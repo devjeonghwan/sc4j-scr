@@ -73,10 +73,12 @@ public interface PauseRule extends SnapshotContributor {
     int getPausesLeft(int slot);
 
     /**
-     * Tests whether this rule can write and read its state in a state snapshot.
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
-     * @return {@code true} if the rule writes and reads its state, {@code false} otherwise
-     * @implSpec Returns {@code false}: the rule has no snapshot form.
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     * @implSpec {@code false}.
      */
     @Override
     default boolean canSnapshot() {
@@ -84,7 +86,7 @@ public interface PauseRule extends SnapshotContributor {
     }
 
     /**
-     * Writes the rule's state, the values {@link #onPaused}, {@link #onResumed} and {@link #shouldResume} change.
+     * Writes this part of the simulation state.
      *
      * @param writer the writer of the snapshot
      * @implSpec Writes nothing.
@@ -94,10 +96,10 @@ public interface PauseRule extends SnapshotContributor {
     }
 
     /**
-     * Reads the rule's state back, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds values this rule does not accept
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      * @implSpec Reads nothing.
      */
     @Override

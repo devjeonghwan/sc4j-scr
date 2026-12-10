@@ -511,8 +511,7 @@ public final class LocalView implements MachineInputSource {
     }
 
     /**
-     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-     * live values for the next first run.
+     * Writes the current values that the next tick reads.
      * <p>
      * Writes the view, the screen tiles, the display geometry and the alert screen position; the written mark stays out.
      *
@@ -548,8 +547,7 @@ public final class LocalView implements MachineInputSource {
     }
 
     /**
-     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
-     * before the next first run after a restore.
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
      *
      * @param reader the reader of the values
      * @throws IOException if the values end early or do not fit this source

@@ -57,7 +57,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The trigger context system uses nothing from the engine game: world initialization installs its context.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -103,7 +103,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the trigger context is installed, or the values do not fit the context
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -134,7 +134,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or the game and the snapshot differ in whether the trigger context is installed
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

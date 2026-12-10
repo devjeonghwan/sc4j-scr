@@ -2111,9 +2111,6 @@ public final class Main implements PresentationSink {
     private @NotNull ScreenPointer createScrollPointer() {
         return new ScreenPointer() {
             /**
-             * Returns the window column of the pointer while the pointer is in the window ({@link #isScrollPointerInWindow}), else
-             * {@link ScrCameraDriver#NO_POINTER}.
-             *
              * @return the logical column of the pointer, negative without pointer
              */
             @Override
@@ -2122,9 +2119,6 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Returns the window row of the pointer while the pointer is in the window ({@link #isScrollPointerInWindow}), else
-             * {@link ScrCameraDriver#NO_POINTER}.
-             *
              * @return the logical row of the pointer
              */
             @Override

@@ -210,7 +210,9 @@ public final class ReplayCommandBuffer implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the index of the next block to load, the entry count and the image.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the index of the next block to load, the entry count and the image.
      *
      * @param writer the writer of the snapshot
      */
@@ -222,10 +224,10 @@ public final class ReplayCommandBuffer implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values; the grown copy of a call is dropped.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its image has another size
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

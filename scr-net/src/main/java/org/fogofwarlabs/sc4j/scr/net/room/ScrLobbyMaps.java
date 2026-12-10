@@ -109,10 +109,11 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Opens the file contents of a map for the members that miss it ({@link FolderLobbyMaps#openMap}).
+     * Opens the file contents of a map for the members that miss it ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The lobby reads them while it offers the map and
+     * closes the source when the offer ends. The contents must have the reference's digest; a member's download of other contents fails.
      *
      * @param map the map reference
-     * @return the source of the first file of the map folders with the reference's digest, or {@code null} if no folder holds one
+     * @return the source of the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
      * @throws IOException if the map cannot be opened
      */
     @Override
@@ -121,12 +122,12 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a joiner receives a map it misses into ({@link FolderLobbyMaps#createReceiver}): up to the largest map length, kept
-     * in the download folder under the reference's name once its scenario parses ({@link #readScenarioData(String, Path)}).
+     * Creates the receiver a joiner receives a missing map into ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The receiver sets how large a map it takes, holds the
+     * bytes received so far, and keeps the map once its download is complete and matches the reference's digest.
      *
      * @param map the map reference
-     * @return the created {@link FileMapReceiver} instance
-     * @throws IOException if there is no download folder, or no partial file of the map can be opened
+     * @return the created {@link org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver} instance
+     * @throws IOException if the receiver cannot be created
      */
     @Override
     public @NotNull FileMapReceiver createReceiver(@NotNull MapReference map) throws IOException {

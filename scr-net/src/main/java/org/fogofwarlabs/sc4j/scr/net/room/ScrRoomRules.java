@@ -107,13 +107,16 @@ public final class ScrRoomRules implements RoomRules {
 
 
     /**
-     * Checks whether a member may make a change: a follow-up the host took ({@link #pollFollowUp()}) always, any other change when the lobby
-     * table of the room with the pending follow-ups applies it.
+     * Checks a change a member asks for. A host change ({@link RoomChange#isHostChange()}) of another member than the host is refused by the
+     * lobby before the rules see it.
+     * <p>
+     * Allows a follow-up the host took ({@link #pollFollowUp()}) always, any other change when the lobby table of the room with the pending
+     * follow-ups applies it.
      *
      * @param room   the room
      * @param member the member that asks
      * @param change the change
-     * @return {@code true} if the change is allowed, {@code false} otherwise
+     * @return {@code true} if the host applies the change, {@code false} otherwise
      */
     @Override
     public boolean allows(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
@@ -127,13 +130,16 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Resolves an allowed change into the change the host applies: a follow-up the host took as it is, any other change as the lobby table
-     * applies it, whose further effects become pending follow-ups.
+     * Resolves an allowed change into the change the host applies for the member, for example a request of a team into the slot of that team
+     * the host picks, or into a swap of two slots ({@link RoomChange#swapSlots}). The host applies the resolved change without another check.
+     * <p>
+     * Resolves a follow-up the host took into itself, any other change as the lobby table applies it; its further effects become pending
+     * follow-ups.
      *
      * @param room   the room
      * @param member the member that asks
-     * @param change the allowed change
-     * @return the change to apply, or {@code null} to apply none
+     * @param change the change, which the rules allow
+     * @return the change the host applies, by default the change itself, or {@code null} to apply none
      */
     @Override
     public @Nullable RoomChange resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
@@ -153,10 +159,12 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Checks whether a room may start: every member has the map and holds a slot.
+     * Checks whether the room's game can start as far as the room goes; the lobby also waits until every member reaches every other.
+     * <p>
+     * The room can start when every member has the map and holds a slot.
      *
      * @param room the room
-     * @return {@code true} if the room may start, {@code false} otherwise
+     * @return {@code true} if the game can start, {@code false} otherwise
      */
     @Override
     public boolean isReadyToStart(@NotNull RoomState room) {
@@ -170,12 +178,13 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Creates the setup of a room's game: a player of every member or computer of the player slots {@code 0..7}, the room's options and the
-     * seed.
+     * Creates the game setup of the room at the start.
+     * <p>
+     * The setup has a player of every member or computer of the player slots {@code 0..7}, the room's options and the seed.
      *
      * @param room the room
      * @param seed the seed of the game's random generator
-     * @return the created {@link GameSetup} instance
+     * @return the created {@link GameSetup} instance, with a player slot for every slot a member plays
      */
     @Override
     public @NotNull GameSetup createSetup(@NotNull RoomState room, long seed) {
@@ -191,10 +200,13 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Creates the mod data of a room's description: the encoded {@link ScrRoomData} of its game type, speed and map size.
+     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a joiner is in the
+     * room.
+     * <p>
+     * The data is the encoded {@link ScrRoomData} of the room's game type, speed and map size.
      *
      * @param room the room
-     * @return the encoded {@link ScrRoomData}
+     * @return the data, at most {@value org.fogofwarlabs.sc4j.net.discovery.RoomDescription#MAXIMUM_MOD_DATA_LENGTH} bytes
      */
     @Override
     public byte @NotNull [] describe(@NotNull RoomState room) {
@@ -206,11 +218,13 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Names the room's map in its description: the map title, else the name of the map reference, cut to fit a room listing
-     * ({@link #limitListedName}).
+     * Names the room's map in the room's published description, which a room list shows, for example the title the map file holds. The host
+     * refuses a change whose listed name the directory's room listing does not take ({@link org.fogofwarlabs.sc4j.net.discovery.PublishedRoom#update}).
+     * <p>
+     * Names the map title, else the name of the map reference, cut to fit a room listing ({@link #limitListedName}).
      *
      * @param room the room
-     * @return the listed map name
+     * @return the listed map name, by default the name of the room's map reference ({@link org.fogofwarlabs.sc4j.engine.game.MapReference#getName()})
      */
     @Override
     public @NotNull String describeMap(@NotNull RoomState room) {

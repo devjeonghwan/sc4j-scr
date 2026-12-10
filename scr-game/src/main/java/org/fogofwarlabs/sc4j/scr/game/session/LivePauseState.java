@@ -156,8 +156,9 @@ final class LivePauseState implements PauseState, SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the network state, the human records, the present humans, the pausing slot, the turn steps, the
-     * frame and the turn rate.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the network state, the human records, the present humans, the pausing slot, the turn steps, the frame and the turn rate.
      *
      * @param writer the writer of the snapshot
      */
@@ -177,7 +178,7 @@ final class LivePauseState implements PauseState, SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

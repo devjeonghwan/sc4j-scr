@@ -258,7 +258,7 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * @return the line height in font pixels: the maximum height plus {@link InterfaceText#LINE_GAP}, from the {@code .fnt} header in TrueType mode too
+     * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
      */
     @Override
     public int getLineHeight() {
@@ -266,7 +266,7 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * @return the style of the engine forms without one: the game's {@code tfontgam} code colors and the one-pixel kerning at one screen pixel per font pixel
+     * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
      */
     @Override
     public @NotNull TextStyle getDefaultStyle() {
@@ -495,8 +495,7 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Measures one line in a style as the engine {@link Font} measures: {@link #measure(String, boolean)} with the style's kerning, times its scale.
-     * Characters the style's color hook takes as codes do not advance (the interface codes do not advance in any case).
+     * Measures how far the pen moves over a line in a style.
      *
      * @param text  the line, without line breaks
      * @param style the style: its colour codes do not advance, its kerning and scale apply
@@ -580,16 +579,13 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Draws one line in a style as the engine {@link Font} draws: the pen starts at {@code x} in screen pixels and moves by each advance times the
-     * style's scale (the screen pixels per font pixel); the style's color hook switches the tint ({@link InterfaceCodeColors} for a screen's code
-     * table, whose code {@code 1} restores the previous color), its kerning switch adds the one-pixel kerning and its pixel snapping places each
-     * glyph on whole screen pixels. Bitmap text receives a drop shadow above render scale one, TrueType text the face's shadow.
+     * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
      *
-     * @param canvas the interface renderer the font was loaded with, between its {@code begin} and {@code end}
+     * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
      * @param text   the line, without line breaks
-     * @param x      the left screen coordinate of the pen
-     * @param y      the top screen coordinate of the line
-     * @param color  the packed {@code 0xRRGGBBAA} starting color
+     * @param x      the left edge of the pen in canvas units
+     * @param y      the line top in canvas units
+     * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
      * @param style  the style of the line
      * @return the pen position after the line
      * @throws IllegalArgumentException if the canvas is not an interface renderer

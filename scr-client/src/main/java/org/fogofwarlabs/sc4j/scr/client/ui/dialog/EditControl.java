@@ -48,7 +48,10 @@ public final class EditControl extends ScrControl {
     }
 
     /**
-     * @return {@code true} always: an edit control edits text
+     * Returns whether the widget edits text. The client enables input method composition while such a widget has the focus. The default is
+     * {@code false}.
+     *
+     * @return {@code true}
      */
     @Override
     public boolean isTextInput() {
@@ -56,11 +59,10 @@ public final class EditControl extends ScrControl {
     }
 
     /**
-     * Takes a changed composition of the input method while the widget is its dialog's text input ({@link ScrDialog#setTextInput}): the widget
-     * shows it in place of the previous one.
+     * Takes a changed input method composition while the widget has the focus. The client cancels a composition no widget takes.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the composition was typed into the focused edit ({@link InputMethod#showComposition}), {@code false} while no edit control takes text
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it
      */
     @Override
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
@@ -68,11 +70,10 @@ public final class EditControl extends ScrControl {
     }
 
     /**
-     * Takes composed text that is final while the widget is its dialog's text input ({@link ScrDialog#setTextInput}): the widget takes it as
-     * typed text in place of its composition.
+     * Takes final composed text while the widget has the focus, as typed text in place of its composition.
      *
      * @param text the final text, possibly empty
-     * @return {@code true} if the text was typed into the focused edit ({@link InputMethod#commitComposition}), {@code false} while no edit control takes text
+     * @return {@code true} if the widget took the text, {@code false} to let the layer handle it
      */
     @Override
     public boolean handleCompositionCommitted(@NotNull String text) {
@@ -80,10 +81,9 @@ public final class EditControl extends ScrControl {
     }
 
     /**
-     * Takes the end of a composition without text while the widget is its dialog's text input ({@link ScrDialog#setTextInput}): the widget
-     * forgets the composition it shows.
+     * Takes the end of a composition without text while the widget has the focus.
      *
-     * @return {@code true} if the composition was forgotten ({@link InputMethod#cancelComposition}), {@code false} while no edit control takes text
+     * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
      */
     @Override
     public boolean handleCompositionCanceled() {

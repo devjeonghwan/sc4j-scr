@@ -183,7 +183,7 @@ public final class ScrResourceProvider implements ResourceProvider {
         }
 
         /**
-         * @return the location of the files, for diagnostics: the installation folder of the storage
+         * @return the location of the files, for diagnostics
          */
         @Override
         public @NotNull String getLocation() {
@@ -195,8 +195,8 @@ public final class ScrResourceProvider implements ResourceProvider {
          *
          * @param path the path of the file
          * @return the file contents
+         * @throws IOException               if the path is invalid, there is no such file or it cannot be read
          * @throws ResourceNotFoundException if the storage has no such file
-         * @throws IOException               if the file cannot be read
          */
         @Override
         public byte @NotNull [] read(@NotNull String path) throws IOException {
@@ -338,8 +338,6 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Loads a resource.
-     * <p>
-     * A type the provider does not offer, such as {@link ResourceTypes#SOUND}, is a missing resource.
      *
      * @param <T>  the model type
      * @param type the resource type
@@ -360,15 +358,13 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Tells whether the provider has a resource, without reading the resource. The answer comes from the storage index and the added graphics:
-     * a file of the storage at the key's path, every file of a tileset or font, an added image with mod frames, the anim of a texture sheet (an
-     * added image's mod anim, else its base image's, or the installed anim, for which the skin lists are read once, as {@link #load} does) or
-     * the list of a named skin.
+     * Tells whether the provider has a resource, for a reader whose resource is optional. The default loads the resource and tells
+     * {@link ResourceNotFoundException} apart from the other failures; a provider that knows its keys answers without loading.
      *
      * @param type the resource type
      * @param key  the key of the resource
      * @return {@code true} if the provider has a resource of the type under the key, {@code false} if it has none or does not offer the type
-     * @throws IOException if the lists of a texture sheet's skin exist but cannot be read
+     * @throws IOException if the resource exists but cannot be read
      */
     @Override
     public boolean contains(@NotNull ResourceType<?> type, @NotNull ResourceKey key) throws IOException {

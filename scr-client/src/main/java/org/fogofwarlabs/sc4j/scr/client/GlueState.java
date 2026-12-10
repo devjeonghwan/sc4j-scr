@@ -656,7 +656,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Handles one input event no layer takes: the open glue takes it ({@link GlueInterface#handleInput}).
+     * Handles one input event.
      *
      * @param event the event
      */

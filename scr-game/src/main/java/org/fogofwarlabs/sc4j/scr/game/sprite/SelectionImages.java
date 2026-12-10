@@ -814,9 +814,11 @@ public final class SelectionImages implements LocalSnapshotContributor {
     }
 
     /**
-     * Writes the local values of this part into the local section of a state snapshot: the number of linked nodes, then for each allocated node of
-     * the circle pool and then of the health bar pool, in slot order, its sprite ({@link SpritePool#writeSprite}), its position in the sprite's
-     * image list, its image type, its offsets, its drawing function and the first value of it.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the number of linked nodes, then for each allocated node of the circle pool and then of the health bar pool, in slot order, its
+     * sprite ({@link SpritePool#writeSprite}), its position in the sprite's image list, its image type, its offsets, its drawing function and
+     * the first value of it.
      *
      * @param writer the writer of the snapshot
      */
@@ -829,11 +831,13 @@ public final class SelectionImages implements LocalSnapshotContributor {
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot: the linked nodes, which {@link #rebuildNodes} links
-     * again once the restore rebuilds the local state. The node pools and the image lists stay as they are until then.
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the linked nodes; {@link #rebuildNodes} links them again when the restore rebuilds the local state. The node pools and the image
+     * lists stay as they are until then.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or names a sprite the game does not have
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

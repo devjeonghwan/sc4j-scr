@@ -162,8 +162,8 @@ public abstract class ScrClientScene implements ClientScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      *
      * @param context the client's shared services
      * @throws IOException if a resource of the scene cannot be read
@@ -219,8 +219,8 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer
-     * over it took the event. A scene that another scene covers ({@link SceneSwitcher#cover}) gets only the events the covering scene hands on.
+     * Handles an input event while the scene is current and no layer over it took the event ({@link SceneSwitcher#handleInput}). A covered scene
+     * gets only the events the covering scene hands on. The default returns {@code false}.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
@@ -235,9 +235,9 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer
-     * ({@link UiLayer#isTakingText}): while it does, the client enables the window's input method and
-     * hands the scene the composition events ({@link InputEvent#isCompositionEvent}). The default is {@code false}: keys reach the scene as
-     * plain keys and typed characters.
+     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and
+     * hands the scene the composition events ({@link org.fogofwarlabs.sc4j.engine.client.input.InputEvent#isCompositionEvent}). The default is
+     * {@code false}: keys reach the scene as plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
      * @implSpec Whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt
@@ -338,9 +338,8 @@ public abstract class ScrClientScene implements ClientScene {
 
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      *
      * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene, the scene the window shows, first finishes the SC:R client's
      *         run (the live game's replay, the end report, the final screenshot of its frame) and then releases the client's resources

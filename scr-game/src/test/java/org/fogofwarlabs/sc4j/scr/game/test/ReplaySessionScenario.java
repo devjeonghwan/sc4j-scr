@@ -110,7 +110,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
      */
     private static final class GroupType implements CommandType<CommandGroup> {
         /**
-         * @return the command id of a group
+         * @return the id of the type in the mod's command stream, {@code 0} or more
          */
         @Override
         public int getId() {
@@ -118,11 +118,11 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
-         * Reads a group from its payload.
+         * Reads a command from its encoded payload.
          *
-         * @param input the payload
-         * @return the group
-         * @throws IOException if the payload ends early
+         * @param input the payload of one command, positioned at its first byte
+         * @return the command
+         * @throws IOException if the payload is not a well-formed command of this type
          */
         @Override
         public @NotNull CommandGroup read(@NotNull CommandInput input) throws IOException {
@@ -143,10 +143,10 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
-         * Writes a group as its payload.
+         * Writes the encoded payload of a command.
          *
-         * @param command the group
-         * @param output  the payload
+         * @param command the command
+         * @param output  the output the payload is appended to
          */
         @Override
         public void write(@NotNull CommandGroup command, @NotNull CommandOutput output) {
@@ -159,11 +159,11 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
-         * Executes nothing: the peer's inputs put the groups into its replay.
+         * Applies a command of a player to the game.
          *
          * @param game    the game
          * @param player  the issuing player
-         * @param command the group
+         * @param command the command
          * @throws UnsupportedOperationException always
          */
         @Override
@@ -367,7 +367,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
-         * Called before every run of a tick: runs the session's preparation and the replay session's.
+         * Called before every run of a tick, between ticks. The inputs may complete the tick's commands here, such as with predicted ones.
          *
          * @param game the game in its state before the tick
          * @param tick the tick
@@ -379,6 +379,8 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
+         * Hands over the commands of a tick at its command point, in their order.
+         * <p>
          * Puts the groups of the tick's session commands into the replay, then runs the replay session's game loop.
          *
          * @param game the game in its state before the tick's commands
@@ -419,8 +421,10 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
+         * Chooses the delay and the mode for the local inputs from the first tick on, before anything is measured.
+         *
          * @param rules the session's rules
-         * @return the policy's choice
+         * @return the choice
          */
         @Override
         public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
@@ -428,8 +432,10 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         /**
-         * @param context what the session measured
-         * @return the policy's choice
+         * Chooses the delay and the mode for the local inputs from the context's tick on.
+         *
+         * @param context what the session measured, with the current choice
+         * @return the choice, the current one to keep it
          */
         @Override
         public @NotNull DelayChoice choose(@NotNull DelayContext context) {

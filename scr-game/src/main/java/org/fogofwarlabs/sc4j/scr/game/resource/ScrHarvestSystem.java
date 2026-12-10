@@ -65,8 +65,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -77,8 +75,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Fills a resource container.
-     * <p>
-     * Sets the resource WORD of the container.
      *
      * @param container the container unit
      * @param kind      the kind of resource it holds
@@ -99,8 +95,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the kind of resource a container holds.
-     * <p>
-     * The kind of the container's base type ({@link #findContainerKind}), also for an emptied mineral field or geyser.
      *
      * @param container the container unit
      * @return the kind, or {@code null} if the unit is no resource container; an emptied container (amount {@code 0}) keeps its kind
@@ -114,8 +108,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the amount a container holds.
-     * <p>
-     * The resource WORD of a container.
      *
      * @param container the container unit
      * @return the amount, {@code 0} if the unit is no resource container or is emptied
@@ -129,8 +121,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the kind of resource a worker carries.
-     * <p>
-     * Minerals for a worker whose carrying flags name minerals, otherwise gas for one whose flags name gas.
      *
      * @param worker the worker unit
      * @return the kind, or {@code null} if the worker carries nothing
@@ -162,9 +152,8 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Finds the resource container nearest to a point that holds resources.
      * <p>
-     * The nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures between the point and the unit bounds and visits
-     * the units outward from the point along the finder's edges sorted by coordinate, each round the next unit to the left, to the right, above
-     * and below, not in slot order; it accepts a container of the kind in the finder whose resource WORD is above {@code 0}.
+     * The search is the nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures to the unit bounds and visits
+     * the units outward from the point, not in slot order.
      *
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
@@ -185,8 +174,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Finds where a worker delivers what it carries.
      * <p>
-     * The depot search of a returning worker ({@link UnitResourceSearch#findDepot}): the nearest active resource depot of the worker's
-     * owner that the worker reaches on the ground.
+     * Finds the nearest active resource depot of the worker's owner that the worker reaches on the ground ({@link UnitResourceSearch#findDepot}).
      *
      * @param worker the worker
      * @return the drop-off, or {@code null} if the worker's owner has none for what it carries
@@ -219,8 +207,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
      * <p>
      * A mineral field is in reach at the mining reach of a worker moving to minerals ({@link UnitHarvesting#isInMiningReach}). A gas container
-     * or a drop-off is in reach where the gas and return trips arrive: the worker moves to the target
-     * ({@link Unit#getMovementTargetUnit()}) and stands at its movement destination ({@link MovementSystem#isAtDestination}).
+     * or a drop-off is in reach when the worker moves to it and stands at its movement destination ({@link MovementSystem#isAtDestination}).
      *
      * @param worker the worker
      * @param target the container or drop-off

@@ -41,8 +41,6 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -72,12 +70,10 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the bullet list state and the references of the bullets, after
-     * the engine game read the bullets, the units and the sprites. The snapshot fits the game when it agrees on whether the game has a frame and
-     * on the bullet capacity, and names entries the game has.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early or does not fit the game
+     * @throws IOException           if the snapshot ends early or its values do not fit this part
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -92,7 +88,7 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     }
 
     /**
-     * @return the number of projectiles in flight: the active bullets of the native bullet list, {@code 0} before the game has a frame
+     * @return the number of projectiles in flight
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -103,7 +99,7 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     }
 
     /**
-     * @return {@code null}: the SC:R bullets keep their native flingy state instead of motion state columns
+     * @return {@code null}
      */
     @Override
     public @Nullable MotionState getMotionState() {
@@ -137,14 +133,12 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     /**
      * Launches the projectile of a weapon from a unit at a target unit.
      * <p>
-     * The SC:R bullets aim at the order target of their source: a target that is not the source's order target is refused. The launch is one
-     * native bullet launch of the weapon ({@link UnitAttack}), which places the bullet where the weapon's behavior starts it and creates none for
-     * a weapon without flingy, a full bullet list or an attack the source cannot make.
+     * Launches nothing if the target is not the order target of the source or the source cannot make the attack.
      *
      * @param weapon     the weapon, which names the projectile's motion profile
      * @param sourceUnit the attacking unit, where the projectile starts
      * @param targetUnit the target unit
-     * @return {@code true} if a projectile was launched, {@code false} if the weapon has none, the pool is full or the target is not the source's order target
+     * @return {@code true} if a projectile was launched, {@code false} if the weapon has no projectile or the projectile pool is full
      * @throws IllegalArgumentException      if a unit is not an SC:R unit or the weapon is not a weapon of the game's content
      * @throws IllegalStateException         if the system is not attached or the source launches from its sprite and has none
      * @throws UnsupportedOperationException if no frame runs

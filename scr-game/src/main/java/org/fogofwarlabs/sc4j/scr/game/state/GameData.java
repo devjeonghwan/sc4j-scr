@@ -1422,9 +1422,8 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the values of this game copy that its engine content does not hold: whether its damage-overlay table holds a value of its own (an
-     * EUD write, or the count of a file this game was given), then the table if it does. The DAT tables are columns of the engine content,
-     * which the engine part of the snapshot holds. The files this game was given ({@link #putGameFile}) belong to its setup and are not written.
+     * Writes whether the damage-overlay table of this game copy holds a value of its own, then the table if it does. The DAT tables and the
+     * files this game was given ({@link #putGameFile}) are not written.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if this is the installed data
@@ -1453,11 +1452,10 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. A table without values of its own reads through to the
-     * installed data again.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, holds a table of another size or a damage-overlay value outside a BYTE
+     * @throws IOException           if the snapshot ends early or its values do not fit this part
      * @throws IllegalStateException if this is the installed data
      */
     @Override

@@ -79,7 +79,7 @@ public final class ReplayRuntime implements AutoCloseable {
         /**
          * Called after a tick ran, for the first time or again after a restore.
          * <p>
-         * Does nothing: the runtime follows the ticks through its session and its host display ({@link ReplayDisplay}).
+         * Does nothing.
          *
          * @param game the game in its state after the tick
          * @param tick the tick, {@code 0} for the first
@@ -89,8 +89,7 @@ public final class ReplayRuntime implements AutoCloseable {
         }
 
         /**
-         * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-         * systems rebuilt their local state already.
+         * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
          * <p>
          * Gives the player's pacer the frame duration of the restored game's speed ({@link #updateTickRate}).
          *
@@ -163,8 +162,7 @@ public final class ReplayRuntime implements AutoCloseable {
         }
 
         /**
-         * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
-         * live values for the next first run.
+         * Writes the current values that the next tick reads.
          * <p>
          * Writes the client's host clock as it reads now, or that the runtime has none.
          *
@@ -185,8 +183,7 @@ public final class ReplayRuntime implements AutoCloseable {
         }
 
         /**
-         * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick,
-         * and before the next first run after a restore.
+         * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
          * <p>
          * Reads the host clock of the tick's first run.
          *
@@ -215,8 +212,7 @@ public final class ReplayRuntime implements AutoCloseable {
         }
 
         /**
-         * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-         * systems rebuilt their local state already.
+         * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
          * <p>
          * Forgets the recorded value: a run again of a tick without a record reads the client's host clock.
          *

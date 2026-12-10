@@ -89,8 +89,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the game hashes and saves its tiles
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
@@ -149,8 +151,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the game hashes and saves its tile flags
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
@@ -199,8 +203,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the values follow the map, whose tiles and tile flags the game hashes; the local creep graphics are not hashed
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
