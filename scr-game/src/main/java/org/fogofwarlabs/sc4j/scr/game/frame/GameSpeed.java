@@ -83,6 +83,17 @@ public final class GameSpeed implements SnapshotContributor {
     public static final int THROTTLED_DRAW_INTERVAL = 16;
 
     /**
+     * The most frames one pass of a live game loop runs: the due frame and the owed frames that the lag limit ({@link #getLagLimit}) lets a game
+     * without a speed override owe.
+     */
+    public static final int MAXIMUM_LIVE_FRAMES_PER_PASS = GameSpeed.LAG_LIMIT_FRAMES + 1;
+    /**
+     * The frames one pass of a live game loop runs while the frame duration is {@code 0} or less: the frame is due at once, regardless of the
+     * time.
+     */
+    public static final int UNTIMED_LIVE_FRAMES_PER_PASS = 1;
+
+    /**
      * The highest override selector that leaves drawing at every game loop pass.
      */
     private static final int LAST_UNTHROTTLED_OVERRIDE = 2;

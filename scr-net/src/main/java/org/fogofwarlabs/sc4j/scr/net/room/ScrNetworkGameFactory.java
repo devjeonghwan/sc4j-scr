@@ -18,10 +18,16 @@ import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayContext;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
+import org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.replay.LiveLagLimit;
+import org.fogofwarlabs.sc4j.scr.game.replay.LiveUntimedFrames;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.ScrSessionLoop;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
  * connection state. The delay policy is the engine's {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The
- * transport, the session and the wait policy keep the engine defaults.
+ * pacer runs the live game loop's frame schedule at the game's frame duration ({@link #createPacer}). The transport, the session and the wait
+ * policy keep the engine defaults.
  * <p>
  * The owner of the network game attaches the runtime; the network game asks for the game on its own thread. The attached parts are kept under
  * this factory's monitor.
@@ -307,6 +314,32 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     @Override
     public synchronized @Nullable PeerDepartureListener getDepartureListener() {
         return this.loop;
+    }
+
+    /**
+     * Creates the pacer of this machine's game's new ticks ({@link NetworkGame#runDueTicks}), which the network game creates with the game's
+     * session. The game supplies the tick rate through its clock, which its commands and phases may change during the game; a tick that cannot
+     * run for a missing turn keeps its time within the pacer's {@link OwedTimePolicy}.
+     * <p>
+     * The pacer runs the live game loop's frame schedule: it follows the game's clock, which holds the frame duration of the live speed
+     * ({@link ReplayFrameRunner}), runs at most {@value GameSpeed#MAXIMUM_LIVE_FRAMES_PER_PASS} frames an update and keeps the owed time up to
+     * the lag limit of the live speed setting ({@link LiveLagLimit}). A frame of duration {@code 0} or less runs at once,
+     * {@value GameSpeed#UNTIMED_LIVE_FRAMES_PER_PASS} an update ({@link LiveUntimedFrames}).
+     *
+     * @param game this machine's game ({@link #createGame})
+     * @return the created pacer
+     * @throws IllegalStateException if no runtime is attached
+     */
+    @Override
+    public @NotNull SimulationPacer createPacer(@NotNull Game game) {
+        ReplayFrameRunner frameRunner = this.requireRuntime().getGame().requireReplayFrameRunner();
+        SimulationPacer pacer = new SimulationPacer(game.getClock().getTickRate(), GameSpeed.MAXIMUM_LIVE_FRAMES_PER_PASS);
+
+        pacer.setOwedTimePolicy(new LiveLagLimit(frameRunner));
+        pacer.setUntimedTicks(new LiveUntimedFrames(frameRunner));
+        pacer.setGameClock(game.getClock());
+
+        return pacer;
     }
 
     /**

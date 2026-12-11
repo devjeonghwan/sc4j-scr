@@ -402,6 +402,41 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
+         * @return the pacer of the network game's new ticks, or {@code null} before the network session exists
+         */
+        private @Nullable SimulationPacer findPacer() {
+            NetworkGame<A> current = this.game;
+
+            return current == null ? null : current.getPacer();
+        }
+
+        /**
+         * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}) once the network
+         * session exists, unless the network game is closed: paced by the time, or unpaced as the pass asks.
+         *
+         * @param elapsedMilliseconds the client time since the previous pass in milliseconds
+         * @param unpaced             whether the pacer runs ticks regardless of the time
+         * @param tick                runs one new tick through the driver with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
+         * @return the new ticks that ran
+         * @throws UncheckedIOException if the network fails
+         */
+        private int runDueTicks(long elapsedMilliseconds, boolean unpaced, @NotNull BooleanSupplier tick) {
+            NetworkGame<A> current = this.game;
+
+            if (current == null || this.closed || !this.pollStart()) {
+                return 0;
+            }
+
+            SimulationPacer pacer = current.getPacer();
+
+            if (pacer != null && pacer.isUnpaced() != unpaced) {
+                pacer.setUnpaced(unpaced);
+            }
+
+            return current.runDueTicks(elapsedMilliseconds, tick);
+        }
+
+        /**
          * Carries out the network game's work between the ticks; after the local leave closes it once the other machines took the departure
          * ({@link NetworkGame#isFinished()}). A failing network is logged.
          */
@@ -2236,12 +2271,21 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the pacer of the started game's replay player, or {@code null} before a successful start
+     * @return the pacer of the started game's replay player, or {@code null} before a successful start and for a session game, whose network game paces its frames ({@link #getSessionPacer()})
      */
     public @Nullable SimulationPacer getPacer() {
         ReplayPlayer player = this.getReplayPlayer();
 
         return player == null ? null : player.getPacer();
+    }
+
+    /**
+     * @return the pacer of a session game's network game ({@link NetworkGame#getPacer()}), or {@code null} for any other game and before the network session exists
+     */
+    public @Nullable SimulationPacer getSessionPacer() {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        return network == null ? null : network.findPacer();
     }
 
     /**
@@ -4641,6 +4685,37 @@ public final class ClientSession implements AutoCloseable {
         SessionNetwork<?> network = this.sessionNetwork;
 
         return network != null && network.isClosed();
+    }
+
+    /**
+     * @return {@code true} if this session runs a session game on an engine network game ({@link #startSession}), {@code false} otherwise
+     */
+    public boolean isSessionGame() {
+        return this.sessionNetwork != null;
+    }
+
+    /**
+     * Runs the frames of a session game due after some client time through its network game's pacer ({@link NetworkGame#runDueTicks}): each
+     * through the frame, which runs one frame by {@link #stepFrame} with the client's work around it. The pacer runs the live game loop's frame
+     * schedule at the game's frame duration ({@link ScrNetworkGameFactory#createPacer}): a frame that waits for a player's turn keeps its time
+     * within the lag limit of the live speed, and the frames a rollback runs again are not paced. An unpaced pass runs frames regardless of the
+     * time. Before the network session exists and after the network game closed, no frame runs.
+     *
+     * @param elapsedMilliseconds the client time since the previous pass in milliseconds
+     * @param unpaced             whether the frames run regardless of the time
+     * @param frame               runs one frame by {@link #stepFrame} with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
+     * @return the frames that ran
+     * @throws IllegalStateException if this session runs no session game
+     * @throws UncheckedIOException  if the network fails
+     */
+    public int runSessionFrames(long elapsedMilliseconds, boolean unpaced, @NotNull BooleanSupplier frame) {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        if (network == null) {
+            throw Exceptions.newIllegalStateException("This session runs no session game.");
+        }
+
+        return network.runDueTicks(elapsedMilliseconds, unpaced, frame);
     }
 
     /**

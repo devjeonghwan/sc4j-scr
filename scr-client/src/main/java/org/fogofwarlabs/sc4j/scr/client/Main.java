@@ -3882,19 +3882,52 @@ public final class Main implements PresentationSink {
         this.receiveChat();
 
         boolean live = this.requireSession().isLive();
+        // Test harness (-Dsc4j.fastForwardTo): a live game runs unpaced and silent up to that frame.
+        boolean fastForward = live && this.requireSession().getLastCompletedFrame() < FAST_FORWARD_FRAME;
         boolean unlimited = this.playback.isUnlimited();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
 
-        if (live && this.requireSession().getLastCompletedFrame() < FAST_FORWARD_FRAME) {
-            // Test harness (-Dsc4j.fastForwardTo): a live game runs unpaced and silent up to that frame.
-            this.runUnpacedFrames(false, deadline);
-        } else if (unlimited) {
+        if (live && this.requireSession().isSessionGame()) {
+            this.runSessionFrames(elapsedMilliseconds, fastForward || unlimited, deadline);
+        } else if (!this.playback.hasPacer()) {
+            this.stopGameWithoutPacer();
+        } else if (fastForward || unlimited) {
             this.runUnpacedFrames(false, deadline);
         } else if (live) {
             this.runLiveFrames(elapsedMilliseconds, deadline);
         } else {
             this.runPacedFrames(elapsedMilliseconds, deadline);
         }
+    }
+
+    /**
+     * Runs the frames of a session game due through its network game's pacer ({@link ClientSession#runSessionFrames}), each with its
+     * presentation ({@link #runPacedFrame}), silent while unpaced. A frame that waits for a player's turn keeps its time, so the game catches up
+     * once the turn arrived.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     * @param unpaced             whether the frames run without host-clock pacing (the unlimited playback speed, a live game's fast forward)
+     * @param deadline            the host time in nanoseconds when the playback budget is spent
+     */
+    private void runSessionFrames(long elapsedMilliseconds, boolean unpaced, long deadline) {
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
+
+        this.requireSession().runSessionFrames(elapsedMilliseconds, unpaced, () -> this.runPacedFrame(!unpaced, deadline));
+    }
+
+    /**
+     * Ends the playback of a game without a replay player, whose start or restart failed: its step runs no frame, stops the playback and
+     * shows why ({@link #runDueFrame}).
+     *
+     * @throws IllegalStateException if the game can still step: a running game always has the pacer of its replay player
+     */
+    private void stopGameWithoutPacer() {
+        if (this.requireSession().canStep()) {
+            throw Exceptions.newIllegalStateException("The running game has no pacer.");
+        }
+
+        this.runDueFrame(true);
     }
 
     /**
@@ -3918,7 +3951,8 @@ public final class Main implements PresentationSink {
 
     /**
      * Runs the frames of a live game due by its native frame schedule through the pacer of the game's replay player
-     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}). A frame that waits for a player's turn keeps
+     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}); a session game runs the same schedule through
+     * its network game ({@link #runSessionFrames}). A frame that waits for a player's turn keeps
      * the time of itself and of the later due frames, so the game catches up once the turn arrived; a spent playback budget keeps the time of the
      * frames it did not run.
      *
@@ -4045,12 +4079,12 @@ public final class Main implements PresentationSink {
      * ({@link ClientSession#updatePausedReplay}) paced by its pacer ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's
      * controls, which may continue the playback. Before each loop the gate gives the player the viewer's pause, as the start of each update does,
      * so a loop that continued the playback ends the update; the gate also stops it once the playback budget is spent. Unpaced playback runs one
-     * loop per update.
+     * loop per update; a replay without a replay player, whose start failed, runs none.
      *
      * @param elapsedMilliseconds the scene time since the previous pass
      */
     private void runPausedReplayLoops(long elapsedMilliseconds) {
-        if (!this.requireSession().hasFrameTiming()) {
+        if (!this.requireSession().hasFrameTiming() || !this.playback.hasPacer()) {
             this.playback.resetClock();
 
             return;

@@ -136,6 +136,23 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
+     * @return the speed setting of the live game loop: the requested speed, or the lobby speed while none is requested
+     */
+    public int getLiveSpeed() {
+        int requestedSpeed = this.game.getRequestedGameSpeed();
+
+        return requestedSpeed >= 0 ? requestedSpeed : this.lobbySpeed;
+    }
+
+    /**
+     * @return the frame duration of the live game loop in milliseconds ({@link GameSpeed#getLiveDuration}): the duration of the live speed
+     *         setting ({@link #getLiveSpeed()}) or its override, as the duration table holds it, which may be {@code 0} or less
+     */
+    public int getLiveDuration() {
+        return this.timing.getLiveDuration(this.game.getRequestedGameSpeed(), this.lobbySpeed);
+    }
+
+    /**
      * @return {@code true} if commands and triggers run without advancing a simulation frame, {@code false} otherwise
      */
     public boolean isPaused() {
@@ -200,8 +217,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
      * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. The engine clock takes the tick rate of
-     * the live game loop ({@link GameSpeed#getLiveTickRate}) of the requested speed and the lobby speed, the same in a live game and its
-     * replay. A failed partial frame fails the engine tick runner and cannot be retried as though it had completed: no frame runs until a
+     * the live game loop ({@link #updateTickRate}), the same in a live game and its replay. A failed partial frame fails the engine tick runner and cannot be retried as though it had completed: no frame runs until a
      * restore of a snapshot at or before the failed tick ({@link Simulation#restore}) ends the failure. The restore brings back the partial
      * frame's game state that the snapshot holds (the frame phases, the execution scope, the random generator); the frame state of this caller
      * is set again at the next tick's command point.
@@ -217,16 +233,23 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.phaseGate         = this.triggerContext.getPhaseGate() | this.triggerPhaseGate;
         this.enabledWhileGated = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
 
+        this.game.getEngineGame().getClock().setPaused(this.triggerContext.getPhaseGate() != 0);
+        this.updateTickRate();
+
+        this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
+    }
+
+    /**
+     * Sets the tick rate of the live game loop on the engine clock when it changed: one tick of the duration of the requested speed, or of the
+     * lobby speed while none is requested, the override duration when an override is selected ({@link GameSpeed#getLiveTickRate}).
+     */
+    private void updateTickRate() {
         GameClock clock = this.game.getEngineGame().getClock();
         TickRate tickRate = this.timing.getLiveTickRate(this.game.getRequestedGameSpeed(), this.lobbySpeed);
-
-        clock.setPaused(this.triggerContext.getPhaseGate() != 0);
 
         if (!clock.getTickRate().equals(tickRate)) {
             clock.setTickRate(tickRate);
         }
-
-        this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
     }
 
     /**
@@ -265,8 +288,9 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Runs the trigger step, also while paused, for the game's trigger system ({@link ScrTriggerSystem#run}): the trigger evaluation with the
      * phase gate of this frame in the frame phase of the execution scope, with the random generator enabled, which it leaves disabled. The
-     * simulation plugins start the frame first, in the same scope ({@link ScrSimulationPlugins#startFrame()}). A tick without a frame
-     * ({@link #skipFrame}) runs no trigger step.
+     * simulation plugins start the frame first, in the same scope ({@link ScrSimulationPlugins#startFrame()}). The engine clock then takes the
+     * tick rate of the live game loop ({@link #updateTickRate}) for the next tick, with the durations the trigger step wrote. A tick without a
+     * frame ({@link #skipFrame}) runs no trigger step.
      */
     public void updateTriggers() {
         if (!this.frameRuns) {
@@ -300,6 +324,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         }
 
         this.game.getRandom().setEnabled(0);
+        this.updateTickRate();
     }
 
     /**

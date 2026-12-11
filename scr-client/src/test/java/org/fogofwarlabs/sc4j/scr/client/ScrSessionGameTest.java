@@ -7,12 +7,14 @@ import org.fogofwarlabs.sc4j.base.log.LogSink;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
@@ -95,6 +97,14 @@ final class ScrSessionGameTest {
     private static final long LOBBY_ROUND_MILLIS = 5L;
     private static final long FRAME_MILLIS = GameSpeed.FASTEST_DURATION;
     private static final int ROUND_LIMIT = 50_000;
+
+    private static final long PACING_PASS_MILLIS = 10L;
+    private static final int PACING_PASSES = 840;
+    private static final int WRITTEN_DURATION = 2 * GameSpeed.FASTEST_DURATION;
+    private static final long NO_TABLE_WRITE_FRAME = -1L;
+    private static final int PACING_MINIMUM_PERCENT = 75;
+    private static final int UNTIMED_MINIMUM_PERCENT = 50;
+    private static final long PERCENT = 100L;
 
     private static final int FRAMES = 240;
     private static final int FIRST_MOVE_FRAME = 30;
@@ -599,6 +609,60 @@ final class ScrSessionGameTest {
     }
 
     @Test
+    void a_session_game_runs_its_frames_at_the_frame_duration_of_its_speed_table_through_its_network_game(@TempDir @NotNull Path folder) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
+        this.startGames();
+
+        int[] frames = this.runSessionPasses(NO_TABLE_WRITE_FRAME, WRITTEN_DURATION, new int[this.machines.size()]);
+        long[] noEarlierFrames = new long[frames.length];
+
+        this.assertPacing(frames, noEarlierFrames, GameSpeed.FASTEST_DURATION);
+
+        // Every machine writes the Fastest entry of its duration table before the same frame, as an EUD write of the trigger step would.
+        long writeFrame = this.machines.stream().mapToLong(Machine::getFrame).max().orElseThrow() + 1L;
+        int[] slowerFrames = this.runSessionPasses(writeFrame, WRITTEN_DURATION, new int[this.machines.size()]);
+        long[] fastestFrames = new long[frames.length];
+
+        for (int index = 0; index < frames.length; index++) {
+            fastestFrames[index] = writeFrame - frames[index];
+        }
+
+        this.assertPacing(slowerFrames, fastestFrames, WRITTEN_DURATION);
+        this.assertSameHashes();
+    }
+
+    @Test
+    void a_session_game_runs_a_frame_without_duration_at_once_one_per_pass_of_the_client_loop(@TempDir @NotNull Path folder) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
+        this.startGames();
+
+        // Every machine writes 0 to the Fastest entry of its duration table before the same frame, as an EUD write of the trigger step would.
+        long writeFrame = this.machines.stream().mapToLong(Machine::getFrame).max().orElseThrow() + 1L;
+        int[] mostPerPass = new int[this.machines.size()];
+
+        this.runSessionPasses(writeFrame, 0, mostPerPass);
+
+        int[] mostUntimedPerPass = new int[this.machines.size()];
+        int[] frames = this.runSessionPasses(NO_TABLE_WRITE_FRAME, 0, mostUntimedPerPass);
+
+        for (int index = 0; index < this.machines.size(); index++) {
+            Machine machine = this.machines.get(index);
+            ClientSession session = machine.requireSession();
+
+            Assertions.assertEquals(0, session.getFrameDuration(), machine.name);
+            Assertions.assertEquals(GameSpeed.UNTIMED_LIVE_FRAMES_PER_PASS, mostUntimedPerPass[index], machine.name + " runs one untimed frame a pass");
+            Assertions.assertTrue(frames[index] >= PACING_PASSES * UNTIMED_MINIMUM_PERCENT / PERCENT,
+                                  machine.name + ": " + frames[index] + " frames in " + PACING_PASSES + " passes");
+        }
+
+        this.assertSameHashes();
+    }
+
+    @Test
     void two_players_pass_the_ready_room_and_play_a_use_map_settings_game_alike(@TempDir @NotNull Path folder) throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, USE_MAP_SETTINGS_MAP);
 
@@ -893,6 +957,97 @@ final class ScrSessionGameTest {
         session.updateNetworkGame();
 
         return machine.getFrame() >= FRAMES;
+    }
+
+    /**
+     * Runs passes of every machine's client loop: the test's clock advances by {@value #PACING_PASS_MILLIS} ms, and each machine runs the frames
+     * of its session game due after that time ({@link ClientSession#runSessionFrames}).
+     *
+     * @param writeFrame      the frame before which each machine writes a duration to the Fastest entry of its duration table, or {@value #NO_TABLE_WRITE_FRAME} for none
+     * @param writtenDuration the written duration in milliseconds
+     * @param mostPerPass     receives the most frames each machine ran in one pass, in the machines' order
+     * @return the frames each machine ran in {@value #PACING_PASSES} passes, in the machines' order
+     */
+    private int @NotNull [] runSessionPasses(long writeFrame, int writtenDuration, int @NotNull [] mostPerPass) {
+        int[] frames = new int[this.machines.size()];
+
+        for (int pass = 0; pass < PACING_PASSES; pass++) {
+            this.millis += PACING_PASS_MILLIS;
+
+            for (int index = 0; index < this.machines.size(); index++) {
+                Machine machine = this.machines.get(index);
+                ClientSession session = machine.requireSession();
+
+                machine.client.update();
+                int ran = session.runSessionFrames(PACING_PASS_MILLIS, false, () -> this.runSessionFrame(machine, writeFrame, writtenDuration));
+
+                frames[index] += ran;
+                mostPerPass[index] = Math.max(mostPerPass[index], ran);
+                session.updateNetworkGame();
+            }
+        }
+
+        return frames;
+    }
+
+    /**
+     * Asserts that every machine paced its session game of {@value #PACING_PASSES} passes through its network game's pacer at a frame duration,
+     * after some frames at the Fastest duration: the game's clock and the pacer hold the duration, and the frames a machine ran at it are at
+     * most those due in the time left and the most time owed before the passes (the lag limit and one frame), and not fewer than
+     * {@value #PACING_MINIMUM_PERCENT} percent of those due in the time left.
+     *
+     * @param frames        the frames each machine ran, in the machines' order
+     * @param fastestFrames the frames each machine ran at the Fastest duration before the frames at the duration, in the machines' order
+     * @param duration      the frame duration in milliseconds
+     */
+    private void assertPacing(int @NotNull [] frames, long @NotNull [] fastestFrames, int duration) {
+        TickRate tickRate = TickRate.ofMilliseconds(duration);
+
+        for (int index = 0; index < this.machines.size(); index++) {
+            Machine machine = this.machines.get(index);
+            ClientSession session = machine.requireSession();
+            SimulationPacer pacer = session.getSessionPacer();
+            long ran = frames[index] - fastestFrames[index];
+            long dueFrames = (PACING_PASSES * PACING_PASS_MILLIS - fastestFrames[index] * GameSpeed.FASTEST_DURATION) / duration;
+            long owedFrames = (GameSpeed.getLagLimit(GameSpeed.FASTEST) + GameSpeed.FASTEST_DURATION) / duration;
+
+            Assertions.assertTrue(session.isSessionGame());
+            Assertions.assertNull(session.getPacer(), "a session game has no replay player");
+            Assertions.assertNotNull(pacer, machine.name);
+            Assertions.assertEquals(duration, session.getFrameDuration(), machine.name);
+            Assertions.assertEquals(tickRate, session.getGame().getEngineGame().getClock().getTickRate(), machine.name);
+            Assertions.assertEquals(tickRate, pacer.getTickRate(), machine.name + " paces at the duration table's entry");
+            Assertions.assertTrue(ran <= dueFrames + owedFrames && ran >= dueFrames * PACING_MINIMUM_PERCENT / PERCENT,
+                                  machine.name + ": " + ran + " frames, " + dueFrames + " due at " + duration + " ms");
+            Assertions.assertEquals(machine.sharedHashes.size(), machine.getFrame(), machine.name);
+        }
+    }
+
+    /**
+     * Runs a machine's next frame as one frame of the client's pass and keeps its shared state hash; before a frame, writes a duration to the
+     * Fastest entry of the duration table.
+     *
+     * @param machine         the machine
+     * @param writeFrame      the frame before which the duration table is written, or {@value #NO_TABLE_WRITE_FRAME} for none
+     * @param writtenDuration the written duration in milliseconds
+     * @return {@code true} if the frame ran, {@code false} if the pass stops
+     */
+    private boolean runSessionFrame(@NotNull Machine machine, long writeFrame, int writtenDuration) {
+        ClientSession session = machine.requireSession();
+
+        if (machine.getFrame() + 1L == writeFrame) {
+            session.getFrameTiming().setTableDuration(GameSpeed.FASTEST, writtenDuration);
+        }
+
+        if (!session.stepFrame(false)) {
+            return false;
+        }
+
+        Game game = session.getGame();
+
+        machine.sharedHashes.put((long) game.getCurrentFrame(), game.getEngineGame().computeSharedStateHash());
+
+        return true;
     }
 
     /**

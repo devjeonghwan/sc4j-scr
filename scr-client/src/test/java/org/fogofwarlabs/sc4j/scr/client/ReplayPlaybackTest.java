@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.LongToIntFunction;
 
 /**
@@ -175,11 +176,19 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void run_due_frames_should_run_one_frame_without_a_pacer() {
+    void a_pass_without_a_pacer_should_fail_instead_of_running_frames() {
         ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+        int[] frames = {0};
+        BooleanSupplier frame = () -> ++frames[0] > 0;
 
-        Assertions.assertEquals(1, playback.runDueFrames(0, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(0, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> false));
+        Assertions.assertFalse(playback.hasPacer());
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, frame));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION,
+                                                                                         FASTEST_FRAME_DURATION, frame));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runUnpacedFrames(frame));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION,
+                                                                                          elapsed -> frames[0]++));
+        Assertions.assertEquals(0, frames[0], "no frame runs without a pacer");
     }
 
     @Test
