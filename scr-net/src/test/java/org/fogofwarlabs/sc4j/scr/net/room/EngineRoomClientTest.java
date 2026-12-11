@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -45,7 +46,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Verifies that {@link EngineRoomClient} lists, joins, starts and runs the ready room of SC:R rooms on the engine lobby over Beacon.Link,
- * handles booted and lost players, joins the next room of a host after their game ended, fails a join the network cannot make with the
+ * shows the latency bars of the measured round trips, handles booted and lost players, joins the next room of a host after their game ended, fails a join the network cannot make with the
  * rejected state, keeps a room through a transient network error, ends a room, a ready room or a join whose network game fails or whose network
  * is closed with the network failure error, and takes the waiting times and map length of the room extension.
  */
@@ -442,6 +443,36 @@ final class EngineRoomClientTest {
                 Assertions.assertThrows(IllegalStateException.class, host::takeNetworkGame);
 
                 taken.close();
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void get_latency_bars_should_show_the_measured_round_trip_to_each_other_member(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                Assertions.assertEquals(0, host.getLatencyBars(GUEST_PLAYER_ID), "no bars outside a room");
+
+                joinRoom(driver, host, guest, folder);
+
+                Assertions.assertEquals(0, host.getLatencyBars(HOST_PLAYER_ID), "no bars for the own slot");
+                Assertions.assertEquals(0, guest.getLatencyBars(GUEST_PLAYER_ID), "no bars for the own slot");
+                Assertions.assertEquals(0, host.getLatencyBars(PlayerTable.PLAYABLE_PLAYER_SLOTS - 1), "no bars without a member");
+
+                // A round trip on 127.0.0.1 stays below the first threshold of the default turn rate.
+                driver.runUntil(() -> host.getLatencyBars(GUEST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS &&
+                                      guest.getLatencyBars(HOST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS,
+                                "both members measure the round trip to the other");
             } finally {
                 guest.close();
                 host.close();

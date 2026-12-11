@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.Reachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
@@ -445,25 +446,37 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Returns the latency bars of a room slot's player in this client's game.
+     * Returns the latency bars of a room slot's player in this client's game: none without a member of the id or for the local player; one
+     * while the round trip time to the member's machine is unknown ({@link GameLobby#getRoundTripMillis}); otherwise the bars of the round trip
+     * at the game's network turn rate ({@link LanClient#getLatencyBars(int, int)}).
      *
      * @param player the player id, or {@code -1} for a slot without a player
-     * @return {@code 0} without a member of the id or for the local player, else {@code 1}: the room does not measure round trips
+     * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
      */
     @Override
     public synchronized int getLatencyBars(int player) {
         ScrGameStartSource<A> current = this.source;
-        RoomState room = current == null ? null : current.getLobby().getRoom();
-        RoomMember local = current == null ? null : current.getLobby().getLocalMember();
+        GameLobby<A> lobby = current == null ? null : current.getLobby();
+        RoomState room = lobby == null ? null : lobby.getRoom();
+        RoomMember local = lobby == null ? null : lobby.getLocalMember();
 
-        if (room == null || player < 0 || local != null && local.getPeer().getNumber() == player) {
+        if (lobby == null || room == null || player < 0 || local != null && local.getPeer().getNumber() == player) {
             return 0;
         }
 
         for (RoomMember member : room.getMembers()) {
-            if (member.getPeer().getNumber() == player) {
+            if (member.getPeer().getNumber() != player) {
+                continue;
+            }
+
+            long roundTrip = lobby.getRoundTripMillis(member.getPeer());
+            GameInformation game = this.getGameInformation();
+
+            if (roundTrip == PeerReachability.UNKNOWN_ROUND_TRIP) {
                 return 1;
             }
+
+            return LanClient.getLatencyBars((int) Math.min(roundTrip, Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
         }
 
         return 0;
