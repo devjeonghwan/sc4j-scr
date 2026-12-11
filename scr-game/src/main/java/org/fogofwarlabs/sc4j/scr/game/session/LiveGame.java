@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
+import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
@@ -173,6 +175,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final @NotNull String DESYNC_FILE_EXTENSION = ".txt";
     private static final @NotNull String DESYNC_THREAD_NAME = "desync-dump";
     private static final @NotNull String DESYNC_CURRENT_SECTION = "current";
+    /**
+     * The local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
+     */
+    private static final int SESSION_HASH_HISTORY_CAPACITY = 32;
     private static final char FILE_NAME_REPLACEMENT = '_';
     private static final char EXTENSION_SEPARATOR = '.';
 
@@ -416,6 +422,51 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         return separator > 0 ? fileName.substring(0, separator) : fileName;
     }
 
+    /**
+     * Appends the lines of the kept local state hashes to a desync dump, then the hash of every part of each hash from the last one before the
+     * mismatched tick on, or of the last hash for a mismatch without tick.
+     *
+     * @param text         the dump text
+     * @param checks       the kept local state hashes, oldest first
+     * @param mismatchTick the mismatched tick, or {@link SyncMismatch#NO_TICK}
+     */
+    private static void appendHashChecks(@NotNull StringBuilder text, @NotNull List<StateHashHistory.@NotNull Entry> checks, int mismatchTick) {
+        for (StateHashHistory.Entry check : checks) {
+            SyncState.appendLine(text, "hash check tick %d hash %016x%s", check.getTick(), check.getHash(),
+                                 check.getTick() == mismatchTick ? " mismatch" : "");
+        }
+
+        int partsStart = mismatchTick == SyncMismatch.NO_TICK ? Math.max(checks.size() - 1, 0) : 0;
+
+        while (partsStart + 1 < checks.size() && checks.get(partsStart + 1).getTick() < mismatchTick) {
+            partsStart++;
+        }
+
+        for (int index = partsStart; index < checks.size(); index++) {
+            StateHashHistory.Entry check = checks.get(index);
+            StateHashBreakdown parts = check.getBreakdown();
+
+            if (parts != null) {
+                appendHashParts(text, String.format("hash parts tick %d", check.getTick()), parts);
+            }
+        }
+    }
+
+    /**
+     * Appends the lines of a state hash breakdown to a desync dump: its state hash, then one line per part.
+     *
+     * @param text  the dump text
+     * @param label the label at the start of each line
+     * @param parts the breakdown
+     */
+    private static void appendHashParts(@NotNull StringBuilder text, @NotNull String label, @NotNull StateHashBreakdown parts) {
+        SyncState.appendLine(text, "%s state hash %016x", label, parts.getStateHash());
+
+        for (int index = 0; index < parts.getCount(); index++) {
+            SyncState.appendLine(text, "%s %s %016x", label, parts.getName(index), parts.getValue(index));
+        }
+    }
+
     private static byte @NotNull [] encodeSavedGameCommand(int typeId, int time, byte @NotNull [] name) {
         byte[] text = TerminatedStringUtils.cutText(name, ReplayFile.SAVED_GAME_NAME_SIZE);
         // The name ends with its terminator, the last byte of the command.
@@ -574,6 +625,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The desyncs the network session of a session game detected ({@link #onSessionDesync}).
      */
     private int sessionMismatches;
+    /**
+     * The local state hashes of a session game's network session for the desync dump ({@link #getSessionHashes()}).
+     */
+    private final @NotNull StateHashHistory sessionHashes;
     /**
      * The carriers of a session game's outgoing commands by type byte, each created at its first use.
      */
@@ -752,6 +807,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.pendingWaitPolicy = null;
         this.sessionLeave      = null;
         this.sessionMismatches = 0;
+        this.sessionHashes     = new StateHashHistory(SESSION_HASH_HISTORY_CAPACITY);
         this.turnCommandTypes  = new TurnCommandType[COMMAND_TYPE_COUNT];
 
         this.turnsInTransit     = 0;
@@ -1185,6 +1241,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public int getSyncMismatches() {
         return this.syncMonitor.getMismatchCount() + this.sessionMismatches;
+    }
+
+    /**
+     * @return the history of the local state hashes of a session game's network session, which the desync dump writes
+     */
+    public @NotNull StateHashHistory getSessionHashes() {
+        return this.sessionHashes;
     }
 
     /**
@@ -2375,7 +2438,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Receives a desync that the network session of a session game detected, as a {@link DesyncListener}: counts it with the Sync mismatches
      * ({@link #getSyncMismatches()}) and logs it one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}. The
-     * first desync writes the desync dump of the current state ({@link #setDesyncDumpTarget}).
+     * first desync writes the desync dump of the current state and the kept local state hashes ({@link #setDesyncDumpTarget},
+     * {@link #getSessionHashes()}).
      *
      * @param mismatch      the detected mismatch
      * @param currentTick   the tick about to run
@@ -2398,8 +2462,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Writes the desync dump of a session game's first desync: the current state is copied now, and the file is formatted and written on a
-     * background thread, which logs its path.
+     * Writes the desync dump of a session game's first desync: the kept local state hashes, the hash of every part of each from the last one
+     * before the mismatched tick on and of the current state, then the current state. The state and the hashes are copied now, and the file is
+     * formatted and written on a background thread, which logs its path.
      *
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run
@@ -2417,6 +2482,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         current.captureCurrent(state, SyncChecksumUtils.createCheckedSpriteTypes(state));
 
+        StateHashBreakdown currentParts = state.getEngineGame().computeSharedStateHashBreakdown();
+        int partsTick = state.getEngineGame().getClock().getTick();
+        List<StateHashHistory.Entry> checks = this.sessionHashes.getEntries();
+
         StringBuilder header = this.createDumpHeader();
 
         SyncState.appendLine(header, "desync tick %d frame %d player id %d %s", currentTick, state.getCurrentFrame(), playerId,
@@ -2426,6 +2495,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.startDumpWrite(folder, SESSION_LOG_LABEL, () -> {
             StringBuilder dump = new StringBuilder(text);
+
+            dump.append('\n');
+            appendHashChecks(dump, checks, mismatch.getTick());
+            appendHashParts(dump, String.format("current hash parts tick %d", partsTick), currentParts);
 
             dump.append('\n');
             current.write(dump, DESYNC_CURRENT_SECTION);

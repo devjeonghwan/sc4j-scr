@@ -327,7 +327,7 @@ public final class ClientSession implements AutoCloseable {
             NetworkGame<A> taken = this.client.takeNetworkGame();
             DepartureReason held = this.heldLeave;
 
-            factory.attachGame(runtime, loop, live::onSessionDesync);
+            factory.attachGame(runtime, loop, live::onSessionDesync, live.getSessionHashes());
 
             this.game = taken;
 
