@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.PoolScope;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -128,8 +128,8 @@ final class SpriteSystemTest {
         SpriteEffectPool secondaryPool = game.getSpriteSystem().requireSecondarySpriteEffectPool();
         long hash = engineGame.computeStateHash();
 
-        Assertions.assertEquals(PoolScope.LOCAL, engineGame.getPoolScope(SpriteEffect.SECONDARY_KIND));
-        Assertions.assertEquals(PoolScope.SHARED, engineGame.getPoolScope(SpriteEffect.KIND));
+        Assertions.assertEquals(StateScope.LOCAL, engineGame.getPoolScope(SpriteEffect.SECONDARY_KIND));
+        Assertions.assertEquals(StateScope.SHARED, engineGame.getPoolScope(SpriteEffect.KIND));
         Assertions.assertEquals(LIMITS[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT], secondaryPool.getCapacity());
 
         SpriteEffect spriteEffect = secondaryPool.allocate(false);

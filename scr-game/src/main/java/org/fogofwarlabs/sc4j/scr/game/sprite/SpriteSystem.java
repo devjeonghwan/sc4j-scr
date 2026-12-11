@@ -2,12 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
-import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -35,12 +34,12 @@ import java.io.IOException;
  * ({@link SpriteEffectPoolLayout#SECONDARY}), which the state hash and the shared part of the snapshot leave out; the local section of the
  * snapshot holds them ({@link #writeLocalSnapshot}), and a restore that leaves the local section unread rebuilds them
  * ({@link #rebuildSecondarySpriteEffects}); the setup's limits establish it when the engine pool is created. The view marks of the sprites,
- * which also follow the local player, are local columns of the engine sprite pool ({@link SpriteViewMarks}); they exist before the pool,
+ * which also follow the local player, are machine columns of the engine sprite pool ({@link SpriteViewMarks}); they exist before the pool,
  * because its sprites name them, and are bound to it when it is created ({@link #setSpriteAllocator}).
  * <p>
  * The SC:R game creates its sprite system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the sprite state through this system. The fog sprites of the local vision take sprites and images from the shared pools in local order,
- * so the image and sprite pools and this system are of the machine's scope ({@link PoolScope#MACHINE}, {@link SystemScope#MACHINE}): the full
+ * so the image and sprite pools and this system are of the machine's scope ({@link StateScope#MACHINE}): the full
  * state hash and the snapshot hold them, the shared state hash leaves them out. The engine game snapshots the slots and columns of the pools;
  * this system's snapshot writes the rest of the sprite state, the startup sprite effect and the snapshot sides of the pools
  * ({@link #writeSnapshot}), and reads it after the pools.

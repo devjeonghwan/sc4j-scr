@@ -518,7 +518,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
             Sprite sprite = unit.getSpriteOrNull();
             Unit subunit = unit.getSubunit();
 
-            hash.mix(sprite == null ? -1 : sprite.getPoolIndex());
+            hash.mixBoolean(sprite != null);
             hash.mix(subunit == null ? 0 : subunit.getIndex());
 
             Unit targetUnit = unit.getOrderTargetUnit();

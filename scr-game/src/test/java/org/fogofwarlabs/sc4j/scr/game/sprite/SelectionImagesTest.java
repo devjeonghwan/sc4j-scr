@@ -407,14 +407,15 @@ final class SelectionImagesTest {
     }
 
     /**
-     * Plays the team replay and computes the state hash before every frame, with the local selection following a player's selection or staying empty.
+     * Plays the team replay and computes the shared state hash before every frame, with the local selection following a player's selection or
+     * staying empty.
      *
      * @param followedPlayer the player the local selection follows, or {@link #NO_PLAYER}
-     * @return the state hashes in frame order
+     * @return the shared state hashes in frame order
      * @throws IOException    if the replay cannot be read
      * @throws AssertionError if the game data is not loaded
      */
-    private static @NotNull List<Long> computeStateHashes(int followedPlayer) throws IOException {
+    private static @NotNull List<Long> computeSharedStateHashes(int followedPlayer) throws IOException {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, requireGameData());
 
@@ -433,7 +434,7 @@ final class SelectionImagesTest {
                 selection.follow(followedPlayer);
             }
 
-            hashes.add(game.getEngineGame().computeStateHash());
+            hashes.add(game.getEngineGame().computeSharedStateHash());
         });
 
         run.runTo(Integer.MAX_VALUE);
@@ -769,28 +770,28 @@ final class SelectionImagesTest {
     }
 
     /**
-     * Compares the engine state hash before every frame of the team replay with and without a local selection that follows a player.
+     * Compares the shared state hash before every frame of the team replay with and without a local selection that follows a player.
      */
     @Test
-    void local_selections_leave_the_state_hash_unchanged() throws IOException {
-        Assertions.assertEquals(computeStateHashes(NO_PLAYER), computeStateHashes(FOLLOWED_PLAYER),
-                                "The state hash of every frame is the same whatever the local selection.");
+    void local_selections_leave_the_shared_state_hash_unchanged() throws IOException {
+        Assertions.assertEquals(computeSharedStateHashes(NO_PLAYER), computeSharedStateHashes(FOLLOWED_PLAYER),
+                                "The shared state hash of every frame is the same whatever the local selection.");
     }
 
     @Test
-    void selection_flags_flash_timer_and_team_marks_leave_the_engine_state_hash_unchanged() {
+    void selection_flags_flash_timer_and_team_marks_leave_the_shared_state_hash_unchanged() {
         RunningGameScenario.runInCommandDispatch(this.runtime, () -> {
             Game game = this.requireGame();
             Unit marine = this.createUnit(ScrUnitIds.TERRAN_MARINE, FIRST_PLACE);
             Sprite sprite = requireSprite(marine);
-            long hash = game.getEngineGame().computeStateHash();
+            long hash = game.getEngineGame().computeSharedStateHash();
 
             game.getSelectionImages().selectUnit(marine, FIRST_SLOT);
             game.getSelectionImages().addTeamMark(sprite, SelectionImages.COLOR_ALLIED, TEAM_SIZE);
             sprite.setFlashTimer(FLASH_TIMER);
 
             Assertions.assertEquals(SELECTION_FLAGS, sprite.getFlags() & SELECTION_FLAGS);
-            Assertions.assertEquals(hash, game.getEngineGame().computeStateHash(), "The local sprite state stays out of the engine state hash.");
+            Assertions.assertEquals(hash, game.getEngineGame().computeSharedStateHash(), "The local sprite state is out of the shared hash.");
         });
     }
 

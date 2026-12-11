@@ -17,11 +17,9 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
-import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -34,6 +32,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
@@ -187,11 +186,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .addEntityKind(SpriteImage.KIND)
                        .setPoolCapacity(SpriteImage.KIND, 0)
                        .setPoolLayout(SpriteImage.KIND, SpriteImagePoolLayout.INSTANCE)
-                       .setPoolScope(SpriteImage.KIND, PoolScope.MACHINE)
+                       .setPoolScope(SpriteImage.KIND, StateScope.MACHINE)
                        .addEntityKind(Sprite.KIND)
                        .setPoolCapacity(Sprite.KIND, 0)
                        .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
-                       .setPoolScope(Sprite.KIND, PoolScope.MACHINE)
+                       .setPoolScope(Sprite.KIND, StateScope.MACHINE)
                        .addEntityKind(SpriteEffect.KIND)
                        .setPoolCapacity(SpriteEffect.KIND, 0)
                        .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
@@ -201,15 +200,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .addEntityKind(SpriteEffect.SECONDARY_KIND)
                        .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
                        .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
-                       .setPoolScope(SpriteEffect.SECONDARY_KIND, PoolScope.LOCAL)
+                       .setPoolScope(SpriteEffect.SECONDARY_KIND, StateScope.LOCAL)
                        .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
                        .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
                        .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
-                       .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, PoolScope.LOCAL)
+                       .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, StateScope.LOCAL)
                        .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
                        .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
                        .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
-                       .setPoolScope(SpriteImage.HEALTH_BAR_KIND, PoolScope.LOCAL)
+                       .setPoolScope(SpriteImage.HEALTH_BAR_KIND, StateScope.LOCAL)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
@@ -220,7 +219,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
                        .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
                        .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
-                       .setSystemScope(SpriteSystem.KEY, SystemScope.MACHINE)
+                       .setSystemScope(SpriteSystem.KEY, StateScope.MACHINE)
                        .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
                        .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())

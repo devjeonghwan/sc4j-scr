@@ -43,10 +43,10 @@ import java.util.List;
  * <p>
  * The nodes follow the local player only: the local selection array, the flash timer while the sprite is visible to the local comparison mask, and
  * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}), the flash timer and the selection index are the
- * view marks of the sprite, restored local columns of the sprite pool ({@link SpriteViewMarks}), which the state hash and the shared part of the
- * snapshot leave out. The colors come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and
- * {@link #COLOR_ENEMY}), which {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking
- * the nodes again in the new colors.
+ * view marks of the sprite, machine columns of the sprite pool ({@link SpriteViewMarks}), which the shared state hash leaves out. The colors come
+ * from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and {@link #COLOR_ENEMY}), which
+ * {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking the nodes again in the new
+ * colors.
  * <p>
  * The local section of a snapshot holds the linked nodes: the sprite, the position in its image list, the image type, the offsets and the
  * drawing values of each ({@link #writeLocalSnapshot}). A restore that reads the local section links these nodes again as they were

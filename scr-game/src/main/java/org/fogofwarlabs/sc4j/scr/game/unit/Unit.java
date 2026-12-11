@@ -3474,7 +3474,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Mixes the simulation fields and links of the unit into a state hash.
+     * Mixes the simulation fields and links of the unit into a state hash. A sprite link mixes only whether it names a sprite, as the sprite pool is
+     * of the machine's scope.
      *
      * @param hash the preceding state hash
      * @return the hash including the unit state
@@ -3482,7 +3483,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     public long computeStateHash(long hash) {
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousPsiProviders().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextPsiProviders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getPsiFieldSprites().get(this.getIndex()) + 1);
+        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getPsiFieldSprites().get(this.getIndex()) == UnitObjectLinks.NONE ? 0 : 1);
         hash = STATE_HASH_MULTIPLIER * hash + this.getUnitId();
         hash = STATE_HASH_MULTIPLIER * hash + this.getOwnerIndex();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPositionX();
@@ -3640,7 +3641,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
             hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeTimer(index);
         }
 
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSprites().get(this.getIndex());
+        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getSprites().get(this.getIndex()) == UnitObjectLinks.NONE ? 0 : 1);
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSubunits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getOrderTargetUnits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getParentUnits().get(this.getIndex());

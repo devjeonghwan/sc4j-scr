@@ -653,7 +653,8 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Folds the projectile lists and the retained bullet state into a state hash.
+         * Folds the projectile lists and the retained bullet state into a state hash. The sprite of a bullet mixes only whether the bullet has one,
+         * as the sprite pool is of the machine's scope.
          *
          * @param hash the preceding domain hash
          * @return the hash including projectile lists and retained bullet state
@@ -671,7 +672,7 @@ public final class ProjectilePhase {
 
                 hash = HASH_MULTIPLIER * hash + this.getNext(index);
                 hash = HASH_MULTIPLIER * hash + this.getPrevious(index);
-                hash = HASH_MULTIPLIER * hash + (bullet.sprite == null ? -1 : bullet.sprite.getPoolIndex());
+                hash = HASH_MULTIPLIER * hash + (bullet.sprite == null ? 0 : 1);
                 hash = HASH_MULTIPLIER * hash + (bullet.ownerUnit == null ? -1 : bullet.ownerUnit.getIndex());
                 hash = HASH_MULTIPLIER * hash + (bullet.targetUnit == null ? -1 : bullet.targetUnit.getIndex());
                 hash = HASH_MULTIPLIER * hash + bullet.owner;

@@ -434,26 +434,32 @@ final class GameTest {
     }
 
     @Test
-    void engine_state_hash_should_leave_out_the_local_columns_of_the_units_and_sprites() {
+    void shared_state_hash_should_leave_out_the_view_marks_and_the_state_hash_the_local_event_bytes() {
         Game game = createSmallGame();
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
         Sprite sprite = allocateSprite(game.getSpriteSystem().requireSpritePool());
         Unit unit = game.getUnitSystem().requireUnitPool().getUnit(1);
         long hash = engineGame.computeStateHash();
+        long sharedHash = engineGame.computeSharedStateHash();
+
+        unit.setLocalEventBytes(LOCAL_EVENT_BYTES);
+
+        Assertions.assertEquals(LOCAL_EVENT_BYTES, unit.getLocalEventBytes());
+        Assertions.assertEquals(hash, engineGame.computeStateHash(), "The local event bytes stay out of the engine state hash.");
 
         sprite.setFlags(Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_TEAM_SELECTION_CIRCLE_1);
         sprite.setFlashTimer(FLASH_TIMER);
         sprite.setSelectionIndex(SELECTION_INDEX);
         unit.setAlertMark(ALERT_MARK);
-        unit.setLocalEventBytes(LOCAL_EVENT_BYTES);
 
         Assertions.assertEquals(FLASH_TIMER, sprite.getFlashTimer());
         Assertions.assertEquals(SELECTION_INDEX, sprite.getSelectionIndex());
         Assertions.assertEquals(ALERT_MARK, unit.getAlertMark());
-        Assertions.assertEquals(LOCAL_EVENT_BYTES, unit.getLocalEventBytes());
         Assertions.assertEquals(0, sprite.getSharedFlags());
-        Assertions.assertEquals(hash, engineGame.computeStateHash(), "The local columns stay out of the engine state hash.");
+        Assertions.assertEquals(sharedHash, engineGame.computeSharedStateHash(), "The view marks stay out of the shared state hash.");
+        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The view marks are in the engine state hash.");
 
+        hash = engineGame.computeStateHash();
         sprite.setFlags(sprite.getFlags() | Sprite.FLAG_HIDDEN);
 
         Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());
@@ -563,8 +569,8 @@ final class GameTest {
         circle.initializeNativeStorage(ImageIds.SELECTION_CIRCLE_22PIXELS, 0, 0, 0, SpriteImage.MODIFIER_SELECTION_CIRCLE);
         healthBar.initializeNativeStorage(ImageIds.HEALTH_BAR, 0, 0, 0, SpriteImage.MODIFIER_HEALTH_BAR);
         sprite.setFlags(Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_HIDDEN);
-
-        rebuildLocalState(game);
+        // A restore that leaves the local section unread clears the selection flags, which are in the state hash, so it is unchecked.
+        game.getEngineGame().rebuildLocalState();
 
         Assertions.assertEquals(0, circles.getAllocatedCount());
         Assertions.assertEquals(0, healthBars.getAllocatedCount());
