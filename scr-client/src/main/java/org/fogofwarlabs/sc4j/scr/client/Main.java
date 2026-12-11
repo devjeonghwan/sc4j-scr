@@ -3742,9 +3742,12 @@ public final class Main implements PresentationSink {
         this.sendStagedLatency();
 
         // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
-        // the state after the pass's ticks.
+        // the state after the pass's ticks. A timer that ends the game (the defeat box's close shows the score screen) leaves no console.
         if (this.isConsoleShown()) {
             this.requireConsoleView().pumpTimers();
+        }
+
+        if (this.isConsoleShown()) {
             this.updateConsole();
         }
     }
