@@ -313,7 +313,7 @@ final class ScrGameStartSourceTest {
         LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
                                                              maps, rules, room, HOST_NAME, "");
 
-        return this.add(lobby, network, EngineGameRoom.createHost(lobby, rules, () -> SEED));
+        return this.add(lobby, network, EngineGameRoom.createHost(lobby, () -> this.millis, rules, () -> SEED));
     }
 
     private @NotNull Machine join(@NotNull Path folder, @NotNull Machine host, @NotNull String name, boolean authenticated) throws IOException {
@@ -322,7 +322,7 @@ final class ScrGameStartSourceTest {
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
         LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.source.getNetwork().getLocalAddress(), ""),
                                                                () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, name);
-        Machine guest = this.add(lobby, network, EngineGameRoom.createGuest(lobby, maps, false));
+        Machine guest = this.add(lobby, network, EngineGameRoom.createGuest(lobby, () -> this.millis, maps, false));
 
         this.pollUntil(() -> guest.room.getState() == ScrGameRoom.State.LOBBY && guest.room.getLocalPlayerSlot() >= 0 &&
                              guest.room.getTable().isMapKnown());

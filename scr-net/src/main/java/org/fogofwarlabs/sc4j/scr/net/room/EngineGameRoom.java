@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -34,34 +35,46 @@ import java.util.function.IntSupplier;
  * The room's owner polls the lobby ({@link GameLobby#poll()}); the room's update ({@link #update()}) takes what the poll brought. The host's
  * update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's slot to the
  * state the map gives it, and requests the follow-ups of the rules. A guest reads the room's lobby table from the map once it has it. Member
- * changes become join and leave notices, and new chat lines the room's chat; a kick, a refused join, a lost host and an unreachable peer
- * become the lobby error, the host's leave and the timeout.
+ * changes become join and leave notices, and new chat lines the room's chat; a kick, a refused join, a map a guest cannot receive, a lost
+ * host and an unreachable peer become the lobby error, the host's leave and the timeout.
+ * <p>
+ * The lobby's start begins the start countdown of the native lobby ({@link State#COUNTDOWN}): the room reaches {@link State#GAME}
+ * {@value #COUNTDOWN_MILLISECONDS} ms on the room's clock after the first update that took the start.
  */
 public final class EngineGameRoom implements ScrGameRoom {
+    /**
+     * The time of the start countdown: the least countdown steps of the native lobby at its least step interval.
+     */
+    public static final long COUNTDOWN_MILLISECONDS = (long) LanLobby.START_COUNTDOWN * LanLobby.STEP_INTERVAL;
+
     private static final @NotNull Logger LOGGER = Logger.of(EngineGameRoom.class);
 
     /**
      * Creates an {@link EngineGameRoom} instance of a hosted room.
      *
      * @param lobby      the host's lobby, opened with the rules
+     * @param clock      the clock of the start countdown
      * @param rules      the room's rules
      * @param seedSource the source of the game seed at the start
      * @return the created {@link EngineGameRoom} instance
      */
-    public static @NotNull EngineGameRoom createHost(@NotNull LobbyHost<?> lobby, @NotNull ScrRoomRules rules, @NotNull IntSupplier seedSource) {
-        return new EngineGameRoom(lobby, lobby, rules, null, seedSource, false, rules.getTable());
+    public static @NotNull EngineGameRoom createHost(@NotNull LobbyHost<?> lobby, @NotNull NetworkClock clock, @NotNull ScrRoomRules rules,
+                                                     @NotNull IntSupplier seedSource) {
+        return new EngineGameRoom(lobby, clock, lobby, rules, null, seedSource, false, rules.getTable());
     }
 
     /**
      * Creates an {@link EngineGameRoom} instance of a joined room.
      *
      * @param lobby                 the guest's lobby
+     * @param clock                 the clock of the start countdown
      * @param maps                  the maps of this machine, which read the room's map once it is here
      * @param computersInHumanSlots {@code true} if the host may give computers the slots a Use Map Settings map leaves to humans, {@code false} otherwise
      * @return the created {@link EngineGameRoom} instance
      */
-    public static @NotNull EngineGameRoom createGuest(@NotNull LobbyGuest<?> lobby, @NotNull ScrLobbyMaps maps, boolean computersInHumanSlots) {
-        return new EngineGameRoom(lobby, null, null, maps, () -> 0, computersInHumanSlots, ScrRoomTable.createUnknown(RoomGameOptions.MELEE));
+    public static @NotNull EngineGameRoom createGuest(@NotNull LobbyGuest<?> lobby, @NotNull NetworkClock clock, @NotNull ScrLobbyMaps maps,
+                                                      boolean computersInHumanSlots) {
+        return new EngineGameRoom(lobby, clock, null, null, maps, () -> 0, computersInHumanSlots, ScrRoomTable.createUnknown(RoomGameOptions.MELEE));
     }
 
 
@@ -95,6 +108,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
 
     private final @NotNull GameLobby<?> lobby;
+    private final @NotNull NetworkClock clock;
     private final @Nullable LobbyHost<?> host;
     private final @Nullable ScrRoomRules rules;
     private final @Nullable ScrLobbyMaps maps;
@@ -109,17 +123,23 @@ public final class EngineGameRoom implements ScrGameRoom {
     private final @NotNull Deque<@NotNull Notice> notices;
     private @Nullable LobbyChatLine lastChatLine;
 
+    private boolean countdownStarted;
+    private long countdownStartMillis;
+    private boolean countdownComplete;
+
     private boolean timedOut;
     private boolean left;
     private boolean hostLeft;
     private @Nullable LobbyError lobbyError;
 
-    private EngineGameRoom(@NotNull GameLobby<?> lobby, @Nullable LobbyHost<?> host, @Nullable ScrRoomRules rules, @Nullable ScrLobbyMaps maps,
+    private EngineGameRoom(@NotNull GameLobby<?> lobby, @NotNull NetworkClock clock,
+                           @Nullable LobbyHost<?> host, @Nullable ScrRoomRules rules, @Nullable ScrLobbyMaps maps,
                            @NotNull IntSupplier seedSource, boolean computersInHumanSlots,
                            @NotNull ScrRoomTable table) {
         RoomState current = lobby.getRoom();
 
         this.lobby                 = lobby;
+        this.clock                 = clock;
         this.host                  = host;
         this.rules                 = rules;
         this.maps                  = maps;
@@ -133,6 +153,10 @@ public final class EngineGameRoom implements ScrGameRoom {
         this.chats        = new ArrayDeque<>();
         this.notices      = new ArrayDeque<>();
         this.lastChatLine = null;
+
+        this.countdownStarted     = false;
+        this.countdownStartMillis = 0L;
+        this.countdownComplete    = false;
 
         this.timedOut   = false;
         this.left       = false;
@@ -203,12 +227,13 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * @return the room state: {@link State#GAME} once the game started, {@link State#JOINING} until the room arrived, else {@link State#LOBBY}
+     * @return the room state: {@link State#COUNTDOWN} from the game start until the start countdown ran out, {@link State#GAME} after it,
+     *         {@link State#JOINING} until the room arrived, else {@link State#LOBBY}
      */
     @Override
     public @NotNull State getState() {
         if (this.lobby.getStart() != null) {
-            return State.GAME;
+            return this.countdownComplete ? State.GAME : State.COUNTDOWN;
         }
 
         return this.lobby.getRoom() == null ? State.JOINING : State.LOBBY;
@@ -581,13 +606,33 @@ public final class EngineGameRoom implements ScrGameRoom {
 
     /**
      * Updates the room after its owner polled the lobby: on the host releases the departed members' slots, places the joined members and
-     * requests the rules' follow-ups; a guest reads the lobby table once the map is here. Takes the member notices, the chat lines and the
-     * lobby's failure.
+     * requests the rules' follow-ups; a guest reads the lobby table once the map is here. Takes the member notices, the chat lines, the
+     * lobby's failure and a map the guest cannot receive, and runs the start countdown.
      */
     public void update() {
         this.updateRoom();
         this.readChat();
         this.readFailure();
+        this.readMapFailure();
+        this.countDown();
+    }
+
+    /**
+     * Runs the start countdown: it begins at the first update that takes the lobby's start and ends {@value #COUNTDOWN_MILLISECONDS} ms later.
+     */
+    private void countDown() {
+        long now = this.clock.getMillis();
+
+        if (this.lobby.getStart() == null || this.countdownComplete) {
+            return;
+        }
+
+        if (!this.countdownStarted) {
+            this.countdownStarted     = true;
+            this.countdownStartMillis = now;
+        }
+
+        this.countdownComplete = now - this.countdownStartMillis >= COUNTDOWN_MILLISECONDS;
     }
 
     /**
@@ -743,6 +788,21 @@ public final class EngineGameRoom implements ScrGameRoom {
                 this.timedOut = true;
                 this.left     = true;
             }
+        }
+    }
+
+    /**
+     * Ends a guest's room with {@link LobbyError#FILE_ERROR} once its member misses the room's map before the start: the host cannot send the
+     * map or the received map cannot be kept.
+     */
+    private void readMapFailure() {
+        RoomMember local = this.lobby.getLocalMember();
+
+        if (this.host == null && this.lobbyError == null && this.lobby.getStart() == null && local != null &&
+            local.getMapState() == LobbyMapState.MISSING) {
+            LOGGER.warning("ENGINE ROOM: the map of the room cannot be received; the room ends (chatFDERROR)");
+
+            this.lobbyError = LobbyError.FILE_ERROR;
         }
     }
 

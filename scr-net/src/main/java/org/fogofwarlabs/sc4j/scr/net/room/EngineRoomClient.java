@@ -225,6 +225,24 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
+     * Creates the information of a joined room: the listed game's, with the host's name, the game type, speed and flags of the room's options
+     * and the turn rate of a hosted room ({@link #DEFAULT_TURN_RATE}).
+     */
+    private static @NotNull GameInformation createJoinedInformation(@NotNull GameInformation listed, @NotNull RoomState room) {
+        ScrLobbyOptions options = ScrLobbyOptions.read(room.getOptions());
+        RoomGameOptions gameOptions = options.getGameOptions();
+        RoomMember host = room.getHost();
+
+        return new GameInformation(listed.getName(), host == null ? listed.getHostName() : host.getName(),
+                                   gameOptions.getTypeId(), gameOptions.getSubTypeId(), options.getSpeed(), DEFAULT_TURN_RATE,
+                                   listed.getPlayersCurrent(), listed.getPlayersMaximum(), 0,
+                                   listed.getObserversCurrent(), listed.getObserversMaximum(), listed.getClosedSlots(),
+                                   0, options.getGameFlags(), 0, false, listed.isReplay(), listed.getSaveGameId(),
+                                   listed.getMapName(), listed.getMapFileName(), listed.getMapFileSize(), listed.getMapCrc(), listed.getMapMd5(),
+                                   listed.getMapTileSet(), listed.getMapWidth(), listed.getMapHeight());
+    }
+
+    /**
      * Counts the player slots of a new room that a member may take.
      */
     private static int countOpenPlayerSlots(@NotNull RoomState room) {
@@ -483,7 +501,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * @return the hosted game's information, or for a joiner the listed game's, or {@code null}
+     * @return the hosted game's information, or for a joiner the listed game's, with the room's options once the room opened, or {@code null}
      */
     @Override
     public synchronized @Nullable GameInformation getGameInformation() {
@@ -638,7 +656,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             throw exception;
         }
 
-        this.openGame(lobby, network, EngineGameRoom.createHost(lobby, roomRules, this.seedSource));
+        this.openGame(lobby, network, EngineGameRoom.createHost(lobby, this.clock, roomRules, this.seedSource));
 
         this.hostedGame = new GameInformation(listedName, this.playerName,
                                               options.getTypeId(), options.getSubTypeId(), speed, DEFAULT_TURN_RATE,
@@ -727,7 +745,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             return;
         }
 
-        this.openGame(lobby, network, EngineGameRoom.createGuest(lobby, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
+        this.openGame(lobby, network, EngineGameRoom.createGuest(lobby, this.clock, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
 
         this.joinDirectory = directory;
         this.state         = State.JOINING;
@@ -831,10 +849,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Follows a join: the room opens once the host's room arrived; a refused or unanswered join fails.
+     * Follows a join: the room opens once the host's room arrived, and the joined game takes the room's information
+     * ({@link #createJoinedInformation}); a refused or unanswered join fails.
      */
     private void updateJoin(@NotNull GameLobby<A> lobby) {
         LobbyFailure failure = lobby.getFailure();
+        RoomState room = lobby.getRoom();
+        ListedGame listed = this.joinedGame;
 
         if (failure != null) {
             LOGGER.info("ENGINE ROOM JOIN FAILED: {0}", failure);
@@ -843,7 +864,11 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
                                                                                       : ProviderSession.JoinState.REJECTED;
             this.closeGame();
             this.state = State.FAILED;
-        } else if (lobby.getRoom() != null) {
+        } else if (room != null) {
+            if (listed != null) {
+                this.joinedGame = new ListedGame(createJoinedInformation(listed.getInformation(), room), listed.getAddress(), listed.getRevision());
+            }
+
             this.state = State.LOBBY;
         }
     }

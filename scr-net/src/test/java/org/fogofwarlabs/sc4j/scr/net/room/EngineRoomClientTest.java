@@ -46,9 +46,10 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Verifies that {@link EngineRoomClient} lists, joins, starts and runs the ready room of SC:R rooms on the engine lobby over Beacon.Link,
- * shows the latency bars of the measured round trips, handles booted and lost players, joins the next room of a host after their game ended, fails a join the network cannot make with the
- * rejected state, keeps a room through a transient network error, ends a room, a ready room or a join whose network game fails or whose network
- * is closed with the network failure error, and takes the waiting times and map length of the room extension.
+ * shows the latency bars of the measured round trips, gives a guest the options and turn rate of the joined room, handles booted and lost
+ * players, joins the next room of a host after their game ended, fails a join the network cannot make with the rejected state, keeps a room
+ * through a transient network error, ends a room, a ready room or a join whose network game fails or whose network is closed with the network
+ * failure error, and takes the waiting times and map length of the room extension.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
@@ -473,6 +474,41 @@ final class EngineRoomClientTest {
                 driver.runUntil(() -> host.getLatencyBars(GUEST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS &&
                                       guest.getLatencyBars(HOST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS,
                                 "both members measure the round trip to the other");
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void get_game_information_should_give_a_guest_the_options_and_turn_rate_of_the_joined_room(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                host.setGameFlags(ScrRoomClient.ORIGINAL_LIMITS_FLAG);
+                joinRoom(driver, host, guest, folder);
+
+                GameInformation hosted = host.getGameInformation();
+                GameInformation joined = guest.getGameInformation();
+
+                Assertions.assertNotNull(hosted);
+                Assertions.assertNotNull(joined);
+                Assertions.assertEquals(ScrRoomClient.DEFAULT_TURN_RATE, hosted.getNetworkTurnRate());
+                Assertions.assertEquals(hosted.getNetworkTurnRate(), joined.getNetworkTurnRate());
+                Assertions.assertEquals(ScrRoomClient.ORIGINAL_LIMITS_FLAG, hosted.getFlags());
+                Assertions.assertEquals(hosted.getFlags(), joined.getFlags());
+                Assertions.assertEquals(hosted.getGameType(), joined.getGameType());
+                Assertions.assertEquals(hosted.getSubtype(), joined.getSubtype());
+                Assertions.assertEquals(hosted.getGameSpeed(), joined.getGameSpeed());
+                Assertions.assertEquals(hosted.getName(), joined.getName());
+                Assertions.assertEquals(HOST_NAME, joined.getHostName());
             } finally {
                 guest.close();
                 host.close();
