@@ -415,7 +415,7 @@ public final class GameListScreen extends GlueScreen {
                     client.join(game, Integer.getInteger(JOIN_PORT_PROPERTY, GameProxySocket.GAME_PORT));
                     this.joining = true;
                     requireBound(this.okButton).setEnabled(false);
-                } catch (IOException exception) {
+                } catch (IOException | RuntimeException exception) {
                     LOGGER.warning("LAN JOIN FAILED: " + exception.getMessage());
                     this.showError(glueContext.getNetworkText().get(JOIN_ERROR_KEY));
                 }

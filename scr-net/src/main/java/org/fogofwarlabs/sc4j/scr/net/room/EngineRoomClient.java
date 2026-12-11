@@ -33,6 +33,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.List;
@@ -64,6 +65,11 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * The departure reason of leaving the room's game before its first tick (Cancel).
      */
     public static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(LanClient.LEAVE_REASON);
+
+    /**
+     * The lobby error of a room whose network game failed before the game thread took it.
+     */
+    public static final @NotNull ScrGameRoom.LobbyError NETWORK_FAILURE_ERROR = ScrGameRoom.LobbyError.UNJOINABLE;
 
     private static final @NotNull Logger LOGGER = Logger.of(EngineRoomClient.class);
 
@@ -108,6 +114,11 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
          * @return the password of the next hosted or joined room, empty for none
          */
         @NotNull String getPassword();
+
+        /**
+         * @return {@code true} if the network is closed for good and its polls fail from then on, {@code false} otherwise
+         */
+        boolean isClosed();
     }
 
     /**
@@ -162,6 +173,15 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         @Override
         public @NotNull String getPassword() {
             return this.provider.getPassword();
+        }
+
+        /**
+         * @return {@code true} if the network is closed for good and its polls fail from then on, {@code false} otherwise
+         * @implSpec Returns whether the provider's Beacon.Link session is closed.
+         */
+        @Override
+        public boolean isClosed() {
+            return this.provider.getBeaconLinkSession().isClosed();
         }
     }
 
@@ -634,7 +654,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
     /**
      * Joins the room of a listed game with the network's password; {@link #update()} then follows the join until the room opens or the join
-     * fails.
+     * fails. A room the network no longer lists or cannot join fails the join at once ({@link State#FAILED} with
+     * {@link ProviderSession.JoinState#REJECTED}).
      *
      * @param game the listed game
      */
@@ -685,7 +706,12 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             network.close();
             directory.close();
 
-            throw exception;
+            LOGGER.warning("ENGINE ROOM JOIN: the network cannot join {0}: {1}", listed.getInformation().getName(), exception);
+
+            this.joinFailure = ProviderSession.JoinState.REJECTED;
+            this.state       = State.FAILED;
+
+            return;
         }
 
         this.openGame(lobby, network, EngineGameRoom.createGuest(lobby, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
@@ -711,8 +737,10 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
     /**
      * Runs the network once: updates the network's game list, polls the room's network game until the game thread takes it, updates the room
-     * and follows a join until the room opens or the join fails. A lobby that fails after the room opened and before the game start ends the
-     * room ({@link #endRoom}).
+     * and follows a join until the room opens or the join fails. A network game whose network fails while it stays open is logged and polled
+     * again at the next update; one whose network is closed ({@link RoomNetwork#isClosed()}) or whose poll fails otherwise fails the join or
+     * ends the room with {@link #NETWORK_FAILURE_ERROR}. A lobby that fails after the room opened and before the game start ends the room
+     * ({@link #endRoom}).
      */
     @Override
     public synchronized void update() {
@@ -725,13 +753,24 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             return;
         }
 
+        EngineGameRoom room = currentSource.getRoom();
+
         try {
             current.poll();
-        } catch (IOException exception) {
+        } catch (IOException | UncheckedIOException exception) {
+            if (this.roomNetwork.isClosed()) {
+                this.failGame(room, exception);
+
+                return;
+            }
+
             LOGGER.warning("ENGINE ROOM: the network game cannot be polled: {0}", exception.getMessage());
+        } catch (RuntimeException exception) {
+            this.failGame(room, exception);
+
+            return;
         }
 
-        EngineGameRoom room = currentSource.getRoom();
         GameLobby<A> lobby = currentSource.getLobby();
         LobbyFailure failure = lobby.getFailure();
 
@@ -753,6 +792,27 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         LOGGER.info("ENGINE ROOM ENDED: {0}", failure);
 
         this.closeGame();
+
+        this.endedRoom = room;
+    }
+
+    /**
+     * Ends the room's network game after its poll failed for good: a join fails ({@link ProviderSession.JoinState#REJECTED}), an open room ends with
+     * {@link #NETWORK_FAILURE_ERROR}, which the room shows ({@link EngineGameRoom#end}) until the client leaves it.
+     */
+    private void failGame(@NotNull EngineGameRoom room, @NotNull Exception exception) {
+        LOGGER.warning("ENGINE ROOM: the network game failed: {0}", exception);
+
+        this.closeGame();
+
+        if (this.state == State.JOINING) {
+            this.joinFailure = ProviderSession.JoinState.REJECTED;
+            this.state       = State.FAILED;
+
+            return;
+        }
+
+        room.end(NETWORK_FAILURE_ERROR);
 
         this.endedRoom = room;
     }

@@ -285,6 +285,51 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
+     * Returns the notice of a room that ended for the local player, which the lobby and the ready room show before they return to the
+     * multiplayer home: the host left, the room's lobby error, or the room's timeout made the local player leave.
+     *
+     * @param glueContext the glue context, whose glue texts hold the notices
+     * @param room        the room
+     * @return the notice, or {@code null} while the room has not ended
+     */
+    public static @Nullable String getRoomEndText(@NotNull GlueContext glueContext, @NotNull ScrGameRoom room) {
+        String key = getRoomEndKey(room.hasHostLeft(), room.getLobbyError(), room.isTimedOut() && room.hasLeft());
+
+        return key == null ? null : glueContext.getGluText().get(key);
+    }
+
+    /**
+     * Returns the glue text key of the notice of a room that ended for the local player.
+     *
+     * @param hostLeft whether the host left or was dropped
+     * @param error    the room's lobby error, or {@code null} for none
+     * @param timedOut whether the room's timeout made the local player leave
+     * @return the key, or {@code null} while the room has not ended
+     */
+    static @Nullable String getRoomEndKey(boolean hostLeft, @Nullable ScrGameRoom.LobbyError error, boolean timedOut) {
+        if (hostLeft) {
+            return HOST_LEFT_KEY;
+        }
+
+        if (error != null) {
+            return switch (error) {
+                case BOOTED -> BOOTED_KEY;
+                case BANNED -> "chatBANNED";
+                case SLOT_CLOSED -> "chatSLOTCLOSED";
+                case HOST_LEFT -> HOST_LEFT_KEY;
+                case UNJOINABLE -> "chatUNJOINABLE";
+                case INVALID_SAVE -> "chatINVALIDSAVE";
+                case FILE_ERROR -> "chatFDERROR";
+                case VERSION_MISMATCH -> "chatVERSIONMISMATCH";
+                case INVALID_SPAWN -> "chatINVALIDSPAWN";
+                case INVALID_MAP -> "chatINVALIDMAP";
+            };
+        }
+
+        return timedOut ? BOOTED_KEY : null;
+    }
+
+    /**
      * Creates the shown text of a room chat line: the line of another player is shown as the presenter chooses, the local player's own line
      * as it is.
      *
@@ -800,35 +845,10 @@ public final class GameLobbyScreen extends GlueScreen {
             this.addNotice(notice);
         }
 
-        GluText text = this.getContext().getGluText();
+        String endText = getRoomEndText(this.getContext(), lobby);
 
-        if (lobby.hasHostLeft()) {
-            this.fail(text.get(HOST_LEFT_KEY));
-
-            return;
-        }
-
-        ScrGameRoom.LobbyError error = lobby.getLobbyError();
-
-        if (error != null) {
-            this.fail(switch (error) {
-                case BOOTED -> text.get(BOOTED_KEY);
-                case BANNED -> text.get("chatBANNED");
-                case SLOT_CLOSED -> text.get("chatSLOTCLOSED");
-                case HOST_LEFT -> text.get(HOST_LEFT_KEY);
-                case UNJOINABLE -> text.get("chatUNJOINABLE");
-                case INVALID_SAVE -> text.get("chatINVALIDSAVE");
-                case FILE_ERROR -> text.get("chatFDERROR");
-                case VERSION_MISMATCH -> text.get("chatVERSIONMISMATCH");
-                case INVALID_SPAWN -> text.get("chatINVALIDSPAWN");
-                case INVALID_MAP -> text.get("chatINVALIDMAP");
-            });
-
-            return;
-        }
-
-        if (lobby.isTimedOut() && lobby.hasLeft()) {
-            this.fail(text.get(BOOTED_KEY));
+        if (endText != null) {
+            this.fail(endText);
 
             return;
         }
@@ -837,6 +857,8 @@ public final class GameLobbyScreen extends GlueScreen {
         if (lobby.getState().compareTo(ScrGameRoom.State.LOBBY) < 0) {
             return;
         }
+
+        GluText text = this.getContext().getGluText();
 
         if (!Arrays.equals(createLineKinds(this.groupSlots(lobby, text)), Arrays.copyOf(this.lineKinds, this.lineCount))) {
             this.rebuild();

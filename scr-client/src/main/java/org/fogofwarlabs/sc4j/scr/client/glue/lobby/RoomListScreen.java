@@ -807,7 +807,7 @@ public final class RoomListScreen extends GlueScreen {
             client.join(game, GameProxySocket.GAME_PORT);
             this.joining = true;
             this.updateJoin();
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
             LOGGER.warning("BEACON.LINK JOIN FAILED: " + exception.getMessage());
             this.showError(glueContext.getNetworkText().get(GameListScreen.JOIN_ERROR_KEY));
         }

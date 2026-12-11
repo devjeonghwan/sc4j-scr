@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -10,13 +13,23 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.AddressCodec;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,12 +39,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
  * Verifies that {@link EngineRoomClient} lists, joins, starts and runs the ready room of SC:R rooms on the engine lobby over Beacon.Link,
- * handles booted and lost players, and takes the waiting times and map length of the room extension.
+ * handles booted and lost players, joins the next room of a host after their game ended, fails a join the network cannot make with the
+ * rejected state, keeps a room through a transient network error, ends a room, a ready room or a join whose network game fails or whose network
+ * is closed with the network failure error, and takes the waiting times and map length of the room extension.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
@@ -104,6 +120,128 @@ final class EngineRoomClientTest {
     }
 
     /**
+     * The ways the test network fails its polls.
+     */
+    private enum PollFailure {
+        /**
+         * The polls pass to the provider's network.
+         */
+        NONE,
+        /**
+         * The polls fail with an I/O error while the network stays open.
+         */
+        TRANSIENT,
+        /**
+         * The polls fail otherwise.
+         */
+        BROKEN
+    }
+
+    /**
+     * Shows the provider's network, whose poll fails as the test sets.
+     */
+    private static final class FailingNetwork implements GameNetwork<LinkParticipant> {
+        private final @NotNull FailingRoomNetwork owner;
+
+        private FailingNetwork(@NotNull FailingRoomNetwork owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public @NotNull LinkParticipant getLocalAddress() {
+            return this.owner.provider.getNetwork().getLocalAddress();
+        }
+
+        @Override
+        public @NotNull AddressCodec<LinkParticipant> getAddressCodec() {
+            return this.owner.provider.getNetwork().getAddressCodec();
+        }
+
+        @Override
+        public @NotNull PeerReachability<LinkParticipant> getReachability() {
+            return this.owner.provider.getNetwork().getReachability();
+        }
+
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.owner.provider.getNetwork().getMaximumDatagramLength();
+        }
+
+        @Override
+        public boolean isAuthenticated() {
+            return this.owner.provider.getNetwork().isAuthenticated();
+        }
+
+
+        @Override
+        public @NotNull DatagramLink<LinkParticipant> openPort(int port) {
+            return this.owner.provider.getNetwork().openPort(port);
+        }
+
+        @Override
+        public void poll() throws IOException {
+            switch (this.owner.failure) {
+                case TRANSIENT -> throw Exceptions.newIOException("The test network fails for a moment.");
+                case BROKEN -> throw Exceptions.newIllegalStateException("The test network fails.");
+                case NONE -> this.owner.provider.getNetwork().poll();
+            }
+        }
+
+        @Override
+        public void close() {
+            this.owner.provider.getNetwork().close();
+        }
+    }
+
+    /**
+     * Holds the rooms of a Beacon.Link provider as the engine room client finds them, over a network that fails on demand.
+     */
+    private static final class FailingRoomNetwork implements EngineRoomClient.RoomNetwork<LinkParticipant> {
+        private final @NotNull BeaconLinkProvider provider;
+        private final @NotNull FailingNetwork network;
+
+        private @NotNull PollFailure failure;
+
+        private FailingRoomNetwork(@NotNull BeaconLinkProvider provider) {
+            this.provider = provider;
+            this.network  = new FailingNetwork(this);
+
+            this.failure = PollFailure.NONE;
+        }
+
+        @Override
+        public @NotNull GameNetwork<LinkParticipant> getNetwork() {
+            return this.network;
+        }
+
+        @Override
+        public @NotNull RoomDirectory<LinkParticipant> openDirectory() {
+            return new LinkRoomDirectory(this.provider.getNetwork());
+        }
+
+        @Override
+        public @Nullable FoundRoom<LinkParticipant> findRoom(@NotNull ListedGame game) {
+            for (FoundRoom<LinkParticipant> room : this.provider.getRooms()) {
+                if (room.getNumber() == game.getRevision() && BeaconLinkProvider.getAddress(room.getHost()).equals(game.getAddress())) {
+                    return room;
+                }
+            }
+
+            return null;
+        }
+
+        @Override
+        public @NotNull String getPassword() {
+            return this.provider.getPassword();
+        }
+
+        @Override
+        public boolean isClosed() {
+            return this.provider.getBeaconLinkSession().isClosed();
+        }
+    }
+
+    /**
      * Opens a Beacon.Link session of an engine room tests' mod on 127.0.0.1, waits until it registers at the node and opens a room client on
      * it.
      */
@@ -118,6 +256,19 @@ final class EngineRoomClientTest {
         ScrRoomClient client = ScrRoomClients.open(name, new BeaconLinkProvider(session, identity), new MapFolders(List.of(maps), maps));
 
         return Assertions.assertInstanceOf(EngineRoomClient.class, client);
+    }
+
+    /**
+     * Opens a Beacon.Link session of the engine room tests' mod on 127.0.0.1, waits until it registers at the node and opens the rooms of its
+     * provider over a network that can be made to fail.
+     */
+    private static @NotNull FailingRoomNetwork openFailingNetwork(@NotNull ClientScenario link, @NotNull PeerSocket node) throws IOException {
+        SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, ScrRoomTestExtension.ENGINE_MOD_ID, "1.0.0");
+        BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
+
+        link.await(() -> session.getObservedAddress() != null, "the session registers");
+
+        return new FailingRoomNetwork(new BeaconLinkProvider(session, identity));
     }
 
     /**
@@ -195,6 +346,24 @@ final class EngineRoomClientTest {
         Assertions.assertEquals(GameSpeed.FASTEST, guest.getSpeed());
         assertWaitingTimes(ScrNetworkGameFactory.WAITING_TIMES, guest);
         assertMaximumMapLength(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, guest);
+    }
+
+    /**
+     * Leaves a network game the game thread took, answers the other machine until the departure finished and closes the game.
+     */
+    private static void finishGame(@NotNull Driver driver, @NotNull NetworkGame<?> game) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PHASE_LIMIT_MILLISECONDS);
+
+        game.leave();
+
+        while (!game.isFinished()) {
+            Assertions.assertTrue(System.nanoTime() < deadline, "the departure finishes in time");
+            driver.step();
+            game.poll();
+            Thread.sleep(POLL_PAUSE_MILLISECONDS);
+        }
+
+        game.close();
     }
 
     private static boolean hasStart(@NotNull EngineRoomClient<?> client) {
@@ -335,6 +504,198 @@ final class EngineRoomClientTest {
 
                 Assertions.assertEquals(ScrRoomClient.State.BROWSING, guest.getState());
                 Assertions.assertNull(guest.getRoom());
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_guest_joins_the_next_room_of_its_host_after_the_host_left_their_game(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                startRoom(driver, host, guest, folder);
+
+                NetworkGame<?> hostGame = host.takeNetworkGame();
+                NetworkGame<?> guestGame = guest.takeNetworkGame();
+
+                finishGame(driver, hostGame);
+                finishGame(driver, guestGame);
+                host.leave();
+                guest.leave();
+                driver.runUntil(() -> guest.getGames().isEmpty(), "the guest no longer lists the started room");
+
+                joinRoom(driver, host, guest, folder);
+
+                Assertions.assertNull(guest.getJoinFailure());
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_join_the_network_cannot_make_fails_with_the_rejected_state(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                hostRoom(host, folder);
+                driver.runUntil(() -> !guest.getGames().isEmpty(), "the guest lists the room");
+
+                ListedGame listed = guest.getGames().getFirst();
+
+                driver.clients.remove(guest);
+                Assertions.assertInstanceOf(BeaconLinkProvider.class, guest.getNetwork()).getBeaconLinkSession().close();
+
+                guest.join(listed);
+
+                Assertions.assertEquals(ScrRoomClient.State.FAILED, guest.getState());
+                Assertions.assertEquals(ProviderSession.JoinState.REJECTED, guest.getJoinFailure());
+                Assertions.assertNull(guest.getRoom());
+                Assertions.assertNull(guest.getNetworkGame());
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_room_keeps_a_transient_network_error_and_ends_when_its_network_game_fails(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            FailingRoomNetwork failing = openFailingNetwork(link, node);
+            Path maps = Files.createDirectories(folder.resolve(GUEST_NAME));
+            SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(failing.provider);
+
+            Assertions.assertNotNull(rules);
+
+            EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(GUEST_NAME, failing.provider, failing,
+                                                                             Objects.requireNonNull(failing.provider.getSessionIdentity()), rules,
+                                                                             ScrNetworkGameFactory.WAITING_TIMES,
+                                                                             new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
+                                                                                              FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
+                                                                             () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> 0);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                joinRoom(driver, host, guest, folder);
+
+                EngineGameRoom guestRoom = guest.getRoom();
+
+                Assertions.assertNotNull(guestRoom);
+
+                failing.failure = PollFailure.TRANSIENT;
+                guest.update();
+                guest.update();
+
+                Assertions.assertNotNull(guest.getNetworkGame(), "a transient network error keeps the network game");
+                Assertions.assertEquals(ScrRoomClient.State.LOBBY, guest.getState());
+                Assertions.assertNull(guestRoom.getLobbyError());
+
+                failing.failure = PollFailure.BROKEN;
+                guest.update();
+
+                Assertions.assertNull(guest.getNetworkGame(), "the failed network game is closed");
+                Assertions.assertSame(guestRoom, guest.getRoom(), "the guest keeps the ended room");
+                Assertions.assertEquals(EngineRoomClient.NETWORK_FAILURE_ERROR, guestRoom.getLobbyError());
+
+                guest.update();
+
+                Assertions.assertEquals(EngineRoomClient.NETWORK_FAILURE_ERROR, guestRoom.getLobbyError());
+
+                guest.leave();
+
+                Assertions.assertEquals(ScrRoomClient.State.BROWSING, guest.getState());
+                Assertions.assertNull(guest.getRoom());
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_ready_room_whose_network_is_closed_ends_with_the_network_failure_error(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                startRoom(driver, host, guest, folder);
+
+                EngineGameRoom guestRoom = guest.getRoom();
+
+                Assertions.assertNotNull(guestRoom);
+
+                host.beginBriefing();
+                guest.beginBriefing();
+                guest.readyBriefing();
+
+                driver.clients.remove(guest);
+                Assertions.assertInstanceOf(BeaconLinkProvider.class, guest.getNetwork()).getBeaconLinkSession().close();
+
+                Assertions.assertFalse(guest.updateBriefing());
+                Assertions.assertNull(guest.getNetworkGame(), "the network game of the closed network is closed");
+                Assertions.assertSame(guestRoom, guest.getRoom(), "the guest keeps the ended room");
+                Assertions.assertEquals(EngineRoomClient.NETWORK_FAILURE_ERROR, guestRoom.getLobbyError());
+                Assertions.assertFalse(guest.updateBriefing());
+                Assertions.assertEquals(EngineRoomClient.NETWORK_FAILURE_ERROR, guestRoom.getLobbyError());
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_join_whose_network_is_closed_fails_with_the_rejected_state(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                hostRoom(host, folder);
+                driver.runUntil(() -> !guest.getGames().isEmpty(), "the guest lists the room");
+
+                driver.clients.remove(guest);
+                guest.join(guest.getGames().getFirst());
+
+                Assertions.assertEquals(ScrRoomClient.State.JOINING, guest.getState());
+
+                Assertions.assertInstanceOf(BeaconLinkProvider.class, guest.getNetwork()).getBeaconLinkSession().close();
+                guest.update();
+
+                Assertions.assertEquals(ScrRoomClient.State.FAILED, guest.getState());
+                Assertions.assertEquals(ProviderSession.JoinState.REJECTED, guest.getJoinFailure());
+                Assertions.assertNull(guest.getRoom());
+                Assertions.assertNull(guest.getNetworkGame());
             } finally {
                 guest.close();
                 host.close();

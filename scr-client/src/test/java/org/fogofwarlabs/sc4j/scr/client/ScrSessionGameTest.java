@@ -334,6 +334,11 @@ final class ScrSessionGameTest {
         public @NotNull String getPassword() {
             return "";
         }
+
+        @Override
+        public boolean isClosed() {
+            return false;
+        }
     }
 
     /**

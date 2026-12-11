@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameLobbyScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
@@ -505,6 +506,9 @@ public final class ReadyRoomScreen extends GlueScreen {
 
     /**
      * Called by {@link #update} for screen-specific timers.
+     * <p>
+     * A network game's ready room starts the game once every player is ready; a room that ended for the local player shows its notice
+     * ({@link GameLobbyScreen#getRoomEndText}) and returns to the multiplayer home.
      *
      * @param time the time in milliseconds
      * @throws NullPointerException if a network game starts without a custom game request
@@ -532,6 +536,15 @@ public final class ReadyRoomScreen extends GlueScreen {
                 glueContext.getAudio().stopMusic();
                 glueContext.getNavigator().start(request);
             });
+
+            return;
+        }
+
+        ScrGameRoom room = roomClient == null ? null : roomClient.getRoom();
+        String endText = room == null ? null : GameLobbyScreen.getRoomEndText(this.getContext(), room);
+
+        if (roomClient != null && endText != null) {
+            this.fail(roomClient, endText);
 
             return;
         }
@@ -815,6 +828,17 @@ public final class ReadyRoomScreen extends GlueScreen {
         }
 
         return this.portraits[slot];
+    }
+
+    private void fail(@NotNull ScrRoomClient roomClient, @NotNull String message) {
+        GlueContext glueContext = this.getContext();
+
+        this.stopBriefing();
+        roomClient.leave();
+        this.showError(message, () -> this.leave(() -> {
+            glueContext.getAudio().stopMusic();
+            glueContext.getNavigator().show(glueContext.getMultiplayerHome());
+        }));
     }
 
     private void stopBriefing() {

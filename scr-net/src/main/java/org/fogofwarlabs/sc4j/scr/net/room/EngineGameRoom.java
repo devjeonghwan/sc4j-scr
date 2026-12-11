@@ -501,7 +501,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
     /**
      * Starts the game as the host when the room is ready ({@link LobbyHost#isReadyToStart()}): every member has the map, holds a slot and
-     * reaches the others; the seed comes from the room's seed source.
+     * reaches the others; the seed comes from the room's seed source. A start that fails is logged and the room stays open.
      *
      * @return {@code true} if the game started, {@code false} otherwise
      */
@@ -517,8 +517,8 @@ public final class EngineGameRoom implements ScrGameRoom {
             lobbyHost.start(this.seedSource.getAsInt());
 
             return true;
-        } catch (IOException exception) {
-            LOGGER.warning("ENGINE ROOM: the game cannot start: {0}", exception.getMessage());
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("ENGINE ROOM: the game cannot start: {0}", exception);
 
             return false;
         }
@@ -568,6 +568,16 @@ public final class EngineGameRoom implements ScrGameRoom {
         return this.notices.poll();
     }
 
+
+    /**
+     * Ends the room for this client with a lobby error that does not come from the lobby's failure, such as a failure of the room's network:
+     * {@link #getLobbyError()} returns it from then on, and a later failure of the lobby does not replace it.
+     *
+     * @param error the lobby error
+     */
+    public void end(@NotNull LobbyError error) {
+        this.lobbyError = error;
+    }
 
     /**
      * Updates the room after its owner polled the lobby: on the host releases the departed members' slots, places the joined members and
@@ -715,13 +725,13 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Takes the lobby's failure: a kick boots, a refused join gives its lobby error, a lost connection is the host's leave and an unreachable
-     * peer the room's timeout and leave.
+     * Takes the lobby's failure, unless the room ended with a lobby error: a kick boots, a refused join gives its lobby error, a lost
+     * connection is the host's leave and an unreachable peer the room's timeout and leave.
      */
     private void readFailure() {
         LobbyFailure failure = this.lobby.getFailure();
 
-        if (failure == null) {
+        if (failure == null || this.lobbyError != null) {
             return;
         }
 
