@@ -17,7 +17,9 @@ import java.io.IOException;
  * A region is a part of the state snapshot of its address space ({@link ClassicAddressSpace#writeSnapshot}): a region that shows the state of
  * a game part writes nothing, since that part writes its own state, and a region with state of its own (emulation storage, shadows of host
  * values, links) writes that state. The state hash of the address space ({@link ClassicAddressSpace#computeStateHash}) takes the same state from
- * each region ({@link #computeStateHash}).
+ * each region ({@link #computeStateHash}), except the state that follows the machine, which the machine state hash of the address space
+ * ({@link ClassicAddressSpace#computeMachineStateHash}) takes: the whole region ({@link #isMachineState()}) or a part of its own state
+ * ({@link #computeMachineStateHash}).
  */
 public interface ClassicRegion extends SnapshotContributor {
     /**
@@ -65,6 +67,17 @@ public interface ClassicRegion extends SnapshotContributor {
      * @return {@code true} if the region is emulation storage, {@code false} otherwise
      */
     default boolean isEmulatorStorage() {
+        return false;
+    }
+
+    /**
+     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
+     * state hash of the address space leaves such a region out and its machine state hash holds it
+     * ({@link ClassicAddressSpace#computeMachineStateHash}).
+     *
+     * @return {@code true} if the region follows the machine, {@code false} otherwise
+     */
+    default boolean isMachineState() {
         return false;
     }
 
@@ -193,6 +206,20 @@ public interface ClassicRegion extends SnapshotContributor {
      * @return the hash with the region's own state mixed in
      */
     default int computeStateHash(int hash) {
+        return hash;
+    }
+
+    /**
+     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
+     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
+     * <p>
+     * A region without such state adds nothing; a region with such state overrides this method. A region that follows the machine as a whole
+     * ({@link #isMachineState()}) has the state {@link #computeStateHash} adds in the machine state hash of the address space instead.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's machine state mixed in
+     */
+    default int computeMachineStateHash(int hash) {
         return hash;
     }
 

@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -3233,8 +3232,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * <p>
      * The hash leaves out the state that follows the local player or the playback, so peers and a replay of the game hash equal games: the local
      * player, the replay observation, the multiplayer session flag, which a network game sets and its replay playback clears, the victory
-     * countdown, the outcome display, the pending Center View and the shadows of the local player's identity in the address space
-     * ({@link ClassicShadowedHostRegion#computeStateHash}). It also leaves out the wait frame duration and the instruction limit, which the
+     * countdown, the outcome display, the pending Center View and the state of the address space that follows the machine
+     * ({@link #computeMachineStateHash}). It also leaves out the wait frame duration and the instruction limit, which the
      * caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an update takes, and the
      * countdown display, which is presentation.
      *
@@ -3384,6 +3383,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + this.eudFailureAddress;
 
         return this.computeEmulationStateHash(hash);
+    }
+
+    /**
+     * Adds the state of the EUD emulation that follows the machine to a diagnostic hash: the state of the classic address space's regions that
+     * each machine fills from its own local player or game information ({@link ClassicAddressSpace#computeMachineStateHash}), which
+     * {@link #computeStateHash} leaves out. A context without the classic address space adds nothing.
+     *
+     * @param hash the preceding diagnostic hash
+     * @return the hash including the machine state of the EUD emulation
+     */
+    public int computeMachineStateHash(int hash) {
+        return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space.computeMachineStateHash(hash) : hash;
     }
 
     /**

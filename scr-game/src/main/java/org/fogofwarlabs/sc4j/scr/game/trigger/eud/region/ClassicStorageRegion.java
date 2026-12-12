@@ -143,7 +143,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createHostRegion(int base, byte @NotNull [] host, boolean writeIgnored) {
-        return new ClassicStorageRegion(base, host, writeIgnored, false, true);
+        return new ClassicStorageRegion(base, host, writeIgnored, false, true, false);
     }
 
     /**
@@ -200,7 +200,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
             int base = EMULATOR_STORAGE[index];
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
-            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false));
+            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false, false));
         }
 
         return regions;
@@ -214,7 +214,19 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true, false);
+        return new ClassicStorageRegion(base, storage, false, true, false, false);
+    }
+
+    /**
+     * Creates a {@link ClassicStorageRegion} instance of the emulation's own storage ({@link #isEmulatorStorage()}) over the given storage that
+     * follows the machine ({@link #isMachineState()}).
+     *
+     * @param base    the classic base
+     * @param storage the bytes the region serves, retained (writes change them)
+     * @return the created {@link ClassicStorageRegion} instance
+     */
+    public static @NotNull ClassicStorageRegion createMachineEmulatorStorageRegion(int base, byte @NotNull [] storage) {
+        return new ClassicStorageRegion(base, storage, false, true, false, true);
     }
 
     /**
@@ -239,6 +251,10 @@ public final class ClassicStorageRegion implements ClassicRegion {
 
     private final boolean writeIgnored;
     private final boolean emulatorStorage;
+    /**
+     * Whether the storage follows the machine ({@link #createMachineEmulatorStorageRegion}).
+     */
+    private final boolean machine;
 
     /**
      * The snapshot side of the region's own storage, or {@code null} for a region over a host buffer.
@@ -265,15 +281,17 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @param storage the bytes the region serves and owns, retained
      */
     public ClassicStorageRegion(int base, byte @NotNull [] storage) {
-        this(base, storage, false, false, false);
+        this(base, storage, false, false, false, false);
     }
 
-    private ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer) {
+    private ClassicStorageRegion(int base, byte @NotNull [] storage,
+                                 boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer, boolean machine) {
         this.base    = base;
         this.storage = storage;
 
         this.writeIgnored    = writeIgnored;
         this.emulatorStorage = emulatorStorage;
+        this.machine         = machine;
 
         this.changes = hostBuffer ? null : new ClassicStorageChanges(storage);
     }
@@ -313,6 +331,16 @@ public final class ClassicStorageRegion implements ClassicRegion {
     @Override
     public boolean isEmulatorStorage() {
         return this.emulatorStorage;
+    }
+
+    /**
+     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information.
+     *
+     * @return {@code true} if the region's storage follows the machine ({@link #createMachineEmulatorStorageRegion}), {@code false} otherwise
+     */
+    @Override
+    public boolean isMachineState() {
+        return this.machine;
     }
 
 

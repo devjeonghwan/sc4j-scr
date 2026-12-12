@@ -6,7 +6,8 @@ import org.jetbrains.annotations.NotNull;
  * Fills the owner pointers of the classic console area table of the console race when an address space is created.
  * <p>
  * Each console race has a table of {@code 12}-byte entries: the position and size WORDs, then the owner pointer DWORD. The
- * entries of the selected table receive the value of the owner list pointer.
+ * entries of the selected table receive the value of the owner list pointer. The console race is the local player's, so the tables follow the
+ * machine ({@link #isTable}).
  */
 public final class ClassicConsoleAreasUtils {
     /**
@@ -43,6 +44,23 @@ public final class ClassicConsoleAreasUtils {
     private static final int OWNER_POINTER = 0x0068C234;
 
     private static final int BYTE_MASK = 0xFF;
+
+
+    /**
+     * Tells whether an address is the base of a console area table.
+     *
+     * @param address the classic address
+     * @return {@code true} if a console area table starts at the address, {@code false} otherwise
+     */
+    public static boolean isTable(int address) {
+        for (int row = 0; row < TABLES.length; row += TABLE_ROW_SIZE) {
+            if (TABLES[row] == address) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Stores the value of the owner list pointer into the owner DWORD of every entry of a console race's table. Does nothing

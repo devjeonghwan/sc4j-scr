@@ -44,10 +44,16 @@ public final class ReplayHeaderBuilder {
     static final int HOST_NAME_SIZE = 24;
     private static final int MAP_WIDTH_OFFSET = 0x34;
     private static final int MAP_HEIGHT_OFFSET = 0x36;
-    private static final int PLAYERS_CURRENT_OFFSET = 0x38;
+    /**
+     * The offset of the game information's present player count BYTE.
+     */
+    public static final int PLAYERS_CURRENT_OFFSET = 0x38;
     private static final int SLOT_COUNT_OFFSET = 0x39;
     private static final int SPEED_OFFSET = 0x3A;
-    private static final int GAME_STATE_OFFSET = 0x3B;
+    /**
+     * The offset of the game information BYTE after the speed, which tells a created game from a joined one.
+     */
+    public static final int GAME_STATE_OFFSET = 0x3B;
     /**
      * The offset of the game type WORD.
      */
@@ -60,8 +66,14 @@ public final class ReplayHeaderBuilder {
     private static final int TILESET_OFFSET = 0x44;
     private static final int SAVED_FLAG_OFFSET = 0x46;
     private static final int COMPUTER_COUNT_OFFSET = 0x47;
-    private static final int GAME_NAME_OFFSET = 0x48;
-    private static final int GAME_NAME_SIZE = 25;
+    /**
+     * The offset of the game name buffer.
+     */
+    public static final int GAME_NAME_OFFSET = 0x48;
+    /**
+     * The game name buffer, terminator included.
+     */
+    public static final int GAME_NAME_SIZE = 25;
     private static final int MAP_NAME_OFFSET = 0x61;
     private static final int MAP_NAME_SIZE = 32;
 

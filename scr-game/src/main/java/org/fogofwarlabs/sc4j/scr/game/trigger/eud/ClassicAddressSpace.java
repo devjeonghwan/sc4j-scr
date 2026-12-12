@@ -42,7 +42,8 @@ import java.util.function.IntConsumer;
  * <p>
  * The state snapshot of the address space holds the state of its regions ({@link ClassicRegion#writeSnapshot}); the domain owners write the
  * state the other regions show. The state hash of the address space ({@link #computeStateHash}) holds the same state of the regions and the bytes
- * of the memory sources' regions.
+ * of the memory sources' regions, except the state of the regions that follows the machine, which the machine state hash holds
+ * ({@link #computeMachineStateHash}).
  */
 public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations, SnapshotContributor {
     /**
@@ -1042,13 +1043,16 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
 
             // The type-7 regions wider than a DWORD serve their 1.16 records, the emulation's own copies, unless a domain region shows them.
+            // The console area tables follow the machine: the local console race fills one of them.
             for (int index = 0; index < NativeCodeConstants.SNAPSHOT_REGIONS.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
                 int base = NativeCodeConstants.SNAPSHOT_REGIONS[index];
                 int size = NativeCodeConstants.SNAPSHOT_REGIONS[index + 1];
                 byte[] bytes = world.getGameContext().getCodeConstants().getSnapshot(base, size);
 
                 if (bytes != null && space.isFree(base, size)) {
-                    space.add(ClassicStorageRegion.createEmulatorStorageRegion(base, bytes));
+                    space.add(ClassicConsoleAreasUtils.isTable(base)
+                              ? ClassicStorageRegion.createMachineEmulatorStorageRegion(base, bytes)
+                              : ClassicStorageRegion.createEmulatorStorageRegion(base, bytes));
                 }
             }
         }
@@ -1447,35 +1451,84 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Mixes the state of the address space into a state hash: the region count, then the base, size and own state of every region in address
-     * order ({@link ClassicRegion#computeStateHash}), which the state snapshot holds ({@link #writeSnapshot}), then the bytes of the memory
-     * sources' regions ({@link #computeProvidedStateHash}).
+     * Mixes the state of the address space into a state hash: the base, size and own state of every region that does not follow the machine
+     * ({@link ClassicRegion#isMachineState()}) in address order ({@link ClassicRegion#computeStateHash}), which the state snapshot holds
+     * ({@link #writeSnapshot}), and their count, then the bytes of the memory sources' regions that do not follow the machine
+     * ({@link #computeProvidedStateHash}).
      *
      * @param hash the hash so far
      * @return the hash with the regions mixed in
      */
     public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.sorted.length;
+        int count = 0;
 
         for (ClassicRegion region : this.sorted) {
+            if (region.isMachineState()) {
+                continue;
+            }
+
             hash = HASH_MULTIPLIER * hash + region.getBase();
             hash = HASH_MULTIPLIER * hash + region.getSize();
             hash = region.computeStateHash(hash);
+
+            count++;
         }
+
+        hash = HASH_MULTIPLIER * hash + count;
 
         return this.computeProvidedStateHash(hash);
     }
 
     /**
-     * Mixes the bytes of the memory sources' regions ({@link #provide}) into a state hash; without provided regions it returns the hash
-     * unchanged. A region that tracks its changes ({@link ClassicRegion#getChangeCount()}) is read again only after a change.
+     * Mixes the state of the address space that follows the machine into a state hash, which {@link #computeStateHash} leaves out and the state
+     * snapshot holds ({@link #writeSnapshot}): in address order, the base, size and own state of every region that follows the machine
+     * ({@link ClassicRegion#isMachineState()}) and each region's own state that follows the machine
+     * ({@link ClassicRegion#computeMachineStateHash}), then the bytes of the memory sources' regions that follow the machine.
+     *
+     * @param hash the hash so far
+     * @return the hash with the machine state of the regions mixed in
+     */
+    public int computeMachineStateHash(int hash) {
+        for (ClassicRegion region : this.sorted) {
+            if (region.isMachineState()) {
+                hash = HASH_MULTIPLIER * hash + region.getBase();
+                hash = HASH_MULTIPLIER * hash + region.getSize();
+                hash = region.computeStateHash(hash);
+            }
+
+            hash = region.computeMachineStateHash(hash);
+        }
+
+        return this.computeProvidedStateHash(hash, true);
+    }
+
+    /**
+     * Mixes the bytes of the memory sources' regions ({@link #provide}) that do not follow the machine ({@link ClassicRegion#isMachineState()})
+     * into a state hash; without such regions it returns the hash unchanged. A region that tracks its changes
+     * ({@link ClassicRegion#getChangeCount()}) is read again only after a change.
      *
      * @param hash the hash so far
      * @return the hash with the provided regions mixed in
      */
     public int computeProvidedStateHash(int hash) {
+        return this.computeProvidedStateHash(hash, false);
+    }
+
+    /**
+     * Mixes the bytes of the memory sources' regions that follow the machine or of the others into a state hash.
+     *
+     * @param hash    the hash so far
+     * @param machine whether to mix the regions that follow the machine instead of the others
+     * @return the hash with the provided regions mixed in
+     */
+    private int computeProvidedStateHash(int hash, boolean machine) {
         for (int index = 0; index < this.provided.length; index++) {
             ClassicRegion region = this.provided[index];
+
+            if (region.isMachineState() != machine) {
+                continue;
+            }
+
             long changeCount = region.getChangeCount();
 
             if (changeCount < 0 || changeCount != this.providedChangeCounts[index]) {

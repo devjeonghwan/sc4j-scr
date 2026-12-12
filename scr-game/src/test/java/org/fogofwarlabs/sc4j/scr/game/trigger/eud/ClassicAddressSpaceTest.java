@@ -4,10 +4,12 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -27,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies the access failures, the live unit state, the state snapshot and the state hash of a game's EUD address space.
+ * Verifies the access failures, the live unit state, the state snapshot and the state hashes of a game's EUD address space.
  */
 final class ClassicAddressSpaceTest {
     /**
@@ -52,6 +54,34 @@ final class ClassicAddressSpaceTest {
      */
     private static final int CONSOLE_AREAS = 0x515300;
     private static final int CONSOLE_AREAS_SIZE = 0x48;
+    /**
+     * The console area tables: {table address, size} rows, indexed by console race.
+     */
+    private static final int @NotNull [] CONSOLE_AREA_TABLES = {
+            0x5152A8, 0x54, 0x515300, 0x48, 0x515348, 0x3C, 0x515388, 0x60
+    };
+    private static final int CONSOLE_AREA_TABLE_ROW_SIZE = 2;
+    /**
+     * The owner list pointer, whose value the filled console area table receives, and that value.
+     */
+    private static final int OWNER_POINTER = 0x68C234;
+    private static final int OWNER_LIST = 0x82F280;
+    private static final int ZERG_CONSOLE_RACE = 0;
+    private static final int TERRAN_CONSOLE_RACE = 1;
+
+    /**
+     * The game information of the machine that created a network game and of a machine that joined it.
+     */
+    private static final int CREATED_PLAYERS_CURRENT = 1;
+    private static final int JOINED_PLAYERS_CURRENT = 2;
+    private static final int CREATED_GAME_STATE = 1;
+    private static final int JOINED_GAME_STATE = 0;
+    private static final int SLOT_COUNT = 8;
+    private static final int SPEED = 6;
+    private static final @NotNull String NETWORK_GAME_NAME = "Game";
+    private static final @NotNull String CREATOR_NAME = "First";
+    private static final @NotNull String JOINER_NAME = "Second";
+    private static final @NotNull String MAP_NAME = "Map";
 
     /**
      * Addresses of regions with state of their own: an image entry, zero-initialized storage, the local player, the first active unit and a
@@ -122,6 +152,51 @@ final class ClassicAddressSpaceTest {
         space.add(new ClassicStatTextRegion(statText));
 
         return space;
+    }
+
+
+    /**
+     * Creates the address space of one machine of a network game: the regions of {@link #createSnapshotSpace} with the machine's local player, the
+     * game information block of the machine's game header and the console area tables, filled for the machine's console race.
+     *
+     * @param localPlayerId the player the local player regions serve
+     * @param consoleRace   the console race of the local player
+     * @param header        the game header section of the machine
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createMachineSpace(int localPlayerId, int consoleRace, byte @NotNull [] header) {
+        ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE, localPlayerId);
+
+        space.add(new ClassicStorageRegion(OWNER_POINTER, new byte[Integer.BYTES]));
+        space.writeDword(OWNER_POINTER, OWNER_LIST);
+        space.add(new ClassicGameInfoRegion(header));
+
+        for (int row = 0; row < CONSOLE_AREA_TABLES.length; row += CONSOLE_AREA_TABLE_ROW_SIZE) {
+            int table = CONSOLE_AREA_TABLES[row];
+
+            Assertions.assertTrue(ClassicConsoleAreasUtils.isTable(table));
+
+            space.add(ClassicStorageRegion.createMachineEmulatorStorageRegion(table, new byte[CONSOLE_AREA_TABLES[row + 1]]));
+        }
+
+        ClassicConsoleAreasUtils.fill(space, consoleRace);
+
+        return space;
+    }
+
+    /**
+     * Creates the game header section of one machine of a network game.
+     *
+     * @param playersCurrent the present player count of the machine's game information
+     * @param gameState      the game information byte that tells a created game from a joined one
+     * @param humanName      the local human
+     * @return the header bytes
+     */
+    private static byte @NotNull [] createMachineHeader(int playersCurrent, int gameState, @NotNull String humanName) {
+        return new ReplayHeaderBuilder().setHostName(NETWORK_GAME_NAME)
+                                        .setCounts(playersCurrent, SLOT_COUNT, SPEED, gameState)
+                                        .setNames(humanName, MAP_NAME)
+                                        .build();
     }
 
 
@@ -338,5 +413,23 @@ final class ClassicAddressSpaceTest {
 
         Assertions.assertNotEquals(first.readDword(LOCAL_PLAYER), second.readDword(LOCAL_PLAYER), "The shadows keep the local players.");
         Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+    }
+
+    @Test
+    void compute_state_hash_should_be_equal_for_machines_with_other_local_players() {
+        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
+        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+
+        first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
+        second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
+
+        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+        Assertions.assertNotEquals(first.computeMachineStateHash(0), second.computeMachineStateHash(0), "The machine state hash holds the rest.");
+
+        first.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
+
+        Assertions.assertNotEquals(first.computeStateHash(0), second.computeStateHash(0), "The state both machines share stays in the hash.");
     }
 }

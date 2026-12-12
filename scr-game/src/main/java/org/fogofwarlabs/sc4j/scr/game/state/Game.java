@@ -157,7 +157,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * the state hash and the snapshot leave out.
      * <p>
      * The systems are the SC:R game system, which a setup's {@link GameSetup#OPTION} creates, the data-owning systems it creates, in the order of
-     * their parts in the state hash, the SC:R systems under the engine system keys ({@link ScrOrderSystem}, {@link ScrRequirementSystem},
+     * their parts in the state hash, with the trigger machine state system ({@link ScrTriggerMachineStateSystem}) of the machine scope after the
+     * trigger context system, the SC:R systems under the engine system keys ({@link ScrOrderSystem}, {@link ScrRequirementSystem},
      * {@link ScrProjectileSystem}, {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem}, {@link UnitSounds} and the stateless views), the game
      * plugin system ({@link ScrGamePluginSystem}) and the SC:R hooks ({@link ScrHooks#register}). The tick phases are the steps of the
      * {@link FrameSequence} in native order, with the trigger system's phase between the foliage and the display clock steps. A setup with a world
@@ -214,6 +215,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
                        .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
                        .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
+                       .useSystem(ScrTriggerMachineStateSystem.KEY, context -> new ScrTriggerMachineStateSystem())
+                       .setSystemScope(ScrTriggerMachineStateSystem.KEY, StateScope.MACHINE)
                        .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
                        .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
                        .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
