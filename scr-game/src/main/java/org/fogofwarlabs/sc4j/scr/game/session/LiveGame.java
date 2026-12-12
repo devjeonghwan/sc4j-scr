@@ -2458,8 +2458,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Writes the desync dump of a session game's first desync: the kept local state hashes, the hash of every part of each from the last one
-     * before the mismatched tick on and of the current state, then the current state. The state and the hashes are copied now, and the file is
-     * formatted and written on a background thread, which logs its path.
+     * before the mismatched tick on and of the current state, the current state's with the parts the systems name, then the current state. The
+     * state and the hashes are copied now, and the file is formatted and written on a background thread, which logs its path.
      *
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run
@@ -2477,7 +2477,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         current.captureCurrent(state, SyncChecksumUtils.createCheckedSpriteTypes(state));
 
-        StateHashBreakdown currentParts = state.getEngineGame().computeSharedStateHashBreakdown();
+        StateHashBreakdown currentParts = state.getEngineGame().computeDetailedSharedStateHashBreakdown();
         int partsTick = state.getEngineGame().getClock().getTick();
         List<StateHashHistory.Entry> checks = this.sessionHashes.getEntries();
 
