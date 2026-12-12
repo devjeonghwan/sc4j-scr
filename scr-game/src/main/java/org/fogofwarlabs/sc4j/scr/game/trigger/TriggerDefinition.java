@@ -303,6 +303,9 @@ public final class TriggerDefinition implements TriggerRecords {
     private final @NotNull Action @NotNull [] actions;
     private final byte @NotNull [] ownerSelectors;
 
+    private int hashFactor;
+    private int hashConstant;
+
     /**
      * Creates a {@link TriggerDefinition} instance.
      *
@@ -314,6 +317,9 @@ public final class TriggerDefinition implements TriggerRecords {
         this.conditions     = conditions;
         this.actions        = actions;
         this.ownerSelectors = ownerSelectors;
+
+        this.hashFactor   = 0;
+        this.hashConstant = 0;
     }
 
     /**
@@ -389,11 +395,27 @@ public final class TriggerDefinition implements TriggerRecords {
      * Adds every field of the definition to a diagnostic hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
      * the execution of the record holds that bit ({@link ScrRunningTrigger#startedActions}), and a definition decoded from an exported record
      * carries the execution's bit.
+     * <p>
+     * The fields fold into the preceding hash as {@code hash = 31 * hash + field}, so the result is {@code factor * hash + constant} in
+     * {@code int} arithmetic. The definition is immutable and keeps both from its first hash.
      *
      * @param hash the preceding hash
      * @return the hash including this definition
      */
     int computeStateHash(int hash) {
+        if (this.hashFactor == 0) {
+            this.hashConstant = this.foldFields(0);
+            this.hashFactor   = this.foldFields(1) - this.hashConstant;
+        }
+
+        return this.hashFactor * hash + this.hashConstant;
+    }
+
+    /**
+     * Folds every hashed field into a preceding hash, one field at a time. The factor of the preceding hash is a power of {@code 31}, odd and
+     * never {@code 0}.
+     */
+    private int foldFields(int hash) {
         for (Condition condition : this.conditions) {
             hash = HASH_MULTIPLIER * hash + condition.location;
             hash = HASH_MULTIPLIER * hash + condition.playerSelector;
