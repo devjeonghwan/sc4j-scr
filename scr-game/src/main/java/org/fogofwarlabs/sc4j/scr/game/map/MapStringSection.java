@@ -27,7 +27,8 @@ import java.util.List;
  * every lookup ({@link #getStringBytes}) resolves as map strings.
  * <p>
  * A snapshot holds the section bytes as the blocks that differ from the bytes the section was created with, next to the SHA-256 digest of
- * those bytes ({@link DigestUtils#sha256}), which the reader checks against the bytes its own section was created with.
+ * those bytes ({@link DigestUtils#sha256}), which the reader checks against the bytes its own section was created with. The section keeps a
+ * copy of those bytes and their digest from its creation on.
  */
 public final class MapStringSection {
     /**
@@ -109,16 +110,17 @@ public final class MapStringSection {
     private final @NotNull List<byte[]> registeredStrings;
 
     /**
-     * A copy of the bytes the section was created with, kept from the first change on.
+     * A copy of the bytes the section was created with.
      */
-    private byte @Nullable [] initialBytes;
+    private final byte @NotNull [] initialBytes;
     /**
-     * The SHA-256 digest of the bytes the section was created with, computed once.
+     * The SHA-256 digest of the bytes the section was created with.
      */
-    private byte @Nullable [] initialDigest;
+    private final byte @NotNull [] initialDigest;
 
     /**
-     * Creates a {@link MapStringSection} instance with a copy of a section payload, no changes and no registered strings.
+     * Creates a {@link MapStringSection} instance with a copy of a section payload, no changes and no registered strings. Keeps a second copy
+     * of the payload and its SHA-256 digest for the snapshots.
      *
      * @param payload  the section payload, copied
      * @param extended whether the section is {@code STRx} (DWORD count and offsets)
@@ -134,8 +136,8 @@ public final class MapStringSection {
         this.firstRegisteredIndex = 0;
         this.registeredStrings    = new ArrayList<>();
 
-        this.initialBytes  = null;
-        this.initialDigest = null;
+        this.initialBytes  = payload.clone();
+        this.initialDigest = DigestUtils.sha256(payload);
     }
 
     /**
@@ -316,7 +318,7 @@ public final class MapStringSection {
             position += blockLength;
         }
 
-        writer.writeBytes(this.getInitialDigest());
+        writer.writeBytes(this.initialDigest);
         writer.writeInts(blocks);
         writer.writeBytes(changed);
         writer.writeInt(this.firstRegisteredIndex);
@@ -341,7 +343,7 @@ public final class MapStringSection {
 
         reader.readBytes(digest);
 
-        if (!Arrays.equals(digest, this.getInitialDigest())) {
+        if (!Arrays.equals(digest, this.initialDigest)) {
             throw Exceptions.newIOException("The state snapshot holds a string section created from other bytes.");
         }
 
@@ -444,8 +446,6 @@ public final class MapStringSection {
             return;
         }
 
-        this.keepInitialBytes();
-
         this.bytes[offset] = (byte) value;
 
         this.changeCount++;
@@ -465,8 +465,6 @@ public final class MapStringSection {
         if (changed == 0) {
             return;
         }
-
-        this.keepInitialBytes();
 
         DWORD.set(this.bytes, offset, value);
 
@@ -508,11 +506,6 @@ public final class MapStringSection {
      */
     private void restoreUnwrittenBlocks(int @NotNull [] blocks) {
         byte[] initial = this.initialBytes;
-
-        if (initial == null) {
-            return;
-        }
-
         int written = 0;
 
         for (int block = this.findStampedBlock(0); block != NO_BLOCK; block = this.findStampedBlock(block + 1)) {
@@ -581,10 +574,6 @@ public final class MapStringSection {
     private int findChangedBlock(int block) {
         byte[] initial = this.initialBytes;
 
-        if (initial == null) {
-            return NO_BLOCK;
-        }
-
         for (int stamped = this.findStampedBlock(block); stamped != NO_BLOCK; stamped = this.findStampedBlock(stamped + 1)) {
             int offset = stamped << CHANGE_BLOCK_SHIFT;
             int end = offset + this.getBlockLength(stamped);
@@ -621,26 +610,6 @@ public final class MapStringSection {
      */
     private int getBlockLength(int block) {
         return Math.min(CHANGE_BLOCK_SIZE, this.bytes.length - (block << CHANGE_BLOCK_SHIFT));
-    }
-
-    /**
-     * Keeps a copy of the bytes the section was created with before its first change.
-     */
-    private void keepInitialBytes() {
-        if (this.initialBytes == null) {
-            this.initialBytes = this.bytes.clone();
-        }
-    }
-
-    /**
-     * @return the SHA-256 digest of the bytes the section was created with
-     */
-    private byte @NotNull [] getInitialDigest() {
-        if (this.initialDigest == null) {
-            this.initialDigest = DigestUtils.sha256(this.initialBytes != null ? this.initialBytes : this.bytes);
-        }
-
-        return this.initialDigest;
     }
 
     /**
