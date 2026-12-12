@@ -285,6 +285,14 @@ public final class MapStringSection {
         reader.readBytes(restored);
 
         for (int offset = 0; offset < restored.length; offset++) {
+            int mismatch = Arrays.mismatch(this.bytes, offset, this.bytes.length, restored, offset, restored.length);
+
+            if (mismatch < 0) {
+                break;
+            }
+
+            offset += mismatch;
+
             this.writeByte(offset, restored[offset]);
         }
 

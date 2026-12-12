@@ -70,8 +70,10 @@ final class ScrRunningTriggerTest {
          */
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-            writer.writeBytes(TriggerRecordCodec.exportRecord(this.running));
             writer.writeInt(OWNER);
+            writer.writeInt(this.running.executionFlags);
+            writer.writeInt(this.running.currentActionIndex);
+            writer.writeLong(this.running.startedActions);
             writer.writeBoolean(true);
             writer.writeBytes(new byte[this.keptLength]);
             writer.writeBoolean(false);
@@ -85,7 +87,7 @@ final class ScrRunningTriggerTest {
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-            this.running.readSnapshot(reader);
+            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
         }
     }
 
@@ -117,7 +119,7 @@ final class ScrRunningTriggerTest {
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-            this.running.readSnapshot(reader);
+            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
         }
     }
 
@@ -455,7 +457,7 @@ final class ScrRunningTriggerTest {
     }
 
     /**
-     * A snapshot read decodes the definition from the exported record, whose action flags carry the started bits of the execution.
+     * The started bits of an execution are written apart from the record bytes, whose action flags may carry other started bits.
      */
     @Test
     void compute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {
@@ -516,5 +518,47 @@ final class ScrRunningTriggerTest {
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(other), new ExecutionPart(running));
 
         Assertions.assertEquals(other.computeStateHash(0), running.computeStateHash(0));
+    }
+
+    @Test
+    void read_snapshot_should_restore_written_record_bytes_into_an_execution_of_another_record() throws IOException {
+        ScrTriggerContext context = createContext(createPlayers(), OWNER);
+        ScrRunningTrigger written = context.playerRecords[OWNER][0];
+        ScrRunningTrigger target = createSetDeathsExecution(TriggerRecordCodec.MASK_MARKER);
+        int setResources = TriggerRecordCodec.ACTIONS_OFFSET + SET_RESOURCES_ACTION * TriggerRecordCodec.ACTION_SIZE;
+
+        written.writeDword(setResources + TriggerRecordCodec.ACTION_SECONDARY_FIELD, MINERALS + 1);
+        written.writeByte(TriggerRecordCodec.OWNERS_OFFSET + OTHER_PLAYER, 1);
+        written.startedActions     = 1L << WAIT_ACTION;
+        written.currentActionIndex = WAIT_ACTION;
+        written.setRepeating(true);
+        written.bind(context, OTHER_PLAYER);
+
+        SystemSnapshotScenario.copySnapshot(new ExecutionPart(written), new ExecutionPart(target));
+
+        Assertions.assertArrayEquals(TriggerRecordCodec.exportRecord(written), TriggerRecordCodec.exportRecord(target));
+        Assertions.assertTrue(target.isRecordBytesWritten());
+        Assertions.assertTrue(target.isWaiting());
+        Assertions.assertEquals(MINERALS + 1, target.definition.getAction(SET_RESOURCES_ACTION).getSecondaryOperand());
+        Assertions.assertEquals(written.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(written)),
+                                     SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
+    }
+
+    @Test
+    void read_snapshot_should_restore_an_execution_without_kept_record_bytes() throws IOException {
+        ScrRunningTrigger source = createSetDeathsExecution(TriggerRecordCodec.MASK_MARKER);
+        ScrRunningTrigger target = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
+
+        source.reset(source.definition, TriggerFlags.EXECUTION_PRESERVE, SET_DEATHS_ACTION, 1L << SET_DEATHS_ACTION);
+
+        SystemSnapshotScenario.copySnapshot(new ExecutionPart(source), new ExecutionPart(target));
+
+        Assertions.assertArrayEquals(TriggerRecordCodec.exportRecord(source), TriggerRecordCodec.exportRecord(target));
+        Assertions.assertFalse(target.isRecordBytesWritten());
+        Assertions.assertTrue(target.definition.getAction(SET_DEATHS_ACTION).isMasked());
+        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
     }
 }

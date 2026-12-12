@@ -510,17 +510,22 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Writes the execution: its record bytes with the execution flags, the cursor and the started bits ({@link TriggerRecordCodec#exportRecord}),
-     * the player it runs for, the record bytes it keeps and whether a write changed them.
+     * Writes the execution: the player it runs for, the execution flags, the cursor and the started bits, whether it keeps record bytes, then the
+     * kept record bytes, from which its definition is decoded, or else its record bytes with the execution state
+     * ({@link TriggerRecordCodec#exportRecord}), and whether a write changed the kept record bytes.
      *
      * @param writer the writer of the snapshot
      */
     void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeBytes(TriggerRecordCodec.exportRecord(this));
         writer.writeInt(this.player);
+        writer.writeInt(this.executionFlags);
+        writer.writeInt(this.currentActionIndex);
+        writer.writeLong(this.startedActions);
 
         if (writer.writePresence(this.recordBytes)) {
             writer.writeBytes(this.recordBytes);
+        } else {
+            writer.writeBytes(TriggerRecordCodec.exportRecord(this));
         }
 
         writer.writeBoolean(this.recordBytesWritten);
@@ -528,36 +533,45 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
     /**
      * Reads the values written by {@link #writeSnapshot} back into this execution, which stays the execution its trigger list and the classic
-     * trigger lists hold.
+     * trigger lists hold. Kept record bytes equal to the written ones stay with the definition decoded from them; other written bytes are
+     * decoded again.
      *
-     * @param reader the reader of the snapshot
+     * @param reader  the reader of the snapshot
+     * @param scratch the array of {@link TriggerRecordCodec#RECORD_SIZE} bytes that takes the written record bytes, overwritten
      * @throws IOException if the snapshot ends early or holds record bytes of another size
      */
-    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        byte[] record = new byte[TriggerRecordCodec.RECORD_SIZE];
-
-        reader.readBytes(record);
-
-        ScrRunningTrigger decoded = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(record, 0), record, 0);
+    void readSnapshot(@NotNull StateSnapshotReader reader, byte @NotNull [] scratch) throws IOException {
         int restoredPlayer = reader.readInt();
+        int restoredFlags = reader.readInt();
+        int restoredActionIndex = reader.readInt();
+        long restoredStartedActions = reader.readLong();
+        boolean kept = reader.readBoolean();
 
-        this.reset(decoded.definition, decoded.executionFlags, decoded.currentActionIndex, decoded.startedActions);
+        reader.readBytes(scratch);
+
+        byte[] keptBytes = null;
+        TriggerDefinition restoredDefinition;
+
+        if (kept && this.recordBytes != null && Arrays.equals(this.recordBytes, scratch)) {
+            keptBytes          = this.recordBytes;
+            restoredDefinition = this.definition;
+        } else {
+            restoredDefinition = TriggerRecordCodec.decodeDefinition(scratch, 0);
+
+            if (kept) {
+                keptBytes = scratch.clone();
+            }
+        }
+
+        this.reset(restoredDefinition, restoredFlags, restoredActionIndex, restoredStartedActions);
 
         if (this.player != restoredPlayer) {
             this.player  = restoredPlayer;
             this.trigger = null;
         }
 
-        byte[] restoredBytes = reader.readBoolean() ? reader.readByteArray() : null;
-
-        if (restoredBytes != null && restoredBytes.length != TriggerRecordCodec.RECORD_SIZE) {
-            throw Exceptions.newIOException("Invalid trigger record length {0} in the state snapshot.", restoredBytes.length);
-        }
-
-        this.recordBytes        = restoredBytes;
+        this.recordBytes        = keptBytes;
         this.recordBytesWritten = reader.readBoolean();
-
-        this.recordHashCurrent = false;
     }
 
     /**

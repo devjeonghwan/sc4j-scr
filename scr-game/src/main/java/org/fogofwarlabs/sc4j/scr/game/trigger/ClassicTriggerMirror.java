@@ -558,6 +558,7 @@ final class ClassicTriggerMirror {
 
         List<NodeRegion> restored = new ArrayList<>();
         List<NodeRegion> added = new ArrayList<>();
+        byte[] scratch = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         for (int position = 0; position < count; position++) {
             int base = reader.readInt();
@@ -580,7 +581,7 @@ final class ClassicTriggerMirror {
                           ? node.trigger
                           : context.createRecordExecution(player);
 
-                trigger.readSnapshot(reader);
+                trigger.readSnapshot(reader, scratch);
             }
 
             if (node == null || node.player != player || node.index != index || node.trigger != trigger) {

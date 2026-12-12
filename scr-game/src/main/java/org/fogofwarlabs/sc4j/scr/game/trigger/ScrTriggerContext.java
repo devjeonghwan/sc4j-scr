@@ -3063,6 +3063,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             this.playerRecords = createEmptyPlayerRecords();
         }
 
+        byte[] scratch = new byte[TriggerRecordCodec.RECORD_SIZE];
+
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             int count = reader.readInt();
 
@@ -3083,7 +3085,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
 
             for (ScrRunningTrigger record : playerList) {
-                record.readSnapshot(reader);
+                record.readSnapshot(reader, scratch);
             }
         }
     }
@@ -3188,7 +3190,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         if (reader.readBoolean()) {
-            this.requireFallbackTrigger().readSnapshot(reader);
+            this.requireFallbackTrigger().readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
         } else {
             this.emptyTrigger = null;
         }
