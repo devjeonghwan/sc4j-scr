@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -172,6 +173,14 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * digest in the state snapshot ({@link #writeSnapshot}).
      */
     private static final int HASH_MULTIPLIER = 31;
+    /**
+     * The name of a region in a state hash breakdown ({@link #contributeStateHashParts}), before its base and kind.
+     */
+    private static final @NotNull String REGION_HASH_PART = "region";
+    /**
+     * The name of a memory source's region in a state hash breakdown, before its base and kind.
+     */
+    private static final @NotNull String PROVIDED_HASH_PART = "provided";
 
     /**
      * The game-data block (region type {@code 0x0C}, {@link #GAME_DATA_SIZE} bytes). Represented offsets: the minerals, gas,
@@ -1148,6 +1157,20 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         return Integer.compareUnsigned(start - base, size) < 0 || Integer.compareUnsigned(base - start, span) < 0;
     }
 
+    /**
+     * Creates the name of a region in a state hash breakdown: the prefix, the base as eight hexadecimal digits and the simple name of the
+     * region's class, or its binary name for an anonymous class.
+     *
+     * @param prefix the name before the base
+     * @param region the region
+     * @return the name
+     */
+    private static @NotNull String createPartName(@NotNull String prefix, @NotNull ClassicRegion region) {
+        String kind = region.getClass().getSimpleName();
+
+        return prefix + " " + String.format("%08X", region.getBase()) + " " + (kind.isEmpty() ? region.getClass().getName() : kind);
+    }
+
 
     private final @NotNull List<ClassicRegion> regions;
     private @NotNull ClassicRegion @NotNull [] sorted;
@@ -1157,6 +1180,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      */
     private long @NotNull [] sortedBases;
     private long @NotNull [] sortedEnds;
+    /**
+     * The names of the regions of {@link #sorted} in a state hash breakdown ({@link #contributeStateHashParts}), in the same order, or
+     * {@code null} until a breakdown names them.
+     */
+    private @NotNull String @Nullable [] sortedPartNames;
 
     private @Nullable IntConsumer failureListener;
 
@@ -1220,6 +1248,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         this.sorted      = new ClassicRegion[0];
         this.sortedBases = new long[0];
         this.sortedEnds  = new long[0];
+
+        this.sortedPartNames = null;
 
         this.failureListener = null;
 
@@ -1358,6 +1388,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             this.sortedBases[index] = sortedAll[index].getBase() & DWORD_MASK;
             this.sortedEnds[index]  = this.sortedBases[index] + sortedAll[index].getSize();
         }
+
+        this.sortedPartNames = null;
 
         this.lastHitIndex     = -1;
         this.previousHitIndex = -1;
@@ -1529,22 +1561,74 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 continue;
             }
 
-            long changeCount = region.getChangeCount();
-
-            if (changeCount < 0 || changeCount != this.providedChangeCounts[index]) {
-                byte[] bytes = new byte[region.getSize()];
-
-                region.read(0, bytes, 0, bytes.length);
-
-                this.providedDigests[index]      = Arrays.hashCode(bytes);
-                this.providedChangeCounts[index] = changeCount;
-            }
-
             hash = HASH_MULTIPLIER * hash + region.getBase();
-            hash = HASH_MULTIPLIER * hash + this.providedDigests[index];
+            hash = HASH_MULTIPLIER * hash + this.findProvidedDigest(index);
         }
 
         return hash;
+    }
+
+    /**
+     * Finds the digest of the bytes of a memory source's region, read again only after a change of a region that tracks its changes.
+     *
+     * @param index the index of the region in the order the regions were provided
+     * @return the digest of the region's bytes
+     */
+    private int findProvidedDigest(int index) {
+        ClassicRegion region = this.provided[index];
+        long changeCount = region.getChangeCount();
+
+        if (changeCount < 0 || changeCount != this.providedChangeCounts[index]) {
+            byte[] bytes = new byte[region.getSize()];
+
+            region.read(0, bytes, 0, bytes.length);
+
+            this.providedDigests[index]      = Arrays.hashCode(bytes);
+            this.providedChangeCounts[index] = changeCount;
+        }
+
+        return this.providedDigests[index];
+    }
+
+    /**
+     * Adds the parts of the state hash of the address space ({@link #computeStateHash}) to a breakdown under construction, each hashed alone:
+     * per region that does not follow the machine ({@link ClassicRegion#isMachineState()}), in address order, its base, size and own state
+     * ({@link ClassicRegion#computeStateHash}) as {@code region <base> <kind>}, then per memory source region that does not follow the machine,
+     * in the order the regions were provided, its base and the digest of its bytes as {@code provided <base> <kind>}. The base is eight
+     * hexadecimal digits and the kind is the simple name of the region's class.
+     *
+     * @param parts the parts of the breakdown
+     */
+    public void contributeStateHashParts(@NotNull StateHashParts parts) {
+        String[] names = this.sortedPartNames;
+
+        if (names == null) {
+            names = new String[this.sorted.length];
+
+            for (int index = 0; index < names.length; index++) {
+                names[index] = createPartName(REGION_HASH_PART, this.sorted[index]);
+            }
+
+            this.sortedPartNames = names;
+        }
+
+        for (int index = 0; index < this.sorted.length; index++) {
+            ClassicRegion region = this.sorted[index];
+
+            if (!region.isMachineState()) {
+                parts.add(names[index], hash -> hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0)));
+            }
+        }
+
+        for (int index = 0; index < this.provided.length; index++) {
+            ClassicRegion region = this.provided[index];
+
+            if (!region.isMachineState()) {
+                int digest = this.findProvidedDigest(index);
+
+                parts.add(createPartName(PROVIDED_HASH_PART, region), hash -> hash.mix(region.getBase()).mix(digest));
+            }
+        }
     }
 
     /**

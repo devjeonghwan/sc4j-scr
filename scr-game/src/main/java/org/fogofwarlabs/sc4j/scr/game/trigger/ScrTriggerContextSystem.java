@@ -4,7 +4,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -20,9 +21,10 @@ import java.io.IOException;
  * <p>
  * The engine game registers the instance under {@link #KEY}. The engine state hash and the state snapshot hold the trigger context through this
  * system; the local section of the snapshot holds the context's values that follow the local player
- * ({@link ScrTriggerContext#writeLocalSnapshot}).
+ * ({@link ScrTriggerContext#writeLocalSnapshot}). A state hash breakdown names the parts of the context's hash
+ * ({@link ScrTriggerContext#contributeStateHashParts}).
  */
-public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
+public final class ScrTriggerContextSystem implements GameSystem, StateHashPartContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the trigger context system of an SC:R game.
      */
@@ -80,6 +82,22 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
 
         if (triggerContext != null) {
             hash.mix(triggerContext.computeStateHash(0));
+        }
+    }
+
+    /**
+     * Adds the named parts of this part's hash to a breakdown under construction.
+     * <p>
+     * Adds the parts of the trigger context ({@link ScrTriggerContext#contributeStateHashParts}); before world initialization there are none.
+     *
+     * @param parts the parts of the breakdown
+     */
+    @Override
+    public void contributeStateHashParts(@NotNull StateHashParts parts) {
+        ScrTriggerContext triggerContext = this.context;
+
+        if (triggerContext != null) {
+            triggerContext.contributeStateHashParts(parts);
         }
     }
 

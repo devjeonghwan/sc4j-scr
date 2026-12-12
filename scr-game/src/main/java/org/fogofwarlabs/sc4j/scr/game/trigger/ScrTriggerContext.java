@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -210,6 +211,21 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The multiplier of the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
+
+    /**
+     * The names of the parts of the state hash ({@link #contributeStateHashParts}).
+     */
+    private static final @NotNull String SCHEDULING_HASH_PART = "scheduling";
+    private static final @NotNull String LEADERBOARD_HASH_PART = "leaderboard";
+    private static final @NotNull String EVALUATION_HASH_PART = "evaluation";
+    private static final @NotNull String PLAYERS_HASH_PART = "players";
+    private static final @NotNull String RECORDS_HASH_PART_PREFIX = "records ";
+    private static final @NotNull String CONTROLS_HASH_PART = "controls";
+    private static final @NotNull String OBJECTIVES_HASH_PART = "objectives";
+    private static final @NotNull String LOCATIONS_HASH_PART = "locations";
+    private static final @NotNull String EXTENDED_DEATHS_HASH_PART = "extended deaths";
+    private static final @NotNull String MIRROR_HASH_PART = "mirror";
+    private static final @NotNull String EMPTY_TRIGGER_HASH_PART = "empty trigger";
 
     /*
      * Trigger state in the game context, which the EUD game-data block shows at the same offsets.
@@ -3244,12 +3260,76 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @throws NullPointerException if the bound trigger players have no record lists
      */
     public int computeStateHash(int hash) {
+        hash = this.computeSchedulingStateHash(hash);
+        hash = this.computeLeaderboardStateHash(hash);
+        hash = this.computeEvaluationStateHash(hash);
+        hash = this.computePlayerStateHash(hash);
+
+        if (this.playerRecords != null) {
+            for (int player = 0; player < this.playerRecords.length; player++) {
+                hash = this.computeRecordStateHash(hash, player);
+            }
+        }
+
+        hash = this.computeControlStateHash(hash);
+        hash = this.computeObjectiveStateHash(hash);
+        hash = this.computeLocationStateHash(hash);
+        hash = this.computeExtendedDeathsStateHash(hash);
+
+        return this.computeEmulationStateHash(hash);
+    }
+
+    /**
+     * Adds the parts of the state {@link #computeStateHash} adds to a breakdown under construction, each hashed alone: {@code scheduling},
+     * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
+     * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
+     * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}.
+     *
+     * @param parts the parts of the breakdown
+     * @throws NullPointerException if the bound trigger players have no record lists
+     */
+    public void contributeStateHashParts(@NotNull StateHashParts parts) {
+        parts.add(SCHEDULING_HASH_PART, hash -> hash.mix(this.computeSchedulingStateHash(0)));
+        parts.add(LEADERBOARD_HASH_PART, hash -> hash.mix(this.computeLeaderboardStateHash(0)));
+        parts.add(EVALUATION_HASH_PART, hash -> hash.mix(this.computeEvaluationStateHash(0)));
+        parts.add(PLAYERS_HASH_PART, hash -> hash.mix(this.computePlayerStateHash(0)));
+
+        if (this.playerRecords != null) {
+            for (int index = 0; index < this.playerRecords.length; index++) {
+                int player = index;
+
+                parts.add(RECORDS_HASH_PART_PREFIX + player, hash -> hash.mix(this.computeRecordStateHash(0, player)));
+            }
+        }
+
+        parts.add(CONTROLS_HASH_PART, hash -> hash.mix(this.computeControlStateHash(0)));
+        parts.add(OBJECTIVES_HASH_PART, hash -> hash.mix(this.computeObjectiveStateHash(0)));
+        parts.add(LOCATIONS_HASH_PART, hash -> hash.mix(this.computeLocationStateHash(0)));
+        parts.add(EXTENDED_DEATHS_HASH_PART, hash -> hash.mix(this.computeExtendedDeathsStateHash(0)));
+
+        if (this.extendedDeathsOperations instanceof ClassicAddressSpace space) {
+            ClassicTriggerMirror mirror = this.triggerMirror;
+
+            parts.add(MIRROR_HASH_PART, hash -> hash.mixBoolean(mirror != null).mix(mirror == null ? 0 : mirror.computeStateHash(0, this)));
+            space.contributeStateHashParts(parts);
+        }
+
+        ScrRunningTrigger empty = this.emptyTrigger;
+
+        parts.add(EMPTY_TRIGGER_HASH_PART, hash -> hash.mixBoolean(empty != null).mix(empty == null ? 0 : empty.computeStateHash(0)));
+    }
+
+    private int computeSchedulingStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.cycleCountdown;
         hash = HASH_MULTIPLIER * hash + this.periodicCountdown;
         hash = HASH_MULTIPLIER * hash + this.clockCountdown;
         hash = HASH_MULTIPLIER * hash + this.elapsedClockTicks;
         hash = HASH_MULTIPLIER * hash + this.countdownTimer;
-        hash = HASH_MULTIPLIER * hash + this.countdownPaused;
+
+        return HASH_MULTIPLIER * hash + this.countdownPaused;
+    }
+
+    private int computeLeaderboardStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.leaderboardType;
         hash = HASH_MULTIPLIER * hash + this.leaderboardLocation;
         hash = HASH_MULTIPLIER * hash + this.leaderboardUnitType;
@@ -3265,6 +3345,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + value;
         }
 
+        return hash;
+    }
+
+    private int computeEvaluationStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationStateInitialized ? 1 : 0);
 
         if (this.evaluationStateInitialized) {
@@ -3287,6 +3371,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
         }
 
+        return hash;
+    }
+
+    private int computePlayerStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.players == null ? 0 : 1);
 
         if (this.players != null) {
@@ -3303,16 +3391,24 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
         }
 
-        hash = HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
+        return HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
+    }
 
-        if (this.playerRecords != null) {
-            for (ScrRunningTrigger[] records : this.playerRecords) {
-                for (ScrRunningTrigger record : records) {
-                    hash = record.computeStateHash(hash);
-                }
-            }
+    private int computeRecordStateHash(int hash, int player) {
+        ScrRunningTrigger[][] records = this.playerRecords;
+
+        if (records == null) {
+            return hash;
         }
 
+        for (ScrRunningTrigger record : records[player]) {
+            hash = record.computeStateHash(hash);
+        }
+
+        return hash;
+    }
+
+    private int computeControlStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationControlsInitialized ? 1 : 0);
 
         if (this.evaluationControlsInitialized) {
@@ -3349,6 +3445,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + (this.initiallyActive[player] & BYTE_MASK);
         }
 
+        return hash;
+    }
+
+    private int computeObjectiveStateHash(int hash) {
         for (int value : this.switches) {
             hash = HASH_MULTIPLIER * hash + value;
         }
@@ -3368,6 +3468,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + Arrays.hashCode(this.unitProperties);
         }
 
+        return hash;
+    }
+
+    private int computeLocationStateHash(int hash) {
         for (TriggerLocation location : this.locations) {
             hash = HASH_MULTIPLIER * hash + location.getLeft();
             hash = HASH_MULTIPLIER * hash + location.getTop();
@@ -3380,11 +3484,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + location.getElevationFlags();
         }
 
+        return hash;
+    }
+
+    private int computeExtendedDeathsStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.extendedDeathsMode;
         hash = HASH_MULTIPLIER * hash + (this.eudFailed ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.eudFailureAddress;
 
-        return this.computeEmulationStateHash(hash);
+        return HASH_MULTIPLIER * hash + this.eudFailureAddress;
     }
 
     /**

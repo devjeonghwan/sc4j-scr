@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -182,6 +184,41 @@ final class ClassicAddressSpaceTest {
         ClassicConsoleAreasUtils.fill(space, consoleRace);
 
         return space;
+    }
+
+    /**
+     * Creates the breakdown of the parts of the state hash of an address space.
+     *
+     * @param space the address space
+     * @return the breakdown
+     */
+    private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space) {
+        StateHashParts parts = new StateHashParts(0);
+
+        space.contributeStateHashParts(parts);
+
+        return parts.createBreakdown(space.computeStateHash(0));
+    }
+
+    /**
+     * Finds the parts of two breakdowns of the same parts whose hashes differ.
+     *
+     * @param first  the first breakdown
+     * @param second the second breakdown
+     * @return the names of the parts that differ
+     */
+    private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
+        List<String> different = new ArrayList<>();
+
+        Assertions.assertEquals(first.getNames(), second.getNames());
+
+        for (int index = 0; index < first.getCount(); index++) {
+            if (first.getValue(index) != second.getValue(index)) {
+                different.add(first.getName(index));
+            }
+        }
+
+        return different;
     }
 
     /**
@@ -431,5 +468,23 @@ final class ClassicAddressSpaceTest {
         first.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
 
         Assertions.assertNotEquals(first.computeStateHash(0), second.computeStateHash(0), "The state both machines share stays in the hash.");
+    }
+
+    @Test
+    void contribute_state_hash_parts_should_name_the_shared_region_that_differs() {
+        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
+        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        StateHashBreakdown breakdown = createBreakdown(first);
+
+        Assertions.assertFalse(breakdown.getNames().contains(String.format("region %08X ClassicStorageRegion", CONSOLE_AREAS)),
+                               "The regions that follow the machine are not parts.");
+        Assertions.assertEquals(List.of(), findDifferentParts(breakdown, createBreakdown(second)));
+
+        first.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
+
+        Assertions.assertEquals(List.of(String.format("region %08X ClassicStorageRegion", first.findRegion(IMAGE_ENTRY).getBase())),
+                                findDifferentParts(createBreakdown(first), createBreakdown(second)));
     }
 }
