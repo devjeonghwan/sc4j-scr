@@ -351,6 +351,10 @@ public final class TerrainRegions implements RegionGraph {
     private final short @NotNull [] partialSecondRegions;
     private int partialTileCount;
 
+    private boolean stateHashKept;
+    private long stateHashSeed;
+    private long stateHash;
+
     private TerrainRegions() {
         this.regionCount = 0;
         this.tileRegions = new short[TILE_COUNT];
@@ -381,6 +385,10 @@ public final class TerrainRegions implements RegionGraph {
         this.partialFirstRegions  = new short[PARTIAL_REGION_CAPACITY];
         this.partialSecondRegions = new short[PARTIAL_REGION_CAPACITY];
         this.partialTileCount     = -1;
+
+        this.stateHashKept = false;
+        this.stateHashSeed = 0L;
+        this.stateHash     = 0L;
     }
 
     /**
@@ -533,6 +541,7 @@ public final class TerrainRegions implements RegionGraph {
         }
 
         this.partialTileCount = count;
+        this.stateHashKept    = false;
     }
 
     /**
@@ -583,6 +592,7 @@ public final class TerrainRegions implements RegionGraph {
 
     void setTileRegion(int tileIndex, int region) {
         this.tileRegions[tileIndex] = (short) region;
+        this.stateHashKept          = false;
     }
 
     int getPartialTileMask(int regionId) {
@@ -601,6 +611,7 @@ public final class TerrainRegions implements RegionGraph {
         this.partialTileMasks[index]     = (short) mask;
         this.partialSecondRegions[index] = (short) secondRegion;
         this.partialFirstRegions[index]  = (short) firstRegion;
+        this.stateHashKept               = false;
     }
 
 
@@ -674,6 +685,7 @@ public final class TerrainRegions implements RegionGraph {
         this.regionCount       = data.getShort(SAVED_REGION_COUNT);
         this.sharedNeighborEnd = data.getInt(SAVED_SHARED_END);
         this.partialTileCount  = data.getInt(SAVED_PARTIAL_COUNT);
+        this.stateHashKept     = false;
 
         for (int tile = 0; tile < this.tileRegions.length; tile++) {
             this.tileRegions[tile] = data.getShort(SAVED_TILE_REGIONS + tile * Short.BYTES);
@@ -719,12 +731,26 @@ public final class TerrainRegions implements RegionGraph {
     }
 
     /**
-     * Mixes retained game values in a fixed field order, independently of the saved binary layout.
+     * Mixes retained game values in a fixed field order, independently of the saved binary layout. The regions change only while they are built
+     * or read ({@link #readSaveData}), so the result for the last preceding hash is kept until then.
      *
      * @param hash the preceding semantic state hash
      * @return the hash including tile, region, partial-tile and reusable neighbor state
      */
     public long computeStateHash(long hash) {
+        if (!this.stateHashKept || this.stateHashSeed != hash) {
+            this.stateHash     = this.mixStateHash(hash);
+            this.stateHashSeed = hash;
+            this.stateHashKept = true;
+        }
+
+        return this.stateHash;
+    }
+
+    /**
+     * Mixes retained game values in the order of {@link #computeStateHash}.
+     */
+    private long mixStateHash(long hash) {
         hash = mix(hash, this.regionCount);
         hash = mix(hash, this.partialTileCount);
 
