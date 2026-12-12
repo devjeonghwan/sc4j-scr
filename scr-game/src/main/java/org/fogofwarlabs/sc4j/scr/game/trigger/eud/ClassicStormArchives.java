@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -20,6 +19,9 @@ import java.util.List;
  * Each archive appends its header, block table, hash table and list node in allocation order. Map parsing searches for
  * an MPQ header, decrypts its tables, adjusts block offsets and stores the path, sector size and file size in the object.
  * The list head and node links have separate storage; archive object bytes are shared with their regions.
+ * <p>
+ * The path buffer at the start of an archive object holds the map's path on the local machine, so it follows the machine: the machine state
+ * hash holds it ({@link ClassicRegion#computeMachineStateHash}), the state hash the other bytes of the node.
  */
 public final class ClassicStormArchives {
     /**
@@ -58,6 +60,10 @@ public final class ClassicStormArchives {
     private static final int OBJECT_HEADER = 0x13C;
 
     private static final int PATH_LIMIT = 0x103;
+    /**
+     * The size of the path buffer at the start of an archive object: the longest path and its terminating zero.
+     */
+    private static final int PATH_SIZE = PATH_LIMIT + 1;
     private static final int TABLE_ENTRY_SIZE = 16;
 
     /**
@@ -279,7 +285,7 @@ public final class ClassicStormArchives {
         /**
          * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
          * <p>
-         * Adds the links and the object bytes, which the header slice of the archive ({@link Slice}) also serves.
+         * Adds the links and the object bytes after the path buffer, which the header slice of the archive ({@link Slice}) also serves.
          *
          * @param hash the hash so far
          * @return the hash with the region's own state mixed in
@@ -289,7 +295,21 @@ public final class ClassicStormArchives {
             hash = HASH_MULTIPLIER * hash + this.previous;
             hash = HASH_MULTIPLIER * hash + this.next;
 
-            return HASH_MULTIPLIER * hash + Arrays.hashCode(this.object);
+            return HASH_MULTIPLIER * hash + computeRangeHash(this.object, PATH_SIZE, this.object.length);
+        }
+
+        /**
+         * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
+         * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
+         * <p>
+         * Adds the path buffer of the object, which holds the map's path on the local machine.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's machine state mixed in
+         */
+        @Override
+        public int computeMachineStateHash(int hash) {
+            return HASH_MULTIPLIER * hash + computeRangeHash(this.object, 0, PATH_SIZE);
         }
 
         /**
@@ -540,6 +560,24 @@ public final class ClassicStormArchives {
         }
 
         return table;
+    }
+
+    /**
+     * Computes the hash of a range of bytes.
+     *
+     * @param bytes the bytes
+     * @param start the first byte of the range
+     * @param end   the end of the range, exclusive
+     * @return the hash of the range
+     */
+    private static int computeRangeHash(byte @NotNull [] bytes, int start, int end) {
+        int hash = 1;
+
+        for (int index = start; index < end; index++) {
+            hash = HASH_MULTIPLIER * hash + bytes[index];
+        }
+
+        return hash;
     }
 
 

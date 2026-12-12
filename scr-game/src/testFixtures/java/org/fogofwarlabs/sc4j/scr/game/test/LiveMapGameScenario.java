@@ -124,6 +124,29 @@ public final class LiveMapGameScenario {
      * @throws IOException if a required installed resource or the installed text files cannot be read
      */
     public static @NotNull ReplayRuntime startRecorded(@NotNull GameData gameData, @NotNull ReplayFile replay, int localPlayer) throws IOException {
+        return startRecorded(gameData, replay, localPlayer, null, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT, 0, 0);
+    }
+
+    /**
+     * Creates a {@link ReplayRuntime} instance that runs a recorded network game live as the client of one player runs it, with the client's own
+     * inputs, and starts it: the file the client loads the game from, which the game start keeps ({@link ReplayRuntime#setSourceFile}), the
+     * client's viewport and its screen position at the start.
+     *
+     * @param gameData       the installed game data
+     * @param replay         the recording, which holds its map
+     * @param localPlayer    the local player of the client
+     * @param sourceFile     the file the client loads the game from (the map file of a live game), or {@code null} for none
+     * @param viewportWidth  the width of the client's viewport in pixels
+     * @param viewportHeight the height of the client's viewport in pixels
+     * @param screenX        the screen X of the client's view in pixels
+     * @param screenY        the screen Y of the client's view in pixels
+     * @return the created {@link ReplayRuntime} instance after startup
+     * @throws IOException if a required installed resource or the installed text files cannot be read
+     */
+    public static @NotNull ReplayRuntime startRecorded(@NotNull GameData gameData, @NotNull ReplayFile replay, int localPlayer,
+                                                       @Nullable GameSourceFile sourceFile,
+                                                       int viewportWidth, int viewportHeight,
+                                                       int screenX, int screenY) throws IOException {
         byte[] mapData = replay.getMapData();
 
         Assertions.assertNotNull(mapData);
@@ -133,11 +156,16 @@ public final class LiveMapGameScenario {
                                                              gameData,
                                                              localPlayer,
                                                              true,
-                                                             RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                             viewportWidth, viewportHeight,
                                                              RunningGameScenario.INSTRUCTION_LIMIT);
 
-        prepareInterface(runtime.getGame());
+        prepareInterface(runtime.getGame(), screenX, screenY);
         separateSearchCounter(runtime.getGame());
+
+        if (sourceFile != null) {
+            runtime.setSourceFile(sourceFile);
+        }
+
         runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
@@ -152,8 +180,20 @@ public final class LiveMapGameScenario {
      * @throws IOException if the installed text files cannot be read
      */
     static void prepareInterface(@NotNull Game game) throws IOException {
+        prepareInterface(game, 0, 0);
+    }
+
+    /**
+     * Supplies the input, view and message state a client supplies before session startup, with the view at a screen position.
+     *
+     * @param game    the game
+     * @param screenX the screen X of the view in pixels
+     * @param screenY the screen Y of the view in pixels
+     * @throws IOException if the installed text files cannot be read
+     */
+    static void prepareInterface(@NotNull Game game, int screenX, int screenY) throws IOException {
         game.getInterfaceLink().getLocalKeyStates().setAllReleased();
-        game.getInterfaceLink().getLocalView().setView(0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
+        game.getInterfaceLink().getLocalView().setView(screenX, screenY, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
 
         LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
