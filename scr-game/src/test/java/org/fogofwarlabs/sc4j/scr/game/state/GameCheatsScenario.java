@@ -40,6 +40,20 @@ final class GameCheatsScenario {
      * @throws IOException if the fixture terrain records cannot be parsed
      */
     static @NotNull GameFrame createFrame(@NotNull Game game, int visibilityMode) throws IOException {
+        return createFrame(game, visibilityMode, false);
+    }
+
+    /**
+     * Creates a {@link GameFrame} instance as {@link #createFrame(Game, int)} does, whose map visibility applies cheats as in a single-player game
+     * although its visibility-override mode is set when {@code singlePlayerCheats} is {@code true}.
+     *
+     * @param game               the game with an uninitialized secondary sprite effect pool
+     * @param visibilityMode     the visibility-override mode of the map visibility
+     * @param singlePlayerCheats whether cheats apply as in a single-player game although the visibility-override mode is set
+     * @return the created {@link GameFrame} instance
+     * @throws IOException if the fixture terrain records cannot be parsed
+     */
+    static @NotNull GameFrame createFrame(@NotNull Game game, int visibilityMode, boolean singlePlayerCheats) throws IOException {
         game.getSpriteSystem().initializeSecondarySpriteEffectPool(SPRITE_EFFECT_CAPACITY);
 
         return new GameFrame(new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER, UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER),
@@ -48,7 +62,8 @@ final class GameCheatsScenario {
                              game.getSpriteSystem(),
                              new MapVisibility(TerrainTileset.parse(new byte[TERRAIN_GROUP_COUNT * TerrainTileset.CV5_RECORD_SIZE],
                                                                     new byte[TERRAIN_MEGATILE_BYTES]),
-                                               new int[]{visibilityMode, 0, 0, 0, 0}));
+                                               new int[]{visibilityMode, 0, 0, 0, 0},
+                                               singlePlayerCheats));
     }
 
 

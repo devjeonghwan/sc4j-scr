@@ -212,21 +212,9 @@ public final class GameCheats {
 
         MapVisibility visibility = frame.getVisibility();
 
-        // A network game with one human applies cheats as a single-player game does.
-        if (visibility.getVisibilityOverride() != 0) {
-            int humanCount = 0;
-
-            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-                Player player = this.game.getPlayerTable().getPlayer(playerIndex);
-
-                if (player != null && player.getType() == PlayerTypes.HUMAN) {
-                    humanCount++;
-                }
-            }
-
-            if (humanCount > 1) {
-                return;
-            }
+        // A multiplayer session refuses cheats unless it has at most one human.
+        if (visibility.areCheatsRefused()) {
+            return;
         }
 
         int previousFlags = visibility.getCheatFlags();

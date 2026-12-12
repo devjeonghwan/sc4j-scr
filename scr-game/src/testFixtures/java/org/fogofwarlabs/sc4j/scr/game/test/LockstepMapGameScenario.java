@@ -28,8 +28,8 @@ import java.util.List;
  * Plays a Use Map Settings network game of several human players in one process, one peer per human.
  * <p>
  * The first human slots of the map take one human each, the map's computer slots a computer and its other human slots stay empty. Each peer has
- * its own {@link LiveGame} and {@link ReplayRuntime} whose local player is its human, and its setup holds the map archive. The peers send their
- * turns over an {@link InMemoryLockstepNetwork} and compare their Sync records.
+ * its own {@link LiveGame} and {@link ReplayRuntime} whose local player is its human and whose game starts as a network game, and its setup holds
+ * the map archive. The peers send their turns over an {@link InMemoryLockstepNetwork} and compare their Sync records.
  * <p>
  * Each frame exchanges the turns of every peer, runs the frame on every peer in peer order and then calls {@link ScrGamePlugin#onFramePlayed}
  * on each peer's game plugins. A test drives a player through its peer: the commands it submits to the peer's live game and the input it gives
@@ -88,7 +88,7 @@ public final class LockstepMapGameScenario {
 
             live.attachNetwork(network.getTransport(peers.get(player)), TURNS_IN_TRANSIT, false);
 
-            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath, true);
 
             live.setSyncSource(runtime.getGame(), () -> 0);
             liveGames.add(live);

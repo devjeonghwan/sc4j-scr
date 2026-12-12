@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks reveal reset and requirement cheat flag storage.
+ * Checks reveal reset, the reveal gate of a multiplayer session and requirement cheat flag storage.
  */
 final class GameCheatsRevealTest {
     private static final int MAP_WIDTH = 8;
@@ -36,18 +36,33 @@ final class GameCheatsRevealTest {
 
     private static final int HUMAN_PLAYER = 0;
 
+    private static final int SINGLE_PLAYER_MODE = 0;
+    private static final int MULTIPLAYER_MODE = 1;
+
     /**
-     * Creates a {@link Game} instance with the frame controls required by these cheat checks.
+     * Creates a {@link Game} instance of a single-player game with the frame controls required by these cheat checks.
      *
      * @return the created {@link Game} instance
      * @throws IOException if the fixture terrain records cannot be parsed
      */
     private static @NotNull Game createGame() throws IOException {
+        return createGame(SINGLE_PLAYER_MODE, false);
+    }
+
+    /**
+     * Creates a {@link Game} instance with the frame controls required by these cheat checks.
+     *
+     * @param mode               the visibility-override mode
+     * @param singlePlayerCheats whether cheats apply as in a single-player game although the visibility-override mode is set
+     * @return the created {@link Game} instance
+     * @throws IOException if the fixture terrain records cannot be parsed
+     */
+    private static @NotNull Game createGame(int mode, boolean singlePlayerCheats) throws IOException {
         Game game = Game.create(null, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), 1);
 
         game.setCheatsEnabled(1);
         game.getPlayerTable().setPlayer(HUMAN_PLAYER, new Player(HUMAN_PLAYER, HUMAN_PLAYER, PlayerTypes.HUMAN, 0, 0));
-        game.setFrame(GameCheatsScenario.createFrame(game, 0));
+        game.setFrame(GameCheatsScenario.createFrame(game, mode, singlePlayerCheats));
 
         return game;
     }
@@ -82,6 +97,52 @@ final class GameCheatsRevealTest {
         Assertions.assertEquals(HIDDEN_TILE_VISIBILITY, map.getTileFlags(CHECKED_TILE) & TILE_VISIBILITY_MASK);
         Assertions.assertEquals(0, map.getTileFlags(CHECKED_TILE) & TILE_EXPLORED_MASK);
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
+    }
+
+    @Test
+    void multiplayer_session_with_single_player_cheats_keeps_black_sheep_wall_revealed() throws IOException {
+        Game game = createGame(MULTIPLAYER_MODE, true);
+        GameMap map = game.getMap();
+        GameFrame activeFrame = game.getFrame();
+
+        Assertions.assertNotNull(activeFrame);
+
+        MapVisibility visibility = activeFrame.getVisibility();
+
+        visibility.resetVisibility(map);
+        game.getGameCheats().apply(GameCheats.BLACK_SHEEP_WALL);
+
+        Assertions.assertFalse(visibility.areCheatsRefused());
+        Assertions.assertEquals(REVEAL_CHEAT_FLAGS, visibility.getCheatFlags());
+        Assertions.assertEquals(0, map.getTileFlags(CHECKED_TILE) & TILE_VISIBILITY_AND_EXPLORED_MASK);
+
+        visibility.resetVisibility(map);
+
+        Assertions.assertEquals(REVEAL_CHEAT_FLAGS, visibility.getCheatFlags());
+        Assertions.assertEquals(0, map.getTileFlags(CHECKED_TILE) & TILE_VISIBILITY_MASK);
+    }
+
+    @Test
+    void multiplayer_session_refuses_black_sheep_wall_without_single_player_cheats() throws IOException {
+        Game game = createGame(MULTIPLAYER_MODE, false);
+        GameMap map = game.getMap();
+        GameFrame activeFrame = game.getFrame();
+
+        Assertions.assertNotNull(activeFrame);
+
+        MapVisibility visibility = activeFrame.getVisibility();
+
+        visibility.resetVisibility(map);
+        game.getGameCheats().apply(GameCheats.BLACK_SHEEP_WALL);
+
+        Assertions.assertTrue(visibility.areCheatsRefused());
+        Assertions.assertEquals(0, visibility.getCheatFlags());
+        Assertions.assertEquals(HIDDEN_TILE_VISIBILITY, map.getTileFlags(CHECKED_TILE) & TILE_VISIBILITY_MASK);
+
+        visibility.setCheatFlags(GameCheats.BLACK_SHEEP_WALL);
+        visibility.resetVisibility(map);
+
+        Assertions.assertEquals(0, visibility.getCheatFlags(), "the reset clears a reveal cheat");
     }
 
     @Test

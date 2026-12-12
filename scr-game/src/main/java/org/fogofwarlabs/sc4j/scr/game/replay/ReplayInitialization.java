@@ -145,6 +145,25 @@ public final class ReplayInitialization {
     }
 
     /**
+     * Counts the human players of a game: the records of player slots {@code 0} to {@code 7} of type human in its start header. Every peer of a
+     * network game starts from the same header, so every peer counts the same players.
+     *
+     * @param header the start header of the game
+     * @return the number of human players
+     */
+    public static int countHumanPlayers(@NotNull ReplayHeader header) {
+        int humans = 0;
+
+        for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS && player < header.getPlayers().size(); player++) {
+            if (header.getPlayers().get(player).getType() == PlayerTypes.HUMAN) {
+                humans++;
+            }
+        }
+
+        return humans;
+    }
+
+    /**
      * Checks the represented game modes using the map settings or victory condition.
      *
      * @param header the replay header
@@ -374,6 +393,13 @@ public final class ReplayInitialization {
      */
     public boolean isMultiplayerSession() {
         return this.multiplayerSession != 0;
+    }
+
+    /**
+     * @return {@code true} if cheats apply as in a single-player game: outside a multiplayer session, or in one with at most one human player ({@link #countHumanPlayers}), {@code false} otherwise
+     */
+    public boolean appliesCheatsAsSinglePlayer() {
+        return this.multiplayerSession == 0 || countHumanPlayers(this.header) <= 1;
     }
 
     /**

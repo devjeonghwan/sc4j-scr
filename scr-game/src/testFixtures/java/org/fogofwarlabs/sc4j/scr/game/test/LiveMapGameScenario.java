@@ -71,11 +71,26 @@ public final class LiveMapGameScenario {
      * @throws IOException if the map, its source file or the installed text files cannot be read
      */
     public static @NotNull ReplayRuntime startLive(@NotNull GameData gameData, @NotNull LiveGame live, @NotNull Path mapPath) throws IOException {
+        return startLive(gameData, live, mapPath, false);
+    }
+
+    /**
+     * Creates a {@link ReplayRuntime} instance and starts the supplied live session, attached to the runtime's session as the client
+     * attaches it, with the game started as a network game when {@code networkGame} is {@code true}.
+     *
+     * @param gameData    the installed game data
+     * @param live        the live session
+     * @param mapPath     the map file the game is loaded from
+     * @param networkGame whether the runtime starts the game as a network game
+     * @return the created {@link ReplayRuntime} instance after startup
+     * @throws IOException if the map, its source file or the installed text files cannot be read
+     */
+    public static @NotNull ReplayRuntime startLive(@NotNull GameData gameData, @NotNull LiveGame live, @NotNull Path mapPath, boolean networkGame) throws IOException {
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(),
                                                              ChkFile.parseTolerant(live.getSetup().getMapData()),
                                                              gameData,
                                                              live.getLocalPlayer(),
-                                                             false,
+                                                             networkGame,
                                                              live.getTeamSlotRaces(),
                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                              RunningGameScenario.INSTRUCTION_LIMIT);

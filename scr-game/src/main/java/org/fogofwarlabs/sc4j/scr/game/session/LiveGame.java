@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayInitialization;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
@@ -948,18 +949,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return {@code true} if a human other than the local player takes part (a record of slots 0..7 of type 2 with another id), {@code false} otherwise
+     * @return {@code true} if a human other than the local player takes part: the start header counts more human players than the local one ({@link ReplayInitialization#countHumanPlayers}), {@code false} otherwise
      */
     public boolean hasOtherHuman() {
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            MeleeGameSetup.PlayerRecord record = this.records[slot];
+        int localHumans = this.isLocalObserver() ? 0 : 1;
 
-            if (record.getType() == MeleeGameSetup.TYPE_HUMAN && record.getPlayerId() != this.localPlayerId) {
-                return true;
-            }
-        }
-
-        return false;
+        return ReplayInitialization.countHumanPlayers(this.replay.getHeader()) > localHumans;
     }
 
     /**

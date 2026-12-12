@@ -278,7 +278,8 @@ public final class ReplayStartup {
         this.game.getPathSystem().requireLocalPathSearch().initializeMovementContext(false, 0);
 
         this.visibility = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
-                                            initialization.createInitialMapVisibilityControls());
+                                            initialization.createInitialMapVisibilityControls(),
+                                            initialization.appliesCheatsAsSinglePlayer());
 
         int bulletLimit = replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT];
         EntityAllocator<Projectile> bulletAllocator = this.game.findBulletAllocator();
