@@ -68,7 +68,7 @@ public final class SpriteImagePool {
     /**
      * The state snapshot value of a reference to no image ({@link #writeImage}).
      */
-    private static final int NO_IMAGE = -1;
+    static final int NO_IMAGE = -1;
 
     /**
      * The slots of a pool on its engine allocator: the allocator, the read view of its pool and its free list.
@@ -388,8 +388,10 @@ public final class SpriteImagePool {
     }
 
     /**
-     * Reads the references written by {@link #writeSnapshot} into the slots, after the slots and the sprites were read. The snapshot fits the pool
-     * when its capacity is the pool's, the references name sprites the game has and the game data loads the graphics.
+     * Reads the references written by {@link #writeSnapshot} into the slots, after the slots and the sprites were read. An image that has
+     * graphics keeps the graphics it holds, which are the frames of its {@code images.dat} ID ({@link SpriteImage#readSnapshot}); an image
+     * without loads them. The snapshot fits the pool when its capacity is the pool's, the references name sprites the game has and the game data
+     * loads the graphics.
      *
      * @param reader   the reader of the snapshot
      * @param sprites  the sprite pool of the game, or {@code null} if the game has none
@@ -407,7 +409,12 @@ public final class SpriteImagePool {
             boolean graphics = reader.readBoolean();
 
             image.setSprite(SpritePool.readSprite(reader, sprites));
-            image.setGraphics(graphics ? loadGraphics(gameData, image.getImageTypeId()) : null);
+
+            if (!graphics) {
+                image.setGraphics(null);
+            } else if (image.getGraphics() == null) {
+                image.setGraphics(loadGraphics(gameData, image.getImageTypeId()));
+            }
         }
     }
 

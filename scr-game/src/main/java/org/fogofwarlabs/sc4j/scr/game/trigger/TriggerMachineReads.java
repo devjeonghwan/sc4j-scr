@@ -13,10 +13,15 @@ import org.jetbrains.annotations.Nullable;
  * An execution reads machine state when its conditions read a DWORD of machine or local scope
  * ({@link ScrTriggerSystem.ExtendedDeathsOperations#getExtendedDeathsReadScope}) or a marked death count ({@link PlayerScores#isMachineDeath}),
  * or when its record is marked already ({@link ScrRunningTrigger#isMachineExecution()}). Every machine reaches the same reads, so after the
- * conditions, whether they hold or not, a machine read marks the record and the death counts its Set Deaths write. While the actions run, a
+ * conditions, whether they hold or not, a machine read marks the record, the death counts its Set Deaths write and the wait of the current
+ * player when it has a Wait, Transmission or Center View action ({@link ScrTriggerContext#isMachineWait}). While the actions run, a
  * Set Deaths of an execution with a machine read marks the death count it writes; a Set Deaths that replaces the value in an execution without
  * one, or outside an execution, unmarks it, as the value is the same on every machine again. A write that keeps a part of the old value keeps
  * the mark, and so does every write of resumed actions of a record in region memory, which has no mark of its own.
+ * <p>
+ * An action that tests the wait of a player whose wait is marked reads machine state as well: the rest of the execution is one with a machine
+ * read and its running record is marked. A wait that an execution with a machine read starts is marked; a marked wait stays marked, as its
+ * countdown, the actions that test it first and the local input that ends it all depend on the machine.
  * <p>
  * The marks only decide what the shared state hash leaves out; the simulation reads and writes the same values without them.
  */
@@ -28,6 +33,7 @@ final class TriggerMachineReads {
 
     private final @NotNull ScrTriggerContext context;
 
+    private @Nullable ScrRunningTrigger record;
     private boolean testing;
     private boolean machineRead;
     private boolean keepingMarks;
@@ -40,6 +46,7 @@ final class TriggerMachineReads {
     TriggerMachineReads(@NotNull ScrTriggerContext context) {
         this.context = context;
 
+        this.record       = null;
         this.testing      = false;
         this.machineRead  = false;
         this.keepingMarks = false;
@@ -51,6 +58,7 @@ final class TriggerMachineReads {
      * @param record the running record, or {@code null} for a record in region memory
      */
     void startConditions(@Nullable ScrRunningTrigger record) {
+        this.record       = record;
         this.testing      = true;
         this.machineRead  = record != null && record.isMachineExecution();
         this.keepingMarks = false;
@@ -62,6 +70,7 @@ final class TriggerMachineReads {
      * @param record the running record, or {@code null} for a record in region memory
      */
     void startResumedActions(@Nullable ScrRunningTrigger record) {
+        this.record       = record;
         this.testing      = false;
         this.machineRead  = record != null && record.isMachineExecution();
         this.keepingMarks = record == null;
@@ -91,7 +100,8 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Ends the test of the conditions of a running record: after a machine read marks the record and the death counts its Set Deaths write.
+     * Ends the test of the conditions of a running record: after a machine read marks the record and the state its actions write
+     * ({@link #markActionTargets}).
      *
      * @param record the running record
      */
@@ -101,12 +111,13 @@ final class TriggerMachineReads {
         if (this.machineRead) {
             record.markMachineExecution();
 
-            this.markSetDeaths(record.definition);
+            this.markActionTargets(record.definition);
         }
     }
 
     /**
-     * Ends the test of the conditions of a record in region memory: after a machine read marks the death counts its Set Deaths write.
+     * Ends the test of the conditions of a record in region memory: after a machine read marks the state its actions write
+     * ({@link #markActionTargets}).
      *
      * @param region the region holding the record
      * @param offset the record offset in the region
@@ -115,7 +126,40 @@ final class TriggerMachineReads {
         this.testing = false;
 
         if (this.machineRead) {
-            this.markSetDeaths(this.context.decodedRecords.findCurrent(region, offset).getDefinition());
+            this.markActionTargets(this.context.decodedRecords.findCurrent(region, offset).getDefinition());
+        }
+    }
+
+    /**
+     * Notes an action's test of a player's wait: a test of a marked wait is a machine read, which marks the running record and the state its
+     * actions write ({@link #markActionTargets}).
+     *
+     * @param player the player index
+     */
+    void readWait(int player) {
+        if (this.machineRead || !this.context.isMachineWait(player)) {
+            return;
+        }
+
+        this.machineRead = true;
+
+        ScrRunningTrigger running = this.record;
+
+        if (running != null) {
+            running.markMachineExecution();
+
+            this.markActionTargets(running.definition);
+        }
+    }
+
+    /**
+     * Notes the start of a player's wait: an execution with a machine read marks the wait.
+     *
+     * @param player the player index
+     */
+    void writeWait(int player) {
+        if (this.machineRead) {
+            this.context.markMachineWait(player);
         }
     }
 
@@ -148,28 +192,33 @@ final class TriggerMachineReads {
      * Ends the execution; until the next one starts, nothing is followed.
      */
     void end() {
+        this.record       = null;
         this.testing      = false;
         this.machineRead  = false;
         this.keepingMarks = false;
     }
 
     /**
-     * Marks the death counts that the Set Deaths of a record write, for the current player, up to the first empty action.
+     * Marks the state the actions of a record write, for the current player, up to the first empty action: the death counts of its Set Deaths and
+     * the wait of the current player when it has a Wait, Transmission or Center View.
      */
-    private void markSetDeaths(@NotNull TriggerDefinition definition) {
+    private void markActionTargets(@NotNull TriggerDefinition definition) {
         for (int index = 0; index < TriggerRecordCodec.ACTION_COUNT; index++) {
             TriggerDefinition.Action action = definition.getAction(index);
+            int type = action.getType();
 
             if ((action.getFlags() & TriggerFlags.ACTION_DISABLED) != 0) {
                 continue;
             }
 
-            if (action.getType() == TriggerActionIds.NO_ACTION) {
+            if (type == TriggerActionIds.NO_ACTION) {
                 return;
             }
 
-            if (action.getType() == TriggerActionIds.SET_DEATHS) {
+            if (type == TriggerActionIds.SET_DEATHS) {
                 this.markSelectedDeaths(action.getPlayerSelector(), action.getUnitType() & WORD_MASK);
+            } else if (type == TriggerActionIds.WAIT || type == TriggerActionIds.TRANSMISSION || type == TriggerActionIds.CENTER_VIEW) {
+                this.context.markMachineWait(this.context.currentPlayer);
             }
         }
     }

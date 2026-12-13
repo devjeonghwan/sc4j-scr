@@ -864,7 +864,7 @@ public final class GameMap implements SightGrid {
 
     /**
      * Writes the tile IDs, then whether the overlays and the tile flags exist and their values, the tile flags without the bits the local
-     * machine keeps.
+     * machine keeps, as {@link StateSnapshotWriter#writeInts} writes an array.
      *
      * @param writer     the writer of the snapshot
      * @param localFlags the flag bits the local machine keeps, written as {@code 0}
@@ -881,13 +881,13 @@ public final class GameMap implements SightGrid {
         int[] flags = this.tileFlags;
 
         if (writer.writePresence(flags)) {
-            int[] sharedFlags = new int[flags.length];
+            int sharedBits = ~localFlags;
 
-            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
-                sharedFlags[tileIndex] = flags[tileIndex] & ~localFlags;
+            writer.writeInt(flags.length);
+
+            for (int flag : flags) {
+                writer.writeInt(flag & sharedBits);
             }
-
-            writer.writeInts(sharedFlags);
         }
     }
 
@@ -933,7 +933,8 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Writes whether the tile flags exist and the flag bits the local machine keeps, the bits {@link #writeSnapshot} leaves out.
+     * Writes whether the tile flags exist and the flag bits the local machine keeps, the bits {@link #writeSnapshot} leaves out, as
+     * {@link StateSnapshotWriter#writeInts} writes an array.
      *
      * @param writer     the writer of the snapshot
      * @param localFlags the flag bits the local machine keeps
@@ -942,13 +943,11 @@ public final class GameMap implements SightGrid {
         int[] flags = this.tileFlags;
 
         if (writer.writePresence(flags)) {
-            int[] keptFlags = new int[flags.length];
+            writer.writeInt(flags.length);
 
-            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
-                keptFlags[tileIndex] = flags[tileIndex] & localFlags;
+            for (int flag : flags) {
+                writer.writeInt(flag & localFlags);
             }
-
-            writer.writeInts(keptFlags);
         }
     }
 

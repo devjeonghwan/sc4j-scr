@@ -191,6 +191,12 @@ public final class SpritePool {
     private final int nativeCapacity;
 
     /**
+     * The pool index of the next listed image of every image of the image pool, which {@link #writeSnapshot} fills and writes; kept from one
+     * capture to the next.
+     */
+    private int @NotNull [] nextImageIndices;
+
+    /**
      * Creates a {@link SpritePool} instance outside an engine game, over a pool of its own with the factory, policy, growth and columns of
      * {@link SpritePoolLayout}, whose sprites name the view marks of the pool.
      *
@@ -246,6 +252,8 @@ public final class SpritePool {
         this.fogMetadata        = spritePool.getColumn(FOG_METADATA_COLUMN);
 
         this.nativeCapacity = capacity;
+
+        this.nextImageIndices = new int[0];
 
         Arrays.fill(this.firstRowIndices, -1);
         Arrays.fill(this.lastRowIndices, -1);
@@ -766,41 +774,18 @@ public final class SpritePool {
         writer.writeInts(this.lastRowIndices);
 
         int capacity = this.pool.getCapacity();
-        SpriteImage[] nextImages = new SpriteImage[images == null ? 0 : images.getCapacity()];
+        int[] nextIndices = this.clearNextImageIndices(images == null ? 0 : images.getCapacity());
 
         writer.writeInt(capacity);
 
         for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
             Sprite sprite = this.pool.get(poolIndex);
-            List<SpriteImage> spriteImages = sprite.getImages();
-            SpriteImage firstImage = null;
-            SpriteImage previousImage = null;
-
-            for (int imageIndex = 0; imageIndex < spriteImages.size(); imageIndex++) {
-                SpriteImage image = spriteImages.get(imageIndex);
-
-                if (image.getPool() != images) {
-                    continue;
-                }
-
-                if (previousImage == null) {
-                    firstImage = image;
-                } else {
-                    nextImages[previousImage.getIndex()] = image;
-                }
-
-                previousImage = image;
-            }
 
             SpriteImagePool.writeImage(writer, sprite.getMainImage());
-            SpriteImagePool.writeImage(writer, firstImage);
+            SpriteImagePool.writeImage(writer, sprite.linkSavedImages(images, nextIndices));
         }
 
-        writer.writeInt(nextImages.length);
-
-        for (SpriteImage nextImage : nextImages) {
-            SpriteImagePool.writeImage(writer, nextImage);
-        }
+        writer.writeInts(nextIndices);
     }
 
     /**
@@ -866,6 +851,23 @@ public final class SpritePool {
 
             this.pool.get(poolIndex).restoreSavedImages(spriteImages, mainImages[poolIndex]);
         }
+    }
+
+    /**
+     * Returns the next image indices that {@link #writeSnapshot} fills, one entry per image of the image pool, every entry
+     * {@link SpriteImagePool#NO_IMAGE}.
+     *
+     * @param imageCapacity the capacity of the image pool
+     * @return the next image indices
+     */
+    private int @NotNull [] clearNextImageIndices(int imageCapacity) {
+        if (this.nextImageIndices.length != imageCapacity) {
+            this.nextImageIndices = new int[imageCapacity];
+        }
+
+        Arrays.fill(this.nextImageIndices, SpriteImagePool.NO_IMAGE);
+
+        return this.nextImageIndices;
     }
 
     /**

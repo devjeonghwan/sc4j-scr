@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -620,6 +622,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final @NotNull PlayerWait @NotNull [] playerWaits;
     /**
+     * The waits of players {@code 0}-{@code 7} that hold machine state, one entry per player for its waiting byte and wait DWORD
+     * ({@link #isMachineWait}).
+     */
+    private final @NotNull MachineEntries machineWaits;
+    /**
      * The milliseconds of game time by which a trigger update counts the waits down: the frame duration of the last update,
      * {@link GameSpeed#FASTEST_DURATION} before the first. Outside the hash, as every update sets it before it counts the waits down.
      */
@@ -783,6 +790,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.playerWaits       = new PlayerWait[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.machineWaits      = new MachineEntries(PlayerTable.PLAYABLE_PLAYER_SLOTS);
         this.waitFrameDuration = GameSpeed.FASTEST_DURATION;
         this.cycleCountdown    = 1;
         this.periodicCountdown = PERIODIC_COUNTDOWN_RELOAD;
@@ -1349,6 +1357,29 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public @NotNull TriggerWait getWait(int player) {
         return this.playerWaits[player];
+    }
+
+    /**
+     * Checks whether a player's wait holds machine state: a wait that a machine execution may have started on some machines only
+     * ({@link TriggerMachineReads}). The shared state hash leaves the waiting byte and the wait DWORD of a marked wait out.
+     *
+     * @param player the player index, any value
+     * @return {@code true} if the player is one of players {@code 0}-{@code 7} and its wait is marked, {@code false} otherwise
+     */
+    boolean isMachineWait(int player) {
+        return player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS && this.machineWaits.isMarked(player);
+    }
+
+    /**
+     * Marks a player's wait as machine state ({@link #isMachineWait}); a marked wait stays marked, as every later write of it depends on its
+     * own value or on local input. A player outside players {@code 0}-{@code 7} has no wait to mark.
+     *
+     * @param player the player index, any value
+     */
+    void markMachineWait(int player) {
+        if (player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            this.machineWaits.mark(player);
+        }
     }
 
     /**
@@ -2561,13 +2592,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}).
+     * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}). In an execution with a machine
+     * read the wait becomes machine state ({@link #isMachineWait}).
      *
      * @param player   the player index, any value
      * @param duration the unsigned wait DWORD
      * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
      */
     public void beginWait(int player, int duration) {
+        this.machineReads.writeWait(player);
         this.setWait(player, true, duration);
     }
 
@@ -2854,7 +2887,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
+     * Writes the trigger state a later update reads: the waits with their machine marks and the countdowns, the evaluation state, the running records of every trigger
      * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
      * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state,
      * the leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section
@@ -2866,6 +2899,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBytes(this.waitingPlayers);
         writer.writeInts(this.waitTimers);
+        this.machineWaits.writeSnapshot(writer);
         writer.writeInt(this.waitFrameDuration);
         writer.writeInt(this.cycleCountdown);
         writer.writeInt(this.periodicCountdown);
@@ -2952,6 +2986,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.waitingPlayers);
         reader.readInts(this.waitTimers);
+        this.machineWaits.readSnapshot(reader);
         this.waitFrameDuration = reader.readInt();
         this.cycleCountdown    = reader.readInt();
         this.periodicCountdown = reader.readInt();
@@ -3262,7 +3297,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an update takes, and the
      * countdown display, which is presentation.
      * <p>
-     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}).
+     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}), and
+     * a wait marked as machine state its waiting byte and wait DWORD ({@link #isMachineWait}); {@link #contributeStateHash} adds the marks of
+     * the waits.
      *
      * @param hash  the preceding diagnostic hash
      * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
@@ -3281,12 +3318,25 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
         }
 
-        hash = this.computeControlStateHash(hash);
+        hash = this.computeControlStateHash(hash, scope);
         hash = this.computeObjectiveStateHash(hash);
         hash = this.computeLocationStateHash(hash);
         hash = this.computeExtendedDeathsStateHash(hash);
 
         return this.computeEmulationStateHash(hash, scope);
+    }
+
+    /**
+     * Mixes the trigger state into a state hash, as the pass of a scope holds it: the state of {@link #computeStateHash}, then the machine marks
+     * of the waits ({@link MachineEntries#contributeStateHash}), the same in both passes.
+     *
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     * @throws NullPointerException if the bound trigger players have no record lists
+     */
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.computeStateHash(0, scope));
+        this.machineWaits.contributeStateHash(hash, scope);
     }
 
     /**
@@ -3312,7 +3362,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
         }
 
-        parts.add(CONTROLS_HASH_PART, (hash, scope) -> hash.mix(this.computeControlStateHash(0)));
+        parts.add(CONTROLS_HASH_PART, (hash, scope) -> {
+            hash.mix(this.computeControlStateHash(0, scope));
+            this.machineWaits.contributeStateHash(hash, scope);
+        });
         parts.add(OBJECTIVES_HASH_PART, (hash, scope) -> hash.mix(this.computeObjectiveStateHash(0)));
         parts.add(LOCATIONS_HASH_PART, (hash, scope) -> hash.mix(this.computeLocationStateHash(0)));
         parts.add(EXTENDED_DEATHS_HASH_PART, (hash, scope) -> hash.mix(this.computeExtendedDeathsStateHash(0)));
@@ -3420,7 +3473,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return hash;
     }
 
-    private int computeControlStateHash(int hash) {
+    private int computeControlStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationControlsInitialized ? 1 : 0);
 
         if (this.evaluationControlsInitialized) {
@@ -3452,8 +3505,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + this.triggersEnabledWhileGated;
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-            hash = HASH_MULTIPLIER * hash + (this.waitingPlayers[player] & BYTE_MASK);
-            hash = HASH_MULTIPLIER * hash + this.waitTimers[player];
+            if (scope == StateScope.SHARED && this.machineWaits.isMarked(player)) {
+                hash = HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
+            } else {
+                hash = HASH_MULTIPLIER * hash + (this.waitingPlayers[player] & BYTE_MASK);
+                hash = HASH_MULTIPLIER * hash + this.waitTimers[player];
+            }
+
             hash = HASH_MULTIPLIER * hash + (this.initiallyActive[player] & BYTE_MASK);
         }
 

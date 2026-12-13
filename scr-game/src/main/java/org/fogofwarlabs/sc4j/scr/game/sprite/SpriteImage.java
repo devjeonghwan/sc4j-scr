@@ -778,14 +778,21 @@ public final class SpriteImage extends Entity {
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * The visual type of the visual state stays as it is; the pool reads it with its columns.
+     * The visual type of the visual state stays as it is; the pool reads it with its columns. Graphics loaded for another {@code images.dat} ID
+     * are dropped; the image pool reads whether the image has graphics and keeps the loaded ones ({@link SpriteImagePool#readSnapshot}).
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.imageTypeId = reader.readInt();
+        int restoredImageTypeId = reader.readInt();
+
+        if (restoredImageTypeId != this.imageTypeId) {
+            this.graphics = null;
+        }
+
+        this.imageTypeId = restoredImageTypeId;
 
         this.frameIndex       = reader.readInt();
         this.frameIndexOffset = reader.readInt();

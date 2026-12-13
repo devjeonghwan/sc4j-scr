@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -7,16 +8,19 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
  * Tests that a record whose conditions read machine or local state is marked as a machine execution and its Set Deaths mark the death counts they
- * write as machine state, on every machine alike, and that a shared write unmarks them.
+ * write as machine state, on every machine alike, and that a shared write unmarks them; and that the waits such a record starts are marked
+ * alike, so that the shared state hash of the trigger context stays equal.
  */
 final class MachineDeathsTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
@@ -32,6 +36,10 @@ final class MachineDeathsTest {
     private static final int TARGET_PLAYER = 0;
     private static final int TARGET_UNIT = 18;
     private static final int TARGET_INDEX = TARGET_UNIT * PlayerTable.PLAYER_SLOTS + TARGET_PLAYER;
+    /**
+     * The duration of a Wait in milliseconds, longer than the updates of a test.
+     */
+    private static final int WAIT_DURATION = 60_000;
 
     /**
      * Serves a local DWORD and records the Set Deaths writes of the death table.
@@ -108,8 +116,43 @@ final class MachineDeathsTest {
         record.put(TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS, (byte) 1);
     }
 
+    /**
+     * Writes a record of all players with an optional Deaths condition on the local DWORD and one Wait.
+     */
+    private static void writeWaitRecord(byte @NotNull [] records, int index, boolean readsLocal) {
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, index);
+        int action = TriggerRecordCodec.ACTIONS_OFFSET;
+
+        if (readsLocal) {
+            record.putInt(TriggerRecordCodec.CONDITION_PLAYER_FIELD, LOCAL_OPERAND);
+            record.putInt(TriggerRecordCodec.CONDITION_AMOUNT_FIELD, 1);
+            record.put(TriggerRecordCodec.CONDITION_COMPARISON_FIELD, (byte) TriggerModifiers.EXACTLY);
+            record.put(TriggerRecordCodec.CONDITION_TYPE_FIELD, (byte) TriggerConditionIds.DEATHS);
+        }
+
+        record.putInt(action + TriggerRecordCodec.ACTION_DURATION_FIELD, WAIT_DURATION);
+        record.put(action + TriggerRecordCodec.ACTION_TYPE_FIELD, (byte) TriggerActionIds.WAIT);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS, (byte) 1);
+    }
+
     private static @NotNull PlayerScores getScores(@NotNull ScrTriggerContext context) {
         return context.requireAccounting().getScores();
+    }
+
+    private static long computeStateHash(@NotNull ScrTriggerContext context, @NotNull StateScope scope) {
+        StateHash hash = new StateHash();
+
+        context.contributeStateHash(hash, scope);
+
+        return hash.getValue();
+    }
+
+    private static @NotNull ScrTriggerContextSystem createSystem(@NotNull ScrTriggerContext context) {
+        ScrTriggerContextSystem system = new ScrTriggerContextSystem();
+
+        system.setContext(context);
+
+        return system;
     }
 
 
@@ -197,5 +240,80 @@ final class MachineDeathsTest {
         runUpdates(context);
 
         Assertions.assertTrue(getScores(context).isMachineDeath(TARGET_INDEX), "the record holds machine state already");
+    }
+
+    @Test
+    void wait_should_mark_the_wait_of_its_player_on_every_machine_when_the_conditions_read_local_state() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        writeWaitRecord(records, 0, true);
+
+        ScrTriggerContext passed = createContext(records.clone(), new LocalMemory(1));
+        ScrTriggerContext failed = createContext(records.clone(), new LocalMemory(0));
+
+        runUpdates(passed);
+        runUpdates(failed);
+
+        Assertions.assertTrue(passed.isWaiting(TARGET_PLAYER), "the conditions hold on the first machine");
+        Assertions.assertFalse(failed.isWaiting(TARGET_PLAYER), "the conditions do not hold on the second machine");
+        Assertions.assertTrue(passed.isMachineWait(TARGET_PLAYER));
+        Assertions.assertTrue(failed.isMachineWait(TARGET_PLAYER), "a machine whose conditions fail marks the same wait");
+        Assertions.assertFalse(passed.isMachineWait(TARGET_PLAYER + 1));
+        Assertions.assertNotEquals(computeStateHash(passed, StateScope.MACHINE), computeStateHash(failed, StateScope.MACHINE));
+        Assertions.assertEquals(computeStateHash(passed, StateScope.SHARED), computeStateHash(failed, StateScope.SHARED));
+    }
+
+    @Test
+    void wait_should_mark_its_record_when_the_wait_of_its_player_is_marked() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        writeWaitRecord(records, 0, false);
+
+        ScrTriggerContext waiting = createContext(records.clone(), new LocalMemory(0));
+        ScrTriggerContext idle = createContext(records.clone(), new LocalMemory(0));
+
+        waiting.markMachineWait(TARGET_PLAYER);
+        idle.markMachineWait(TARGET_PLAYER);
+        waiting.beginWait(TARGET_PLAYER, WAIT_DURATION);
+        runUpdates(waiting);
+        runUpdates(idle);
+
+        Assertions.assertTrue(waiting.playerRecords[TARGET_PLAYER][0].isMachineExecution(), "the Wait tests a marked wait");
+        Assertions.assertTrue(idle.playerRecords[TARGET_PLAYER][0].isMachineExecution(), "a machine whose wait is idle marks the same record");
+        Assertions.assertNotEquals(computeStateHash(waiting, StateScope.MACHINE), computeStateHash(idle, StateScope.MACHINE));
+        Assertions.assertEquals(computeStateHash(waiting, StateScope.SHARED), computeStateHash(idle, StateScope.SHARED));
+    }
+
+    @Test
+    void wait_of_a_record_without_machine_reads_should_leave_the_wait_unmarked() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        writeWaitRecord(records, 0, false);
+
+        ScrTriggerContext context = createContext(records, new LocalMemory(0));
+
+        runUpdates(context);
+
+        Assertions.assertTrue(context.isWaiting(TARGET_PLAYER));
+        Assertions.assertFalse(context.isMachineWait(TARGET_PLAYER));
+        Assertions.assertFalse(context.playerRecords[TARGET_PLAYER][0].isMachineExecution());
+    }
+
+    @Test
+    void snapshot_should_keep_the_wait_values_and_marks() throws IOException {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        writeWaitRecord(records, 0, true);
+
+        ScrTriggerContext source = createContext(records.clone(), new LocalMemory(1));
+        ScrTriggerContext target = createContext(records.clone(), new LocalMemory(0));
+
+        runUpdates(source);
+        SystemSnapshotScenario.copySnapshot(createSystem(source), createSystem(target));
+
+        Assertions.assertTrue(target.isMachineWait(TARGET_PLAYER));
+        Assertions.assertTrue(target.isWaiting(TARGET_PLAYER));
+        Assertions.assertEquals(source.getWaitTimer(TARGET_PLAYER), target.getWaitTimer(TARGET_PLAYER));
+        Assertions.assertEquals(computeStateHash(source, StateScope.MACHINE), computeStateHash(target, StateScope.MACHINE));
     }
 }

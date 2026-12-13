@@ -36,7 +36,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
@@ -282,6 +284,70 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private static final int UNREPRESENTED_PRODUCTION_ERROR = -1;
 
     /**
+     * Keeps the saved-game sections of the state snapshot from one capture or restore to the next: the sections in the order a capture writes
+     * them, each reused while its size stays the same.
+     */
+    private static final class SnapshotSections {
+        private final @NotNull List<ByteBuffer> sections;
+        private int position;
+
+        /**
+         * Creates a {@link SnapshotSections} instance without sections.
+         */
+        private SnapshotSections() {
+            this.sections = new ArrayList<>();
+            this.position = 0;
+        }
+
+        /**
+         * Starts a capture or restore at the first section.
+         */
+        private void rewind() {
+            this.position = 0;
+        }
+
+        /**
+         * Returns the next section of a size with every byte {@code 0} and the position {@code 0}, as {@link #allocateSection} creates it.
+         *
+         * @param size the size of the section
+         * @return the little-endian section
+         */
+        private @NotNull ByteBuffer clearNext(int size) {
+            ByteBuffer section = this.next(size);
+
+            Arrays.fill(section.array(), (byte) 0);
+            section.clear();
+
+            return section;
+        }
+
+        /**
+         * Returns the next section of a size with the bytes it holds.
+         *
+         * @param size the size of the section
+         * @return the little-endian section
+         */
+        private @NotNull ByteBuffer next(int size) {
+            int index = this.position++;
+
+            if (index < this.sections.size() && this.sections.get(index).capacity() == size) {
+                return this.sections.get(index);
+            }
+
+            ByteBuffer section = allocateSection(size);
+
+            if (index < this.sections.size()) {
+                this.sections.set(index, section);
+            } else {
+                this.sections.add(section);
+            }
+
+            return section;
+        }
+    }
+
+
+    /**
      * Clears a complete writable saved section without changing its position, limit or mark.
      */
     static void clearSaveRange(@NotNull ByteBuffer data, int size) {
@@ -333,15 +399,16 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Reads a saved-game section of a size from a state snapshot.
+     * Reads a saved-game section of a size from a state snapshot into the next of the kept sections.
      *
-     * @param reader the reader of the snapshot
-     * @param size   the size of the section
+     * @param reader   the reader of the snapshot
+     * @param sections the kept sections of the snapshot
+     * @param size     the size of the section
      * @return the bytes of the section
      * @throws UncheckedIOException if the snapshot ends early or holds a section of another size
      */
-    private static byte @NotNull [] readSnapshotSection(@NotNull StateSnapshotReader reader, int size) {
-        byte[] section = new byte[size];
+    private static byte @NotNull [] readSnapshotSection(@NotNull StateSnapshotReader reader, @NotNull SnapshotSections sections, int size) {
+        byte[] section = sections.next(size).array();
 
         try {
             reader.readBytes(section);
@@ -404,6 +471,10 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private final @NotNull ComputerUnitRecord @NotNull [] buildingRecords;
 
     private final @NotNull ComputerSaveMetadata saveMetadata;
+    /**
+     * The saved-game sections that the state snapshot writes and reads ({@link #writeSnapshot}).
+     */
+    private final @NotNull SnapshotSections snapshotSections;
 
     private int playerUpdateCountdown;
     private int unitStatusRefreshCountdown;
@@ -489,8 +560,9 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         this.workerRecords   = new ComputerUnitRecord[UNIT_RECORD_CAPACITY];
         this.buildingRecords = new ComputerUnitRecord[UNIT_RECORD_CAPACITY];
 
-        this.saveMetadata = new ComputerSaveMetadata(this.towns.length, this.military.getMilitaryRecords().length,
-                                                     this.military.getGuardRecords().length, this.buildingRecords.length);
+        this.saveMetadata     = new ComputerSaveMetadata(this.towns.length, this.military.getMilitaryRecords().length,
+                                                         this.military.getGuardRecords().length, this.buildingRecords.length);
+        this.snapshotSections = new SnapshotSections();
 
         this.playerUpdateCountdown        = counters[COUNTER_PLAYER_UPDATE_COUNTDOWN];
         this.unitStatusRefreshCountdown   = counters[COUNTER_UNIT_STATUS_REFRESH_COUNTDOWN];
@@ -1037,12 +1109,26 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
      */
     public void writeSaveSections(@NotNull Consumer<byte @NotNull []> output, @NotNull SaveReferences references, boolean clearFree) {
-        ByteBuffer count = allocateSection(SAVED_REGION_COUNT_SIZE);
-        ByteBuffer military = allocateSection(SAVED_MILITARY_SIZE);
+        this.writeSaveSections(ComputerPlayerPhase::allocateSection, output, references, clearFree);
+    }
+
+    /**
+     * Writes the sections of {@link #writeSaveSections(Consumer, SaveReferences, boolean)} into the sections a source gives.
+     *
+     * @param sections   gives the next section of a size, every byte {@code 0}
+     * @param output     receives each little-endian section
+     * @param references the unit references of the game
+     * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     */
+    private void writeSaveSections(@NotNull IntFunction<@NotNull ByteBuffer> sections,
+                                   @NotNull Consumer<byte @NotNull []> output,
+                                   @NotNull SaveReferences references, boolean clearFree) {
+        ByteBuffer count = sections.apply(SAVED_REGION_COUNT_SIZE);
+        ByteBuffer military = sections.apply(SAVED_MILITARY_SIZE);
         ByteBuffer[] regionSections = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int owner = 0; owner < regionSections.length; owner++) {
-            regionSections[owner] = allocateSection(this.regionCount * SAVED_REGION_RECORD_SIZE);
+            regionSections[owner] = sections.apply(this.regionCount * SAVED_REGION_RECORD_SIZE);
         }
 
         count.putInt(0, this.regionCount);
@@ -1054,17 +1140,17 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
             output.accept(regionSections[owner].array());
         }
 
-        ByteBuffer guards = allocateSection(SAVED_GUARDS_SIZE);
-        ByteBuffer guardHeads = allocateSection(SAVED_GUARD_HEADS_SIZE);
+        ByteBuffer guards = sections.apply(SAVED_GUARDS_SIZE);
+        ByteBuffer guardHeads = sections.apply(SAVED_GUARD_HEADS_SIZE);
 
         this.military.writeSaveGuardRecords(guards, guardHeads, this.saveMetadata, references, clearFree);
         output.accept(guards.array());
         output.accept(guardHeads.array());
 
-        ByteBuffer workers = allocateSection(SAVED_WORKERS_SIZE);
-        ByteBuffer buildings = allocateSection(SAVED_BUILDINGS_SIZE);
-        ByteBuffer townRecords = allocateSection(SAVED_TOWNS_SIZE);
-        ByteBuffer townHeads = allocateSection(SAVED_TOWN_HEADS_SIZE);
+        ByteBuffer workers = sections.apply(SAVED_WORKERS_SIZE);
+        ByteBuffer buildings = sections.apply(SAVED_BUILDINGS_SIZE);
+        ByteBuffer townRecords = sections.apply(SAVED_TOWNS_SIZE);
+        ByteBuffer townHeads = sections.apply(SAVED_TOWN_HEADS_SIZE);
 
         this.writeTownSections(workers, buildings, townRecords, townHeads, references, clearFree);
         output.accept(workers.array());
@@ -1072,15 +1158,15 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         output.accept(townRecords.array());
         output.accept(townHeads.array());
 
-        ByteBuffer playerRecords = allocateSection(SAVED_PLAYERS_SIZE);
+        ByteBuffer playerRecords = sections.apply(SAVED_PLAYERS_SIZE);
 
         this.writeSavePlayers(playerRecords, references);
         output.accept(playerRecords.array());
     }
 
     /**
-     * Reads the sections that {@link #writeSaveSections} wrote, in the same order. Region records are recreated for the saved region count
-     * ({@link #readSaveRegions}).
+     * Reads the sections that {@link #writeSaveSections(Consumer, SaveReferences, boolean)} wrote, in the same order. Region records are
+     * recreated for the saved region count ({@link #readSaveRegions}).
      *
      * @param input      gives the next little-endian section of a size
      * @param references the unit references of the restored game
@@ -1122,8 +1208,21 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * @throws IllegalStateException if the script pool is not initialized
      */
     public void writeSaveScriptSections(@NotNull Consumer<byte @NotNull []> output, boolean clearFree) {
-        ByteBuffer records = allocateSection(SAVED_SCRIPTS_SIZE);
-        ByteBuffer head = allocateSection(SAVED_SCRIPT_HEAD_SIZE);
+        this.writeSaveScriptSections(ComputerPlayerPhase::allocateSection, output, clearFree);
+    }
+
+    /**
+     * Writes the sections of {@link #writeSaveScriptSections(Consumer, boolean)} into the sections a source gives.
+     *
+     * @param sections  gives the next section of a size, every byte {@code 0}
+     * @param output    receives each little-endian section
+     * @param clearFree {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     * @throws IllegalStateException if the script pool is not initialized
+     */
+    private void writeSaveScriptSections(@NotNull IntFunction<@NotNull ByteBuffer> sections, @NotNull Consumer<byte @NotNull []> output,
+                                         boolean clearFree) {
+        ByteBuffer records = sections.apply(SAVED_SCRIPTS_SIZE);
+        ByteBuffer head = sections.apply(SAVED_SCRIPT_HEAD_SIZE);
 
         this.getScripts().writeSaveRecords(records, head, clearFree);
         output.accept(records.array());
@@ -1131,7 +1230,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Reads the sections that {@link #writeSaveScriptSections} wrote.
+     * Reads the sections that {@link #writeSaveScriptSections(Consumer, boolean)} wrote.
      *
      * @param input gives the next little-endian section of a size
      * @throws IllegalStateException if the script pool is not initialized
@@ -2979,10 +3078,11 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Writes the computer phase: the saved-game sections of the computer pools ({@link #writeSaveSections}) without clearing their free records,
-     * whether the script pool exists, its saved-game sections ({@link #writeSaveScriptSections}), the return address its records share and its
-     * script buffers ({@link ComputerScriptProgram#writeSnapshot}), then the values a saved game does not keep: the countdowns, the cursors and the
-     * flags of the phase, the failure of the last production request, the request queue of every player
+     * Writes the computer phase: the saved-game sections of the computer pools ({@link #writeSaveSections(Consumer, SaveReferences, boolean)})
+     * without clearing their free records, whether the script pool exists, its saved-game sections
+     * ({@link #writeSaveScriptSections(Consumer, boolean)}), the return address its records share and its script buffers
+     * ({@link ComputerScriptProgram#writeSnapshot}), then the values a saved game does not keep: the countdowns, the cursors and the flags of the
+     * phase, the failure of the last production request, the request queue of every player
      * ({@link ComputerPlayer#writeRequestSnapshot}), the route-safety cache of the military pools ({@link ComputerMilitary#writeSafetySnapshot})
      * and the choke regions of the computer terrain.
      *
@@ -2991,11 +3091,13 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer, @NotNull SaveReferences references) {
         ComputerScripts currentScripts = this.scripts;
+        SnapshotSections sections = this.snapshotSections;
 
-        this.writeSaveSections(writer::writeBytes, references, false);
+        sections.rewind();
+        this.writeSaveSections(sections::clearNext, writer::writeBytes, references, false);
 
         if (writer.writePresence(currentScripts)) {
-            this.writeSaveScriptSections(writer::writeBytes, false);
+            this.writeSaveScriptSections(sections::clearNext, writer::writeBytes, false);
             writer.writeInt(currentScripts.getCallReturn());
             currentScripts.getProgram().writeSnapshot(writer);
         }
@@ -3038,8 +3140,11 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * @throws IOException if the snapshot ends early, holds sections, values or script buffers the readers reject, names a missing unit slot or differs in the script pool
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader, @NotNull SaveReferences references) throws IOException {
-        IntFunction<byte[]> sections = size -> readSnapshotSection(reader, size);
+        SnapshotSections kept = this.snapshotSections;
+        IntFunction<byte[]> sections = size -> readSnapshotSection(reader, kept, size);
         ComputerScripts currentScripts = this.scripts;
+
+        kept.rewind();
 
         try {
             this.readSaveSections(sections, references);

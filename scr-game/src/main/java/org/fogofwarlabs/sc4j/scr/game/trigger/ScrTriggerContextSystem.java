@@ -71,7 +71,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the trigger context is installed, then its state in the pass of the scope ({@link ScrTriggerContext#computeStateHash}).
+     * Mixes whether the trigger context is installed, then its state in the pass of the scope ({@link ScrTriggerContext#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -83,13 +83,13 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
         hash.mixBoolean(triggerContext != null);
 
         if (triggerContext != null) {
-            hash.mix(triggerContext.computeStateHash(0, scope));
+            triggerContext.contributeStateHash(hash, scope);
         }
     }
 
     /**
      * @return {@code true}, as the shared pass leaves out the execution state of the records marked as machine executions
-     *         ({@link ScrRunningTrigger#isMachineExecution()})
+     *         ({@link ScrRunningTrigger#isMachineExecution()}) and the waits marked as machine state ({@link ScrTriggerContext#isMachineWait})
      */
     @Override
     public boolean hasMachineEntries() {

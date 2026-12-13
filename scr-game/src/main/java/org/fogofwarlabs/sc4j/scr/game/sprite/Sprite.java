@@ -593,6 +593,38 @@ public final class Sprite extends Entity {
     }
 
     /**
+     * Links the images of the sprite that belong to an image pool in list order from the head to the tail, as a state snapshot holds them: the
+     * entry of each linked image but the last takes the pool index of the next linked image.
+     *
+     * @param images           the image pool whose images are linked, or {@code null} for none
+     * @param nextImageIndices the pool index of the next linked image, by pool index of the image pool
+     * @return the first linked image, or {@code null} if no image of the sprite belongs to the image pool
+     */
+    @Nullable SpriteImage linkSavedImages(@Nullable SpriteImagePool images, int @NotNull [] nextImageIndices) {
+        List<SpriteImage> spriteImages = this.images;
+        SpriteImage firstImage = null;
+        SpriteImage previousImage = null;
+
+        for (int index = 0; index < spriteImages.size(); index++) {
+            SpriteImage image = spriteImages.get(index);
+
+            if (image.getPool() != images) {
+                continue;
+            }
+
+            if (previousImage == null) {
+                firstImage = image;
+            } else {
+                nextImageIndices[previousImage.getIndex()] = image.getIndex();
+            }
+
+            previousImage = image;
+        }
+
+        return firstImage;
+    }
+
+    /**
      * Attaches a saved sprite's images, read from the image pool section or a state snapshot, in list order from the head to the tail, with the
      * primary image.
      *

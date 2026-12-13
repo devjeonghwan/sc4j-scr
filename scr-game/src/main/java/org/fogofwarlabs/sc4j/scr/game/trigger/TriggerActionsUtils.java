@@ -337,6 +337,8 @@ final class TriggerActionsUtils {
         int player = context.currentPlayer;
         long started = 1L << record.currentActionIndex;
 
+        context.machineReads.readWait(player);
+
         if (context.isWaiting(player)) {
             return false;
         }
@@ -464,6 +466,8 @@ final class TriggerActionsUtils {
 
         long started = 1L << record.currentActionIndex;
 
+        context.machineReads.readWait(player);
+
         if (context.isWaiting(player)) {
             return false;
         }
@@ -519,6 +523,8 @@ final class TriggerActionsUtils {
         if (isNonInteractive(playerType)) {
             return true;
         }
+
+        context.machineReads.readWait(player);
 
         if (context.isWaiting(player)) {
             return false;
