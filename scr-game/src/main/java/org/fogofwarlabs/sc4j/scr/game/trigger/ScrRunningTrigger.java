@@ -138,6 +138,18 @@ public final class ScrRunningTrigger implements RunningTrigger {
                (offset - TriggerRecordCodec.ACTIONS_OFFSET) % TriggerRecordCodec.ACTION_SIZE == TriggerRecordCodec.ACTION_FLAGS_FIELD;
     }
 
+    /**
+     * Tests whether a record offset holds execution state: a byte of the execution flags DWORD, the action cursor or the flags byte of an action,
+     * which holds the action's started bit.
+     *
+     * @param offset the record offset
+     * @return {@code true} if the byte holds execution state, {@code false} otherwise
+     */
+    private static boolean isExecutionStateByte(int offset) {
+        return offset >= TriggerRecordCodec.FLAGS_OFFSET && offset < TriggerRecordCodec.OWNERS_OFFSET ||
+               offset == TriggerRecordCodec.ACTION_INDEX_OFFSET || isActionFlagsByte(offset);
+    }
+
     @NotNull TriggerDefinition definition;
     int executionFlags;
     int currentActionIndex;
@@ -437,12 +449,36 @@ public final class ScrRunningTrigger implements RunningTrigger {
      * @return the unsigned byte the node memory shows
      */
     int readByte(int offset) {
-        if (this.recordBytes == null || (offset >= TriggerRecordCodec.FLAGS_OFFSET && offset < TriggerRecordCodec.OWNERS_OFFSET) ||
-            offset == TriggerRecordCodec.ACTION_INDEX_OFFSET || isActionFlagsByte(offset)) {
+        if (this.recordBytes == null || isExecutionStateByte(offset)) {
             return TriggerRecordCodec.readByte(this, offset);
         }
 
         return this.recordBytes[offset] & BYTE_MASK;
+    }
+
+    /**
+     * Returns the scope of the state a read of a byte range of the node memory shows ({@link #readByte}): the execution state bytes (the execution
+     * flags DWORD, the action cursor and the action flags bytes) of a machine execution ({@link #isMachineExecution()}) follow the machine,
+     * every other byte is shared.
+     *
+     * @param offset the record offset of the first byte, below {@link TriggerRecordCodec#RECORD_SIZE}
+     * @param length the number of bytes
+     * @return {@link StateScope#MACHINE} if the range holds execution state of a machine execution, else {@link StateScope#SHARED}
+     */
+    @NotNull StateScope getReadScope(int offset, int length) {
+        if (!this.machineExecution) {
+            return StateScope.SHARED;
+        }
+
+        int end = Math.min(offset + length, TriggerRecordCodec.RECORD_SIZE);
+
+        for (int index = offset; index < end; index++) {
+            if (isExecutionStateByte(index)) {
+                return StateScope.MACHINE;
+            }
+        }
+
+        return StateScope.SHARED;
     }
 
     /**

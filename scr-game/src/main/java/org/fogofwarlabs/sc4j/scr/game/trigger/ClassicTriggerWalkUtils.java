@@ -63,7 +63,9 @@ final class ClassicTriggerWalkUtils {
                 if (node == null) {
                     RegionRecordRunnerUtils.runRegionRecord(context, region, linkOffset + ClassicTriggerMirror.RECORD_OFFSET, player, recordIndex);
                 } else {
-                    ScrTriggerSystem.runRecord(context, node, player, recordIndex, cache.getNodeConditions(recordIndex));
+                    int address = region.getBase() + ClassicTriggerMirror.RECORD_OFFSET;
+
+                    ScrTriggerSystem.runRecord(context, node, address, false, player, recordIndex, cache.getNodeConditions(recordIndex));
                 }
 
                 recordIndex++;
@@ -81,13 +83,16 @@ final class ClassicTriggerWalkUtils {
                 TriggerConditions.ConditionRows conditions = cacheable && cache.storeNode(recordIndex, link, region, node)
                                                              ? cache.getNodeConditions(recordIndex)
                                                              : null;
+                int address = region.getBase() + ClassicTriggerMirror.RECORD_OFFSET;
 
-                ScrTriggerSystem.runRecord(context, node, player, recordIndex, conditions);
+                ScrTriggerSystem.runRecord(context, node, address, false, player, recordIndex, conditions);
             } else {
                 long recordOffset = region == null ? -1 : (link & DWORD_MASK) - (region.getBase() & DWORD_MASK) + ClassicTriggerMirror.RECORD_OFFSET;
 
                 if (region == null || recordOffset + TriggerRecordCodec.RECORD_SIZE > region.getSize()) {
-                    ScrTriggerSystem.runRecord(context, context.requireFallbackTrigger(), player, recordIndex, null);
+                    ScrRunningTrigger fallback = context.requireFallbackTrigger();
+
+                    ScrTriggerSystem.runRecord(context, fallback, TriggerMachineReads.NO_RECORD_ADDRESS, false, player, recordIndex, null);
                 } else {
                     if (cacheable) {
                         cache.storeRecord(recordIndex, link, region);

@@ -215,6 +215,27 @@ final class ClassicTriggerMirror {
         }
 
         /**
+         * Returns the scope of the state a read of a byte range shows: the links are shared, the record bytes have the scope the running trigger
+         * gives them ({@link ScrRunningTrigger#getReadScope}).
+         *
+         * @param offset the offset of the first byte, below {@link #getSize()}
+         * @param length the number of bytes
+         * @return {@link StateScope#MACHINE} if the range holds execution state of a machine execution, else {@link StateScope#SHARED}
+         */
+        @Override
+        public @NotNull StateScope getReadScope(int offset, int length) {
+            int end = offset + length;
+
+            if (end <= RECORD_OFFSET) {
+                return StateScope.SHARED;
+            }
+
+            int start = Math.max(offset, RECORD_OFFSET);
+
+            return this.trigger.getReadScope(start - RECORD_OFFSET, end - start);
+        }
+
+        /**
          * Stores one byte, changing the domain state that holds it.
          *
          * @param offset the byte offset, below {@link #getSize()}
@@ -466,7 +487,7 @@ final class ClassicTriggerMirror {
      *
      * @param hash    the hash so far
      * @param context the trigger context whose running triggers the nodes show
-     * @param scope   the scope of the state hash pass
+     * @param scope   the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash with the lists mixed in
      */
     int computeStateHash(int hash, @NotNull ScrTriggerContext context, @NotNull StateScope scope) {

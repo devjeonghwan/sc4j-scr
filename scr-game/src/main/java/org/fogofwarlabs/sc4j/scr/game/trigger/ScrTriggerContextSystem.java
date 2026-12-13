@@ -88,8 +88,13 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     }
 
     /**
-     * @return {@code true}, as the shared pass leaves out the execution state of the records marked as machine executions
-     *         ({@link ScrRunningTrigger#isMachineExecution()}) and the waits marked as machine state ({@link ScrTriggerContext#isMachineWait})
+     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
+     * differs from its full pass. A part made of other contributors answers for them too.
+     * <p>
+     * The trigger context may: the shared pass leaves out the execution state of the records marked as machine executions
+     * ({@link ScrRunningTrigger#isMachineExecution()}) and the waits marked as machine state ({@link ScrTriggerContext#isMachineWait}).
+     *
+     * @return {@code true}
      */
     @Override
     public boolean hasMachineEntries() {

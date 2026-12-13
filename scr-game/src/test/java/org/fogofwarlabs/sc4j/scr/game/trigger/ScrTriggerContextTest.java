@@ -354,6 +354,7 @@ final class ScrTriggerContextTest {
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
         context.centerViewPending  = true;
 
-        Assertions.assertEquals(initial, context.computeStateHash(0, StateScope.MACHINE), "Peers and replays with other local players hash equal trigger states.");
+        Assertions.assertEquals(initial, context.computeStateHash(0, StateScope.MACHINE),
+                                "Peers and replays with other local players hash equal trigger states.");
     }
 }

@@ -221,7 +221,8 @@ public final class ClassicHostValueRegion implements ClassicRegion {
                                                              (index, value) -> state.getChatLabel()[index] = (byte) value),
                 ClassicHostByteTableRegion.createLocalRegion(LocalInterfaceState.STATUS_PANEL_CACHE_ADDRESS,
                                                              LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS * Integer.BYTES,
-                                                             index -> state.getStatusPanelCache()[index / Integer.BYTES] >>> index % Integer.BYTES * Byte.SIZE,
+                                                             index -> state.getStatusPanelCache()[index / Integer.BYTES] >>>
+                                                                      index % Integer.BYTES * Byte.SIZE,
                                                              (index, value) -> {
                                                                  int[] cache = state.getStatusPanelCache();
                                                                  int shift = index % Integer.BYTES * Byte.SIZE;

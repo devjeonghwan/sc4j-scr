@@ -143,9 +143,8 @@ public final class PlayerScores {
      * @param units the unit type player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      */
     public PlayerScores(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
-        this.deaths = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.DEATHS));
-        this.kills  = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.KILLS));
-
+        this.deaths        = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.DEATHS));
+        this.kills         = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.KILLS));
         this.machineDeaths = units.getMachineEntries(PlayerProgressColumns.DEATHS);
 
         this.unitsLost     = new int[PlayerTable.PLAYER_SLOTS];

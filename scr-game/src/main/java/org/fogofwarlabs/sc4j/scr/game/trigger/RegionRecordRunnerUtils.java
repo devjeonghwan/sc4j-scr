@@ -155,11 +155,12 @@ final class RegionRecordRunnerUtils {
         context.currentRecordInitialized = true;
 
         TriggerMachineReads machineReads = context.machineReads;
+        int address = region.getBase() + offset;
 
         if (resuming) {
-            machineReads.startResumedActions(null);
+            machineReads.startResumedActions(null, address, true);
         } else {
-            machineReads.startConditions(null);
+            machineReads.startConditions(null, address);
 
             boolean passed = TriggerConditions.testConditionsInPlace(context, region, offset);
 
@@ -226,7 +227,7 @@ final class RegionRecordRunnerUtils {
 
         try {
             if (first < 0) {
-                ScrTriggerSystem.runRecord(context, record, player, recordIndex, null);
+                ScrTriggerSystem.runRecord(context, record, region.getBase() + offset, true, player, recordIndex, null);
             } else {
                 record.currentActionIndex = first;
 

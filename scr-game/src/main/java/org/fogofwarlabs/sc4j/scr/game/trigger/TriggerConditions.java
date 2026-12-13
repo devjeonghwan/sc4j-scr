@@ -478,7 +478,8 @@ public final class TriggerConditions {
 
     /**
      * Reads one player's counter: a score by score type, or the kills or deaths of a unit type. Unit type {@code 228} reads
-     * the DWORD that follows its count table ({@link PlayerUnitCounts}).
+     * the DWORD that follows its count table ({@link PlayerUnitCounts}); the machine reads of the context note a kill read
+     * ({@link TriggerMachineReads#readKills}).
      *
      * @param context the trigger context
      * @param player  the player
@@ -515,7 +516,13 @@ public final class TriggerConditions {
             return 0;
         }
 
-        return kind == COUNTER_KILLS ? scores.getKills(player, value) : scores.getDeaths(player, value);
+        if (kind == COUNTER_KILLS) {
+            context.machineReads.readKills(player, value);
+
+            return scores.getKills(player, value);
+        }
+
+        return scores.getDeaths(player, value);
     }
 
     /**

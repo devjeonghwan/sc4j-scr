@@ -565,7 +565,7 @@ final class ScrRunningTriggerTest {
     }
 
     @Test
-    void shared_state_hash_should_leave_out_the_execution_state_of_a_machine_execution() {
+    void shared_state_hash_leaves_out_the_execution_state_of_a_machine_execution() {
         ScrRunningTrigger first = createSetDeathsExecution(UNMASKED_MARKER);
         ScrRunningTrigger second = createSetDeathsExecution(UNMASKED_MARKER);
         int unmarked = first.computeStateHash(0, StateScope.SHARED);

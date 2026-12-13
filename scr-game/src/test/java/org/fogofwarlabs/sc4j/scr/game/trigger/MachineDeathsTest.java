@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -7,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
@@ -19,8 +22,8 @@ import java.util.Arrays;
 
 /**
  * Tests that a record whose conditions read machine or local state is marked as a machine execution and its Set Deaths mark the death counts they
- * write as machine state, on every machine alike, and that a shared write unmarks them; and that the waits such a record starts are marked
- * alike, so that the shared state hash of the trigger context stays equal.
+ * write as machine state, on every machine alike, and that a shared write unmarks them; that the waits such a record starts are marked alike; and
+ * that a marked record marks the same state on every machine whatever its execution state, so that the shared state hash stays equal.
  */
 final class MachineDeathsTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
@@ -71,6 +74,10 @@ final class MachineDeathsTest {
 
 
     private static @NotNull ScrTriggerContext createContext(byte @NotNull [] records, @NotNull LocalMemory memory) {
+        return createContext(records, memory, PlayerProgressTestUtils.createGameContent());
+    }
+
+    private static @NotNull ScrTriggerContext createContext(byte @NotNull [] records, @NotNull LocalMemory memory, @NotNull GameContent content) {
         int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
 
         Arrays.fill(playerTypes, PlayerTypes.NONE);
@@ -80,10 +87,23 @@ final class MachineDeathsTest {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
-        context.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), new PlayerRelations(playerTypes, false, false, false),
+        context.initializeEvaluation(new UnitAccounting(content.getPlayerTable(UnitType.KIND)), new PlayerRelations(playerTypes, false, false, false),
                                      new int[ScrTriggerContext.CONTROL_COUNT]);
         context.loadAllPlayersResource(records);
         context.setExtendedDeathsOperations(memory);
+
+        return context;
+    }
+
+    /**
+     * Creates a context whose first record of the target player is marked as a machine execution and, if asked, disabled.
+     */
+    private static @NotNull ScrTriggerContext createMarkedContext(byte @NotNull [] records, @NotNull GameContent content, boolean disabled) {
+        ScrTriggerContext context = createContext(records, new LocalMemory(0), content);
+        ScrRunningTrigger record = context.playerRecords[TARGET_PLAYER][0];
+
+        record.markMachineExecution();
+        record.setDone(disabled);
 
         return context;
     }
@@ -135,6 +155,16 @@ final class MachineDeathsTest {
         record.put(TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS, (byte) 1);
     }
 
+    /**
+     * Writes a record of all players without conditions whose one action is Preserve Trigger.
+     */
+    private static void writePreservedRecord(byte @NotNull [] records, int index) {
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, index);
+
+        record.put(TriggerRecordCodec.ACTIONS_OFFSET + TriggerRecordCodec.ACTION_TYPE_FIELD, (byte) TriggerActionIds.PRESERVE_TRIGGER);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS, (byte) 1);
+    }
+
     private static @NotNull PlayerScores getScores(@NotNull ScrTriggerContext context) {
         return context.requireAccounting().getScores();
     }
@@ -143,6 +173,18 @@ final class MachineDeathsTest {
         StateHash hash = new StateHash();
 
         context.contributeStateHash(hash, scope);
+
+        return hash.getValue();
+    }
+
+    /**
+     * Computes the state hash of a scope over the trigger context and the unit table that holds its death counts.
+     */
+    private static long computeStateHash(@NotNull ScrTriggerContext context, @NotNull GameContent content, @NotNull StateScope scope) {
+        StateHash hash = new StateHash();
+
+        context.contributeStateHash(hash, scope);
+        content.getPlayerTable(UnitType.KIND).contributeStateHash(hash, scope);
 
         return hash.getValue();
     }
@@ -157,7 +199,7 @@ final class MachineDeathsTest {
 
 
     @Test
-    void set_deaths_should_mark_its_death_count_on_every_machine_when_the_conditions_read_local_state() {
+    void set_deaths_marks_its_death_count_on_every_machine_when_the_conditions_read_local_state() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeRecord(records, 0, true, TriggerModifiers.SET_TO);
@@ -178,7 +220,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void set_deaths_to_an_amount_should_unmark_its_death_count_when_the_conditions_read_shared_state() {
+    void set_deaths_to_an_amount_unmarks_its_death_count_when_the_conditions_read_shared_state() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeRecord(records, 0, false, TriggerModifiers.SET_TO);
@@ -193,7 +235,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void set_deaths_that_adds_should_keep_the_mark_of_its_death_count() {
+    void set_deaths_that_adds_keeps_the_mark_of_its_death_count() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeRecord(records, 0, false, TriggerModifiers.ADD);
@@ -208,7 +250,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void conditions_that_read_local_state_should_mark_the_record_on_every_machine() {
+    void conditions_that_read_local_state_mark_the_record_on_every_machine() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeRecord(records, 0, true, TriggerModifiers.SET_TO);
@@ -229,7 +271,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void set_deaths_of_a_marked_record_should_mark_its_death_count() {
+    void set_deaths_of_a_marked_record_marks_its_death_count() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeRecord(records, 0, false, TriggerModifiers.SET_TO);
@@ -243,7 +285,57 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void wait_should_mark_the_wait_of_its_player_on_every_machine_when_the_conditions_read_local_state() {
+    void marked_record_disabled_on_one_machine_marks_its_set_deaths_target_on_every_machine() {
+        byte[] records = new byte[2 * TriggerRecordCodec.RECORD_SIZE];
+
+        writeRecord(records, 0, false, TriggerModifiers.SET_TO);
+        writePreservedRecord(records, 1);
+
+        GameContent enabledContent = PlayerProgressTestUtils.createGameContent();
+        GameContent disabledContent = PlayerProgressTestUtils.createGameContent();
+        ScrTriggerContext enabled = createMarkedContext(records.clone(), enabledContent, false);
+        ScrTriggerContext disabled = createMarkedContext(records.clone(), disabledContent, true);
+
+        runUpdates(enabled);
+        runUpdates(disabled);
+
+        Assertions.assertEquals(1, getScores(enabled).getDeaths(TARGET_PLAYER, TARGET_UNIT), "the record runs on the first machine");
+        Assertions.assertEquals(0, getScores(disabled).getDeaths(TARGET_PLAYER, TARGET_UNIT), "the record is disabled on the second machine");
+        Assertions.assertTrue(getScores(enabled).isMachineDeath(TARGET_INDEX));
+        Assertions.assertTrue(getScores(disabled).isMachineDeath(TARGET_INDEX), "a machine that skips the record marks the same death count");
+        Assertions.assertNotEquals(computeStateHash(enabled, enabledContent, StateScope.MACHINE),
+                                   computeStateHash(disabled, disabledContent, StateScope.MACHINE));
+        Assertions.assertEquals(computeStateHash(enabled, enabledContent, StateScope.SHARED),
+                                computeStateHash(disabled, disabledContent, StateScope.SHARED));
+    }
+
+    @Test
+    void marked_record_disabled_on_one_machine_marks_the_wait_of_its_player_on_every_machine() {
+        byte[] records = new byte[2 * TriggerRecordCodec.RECORD_SIZE];
+
+        writeWaitRecord(records, 0, false);
+        writePreservedRecord(records, 1);
+
+        GameContent enabledContent = PlayerProgressTestUtils.createGameContent();
+        GameContent disabledContent = PlayerProgressTestUtils.createGameContent();
+        ScrTriggerContext enabled = createMarkedContext(records.clone(), enabledContent, false);
+        ScrTriggerContext disabled = createMarkedContext(records.clone(), disabledContent, true);
+
+        runUpdates(enabled);
+        runUpdates(disabled);
+
+        Assertions.assertTrue(enabled.isWaiting(TARGET_PLAYER), "the record runs on the first machine");
+        Assertions.assertFalse(disabled.isWaiting(TARGET_PLAYER), "the record is disabled on the second machine");
+        Assertions.assertTrue(enabled.isMachineWait(TARGET_PLAYER));
+        Assertions.assertTrue(disabled.isMachineWait(TARGET_PLAYER), "a machine that skips the record marks the same wait");
+        Assertions.assertNotEquals(computeStateHash(enabled, enabledContent, StateScope.MACHINE),
+                                   computeStateHash(disabled, disabledContent, StateScope.MACHINE));
+        Assertions.assertEquals(computeStateHash(enabled, enabledContent, StateScope.SHARED),
+                                computeStateHash(disabled, disabledContent, StateScope.SHARED));
+    }
+
+    @Test
+    void wait_marks_the_wait_of_its_player_on_every_machine_when_the_conditions_read_local_state() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeWaitRecord(records, 0, true);
@@ -264,7 +356,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void wait_should_mark_its_record_when_the_wait_of_its_player_is_marked() {
+    void wait_marks_its_record_when_the_wait_of_its_player_is_marked() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeWaitRecord(records, 0, false);
@@ -285,7 +377,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void wait_of_a_record_without_machine_reads_should_leave_the_wait_unmarked() {
+    void wait_of_a_record_without_machine_reads_leaves_the_wait_unmarked() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeWaitRecord(records, 0, false);
@@ -300,7 +392,7 @@ final class MachineDeathsTest {
     }
 
     @Test
-    void snapshot_should_keep_the_wait_values_and_marks() throws IOException {
+    void snapshot_keeps_the_wait_values_and_marks() throws IOException {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
         writeWaitRecord(records, 0, true);

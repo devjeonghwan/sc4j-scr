@@ -189,6 +189,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 context.periodicCountdown = ScrTriggerContext.PERIODIC_COUNTDOWN_RELOAD;
 
                 TriggerLeaderboardUtils.computeLeaderboard(context);
+                context.machineReads.readLeaderboard();
             }
 
             previous               = context.clockCountdown;
@@ -244,6 +245,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                  player = context.getNextActivePlayer(player)) {
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
+
+                context.machineReads.startWalk();
 
                 boolean hasRecords;
 
@@ -513,26 +516,33 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 return;
             }
 
-            runRecord(context, records[recordIndex], player, recordIndex, null);
+            runRecord(context, records[recordIndex], TriggerMachineReads.NO_RECORD_ADDRESS, false, player, recordIndex, null);
         }
     }
 
     /**
      * Evaluates one running trigger as the body of the trigger loop: the record is bound to the player whose walk runs it
      * ({@link ScrRunningTrigger#bind}), a disabled record is skipped, a record with running actions resumes them, otherwise the conditions are
-     * tested and the actions run from the first. The machine reads of the context follow the execution ({@link TriggerMachineReads}).
+     * tested and the actions run from the first. The machine reads of the context follow the execution ({@link TriggerMachineReads}); a record
+     * marked as a machine execution marks the state its actions may write before its execution state is read
+     * ({@link TriggerMachineReads#visitRecord}).
      *
-     * @param context     the trigger context
-     * @param record      the running trigger
-     * @param player      the player whose walk runs the record
-     * @param recordIndex the position of the record in the walk
-     * @param conditions  the rows of the record's conditions when they are those of its definition, else {@code null}
+     * @param context      the trigger context
+     * @param record       the running trigger
+     * @param address      the classic address of the record bytes, or {@link TriggerMachineReads#NO_RECORD_ADDRESS} if no write reaches them
+     * @param regionMemory whether the record lies in region memory and runs on an execution over its decode
+     * @param player       the player whose walk runs the record
+     * @param recordIndex  the position of the record in the walk
+     * @param conditions   the rows of the record's conditions when they are those of its definition, else {@code null}
      */
     static void runRecord(@NotNull ScrTriggerContext context,
-                          @NotNull ScrRunningTrigger record,
+                          @NotNull ScrRunningTrigger record, int address, boolean regionMemory,
                           int player, int recordIndex,
                           @Nullable TriggerConditions.ConditionRows conditions) {
+        TriggerMachineReads machineReads = context.machineReads;
+
         record.bind(context, player);
+        machineReads.visitRecord(record, address);
 
         if ((record.executionFlags & TriggerFlags.EXECUTION_DISABLED) != 0) {
             return;
@@ -542,17 +552,15 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.currentRecordIndex       = recordIndex;
         context.currentRecordInitialized = true;
 
-        TriggerMachineReads machineReads = context.machineReads;
-
         if ((record.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) != 0) {
-            machineReads.startResumedActions(record);
+            machineReads.startResumedActions(record, address, regionMemory);
             TriggerActionsUtils.executeActions(context, record);
             machineReads.end();
 
             return;
         }
 
-        machineReads.startConditions(record);
+        machineReads.startConditions(record, address);
 
         boolean passed = conditions != null ? conditions.test(context) : TriggerConditions.testConditions(context, record.definition);
 

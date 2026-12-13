@@ -767,6 +767,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     final int @NotNull [] leaderboardPlayerIndices;
     final int @NotNull [] leaderboardValues;
     int leaderboardComputers;
+    /**
+     * Whether the leaderboard pairs hold machine state ({@link #isMachineLeaderboard()}).
+     */
+    boolean machineLeaderboard;
 
     /**
      * Whether a waiting Center View of the local player's triggers waits for the camera ({@link #completeCenterView()}); outside the hash, as
@@ -874,6 +878,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardValues        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         // The leaderboards include computer players.
         this.leaderboardComputers = 1;
+        this.machineLeaderboard   = false;
 
         this.centerViewPending = false;
         this.events            = new TriggerEvents();
@@ -1380,6 +1385,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         if (player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             this.machineWaits.mark(player);
         }
+    }
+
+    /**
+     * Checks whether the leaderboard pairs hold machine state: the last leaderboard computation read a marked death count
+     * ({@link TriggerMachineReads#readLeaderboard}). The shared state hash leaves the pairs of a machine leaderboard out.
+     *
+     * @return {@code true} if the leaderboard pairs hold machine state, {@code false} otherwise
+     */
+    boolean isMachineLeaderboard() {
+        return this.machineLeaderboard;
     }
 
     /**
@@ -2972,6 +2987,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInts(this.leaderboardPlayerIndices);
         writer.writeInts(this.leaderboardValues);
         writer.writeInt(this.leaderboardComputers);
+        writer.writeBoolean(this.machineLeaderboard);
 
         this.writeEmulationSnapshot(writer);
     }
@@ -3057,6 +3073,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         reader.readInts(this.leaderboardPlayerIndices);
         reader.readInts(this.leaderboardValues);
         this.leaderboardComputers = reader.readInt();
+        this.machineLeaderboard   = reader.readBoolean();
 
         this.readEmulationSnapshot(reader);
     }
@@ -3297,9 +3314,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an update takes, and the
      * countdown display, which is presentation.
      * <p>
-     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}), and
-     * a wait marked as machine state its waiting byte and wait DWORD ({@link #isMachineWait}); {@link #contributeStateHash} adds the marks of
-     * the waits.
+     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}), a
+     * wait marked as machine state its waiting byte and wait DWORD ({@link #isMachineWait}), and a machine leaderboard its pairs
+     * ({@link #isMachineLeaderboard()}); {@link #contributeStateHash} adds the marks of the waits. The shared pass also leaves out the position
+     * of the record the walk ran last, which only the state snapshot and this hash read, as a walk visits a disabled record without setting it
+     * and the execution state of a marked record may differ.
      *
      * @param hash  the preceding diagnostic hash
      * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
@@ -3308,7 +3327,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = this.computeSchedulingStateHash(hash);
-        hash = this.computeLeaderboardStateHash(hash);
+        hash = this.computeLeaderboardStateHash(hash, scope);
         hash = this.computeEvaluationStateHash(hash);
         hash = this.computePlayerStateHash(hash);
 
@@ -3350,7 +3369,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public void contributeStateHashParts(@NotNull StateHashParts parts) {
         parts.add(SCHEDULING_HASH_PART, (hash, scope) -> hash.mix(this.computeSchedulingStateHash(0)));
-        parts.add(LEADERBOARD_HASH_PART, (hash, scope) -> hash.mix(this.computeLeaderboardStateHash(0)));
+        parts.add(LEADERBOARD_HASH_PART, (hash, scope) -> hash.mix(this.computeLeaderboardStateHash(0, scope)));
         parts.add(EVALUATION_HASH_PART, (hash, scope) -> hash.mix(this.computeEvaluationStateHash(0)));
         parts.add(PLAYERS_HASH_PART, (hash, scope) -> hash.mix(this.computePlayerStateHash(0)));
 
@@ -3394,13 +3413,25 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return HASH_MULTIPLIER * hash + this.countdownPaused;
     }
 
-    private int computeLeaderboardStateHash(int hash) {
+    /**
+     * Adds the leaderboard state to a hash. A machine leaderboard ({@link #isMachineLeaderboard()}) adds its flag in both passes, and in the
+     * shared pass {@link MachineEntries#PLACEHOLDER} in place of its pairs.
+     */
+    private int computeLeaderboardStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + this.leaderboardType;
         hash = HASH_MULTIPLIER * hash + this.leaderboardLocation;
         hash = HASH_MULTIPLIER * hash + this.leaderboardUnitType;
         hash = HASH_MULTIPLIER * hash + this.leaderboardGoal;
         hash = HASH_MULTIPLIER * hash + this.leaderboardString;
         hash = HASH_MULTIPLIER * hash + this.leaderboardComputers;
+
+        if (this.machineLeaderboard) {
+            hash = HASH_MULTIPLIER * hash + 1;
+
+            if (scope == StateScope.SHARED) {
+                return HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
+            }
+        }
 
         for (int value : this.leaderboardPlayerIndices) {
             hash = HASH_MULTIPLIER * hash + value;
@@ -3494,11 +3525,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + value;
         }
 
-        hash = HASH_MULTIPLIER * hash + (this.currentRecordInitialized ? 1 : 0);
+        if (scope != StateScope.SHARED) {
+            hash = HASH_MULTIPLIER * hash + (this.currentRecordInitialized ? 1 : 0);
 
-        if (this.currentRecordInitialized) {
-            hash = HASH_MULTIPLIER * hash + this.currentRecordPlayer;
-            hash = HASH_MULTIPLIER * hash + this.currentRecordIndex;
+            if (this.currentRecordInitialized) {
+                hash = HASH_MULTIPLIER * hash + this.currentRecordPlayer;
+                hash = HASH_MULTIPLIER * hash + this.currentRecordIndex;
+            }
         }
 
         hash = HASH_MULTIPLIER * hash + this.phaseGate;
@@ -3582,7 +3615,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * the fallback record of the classic trigger walk has an execution, and its state ({@link ScrRunningTrigger#computeStateHash}).
      *
      * @param hash  the preceding diagnostic hash
-     * @param scope the scope of the state hash pass
+     * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash including the EUD emulation
      */
     private int computeEmulationStateHash(int hash, @NotNull StateScope scope) {
