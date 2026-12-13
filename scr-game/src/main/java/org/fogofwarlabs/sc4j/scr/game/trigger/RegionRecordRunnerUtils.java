@@ -26,6 +26,19 @@ final class RegionRecordRunnerUtils {
      * The changed actions of {@link DecodedRecordCache.DecodedRecord#update} after a run that wrote the record: all.
      */
     private static final long ALL_ACTIONS = -1L;
+    /**
+     * The mask of {@link #writeRecordBits} that replaces a whole DWORD.
+     */
+    private static final int ALL_BITS = -1;
+    /**
+     * The mask of the low BYTE.
+     */
+    private static final int BYTE_MASK = 0xFF;
+    /**
+     * The record offset of the DWORD that ends with the action cursor, and the shift of the cursor in it.
+     */
+    private static final int CURSOR_DWORD_OFFSET = TriggerRecordCodec.ACTION_INDEX_OFFSET - (Integer.BYTES - 1);
+    private static final int CURSOR_SHIFT = (Integer.BYTES - 1) * Byte.SIZE;
 
     /**
      * The memory of a record that runs in place inside another region: the running execution serves its bytes (the
@@ -250,10 +263,9 @@ final class RegionRecordRunnerUtils {
             int action = Long.numberOfTrailingZeros(changed);
             int position = offset + TriggerRecordCodec.ACTIONS_OFFSET + action * TriggerRecordCodec.ACTION_SIZE +
                            TriggerRecordCodec.ACTION_FLAGS_FIELD;
-            int value = region.readByte(position);
+            int value = (record.startedActions & 1L << action) != 0 ? TriggerFlags.ACTION_STARTED : 0;
 
-            region.writeByte(position, (record.startedActions & 1L << action) != 0 ? value | TriggerFlags.ACTION_STARTED
-                                                                                   : value & ~TriggerFlags.ACTION_STARTED);
+            writeRecordBits(region, position, TriggerFlags.ACTION_STARTED, value);
         }
     }
 
@@ -269,13 +281,39 @@ final class RegionRecordRunnerUtils {
      */
     private static void storeExecutionState(@NotNull ClassicRegion region, int offset, int previousFlags, int flags, int previousCursor, int cursor) {
         if (flags != previousFlags) {
-            for (int index = 0; index < Integer.BYTES; index++) {
-                region.writeByte(offset + TriggerRecordCodec.FLAGS_OFFSET + index, flags >>> (index * Byte.SIZE));
-            }
+            writeRecordBits(region, offset + TriggerRecordCodec.FLAGS_OFFSET, ALL_BITS, flags);
         }
 
         if (cursor != previousCursor) {
-            region.writeByte(offset + TriggerRecordCodec.ACTION_INDEX_OFFSET, cursor);
+            writeRecordBits(region, offset + CURSOR_DWORD_OFFSET, BYTE_MASK << CURSOR_SHIFT, cursor << CURSOR_SHIFT);
+        }
+    }
+
+    /**
+     * Replaces bits of a little-endian DWORD of a record: in plain memory ({@link ClassicRegion#isPlainMemory}) with one DWORD write,
+     * elsewhere with a byte write per byte the mask covers, which reads the byte first only when the mask covers part of it.
+     *
+     * @param region   the region holding the record
+     * @param position the region offset of the DWORD, with four bytes inside the record
+     * @param mask     the bits replaced
+     * @param value    the new bits, inside the mask
+     */
+    private static void writeRecordBits(@NotNull ClassicRegion region, int position, int mask, int value) {
+        if (region.isPlainMemory()) {
+            region.writeDword(position, mask == ALL_BITS ? value : region.readDword(position) & ~mask | value);
+
+            return;
+        }
+
+        for (int index = 0; index < Integer.BYTES; index++) {
+            int shift = index * Byte.SIZE;
+            int byteMask = mask >>> shift & BYTE_MASK;
+
+            if (byteMask == BYTE_MASK) {
+                region.writeByte(position + index, value >>> shift);
+            } else if (byteMask != 0) {
+                region.writeByte(position + index, region.readByte(position + index) & ~byteMask | value >>> shift & byteMask);
+            }
         }
     }
 

@@ -18,8 +18,8 @@ import java.util.Arrays;
 import java.util.Random;
 
 /**
- * Checks that in-place and decoded execution of random string-section records leave the same state, and that a Set Deaths
- * action reaches a record only through the DWORDs it writes.
+ * Checks that in-place and decoded execution of random string-section records leave the same state, that decoded execution leaves the
+ * same state over plain memory as over byte writes, and that a Set Deaths action reaches a record only through the DWORDs it writes.
  */
 final class RegionRecordPathsTest {
     private static final int STRINGS_SIZE = 0x4000;
@@ -31,6 +31,10 @@ final class RegionRecordPathsTest {
     private static final int RESULTS_SIZE = RESULT_DWORD_COUNT * Integer.BYTES;
 
     private static final int CASE_COUNT = 2000;
+    /**
+     * The decoded runs of each record in a row.
+     */
+    private static final int RUN_COUNT = 3;
     private static final int RANDOM_SEED = 0x51CE84;
 
     /**
@@ -48,6 +52,48 @@ final class RegionRecordPathsTest {
     private static final int LAST_SLOT = PlayerTable.PLAYER_SLOTS - 1;
 
     /**
+     * The string section through byte reads and writes only: a region that tracks its changes but is not plain memory.
+     */
+    private static final class ByteStringRegion implements ClassicRegion {
+        private final @NotNull MapStringSection strings;
+
+        ByteStringRegion(@NotNull MapStringSection strings) {
+            this.strings = strings;
+        }
+
+        @Override
+        public int getBase() {
+            return ClassicDynamicRegionsUtils.STRING_SECTION_BASE;
+        }
+
+        @Override
+        public int getSize() {
+            return this.strings.getSize();
+        }
+
+        @Override
+        public long getChangeCount() {
+            return this.strings.getChangeCount();
+        }
+
+
+        @Override
+        public int readByte(int offset) {
+            return this.strings.readByte(offset);
+        }
+
+        @Override
+        public void writeByte(int offset, int value) {
+            this.strings.writeByte(offset, value);
+        }
+
+        @Override
+        public int findChangeSince(int offset, int length, long changeCount) {
+            return this.strings.findChangeSince(offset, length, changeCount);
+        }
+    }
+
+    /**
      * A trigger context in EUD mode whose address space holds a copy of the string section and the deaths.
      */
     private static final class Run {
@@ -57,7 +103,7 @@ final class RegionRecordPathsTest {
         private final @NotNull MapStringSection strings;
         private final @NotNull ClassicRegion region;
 
-        Run(byte @NotNull [] strings, int @NotNull [] deaths) {
+        Run(byte @NotNull [] strings, int @NotNull [] deaths, boolean plain) {
             this.accounting = PlayerProgressTestUtils.createUnitAccounting();
 
             for (int player = 0; player < deaths.length && player < PlayerTable.PLAYER_SLOTS; player++) {
@@ -100,10 +146,17 @@ final class RegionRecordPathsTest {
             ClassicRegion stringRegion = space.findRegion(ClassicDynamicRegionsUtils.STRING_SECTION_BASE);
 
             Assertions.assertNotNull(stringRegion);
+            Assertions.assertTrue(stringRegion.isPlainMemory());
+
+            if (!plain) {
+                space.remove(stringRegion);
+
+                stringRegion = new ByteStringRegion(this.strings);
+
+                space.add(stringRegion);
+            }
 
             this.region = stringRegion;
-
-            Assertions.assertTrue(this.region.isPlainMemory());
         }
 
         byte @NotNull [] readBytes() {
@@ -259,8 +312,8 @@ final class RegionRecordPathsTest {
 
             writeRecord(TriggerRecordScenario.createRecordAt(strings, RECORD_OFFSET), random);
 
-            Run fast = new Run(strings, deaths);
-            Run decoded = new Run(strings, deaths);
+            Run fast = new Run(strings, deaths, true);
+            Run decoded = new Run(strings, deaths, true);
             String fastBoundary = runToBoundary(() -> RegionRecordRunnerUtils.runRegionRecord(fast.context, fast.region, RECORD_OFFSET, 0, 0));
             String decodedBoundary = runToBoundary(() -> RegionRecordRunnerUtils.executeDecoded(decoded.context, decoded.region,
                                                                                                 RECORD_OFFSET, 0, 0, -1));
@@ -289,6 +342,59 @@ final class RegionRecordPathsTest {
         }
 
         Assertions.assertTrue(changed > CASE_COUNT / 4, "The cases change the string section: " + changed);
+    }
+
+    @Test
+    void decoded_runs_leave_same_state_in_plain_memory_as_through_byte_writes() {
+        Random random = new Random(RANDOM_SEED);
+        int changed = 0;
+
+        for (int index = 0; index < CASE_COUNT; index++) {
+            byte[] strings = new byte[STRINGS_SIZE];
+
+            for (int offset = RESULTS_OFFSET; offset < RESULTS_OFFSET + RESULTS_SIZE; offset++) {
+                strings[offset] = (byte) random.nextInt(4);
+            }
+
+            int[] deaths = new int[16];
+
+            for (int player = 0; player < deaths.length; player++) {
+                deaths[player] = random.nextInt(4);
+            }
+
+            writeRecord(TriggerRecordScenario.createRecordAt(strings, RECORD_OFFSET), random);
+
+            Run plain = new Run(strings, deaths, true);
+            Run bytes = new Run(strings, deaths, false);
+            String label = "case " + index;
+
+            Assertions.assertFalse(bytes.region.isPlainMemory());
+
+            for (int run = 0; run < RUN_COUNT; run++) {
+                String plainBoundary = runToBoundary(() -> RegionRecordRunnerUtils.executeDecoded(plain.context, plain.region,
+                                                                                                  RECORD_OFFSET, 0, 0, -1));
+                String bytesBoundary = runToBoundary(() -> RegionRecordRunnerUtils.executeDecoded(bytes.context, bytes.region,
+                                                                                                  RECORD_OFFSET, 0, 0, -1));
+
+                Assertions.assertEquals(bytesBoundary, plainBoundary, label + ": unrepresented boundary of run " + run);
+                Assertions.assertArrayEquals(bytes.readBytes(), plain.readBytes(), label + ": string section after run " + run);
+            }
+
+            for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+                for (int unitType = 0; unitType < TriggerUnitGroups.NONE; unitType++) {
+                    Assertions.assertEquals(bytes.accounting.getScores().getDeaths(player, unitType),
+                                            plain.accounting.getScores().getDeaths(player, unitType),
+                                            label + ": deaths " + player + "/" + unitType);
+                }
+            }
+
+            if (!Arrays.equals(Arrays.copyOfRange(strings, RECORD_OFFSET, RECORD_OFFSET + TriggerRecordCodec.RECORD_SIZE),
+                               Arrays.copyOfRange(plain.readBytes(), RECORD_OFFSET, RECORD_OFFSET + TriggerRecordCodec.RECORD_SIZE))) {
+                changed++;
+            }
+        }
+
+        Assertions.assertTrue(changed > CASE_COUNT / 4, "The runs change their records: " + changed);
     }
 
     @Test
