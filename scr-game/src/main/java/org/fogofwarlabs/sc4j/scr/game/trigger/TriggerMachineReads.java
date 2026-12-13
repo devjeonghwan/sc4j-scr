@@ -1130,11 +1130,7 @@ final class TriggerMachineReads {
     }
 
     private void markAllDeaths() {
-        PlayerScores scores = this.context.requireAccounting().getScores();
-
-        for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
-            scores.setMachineDeath(index, true);
-        }
+        this.context.requireAccounting().getScores().markAllMachineDeaths();
     }
 
     /**

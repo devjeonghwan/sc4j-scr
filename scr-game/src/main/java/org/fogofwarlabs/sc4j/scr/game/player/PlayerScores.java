@@ -223,6 +223,15 @@ public final class PlayerScores {
     }
 
     /**
+     * Marks every death count of the death table as machine state, as {@link #setMachineDeath} does for each index below
+     * {@link PlayerUnitCounts#NATIVE_COUNT}.
+     */
+    public void markAllMachineDeaths() {
+        // The death table indices map one to one onto the first NATIVE_COUNT entries of the death column.
+        this.machineDeaths.markRange(0, PlayerUnitCounts.NATIVE_COUNT);
+    }
+
+    /**
      * @param player the player slot
      * @return the number of units the player lost
      */
