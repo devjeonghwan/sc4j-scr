@@ -5,7 +5,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -525,7 +526,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * terminating zero); the EUD emulation builds its Storm archive list from it.
      *
      * @param path the path bytes, retained
-     * @param file the file bytes, retained
+     * @param file the file bytes, retained and not changed afterwards
      */
     public void setMapArchive(byte @Nullable [] path, byte @Nullable [] file) {
         this.mapArchivePath = path;
@@ -604,15 +605,16 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the context tileset an EUD write replaced, if one did, then the length of the last error string ({@code -1} while its value is
      * unknown) and its bytes.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (this.hasContextTilesetOverride()) {
             hash.mix(this.contextTileset);
         }
@@ -634,7 +636,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
      * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage with zeros in the local relation table,
      * the committed {@code stat_txt} table, the map file, the button sets and the last error string. The local relation table and the
-     * visible fog level are written in the local section ({@link #writeLocalSnapshot}).
+     * visible fog level are written in the local section ({@link #writeLocalSnapshot}). The {@code stat_txt} table and the map file do not change
+     * once set and are written as constant arrays ({@link StateSnapshotWriter#writeConstantBytes}).
      *
      * @param writer the writer of the snapshot
      */
@@ -681,7 +684,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeBoolean(this.contextSnapshotsTaken);
 
         if (writer.writePresence(this.statTextTable)) {
-            writer.writeBytes(this.statTextTable);
+            writer.writeConstantBytes(this.statTextTable);
         }
 
         if (writer.writePresence(this.mapArchivePath)) {
@@ -689,7 +692,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         }
 
         if (writer.writePresence(this.mapArchiveFile)) {
-            writer.writeBytes(this.mapArchiveFile);
+            writer.writeConstantBytes(this.mapArchiveFile);
         }
 
         this.hostButtonSets.writeSnapshot(writer);
@@ -734,10 +737,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         this.contextSnapshotsTaken = reader.readBoolean();
 
-        this.statTextTable = reader.readBoolean() ? reader.readByteArray() : null;
+        this.statTextTable = reader.readBoolean() ? reader.readConstantBytes() : null;
 
         this.mapArchivePath = reader.readBoolean() ? reader.readByteArray() : null;
-        this.mapArchiveFile = reader.readBoolean() ? reader.readByteArray() : null;
+        this.mapArchiveFile = reader.readBoolean() ? reader.readConstantBytes() : null;
 
         this.hostButtonSets.readSnapshot(reader);
 

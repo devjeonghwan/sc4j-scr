@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
@@ -299,14 +300,15 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the state and the enable flag; the call counters are not mixed.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.state);
         hash.mix(this.enabled);
     }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -105,7 +106,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      */
     public static @NotNull ClassicRegion createSinglePlayerTurnBudgetRegion() {
         return new ClassicHostValueRegion(TURN_BUDGET, Integer.BYTES, () -> SINGLE_PLAYER_TURN_BUDGET, value -> {
-        }, true);
+        }, true, StateScope.SHARED);
     }
 
     /**
@@ -118,7 +119,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      */
     public static @NotNull ClassicRegion createTurnBudgetRegion(@NotNull GameSpeed timing) {
         return new ClassicHostValueRegion(TURN_BUDGET, Integer.BYTES, timing::getTurnBudget, value -> {
-        }, true);
+        }, true, StateScope.SHARED);
     }
 
     /**
@@ -149,7 +150,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      */
     public static @NotNull ClassicRegion createMultiplayerSessionRegion(@NotNull ScrTriggerContext triggers) {
         return new ClassicHostValueRegion(MULTIPLAYER_SESSION, Byte.BYTES, triggers::getMultiplayerSession, value -> {
-        }, true);
+        }, true, StateScope.SHARED);
     }
 
     /**
@@ -180,7 +181,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
     public static @NotNull ClassicRegion createUnitsInUseRegion(@NotNull UnitPool pool) {
         return new ClassicHostValueRegion(UNITS_IN_USE, Integer.BYTES, pool::getAllocatedCount, value -> {
             throw Exceptions.newIllegalStateException("The write-ignored units-in-use region is never written.");
-        }, true);
+        }, true, StateScope.SHARED);
     }
 
     /**
@@ -205,46 +206,72 @@ public final class ClassicHostValueRegion implements ClassicRegion {
         LocalInterfaceState state = world.getInterfaceLink().getLocalInterface();
 
         return List.of(
-                new ClassicHostValueRegion(LocalInterfaceState.MOUSE_BUTTONS_ADDRESS, Short.BYTES, state::getMouseButtons, state::writeMouseButtons),
-                new ClassicHostValueRegion(LocalInterfaceState.GLUE_PALETTE_ADDRESS, state::getGluePalette, state::writeGluePalette),
-                ClassicStorageRegion.createHostRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS, state.getScrollStepBytes()),
-                new ClassicHostValueRegion(LocalInterfaceState.UNIT_SPEECH_MUTE_ADDRESS, state::getUnitSpeechMuted, state::setUnitSpeechMuted),
-                new ClassicHostValueRegion(LocalInterfaceState.SELECTION_REFRESH_ADDRESS, Byte.BYTES,
-                                           state::getSelectionRefresh, state::writeSelectionRefresh),
-                new ClassicHostValueRegion(LocalInterfaceState.STALL_STAMP_ADDRESS, state::getStallStamp, state::writeStallStamp),
-                new ClassicHostValueRegion(LocalInterfaceState.STALL_COUNTDOWN_ADDRESS, state::getStallCountdown, state::setStallCountdown),
-                new ClassicHostValueRegion(LocalInterfaceState.PORTRAIT_REFRESH_ADDRESS, Byte.BYTES,
-                                           state::getPortraitRefresh, state::writePortraitRefresh),
-                new ClassicHostByteTableRegion(LocalInterfaceState.CHAT_LABEL_ADDRESS, LocalInterfaceState.CHAT_LABEL_SIZE,
-                                               index -> state.getChatLabel()[index],
-                                               (index, value) -> state.getChatLabel()[index] = (byte) value),
-                new ClassicHostByteTableRegion(LocalInterfaceState.STATUS_PANEL_CACHE_ADDRESS,
-                                               LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS * Integer.BYTES,
-                                               index -> state.getStatusPanelCache()[index / Integer.BYTES] >>> index % Integer.BYTES * Byte.SIZE,
-                                               (index, value) -> {
-                                                   int[] cache = state.getStatusPanelCache();
-                                                   int shift = index % Integer.BYTES * Byte.SIZE;
+                createLocalRegion(LocalInterfaceState.MOUSE_BUTTONS_ADDRESS, Short.BYTES, state::getMouseButtons, state::writeMouseButtons),
+                createLocalRegion(LocalInterfaceState.GLUE_PALETTE_ADDRESS, state::getGluePalette, state::writeGluePalette),
+                ClassicStorageRegion.createLocalHostRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS, state.getScrollStepBytes()),
+                createLocalRegion(LocalInterfaceState.UNIT_SPEECH_MUTE_ADDRESS, state::getUnitSpeechMuted, state::setUnitSpeechMuted),
+                createLocalRegion(LocalInterfaceState.SELECTION_REFRESH_ADDRESS, Byte.BYTES,
+                                  state::getSelectionRefresh, state::writeSelectionRefresh),
+                createLocalRegion(LocalInterfaceState.STALL_STAMP_ADDRESS, state::getStallStamp, state::writeStallStamp),
+                createLocalRegion(LocalInterfaceState.STALL_COUNTDOWN_ADDRESS, state::getStallCountdown, state::setStallCountdown),
+                createLocalRegion(LocalInterfaceState.PORTRAIT_REFRESH_ADDRESS, Byte.BYTES,
+                                  state::getPortraitRefresh, state::writePortraitRefresh),
+                ClassicHostByteTableRegion.createLocalRegion(LocalInterfaceState.CHAT_LABEL_ADDRESS, LocalInterfaceState.CHAT_LABEL_SIZE,
+                                                             index -> state.getChatLabel()[index],
+                                                             (index, value) -> state.getChatLabel()[index] = (byte) value),
+                ClassicHostByteTableRegion.createLocalRegion(LocalInterfaceState.STATUS_PANEL_CACHE_ADDRESS,
+                                                             LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS * Integer.BYTES,
+                                                             index -> state.getStatusPanelCache()[index / Integer.BYTES] >>> index % Integer.BYTES * Byte.SIZE,
+                                                             (index, value) -> {
+                                                                 int[] cache = state.getStatusPanelCache();
+                                                                 int shift = index % Integer.BYTES * Byte.SIZE;
 
-                                                   cache[index / Integer.BYTES] = cache[index / Integer.BYTES] & ~(BYTE_MASK << shift) |
-                                                                                  value << shift;
-                                               }),
-                new ClassicHostValueRegion(LocalInterfaceState.CHAT_MODE_ADDRESS, Byte.BYTES, state::getChatMode, state::writeChatMode),
-                new ClassicHostValueRegion(VISIBLE_FOG_LEVEL, Byte.BYTES,
-                                           world.getGameContext()::getVisibleFogLevel, world.getGameContext()::setVisibleFogLevel),
-                new ClassicHostValueRegion(LocalInterfaceState.INTERFACE_TICK_ADDRESS, Integer.BYTES,
-                                           state::getInterfaceTick, state::writeInterfaceTick),
-                new ClassicHostValueRegion(LocalInterfaceState.DISPLAYED_BUTTON_SET_ADDRESS, Short.BYTES,
-                                           state::getDisplayedButtonSet, state::writeDisplayedButtonSet),
-                new ClassicHostValueRegion(LATENCY_TURNS, Integer.BYTES, world.getInterfaceLink()::getLatencyTurns, value -> {
+                                                                 cache[index / Integer.BYTES] = cache[index / Integer.BYTES] & ~(BYTE_MASK << shift) |
+                                                                                                value << shift;
+                                                             }),
+                createLocalRegion(LocalInterfaceState.CHAT_MODE_ADDRESS, Byte.BYTES, state::getChatMode, state::writeChatMode),
+                createLocalRegion(VISIBLE_FOG_LEVEL, Byte.BYTES,
+                                  world.getGameContext()::getVisibleFogLevel, world.getGameContext()::setVisibleFogLevel),
+                createLocalRegion(LocalInterfaceState.INTERFACE_TICK_ADDRESS, Integer.BYTES,
+                                  state::getInterfaceTick, state::writeInterfaceTick),
+                createLocalRegion(LocalInterfaceState.DISPLAYED_BUTTON_SET_ADDRESS, Short.BYTES,
+                                  state::getDisplayedButtonSet, state::writeDisplayedButtonSet),
+                createLocalRegion(LATENCY_TURNS, Integer.BYTES, world.getInterfaceLink()::getLatencyTurns, value -> {
                 }, true),
-                new ClassicHostValueRegion(MAXIMUM_TURN_BYTES, Integer.BYTES, world.getInterfaceLink()::getMaximumTurnBytes, value -> {
+                createLocalRegion(MAXIMUM_TURN_BYTES, Integer.BYTES, world.getInterfaceLink()::getMaximumTurnBytes, value -> {
                 }, true),
                 // A map queues a network command by writing its bytes at the length and raising the length.
                 new ClassicTurnBufferRegion(world),
-                new ClassicHostValueRegion(ClassicTurnBufferRegion.LENGTH, Integer.BYTES,
-                                           () -> world.getInterfaceLink().getOutgoingTurn().getLength(),
-                                           value -> world.getInterfaceLink().getOutgoingTurn().setLength(value))
+                createLocalRegion(ClassicTurnBufferRegion.LENGTH, Integer.BYTES,
+                                  () -> world.getInterfaceLink().getOutgoingTurn().getLength(),
+                                  value -> world.getInterfaceLink().getOutgoingTurn().setLength(value))
         );
+    }
+
+
+    /**
+     * Creates a {@link ClassicHostValueRegion} instance over a host DWORD of the local machine, whose reads show {@link StateScope#LOCAL} state
+     * ({@link #getReadScope}).
+     */
+    private static @NotNull ClassicHostValueRegion createLocalRegion(int base, @NotNull IntSupplier getter, @NotNull IntConsumer setter) {
+        return createLocalRegion(base, Integer.BYTES, getter, setter);
+    }
+
+    /**
+     * Creates a {@link ClassicHostValueRegion} instance over a host value of the local machine, whose reads show {@link StateScope#LOCAL}
+     * state ({@link #getReadScope}).
+     */
+    private static @NotNull ClassicHostValueRegion createLocalRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter) {
+        return new ClassicHostValueRegion(base, size, getter, setter, false, StateScope.LOCAL);
+    }
+
+    /**
+     * Creates a write-ignored {@link ClassicHostValueRegion} instance over a host value of the local machine, whose reads show
+     * {@link StateScope#LOCAL} state ({@link #getReadScope}).
+     */
+    private static @NotNull ClassicHostValueRegion createLocalRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter,
+                                                                     boolean writeIgnored) {
+        return new ClassicHostValueRegion(base, size, getter, setter, writeIgnored, StateScope.LOCAL);
     }
 
 
@@ -254,6 +281,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
     private final @NotNull IntSupplier getter;
     private final @NotNull IntConsumer setter;
     private final boolean writeIgnored;
+    private final @NotNull StateScope readScope;
 
 
     /**
@@ -276,16 +304,19 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      * @param setter stores the host value
      */
     public ClassicHostValueRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter) {
-        this(base, size, getter, setter, false);
+        this(base, size, getter, setter, false, StateScope.SHARED);
     }
 
-    private ClassicHostValueRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter, boolean writeIgnored) {
+    private ClassicHostValueRegion(int base, int size,
+                                   @NotNull IntSupplier getter, @NotNull IntConsumer setter,
+                                   boolean writeIgnored, @NotNull StateScope readScope) {
         this.base = base;
         this.size = size;
 
         this.getter       = getter;
         this.setter       = setter;
         this.writeIgnored = writeIgnored;
+        this.readScope    = readScope;
     }
 
 
@@ -313,6 +344,18 @@ public final class ClassicHostValueRegion implements ClassicRegion {
     @Override
     public boolean isWriteIgnored() {
         return this.writeIgnored;
+    }
+
+    /**
+     * Returns the scope of the state a read of a byte range shows.
+     *
+     * @param offset the offset of the first byte, below {@link #getSize()}
+     * @param length the number of bytes
+     * @return the read scope the region was created with
+     */
+    @Override
+    public @NotNull StateScope getReadScope(int offset, int length) {
+        return this.readScope;
     }
 
 

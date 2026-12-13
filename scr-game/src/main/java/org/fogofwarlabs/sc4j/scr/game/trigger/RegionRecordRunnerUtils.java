@@ -154,8 +154,22 @@ final class RegionRecordRunnerUtils {
         context.currentRecordIndex       = recordIndex;
         context.currentRecordInitialized = true;
 
-        if (!resuming && !TriggerConditions.testConditionsInPlace(context, region, offset)) {
-            return;
+        TriggerMachineReads machineReads = context.machineReads;
+
+        if (resuming) {
+            machineReads.startResumedActions(null);
+        } else {
+            machineReads.startConditions(null);
+
+            boolean passed = TriggerConditions.testConditionsInPlace(context, region, offset);
+
+            machineReads.endConditions(region, offset);
+
+            if (!passed) {
+                machineReads.end();
+
+                return;
+            }
         }
 
         int first = resuming ? cursor : 0;
@@ -165,6 +179,8 @@ final class RegionRecordRunnerUtils {
         } else {
             executeDecoded(context, region, offset, player, recordIndex, first);
         }
+
+        machineReads.end();
     }
 
     /**

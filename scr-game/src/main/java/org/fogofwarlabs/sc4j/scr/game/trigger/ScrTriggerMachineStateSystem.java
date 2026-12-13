@@ -49,14 +49,15 @@ public final class ScrTriggerMachineStateSystem implements GameSystem, StateHash
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes whether the trigger context is installed, then its state that follows the machine ({@link ScrTriggerContext#computeMachineStateHash}).
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         ScrTriggerContext triggerContext = this.contextSystem == null ? null : this.contextSystem.getContext();
 
         hash.mixBoolean(triggerContext != null);

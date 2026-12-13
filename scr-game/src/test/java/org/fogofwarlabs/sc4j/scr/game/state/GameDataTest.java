@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
@@ -183,7 +184,7 @@ final class GameDataTest {
     private static long hash(@NotNull GameContent content) {
         StateHash hash = new StateHash();
 
-        content.contributeStateHash(hash);
+        content.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

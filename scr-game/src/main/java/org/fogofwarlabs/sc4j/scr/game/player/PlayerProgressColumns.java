@@ -28,9 +28,10 @@ public final class PlayerProgressColumns {
      */
     public static final @NotNull IntProperty UNIT_AVAILABLE = new IntProperty("scr.available", PlayerUnitAvailability.ALLOWED);
     /**
-     * The death count of each player and unit type.
+     * The death count of each player and unit type. A death count a trigger derived from machine or local state is a machine entry
+     * ({@link PlayerScores#setMachineDeath}).
      */
-    public static final @NotNull IntProperty DEATHS = new IntProperty("scr.deaths");
+    public static final @NotNull IntProperty DEATHS = IntProperty.withMachineEntries("scr.deaths", 0);
     /**
      * The kill count of each player and unit type.
      */

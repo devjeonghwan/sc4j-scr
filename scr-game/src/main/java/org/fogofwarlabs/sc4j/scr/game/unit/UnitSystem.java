@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -341,16 +342,17 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes whether the unit finder is created, its query bounds, its sorted edges and its flying unit counts, then whether the unit pool is
      * initialized, its lists and the slot state, hashed fields ({@link Unit#computeStateHash}) and links of every slot, then whether the creation
      * inputs of the current phase are established and their state ({@link UnitCreationContext#computeStateHash}).
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         this.contributeSpatialIndexHash(hash);
         this.contributeUnitPoolHash(hash);
 

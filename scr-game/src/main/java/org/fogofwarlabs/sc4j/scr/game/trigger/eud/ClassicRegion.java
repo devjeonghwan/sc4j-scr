@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -79,6 +80,21 @@ public interface ClassicRegion extends SnapshotContributor {
      */
     default boolean isMachineState() {
         return false;
+    }
+
+    /**
+     * Returns the scope of the state a read of a byte range shows, the widest scope of its bytes: {@link StateScope#SHARED} for state every
+     * machine holds alike, {@link StateScope#MACHINE} for state that follows the machine, {@link StateScope#LOCAL} for state of the local
+     * player's interface or input. A trigger that reads machine or local state marks the death counts it writes as machine state
+     * ({@link org.fogofwarlabs.sc4j.scr.game.player.PlayerScores#setMachineDeath}).
+     *
+     * @param offset the offset of the first byte, below {@link #getSize()}
+     * @param length the number of bytes
+     * @return the scope of the bytes, {@link StateScope#MACHINE} for a region that follows the machine ({@link #isMachineState()}), else
+     *         {@link StateScope#SHARED}
+     */
+    default @NotNull StateScope getReadScope(int offset, int length) {
+        return this.isMachineState() ? StateScope.MACHINE : StateScope.SHARED;
     }
 
     /**

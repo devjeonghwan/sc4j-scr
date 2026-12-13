@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
@@ -174,7 +175,7 @@ final class GameSnapshotTest {
                 if (systems.get(index) instanceof StateHashContributor contributor) {
                     StateHash hash = new StateHash();
 
-                    contributor.contributeStateHash(hash);
+                    contributor.contributeStateHash(hash, StateScope.MACHINE);
                     values[index + 2] = hash.getValue();
                 }
             }

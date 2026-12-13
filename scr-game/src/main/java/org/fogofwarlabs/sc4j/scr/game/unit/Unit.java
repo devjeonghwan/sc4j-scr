@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -3464,11 +3465,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * <p>
      * After them, mixes the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        super.contributeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        super.contributeStateHash(hash, scope);
 
         hash.mixLong(this.computeStateHash(0L));
     }

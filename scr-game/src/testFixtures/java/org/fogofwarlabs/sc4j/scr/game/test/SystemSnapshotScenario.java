@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -94,7 +95,7 @@ public final class SystemSnapshotScenario {
             StateHash hash = new StateHash();
 
             if (this.system instanceof StateHashContributor contributor) {
-                contributor.contributeStateHash(hash);
+                contributor.contributeStateHash(hash, StateScope.MACHINE);
             }
 
             return hash.getValue();

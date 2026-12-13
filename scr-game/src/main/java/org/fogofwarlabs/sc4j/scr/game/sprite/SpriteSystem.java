@@ -487,16 +487,17 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is
      * created, its free list and slot state and the hashed fields of every slot. The secondary sprite effects and the selection images stay
      * out. The shared state hash leaves this system out: its sprite and image sections follow the fog sprites of the local vision.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         SpriteEffect startup = this.startupSpriteEffect;
 
         hash.mix(startup == null ? -1 : startup.getPoolIndex());

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
@@ -45,7 +46,7 @@ final class ScrSightSystemTest {
     private static long computeStateHash(@NotNull ScrSightSystem system) {
         StateHash hash = new StateHash();
 
-        system.contributeStateHash(hash);
+        system.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

@@ -751,8 +751,9 @@ public final class SpritePool {
     }
 
     /**
-     * Writes the state of the pool that its slots and columns do not hold: the native capacity, the head and tail of every row list, and the image
-     * list and main image of every sprite. The images of an image list are the images of the image pool; the selection images of the local pools
+     * Writes the state of the pool that its slots and columns do not hold: the native capacity, the head and tail of every row list, the main
+     * image and the first listed image of every sprite, then the next listed image of every image of the image pool. The values have the same
+     * length whatever the image lists hold. The images of an image list are the images of the image pool; the selection images of the local pools
      * are left out, as the game rebuilds them from the selections ({@link SelectionImages#rebuildNodes}).
      *
      * @param writer the writer of the snapshot
@@ -765,38 +766,48 @@ public final class SpritePool {
         writer.writeInts(this.lastRowIndices);
 
         int capacity = this.pool.getCapacity();
+        SpriteImage[] nextImages = new SpriteImage[images == null ? 0 : images.getCapacity()];
 
         writer.writeInt(capacity);
 
         for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
             Sprite sprite = this.pool.get(poolIndex);
             List<SpriteImage> spriteImages = sprite.getImages();
-            int imageCount = 0;
-
-            SpriteImagePool.writeImage(writer, sprite.getMainImage());
-
-            for (int imageIndex = 0; imageIndex < spriteImages.size(); imageIndex++) {
-                if (spriteImages.get(imageIndex).getPool() == images) {
-                    imageCount++;
-                }
-            }
-
-            writer.writeInt(imageCount);
+            SpriteImage firstImage = null;
+            SpriteImage previousImage = null;
 
             for (int imageIndex = 0; imageIndex < spriteImages.size(); imageIndex++) {
                 SpriteImage image = spriteImages.get(imageIndex);
 
-                if (image.getPool() == images) {
-                    SpriteImagePool.writeImage(writer, image);
+                if (image.getPool() != images) {
+                    continue;
                 }
+
+                if (previousImage == null) {
+                    firstImage = image;
+                } else {
+                    nextImages[previousImage.getIndex()] = image;
+                }
+
+                previousImage = image;
             }
+
+            SpriteImagePool.writeImage(writer, sprite.getMainImage());
+            SpriteImagePool.writeImage(writer, firstImage);
+        }
+
+        writer.writeInt(nextImages.length);
+
+        for (SpriteImage nextImage : nextImages) {
+            SpriteImagePool.writeImage(writer, nextImage);
         }
     }
 
     /**
      * Reads the state written by {@link #writeSnapshot} into the pool, after its slots, its columns and the images were read. Every sprite's image
      * list then holds the images of the image pool; the game rebuilds the selection images of the local pools after the read. The snapshot fits
-     * the pool when its native capacity and capacity are the pool's and the rows and the image lists name entries the game has.
+     * the pool when its native capacity and capacity are the pool's, the rows and the image lists name entries the game has and no image is
+     * listed twice.
      *
      * @param reader the reader of the snapshot
      * @param images the image pool of the game, or {@code null} if the game has none
@@ -820,31 +831,40 @@ public final class SpritePool {
 
         reader.readLength(capacity);
 
-        int imageCapacity = images == null ? 0 : images.getCapacity();
+        SpriteImage[] mainImages = new SpriteImage[capacity];
+        SpriteImage[] firstImages = new SpriteImage[capacity];
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            mainImages[poolIndex]  = SpriteImagePool.readImage(reader, images);
+            firstImages[poolIndex] = SpriteImagePool.readImage(reader, images);
+        }
+
+        SpriteImage[] nextImages = new SpriteImage[images == null ? 0 : images.getCapacity()];
+
+        reader.readLength(nextImages.length);
+
+        for (int imageIndex = 0; imageIndex < nextImages.length; imageIndex++) {
+            nextImages[imageIndex] = SpriteImagePool.readImage(reader, images);
+        }
+
+        boolean[] listed = new boolean[nextImages.length];
         List<SpriteImage> spriteImages = new ArrayList<>();
 
         for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
-            SpriteImage mainImage = SpriteImagePool.readImage(reader, images);
-            int imageCount = reader.readInt();
-
-            if (imageCount < 0 || imageCount > imageCapacity) {
-                throw Exceptions.newIOException("The state snapshot gives the sprite {0} {1} images, the image pool has {2}.",
-                                                poolIndex, imageCount, imageCapacity);
-            }
-
             spriteImages.clear();
 
-            for (int imageIndex = 0; imageIndex < imageCount; imageIndex++) {
-                SpriteImage image = SpriteImagePool.readImage(reader, images);
-
-                if (image == null) {
-                    throw Exceptions.newIOException("The state snapshot lists no image in the image list of the sprite {0}.", poolIndex);
+            for (SpriteImage image = firstImages[poolIndex]; image != null; image = nextImages[image.getIndex()]) {
+                if (listed[image.getIndex()]) {
+                    throw Exceptions.newIOException("The state snapshot lists the image {0} twice, in the image list of the sprite {1}.",
+                                                    image.getIndex(), poolIndex);
                 }
+
+                listed[image.getIndex()] = true;
 
                 spriteImages.add(image);
             }
 
-            this.pool.get(poolIndex).restoreSavedImages(spriteImages, mainImage);
+            this.pool.get(poolIndex).restoreSavedImages(spriteImages, mainImages[poolIndex]);
         }
     }
 

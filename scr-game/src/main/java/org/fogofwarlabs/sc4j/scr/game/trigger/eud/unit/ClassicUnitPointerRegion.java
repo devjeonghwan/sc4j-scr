@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
@@ -126,7 +127,8 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
         return new ClassicUnitPointerRegion(pool,
                                             LocalInterfaceState.INTERFACE_SELECTION_ADDRESS, LocalSelection.CAPACITY,
                                             state::getInterfaceSelectedPoolIndex,
-                                            state::setInterfaceSelectedPoolIndexRaw);
+                                            state::setInterfaceSelectedPoolIndexRaw,
+                                            StateScope.LOCAL);
     }
 
     /**
@@ -159,7 +161,8 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
         return new ClassicUnitPointerRegion(pool,
                                             LOCAL_SELECTION, LocalSelection.CAPACITY,
                                             slot -> selection.get().getSelectedPoolIndex(slot),
-                                            (slot, poolIndex) -> selection.get().setSelectedPoolIndexRaw(slot, poolIndex));
+                                            (slot, poolIndex) -> selection.get().setSelectedPoolIndexRaw(slot, poolIndex),
+                                            StateScope.LOCAL);
     }
 
 
@@ -172,8 +175,17 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
     private final int @NotNull [] shadowValues;
     private final boolean @NotNull [] shadowSet;
 
+    private final @NotNull StateScope readScope;
+
 
     private ClassicUnitPointerRegion(@NotNull UnitPool pool, int base, int slotCount, @NotNull IntUnaryOperator reader, @NotNull SlotWriter writer) {
+        this(pool, base, slotCount, reader, writer, StateScope.SHARED);
+    }
+
+    private ClassicUnitPointerRegion(@NotNull UnitPool pool,
+                                     int base, int slotCount,
+                                     @NotNull IntUnaryOperator reader, @NotNull SlotWriter writer,
+                                     @NotNull StateScope readScope) {
         this.pool = pool;
 
         this.base   = base;
@@ -182,6 +194,8 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
         this.shadowValues = new int[slotCount];
         this.shadowSet    = new boolean[slotCount];
+
+        this.readScope = readScope;
     }
 
 
@@ -199,6 +213,18 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
     @Override
     public int getSize() {
         return this.shadowSet.length * Integer.BYTES;
+    }
+
+    /**
+     * Returns the scope of the state a read of a byte range shows.
+     *
+     * @param offset the offset of the first byte, below {@link #getSize()}
+     * @param length the number of bytes
+     * @return {@link StateScope#LOCAL} for the local and interface selections, else {@link StateScope#SHARED}
+     */
+    @Override
+    public @NotNull StateScope getReadScope(int offset, int length) {
+        return this.readScope;
     }
 
 

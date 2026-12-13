@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -32,6 +34,9 @@ import java.util.Arrays;
  * executed record that does not preserve. Its trigger ({@link #getTrigger()}) reads the conditions and actions of the execution's current
  * definition on every run, so the record writes of the EUD emulation take effect. The engine hashes and snapshots nothing of it; its hash and
  * save are SC:R's own.
+ * <p>
+ * An execution whose conditions read machine state is a machine execution ({@link #isMachineExecution()}): each machine may run its actions
+ * differently, so the shared state hash leaves its execution state out. The mark stays for the rest of the game.
  */
 public final class ScrRunningTrigger implements RunningTrigger {
     /**
@@ -39,7 +44,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
+     * The multiplier that combines the fields of {@link #computeStateHash(int, StateScope)}.
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -137,6 +142,10 @@ public final class ScrRunningTrigger implements RunningTrigger {
     int executionFlags;
     int currentActionIndex;
     long startedActions;
+    /**
+     * Whether the conditions of an execution of this record read machine state ({@link TriggerMachineReads}).
+     */
+    private boolean machineExecution;
 
     /**
      * The trigger context the execution is bound to ({@link #bind}), {@code null} before.
@@ -193,6 +202,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         this.executionFlags     = executionFlags;
         this.currentActionIndex = currentActionIndex;
         this.startedActions     = startedActions;
+        this.machineExecution   = false;
 
         this.context = null;
         this.player  = 0;
@@ -366,6 +376,14 @@ public final class ScrRunningTrigger implements RunningTrigger {
         return this.recordBytesWritten;
     }
 
+    /**
+     * @return {@code true} if the conditions of an execution of this record read machine state, so its execution state may differ between
+     *         machines, {@code false} otherwise
+     */
+    boolean isMachineExecution() {
+        return this.machineExecution;
+    }
+
 
     /**
      * Binds the execution to the trigger context of its game and the player it runs for: the owner of the trigger list that holds it when the
@@ -385,7 +403,14 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Starts this execution over for another record, as a new execution with these values would be.
+     * Marks the execution as a machine execution ({@link #isMachineExecution()}); a marked execution stays marked.
+     */
+    void markMachineExecution() {
+        this.machineExecution = true;
+    }
+
+    /**
+     * Starts this execution over for another record, as a new execution with these values would be, without the machine execution mark.
      *
      * @param definition         the record definition
      * @param executionFlags     the execution flags DWORD
@@ -397,6 +422,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         this.executionFlags     = executionFlags;
         this.currentActionIndex = currentActionIndex;
         this.startedActions     = startedActions;
+        this.machineExecution   = false;
 
         this.recordBytes        = null;
         this.recordBytesWritten = false;
@@ -510,8 +536,8 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Writes the execution: the player it runs for, the execution flags, the cursor and the started bits, whether it keeps record bytes, then the
-     * kept record bytes, from which its definition is decoded, or else its record bytes with the execution state
+     * Writes the execution: the player it runs for, the execution flags, the cursor, the started bits and the machine execution mark, whether it
+     * keeps record bytes, then the kept record bytes, from which its definition is decoded, or else its record bytes with the execution state
      * ({@link TriggerRecordCodec#exportRecord}), and whether a write changed the kept record bytes.
      *
      * @param writer the writer of the snapshot
@@ -521,6 +547,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         writer.writeInt(this.executionFlags);
         writer.writeInt(this.currentActionIndex);
         writer.writeLong(this.startedActions);
+        writer.writeBoolean(this.machineExecution);
 
         if (writer.writePresence(this.recordBytes)) {
             writer.writeBytes(this.recordBytes);
@@ -545,6 +572,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         int restoredFlags = reader.readInt();
         int restoredActionIndex = reader.readInt();
         long restoredStartedActions = reader.readLong();
+        boolean restoredMachineExecution = reader.readBoolean();
         boolean kept = reader.readBoolean();
 
         reader.readBytes(scratch);
@@ -565,6 +593,8 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         this.reset(restoredDefinition, restoredFlags, restoredActionIndex, restoredStartedActions);
 
+        this.machineExecution = restoredMachineExecution;
+
         if (this.player != restoredPlayer) {
             this.player  = restoredPlayer;
             this.trigger = null;
@@ -575,18 +605,31 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Adds what {@link #writeSnapshot} writes to a diagnostic hash: the definition and execution state of this execution, the player it runs for,
-     * whether it keeps record bytes, whether a write changed them and the written record bytes. Kept record bytes that no write changed are the
-     * bytes the definition was decoded from and add only their presence. The hash of the written record bytes is kept until the next write or
-     * snapshot read.
+     * Adds what {@link #writeSnapshot} writes to a diagnostic hash: the definition of this execution, its machine execution mark, its execution
+     * state, the player it runs for, whether it keeps record bytes, whether a write changed them and the written record bytes. Kept record bytes
+     * that no write changed are the bytes the definition was decoded from and add only their presence. The hash of the written record bytes is
+     * kept until the next write or snapshot read.
+     * <p>
+     * In the shared pass a machine execution ({@link #isMachineExecution()}) adds {@link MachineEntries#PLACEHOLDER} in place of its execution
+     * state (the execution flags, the cursor and the started bits) and of its record bytes, which hold the execution state too, then the player it
+     * runs for.
      *
-     * @param hash the preceding hash
+     * @param hash  the preceding hash
+     * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash including this execution
      */
-    int computeStateHash(int hash) {
+    int computeStateHash(int hash, @NotNull StateScope scope) {
         byte[] bytes = this.recordBytes;
 
         hash = this.definition.computeStateHash(hash);
+        hash = HASH_MULTIPLIER * hash + (this.machineExecution ? 1 : 0);
+
+        if (this.machineExecution && scope == StateScope.SHARED) {
+            hash = HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
+
+            return HASH_MULTIPLIER * hash + this.player;
+        }
+
         hash = HASH_MULTIPLIER * hash + this.executionFlags;
         hash = HASH_MULTIPLIER * hash + this.currentActionIndex;
         hash = HASH_MULTIPLIER * hash + Long.hashCode(this.startedActions);

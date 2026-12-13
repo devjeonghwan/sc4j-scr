@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -68,21 +69,31 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#computeStateHash}).
+     * Mixes whether the trigger context is installed, then its state in the pass of the scope ({@link ScrTriggerContext#computeStateHash}).
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         ScrTriggerContext triggerContext = this.context;
 
         hash.mixBoolean(triggerContext != null);
 
         if (triggerContext != null) {
-            hash.mix(triggerContext.computeStateHash(0));
+            hash.mix(triggerContext.computeStateHash(0, scope));
         }
+    }
+
+    /**
+     * @return {@code true}, as the shared pass leaves out the execution state of the records marked as machine executions
+     *         ({@link ScrRunningTrigger#isMachineExecution()})
+     */
+    @Override
+    public boolean hasMachineEntries() {
+        return true;
     }
 
     /**

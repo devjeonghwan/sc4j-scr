@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -1226,11 +1227,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     private int layoutVersion;
 
     /**
-     * The write observers ({@link #addWriteObserver}) and the unsigned bases and ends of their ranges, in the order they were added.
+     * The write observers ({@link #addWriteObserver}).
      */
-    private @NotNull ClassicWriteObserver @NotNull [] writeObservers;
-    private long @NotNull [] observedBases;
-    private long @NotNull [] observedEnds;
+    private final @NotNull ClassicWriteObservers writeObservers;
 
     /**
      * The regions of the memory sources ({@link #provide}) in the order they were added, with the state hash digest of each and the change count
@@ -1269,9 +1268,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         this.layoutVersion = 0;
 
-        this.writeObservers = new ClassicWriteObserver[0];
-        this.observedBases  = new long[0];
-        this.observedEnds   = new long[0];
+        this.writeObservers = new ClassicWriteObservers();
 
         this.provided             = new ClassicRegion[0];
         this.providedDigests      = new int[0];
@@ -1409,15 +1406,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             throw Exceptions.newIllegalArgumentException("The observed range size must be positive: {0}", size);
         }
 
-        int count = this.writeObservers.length;
-
-        this.writeObservers = Arrays.copyOf(this.writeObservers, count + 1);
-        this.observedBases  = Arrays.copyOf(this.observedBases, count + 1);
-        this.observedEnds   = Arrays.copyOf(this.observedEnds, count + 1);
-
-        this.writeObservers[count] = observer;
-        this.observedBases[count]  = base & DWORD_MASK;
-        this.observedEnds[count]   = (base & DWORD_MASK) + size;
+        this.writeObservers.add(base, size, observer);
     }
 
     /**
@@ -1616,7 +1605,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             ClassicRegion region = this.sorted[index];
 
             if (!region.isMachineState()) {
-                parts.add(names[index], hash -> hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0)));
+                parts.add(names[index], (hash, scope) -> hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0)));
             }
         }
 
@@ -1626,7 +1615,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             if (!region.isMachineState()) {
                 int digest = this.findProvidedDigest(index);
 
-                parts.add(createPartName(PROVIDED_HASH_PART, region), hash -> hash.mix(region.getBase()).mix(digest));
+                parts.add(createPartName(PROVIDED_HASH_PART, region), (hash, scope) -> hash.mix(region.getBase()).mix(digest));
             }
         }
     }
@@ -1690,40 +1679,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
         return digest;
-    }
-
-    /**
-     * Tells whether an observer's range holds a byte of an aligned DWORD.
-     *
-     * @param address the aligned classic address
-     * @return {@code true} if a write to the DWORD calls an observer, {@code false} otherwise
-     */
-    private boolean isObserved(int address) {
-        long target = address & DWORD_MASK;
-
-        for (int index = 0; index < this.writeObservers.length; index++) {
-            if (target + Integer.BYTES > this.observedBases[index] && target < this.observedEnds[index]) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Calls the observers whose range holds an aligned DWORD write.
-     *
-     * @param address the aligned classic address
-     * @param value   the DWORD the write stores
-     */
-    private void notifyWrite(int address, int value) {
-        long target = address & DWORD_MASK;
-
-        for (int index = 0; index < this.writeObservers.length; index++) {
-            if (target + Integer.BYTES > this.observedBases[index] && target < this.observedEnds[index]) {
-                this.writeObservers[index].onWrite(address, value);
-            }
-        }
     }
 
     /**
@@ -1963,8 +1918,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         int regionIndex = this.requireRegionIndex(address);
         ClassicRegion region = this.sorted[regionIndex];
 
-        if (this.writeObservers.length != 0) {
-            this.notifyWrite(address, value);
+        if (!this.writeObservers.isEmpty()) {
+            this.writeObservers.notifyWrite(address, value);
         }
 
         if (region.isWriteIgnored() && !this.overlapsOverlay(address)) {
@@ -2095,6 +2050,28 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
+     * Returns the scope of the state the DWORD selected by already encoded operands shows: that of the bytes of the region holding it
+     * ({@link ClassicRegion#getReadScope}), {@link StateScope#SHARED} outside every region.
+     *
+     * @param playerOperand the encoded address index, not a player selector
+     * @param unitOperand   the unsigned unit WORD
+     * @return the scope of the DWORD
+     */
+    @Override
+    public @NotNull StateScope getExtendedDeathsReadScope(int playerOperand, int unitOperand) {
+        int address = getAddress(playerOperand, unitOperand);
+        ClassicRegion region = this.findRegion(address);
+
+        if (region == null) {
+            return StateScope.SHARED;
+        }
+
+        int offset = address - region.getBase();
+
+        return region.getReadScope(offset, Math.min(Integer.BYTES, region.getSize() - offset));
+    }
+
+    /**
      * Sets a DWORD selected by already encoded operands using a supported modifier. Earlier action mutations remain
      * visible if this operation fails.
      *
@@ -2115,10 +2092,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 int offset = (int) ((address & DWORD_MASK) - this.sortedBases[regionIndex]);
 
                 if (this.sortedEnds[regionIndex] - (address & DWORD_MASK) >= Integer.BYTES && !region.isWriteIgnored()) {
-                    if (this.writeObservers.length != 0 && this.isObserved(address)) {
+                    if (!this.writeObservers.isEmpty() && this.writeObservers.isObserved(address)) {
                         int stored = modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(region.readDword(offset), modifier, amount);
 
-                        this.notifyWrite(address, stored);
+                        this.writeObservers.notifyWrite(address, stored);
                     }
 
                     region.writeModified(offset, modifier, amount);

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -712,6 +713,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     @Nullable ScrTriggerSystem.ExtendedDeathsOperations extendedDeathsOperations;
     int extendedDeathsMode;
     /**
+     * The machine state the running execution reads, which decides the machine marks of its record and of the death counts it writes; outside
+     * the hash, as it follows no execution between executions.
+     */
+    final @NotNull TriggerMachineReads machineReads;
+    /**
      * The classic trigger lists of the EUD emulation, built with the address space.
      */
     @Nullable ClassicTriggerMirror triggerMirror;
@@ -838,6 +844,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.countCacheGap            = new int[LEADERBOARD_PAIRS_DWORD];
         this.extendedDeathsOperations = null;
         this.extendedDeathsMode       = 0;
+        this.machineReads             = new TriggerMachineReads(this);
         this.triggerMirror            = null;
         this.emptyTrigger             = null;
         this.regionRecord             = null;
@@ -3254,12 +3261,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * ({@link #computeMachineStateHash}). It also leaves out the wait frame duration and the instruction limit, which the
      * caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an update takes, and the
      * countdown display, which is presentation.
+     * <p>
+     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}).
      *
-     * @param hash the preceding diagnostic hash
+     * @param hash  the preceding diagnostic hash
+     * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash including retained scheduling effects
      * @throws NullPointerException if the bound trigger players have no record lists
      */
-    public int computeStateHash(int hash) {
+    public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = this.computeSchedulingStateHash(hash);
         hash = this.computeLeaderboardStateHash(hash);
         hash = this.computeEvaluationStateHash(hash);
@@ -3267,7 +3277,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         if (this.playerRecords != null) {
             for (int player = 0; player < this.playerRecords.length; player++) {
-                hash = this.computeRecordStateHash(hash, player);
+                hash = this.computeRecordStateHash(hash, player, scope);
             }
         }
 
@@ -3276,47 +3286,49 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = this.computeLocationStateHash(hash);
         hash = this.computeExtendedDeathsStateHash(hash);
 
-        return this.computeEmulationStateHash(hash);
+        return this.computeEmulationStateHash(hash, scope);
     }
 
     /**
-     * Adds the parts of the state {@link #computeStateHash} adds to a breakdown under construction, each hashed alone: {@code scheduling},
-     * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
-     * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
+     * Adds the parts of the state {@link #computeStateHash} adds in the shared pass to a breakdown under construction, each hashed alone:
+     * {@code scheduling}, {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls},
+     * {@code objectives}, {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
      * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}.
      *
      * @param parts the parts of the breakdown
      * @throws NullPointerException if the bound trigger players have no record lists
      */
     public void contributeStateHashParts(@NotNull StateHashParts parts) {
-        parts.add(SCHEDULING_HASH_PART, hash -> hash.mix(this.computeSchedulingStateHash(0)));
-        parts.add(LEADERBOARD_HASH_PART, hash -> hash.mix(this.computeLeaderboardStateHash(0)));
-        parts.add(EVALUATION_HASH_PART, hash -> hash.mix(this.computeEvaluationStateHash(0)));
-        parts.add(PLAYERS_HASH_PART, hash -> hash.mix(this.computePlayerStateHash(0)));
+        parts.add(SCHEDULING_HASH_PART, (hash, scope) -> hash.mix(this.computeSchedulingStateHash(0)));
+        parts.add(LEADERBOARD_HASH_PART, (hash, scope) -> hash.mix(this.computeLeaderboardStateHash(0)));
+        parts.add(EVALUATION_HASH_PART, (hash, scope) -> hash.mix(this.computeEvaluationStateHash(0)));
+        parts.add(PLAYERS_HASH_PART, (hash, scope) -> hash.mix(this.computePlayerStateHash(0)));
 
         if (this.playerRecords != null) {
             for (int index = 0; index < this.playerRecords.length; index++) {
                 int player = index;
 
-                parts.add(RECORDS_HASH_PART_PREFIX + player, hash -> hash.mix(this.computeRecordStateHash(0, player)));
+                parts.add(RECORDS_HASH_PART_PREFIX + player, (hash, scope) -> hash.mix(this.computeRecordStateHash(0, player, scope)));
             }
         }
 
-        parts.add(CONTROLS_HASH_PART, hash -> hash.mix(this.computeControlStateHash(0)));
-        parts.add(OBJECTIVES_HASH_PART, hash -> hash.mix(this.computeObjectiveStateHash(0)));
-        parts.add(LOCATIONS_HASH_PART, hash -> hash.mix(this.computeLocationStateHash(0)));
-        parts.add(EXTENDED_DEATHS_HASH_PART, hash -> hash.mix(this.computeExtendedDeathsStateHash(0)));
+        parts.add(CONTROLS_HASH_PART, (hash, scope) -> hash.mix(this.computeControlStateHash(0)));
+        parts.add(OBJECTIVES_HASH_PART, (hash, scope) -> hash.mix(this.computeObjectiveStateHash(0)));
+        parts.add(LOCATIONS_HASH_PART, (hash, scope) -> hash.mix(this.computeLocationStateHash(0)));
+        parts.add(EXTENDED_DEATHS_HASH_PART, (hash, scope) -> hash.mix(this.computeExtendedDeathsStateHash(0)));
 
         if (this.extendedDeathsOperations instanceof ClassicAddressSpace space) {
             ClassicTriggerMirror mirror = this.triggerMirror;
 
-            parts.add(MIRROR_HASH_PART, hash -> hash.mixBoolean(mirror != null).mix(mirror == null ? 0 : mirror.computeStateHash(0, this)));
+            parts.add(MIRROR_HASH_PART,
+                      (hash, scope) -> hash.mixBoolean(mirror != null).mix(mirror == null ? 0 : mirror.computeStateHash(0, this, scope)));
             space.contributeStateHashParts(parts);
         }
 
         ScrRunningTrigger empty = this.emptyTrigger;
 
-        parts.add(EMPTY_TRIGGER_HASH_PART, hash -> hash.mixBoolean(empty != null).mix(empty == null ? 0 : empty.computeStateHash(0)));
+        parts.add(EMPTY_TRIGGER_HASH_PART,
+                  (hash, scope) -> hash.mixBoolean(empty != null).mix(empty == null ? 0 : empty.computeStateHash(0, scope)));
     }
 
     private int computeSchedulingStateHash(int hash) {
@@ -3394,7 +3406,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
     }
 
-    private int computeRecordStateHash(int hash, int player) {
+    private int computeRecordStateHash(int hash, int player, @NotNull StateScope scope) {
         ScrRunningTrigger[][] records = this.playerRecords;
 
         if (records == null) {
@@ -3402,7 +3414,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         for (ScrRunningTrigger record : records[player]) {
-            hash = record.computeStateHash(hash);
+            hash = record.computeStateHash(hash, scope);
         }
 
         return hash;
@@ -3511,10 +3523,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * trigger lists ({@link ClassicTriggerMirror#computeStateHash}) and its regions ({@link ClassicAddressSpace#computeStateHash}), then whether
      * the fallback record of the classic trigger walk has an execution, and its state ({@link ScrRunningTrigger#computeStateHash}).
      *
-     * @param hash the preceding diagnostic hash
+     * @param hash  the preceding diagnostic hash
+     * @param scope the scope of the state hash pass
      * @return the hash including the EUD emulation
      */
-    private int computeEmulationStateHash(int hash) {
+    private int computeEmulationStateHash(int hash, @NotNull StateScope scope) {
         ClassicAddressSpace space = this.extendedDeathsOperations instanceof ClassicAddressSpace classic ? classic : null;
 
         hash = HASH_MULTIPLIER * hash + (space == null ? 0 : 1);
@@ -3523,7 +3536,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + (this.triggerMirror == null ? 0 : 1);
 
             if (this.triggerMirror != null) {
-                hash = this.triggerMirror.computeStateHash(hash, this);
+                hash = this.triggerMirror.computeStateHash(hash, this, scope);
             }
 
             hash = space.computeStateHash(hash);
@@ -3532,7 +3545,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + (this.emptyTrigger == null ? 0 : 1);
 
         if (this.emptyTrigger != null) {
-            hash = this.emptyTrigger.computeStateHash(hash);
+            hash = this.emptyTrigger.computeStateHash(hash, scope);
         }
 
         return hash;

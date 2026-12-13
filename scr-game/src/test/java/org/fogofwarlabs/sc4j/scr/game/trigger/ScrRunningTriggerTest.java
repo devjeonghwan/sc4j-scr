@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -74,6 +75,7 @@ final class ScrRunningTriggerTest {
             writer.writeInt(this.running.executionFlags);
             writer.writeInt(this.running.currentActionIndex);
             writer.writeLong(this.running.startedActions);
+            writer.writeBoolean(false);
             writer.writeBoolean(true);
             writer.writeBytes(new byte[this.keptLength]);
             writer.writeBoolean(false);
@@ -465,12 +467,12 @@ final class ScrRunningTriggerTest {
 
         running.startedActions = 1L << WAIT_ACTION;
 
-        int hash = running.computeStateHash(0);
+        int hash = running.computeStateHash(0, StateScope.MACHINE);
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(running), new ExecutionPart(running));
 
         Assertions.assertEquals(1L << WAIT_ACTION, running.startedActions);
-        Assertions.assertEquals(hash, running.computeStateHash(0));
+        Assertions.assertEquals(hash, running.computeStateHash(0, StateScope.MACHINE));
     }
 
     @Test
@@ -480,14 +482,14 @@ final class ScrRunningTriggerTest {
 
         Assertions.assertTrue(masked.definition.getAction(SET_DEATHS_ACTION).isMasked());
         Assertions.assertFalse(unmasked.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertNotEquals(masked.computeStateHash(0), unmasked.computeStateHash(0));
+        Assertions.assertNotEquals(masked.computeStateHash(0, StateScope.MACHINE), unmasked.computeStateHash(0, StateScope.MACHINE));
 
-        int hash = masked.computeStateHash(0);
+        int hash = masked.computeStateHash(0, StateScope.MACHINE);
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(masked), new ExecutionPart(masked));
 
         Assertions.assertTrue(masked.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertEquals(hash, masked.computeStateHash(0));
+        Assertions.assertEquals(hash, masked.computeStateHash(0, StateScope.MACHINE));
     }
 
     @Test
@@ -498,17 +500,17 @@ final class ScrRunningTriggerTest {
         running.writeByte(TriggerRecordCodec.FLAGS_OFFSET, TriggerFlags.EXECUTION_DISABLED);
         running.setDone(false);
 
-        int written = running.computeStateHash(0);
+        int written = running.computeStateHash(0, StateScope.MACHINE);
 
         running.writeByte(TriggerRecordCodec.FLAGS_OFFSET, 0);
 
-        int writtenBack = running.computeStateHash(0);
+        int writtenBack = running.computeStateHash(0, StateScope.MACHINE);
 
         Assertions.assertNotEquals(written, writtenBack);
 
         running.bind(context, OTHER_PLAYER);
 
-        Assertions.assertNotEquals(writtenBack, running.computeStateHash(0));
+        Assertions.assertNotEquals(writtenBack, running.computeStateHash(0, StateScope.MACHINE));
 
         ScrRunningTrigger other = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
 
@@ -517,7 +519,7 @@ final class ScrRunningTriggerTest {
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(other), new ExecutionPart(running));
 
-        Assertions.assertEquals(other.computeStateHash(0), running.computeStateHash(0));
+        Assertions.assertEquals(other.computeStateHash(0, StateScope.MACHINE), running.computeStateHash(0, StateScope.MACHINE));
     }
 
     @Test
@@ -540,7 +542,7 @@ final class ScrRunningTriggerTest {
         Assertions.assertTrue(target.isRecordBytesWritten());
         Assertions.assertTrue(target.isWaiting());
         Assertions.assertEquals(MINERALS + 1, target.definition.getAction(SET_RESOURCES_ACTION).getSecondaryOperand());
-        Assertions.assertEquals(written.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(written.computeStateHash(0, StateScope.MACHINE), target.computeStateHash(0, StateScope.MACHINE));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(written)),
                                      SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
     }
@@ -557,8 +559,37 @@ final class ScrRunningTriggerTest {
         Assertions.assertArrayEquals(TriggerRecordCodec.exportRecord(source), TriggerRecordCodec.exportRecord(target));
         Assertions.assertFalse(target.isRecordBytesWritten());
         Assertions.assertTrue(target.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(source.computeStateHash(0, StateScope.MACHINE), target.computeStateHash(0, StateScope.MACHINE));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(source)),
                                      SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
+    }
+
+    @Test
+    void shared_state_hash_should_leave_out_the_execution_state_of_a_machine_execution() {
+        ScrRunningTrigger first = createSetDeathsExecution(UNMASKED_MARKER);
+        ScrRunningTrigger second = createSetDeathsExecution(UNMASKED_MARKER);
+        int unmarked = first.computeStateHash(0, StateScope.SHARED);
+
+        first.markMachineExecution();
+        second.markMachineExecution();
+        second.setRepeating(true);
+        second.currentActionIndex = SET_DEATHS_ACTION;
+
+        Assertions.assertEquals(first.computeStateHash(0, StateScope.SHARED), second.computeStateHash(0, StateScope.SHARED));
+        Assertions.assertNotEquals(first.computeStateHash(0, StateScope.MACHINE), second.computeStateHash(0, StateScope.MACHINE));
+        Assertions.assertNotEquals(unmarked, first.computeStateHash(0, StateScope.SHARED), "the mark stays in the shared hash");
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_machine_execution_mark() throws IOException {
+        ScrRunningTrigger source = createSetDeathsExecution(UNMASKED_MARKER);
+        ScrRunningTrigger target = createSetDeathsExecution(UNMASKED_MARKER);
+
+        source.markMachineExecution();
+
+        SystemSnapshotScenario.copySnapshot(new ExecutionPart(source), new ExecutionPart(target));
+
+        Assertions.assertTrue(target.isMachineExecution());
+        Assertions.assertEquals(source.computeStateHash(0, StateScope.SHARED), target.computeStateHash(0, StateScope.SHARED));
     }
 }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -273,7 +274,7 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(triggers);
 
-        text.append(triggers.computeStateHash(0));
+        text.append(triggers.computeStateHash(0, StateScope.MACHINE));
         text.append(" acc=");
 
         UnitAccounting accounting = state.getPlayerTable().getUnitAccounting();

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
@@ -54,6 +55,18 @@ public final class ClassicViewRegion implements ClassicRegion {
     @Override
     public int getSize() {
         return this.size;
+    }
+
+    /**
+     * Returns the scope of the state a read of a byte range shows.
+     *
+     * @param offset the offset of the first byte, below {@link #getSize()}
+     * @param length the number of bytes
+     * @return {@link StateScope#LOCAL}, as the region shows the local view
+     */
+    @Override
+    public @NotNull StateScope getReadScope(int offset, int length) {
+        return StateScope.LOCAL;
     }
 
     /**

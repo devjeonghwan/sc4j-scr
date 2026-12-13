@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -60,6 +61,18 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
          * @param amount        the action DWORD
          */
         void setExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount);
+
+        /**
+         * Returns the scope of the state the DWORD selected by already encoded operands shows
+         * ({@link org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion#getReadScope}).
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @return the scope of the DWORD, {@link StateScope#SHARED} by default
+         */
+        default @NotNull StateScope getExtendedDeathsReadScope(int playerOperand, int unitOperand) {
+            return StateScope.SHARED;
+        }
     }
 
     /**
@@ -507,7 +520,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     /**
      * Evaluates one running trigger as the body of the trigger loop: the record is bound to the player whose walk runs it
      * ({@link ScrRunningTrigger#bind}), a disabled record is skipped, a record with running actions resumes them, otherwise the conditions are
-     * tested and the actions run from the first.
+     * tested and the actions run from the first. The machine reads of the context follow the execution ({@link TriggerMachineReads}).
      *
      * @param context     the trigger context
      * @param record      the running trigger
@@ -529,19 +542,29 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.currentRecordIndex       = recordIndex;
         context.currentRecordInitialized = true;
 
+        TriggerMachineReads machineReads = context.machineReads;
+
         if ((record.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) != 0) {
+            machineReads.startResumedActions(record);
             TriggerActionsUtils.executeActions(context, record);
+            machineReads.end();
 
             return;
         }
 
+        machineReads.startConditions(record);
+
         boolean passed = conditions != null ? conditions.test(context) : TriggerConditions.testConditions(context, record.definition);
+
+        machineReads.endConditions(record);
 
         if (passed) {
             record.currentActionIndex = 0;
 
             TriggerActionsUtils.executeActions(context, record);
         }
+
+        machineReads.end();
     }
 
     /**

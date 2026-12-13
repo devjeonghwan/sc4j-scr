@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -460,13 +461,15 @@ final class ClassicTriggerMirror {
     /**
      * Adds the values {@link #writeSnapshot} writes to a diagnostic hash: the heads, the base of the next node and the node count, then for every
      * node its base, the player and position of its running trigger, whether the running triggers still hold the trigger there
-     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution ({@link ScrRunningTrigger#computeStateHash}), and its links.
+     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution in the pass of a scope
+     * ({@link ScrRunningTrigger#computeStateHash}), and its links.
      *
      * @param hash    the hash so far
      * @param context the trigger context whose running triggers the nodes show
+     * @param scope   the scope of the state hash pass
      * @return the hash with the lists mixed in
      */
-    int computeStateHash(int hash, @NotNull ScrTriggerContext context) {
+    int computeStateHash(int hash, @NotNull ScrTriggerContext context, @NotNull StateScope scope) {
         for (int value : this.heads) {
             hash = HASH_MULTIPLIER * hash + value;
         }
@@ -483,7 +486,7 @@ final class ClassicTriggerMirror {
             hash = HASH_MULTIPLIER * hash + (attached ? 1 : 0);
 
             if (!attached) {
-                hash = node.trigger.computeStateHash(hash);
+                hash = node.trigger.computeStateHash(hash, scope);
             }
 
             hash = HASH_MULTIPLIER * hash + node.previous;

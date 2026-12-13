@@ -2752,7 +2752,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the state this game system keeps itself, without the values that follow the local player: the counters, the frame
      * ({@link GameFrame#computeStateHash}), the registered map strings, the execution scope, the foliage ({@link Foliage#computeStateHash}), the
@@ -2760,10 +2760,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * the temporary creep flag, the unit strength tables, the order pool and the selection ({@link UnitSelection#computeStateHash}). It mixes no
      * state of the simulation plugins ({@link ScrSimulationPlugin}).
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.getCurrentFrame());
         hash.mix(this.turnCount);
         hash.mixBoolean(this.cheatsEnabled);

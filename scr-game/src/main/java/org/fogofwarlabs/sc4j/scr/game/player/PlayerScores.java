@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
@@ -17,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Objects;
 
 /**
  * Retains the death, kill and score counters of the game context that the trigger conditions Deaths, Kill and Score and the actions Set Deaths and
@@ -105,9 +108,21 @@ public final class PlayerScores {
         };
     }
 
+    /**
+     * Returns the index in the death column ({@link PlayerUnitCounts#ofColumn}, {@code player * UNIT_COUNT + type}) of a death table index.
+     *
+     * @throws IndexOutOfBoundsException if the index is outside the death table
+     */
+    private static int getDeathColumnIndex(int index) {
+        Objects.checkIndex(index, PlayerUnitCounts.NATIVE_COUNT);
+
+        return index % PlayerTable.PLAYER_SLOTS * UnitsDat.UNIT_COUNT + index / PlayerTable.PLAYER_SLOTS;
+    }
+
 
     private final @NotNull PlayerUnitCounts deaths;
     private final @NotNull PlayerUnitCounts kills;
+    private final @NotNull MachineEntries machineDeaths;
 
     private final int @NotNull [] unitsLost;
     private final int @NotNull [] unitsKilled;
@@ -130,6 +145,8 @@ public final class PlayerScores {
     public PlayerScores(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
         this.deaths = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.DEATHS));
         this.kills  = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.KILLS));
+
+        this.machineDeaths = units.getMachineEntries(PlayerProgressColumns.DEATHS);
 
         this.unitsLost     = new int[PlayerTable.PLAYER_SLOTS];
         this.unitsKilled   = new int[PlayerTable.PLAYER_SLOTS];
@@ -163,6 +180,47 @@ public final class PlayerScores {
      */
     public @NotNull PlayerUnitCounts getKillTable() {
         return this.kills;
+    }
+
+    /**
+     * Checks whether a death count is marked as machine state ({@link #setMachineDeath}).
+     *
+     * @return {@code true} if a death count is marked, {@code false} otherwise
+     */
+    public boolean hasMachineDeaths() {
+        return !this.machineDeaths.isEmpty();
+    }
+
+    /**
+     * Checks whether a death count holds machine state ({@link #setMachineDeath}).
+     *
+     * @param index the index of the death count in the death table, {@code type * PLAYER_SLOTS + player}, below
+     *              {@link PlayerUnitCounts#NATIVE_COUNT}
+     * @return {@code true} if the death count is marked, {@code false} otherwise
+     * @throws IndexOutOfBoundsException if the index is outside the death table
+     */
+    public boolean isMachineDeath(int index) {
+        return this.machineDeaths.isMarked(getDeathColumnIndex(index));
+    }
+
+    /**
+     * Marks or unmarks a death count as machine state: a value that a machine may hold differently from the other machines, as a trigger derived
+     * it from machine or local state. The shared state hash leaves a marked death count out
+     * ({@link MachineEntries}).
+     *
+     * @param index   the index of the death count in the death table, {@code type * PLAYER_SLOTS + player}, below
+     *                {@link PlayerUnitCounts#NATIVE_COUNT}
+     * @param machine {@code true} to mark the death count, {@code false} to unmark it
+     * @throws IndexOutOfBoundsException if the index is outside the death table
+     */
+    public void setMachineDeath(int index, boolean machine) {
+        int column = getDeathColumnIndex(index);
+
+        if (machine) {
+            this.machineDeaths.mark(column);
+        } else {
+            this.machineDeaths.unmark(column);
+        }
     }
 
     /**
