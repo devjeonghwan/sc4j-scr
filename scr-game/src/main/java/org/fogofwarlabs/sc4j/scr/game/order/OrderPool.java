@@ -99,9 +99,9 @@ public final class OrderPool {
      * queue owner.
      * <p>
      * The order is an engine {@link Entity} of an order pool ({@link #KIND}): its index is the pool index, and its links of the free list or queue
-     * are the links of its pool's slot ({@link OrderSlotPolicy}). The snapshot and the state hash of the order are its order BYTE, target unit type
-     * and target point; its owner and target unit are references the SC:R state hash and saved games carry and the pool's snapshot side writes
-     * ({@link OrderPool#writeSnapshot}).
+     * are the links of its pool's slot ({@link OrderSlotPolicy}). The snapshot of the order is its order BYTE, target unit type and target point;
+     * its owner and target unit are references that saved games carry and the pool's snapshot side writes ({@link OrderPool#writeSnapshot}). The
+     * state hash of the order holds these fields and its previous link, which the pool's state hash leaves out.
      */
     public static final class Order extends Entity {
         /**
@@ -301,17 +301,24 @@ public final class OrderPool {
         /**
          * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
          * <p>
-         * Mixes the order BYTE, the target unit type and the target point.
+         * Mixes the order BYTE, the target unit type, the target point, the previous link (the slot position, {@link SlotList#NONE} for none), and
+         * the indices of the owner and the target unit ({@code 0} for none).
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
         public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            Unit queueOwner = this.owner;
+            Unit target = this.targetUnit;
+
             hash.mix(this.orderId);
             hash.mix(this.unitType);
             hash.mix(this.targetX);
             hash.mix(this.targetY);
+            hash.mix(this.pool.requireSlots().links.getPrevious(this.getIndex() + 1));
+            hash.mix(queueOwner == null ? 0 : queueOwner.getIndex());
+            hash.mix(target == null ? 0 : target.getIndex());
         }
 
         /**

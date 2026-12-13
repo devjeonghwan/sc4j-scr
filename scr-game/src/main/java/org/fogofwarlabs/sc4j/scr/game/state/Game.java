@@ -2757,8 +2757,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Mixes the state this game system keeps itself, without the values that follow the local player: the counters, the frame
      * ({@link GameFrame#computeStateHash}), the registered map strings, the execution scope, the foliage ({@link Foliage#computeStateHash}), the
      * random generator with its call counts, the map's tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without
-     * the temporary creep flag, the unit strength tables, the order pool and the selection ({@link UnitSelection#computeStateHash}). It mixes no
-     * state of the simulation plugins ({@link ScrSimulationPlugin}).
+     * the temporary creep flag, whether the order pool is initialized, the unit strength tables and the selection
+     * ({@link UnitSelection#computeStateHash}). The orders are mixed with the engine order pool ({@link OrderPool.Order#contributeStateHash}). It
+     * mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -2818,7 +2819,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.buildingPowerRefresh == null ? -1 : this.buildingPowerRefresh);
 
         this.contributeUnitStrengthHash(hash);
-        this.contributeOrderPoolHash(hash);
 
         hash.mixBoolean(this.selection != null);
 
@@ -3138,40 +3138,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             for (int added = 0; added < strengths.getAddedCount(); added++) {
                 hash.mix(strengths.getStrength(ScrAddedUnitTypes.FIRST_ID + added, direction));
             }
-        }
-    }
-
-    private void contributeOrderPoolHash(@NotNull StateHash hash) {
-        OrderPool orders = this.orderPool;
-
-        if (orders == null) {
-            return;
-        }
-
-        OrderPool.Order firstFreeOrder = orders.getFirstFreeOrder();
-        OrderPool.Order lastFreeOrder = orders.getLastFreeOrder();
-
-        hash.mix(orders.getCapacity());
-        hash.mix(orders.getAllocatedCount());
-        hash.mix(firstFreeOrder == null ? -1 : firstFreeOrder.getPoolIndex());
-        hash.mix(lastFreeOrder == null ? -1 : lastFreeOrder.getPoolIndex());
-
-        for (int poolIndex = 0; poolIndex < orders.getCapacity(); poolIndex++) {
-            OrderPool.Order order = orders.getOrder(poolIndex);
-            OrderPool.Order previousOrder = order.getPrevious();
-            OrderPool.Order nextOrder = order.getNext();
-            Unit owner = order.getOwner();
-            Unit targetUnit = order.getTargetUnit();
-
-            hash.mix(previousOrder == null ? -1 : previousOrder.getPoolIndex());
-            hash.mix(nextOrder == null ? -1 : nextOrder.getPoolIndex());
-            hash.mixBoolean(order.isAllocated());
-            hash.mix(owner == null ? 0 : owner.getIndex());
-            hash.mix(order.getOrderId());
-            hash.mix(order.getUnitType());
-            hash.mix(order.getTargetX());
-            hash.mix(order.getTargetY());
-            hash.mix(targetUnit == null ? 0 : targetUnit.getIndex());
         }
     }
 
