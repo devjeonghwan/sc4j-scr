@@ -127,6 +127,11 @@ public final class MapStringSection {
     private final byte @NotNull [] initialDigest;
 
     /**
+     * Receives the bytes of one block of a snapshot while the block is restored.
+     */
+    private final byte @NotNull [] restoredBlock;
+
+    /**
      * Creates a {@link MapStringSection} instance with a copy of a section payload, no changes and no registered strings. Keeps a second copy
      * of the payload and its SHA-256 digest for the snapshots.
      *
@@ -146,6 +151,8 @@ public final class MapStringSection {
 
         this.initialBytes  = payload.clone();
         this.initialDigest = DigestUtils.sha256(payload);
+
+        this.restoredBlock = new byte[CHANGE_BLOCK_SIZE];
     }
 
     /**
@@ -306,39 +313,25 @@ public final class MapStringSection {
     }
 
     /**
-     * Writes the digest of the bytes the section was created with, the indices of the blocks that differ from those bytes and the bytes of
-     * these blocks, then the string index of the first registered string and the registered strings.
+     * Writes the digest of the bytes the section was created with, the number of blocks that differ from those bytes and each of these blocks as
+     * its index and its bytes, then the string index of the first registered string and the registered strings.
      *
      * @param writer the writer of the snapshot
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        int count = 0;
-        int length = 0;
-
-        for (int block = this.findChangedBlock(0); block != NO_BLOCK; block = this.findChangedBlock(block + 1)) {
-            count++;
-            length += this.getBlockLength(block);
-        }
-
-        int[] blocks = new int[count];
-        byte[] changed = new byte[length];
-        int index = 0;
-        int position = 0;
-
-        for (int block = this.findChangedBlock(0); block != NO_BLOCK; block = this.findChangedBlock(block + 1)) {
-            int blockLength = this.getBlockLength(block);
-
-            System.arraycopy(this.bytes, block << CHANGE_BLOCK_SHIFT, changed, position, blockLength);
-
-            blocks[index] = block;
-
-            index++;
-            position += blockLength;
-        }
-
         writer.writeBytes(this.initialDigest);
-        writer.writeInts(blocks);
-        writer.writeBytes(changed);
+
+        int countPosition = writer.reserveInt();
+        int count = 0;
+
+        for (int block = this.findChangedBlock(0); block != NO_BLOCK; block = this.findChangedBlock(block + 1)) {
+            writer.writeInt(block);
+            writer.writeByteRange(this.bytes, block << CHANGE_BLOCK_SHIFT, this.getBlockLength(block));
+
+            count++;
+        }
+
+        writer.setReservedInt(countPosition, count);
         writer.writeInt(this.firstRegisteredIndex);
         writer.writeInt(this.registeredStrings.size());
 
@@ -353,8 +346,8 @@ public final class MapStringSection {
      * they derived from the bytes ({@link #findChangeSince}) see the change.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds the section of other bytes, blocks out of order or outside the section, block bytes
-     *                     of another length, more strings than the string indices allow or a string longer than a registered string can be
+     * @throws IOException if the snapshot ends early, holds the section of other bytes, more blocks than its bytes hold, blocks out of order or
+     *                     outside the section, more strings than the string indices allow or a string longer than a registered string can be
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         byte[] digest = new byte[DigestUtils.SHA_256_LENGTH];
@@ -365,22 +358,29 @@ public final class MapStringSection {
             throw Exceptions.newIOException("The state snapshot holds a string section created from other bytes.");
         }
 
-        int[] blocks = reader.readIntArray();
-        byte[] changed = reader.readByteArray();
+        int count = reader.readCount(Integer.BYTES + 1);
+        int blockCount = (this.bytes.length + CHANGE_BLOCK_SIZE - 1) >>> CHANGE_BLOCK_SHIFT;
+        byte[] restored = this.restoredBlock;
+        int previous = NO_BLOCK;
 
-        this.checkBlocks(blocks, changed.length);
+        for (int index = 0; index < count; index++) {
+            int block = reader.readInt();
 
-        int position = 0;
+            if (block <= previous || block >= blockCount) {
+                throw Exceptions.newIOException("Invalid string section block {0} after block {1} in the state snapshot.", block, previous);
+            }
 
-        for (int block : blocks) {
             int blockLength = this.getBlockLength(block);
 
-            this.restoreRange(changed, position, block << CHANGE_BLOCK_SHIFT, blockLength);
+            reader.readByteRange(restored, 0, blockLength);
 
-            position += blockLength;
+            this.restoreUnwrittenBlocks(previous + 1, block);
+            this.restoreRange(restored, 0, block << CHANGE_BLOCK_SHIFT, blockLength);
+
+            previous = block;
         }
 
-        this.restoreUnwrittenBlocks(blocks);
+        this.restoreUnwrittenBlocks(previous + 1, blockCount);
         this.readRegisteredStrings(reader);
     }
 
@@ -513,43 +513,12 @@ public final class MapStringSection {
     }
 
     /**
-     * Checks that the blocks of a snapshot ascend inside the section and that their bytes take the given length.
+     * Gives every block of a range of blocks that has a change stamp the bytes the section was created with.
      */
-    private void checkBlocks(int @NotNull [] blocks, int length) throws IOException {
-        int blockCount = (this.bytes.length + CHANGE_BLOCK_SIZE - 1) >>> CHANGE_BLOCK_SHIFT;
-        int previous = NO_BLOCK;
-        long expected = 0;
-
-        for (int block : blocks) {
-            if (block <= previous || block >= blockCount) {
-                throw Exceptions.newIOException("Invalid string section block {0} after block {1} in the state snapshot.", block, previous);
-            }
-
-            previous  = block;
-            expected += this.getBlockLength(block);
-        }
-
-        if (expected != length) {
-            throw Exceptions.newIOException("The state snapshot holds {0} string section block bytes where its blocks take {1}.", length, expected);
-        }
-    }
-
-    /**
-     * Gives every block that has a change stamp and is not among the written blocks the bytes the section was created with.
-     */
-    private void restoreUnwrittenBlocks(int @NotNull [] blocks) {
+    private void restoreUnwrittenBlocks(int firstBlock, int endBlock) {
         byte[] initial = this.initialBytes;
-        int written = 0;
 
-        for (int block = this.findStampedBlock(0); block != NO_BLOCK; block = this.findStampedBlock(block + 1)) {
-            while (written < blocks.length && blocks[written] < block) {
-                written++;
-            }
-
-            if (written < blocks.length && blocks[written] == block) {
-                continue;
-            }
-
+        for (int block = this.findStampedBlock(firstBlock, endBlock); block != NO_BLOCK; block = this.findStampedBlock(block + 1, endBlock)) {
             int offset = block << CHANGE_BLOCK_SHIFT;
 
             this.restoreRange(initial, offset, offset, this.getBlockLength(block));
@@ -607,7 +576,9 @@ public final class MapStringSection {
     private int findChangedBlock(int block) {
         byte[] initial = this.initialBytes;
 
-        for (int stamped = this.findStampedBlock(block); stamped != NO_BLOCK; stamped = this.findStampedBlock(stamped + 1)) {
+        int endBlock = this.blockChangeCounts.length;
+
+        for (int stamped = this.findStampedBlock(block, endBlock); stamped != NO_BLOCK; stamped = this.findStampedBlock(stamped + 1, endBlock)) {
             int offset = stamped << CHANGE_BLOCK_SHIFT;
             int end = offset + this.getBlockLength(stamped);
 
@@ -620,10 +591,10 @@ public final class MapStringSection {
     }
 
     /**
-     * Returns the first block from a block on that a change stamped, or {@link #NO_BLOCK}.
+     * Returns the first block from a block on and before an end block that a change stamped, or {@link #NO_BLOCK}.
      */
-    private int findStampedBlock(int block) {
-        while (block < this.blockChangeCounts.length) {
+    private int findStampedBlock(int block, int endBlock) {
+        while (block < endBlock) {
             int group = block >>> GROUP_BLOCK_SHIFT;
 
             if (this.groupChangeCounts[group] == 0) {
