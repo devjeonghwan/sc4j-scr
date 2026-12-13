@@ -80,6 +80,14 @@ public final class MapStringSection {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
+     * The low seven bits of each byte of a DWORD.
+     */
+    private static final int BYTE_LOW_BITS = 0x7F7F7F7F;
+    /**
+     * The high bit of each byte of a DWORD.
+     */
+    private static final int BYTE_HIGH_BITS = 0x80808080;
+    /**
      * Little-endian DWORD access to {@link #bytes} at any offset.
      */
     private static final @NotNull VarHandle DWORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
@@ -152,6 +160,16 @@ public final class MapStringSection {
      */
     public int getSize() {
         return this.bytes.length;
+    }
+
+    /**
+     * Returns the section bytes themselves, not a copy, for readers that read them in place; every change goes through {@link #writeByte} or
+     * {@link #writeDword}, which track it.
+     *
+     * @return the section bytes, which callers only read
+     */
+    public byte @NotNull [] getBytes() {
+        return this.bytes;
     }
 
     /**
@@ -454,7 +472,8 @@ public final class MapStringSection {
     }
 
     /**
-     * Stores a little-endian DWORD as four {@link #writeByte} calls in address order do.
+     * Stores a little-endian DWORD as four {@link #writeByte} calls in address order do: the change count grows by the number of bytes that
+     * change, and each block and group of a changed byte takes the change count of its last changed byte.
      *
      * @param offset the offset of four bytes inside the section
      * @param value  the DWORD
@@ -467,6 +486,20 @@ public final class MapStringSection {
         }
 
         DWORD.set(this.bytes, offset, value);
+
+        int block = offset >>> CHANGE_BLOCK_SHIFT;
+
+        if (block == offset + Integer.BYTES - 1 >>> CHANGE_BLOCK_SHIFT) {
+            // The high bit of each byte of the mask is set when that byte changed; the bytes share one block and group.
+            int changedBytes = ((changed & BYTE_LOW_BITS) + BYTE_LOW_BITS | changed) & BYTE_HIGH_BITS;
+
+            this.changeCount += Integer.bitCount(changedBytes);
+
+            this.blockChangeCounts[block]                         = this.changeCount;
+            this.groupChangeCounts[offset >>> CHANGE_GROUP_SHIFT] = this.changeCount;
+
+            return;
+        }
 
         for (int index = 0; index < Integer.BYTES; index++) {
             if ((changed >>> index * Byte.SIZE & BYTE_MASK) == 0) {

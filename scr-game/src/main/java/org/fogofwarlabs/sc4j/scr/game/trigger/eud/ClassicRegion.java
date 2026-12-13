@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -43,7 +44,8 @@ public interface ClassicRegion extends SnapshotContributor {
     int getSize();
 
     /**
-     * Tells whether the address space accepts writes without calling the region or changing its state.
+     * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+     * life of the region; the address space reads it when the region is added.
      *
      * @return {@code true} if writes are ignored, {@code false} otherwise
      */
@@ -59,6 +61,17 @@ public interface ClassicRegion extends SnapshotContributor {
      */
     default boolean isPlainMemory() {
         return false;
+    }
+
+    /**
+     * Returns the array that holds the region's bytes from offset {@code 0} when every read of the region gives the bytes the array holds at
+     * that moment: the address space then reads aligned DWORDs from the array instead of calling {@link #readDword}. Writes still go through
+     * the region. The array stays the same for the life of the region; the address space reads it when the region is added.
+     *
+     * @return the array the region's reads give, which callers only read, or {@code null} if reads go through the region
+     */
+    default byte @Nullable [] getPlainBytes() {
+        return null;
     }
 
     /**

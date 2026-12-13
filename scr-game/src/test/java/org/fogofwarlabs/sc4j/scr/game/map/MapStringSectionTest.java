@@ -16,7 +16,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 /**
- * Checks the string lookup of the map string section, its registered strings and its snapshot read.
+ * Checks the string lookup of the map string section, its registered strings, the change tracking of its writes and its snapshot read.
  */
 final class MapStringSectionTest {
     /**
@@ -49,6 +49,11 @@ final class MapStringSectionTest {
      */
     private static final int @NotNull [] LARGE_CHANGED_OFFSETS = { 3, 5 * BLOCK_SIZE + 1, 30 * BLOCK_SIZE + 63, LARGE_SECTION_SIZE - 1 };
     private static final long SEED = 0x57a7_2026L;
+    /**
+     * The number of DWORD writes compared with byte writes, and the masks of the bytes each write may change.
+     */
+    private static final int DWORD_WRITE_COUNT = 2000;
+    private static final int @NotNull [] DWORD_CHANGE_MASKS = { 0, 0xFF, 0xFF00FF00, 0x00FF0000, -1 };
 
     /**
      * The snapshot part of one string section ({@link MapStringSection#writeSnapshot}).
@@ -167,6 +172,36 @@ final class MapStringSectionTest {
 
         Assertions.assertEquals(first.computeRegisteredStringHash(0), second.computeRegisteredStringHash(0));
         Assertions.assertNotEquals(first.computeRegisteredStringHash(0), other.computeRegisteredStringHash(0));
+    }
+
+    @Test
+    void write_dword_should_track_changes_as_four_byte_writes_do() {
+        byte[] payload = createLargePayload(SEED);
+        MapStringSection byDword = new MapStringSection(payload, false);
+        MapStringSection byByte = new MapStringSection(payload, false);
+        Random random = new Random(SEED);
+
+        for (int write = 0; write < DWORD_WRITE_COUNT; write++) {
+            int offset = random.nextInt(LARGE_SECTION_SIZE - Integer.BYTES + 1);
+            int value = byDword.readDword(offset) ^ random.nextInt() & DWORD_CHANGE_MASKS[random.nextInt(DWORD_CHANGE_MASKS.length)];
+            long before = byDword.getChangeCount();
+
+            byDword.writeDword(offset, value);
+
+            for (int index = 0; index < Integer.BYTES; index++) {
+                byByte.writeByte(offset + index, value >>> index * Byte.SIZE);
+            }
+
+            Assertions.assertEquals(byByte.getChangeCount(), byDword.getChangeCount(), "a change per byte that differs");
+
+            for (int block = 0; block < LARGE_SECTION_SIZE; block += BLOCK_SIZE) {
+                int length = Math.min(BLOCK_SIZE, LARGE_SECTION_SIZE - block);
+
+                Assertions.assertEquals(byByte.findChangeSince(block, length, before), byDword.findChangeSince(block, length, before));
+            }
+        }
+
+        Assertions.assertArrayEquals(byByte.toByteArray(), byDword.toByteArray());
     }
 
     @Test
