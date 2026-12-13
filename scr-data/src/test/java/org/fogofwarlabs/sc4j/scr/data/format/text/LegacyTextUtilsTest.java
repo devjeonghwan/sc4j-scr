@@ -30,6 +30,15 @@ final class LegacyTextUtilsTest {
     }
 
     @Test
+    void decode_should_keep_valid_utf8_with_supplementary_characters() {
+        String text = "A\uD83D\uDE00\uD83D\uDE00";
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+
+        Assertions.assertTrue(LegacyTextUtils.isUtf8(bytes, 0, bytes.length));
+        Assertions.assertEquals(text, LegacyTextUtils.decode(bytes, 0, bytes.length));
+    }
+
+    @Test
     void decode_should_read_korean_from_cp949() {
         byte[] bytes = KOREAN_TEXT.getBytes(KOREAN);
 
