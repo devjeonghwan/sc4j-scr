@@ -50,6 +50,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The pauses every player starts with ({@link #getContextPauses()}).
      */
     public static final int INITIAL_PAUSES = 3;
+    /**
+     * The game context offset of the local relation table: one byte per player ({@link #getLocalRelation}).
+     */
+    public static final int LOCAL_RELATIONS_OFFSET = 0x2C7A;
 
     /**
      * The lobby color byte that names no color ({@link #getContextLobbyColors()}).
@@ -59,10 +63,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The game context offset of the map file path.
      */
     private static final int MAP_PATH_OFFSET = 0xC4C;
-    /**
-     * The game context offset of the local relation table: one byte per player.
-     */
-    private static final int LOCAL_RELATIONS_OFFSET = 0x2C7A;
     /**
      * The end of the local relation table in the game context.
      */

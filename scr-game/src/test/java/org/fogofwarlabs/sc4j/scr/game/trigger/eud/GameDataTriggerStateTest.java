@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks trigger locations, switches, relations, victory states, counters and clocks.
+ * Checks trigger locations, switches, relations, victory states, counters, clocks and the read scope of the local bytes.
  */
 final class GameDataTriggerStateTest {
     private static final int GAME_DATA = 0x57F0F0;
@@ -34,6 +35,17 @@ final class GameDataTriggerStateTest {
     private static final int SWITCHES = 0xEB50;
     private static final int LOCATIONS = 0xEB70;
     private static final int COUNTDOWN_PAUSED = 0xFF5C;
+
+    /**
+     * The bytes that follow the local player or the local view, and the single-player byte after the console race.
+     */
+    private static final int LOCAL_PLAYER = 0xC0;
+    private static final int SCREEN_TILES = 0xE0;
+    private static final int CONSOLE_RACE = 0xF2;
+    private static final int SINGLE_PLAYER = 0xF3;
+    private static final int ALERT_SCREEN = 0xC44;
+    private static final int ALERT_SCREEN_SIZE = 2 * Integer.BYTES;
+    private static final int LOCAL_RELATIONS = 0x2C7A;
 
     private static final int LOCATION_COUNT = 255;
     private static final int LOCATION_SIZE = 20;
@@ -205,5 +217,23 @@ final class GameDataTriggerStateTest {
         Assertions.assertEquals(90, space.readDword(GAME_DATA + COUNTDOWN));
         Assertions.assertEquals(1, space.readDword(GAME_DATA + COUNTDOWN_PAUSED));
         Assertions.assertEquals(0x0005_02_10, space.readDword(GAME_DATA + LEADERBOARD_TYPE), "Type byte, location byte and unit WORD.");
+    }
+
+    @Test
+    void local_player_and_local_view_bytes_are_local_and_their_neighbours_shared() {
+        GameDataRegion gameData = new GameDataRegion(null, PlayerProgressTestUtils.createPlayerScores(), null, null, null, null, null, null);
+        int[] localBytes = {LOCAL_PLAYER, SCREEN_TILES, CONSOLE_RACE, ALERT_SCREEN, ALERT_SCREEN + ALERT_SCREEN_SIZE - 1, LOCAL_RELATIONS,
+                            LOCAL_RELATIONS + PlayerTable.PLAYER_SLOTS - 1};
+
+        for (int offset : localBytes) {
+            Assertions.assertEquals(StateScope.LOCAL, gameData.getReadScope(offset, Byte.BYTES), String.format("0x%X", offset));
+        }
+
+        Assertions.assertEquals(StateScope.LOCAL, gameData.getReadScope(CONSOLE_RACE - Short.BYTES, Integer.BYTES), "a DWORD over the console race");
+        Assertions.assertEquals(StateScope.SHARED, gameData.getReadScope(SINGLE_PLAYER, Byte.BYTES));
+        Assertions.assertEquals(StateScope.SHARED, gameData.getReadScope(LOCAL_PLAYER + Integer.BYTES, Integer.BYTES));
+        Assertions.assertEquals(StateScope.SHARED, gameData.getReadScope(ALERT_SCREEN + ALERT_SCREEN_SIZE, Integer.BYTES));
+        Assertions.assertEquals(StateScope.SHARED, gameData.getReadScope(LOCAL_RELATIONS - Integer.BYTES, Integer.BYTES));
+        Assertions.assertEquals(StateScope.SHARED, gameData.getReadScope(LOCAL_RELATIONS + PlayerTable.PLAYER_SLOTS, Integer.BYTES));
     }
 }

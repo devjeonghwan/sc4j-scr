@@ -168,12 +168,11 @@ final class RegionRecordRunnerUtils {
         context.currentRecordInitialized = true;
 
         TriggerMachineReads machineReads = context.machineReads;
-        int address = region.getBase() + offset;
 
         if (resuming) {
-            machineReads.startResumedActions(null, address, true);
+            machineReads.startResumedActions(region, offset);
         } else {
-            machineReads.startConditions(null, address);
+            machineReads.startConditions(region, offset);
 
             boolean passed = TriggerConditions.testConditionsInPlace(context, region, offset);
 

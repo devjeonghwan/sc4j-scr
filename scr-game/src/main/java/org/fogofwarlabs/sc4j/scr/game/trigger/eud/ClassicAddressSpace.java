@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.production.CostTests;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
@@ -286,6 +287,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * The vertical alert screen position, after the horizontal one ({@link LocalView#setAlertScreen}).
          */
         private static final int ALERT_SCREEN_Y_OFFSET = GameStructureView.ALERT_SCREEN_OFFSET + Integer.BYTES;
+        /**
+         * The size in bytes of the alert screen position.
+         */
+        private static final int ALERT_SCREEN_SIZE = GameStructureView.ALERT_SCREEN_END - GameStructureView.ALERT_SCREEN_OFFSET;
 
         private static @NotNull UnsupportedOperationException createUnmappedAccessException(int offset) {
             return Exceptions.newUnsupportedOperationException("EUD address 0x{0} (game data +0x{1}) is not represented; native serves it from its " +
@@ -515,6 +520,47 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
 
             return false;
+        }
+
+        /**
+         * Returns the scope of the state a read of a byte range shows, the widest scope of its bytes: {@link StateScope#SHARED} for state every
+         * machine holds alike, {@link StateScope#MACHINE} for state that follows the machine, {@link StateScope#LOCAL} for state of the local
+         * player's interface or input. A trigger that reads machine or local state marks the death counts it writes as machine state
+         * ({@link PlayerScores#setMachineDeath}).
+         * <p>
+         * The bytes that follow the local player or the local view are local: the local player DWORD, the screen tile WORDs, the console race,
+         * the alert screen position and the local relation table. The switch bytes of the trigger state follow the marks of their switches
+         * ({@link ScrTriggerContext#getGameDataReadScope}); every other byte is shared.
+         *
+         * @param offset the offset of the first byte, below {@link #getSize()}
+         * @param length the number of bytes
+         * @return {@link StateScope#LOCAL} if the range holds a local byte, else {@link StateScope#MACHINE} if it holds a switch marked as machine
+         *         state, else {@link StateScope#SHARED}
+         */
+        @Override
+        public @NotNull StateScope getReadScope(int offset, int length) {
+            if (overlaps(offset, length, GameStructureView.LOCAL_PLAYER_OFFSET, Integer.BYTES) ||
+                overlaps(offset, length, GameStructureView.SCREEN_TILES_OFFSET, Integer.BYTES) ||
+                overlaps(offset, length, GameStructureView.CONSOLE_RACE_OFFSET, Byte.BYTES) ||
+                overlaps(offset, length, GameStructureView.ALERT_SCREEN_OFFSET, ALERT_SCREEN_SIZE) ||
+                overlaps(offset, length, GameContext.LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS)) {
+                return StateScope.LOCAL;
+            }
+
+            return this.triggers == null ? StateScope.SHARED : this.triggers.getGameDataReadScope(offset, length);
+        }
+
+        /**
+         * Tests whether two byte ranges of the block overlap.
+         *
+         * @param offset the offset of the first range
+         * @param length the number of bytes of the first range
+         * @param start  the offset of the second range
+         * @param size   the number of bytes of the second range
+         * @return {@code true} if the ranges share a byte, {@code false} otherwise
+         */
+        private static boolean overlaps(int offset, int length, int start, int size) {
+            return offset < start + size && start < offset + length;
         }
 
         /**

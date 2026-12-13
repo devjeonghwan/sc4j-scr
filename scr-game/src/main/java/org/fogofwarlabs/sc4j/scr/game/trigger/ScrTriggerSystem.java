@@ -234,6 +234,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.preparationFlag            = 0;
         context.evaluationStateInitialized = true;
 
+        context.machineReads.startPass();
+
         if (context.players == null || context.playerRecords == null) {
             throw Exceptions.newUnsupportedOperationException("Trigger evaluation requires retained player records.");
         }
