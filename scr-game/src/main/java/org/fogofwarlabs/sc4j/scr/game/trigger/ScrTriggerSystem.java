@@ -188,6 +188,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             if (previous == 0) {
                 context.periodicCountdown = ScrTriggerContext.PERIODIC_COUNTDOWN_RELOAD;
 
+                context.machineReads.startLeaderboard();
                 TriggerLeaderboardUtils.computeLeaderboard(context);
                 context.machineReads.readLeaderboard();
             }

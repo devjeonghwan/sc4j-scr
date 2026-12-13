@@ -29,6 +29,9 @@ public final class GameDataScenario {
     }
 
 
+    /**
+     * Creates a {@link GameDataScenario} instance.
+     */
     private GameDataScenario() {
     }
 }

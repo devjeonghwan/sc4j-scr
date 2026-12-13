@@ -270,7 +270,8 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes one action through the context's action registry.
+     * Executes one action through the context's action registry. The location bounds the action reads are noted for the machine reads of the
+     * running execution first ({@link TriggerMachineReads#readActionLocations}).
      *
      * @param context the trigger context
      * @param record  the running trigger
@@ -285,6 +286,8 @@ final class TriggerActionsUtils {
         if (handler == null) {
             throw Exceptions.newIllegalStateException("Every action below {0} is dispatched above: {1}", registry.getSlotCount(), action.getType());
         }
+
+        context.machineReads.readActionLocations(action);
 
         return handler.execute(context, record, action);
     }
@@ -735,7 +738,7 @@ final class TriggerActionsUtils {
     /**
      * Executes Kill Unit, Kill Unit At Location, Remove Unit and Remove Unit At Location through the player selector: a
      * location action with location {@code 0} does nothing and a zero count means all units; the count cache mode is
-     * cleared afterwards.
+     * cleared afterwards, which is noted for the machine reads ({@link TriggerMachineReads#resetCountCache}).
      *
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
@@ -777,6 +780,7 @@ final class TriggerActionsUtils {
         }
 
         context.preparationFlag = 0;
+        context.machineReads.resetCountCache();
 
         return true;
     }
@@ -784,7 +788,8 @@ final class TriggerActionsUtils {
     /**
      * Executes Move Location: a source location {@code 0} or a destination outside the locations does nothing; the
      * destination is centered on the first matching unit of the source or on the source center, then pushed back inside
-     * the map; the count cache mode is cleared afterwards.
+     * the map; the count cache mode is cleared afterwards. The write of the destination and the reset are noted for the
+     * machine reads ({@link TriggerMachineReads#writeLocation}, {@link TriggerMachineReads#resetCountCache}).
      *
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
@@ -813,8 +818,10 @@ final class TriggerActionsUtils {
         }
 
         world.getTriggerLocations().moveLocation(context.locations[destination - 1], centerX, centerY);
+        context.machineReads.writeLocation(destination - 1);
 
         context.preparationFlag = 0;
+        context.machineReads.resetCountCache();
 
         return true;
     }
@@ -966,6 +973,8 @@ final class TriggerActionsUtils {
 
             if (location == 0) {
                 context.periodicCountdown = 1;
+
+                context.machineReads.writeDisplay(ScrTriggerContext.MACHINE_LEADERBOARD, false);
 
                 return true;
             }
@@ -1185,7 +1194,7 @@ final class TriggerActionsUtils {
      * Executes Move Unit: a source or destination location {@code 0} does nothing; a zero count means all units; each
      * unit of the source rectangle that Move Unit accepts (moved or not) decrements the count. A grounded building moves
      * through {@link UnitBuildingMove}, another unit is relocated and, when completed, finishes its order. The count cache
-     * mode is cleared afterwards.
+     * mode is cleared afterwards, which is noted for the machine reads ({@link TriggerMachineReads#resetCountCache}).
      *
      * @throws UnsupportedOperationException if the evaluation runs without a world or the unit pool is not initialized
      * @throws IllegalStateException         if the terrain tileset cannot be read
@@ -1236,6 +1245,7 @@ final class TriggerActionsUtils {
         }
 
         context.preparationFlag = 0;
+        context.machineReads.resetCountCache();
 
         return true;
     }
@@ -1290,7 +1300,8 @@ final class TriggerActionsUtils {
 
     /**
      * Executes Leaderboard Computer Players: the set modifier includes computers in the leaderboard, the clear modifier
-     * excludes them and the toggle modifier toggles; other modifiers do nothing.
+     * excludes them and the toggle modifier toggles, which is noted for the machine reads ({@link TriggerMachineReads#writeDisplay}); other
+     * modifiers do nothing.
      */
     private static boolean executeLeaderboardComputerPlayers(@NotNull ScrTriggerContext context,
                                                              @NotNull ScrRunningTrigger record,
@@ -1298,7 +1309,11 @@ final class TriggerActionsUtils {
         switch (action.getModifier()) {
             case TriggerModifiers.SET -> context.setLeaderboardComputersIncluded(true);
             case TriggerModifiers.CLEAR -> context.setLeaderboardComputersIncluded(false);
-            case TriggerModifiers.TOGGLE -> context.leaderboardComputers ^= 1;
+            case TriggerModifiers.TOGGLE -> {
+                context.leaderboardComputers ^= 1;
+
+                context.machineReads.writeDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_COMPUTERS, false);
+            }
             default -> {
             }
         }
@@ -1307,13 +1322,16 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes Set Next Scenario: a nonzero string index names the scenario that the campaign flow loads after victory.
+     * Executes Set Next Scenario: a nonzero string index names the scenario that the campaign flow loads after victory. The write is noted for
+     * the machine reads ({@link TriggerMachineReads#writeDisplay}).
      */
     private static boolean executeSetNextScenario(@NotNull ScrTriggerContext context,
                                                   @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
         if ((action.getStringIndex() & WORD_MASK) != 0) {
             context.nextScenarioString = action.getStringIndex() & WORD_MASK;
+
+            context.machineReads.writeDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO, true);
         }
 
         return true;

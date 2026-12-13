@@ -18,6 +18,10 @@ public final class UnitAccountingAssert {
      * The byte length of the original accounting snapshot.
      */
     public static final int CONTEXT_BYTE_COUNT = 0xDD34;
+    /**
+     * The game-context offset of the first completed type counter.
+     */
+    public static final int COMPLETED_TYPE_COUNTS_OFFSET = 0x5CF4;
 
     /**
      * The game-context offset of the first per-player counter group, DWORD {@code 0} of the captured trigger snapshot.
@@ -27,10 +31,6 @@ public final class UnitAccountingAssert {
      * The game-context offset of the first type counter.
      */
     static final int TYPE_COUNTS_OFFSET = 0x3234;
-    /**
-     * The game-context offset of the first completed type counter.
-     */
-    static final int COMPLETED_TYPE_COUNTS_OFFSET = 0x5CF4;
 
     /**
      * The DWORD index of the first type counter in the captured trigger snapshot.

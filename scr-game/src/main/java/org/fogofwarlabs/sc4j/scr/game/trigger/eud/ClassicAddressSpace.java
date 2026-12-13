@@ -529,13 +529,13 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * ({@link PlayerScores#setMachineDeath}).
          * <p>
          * The bytes that follow the local player or the local view are local: the local player DWORD, the screen tile WORDs, the console race,
-         * the alert screen position and the local relation table. The switch bytes of the trigger state follow the marks of their switches
-         * ({@link ScrTriggerContext#getGameDataReadScope}); every other byte is shared.
+         * the alert screen position and the local relation table. The switch, location bound, mission objective and leaderboard bytes of the
+         * trigger state follow their marks ({@link ScrTriggerContext#getGameDataReadScope}); every other byte is shared.
          *
          * @param offset the offset of the first byte, below {@link #getSize()}
          * @param length the number of bytes
-         * @return {@link StateScope#LOCAL} if the range holds a local byte, else {@link StateScope#MACHINE} if it holds a switch marked as machine
-         *         state, else {@link StateScope#SHARED}
+         * @return {@link StateScope#LOCAL} if the range holds a local byte, else {@link StateScope#MACHINE} if it holds trigger state marked as
+         *         machine state, else {@link StateScope#SHARED}
          */
         @Override
         public @NotNull StateScope getReadScope(int offset, int length) {

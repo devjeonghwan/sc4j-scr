@@ -9,12 +9,14 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUnitCounts;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.UnitAccountingAssert;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
@@ -25,6 +27,8 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostValueRegion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -52,6 +56,10 @@ final class MachineMarkCoverageTest {
     private static final int TARGET_UNIT = 18;
     private static final int TARGET_INDEX = TARGET_UNIT * PlayerTable.PLAYER_SLOTS + TARGET_PLAYER;
     /**
+     * The display bit of the mission objectives of {@link #TARGET_PLAYER}.
+     */
+    private static final int TARGET_OBJECTIVES = ScrTriggerContext.getMachineObjectivesBit(TARGET_PLAYER);
+    /**
      * The player operand of the current-player DWORD with unit operand {@code 0}.
      */
     private static final int CURRENT_PLAYER_OPERAND = (ClassicHostValueRegion.CURRENT_PLAYER - ClassicAddressSpace.DEATH_TABLE_ADDRESS) /
@@ -71,11 +79,11 @@ final class MachineMarkCoverageTest {
     private static final int NODE_BASE = 0x20000000;
     private static final int REGION_BASE = 0x30000000;
     /**
-     * The game-data offset of the switch table, and the player operand of its first DWORD with unit operand {@code 0}.
+     * The player operand, with unit operand {@code 0}, of the first DWORD of the switch table, which ends where the location table starts.
      */
-    private static final int SWITCHES_OFFSET = 0xEB50;
-    private static final int SWITCH_TABLE_OPERAND = (ClassicAddressSpace.GAME_DATA_ADDRESS + SWITCHES_OFFSET -
-                                                     ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    private static final int SWITCH_TABLE_OPERAND = (ClassicAddressSpace.GAME_DATA_ADDRESS + ScrTriggerContext.LOCATIONS_OFFSET -
+                                                     ScrTriggerContext.SWITCH_COUNT / Byte.SIZE - ClassicAddressSpace.DEATH_TABLE_ADDRESS) /
+                                                    Integer.BYTES;
     /**
      * A switch of the first switch DWORD.
      */
@@ -99,15 +107,43 @@ final class MachineMarkCoverageTest {
      */
     private static final int MASKED_AMOUNT = 0x101;
     /**
-     * The count-cache location of the fill that one machine made, and the count-cache mode of location counts.
+     * The count-cache location of the fill that one machine made, and the count-cache mode of location counts, which the conditions keep to
+     * themselves: a fill of the location counts needs the world, so {@link #prepareLocationCounts} sets the mode in its place.
      */
     private static final int PREPARED_LOCATION = 5;
     private static final int LOCATION_COUNTS_PREPARED = 2;
     /**
-     * The game-context offset of the completed count of unit {@code 0} of player {@code 0}, and the count a unit change between trigger passes
-     * gives it.
+     * The player operands, with unit operand {@code 0}, of the left and right bounds of {@link #PREPARED_LOCATION}, and the bounds a move of the
+     * location on one machine gives it.
      */
-    private static final int COMPLETED_COUNT_OFFSET = 0x5CF4;
+    private static final int LOCATION_BOUND_OPERAND = (ClassicAddressSpace.GAME_DATA_ADDRESS + ScrTriggerContext.LOCATIONS_OFFSET +
+                                                       PREPARED_LOCATION * ScrTriggerContext.LOCATION_RECORD_SIZE -
+                                                       ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    private static final int LOCATION_RIGHT_OPERAND = LOCATION_BOUND_OPERAND + MapLocations.LOCATION_RIGHT_OFFSET / Integer.BYTES;
+    private static final int MOVED_BOUND = 64;
+    /**
+     * The player operand, with unit operand {@code 0}, of the mission objectives of player {@code 0}.
+     */
+    private static final int MISSION_OBJECTIVES_OPERAND = (ClassicAddressSpace.GAME_DATA_ADDRESS + ScrTriggerContext.MISSION_OBJECTIVES_OFFSET -
+                                                           ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES + TARGET_PLAYER;
+    /**
+     * The game-context offset of the DWORD of the leaderboard type, location and unit operand, which the context keeps to itself, as the EUD
+     * game-data block shows it, and its player operand with unit operand {@code 0}.
+     */
+    private static final int LEADERBOARD_TYPE_OFFSET = 0xE61C;
+    private static final int LEADERBOARD_TYPE_OPERAND = (ClassicAddressSpace.GAME_DATA_ADDRESS + LEADERBOARD_TYPE_OFFSET -
+                                                         ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    /**
+     * The map string of the mission objectives, the next scenario and the leaderboard label the actions set.
+     */
+    private static final int STRING_INDEX = 1;
+    /**
+     * A computer script that no human player starts, so Run AI Script At Location does nothing for player {@code 0}.
+     */
+    private static final int COMPUTER_SCRIPT = 0;
+    /**
+     * The count a unit change between trigger passes gives the completed count of unit {@code 0} of player {@code 0}.
+     */
     private static final int CHANGED_COUNT = 3;
     /**
      * The player index whose all-units count of unit None reads the value of the first leaderboard pair.
@@ -335,6 +371,26 @@ final class MachineMarkCoverageTest {
     }
 
     /**
+     * Puts an action with a one-based location operand.
+     */
+    private static void putLocatedAction(@NotNull ByteBuffer record, int index, int type, int location, int amount) {
+        int action = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
+
+        putAction(record, index, type, 0, 0, 0, amount);
+        record.putInt(action + TriggerRecordCodec.ACTION_LOCATION_FIELD, location);
+    }
+
+    /**
+     * Puts an action with the map string {@link #STRING_INDEX}.
+     */
+    private static void putStringAction(@NotNull ByteBuffer record, int index, int type, int modifier) {
+        int action = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
+
+        putAction(record, index, type, 0, 0, modifier, 0);
+        record.putInt(action + TriggerRecordCodec.ACTION_STRING_FIELD, STRING_INDEX);
+    }
+
+    /**
      * Puts a Bring of any count of unit {@code 0} of player {@code 0} at {@link #PREPARED_LOCATION}.
      */
     private static void putBring(@NotNull ByteBuffer record, int index) {
@@ -355,12 +411,19 @@ final class MachineMarkCoverageTest {
      * Runs the first record of player {@code 0} as the walk of a trigger pass runs it.
      */
     private static void runRecord(@NotNull Machine machine) {
+        runRecord(machine, 0);
+    }
+
+    /**
+     * Runs a record of player {@code 0} as the walk of a trigger pass runs it.
+     */
+    private static void runRecord(@NotNull Machine machine, int index) {
         ScrTriggerContext context = machine.context;
 
         context.currentPlayer = TARGET_PLAYER;
         context.passRunning   = true;
 
-        ScrTriggerSystem.runRecord(context, machine.getRecord(0), TriggerMachineReads.NO_RECORD_ADDRESS, false, TARGET_PLAYER, 0, null);
+        ScrTriggerSystem.runRecord(context, machine.getRecord(index), TriggerMachineReads.NO_RECORD_ADDRESS, false, TARGET_PLAYER, index, null);
 
         context.passRunning = false;
     }
@@ -371,7 +434,7 @@ final class MachineMarkCoverageTest {
      */
     private static void computeControlLeaderboard(@NotNull Machine @NotNull ... machines) {
         for (Machine machine : machines) {
-            machine.context.requireAccounting().writeContextDword(COMPLETED_COUNT_OFFSET, CHANGED_COUNT);
+            machine.context.requireAccounting().writeContextDword(UnitAccountingAssert.COMPLETED_TYPE_COUNTS_OFFSET, CHANGED_COUNT);
 
             machine.context.leaderboardType     = TriggerActionIds.LEADERBOARD_CONTROL;
             machine.context.leaderboardUnitType = 0;
@@ -457,8 +520,8 @@ final class MachineMarkCoverageTest {
     }
 
     /**
-     * Asserts that two machines hold the same marks of the records, death counts, waits, switches, count cache and leaderboard and the same
-     * shared state hash.
+     * Asserts that two machines hold the same marks of the records, death counts, waits, switches, locations, display state, count cache and
+     * leaderboard and the same shared state hash.
      */
     private static void assertSameMarks(@NotNull ScrTriggerContext first, @NotNull GameContent firstContent, @NotNull ScrTriggerContext second,
                                         @NotNull GameContent secondContent) {
@@ -467,7 +530,8 @@ final class MachineMarkCoverageTest {
     }
 
     /**
-     * Asserts that two machines hold the same marks of the records, death counts, waits, switches, count cache and leaderboard.
+     * Asserts that two machines hold the same marks of the records, death counts, waits, switches, locations, display state, count cache and
+     * leaderboard.
      */
     private static void assertSameMarkFlags(@NotNull ScrTriggerContext first, @NotNull ScrTriggerContext second) {
         ScrRunningTrigger[] firstRecords = first.playerRecords[TARGET_PLAYER];
@@ -483,6 +547,15 @@ final class MachineMarkCoverageTest {
 
         for (int index = 0; index < ScrTriggerContext.SWITCH_COUNT; index++) {
             Assertions.assertEquals(first.isMachineSwitch(index), second.isMachineSwitch(index), "switch " + index);
+        }
+
+        for (int index = 0; index < ScrTriggerContext.LOCATION_COUNT; index++) {
+            Assertions.assertEquals(first.isMachineLocation(index), second.isMachineLocation(index), "location " + index);
+            Assertions.assertEquals(first.isMachineLocationExtent(index), second.isMachineLocationExtent(index), "location extent " + index);
+        }
+
+        for (int bit = 0; bit < Integer.SIZE; bit++) {
+            Assertions.assertEquals(first.isMachineDisplay(1 << bit), second.isMachineDisplay(1 << bit), "display bit " + bit);
         }
 
         Assertions.assertEquals(first.isMachineCountCache(), second.isMachineCountCache(), "count cache");
@@ -1002,7 +1075,7 @@ final class MachineMarkCoverageTest {
         for (Machine machine : List.of(kept, refilled)) {
             prepareLocationCounts(machine.context);
             machine.context.markMachineCountCache();
-            machine.context.requireAccounting().writeContextDword(COMPLETED_COUNT_OFFSET, CHANGED_COUNT);
+            machine.context.requireAccounting().writeContextDword(UnitAccountingAssert.COMPLETED_TYPE_COUNTS_OFFSET, CHANGED_COUNT);
 
             machine.context.leaderboardType     = TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION;
             machine.context.leaderboardLocation = PREPARED_LOCATION;
@@ -1052,25 +1125,21 @@ final class MachineMarkCoverageTest {
         assertSameMarks(killing, idle);
     }
 
-    @Test
-    void marked_actions_that_reset_the_count_cache_mode_mark_the_count_cache() {
-        int[] types = {TriggerActionIds.KILL_UNIT, TriggerActionIds.KILL_UNIT_AT_LOCATION,
-                       TriggerActionIds.REMOVE_UNIT, TriggerActionIds.REMOVE_UNIT_AT_LOCATION,
-                       TriggerActionIds.MOVE_UNIT, TriggerActionIds.MOVE_LOCATION};
+    @ParameterizedTest
+    @ValueSource(ints = {TriggerActionIds.KILL_UNIT, TriggerActionIds.KILL_UNIT_AT_LOCATION, TriggerActionIds.REMOVE_UNIT,
+                         TriggerActionIds.REMOVE_UNIT_AT_LOCATION, TriggerActionIds.MOVE_UNIT, TriggerActionIds.MOVE_LOCATION})
+    void marked_action_that_resets_the_count_cache_mode_marks_the_count_cache(int type) {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
 
-        for (int type : types) {
-            byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        putActionType(createRecord(records, 0), 0, type);
 
-            putActionType(createRecord(records, 0), 0, type);
+        Machine machine = new Machine(records);
 
-            Machine machine = new Machine(records);
+        machine.getRecord(0).markMachineExecution();
+        machine.getRecord(0).setDone(true);
+        runUpdates(machine.context, FIRST_PASS_UPDATES);
 
-            machine.getRecord(0).markMachineExecution();
-            machine.getRecord(0).setDone(true);
-            runUpdates(machine.context, FIRST_PASS_UPDATES);
-
-            Assertions.assertTrue(machine.context.isMachineCountCache(), "action " + type);
-        }
+        Assertions.assertTrue(machine.context.isMachineCountCache());
     }
 
     @Test
@@ -1404,6 +1473,9 @@ final class MachineMarkCoverageTest {
         Assertions.assertTrue(machine.getScores().isMachineDeath(TARGET_INDEX));
         Assertions.assertTrue(machine.context.isMachineSwitch(SWITCH_INDEX));
         Assertions.assertTrue(machine.context.isMachineCountCache());
+        Assertions.assertTrue(machine.context.isMachineLocation(PREPARED_LOCATION));
+        Assertions.assertTrue(machine.context.isMachineLocationExtent(PREPARED_LOCATION));
+        Assertions.assertTrue(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_DISPLAY_MASK));
     }
 
     @Test
@@ -1661,5 +1733,583 @@ final class MachineMarkCoverageTest {
         Assertions.assertFalse(target.context.isMachineSwitch(SWITCH_INDEX + 1));
         Assertions.assertTrue(target.context.isMachineCountCache());
         Assertions.assertTrue(target.context.isMachineCountCacheContents());
+    }
+
+    @Test
+    void local_camera_location_of_a_marked_move_location_keeps_the_shared_state_hash_and_marks_its_bring() {
+        byte[] records = new byte[2 * TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer moving = createRecord(records, 0);
+        ByteBuffer bringing = createRecord(records, 1);
+
+        putCondition(moving, 0, TriggerConditionIds.DEATHS, LOCAL_PLAYER_OPERAND, 0, TriggerModifiers.EXACTLY, TARGET_PLAYER);
+        putCondition(moving, 1, TriggerConditionIds.NEVER, 0, 0, 0, 0);
+        putLocatedAction(moving, 0, TriggerActionIds.MOVE_LOCATION, 1, PREPARED_LOCATION + 1);
+        putLocatedAction(moving, 1, TriggerActionIds.CENTER_VIEW, PREPARED_LOCATION + 1, 0);
+        putPreserve(moving, 2);
+        putBring(bringing, 0);
+        putSetDeaths(bringing, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine local = new Machine(records);
+        Machine remote = new Machine(records);
+
+        GameDataScenario.setLocalPlayer(createAddressSpace(local.context), TARGET_PLAYER);
+        GameDataScenario.setLocalPlayer(createAddressSpace(remote.context), 1);
+
+        for (Machine machine : List.of(local, remote)) {
+            prepareLocationCounts(machine.context);
+            runRecord(machine, 0);
+            runRecord(machine, 1);
+        }
+
+        // Move Location needs the world, so a Never condition stops both executions and the move of the machine whose conditions held is
+        // made here.
+        local.context.locations[PREPARED_LOCATION].setBounds(MOVED_BOUND, MOVED_BOUND, 2 * MOVED_BOUND, 2 * MOVED_BOUND);
+
+        Assertions.assertTrue(remote.getRecord(0).isMachineExecution(), "the local player condition is a machine read");
+        Assertions.assertTrue(remote.context.isMachineLocation(PREPARED_LOCATION), "the destination of the marked Move Location is marked");
+        Assertions.assertTrue(remote.getRecord(1).isMachineExecution(), "the Bring at the marked location is a machine read");
+        Assertions.assertTrue(remote.getScores().isMachineDeath(TARGET_INDEX));
+        assertSameMarks(local, remote);
+    }
+
+    @Test
+    void bring_at_a_marked_location_is_a_machine_read() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer bringing = createRecord(records, 0);
+
+        putBring(bringing, 0);
+        putSetDeaths(bringing, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine moved = new Machine(records);
+        Machine kept = new Machine(records);
+
+        moved.context.locations[PREPARED_LOCATION].setBounds(MOVED_BOUND, MOVED_BOUND, 2 * MOVED_BOUND, 2 * MOVED_BOUND);
+
+        // The location counts need the world, so both machines hold them already; the counts of the moved location would differ.
+        for (Machine machine : List.of(moved, kept)) {
+            prepareLocationCounts(machine.context);
+            machine.context.setMachineLocation(PREPARED_LOCATION, true);
+            runRecord(machine);
+        }
+
+        Assertions.assertTrue(kept.getRecord(0).isMachineExecution());
+        Assertions.assertTrue(kept.getScores().isMachineDeath(TARGET_INDEX));
+        assertSameMarks(moved, kept);
+    }
+
+    @Test
+    void move_location_outside_a_machine_read_unmarks_its_destination() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putPreserve(createRecord(records, 0), 0);
+
+        Machine machine = new Machine(records);
+
+        machine.context.setMachineLocation(PREPARED_LOCATION, true);
+        machine.context.setMachineLocation(PREPARED_LOCATION + 1, true);
+
+        // Move Location needs the world, so its note of the write of the destination is made here, outside any execution.
+        machine.context.machineReads.writeLocation(PREPARED_LOCATION);
+
+        Assertions.assertFalse(machine.context.isMachineLocation(PREPARED_LOCATION), "the shared move makes the location alike on every machine");
+        Assertions.assertTrue(machine.context.isMachineLocation(PREPARED_LOCATION + 1));
+    }
+
+    @Test
+    void shared_move_location_keeps_the_mark_of_a_location_whose_extent_a_marked_eud_write_changed() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putSetDeaths(createRecord(records, 0), 0, LOCATION_RIGHT_OPERAND, 0, 2 * MOVED_BOUND);
+
+        Machine enabled = new Machine(records);
+        Machine disabled = new Machine(records);
+
+        for (Machine machine : List.of(enabled, disabled)) {
+            createAddressSpace(machine.context);
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        disabled.getRecord(0).setDone(true);
+        runUpdates(enabled.context);
+        runUpdates(disabled.context);
+
+        // Move Location needs the world, so the shared move, which keeps the extent, and its note are made here, outside any execution.
+        for (Machine machine : List.of(enabled, disabled)) {
+            TriggerLocation location = machine.context.locations[PREPARED_LOCATION];
+            int width = location.getRight() - location.getLeft();
+            int height = location.getBottom() - location.getTop();
+
+            location.setBounds(MOVED_BOUND, MOVED_BOUND, MOVED_BOUND + width, MOVED_BOUND + height);
+            machine.context.machineReads.writeLocation(PREPARED_LOCATION);
+        }
+
+        int enabledRight = enabled.context.locations[PREPARED_LOCATION].getRight();
+
+        Assertions.assertNotEquals(enabledRight, disabled.context.locations[PREPARED_LOCATION].getRight(), "the extents differ after the move");
+        Assertions.assertTrue(disabled.context.isMachineLocation(PREPARED_LOCATION));
+        Assertions.assertTrue(disabled.context.isMachineLocationExtent(PREPARED_LOCATION));
+        assertSameMarks(enabled, disabled);
+    }
+
+    @Test
+    void eud_read_of_a_bound_of_a_marked_location_is_a_machine_read() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer reading = createRecord(records, 0);
+
+        putCondition(reading, TriggerConditionIds.DEATHS, LOCATION_BOUND_OPERAND, 0, TriggerModifiers.AT_LEAST, 1);
+        putSetDeaths(reading, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine moved = new Machine(records);
+        Machine kept = new Machine(records);
+
+        moved.context.locations[PREPARED_LOCATION].setBounds(MOVED_BOUND, MOVED_BOUND, 2 * MOVED_BOUND, 2 * MOVED_BOUND);
+
+        for (Machine machine : List.of(moved, kept)) {
+            createAddressSpace(machine.context);
+            machine.context.setMachineLocation(PREPARED_LOCATION, true);
+        }
+
+        runUpdates(moved.context);
+        runUpdates(kept.context);
+
+        Assertions.assertEquals(1, moved.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "the left bound is moved on the first machine");
+        Assertions.assertEquals(0, kept.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT));
+        Assertions.assertTrue(kept.getRecord(0).isMachineExecution());
+        assertSameMarks(moved, kept);
+    }
+
+    @Test
+    void action_at_a_marked_location_is_a_machine_read() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer running = createRecord(records, 0);
+
+        putLocatedAction(running, 0, TriggerActionIds.RUN_AI_SCRIPT_AT_LOCATION, PREPARED_LOCATION + 1, COMPUTER_SCRIPT);
+        putSetDeaths(running, 1, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine moved = new Machine(records);
+        Machine kept = new Machine(records);
+
+        moved.context.locations[PREPARED_LOCATION].setBounds(MOVED_BOUND, MOVED_BOUND, 2 * MOVED_BOUND, 2 * MOVED_BOUND);
+
+        for (Machine machine : List.of(moved, kept)) {
+            machine.context.setMachineLocation(PREPARED_LOCATION, true);
+        }
+
+        runUpdates(moved.context);
+        runUpdates(kept.context);
+
+        Assertions.assertTrue(kept.getRecord(0).isMachineExecution());
+        Assertions.assertTrue(kept.getScores().isMachineDeath(TARGET_INDEX), "the actions after the read write machine state");
+        assertSameMarks(moved, kept);
+    }
+
+    @Test
+    void marked_leaderboard_action_on_one_machine_keeps_the_shared_state_hash() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putStringAction(createRecord(records, 0), 0, TriggerActionIds.LEADERBOARD_CONTROL, 0);
+
+        Machine enabled = new Machine(records);
+        Machine disabled = new Machine(records);
+
+        for (Machine machine : List.of(enabled, disabled)) {
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        disabled.getRecord(0).setDone(true);
+        runUpdates(enabled.context);
+        runUpdates(disabled.context);
+
+        Assertions.assertEquals(TriggerActionIds.LEADERBOARD_CONTROL, enabled.context.leaderboardType, "the first machine shows the leaderboard");
+        Assertions.assertNotEquals(enabled.context.leaderboardType, disabled.context.leaderboardType);
+        Assertions.assertNotEquals(enabled.context.periodicCountdown, disabled.context.periodicCountdown, "the calculation runs at other frames");
+        Assertions.assertTrue(disabled.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD));
+        Assertions.assertTrue(disabled.context.isMachineLeaderboard());
+        assertSameMarks(enabled, disabled);
+    }
+
+    @Test
+    void shared_leaderboard_action_unmarks_the_leaderboard_and_greed_keeps_the_mark() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putStringAction(createRecord(records, 0), 0, TriggerActionIds.LEADERBOARD_CONTROL, 0);
+
+        Machine shown = new Machine(records);
+        Machine hidden = new Machine(records);
+
+        shown.context.leaderboardType   = TriggerActionIds.LEADERBOARD_POINTS;
+        shown.context.periodicCountdown = 1;
+
+        for (Machine machine : List.of(shown, hidden)) {
+            machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD);
+        }
+
+        runUpdates(shown.context);
+        runUpdates(hidden.context);
+
+        for (Machine machine : List.of(shown, hidden)) {
+            Assertions.assertFalse(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD), "the shared store makes it alike");
+
+            machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD);
+            machine.context.showGreedLeaderboard(1);
+
+            Assertions.assertTrue(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD), "Greed keeps the label");
+        }
+
+        assertSameMarks(shown, hidden);
+    }
+
+    @Test
+    void leaderboard_calculation_of_a_marked_leaderboard_on_one_machine_changes_no_mark() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putPreserve(createRecord(records, 0), 0);
+
+        Machine computing = new Machine(records);
+        Machine idle = new Machine(records);
+
+        for (Machine machine : List.of(computing, idle)) {
+            machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD);
+            machine.context.markMachineCountCache();
+
+            machine.context.leaderboardType = TriggerActionIds.LEADERBOARD_CONTROL;
+        }
+
+        computing.context.periodicCountdown = 0;
+
+        runUpdates(computing.context, 1);
+        runUpdates(idle.context, 1);
+
+        Assertions.assertNotNull(computing.context.accountingSnapshot, "the calculation fills the count cache on the first machine");
+        Assertions.assertNull(idle.context.accountingSnapshot);
+        Assertions.assertTrue(idle.context.isMachineLeaderboard());
+        assertSameMarks(computing, idle);
+    }
+
+    @Test
+    void control_at_location_leaderboard_of_a_marked_location_holds_machine_state() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putPreserve(createRecord(records, 0), 0);
+
+        Machine moved = new Machine(records);
+        Machine kept = new Machine(records);
+
+        moved.context.locations[PREPARED_LOCATION].setBounds(MOVED_BOUND, MOVED_BOUND, 2 * MOVED_BOUND, 2 * MOVED_BOUND);
+
+        // The location counts need the world, so both machines hold them already; the counts of the moved location would differ.
+        for (Machine machine : List.of(moved, kept)) {
+            prepareLocationCounts(machine.context);
+            machine.context.setMachineLocation(PREPARED_LOCATION, true);
+
+            machine.context.leaderboardType     = TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION;
+            machine.context.leaderboardLocation = PREPARED_LOCATION;
+            machine.context.periodicCountdown   = 0;
+        }
+
+        runUpdates(moved.context, 1);
+        runUpdates(kept.context, 1);
+
+        Assertions.assertTrue(kept.context.isMachineCountCacheContents(), "the counts follow the bounds of the marked location");
+        Assertions.assertTrue(kept.context.isMachineLeaderboard());
+        assertSameMarks(moved, kept);
+    }
+
+    @Test
+    void shared_bring_keeps_the_count_cache_mode_marked_while_the_leaderboard_is_marked() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer counting = createRecord(records, 0);
+
+        putBring(counting, 0);
+        putPreserve(counting, 0);
+
+        Machine machine = new Machine(records);
+
+        prepareLocationCounts(machine.context);
+        machine.context.markMachineCountCache();
+        machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD);
+        runRecord(machine);
+
+        Assertions.assertTrue(machine.context.isMachineCountCache(), "the leaderboard calculation may fill the count cache on some machines only");
+    }
+
+    @Test
+    void marked_objectives_next_scenario_and_computer_players_keep_the_shared_state_hash() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer setting = createRecord(records, 0);
+
+        putStringAction(setting, 0, TriggerActionIds.SET_MISSION_OBJECTIVES, 0);
+        putStringAction(setting, 1, TriggerActionIds.SET_NEXT_SCENARIO, 0);
+        putStringAction(setting, 2, TriggerActionIds.LEADERBOARD_COMPUTER_PLAYERS, TriggerModifiers.CLEAR);
+
+        Machine enabled = new Machine(records);
+        Machine disabled = new Machine(records);
+
+        for (Machine machine : List.of(enabled, disabled)) {
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        disabled.getRecord(0).setDone(true);
+        runUpdates(enabled.context);
+        runUpdates(disabled.context);
+
+        Assertions.assertEquals(STRING_INDEX, enabled.context.getMissionObjectivesStringIndex(TARGET_PLAYER), "the actions run on the first machine");
+        Assertions.assertNotEquals(enabled.context.nextScenarioString, disabled.context.nextScenarioString);
+        Assertions.assertNotEquals(enabled.context.leaderboardComputers, disabled.context.leaderboardComputers);
+        Assertions.assertTrue(disabled.context.isMachineDisplay(TARGET_OBJECTIVES));
+        Assertions.assertFalse(disabled.context.isMachineDisplay(ScrTriggerContext.getMachineObjectivesBit(TARGET_PLAYER + 1)),
+                               "only the objectives of the current player");
+        Assertions.assertTrue(disabled.context.isMachineDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO));
+        Assertions.assertTrue(disabled.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_COMPUTERS));
+        assertSameMarks(enabled, disabled);
+    }
+
+    @Test
+    void shared_display_writes_that_replace_unmark_and_a_computer_players_toggle_keeps_the_mark() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer setting = createRecord(records, 0);
+
+        putStringAction(setting, 0, TriggerActionIds.SET_MISSION_OBJECTIVES, 0);
+        putStringAction(setting, 1, TriggerActionIds.SET_NEXT_SCENARIO, 0);
+        putStringAction(setting, 2, TriggerActionIds.LEADERBOARD_COMPUTER_PLAYERS, TriggerModifiers.TOGGLE);
+
+        Machine set = new Machine(records);
+        Machine cleared = new Machine(records);
+
+        set.context.setMissionObjectives(TARGET_PLAYER, STRING_INDEX + 1);
+
+        for (Machine machine : List.of(set, cleared)) {
+            machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_DISPLAY_MASK);
+        }
+
+        runUpdates(set.context);
+        runUpdates(cleared.context);
+
+        for (Machine machine : List.of(set, cleared)) {
+            Assertions.assertFalse(machine.context.isMachineDisplay(TARGET_OBJECTIVES), "the shared write makes the objectives alike");
+            Assertions.assertFalse(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO));
+            Assertions.assertTrue(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_COMPUTERS), "a toggle keeps the old value");
+
+            machine.context.setLeaderboardComputersIncluded(true);
+
+            Assertions.assertFalse(machine.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_COMPUTERS));
+        }
+
+        assertSameMarks(set, cleared);
+    }
+
+    @Test
+    void eud_read_of_marked_mission_objectives_is_a_machine_read() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer reading = createRecord(records, 0);
+
+        putCondition(reading, TriggerConditionIds.DEATHS, MISSION_OBJECTIVES_OPERAND, 0, TriggerModifiers.AT_LEAST, 1);
+        putSetDeaths(reading, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine set = new Machine(records);
+        Machine cleared = new Machine(records);
+
+        set.context.setMissionObjectives(TARGET_PLAYER, STRING_INDEX);
+
+        for (Machine machine : List.of(set, cleared)) {
+            createAddressSpace(machine.context);
+            machine.context.markMachineDisplay(TARGET_OBJECTIVES);
+        }
+
+        runUpdates(set.context);
+        runUpdates(cleared.context);
+
+        Assertions.assertEquals(1, set.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "the objectives are set on the first machine");
+        Assertions.assertEquals(0, cleared.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT));
+        Assertions.assertTrue(cleared.getRecord(0).isMachineExecution());
+        assertSameMarks(set, cleared);
+    }
+
+    @Test
+    void eud_read_of_a_marked_leaderboard_field_is_a_machine_read() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer reading = createRecord(records, 0);
+
+        putCondition(reading, TriggerConditionIds.DEATHS, LEADERBOARD_TYPE_OPERAND, 0, TriggerModifiers.AT_LEAST, 1);
+        putSetDeaths(reading, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine shown = new Machine(records);
+        Machine hidden = new Machine(records);
+
+        shown.context.leaderboardType = TriggerActionIds.LEADERBOARD_POINTS;
+
+        for (Machine machine : List.of(shown, hidden)) {
+            createAddressSpace(machine.context);
+            machine.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD);
+        }
+
+        runUpdates(shown.context);
+        runUpdates(hidden.context);
+
+        Assertions.assertEquals(1, shown.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "the leaderboard is shown on the first machine");
+        Assertions.assertEquals(0, hidden.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT));
+        Assertions.assertTrue(hidden.getRecord(0).isMachineExecution());
+        assertSameMarks(shown, hidden);
+    }
+
+    @Test
+    void marked_eud_write_of_the_leaderboard_type_marks_the_leaderboard_and_the_count_cache() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putSetDeaths(createRecord(records, 0), 0, LEADERBOARD_TYPE_OPERAND, 0, TriggerActionIds.LEADERBOARD_POINTS);
+
+        Machine enabled = new Machine(records);
+        Machine disabled = new Machine(records);
+
+        for (Machine machine : List.of(enabled, disabled)) {
+            createAddressSpace(machine.context);
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        disabled.getRecord(0).setDone(true);
+        runUpdates(enabled.context);
+        runUpdates(disabled.context);
+
+        Assertions.assertEquals(TriggerActionIds.LEADERBOARD_POINTS, enabled.context.leaderboardType, "the write runs on the first machine");
+        Assertions.assertNotEquals(enabled.context.leaderboardType, disabled.context.leaderboardType);
+        Assertions.assertTrue(disabled.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD));
+        Assertions.assertTrue(disabled.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_LOCATION));
+        Assertions.assertTrue(disabled.context.isMachineCountCache(), "the calculation may fill other counts on each machine");
+        assertSameMarks(enabled, disabled);
+    }
+
+    @Test
+    void count_after_a_fill_of_a_marked_record_on_one_machine_is_a_machine_read_for_the_rest_of_the_pass() {
+        byte[] records = new byte[2 * TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer filling = createRecord(records, 0);
+        ByteBuffer counting = createRecord(records, 1);
+
+        putCondition(filling, 0, TriggerConditionIds.DEATHS, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, 1);
+        putCondition(filling, 1, TriggerConditionIds.COMMAND, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, 0);
+        putPreserve(filling, 0);
+        putCondition(counting, TriggerConditionIds.COMMAND, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, CHANGED_COUNT);
+        putSetDeaths(counting, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine kept = new Machine(records);
+        Machine refilled = new Machine(records);
+
+        for (Machine machine : List.of(kept, refilled)) {
+            machine.getScores().setMachineDeath(getDeathIndex(TARGET_PLAYER, 0), true);
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        kept.getScores().modifyDeaths(TARGET_PLAYER, 0, TriggerModifiers.SET_TO, 1);
+
+        // The units change between the fill of the marked record, made on the first machine only, and the count of the shared record.
+        for (Machine machine : List.of(kept, refilled)) {
+            machine.context.machineReads.startPass();
+            runRecord(machine, 0);
+            machine.context.requireAccounting().writeContextDword(UnitAccountingAssert.COMPLETED_TYPE_COUNTS_OFFSET, CHANGED_COUNT);
+            runRecord(machine, 1);
+        }
+
+        Assertions.assertEquals(0, kept.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "the first machine counts the units of its fill");
+        Assertions.assertEquals(1, refilled.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "the second machine fills the counts anew");
+        Assertions.assertTrue(refilled.getRecord(1).isMachineExecution());
+        assertSameMarks(kept, refilled);
+    }
+
+    @Test
+    void shared_reset_of_the_count_cache_mode_ends_the_machine_reads_of_the_counts_of_the_pass() {
+        byte[] records = new byte[3 * TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer filling = createRecord(records, 0);
+        ByteBuffer moving = createRecord(records, 1);
+        ByteBuffer counting = createRecord(records, 2);
+
+        putCondition(filling, 0, TriggerConditionIds.DEATHS, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, 1);
+        putCondition(filling, 1, TriggerConditionIds.COMMAND, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, 0);
+        putPreserve(filling, 0);
+        putCondition(moving, TriggerConditionIds.NEVER, 0, 0, 0, 0);
+        putLocatedAction(moving, 0, TriggerActionIds.MOVE_LOCATION, 1, PREPARED_LOCATION + 1);
+        putCondition(counting, TriggerConditionIds.COMMAND, TARGET_PLAYER, 0, TriggerModifiers.AT_LEAST, CHANGED_COUNT);
+        putSetDeaths(counting, 0, TARGET_PLAYER, TARGET_UNIT, 1);
+
+        Machine kept = new Machine(records);
+        Machine refilled = new Machine(records);
+
+        for (Machine machine : List.of(kept, refilled)) {
+            machine.getScores().setMachineDeath(getDeathIndex(TARGET_PLAYER, 0), true);
+            machine.getRecord(0).markMachineExecution();
+            machine.getRecord(1).markMachineExecution();
+        }
+
+        kept.getScores().modifyDeaths(TARGET_PLAYER, 0, TriggerModifiers.SET_TO, 1);
+
+        // Kill Unit needs the world, so the shared reset of the count-cache mode after the unit change and its note are made here, outside any
+        // execution.
+        for (Machine machine : List.of(kept, refilled)) {
+            machine.context.machineReads.startPass();
+            runRecord(machine, 0);
+            runRecord(machine, 1);
+            machine.context.requireAccounting().writeContextDword(UnitAccountingAssert.COMPLETED_TYPE_COUNTS_OFFSET, CHANGED_COUNT);
+
+            machine.context.preparationFlag = 0;
+            machine.context.machineReads.resetCountCache();
+
+            runRecord(machine, 2);
+        }
+
+        Assertions.assertEquals(1, kept.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT), "every machine fills the counts anew after the reset");
+        Assertions.assertEquals(1, refilled.getScores().getDeaths(TARGET_PLAYER, TARGET_UNIT));
+        Assertions.assertTrue(refilled.getRecord(1).isMachineExecution());
+        Assertions.assertFalse(refilled.getRecord(2).isMachineExecution(), "the count after the reset is a shared read");
+        assertSameMarks(kept, refilled);
+    }
+
+    @Test
+    void marked_eud_writes_of_a_location_bound_and_of_mission_objectives_mark_them() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer writing = createRecord(records, 0);
+
+        putSetDeaths(writing, 0, LOCATION_BOUND_OPERAND, 0, MOVED_BOUND);
+        putSetDeaths(writing, 1, MISSION_OBJECTIVES_OPERAND, 0, STRING_INDEX);
+
+        Machine enabled = new Machine(records);
+        Machine disabled = new Machine(records);
+
+        for (Machine machine : List.of(enabled, disabled)) {
+            createAddressSpace(machine.context);
+            machine.getRecord(0).markMachineExecution();
+        }
+
+        disabled.getRecord(0).setDone(true);
+        runUpdates(enabled.context);
+        runUpdates(disabled.context);
+
+        Assertions.assertEquals(MOVED_BOUND, enabled.context.locations[PREPARED_LOCATION].getLeft(), "the writes run on the first machine");
+        Assertions.assertEquals(STRING_INDEX, enabled.context.getMissionObjectivesStringIndex(TARGET_PLAYER));
+        Assertions.assertTrue(disabled.context.isMachineLocation(PREPARED_LOCATION));
+        Assertions.assertTrue(disabled.context.isMachineLocationExtent(PREPARED_LOCATION));
+        Assertions.assertFalse(disabled.context.isMachineLocation(PREPARED_LOCATION + 1), "the next location is not written");
+        Assertions.assertTrue(disabled.context.isMachineDisplay(TARGET_OBJECTIVES));
+        assertSameMarks(enabled, disabled);
+    }
+
+    @Test
+    void snapshot_keeps_the_location_marks_and_the_display_marks() throws IOException {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        putPreserve(createRecord(records, 0), 0);
+
+        Machine source = new Machine(records);
+        Machine target = new Machine(records);
+
+        source.context.setMachineLocation(PREPARED_LOCATION, true);
+        source.context.markMachineLocationExtent(PREPARED_LOCATION + 2);
+        source.context.markMachineDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO);
+
+        SystemSnapshotScenario.copySnapshot(new ContextPart(source.context), new ContextPart(target.context));
+
+        Assertions.assertTrue(target.context.isMachineLocation(PREPARED_LOCATION));
+        Assertions.assertFalse(target.context.isMachineLocation(PREPARED_LOCATION + 1));
+        Assertions.assertTrue(target.context.isMachineLocationExtent(PREPARED_LOCATION + 2));
+        Assertions.assertFalse(target.context.isMachineLocationExtent(PREPARED_LOCATION));
+        Assertions.assertTrue(target.context.isMachineDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO));
+        Assertions.assertFalse(target.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD));
     }
 }

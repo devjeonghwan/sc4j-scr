@@ -15,42 +15,52 @@ import org.jetbrains.annotations.Nullable;
  * Follows the machine state that one trigger execution reads, so that every machine marks the same state as machine state.
  * <p>
  * An execution reads machine state when its conditions read a DWORD of machine or local scope
- * ({@link ScrTriggerSystem.ExtendedDeathsOperations#getExtendedDeathsReadScope}), a marked death count ({@link PlayerScores#isMachineDeath})
- * directly or through the kills of unit None, which are the first row of the death table ({@link #readKills}), a marked switch
- * ({@link #readSwitch}), or a count-cache DWORD that may differ between machines ({@link #readCountCache}), or when its record is marked already
+ * ({@link ScrTriggerSystem.ExtendedDeathsOperations#getExtendedDeathsReadScope}), a marked death count ({@link PlayerScores#isMachineDeath}) directly
+ * or through the kills of unit None, which are the first row of the death table ({@link #readKills}), a marked switch ({@link #readSwitch}), a
+ * count-cache DWORD that may differ between machines or a count after a fill that may have run on some machines only ({@link #readCountCache}), or
+ * the counts of a marked location ({@link #prepareLocationCounts}), or when its record is marked already
  * ({@link ScrRunningTrigger#isMachineExecution()}). Every machine reaches the same reads, so after the conditions, whether they hold or not, a
- * machine read marks the record and the state its actions may write ({@link #markActionTargets}). The execution state of a marked record may
- * differ between machines, so every visit of a walk to a marked record marks that state before the execution state decides whether the record
- * is skipped, resumed or tested ({@link #visitRecord}).
+ * machine read marks the record and the state its actions may write ({@link #markActionTargets}). The execution state of a marked record may differ
+ * between machines, so every visit of a walk to a marked record marks that state before the execution state decides whether the record is skipped,
+ * resumed or tested ({@link #visitRecord}).
  * <p>
- * The state the actions may write follows from the record definition and the current player at the start of the execution alone, without a read
- * of the address space: the death counts of its Set Deaths, the switches of its Set Switch, the wait of the current player for a Wait,
- * Transmission or Center View, and every wait when the current player at the start, whose result the start of the actions may write, is not
- * one of players {@code 0}-{@code 7}. A Set Deaths of the current-player DWORD sets the current player of the later actions to the value it
- * writes. Where an earlier action may change the current player in another way, the alliances and players a player group selects, or the
- * record's own operands or action cursor, the state is every death count, switch or wait the action may reach. An execution may stop at any
- * action but a Set Deaths, Preserve Trigger or Comment and resumes with the current player of the walk, so a current player that differs from
- * it there is not fixed either. A marked execution that may leave a current player other than the one it started with makes the current player
- * machine state for the rest of the walk of its player: every later execution of the walk reads machine state ({@link #startWalk}), and an
- * unmarked record that resumes its actions there is marked as well ({@link #startResumedActions(ScrRunningTrigger, int, boolean)}).
+ * The state the actions may write follows from the record definition and the current player at the start of the execution alone, without a read of
+ * the address space: the death counts of its Set Deaths, the switches of its Set Switch, the wait of the current player for a Wait, Transmission or
+ * Center View, and every wait when the current player at the start, whose result the start of the actions may write, is not one of players
+ * {@code 0}-{@code 7}. A Set Deaths of the current-player DWORD sets the current player of the later actions to the value it writes. Set Mission
+ * Objectives marks the objectives of its player, the leaderboard actions the leaderboard with its periodic countdown and, with a location, the
+ * leaderboard location, Leaderboard Computer Players the setting that includes computer players, Set Next Scenario the next scenario and Move
+ * Location the bounds of its destination ({@link ScrTriggerContext#isMachineDisplay}, {@link ScrTriggerContext#isMachineLocation}). Where an earlier
+ * action may change the current player in another way, the alliances and players a player group selects, or the record's own operands or action
+ * cursor, the state is every death count, switch, wait, location and display state the action may reach. An execution may stop at any action but a
+ * Set Deaths, Preserve Trigger or Comment and resumes with the current player of the walk, so a current player that differs from it there is not
+ * fixed either. A marked execution that may leave a current player other than the one it started with makes the current player machine state for the
+ * rest of the walk of its player: every later execution of the walk reads machine state ({@link #startWalk}), and an unmarked record that resumes its
+ * actions there is marked as well ({@link #startResumedActions(ScrRunningTrigger, int, boolean)}).
  * <p>
- * While the actions run, a Set Deaths or Set Switch of an execution with a machine read marks the death count or switch it writes; one that
- * replaces the value in an execution without one, or outside an execution, unmarks it, as the value is the same on every machine again. A write
- * that keeps a part of the old value keeps the mark, and so does every write of resumed actions of a record in region memory, which has no mark
- * of its own. A Set Deaths of a switch DWORD in an execution without a machine read that keeps a part of the old value marks every switch of
- * the DWORD while one of them is marked, as an add or subtract carries the marked bits into the others.
+ * While the actions run, a Set Deaths, Set Switch, Move Location or display write of an execution with a machine read marks the state it writes; one
+ * that replaces the value in an execution without one, or outside an execution, unmarks it, as the value is the same on every machine again
+ * ({@link #writeLocation}, {@link #writeDisplay}). A write that keeps a part of the old value keeps the mark, and so does every write of resumed
+ * actions of a record in region memory, which has no mark of its own. Move Location keeps the extent of its destination, so it keeps the mark of a
+ * location whose extent an EUD write of an execution with a machine read may have changed ({@link ScrTriggerContext#isMachineLocationExtent}). A Set
+ * Deaths of a switch DWORD in an execution without a machine read that keeps a part of the old value marks every switch of the DWORD while one of
+ * them is marked, as an add or subtract carries the marked bits into the others.
  * <p>
- * An action that tests the wait of a player whose wait is marked reads machine state as well: the rest of the execution is one with a machine
- * read, its running record, if it has one, is marked, and the state the actions of its record may write is marked. A wait that an execution
- * with a machine read starts is marked; a marked wait stays marked, as its countdown, the actions that test it first and the local input that
- * ends it all depend on the machine.
+ * An action that tests the wait of a player whose wait is marked, or reads the bounds of a marked location ({@link #readActionLocations}), reads
+ * machine state as well: the rest of the execution is one with a machine read, its running record, if it has one, is marked, and the state the
+ * actions of its record may write is marked. A wait that an execution with a machine read starts is marked; a marked wait stays marked, as its
+ * countdown, the actions that test it first and the local input that ends it all depend on the machine.
  * <p>
- * The count cache holds the counts of the last fill, so a machine that filled it in an execution with a machine read holds another mode and
- * location in its first DWORD until every machine fills the location counts again ({@link ScrTriggerContext#isMachineCountCache()}). A refill
- * reads the world again, so within a trigger pass the counts agree whenever the counted units agree. Between passes a fill request may keep
- * the counts of an earlier fill on some machines only, so the counts stay marked until the next pass resets the count-cache mode on every
- * machine ({@link ScrTriggerContext#isMachineCountCacheContents()}). A leaderboard holds machine state while it shows these marked counts, or
- * the kills of unit None, the first row of the death table, of a player whose death count there is marked ({@link #readLeaderboard}).
+ * The count cache holds the counts of the last fill, so a machine that filled it in an execution with a machine read holds another mode and location
+ * in its first DWORD until every machine fills the location counts again ({@link ScrTriggerContext#isMachineCountCache()}). A refill reads the world
+ * again, so within a trigger pass the counts agree whenever the counted units agree. Between passes a fill request may keep the counts of an earlier
+ * fill on some machines only, so the counts stay marked until the next pass resets the count-cache mode on every machine
+ * ({@link ScrTriggerContext#isMachineCountCacheContents()}). The counts of a fill agree only while the counted units do not change between the fills,
+ * so once a marked record that fills the count cache or resets its mode is reached, every count of the rest of the pass is a machine read
+ * ({@link #readCountCache}), up to a reset of the mode in an execution without a machine read, after which every machine fills again
+ * ({@link #resetCountCache}). A leaderboard holds machine state while it shows these marked counts, the counts of a marked location, or the kills of
+ * unit None, the first row of the death table, of a player whose death count there is marked, and while its display is marked, as it may then be
+ * calculated at other frames or over other operands on each machine ({@link #readLeaderboard}).
  * <p>
  * The marks only decide what the shared state hash leaves out; the simulation reads and writes the same values without them.
  */
@@ -92,6 +102,13 @@ final class TriggerMachineReads {
      * Whether a marked execution of the current walk may have left a current player that differs between machines.
      */
     private boolean walkPlayerChanged;
+    /**
+     * Whether a marked record of the current trigger pass may have filled the count cache or reset its mode on some machines only, so that every
+     * later count of the pass is a machine read ({@link #readCountCache}). A reset of the count-cache mode on every machine clears it
+     * ({@link #resetCountCache}), and so does the next pass before any count is read. Nothing reads it between passes, so the state snapshot does
+     * not hold it.
+     */
+    private boolean machineCounts;
 
     /**
      * The state of {@link #markActionTargets}: the current player the execution starts with, the current player of the action under test, and
@@ -121,6 +138,7 @@ final class TriggerMachineReads {
         this.keepingMarks    = false;
 
         this.walkPlayerChanged = false;
+        this.machineCounts     = false;
 
         this.startPlayer    = 0;
         this.actionPlayer   = 0;
@@ -131,9 +149,12 @@ final class TriggerMachineReads {
 
     /**
      * Notes the start of a trigger pass, which resets the count-cache mode on every machine: the next fill request of every machine reads the
-     * units again, so the counts of the count cache no longer differ ({@link ScrTriggerContext#isMachineCountCacheContents()}).
+     * units again, so the counts of the count cache no longer differ ({@link ScrTriggerContext#isMachineCountCacheContents()}) and no count of
+     * the pass follows a fill of some machines only yet.
      */
     void startPass() {
+        this.machineCounts = false;
+
         this.context.clearMachineCountCacheContents();
     }
 
@@ -268,17 +289,28 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Notes a count read of the conditions under test. The all-units count of unit None of a player index is the DWORD at that index after the
-     * all-units counts: the count-cache mode and location and the gap bytes, whose read is a machine read while the count cache may differ
-     * ({@link ScrTriggerContext#isMachineCountCache()}), then the leaderboard pairs, whose read is a machine read while the leaderboard holds
-     * machine state ({@link ScrTriggerContext#isMachineLeaderboard()}).
+     * Notes a count read of the conditions under test. After a marked record of the pass that fills the count cache or resets its mode, some
+     * machines may count the units of an earlier fill where others fill again, so every count is a machine read. The all-units count of unit
+     * None of a player index is the DWORD at that index after the all-units counts: the count-cache mode and location and the gap bytes, whose
+     * read is a machine read while the count cache may differ ({@link ScrTriggerContext#isMachineCountCache()}), then the leaderboard pairs,
+     * whose read is a machine read while the leaderboard holds machine state ({@link ScrTriggerContext#isMachineLeaderboard()}).
      *
      * @param player    the player index, below {@code 12}
      * @param unitType  the unit operand, its low WORD
      * @param completed whether the completed counts are read
      */
     void readCountCache(int player, int unitType, boolean completed) {
-        if (!this.testing || this.machineRead || unitType != TriggerUnitGroups.NONE || completed) {
+        if (!this.testing || this.machineRead) {
+            return;
+        }
+
+        if (this.machineCounts) {
+            this.machineRead = true;
+
+            return;
+        }
+
+        if (unitType != TriggerUnitGroups.NONE || completed) {
             return;
         }
 
@@ -288,9 +320,12 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Notes a fill request of the command counts: outside an execution with a machine read every machine makes it, but while the count-cache
-     * mode may differ ({@link ScrTriggerContext#isMachineCountCache()}) some machines may keep the counts of an earlier fill where others fill
-     * again, which marks the counts ({@link ScrTriggerContext#isMachineCountCacheContents()}).
+     * Notes a fill request of the command counts, of the conditions under test or of the leaderboard calculation: outside an execution with a
+     * machine read every machine makes it, but while the count-cache mode may differ ({@link ScrTriggerContext#isMachineCountCache()}) some
+     * machines may keep the counts of an earlier fill where others fill again, which marks the counts
+     * ({@link ScrTriggerContext#isMachineCountCacheContents()}). A request of an execution with a machine read may run on some machines only;
+     * the marks of its record cover it, as the end of its conditions, or for a record that is marked already the visit of the walk, marks the
+     * count cache before any other execution counts ({@link #endConditions(ScrRunningTrigger)}, {@link #visitRecord}).
      */
     void prepareCommandCounts() {
         ScrTriggerContext context = this.context;
@@ -301,21 +336,33 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Notes a fill request of the location counts: outside an execution with a machine read every machine makes it, which leaves the count-cache
-     * mode and location alike on every machine and marks the counts as {@link #prepareCommandCounts} does.
+     * Notes a fill request of the location counts, of the conditions under test or of the leaderboard calculation. A request of the conditions
+     * for a marked location ({@link ScrTriggerContext#isMachineLocation}) is a machine read, as the counts follow the bounds. Outside an
+     * execution with a machine read every machine makes the request, so it unmarks the count-cache mode and location, which it leaves alike on
+     * every machine, unless a marked leaderboard may fill the count cache on some machines only ({@link ScrTriggerContext#isMachineDisplay}).
+     * It also marks the counts where they may differ: as {@link #prepareCommandCounts} does, and for a marked location, whose bounds differ.
+     *
+     * @param location the location index
      */
-    void prepareLocationCounts() {
+    void prepareLocationCounts(int location) {
+        ScrTriggerContext context = this.context;
+        boolean machineLocation = context.isMachineLocation(location);
+
+        if (this.testing && machineLocation) {
+            this.machineRead = true;
+        }
+
         if (this.machineRead) {
             return;
         }
 
-        ScrTriggerContext context = this.context;
-
-        if (context.isMachineCountCache()) {
+        if (machineLocation || context.isMachineCountCache()) {
             context.markMachineCountCacheContents();
         }
 
-        context.clearMachineCountCache();
+        if (!context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD)) {
+            context.clearMachineCountCache();
+        }
     }
 
     /**
@@ -368,23 +415,51 @@ final class TriggerMachineReads {
         boolean marked = Integer.compareUnsigned(player, PlayerTable.PLAYABLE_PLAYER_SLOTS) < 0 ? context.isMachineWait(player)
                                                                                                 : context.hasMachineWaits();
 
-        if (!marked) {
+        if (marked) {
+            this.markMachineRead();
+        }
+    }
+
+    /**
+     * Notes the location bounds an action reads before it runs: the source of Move Location, the location of the actions over the units of a
+     * location, and the source and destination of Move Unit and Order. A read of a marked location ({@link ScrTriggerContext#isMachineLocation})
+     * is a machine read, which marks the running record and the state the actions of the record may write as {@link #readWait} does. Outside an
+     * execution nothing is noted.
+     *
+     * @param action the action about to run
+     */
+    void readActionLocations(TriggerDefinition.@NotNull Action action) {
+        if (this.machineRead || (this.record == null && this.region == null) || !this.context.hasMachineLocations()) {
             return;
         }
 
-        this.machineRead = true;
+        int location = (action.getLocation() & BYTE_MASK) - 1;
 
-        ScrRunningTrigger running = this.record;
-        ClassicRegion region = this.region;
+        switch (action.getType()) {
+            case TriggerActionIds.MOVE_UNIT, TriggerActionIds.ORDER -> {
+                int destination = action.getSecondaryOperand();
 
-        if (running != null) {
-            running.markMachineExecution();
-
-            this.markActionTargets(running.definition, this.recordAddress, this.executionPlayer);
-        } else if (region != null) {
-            TriggerDefinition definition = context.decodedRecords.findCurrent(region, this.regionOffset).getDefinition();
-
-            this.markActionTargets(definition, this.recordAddress, this.executionPlayer);
+                if (location >= 0 && destination != 0) {
+                    this.readLocation(location);
+                    this.readLocation((destination - 1) & BYTE_MASK);
+                }
+            }
+            case TriggerActionIds.CREATE_UNIT_WITH_PROPERTIES,
+                 TriggerActionIds.RUN_AI_SCRIPT_AT_LOCATION,
+                 TriggerActionIds.KILL_UNIT_AT_LOCATION,
+                 TriggerActionIds.REMOVE_UNIT_AT_LOCATION,
+                 TriggerActionIds.MOVE_LOCATION,
+                 TriggerActionIds.SET_DOODAD_STATE,
+                 TriggerActionIds.SET_INVINCIBILITY,
+                 TriggerActionIds.CREATE_UNIT,
+                 TriggerActionIds.GIVE_UNITS_TO_PLAYER,
+                 TriggerActionIds.MODIFY_UNIT_HIT_POINTS,
+                 TriggerActionIds.MODIFY_UNIT_ENERGY,
+                 TriggerActionIds.MODIFY_UNIT_SHIELD_POINTS,
+                 TriggerActionIds.MODIFY_UNIT_RESOURCE_AMOUNT,
+                 TriggerActionIds.MODIFY_UNIT_HANGAR_COUNT -> this.readLocation(location);
+            default -> {
+            }
         }
     }
 
@@ -455,6 +530,51 @@ final class TriggerMachineReads {
     }
 
     /**
+     * Notes a Move Location write of the bounds of a location, which moves the location and keeps its extent: an execution with a machine read
+     * marks the location; outside one the move gives the location the same bounds on every machine only while its extent is the same, so it
+     * unmarks the location unless its extent is marked ({@link ScrTriggerContext#isMachineLocationExtent}) or the actions keep their marks.
+     *
+     * @param index the location index
+     */
+    void writeLocation(int index) {
+        ScrTriggerContext context = this.context;
+
+        if (this.machineRead) {
+            context.setMachineLocation(index, true);
+        } else if (!this.keepingMarks && context.hasMachineLocations() && !context.isMachineLocationExtent(index)) {
+            context.setMachineLocation(index, false);
+        }
+    }
+
+    /**
+     * Notes a write of trigger display state ({@link ScrTriggerContext#isMachineDisplay}) and updates its marks as the class description says.
+     *
+     * @param bits     the {@code MACHINE_*} bits of the state written
+     * @param replaced whether the write replaced the state, rather than kept a part of it
+     */
+    void writeDisplay(int bits, boolean replaced) {
+        ScrTriggerContext context = this.context;
+
+        if (this.machineRead) {
+            context.markMachineDisplay(bits);
+        } else if (replaced && !this.keepingMarks) {
+            context.clearMachineDisplay(bits);
+        }
+    }
+
+    /**
+     * Notes an action's reset of the count-cache mode. A reset in an execution without a machine read, or outside an execution, runs on every
+     * machine, so every machine fills the count cache again at its next request and the later counts of the pass no longer follow a fill of some
+     * machines only ({@link #readCountCache}). The count-cache mark stays, as the reset keeps the location BYTE
+     * ({@link ScrTriggerContext#isMachineCountCache()}).
+     */
+    void resetCountCache() {
+        if (!this.machineRead && !this.keepingMarks) {
+            this.machineCounts = false;
+        }
+    }
+
+    /**
      * Ends the execution; until the next one starts, nothing is followed.
      */
     void end() {
@@ -469,18 +589,30 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Notes the computation of the leaderboard ({@link ScrTriggerContext#isMachineLeaderboard()}): a leaderboard of the counts of the count
-     * cache, Control, Control At Location and their goal forms, holds machine state while the count-cache mode or counts may differ, and a
-     * leaderboard of the kills of unit None while a player it shows has a marked death count of unit {@code 0}.
+     * Notes the start of the computation of the leaderboard: while the leaderboard display holds machine state
+     * ({@link ScrTriggerContext#isMachineDisplay}), the computation may run at other frames or over other operands on each machine, so its fill
+     * requests are those of an execution with a machine read and change no mark ({@link #prepareCommandCounts}, {@link #prepareLocationCounts}).
+     */
+    void startLeaderboard() {
+        this.machineRead = this.context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_MASK);
+    }
+
+    /**
+     * Notes the end of the computation of the leaderboard ({@link ScrTriggerContext#isMachineLeaderboard()}): a leaderboard whose display holds
+     * machine state holds machine state; a leaderboard of the counts of the count cache, Control, Control At Location and their goal forms, holds
+     * machine state while the count-cache mode or counts may differ, as they do after a fill of a marked location ({@link #prepareLocationCounts}),
+     * and a leaderboard of the kills of unit None while a player it shows has a marked death count of unit {@code 0}.
      */
     void readLeaderboard() {
         ScrTriggerContext context = this.context;
         int type = context.leaderboardType & BYTE_MASK;
-        boolean machine = false;
+        boolean machine = context.isMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_MASK);
+
+        this.machineRead = false;
 
         if (type == TriggerActionIds.LEADERBOARD_CONTROL || type == TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION ||
             type == TriggerActionIds.LEADERBOARD_GOAL_CONTROL || type == TriggerActionIds.LEADERBOARD_GOAL_CONTROL_AT_LOCATION) {
-            machine = context.isMachineCountCache() || context.isMachineCountCacheContents();
+            machine |= context.isMachineCountCache() || context.isMachineCountCacheContents();
         } else if ((type == TriggerActionIds.LEADERBOARD_KILLS || type == TriggerActionIds.LEADERBOARD_GOAL_KILLS) &&
                    (context.leaderboardUnitType & WORD_MASK) == TriggerUnitGroups.NONE) {
             for (int player : context.leaderboardPlayerIndices) {
@@ -489,6 +621,37 @@ final class TriggerMachineReads {
         }
 
         context.setMachineLeaderboard(machine);
+    }
+
+    /**
+     * Notes an action's read of the bounds of a location: a read of a marked location is a machine read ({@link #markMachineRead}).
+     */
+    private void readLocation(int location) {
+        if (!this.machineRead && this.context.isMachineLocation(location)) {
+            this.markMachineRead();
+        }
+    }
+
+    /**
+     * Makes the rest of the execution one with a machine read that started in its actions: marks the running record, if it has one, and the state
+     * the actions of the record may write ({@link #markActionTargets}); for a record that runs over its bytes in region memory, those of its
+     * current decode.
+     */
+    private void markMachineRead() {
+        this.machineRead = true;
+
+        ScrRunningTrigger running = this.record;
+        ClassicRegion region = this.region;
+
+        if (running != null) {
+            running.markMachineExecution();
+
+            this.markActionTargets(running.definition, this.recordAddress, this.executionPlayer);
+        } else if (region != null) {
+            TriggerDefinition definition = this.context.decodedRecords.findCurrent(region, this.regionOffset).getDefinition();
+
+            this.markActionTargets(definition, this.recordAddress, this.executionPlayer);
+        }
     }
 
     /**
@@ -517,9 +680,9 @@ final class TriggerMachineReads {
 
     /**
      * Marks the state the actions of a record may write, up to the first empty action: the death counts of its Set Deaths, the switches of its
-     * Set Switch and the waits it may reach, and every candidate where an earlier action may change what the action reaches (see the class
-     * description). A record with a condition that fills the count cache or an action that resets its mode marks the count cache
-     * ({@link ScrTriggerContext#markMachineCountCache()}). The marks follow from the definition and the context fields alone; nothing is read
+     * Set Switch, the waits, locations and display state it may reach, and every candidate where an earlier action may change what the action
+     * reaches (see the class description). A record with a condition that fills the count cache or an action that resets its mode marks the count
+     * cache for the rest of the pass ({@link #markCountCache}). The marks follow from the definition and the context fields alone; nothing is read
      * through the address space.
      *
      * @param definition the record definition
@@ -575,8 +738,8 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Marks the count cache ({@link ScrTriggerContext#markMachineCountCache()}) when a condition of the definition, up to the first empty
-     * condition, fills it: Command, Bring and the Command the Most and Command the Least forms.
+     * Marks the count cache ({@link #markCountCache}) when a condition of the definition, up to the first empty condition, fills it: Command,
+     * Bring and the Command the Most and Command the Least forms.
      */
     private void markCountCacheConditions(@NotNull TriggerDefinition definition) {
         for (int index = 0; index < TriggerRecordCodec.CONDITION_COUNT; index++) {
@@ -596,7 +759,7 @@ final class TriggerMachineReads {
                      TriggerConditionIds.COMMAND_THE_MOST_AT,
                      TriggerConditionIds.COMMAND_THE_LEAST,
                      TriggerConditionIds.COMMAND_THE_LEAST_AT -> {
-                    this.context.markMachineCountCache();
+                    this.markCountCache();
 
                     return;
                 }
@@ -609,9 +772,11 @@ final class TriggerMachineReads {
     /**
      * Marks the state one action may write and notes what it may change for the actions after it: Set Alliance Status changes the alliances,
      * and with a current player that is not fixed or outside players {@code 0}-{@code 7} it may write past the alliance table; Set Mission
-     * Objectives writes the game data with a current player past {@code 11}; Victory, Defeat and Draw with a current player outside players
-     * {@code 0}-{@code 7} write the trigger globals after the results, which hold the waits and the initially active players; Kill Unit, Remove
-     * Unit, Move Unit and Move Location reset the count-cache mode.
+     * Objectives writes the objectives of its player, or the game data with a current player past {@code 11}; Victory, Defeat and Draw with a
+     * current player outside players {@code 0}-{@code 7} write the trigger globals after the results, which hold the waits and the initially
+     * active players; the leaderboard actions write the leaderboard and its periodic countdown, which also schedules its calculation, so the
+     * count cache it fills; Kill Unit, Remove Unit, Move Unit and Move Location reset the count-cache mode, and Move Location writes its
+     * destination.
      */
     private void markActionTarget(TriggerDefinition.@NotNull Action action, int type, int address) {
         switch (type) {
@@ -638,6 +803,8 @@ final class TriggerMachineReads {
             case TriggerActionIds.SET_MISSION_OBJECTIVES -> {
                 if (!this.playerFixed || Integer.compareUnsigned(this.actionPlayer, PlayerTable.PLAYER_SLOTS) >= 0) {
                     this.writeUnknownMemory(address);
+                } else {
+                    this.context.markMachineDisplay(ScrTriggerContext.getMachineObjectivesBit(this.actionPlayer));
                 }
             }
             case TriggerActionIds.VICTORY, TriggerActionIds.DEFEAT, TriggerActionIds.DRAW -> {
@@ -647,15 +814,71 @@ final class TriggerMachineReads {
                     this.markAllWaits();
                 }
             }
+            case TriggerActionIds.LEADERBOARD_CONTROL,
+                 TriggerActionIds.LEADERBOARD_RESOURCES,
+                 TriggerActionIds.LEADERBOARD_KILLS,
+                 TriggerActionIds.LEADERBOARD_POINTS,
+                 TriggerActionIds.LEADERBOARD_GOAL_CONTROL,
+                 TriggerActionIds.LEADERBOARD_GOAL_RESOURCES,
+                 TriggerActionIds.LEADERBOARD_GOAL_KILLS,
+                 TriggerActionIds.LEADERBOARD_GOAL_POINTS,
+                 TriggerActionIds.LEADERBOARD_GREED -> this.markLeaderboard(ScrTriggerContext.MACHINE_LEADERBOARD);
+            case TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION, TriggerActionIds.LEADERBOARD_GOAL_CONTROL_AT_LOCATION -> {
+                boolean located = (action.getLocation() & BYTE_MASK) != 0;
+
+                this.markLeaderboard(located ? ScrTriggerContext.MACHINE_LEADERBOARD | ScrTriggerContext.MACHINE_LEADERBOARD_LOCATION
+                                             : ScrTriggerContext.MACHINE_LEADERBOARD);
+            }
+            case TriggerActionIds.LEADERBOARD_COMPUTER_PLAYERS -> {
+                int modifier = action.getModifier();
+
+                if (modifier == TriggerModifiers.SET || modifier == TriggerModifiers.CLEAR || modifier == TriggerModifiers.TOGGLE) {
+                    this.context.markMachineDisplay(ScrTriggerContext.MACHINE_LEADERBOARD_COMPUTERS);
+                }
+            }
+            case TriggerActionIds.SET_NEXT_SCENARIO -> {
+                if ((action.getStringIndex() & WORD_MASK) != 0) {
+                    this.context.markMachineDisplay(ScrTriggerContext.MACHINE_NEXT_SCENARIO);
+                }
+            }
+            case TriggerActionIds.MOVE_LOCATION -> {
+                int destination = action.getSecondaryOperand();
+
+                if ((action.getLocation() & BYTE_MASK) != 0 && Integer.compareUnsigned(destination - 1, ScrTriggerContext.LOCATION_COUNT) < 0) {
+                    this.context.setMachineLocation(destination - 1, true);
+                }
+
+                this.markCountCache();
+            }
             case TriggerActionIds.KILL_UNIT,
                  TriggerActionIds.KILL_UNIT_AT_LOCATION,
                  TriggerActionIds.REMOVE_UNIT,
                  TriggerActionIds.REMOVE_UNIT_AT_LOCATION,
-                 TriggerActionIds.MOVE_UNIT,
-                 TriggerActionIds.MOVE_LOCATION -> this.context.markMachineCountCache();
+                 TriggerActionIds.MOVE_UNIT -> this.markCountCache();
             default -> {
             }
         }
+    }
+
+    /**
+     * Marks leaderboard display state ({@link ScrTriggerContext#markMachineDisplay}) and the count cache, which the leaderboard calculation may
+     * then fill on some machines only ({@link ScrTriggerContext#markMachineCountCache()}).
+     */
+    private void markLeaderboard(int bits) {
+        ScrTriggerContext context = this.context;
+
+        context.markMachineDisplay(bits);
+        context.markMachineCountCache();
+    }
+
+    /**
+     * Marks the count cache ({@link ScrTriggerContext#markMachineCountCache()}) and every later count of the pass as machine reads
+     * ({@link #readCountCache}).
+     */
+    private void markCountCache() {
+        this.machineCounts = true;
+
+        this.context.markMachineCountCache();
     }
 
     /**
@@ -777,10 +1000,10 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Notes an EUD write of consecutive DWORDs of one unit operand: a write of the current-player DWORD unfixes the current player, a write
-     * outside the death table unfixes the selection, a write of the switch table marks the switches of the DWORDs it writes, and a write of the
-     * conditions, actions or action cursor DWORD of the record unfixes the operands, as it may change what the actions write and which actions
-     * run.
+     * Notes an EUD write of consecutive DWORDs of one unit operand: a write of the current-player DWORD unfixes the current player, a write outside
+     * the death table unfixes the selection, a write of the game data marks the switches, location bounds and display state of the DWORDs it writes
+     * ({@link #markGameDataDwords}), and a write of the conditions, actions or action cursor DWORD of the record unfixes the operands, as it may
+     * change what the actions write and which actions run.
      */
     private void writeMemory(int first, int count, int address) {
         if (overlaps(ClassicHostValueRegion.CURRENT_PLAYER, Integer.BYTES, first, count)) {
@@ -792,7 +1015,7 @@ final class TriggerMachineReads {
             this.selectionFixed = false;
         }
 
-        this.markSwitchDwords(first, count);
+        this.markGameDataDwords(first, count);
 
         if (address != NO_RECORD_ADDRESS &&
             (overlaps(address, TriggerRecordCodec.FLAGS_OFFSET, first, count) ||
@@ -816,14 +1039,32 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Marks the switches of the DWORDs of the switch table among consecutive DWORDs that Set Deaths writes.
+     * Marks the trigger state of the game data among consecutive DWORDs that Set Deaths writes: the switches of a DWORD of the switch table, the
+     * bounds and the extent of the location whose bounds a DWORD holds ({@link ScrTriggerContext#isMachineLocationExtent}) and the display state
+     * a DWORD holds ({@link ScrTriggerContext#findDisplayBits}), with the count cache for a field of the leaderboard setup, as the leaderboard
+     * actions mark it ({@link #markLeaderboard}).
      */
-    private void markSwitchDwords(int first, int count) {
+    private void markGameDataDwords(int first, int count) {
+        ScrTriggerContext context = this.context;
+
         for (int index = 0; index < count; index++) {
-            int dword = ScrTriggerContext.findSwitchDword(first + index * Integer.BYTES);
+            int address = first + index * Integer.BYTES;
+            int dword = ScrTriggerContext.findSwitchDword(address);
+            int location = ScrTriggerContext.findLocationBounds(address);
+            int bits = ScrTriggerContext.findDisplayBits(address);
 
             if (dword >= 0) {
-                this.context.markMachineSwitchDword(dword);
+                context.markMachineSwitchDword(dword);
+            }
+
+            if (location >= 0) {
+                context.markMachineLocationExtent(location);
+            }
+
+            if ((bits & (ScrTriggerContext.MACHINE_LEADERBOARD | ScrTriggerContext.MACHINE_LEADERBOARD_LOCATION)) != 0) {
+                this.markLeaderboard(bits);
+            } else {
+                context.markMachineDisplay(bits);
             }
         }
     }
@@ -856,14 +1097,19 @@ final class TriggerMachineReads {
     }
 
     /**
-     * Marks every death count, switch and wait and the count cache, as an action with unknown operands may write any of them.
+     * Marks every death count, switch, wait, location and display state and the count cache, as an action with unknown operands may write any of
+     * them.
      */
     private void markAllTargets() {
+        ScrTriggerContext context = this.context;
+
         this.markAllDeaths();
         this.markAllWaits();
+        this.markCountCache();
 
-        this.context.markMachineSwitches();
-        this.context.markMachineCountCache();
+        context.markMachineSwitches();
+        context.markMachineLocations();
+        context.markMachineDisplay(ScrTriggerContext.MACHINE_DISPLAY_MASK);
     }
 
     private void markAllWaits() {
