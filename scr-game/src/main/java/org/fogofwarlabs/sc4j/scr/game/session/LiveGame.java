@@ -177,6 +177,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final @NotNull String DESYNC_THREAD_NAME = "desync-dump";
     private static final @NotNull String DESYNC_CURRENT_SECTION = "current";
     /**
+     * The title of the desync dump section with the parts of the full state hash, which may differ between machines by design.
+     */
+    private static final @NotNull String DESYNC_FULL_PARTS_TITLE = "full state hash parts, may differ per machine by design";
+    /**
      * The local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
      */
     private static final int SESSION_HASH_HISTORY_CAPACITY = 32;
@@ -2458,8 +2462,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Writes the desync dump of a session game's first desync: the kept local state hashes, the hash of every part of each from the last one
-     * before the mismatched tick on and of the current state, the current state's with the parts the systems name, then the current state. The
-     * state and the hashes are copied now, and the file is formatted and written on a background thread, which logs its path.
+     * before the mismatched tick on and of the current state, the current state's with the parts the systems name, the parts of the current full
+     * state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the
+     * hashes are copied now, and the file is formatted and written on a background thread, which logs its path.
      *
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run
@@ -2478,6 +2483,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         current.captureCurrent(state, SyncChecksumUtils.createCheckedSpriteTypes(state));
 
         StateHashBreakdown currentParts = state.getEngineGame().computeDetailedSharedStateHashBreakdown();
+        StateHashBreakdown currentFullParts = state.getEngineGame().computeDetailedStateHashBreakdown();
         int partsTick = state.getEngineGame().getClock().getTick();
         List<StateHashHistory.Entry> checks = this.sessionHashes.getEntries();
 
@@ -2494,6 +2500,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             dump.append('\n');
             appendHashChecks(dump, checks, mismatch.getTick());
             appendHashParts(dump, String.format("current hash parts tick %d", partsTick), currentParts);
+
+            dump.append('\n').append(DESYNC_FULL_PARTS_TITLE).append('\n');
+            appendHashParts(dump, String.format("current full hash parts tick %d", partsTick), currentFullParts);
 
             dump.append('\n');
             current.write(dump, DESYNC_CURRENT_SECTION);

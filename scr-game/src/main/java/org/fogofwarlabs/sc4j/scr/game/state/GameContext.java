@@ -607,8 +607,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the context tileset an EUD write replaced, if one did, then the length of the last error string ({@code -1} while its value is
-     * unknown) and its bytes.
+     * Mixes the context tileset an EUD write replaced, if one did. The full pass then mixes the length of the last error string ({@code -1} while
+     * its value is unknown) and its bytes; the shared pass leaves it out, as only the status line reads it.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -617,6 +617,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (this.hasContextTilesetOverride()) {
             hash.mix(this.contextTileset);
+        }
+
+        if (scope != StateScope.MACHINE) {
+            return;
         }
 
         byte[] error = this.lastErrorBytes;
@@ -628,6 +632,16 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
                 hash.mix(Byte.toUnsignedInt(value));
             }
         }
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out: the last error string ({@link #contributeStateHash}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean hasMachineState() {
+        return true;
     }
 
     /**

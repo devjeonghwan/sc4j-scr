@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -228,11 +227,11 @@ final class ScrTriggerContextSystemTest {
      * @param name    the name of the change in the failure message
      */
     private static void assertChangesStateHash(@NotNull ScrTriggerContext context, @NotNull Runnable change, @NotNull String name) {
-        int before = context.computeStateHash(0, StateScope.MACHINE);
+        int before = context.computeStateHash(0);
 
         change.run();
 
-        Assertions.assertNotEquals(before, context.computeStateHash(0, StateScope.MACHINE), name + " changes the state hash.");
+        Assertions.assertNotEquals(before, context.computeStateHash(0), name + " changes the state hash.");
     }
 
     /**

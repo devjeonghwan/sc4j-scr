@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,23 +29,24 @@ public final class PlayerProgressColumns {
      */
     public static final @NotNull IntProperty UNIT_AVAILABLE = new IntProperty("scr.available", PlayerUnitAvailability.ALLOWED);
     /**
-     * The death count of each player and unit type. A death count a trigger derived from machine or local state is a machine entry
-     * ({@link PlayerScores#setMachineDeath}).
+     * The death count of each player and unit type. Machine state ({@link StateScope#MACHINE}): it is trigger memory, which a trigger may write
+     * from local reads.
      */
-    public static final @NotNull IntProperty DEATHS = IntProperty.withMachineEntries("scr.deaths", 0);
+    public static final @NotNull IntProperty DEATHS = new IntProperty("scr.deaths", 0, StateScope.MACHINE);
     /**
-     * The kill count of each player and unit type.
+     * The kill count of each player and unit type. Machine state ({@link StateScope#MACHINE}), like {@link #DEATHS}: a read past the kill
+     * table reaches the death table.
      */
-    public static final @NotNull IntProperty KILLS = new IntProperty("scr.kills");
+    public static final @NotNull IntProperty KILLS = new IntProperty("scr.kills", 0, StateScope.MACHINE);
 
     /**
      * The bytes of each player's upgrading bit set, one bit per upgrade.
      */
     public static final @NotNull IntProperty UPGRADING = new IntProperty("scr.upgrading");
     /**
-     * The bytes of each player's legacy classic upgrading bit set.
+     * The bytes of each player's legacy classic upgrading bit set. Machine state ({@link StateScope#MACHINE}): only EUD reads and writes it.
      */
-    public static final @NotNull IntProperty LEGACY_UPGRADING = new IntProperty("scr.legacyUpgrading");
+    public static final @NotNull IntProperty LEGACY_UPGRADING = new IntProperty("scr.legacyUpgrading", 0, StateScope.MACHINE);
 
     /**
      * The availability byte of each player and tech; the engine availability holds whether it is nonzero.
@@ -59,9 +61,9 @@ public final class PlayerProgressColumns {
      */
     public static final @NotNull IntProperty RESEARCHING = new IntProperty("scr.researching");
     /**
-     * The bytes of each player's legacy classic researching bit set.
+     * The bytes of each player's legacy classic researching bit set. Machine state ({@link StateScope#MACHINE}): only EUD reads and writes it.
      */
-    public static final @NotNull IntProperty LEGACY_RESEARCHING = new IntProperty("scr.legacyResearching");
+    public static final @NotNull IntProperty LEGACY_RESEARCHING = new IntProperty("scr.legacyResearching", 0, StateScope.MACHINE);
 
     /**
      * Registers the per-player properties on an open content registry, after the engine per-player properties; every column starts at the

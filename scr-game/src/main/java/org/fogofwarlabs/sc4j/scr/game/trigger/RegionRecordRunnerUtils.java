@@ -167,22 +167,8 @@ final class RegionRecordRunnerUtils {
         context.currentRecordIndex       = recordIndex;
         context.currentRecordInitialized = true;
 
-        TriggerMachineReads machineReads = context.machineReads;
-
-        if (resuming) {
-            machineReads.startResumedActions(region, offset);
-        } else {
-            machineReads.startConditions(region, offset);
-
-            boolean passed = TriggerConditions.testConditionsInPlace(context, region, offset);
-
-            machineReads.endConditions(region, offset);
-
-            if (!passed) {
-                machineReads.end();
-
-                return;
-            }
+        if (!resuming && !TriggerConditions.testConditionsInPlace(context, region, offset)) {
+            return;
         }
 
         int first = resuming ? cursor : 0;
@@ -192,8 +178,6 @@ final class RegionRecordRunnerUtils {
         } else {
             executeDecoded(context, region, offset, player, recordIndex, first);
         }
-
-        machineReads.end();
     }
 
     /**
@@ -239,7 +223,7 @@ final class RegionRecordRunnerUtils {
 
         try {
             if (first < 0) {
-                ScrTriggerSystem.runRecord(context, record, region.getBase() + offset, true, player, recordIndex, null);
+                ScrTriggerSystem.runRecord(context, record, player, recordIndex, null);
             } else {
                 record.currentActionIndex = first;
 

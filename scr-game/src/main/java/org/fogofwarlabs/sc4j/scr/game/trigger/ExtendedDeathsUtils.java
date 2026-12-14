@@ -1,11 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerUnitCounts;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -16,8 +14,7 @@ import java.util.Arrays;
 /**
  * Serves the extended Deaths operands of EUD maps: the selector classification (the player groups {@code 13..26}
  * expand, every other operand is one player index), the unit groups served by the loss counters instead of memory, the
- * reads and writes through the EUD address space, and the test whether a Set Deaths may reach a given trigger record. The
- * reads and writes report to the machine reads of the running execution ({@link TriggerMachineReads}).
+ * reads and writes through the EUD address space, and the test whether a Set Deaths may reach a given trigger record.
  */
 final class ExtendedDeathsUtils {
     /**
@@ -114,8 +111,7 @@ final class ExtendedDeathsUtils {
     /**
      * Reads the deaths of one player as the Deaths condition reads them: outside EUD mode the loss counter (a unit operand above the unit
      * groups reads zero); in EUD mode the unit groups {@code 229..231} keep the counter sums (zero for a player index above 11), and every other
-     * unit reads the address space, masked by the location DWORD of a condition with the {@code 'S','C'} marker. The read is noted as a read of
-     * the running execution ({@link TriggerMachineReads#readDeaths}).
+     * unit reads the address space, masked by the location DWORD of a condition with the {@code 'S','C'} marker.
      *
      * @param context  the trigger context
      * @param player   the player index
@@ -125,8 +121,6 @@ final class ExtendedDeathsUtils {
      */
     static int readPlayerDeaths(@NotNull ScrTriggerContext context, int player, int unitType, int mask) {
         if (context.extendedDeathsMode == 0) {
-            context.machineReads.readDeaths(player, unitType);
-
             return TriggerConditions.readPlayerCounter(context, player, unitType, TriggerConditions.COUNTER_DEATHS);
         }
 
@@ -136,11 +130,7 @@ final class ExtendedDeathsUtils {
                    : TriggerConditions.readPlayerCounter(context, player, unitType, TriggerConditions.COUNTER_DEATHS);
         }
 
-        int deaths = getExtendedDeathsOperations(context).readExtendedDeaths(player, unitType) & mask;
-
-        context.machineReads.readDeaths(player, unitType);
-
-        return deaths;
+        return getExtendedDeathsOperations(context).readExtendedDeaths(player, unitType) & mask;
     }
 
     /**
@@ -177,7 +167,7 @@ final class ExtendedDeathsUtils {
      * Writes the deaths of one player as Set Deaths does: outside EUD mode only the loss counters of players below 8; in EUD mode the unit
      * groups {@code 229..232} modify the loss counters of players below 8, and every other unit writes the address space. With the
      * {@code 'S','C'} marker the write keeps the unmasked bits of the old value and computes the masked part from the masked old value and
-     * amount (subtraction clamps at zero). The write updates the machine mark of the death count it wrote ({@link TriggerMachineReads#writeDeaths}).
+     * amount (subtraction clamps at zero).
      *
      * @param context  the trigger context
      * @param player   the player index
@@ -191,8 +181,6 @@ final class ExtendedDeathsUtils {
         if (context.extendedDeathsMode == 0 || isCounterWrite(unitType)) {
             if (Integer.compareUnsigned(player, PlayerTable.PLAYABLE_PLAYER_SLOTS) < 0) {
                 context.requireAccounting().getScores().modifyDeaths(player, unitType, modifier, amount);
-
-                context.machineReads.writeDeaths(player, unitType, modifier == TriggerModifiers.SET_TO);
             }
 
             return;
@@ -203,8 +191,6 @@ final class ExtendedDeathsUtils {
         if (!masked) {
             memory.setExtendedDeaths(player, unitType, modifier, amount);
 
-            context.machineReads.writeDeaths(player, unitType, modifier == TriggerModifiers.SET_TO);
-
             return;
         }
 
@@ -212,30 +198,6 @@ final class ExtendedDeathsUtils {
         int result = PlayerScores.modify(previous & mask, modifier, amount & mask);
 
         memory.setExtendedDeaths(player, unitType, TriggerModifiers.SET_TO, previous & ~mask | result & mask);
-
-        context.machineReads.writeDeaths(player, unitType, false);
-    }
-
-    /**
-     * Returns the index in the death table ({@code type * PLAYER_SLOTS + player}) of the death count that Deaths and Set Deaths of a player
-     * index and unit operand access: outside EUD mode that of a player slot and unit type, in EUD mode that of the DWORD the operands select
-     * when it lies in the death table.
-     *
-     * @param context  the trigger context
-     * @param player   the player index
-     * @param unitType the unit operand
-     * @return the index, or {@code -1} if the operands access no death count
-     */
-    static int findDeathIndex(@NotNull ScrTriggerContext context, int player, int unitType) {
-        if (context.extendedDeathsMode == 0 || isCounterWrite(unitType)) {
-            return unitType < ScrUnitIds.NONE && Integer.compareUnsigned(player, PlayerTable.PLAYER_SLOTS) < 0
-                   ? unitType * PlayerTable.PLAYER_SLOTS + player
-                   : -1;
-        }
-
-        int offset = ClassicAddressSpace.getAddress(player, unitType) - ClassicAddressSpace.DEATH_TABLE_ADDRESS;
-
-        return Integer.compareUnsigned(offset, PlayerUnitCounts.NATIVE_COUNT * Integer.BYTES) < 0 ? offset / Integer.BYTES : -1;
     }
 
     /**

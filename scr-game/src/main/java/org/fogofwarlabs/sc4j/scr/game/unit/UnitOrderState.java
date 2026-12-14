@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -10,9 +11,11 @@ import java.util.List;
 /**
  * Declares the order state of a unit as unit pool columns ({@link #COLUMNS}): the order signal, the primary and secondary orders with their
  * states, the order target type and position, the order countdown, the secondary-order position, the classic event bytes and the rally position,
- * which the orders, the sprite scripts, the computer players, the triggers and the display read. Every column keeps its value when its slot is
- * allocated again ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized; {@link Unit} reads and writes the columns
- * through its accessors.
+ * which the orders, the sprite scripts, the computer players, the triggers and the display read. The secondary-order position and the classic
+ * event bytes are of the machine's scope ({@link StateScope#MACHINE}): only EUD, the saved games, the display and the unit speech read them, so
+ * the shared state hash leaves them out, and the full state hash and the snapshot hold them. Every column keeps its value when its slot is
+ * allocated again ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized; {@link Unit} reads and writes the
+ * columns through its accessors.
  */
 public final class UnitOrderState {
     /**
@@ -55,11 +58,13 @@ public final class UnitOrderState {
      * The secondary-order position DWORD ({@link Unit#getSecondaryOrderPosition()}).
      */
     public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0,
-                                                                                                        ColumnReset.KEEP);
+                                                                                                        ColumnReset.KEEP)
+                                                                                                 .withScope(StateScope.MACHINE);
     /**
      * The four classic event bytes as a DWORD ({@link Unit#getClassicEventBytes()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> CLASSIC_EVENT_BYTES_COLUMN = ColumnKey.ofInt("classicEventBytes", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> CLASSIC_EVENT_BYTES_COLUMN = ColumnKey.ofInt("classicEventBytes", 0, ColumnReset.KEEP)
+                                                                                            .withScope(StateScope.MACHINE);
     /**
      * The horizontal rally position WORD ({@link Unit#getRallyPositionX()}).
      */
@@ -69,7 +74,8 @@ public final class UnitOrderState {
      */
     public static final @NotNull ColumnKey<IntColumn> RALLY_POSITION_Y_COLUMN = ColumnKey.ofInt("rallyPositionY", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the order state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the order state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), which leaves out
+     * the secondary-order position and the classic event bytes.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             ORDER_SIGNAL_COLUMN, PRIMARY_ORDER_COLUMN, PRIMARY_ORDER_STATE_COLUMN, ORDER_TARGET_UNIT_TYPE_COLUMN, ORDER_TARGET_X_COLUMN,

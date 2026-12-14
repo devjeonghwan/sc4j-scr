@@ -25,7 +25,8 @@ import java.util.stream.Stream;
 
 /**
  * Verifies that melee, Use Map Settings and EUD replays played through rollback sessions over lossy links ({@link ReplaySessionScenario})
- * confirm on every peer the state hash of every tick of the straight playback.
+ * confirm on every peer the shared state hash of every tick of the straight playback, restore every snapshot to its captured full state hash,
+ * and end on the full state hash of the straight playback.
  */
 final class LossyNetworkReplayTest {
     private static final int TICK_LIMIT = 1200;
@@ -69,7 +70,8 @@ final class LossyNetworkReplayTest {
     }
 
     /**
-     * Plays a replay through the sessions and checks every peer's confirmed hashes against the straight playback.
+     * Plays a replay through the sessions with checked restores and checks every peer's confirmed hashes against the straight playback, then
+     * settles the peers at one tick and checks each peer's full state hash against the straight playback's at that tick.
      *
      * @param gameData           the installed game data
      * @param replay             the replay file
@@ -80,7 +82,7 @@ final class LossyNetworkReplayTest {
      */
     private static void checkReplay(@NotNull GameData gameData, @NotNull Path replay, int tickLimit, int peerCount, boolean skipFailedPlayback) throws IOException {
         byte[] contents = Files.readAllBytes(replay);
-        List<Long> straight;
+        ReplaySessionScenario.StraightHashes straight;
 
         try {
             straight = ReplaySessionScenario.playStraight(gameData, contents, tickLimit + END_MARGIN_TICKS);
@@ -94,12 +96,17 @@ final class LossyNetworkReplayTest {
             return;
         }
 
-        int ticks = Math.min(tickLimit, straight.size() - END_MARGIN_TICKS);
+        List<Long> sharedHashes = straight.getSharedHashes();
+        int ticks = Math.min(tickLimit, sharedHashes.size() - END_MARGIN_TICKS);
 
         Assumptions.assumeTrue(!skipFailedPlayback || ticks > 0, "The replay is too short.");
 
         try (ReplaySessionScenario scenario = ReplaySessionScenario.start(gameData, contents, peerCount)) {
             long rollbacks = 0;
+
+            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                scenario.getSession(peer).setRestoreChecked(true);
+            }
 
             scenario.run(ticks);
 
@@ -108,14 +115,27 @@ final class LossyNetworkReplayTest {
 
             for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
                 int first = scenario.getFirstHashTick(peer);
+                List<Long> confirmed = scenario.getConfirmedHashes(peer).subList(0, ticks - first);
 
-                Assertions.assertEquals(straight.subList(first, ticks), scenario.getConfirmedHashes(peer).subList(0, ticks - first), "peer " + peer);
+                Assertions.assertEquals(sharedHashes.subList(first, ticks), confirmed, "peer " + peer);
                 Assertions.assertEquals(0, scenario.getSession(peer).getHashExchange().getDesyncMonitor().getMismatchCount(), "peer " + peer);
 
                 rollbacks += scenario.getSession(peer).getStatistics().getRollbackCount();
             }
 
             Assertions.assertTrue(rollbacks > 0, "a peer ran ticks again");
+
+            int settledTick = scenario.settle();
+
+            Assertions.assertTrue(settledTick < sharedHashes.size(), "the straight playback reaches the settled tick " + settledTick);
+
+            long straightFullHash = straight.getFullHashes().get(settledTick);
+
+            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                long fullHash = scenario.getSession(peer).getSimulation().computeTickHash();
+
+                Assertions.assertEquals(straightFullHash, fullHash, "the full state hash of peer " + peer + " at tick " + settledTick);
+            }
         }
     }
 

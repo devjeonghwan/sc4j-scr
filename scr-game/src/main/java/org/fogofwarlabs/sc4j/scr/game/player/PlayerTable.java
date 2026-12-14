@@ -536,8 +536,12 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes whether the player relations are installed, their state ({@link PlayerRelations#computeStateHash}), then for the upgrades, the unit
-     * accounting and the production statistics whether each is installed and its state, then the hashed values of every player slot ({@code -1}
-     * for an empty one) and the owner and position of every start location.
+     * accounting ({@link UnitAccounting#contributeStateHash}) and the production statistics whether each is installed and its state, then the
+     * hashed values of every player slot ({@code -1} for an empty one) and the owner and position of every start location. The full pass then
+     * mixes the score counters of the unit accounting ({@link PlayerScores#contributeStateHash}).
+     * <p>
+     * The production statistics, the gathered minerals and gas of each player and the score counters are machine state, which only the score
+     * screen, triggers and EUD read: the shared pass leaves them out, and the unit accounting leaves out its machine state in it.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -565,14 +569,14 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(accounting != null);
 
         if (accounting != null) {
-            accounting.contributeStateHash(hash);
+            accounting.contributeStateHash(hash, scope);
         }
 
         ProductionStatistics statistics = this.productionStatistics;
 
         hash.mixBoolean(statistics != null);
 
-        if (statistics != null) {
+        if (scope == StateScope.MACHINE && statistics != null) {
             hash.mix(statistics.computeStateHash(0));
         }
 
@@ -595,9 +599,12 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
                 hash.mix(player.getTeam());
                 hash.mix(player.getVictoryState());
                 hash.mix(player.getMinerals());
-                hash.mix(player.getGatheredMinerals());
-                hash.mix(player.getGatheredGas());
                 hash.mix(player.getGas());
+
+                if (scope == StateScope.MACHINE) {
+                    hash.mix(player.getGatheredMinerals());
+                    hash.mix(player.getGatheredGas());
+                }
             }
         }
 
@@ -606,6 +613,21 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
             hash.mix(startLocation.getX());
             hash.mix(startLocation.getY());
         }
+
+        if (scope == StateScope.MACHINE && accounting != null) {
+            accounting.getScores().contributeStateHash(hash);
+        }
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out: the production statistics, the gathered resources, the score counters and
+     * the machine state of the unit accounting ({@link #contributeStateHash}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean hasMachineState() {
+        return true;
     }
 
     /**

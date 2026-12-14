@@ -26,7 +26,8 @@ import java.util.stream.Stream;
 
 /**
  * Verifies the desync dump of a rollback session game: the dumps of both peers hold the hash parts of the mismatched tick, which differ exactly
- * in the part that holds the changed value, and the equal hash parts of the check before it.
+ * in the part that holds the changed value, and the equal hash parts of the check before it. The shared parts leave out the trigger context,
+ * which the parts of the full state hash hold.
  */
 @RequiresInstallation
 final class SessionDesyncDumpTest {
@@ -51,6 +52,8 @@ final class SessionDesyncDumpTest {
     private static final @NotNull String DUMP_EXTENSION = ".txt";
     private static final @NotNull String STATE_HASH_PART = "state hash";
     private static final @NotNull String PLAYERS_PART = "system scr-players";
+    private static final @NotNull String TRIGGER_CONTEXT_PART = "system scr-trigger-context";
+    private static final @NotNull String FULL_PARTS_PREFIX = "current full hash parts tick ";
 
     private static final @NotNull Pattern MISMATCH_CHECK = Pattern.compile("^hash check tick (\\d+) hash [0-9a-f]{16} mismatch$", Pattern.MULTILINE);
 
@@ -148,6 +151,15 @@ final class SessionDesyncDumpTest {
         }
 
         Assertions.assertEquals(List.of(STATE_HASH_PART, PLAYERS_PART), different);
+        Assertions.assertFalse(firstParts.containsKey(TRIGGER_CONTEXT_PART), "the shared parts leave out the trigger context");
+
+        String fullPart = " " + TRIGGER_CONTEXT_PART + " ";
+
+        for (String dump : dumps) {
+            Assertions.assertTrue(dump.lines().anyMatch(line -> line.startsWith(FULL_PARTS_PREFIX) && line.contains(fullPart)),
+                                  "the dump holds the trigger context in the full hash parts");
+        }
+
         Assertions.assertFalse(earlierParts.isEmpty(), "the dump holds the hash parts of the check before the mismatch");
         Assertions.assertEquals(earlierParts, readParts(dumps.getLast(), tick - SessionRules.DEFAULT_HASH_INTERVAL));
     }

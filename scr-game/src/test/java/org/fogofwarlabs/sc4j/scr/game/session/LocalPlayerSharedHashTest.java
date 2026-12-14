@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
@@ -21,12 +22,35 @@ import java.util.List;
 
 /**
  * Tests that the shared state hash of a game does not depend on its local player: one recorded game runs live as the clients of two players
- * run it, tick by tick, and the two games keep the same shared state hash through the end while their full state hashes may differ.
+ * run it, tick by tick, and the two games keep the same shared state hash through the end while their full state hashes may differ. On an EUD
+ * map whose triggers read the local player, the trigger state differs between the two games and stays out of the shared state hash.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
 final class LocalPlayerSharedHashTest {
     private static final int GAME_PLAYERS = 8;
+    /**
+     * The ticks the EUD computer game runs as a live game of either player: the live playback of the recording ends at frame {@code 2}, after
+     * its triggers read the local player.
+     */
+    private static final int EUD_TICKS = 3;
+
+    private static final @NotNull String TRIGGER_CONTEXT_PART = "system scr-trigger-context";
+
+    /**
+     * The ticks two live games of a recording ran, the ticks whose full state hashes differ, and the parts of the first of them that differ.
+     */
+    private static final class LocalPlayerRun {
+        private final int ticks;
+        private final int differentFullHashes;
+        private final @NotNull List<@NotNull String> differentFullParts;
+
+        private LocalPlayerRun(int ticks, int differentFullHashes, @NotNull List<@NotNull String> differentFullParts) {
+            this.ticks               = ticks;
+            this.differentFullHashes = differentFullHashes;
+            this.differentFullParts  = differentFullParts;
+        }
+    }
 
     /**
      * Returns the game players of a recording that a human played, in header order.
@@ -51,15 +75,45 @@ final class LocalPlayerSharedHashTest {
         return runtime.getGame().getEngineGame().computeStateHash();
     }
 
-    @Test
-    void two_local_players_keep_the_same_shared_state_hash_through_the_end(@NotNull InstallationTestResources resources) throws IOException {
-        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS)));
+    /**
+     * Finds the parts of the full state hashes of two games that differ, by name.
+     */
+    private static @NotNull List<@NotNull String> findDifferentFullParts(@NotNull ReplayRuntime first, @NotNull ReplayRuntime second) {
+        StateHashBreakdown firstParts = first.getGame().getEngineGame().computeDetailedStateHashBreakdown();
+        StateHashBreakdown secondParts = second.getGame().getEngineGame().computeDetailedStateHashBreakdown();
+        List<String> different = new ArrayList<>();
+
+        Assertions.assertEquals(firstParts.getCount(), secondParts.getCount());
+
+        for (int index = 0; index < firstParts.getCount(); index++) {
+            Assertions.assertEquals(firstParts.getName(index), secondParts.getName(index));
+
+            if (firstParts.getValue(index) != secondParts.getValue(index)) {
+                different.add(firstParts.getName(index));
+            }
+        }
+
+        return different;
+    }
+
+    /**
+     * Runs a recorded game of two human players live as the client of each runs it, tick by tick, and checks that the two games keep the same
+     * shared state hash and end at the same tick without failure.
+     *
+     * @param resources  the installed game resources
+     * @param replayName the recording ({@link GameTestResources})
+     * @return the run
+     * @throws IOException if the recording or an installed resource cannot be read
+     */
+    private static @NotNull LocalPlayerRun runLocalPlayers(@NotNull InstallationTestResources resources, @NotNull String replayName) throws IOException {
+        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replayName)));
         List<Integer> players = findHumanPlayers(replay);
 
         Assertions.assertEquals(2, players.size(), "the recording is a game of two human players");
 
         try (ReplayRuntime first = LiveMapGameScenario.startRecorded(resources.getGameData(), replay, players.get(0));
              ReplayRuntime second = LiveMapGameScenario.startRecorded(resources.getGameData(), replay, players.get(1))) {
+            List<String> differentFullParts = List.of();
             int differentFullHashes = 0;
             int tick = 0;
             boolean running = true;
@@ -69,6 +123,10 @@ final class LocalPlayerSharedHashTest {
                 Assertions.assertEquals(computeSharedStateHash(first), computeSharedStateHash(second), "the shared state hash at tick " + tick);
 
                 if (computeStateHash(first) != computeStateHash(second)) {
+                    if (differentFullHashes == 0) {
+                        differentFullParts = findDifferentFullParts(first, second);
+                    }
+
                     differentFullHashes++;
                 }
 
@@ -83,8 +141,36 @@ final class LocalPlayerSharedHashTest {
 
             Assertions.assertNull(first.getFailure());
             Assertions.assertNull(second.getFailure());
-            Assertions.assertTrue(tick > replay.getHeader().getFrames() / 2, "the games run through the recording");
-            Assertions.assertTrue(differentFullHashes > 0, "the full state hash holds the state of the local player");
+
+            return new LocalPlayerRun(tick, differentFullHashes, differentFullParts);
         }
+    }
+
+    @Test
+    void two_local_players_keep_the_same_shared_state_hash_through_the_end(@NotNull InstallationTestResources resources) throws IOException {
+        String replayName = GameTestResources.REPLAY_PVP_FORTRESS;
+        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replayName)));
+        LocalPlayerRun run = runLocalPlayers(resources, replayName);
+
+        Assertions.assertTrue(run.ticks > replay.getHeader().getFrames() / 2, "the games run through the recording");
+        Assertions.assertTrue(run.differentFullHashes > 0, "the full state hash holds the state of the local player");
+    }
+
+    @Test
+    void two_local_players_of_a_use_map_settings_game_keep_the_same_shared_state_hash(@NotNull InstallationTestResources resources) throws IOException {
+        String replayName = GameTestResources.REPLAY_UMS_DEFILER_PERVERSION;
+        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replayName)));
+        LocalPlayerRun run = runLocalPlayers(resources, replayName);
+
+        Assertions.assertTrue(run.ticks > replay.getHeader().getFrames() / 2, "the games run through the recording");
+    }
+
+    @Test
+    void two_local_players_of_an_eud_game_keep_the_same_shared_state_hash_apart_from_trigger_state(@NotNull InstallationTestResources resources) throws IOException {
+        LocalPlayerRun run = runLocalPlayers(resources, GameTestResources.REPLAY_EUD_COMPUTER_SHIELD_REPAIR_DESYNC);
+
+        Assertions.assertEquals(EUD_TICKS, run.ticks, "the games run to the end of the live playback");
+        Assertions.assertTrue(run.differentFullHashes > 0, "the full state hash holds the trigger state of the local player");
+        Assertions.assertTrue(run.differentFullParts.contains(TRIGGER_CONTEXT_PART), () -> "the different full parts " + run.differentFullParts);
     }
 }

@@ -313,11 +313,9 @@ public final class TriggerConditions {
 
     /**
      * Tests Switch: the is-set comparison tests a set bit, the is-cleared comparison a cleared bit, any other comparison
-     * fails. The read is noted as a read of the running execution ({@link TriggerMachineReads#readSwitch}).
+     * fails.
      */
     private static boolean testSwitch(@NotNull ScrTriggerContext context, @NotNull TriggerConditionOperands condition) {
-        context.machineReads.readSwitch(condition.getResourceType());
-
         boolean set = context.isSwitchSet(condition.getResourceType());
         int comparison = condition.getComparison();
 
@@ -480,8 +478,7 @@ public final class TriggerConditions {
 
     /**
      * Reads one player's counter: a score by score type, or the kills or deaths of a unit type. Unit type {@code 228} reads
-     * the DWORD that follows its count table ({@link PlayerUnitCounts}); the machine reads of the context note a kill read
-     * ({@link TriggerMachineReads#readKills}).
+     * the DWORD that follows its count table ({@link PlayerUnitCounts}).
      *
      * @param context the trigger context
      * @param player  the player
@@ -519,8 +516,6 @@ public final class TriggerConditions {
         }
 
         if (kind == COUNTER_KILLS) {
-            context.machineReads.readKills(player, value);
-
             return scores.getKills(player, value);
         }
 
@@ -530,9 +525,8 @@ public final class TriggerConditions {
     /**
      * Fills the count cache from a location: when the cache does not already hold this location, it is cleared and
      * filled from the units of the rectangle query over the location's low WORD bounds that pass the elevation filter
-     * and are neither hallucinations nor subunits; completed units also count their contents. The request is noted for
-     * the machine reads of the running execution ({@link TriggerMachineReads#prepareLocationCounts}); the leaderboard
-     * calculation and the location counts of the context also make it outside any execution.
+     * and are neither hallucinations nor subunits; completed units also count their contents. The leaderboard calculation
+     * and the location counts of the context also make it outside any execution.
      *
      * @param context  the trigger context
      * @param location the location index
@@ -541,8 +535,6 @@ public final class TriggerConditions {
      * @throws IllegalStateException         if the terrain miniature flags cannot be loaded
      */
     static void prepareLocationCounts(@NotNull ScrTriggerContext context, int location) {
-        context.machineReads.prepareLocationCounts(location);
-
         if (context.preparationFlag == LOCATION_COUNTS_PREPARED && context.preparedLocation == location) {
             return;
         }
@@ -645,8 +637,7 @@ public final class TriggerConditions {
     /**
      * Counts one player's commanded units of a unit type or group from the count cache. Unit type {@code 228} reads the
      * DWORD that follows its count table ({@link PlayerUnitCounts}): the completed counts are followed by the all-units
-     * counts, which are followed by the count-cache state and the leaderboard pairs. The read is noted as a read of the
-     * running execution ({@link TriggerMachineReads#readCountCache}).
+     * counts, which are followed by the count-cache state and the leaderboard pairs.
      *
      * @param context   the trigger context
      * @param player    the player
@@ -667,8 +658,6 @@ public final class TriggerConditions {
         if (counts == null) {
             throw Exceptions.newIllegalStateException("Command counts require a prepared count cache.");
         }
-
-        context.machineReads.readCountCache(player, unitType, completed);
 
         return counts.getCommandCount(player, unitType, completed);
     }
@@ -743,15 +732,12 @@ public final class TriggerConditions {
     }
 
     /**
-     * Copies the command counts of the pass into the count cache once, until the cache mode changes. The request is noted for the machine reads
-     * of the running execution ({@link TriggerMachineReads#prepareCommandCounts}); the leaderboard calculation and the command counts of the
-     * context also make it outside any execution.
+     * Copies the command counts of the pass into the count cache once, until the cache mode changes. The leaderboard calculation and the command
+     * counts of the context also make it outside any execution.
      *
      * @param context the trigger context
      */
     static void prepareCommandCounts(@NotNull ScrTriggerContext context) {
-        context.machineReads.prepareCommandCounts();
-
         if (context.preparationFlag == COMMAND_COUNTS_PREPARED) {
             return;
         }

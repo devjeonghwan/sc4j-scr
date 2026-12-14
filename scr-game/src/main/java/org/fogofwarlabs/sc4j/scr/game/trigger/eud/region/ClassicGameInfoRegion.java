@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
@@ -103,26 +102,6 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
     @Override
     public int getSize() {
         return SIZE;
-    }
-
-    /**
-     * Returns the scope of the state a read of a byte range shows.
-     *
-     * @param offset the offset of the first byte, below {@link #getSize()}
-     * @param length the number of bytes
-     * @return {@link StateScope#MACHINE} if a byte of the range follows the machine, else {@link StateScope#SHARED}
-     */
-    @Override
-    public @NotNull StateScope getReadScope(int offset, int length) {
-        int end = Math.min(offset + length, SIZE);
-
-        for (int index = offset; index < end; index++) {
-            if (isMachineOffset(index)) {
-                return StateScope.MACHINE;
-            }
-        }
-
-        return StateScope.SHARED;
     }
 
 

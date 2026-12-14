@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -854,49 +855,29 @@ public final class UnitAccounting {
     }
 
     /**
-     * Mixes the represented counters into the hash, each as an unsigned {@code 32}-bit value.
+     * Mixes the represented counters into the hash, each as an unsigned {@code 32}-bit value, as the pass of a scope holds them.
+     * <p>
+     * The unit, building and factory counts with their completed counts, the produced counts and the production scores are machine state, which
+     * only triggers, EUD and the score screen read: the full pass mixes them first, each array after its length, and the shared pass leaves them
+     * out. Every pass then mixes the supply counters and the type counts.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
-    public void contributeStateHash(@NotNull StateHash hash) {
-        for (int value : this.unitCounts) {
-            hash.mix(value);
-        }
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        if (scope == StateScope.MACHINE) {
+            hash.mixArray(this.unitCounts);
+            hash.mixArray(this.completedUnitCounts);
+            hash.mixArray(this.producedUnitCounts);
+            hash.mixArray(this.unitProductionScores);
 
-        for (int value : this.completedUnitCounts) {
-            hash.mix(value);
-        }
+            hash.mixArray(this.buildingCounts);
+            hash.mixArray(this.completedBuildingCounts);
+            hash.mixArray(this.producedBuildingCounts);
+            hash.mixArray(this.buildingProductionScores);
 
-        for (int value : this.producedUnitCounts) {
-            hash.mix(value);
-        }
-
-        for (int value : this.unitProductionScores) {
-            hash.mix(value);
-        }
-
-        for (int value : this.buildingCounts) {
-            hash.mix(value);
-        }
-
-        for (int value : this.completedBuildingCounts) {
-            hash.mix(value);
-        }
-
-        for (int value : this.producedBuildingCounts) {
-            hash.mix(value);
-        }
-
-        for (int value : this.buildingProductionScores) {
-            hash.mix(value);
-        }
-
-        for (int value : this.factoryCounts) {
-            hash.mix(value);
-        }
-
-        for (int value : this.completedFactoryCounts) {
-            hash.mix(value);
+            hash.mixArray(this.factoryCounts);
+            hash.mixArray(this.completedFactoryCounts);
         }
 
         for (int value : this.supplyProvided) {

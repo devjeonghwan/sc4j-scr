@@ -399,8 +399,21 @@ public final class ClassicDynamicRegionsUtils {
     private static final class StringSection implements ClassicRegion {
         private final @NotNull MapStringSection strings;
 
+        /**
+         * The digest of the section bytes ({@link #computeStateHash}), current while the change count of the section is
+         * {@link #digestChangeCount}.
+         */
+        private int digest;
+        /**
+         * The change count of the section when {@link #digest} was computed, {@code -1} before the first digest.
+         */
+        private long digestChangeCount;
+
         StringSection(@NotNull MapStringSection strings) {
             this.strings = strings;
+
+            this.digest            = 0;
+            this.digestChangeCount = -1;
         }
 
         /**
@@ -538,6 +551,25 @@ public final class ClassicDynamicRegionsUtils {
         @Override
         public void read(int offset, byte @NotNull [] destination, int destinationOffset, int length) {
             this.strings.read(offset, destination, destinationOffset, length);
+        }
+
+        /**
+         * Adds a digest of the section bytes, which the snapshot of the map string section holds, to a diagnostic hash. The digest is computed
+         * again only after a write changed a byte ({@link #getChangeCount()}).
+         *
+         * @param hash the hash so far
+         * @return the hash with the digest of the section bytes mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            long changeCount = this.strings.getChangeCount();
+
+            if (changeCount != this.digestChangeCount) {
+                this.digest            = Arrays.hashCode(this.strings.getBytes());
+                this.digestChangeCount = changeCount;
+            }
+
+            return HASH_MULTIPLIER * hash + this.digest;
         }
     }
 

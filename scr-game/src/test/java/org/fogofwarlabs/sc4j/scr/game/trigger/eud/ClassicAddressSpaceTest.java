@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -193,7 +194,7 @@ final class ClassicAddressSpaceTest {
      * @return the breakdown
      */
     private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space) {
-        StateHashParts parts = new StateHashParts(0);
+        StateHashParts parts = new StateHashParts(0, StateScope.SHARED);
 
         space.contributeStateHashParts(parts);
 

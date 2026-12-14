@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -31,7 +32,9 @@ import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrMovementSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.player.ScrEconomySystem;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
@@ -47,6 +50,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContextSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitRegistrySystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitRegistry;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -58,6 +62,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
  * Checks the SC:R game as the game system of an engine game: its setup, systems, state hash, state snapshot and local state rebuild.
@@ -89,6 +94,11 @@ final class GameTest {
     private static final int SELECTION_INDEX = 3;
     private static final int ALERT_MARK = 100;
     private static final int LOCAL_EVENT_BYTES = 0x1234;
+
+    /**
+     * The value the machine state tests write into a part that starts at zero.
+     */
+    private static final int MACHINE_VALUE = 1;
 
     /**
      * The unit slot the cloaked-unit list test puts at the head of the list.
@@ -126,6 +136,40 @@ final class GameTest {
      */
     private static @NotNull Game createSmallGame() {
         return Game.create(new GameSetup.Builder(null, createMap(), RANDOM_SEED).setLimits(SMALL_LIMITS).build());
+    }
+
+    /**
+     * Asserts that a change of machine state keeps the shared state hash of a game and changes its full state hash. The game is a small game
+     * with a player in slot {@code 0}, a unit accounting and production statistics.
+     *
+     * @param part   the changed part, for the messages
+     * @param change the change
+     */
+    private static void assertMachineState(@NotNull String part, @NotNull Consumer<Game> change) {
+        Game game = createSmallGame();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+        PlayerTable players = game.getPlayerTable();
+
+        players.setPlayer(0, new Player(0, 0, 0, 0, 0));
+        players.setUnitAccounting(PlayerProgressTestUtils.createUnitAccounting());
+        players.setProductionStatistics(new ProductionStatistics(true, new int[ProductionStatistics.VALUE_COUNT],
+                                                                 new float[ProductionStatistics.VALUE_COUNT]));
+
+        long sharedHash = engineGame.computeSharedStateHash();
+        long hash = engineGame.computeStateHash();
+
+        change.accept(game);
+
+        Assertions.assertEquals(sharedHash, engineGame.computeSharedStateHash(), "The " + part + " stays out of the shared state hash.");
+        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The " + part + " is in the full state hash.");
+    }
+
+    /**
+     * @param game the game
+     * @return the unit of slot {@code 1} of the game's unit pool
+     */
+    private static @NotNull Unit getFirstUnit(@NotNull Game game) {
+        return game.getUnitSystem().requireUnitPool().getUnit(1);
     }
 
     /**
@@ -464,6 +508,42 @@ final class GameTest {
 
         Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());
         Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The other sprite flags are in the engine state hash.");
+    }
+
+    @Test
+    void shared_state_hash_leaves_out_the_unit_fields_only_the_display_eud_and_the_saved_games_read() {
+        assertMachineState("button set", game -> getFirstUnit(game).setCurrentButtonSet(MACHINE_VALUE));
+        assertMachineState("wireframe randomizer", game -> getFirstUnit(game).setWireframeRandomizer(MACHINE_VALUE));
+        assertMachineState("classic event bytes", game -> getFirstUnit(game).setClassicEventBytes(MACHINE_VALUE));
+        assertMachineState("secondary-order position", game -> getFirstUnit(game).setSecondaryOrderPosition(MACHINE_VALUE));
+        assertMachineState("kill count", game -> getFirstUnit(game).setKillCount(MACHINE_VALUE));
+        assertMachineState("spare word", game -> getFirstUnit(game).setSpareWord(MACHINE_VALUE));
+        assertMachineState("unused classic byte", game -> getFirstUnit(game).setClassicUnusedByte(MACHINE_VALUE));
+        assertMachineState("hangar spare byte", game -> getFirstUnit(game).setHangarSpareByte(MACHINE_VALUE));
+        assertMachineState("skin", game -> getFirstUnit(game).setSkin(MACHINE_VALUE));
+    }
+
+    @Test
+    void shared_state_hash_leaves_out_the_statistics_scores_and_diagnostic_counters() {
+        assertMachineState("production statistics", game -> game.getPlayerTable().requireProductionStatistics().record(0, 0, MACHINE_VALUE));
+        assertMachineState("gathered minerals", game -> game.getPlayerTable().requirePlayer(0).setGatheredMinerals(MACHINE_VALUE));
+        assertMachineState("gathered gas", game -> game.getPlayerTable().requirePlayer(0).setGatheredGas(MACHINE_VALUE));
+        assertMachineState("unit production score", game -> game.getPlayerTable().requireUnitAccounting().setUnitProductionScore(0, MACHINE_VALUE));
+        assertMachineState("custom score", game -> game.getPlayerTable().requireUnitAccounting().getScores().setCustomScore(0, MACHINE_VALUE));
+        assertMachineState("command dispatch marker count", game -> game.setCommandDispatchMarkerCount(MACHINE_VALUE));
+        assertMachineState("random call counts", game -> {
+            LcgRandom random = game.getRandom();
+            int state = random.getState();
+
+            random.next(0);
+            random.writeState(state);
+        });
+        assertMachineState("last error string", game -> game.getGameContext().setLastErrorBytes(new byte[]{MACHINE_VALUE}));
+        assertMachineState("unit registry", game -> {
+            UnitRegistry registry = new UnitRegistry(game.getUnitSystem().requireUnitPool());
+
+            game.getUnitRegistrySystem().setRegistry(registry);
+        });
     }
 
     @Test

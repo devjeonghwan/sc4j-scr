@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -323,16 +324,20 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes the synchronized controls into a diagnostic hash: the cheat flags and the visibility flags. The visibility override, the session
-     * mode that a network game sets and its replay playback clears, stays out, and so do the graphics and display dirty bytes, which follow the
-     * local creep graphics.
+     * Mixes the synchronized controls into a diagnostic hash, as the pass of a scope holds it: the cheat flags, then in the full pass the display
+     * byte, which only this map visibility reads. The visibility override, the session mode that a network game sets and its replay playback
+     * clears, stays out, and so do the graphics and display dirty bytes, which follow the local creep graphics.
      *
-     * @param hash the preceding diagnostic hash
+     * @param hash  the preceding diagnostic hash
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @return the hash including the synchronized controls
      */
-    public int computeStateHash(int hash) {
+    public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + this.cheatFlags;
-        hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
+
+        if (scope == StateScope.MACHINE) {
+            hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
+        }
 
         return hash;
     }

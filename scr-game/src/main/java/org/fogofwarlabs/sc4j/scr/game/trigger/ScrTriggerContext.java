@@ -3,10 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -166,35 +164,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The mask of a switch's bit within its DWORD.
      */
     static final int SWITCH_BIT_MASK = Integer.SIZE - 1;
-    /**
-     * The {@link #isMachineDisplay} bits of the mission objectives of players {@code 0}-{@code 11}, bit {@code n} for player {@code n}.
-     */
-    static final int MACHINE_OBJECTIVES_MASK = (1 << PlayerTable.PLAYER_SLOTS) - 1;
-    /**
-     * The {@link #isMachineDisplay} bit of the leaderboard type, unit operand, goal and label and of the periodic countdown that schedules the
-     * leaderboard calculation.
-     */
-    static final int MACHINE_LEADERBOARD = 1 << PlayerTable.PLAYER_SLOTS;
-    /**
-     * The {@link #isMachineDisplay} bit of the leaderboard location.
-     */
-    static final int MACHINE_LEADERBOARD_LOCATION = MACHINE_LEADERBOARD << 1;
-    /**
-     * The {@link #isMachineDisplay} bit of whether the leaderboards include computer players.
-     */
-    static final int MACHINE_LEADERBOARD_COMPUTERS = MACHINE_LEADERBOARD << 2;
-    /**
-     * The {@link #isMachineDisplay} bit of the next scenario.
-     */
-    static final int MACHINE_NEXT_SCENARIO = MACHINE_LEADERBOARD << 3;
-    /**
-     * The {@link #isMachineDisplay} bits of the leaderboard.
-     */
-    static final int MACHINE_LEADERBOARD_MASK = MACHINE_LEADERBOARD | MACHINE_LEADERBOARD_LOCATION | MACHINE_LEADERBOARD_COMPUTERS;
-    /**
-     * Every {@link #isMachineDisplay} bit.
-     */
-    static final int MACHINE_DISPLAY_MASK = MACHINE_OBJECTIVES_MASK | MACHINE_LEADERBOARD_MASK | MACHINE_NEXT_SCENARIO;
 
     /**
      * The offsets of the bound DWORDs in a location record of the game context, as in an {@code MRGN} record.
@@ -513,66 +482,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Finds the DWORD of the switch table that holds a classic address of the game-data block.
-     *
-     * @param address a classic address
-     * @return the switch DWORD index, from {@code 0} through {@code 7}, or {@code -1} if the address lies outside the switch table
-     */
-    static int findSwitchDword(int address) {
-        int offset = address - (ClassicAddressSpace.GAME_DATA_ADDRESS + SWITCHES_OFFSET);
-
-        return Integer.compareUnsigned(offset, SWITCH_COUNT / Byte.SIZE) < 0 ? offset / Integer.BYTES : -1;
-    }
-
-    /**
-     * Finds the location whose bounds hold a classic address of the game-data block.
-     *
-     * @param address a classic address
-     * @return the location index, or {@code -1} if the address lies outside the bounds of every location
-     */
-    static int findLocationBounds(int address) {
-        int offset = address - (ClassicAddressSpace.GAME_DATA_ADDRESS + LOCATIONS_OFFSET);
-
-        if (Integer.compareUnsigned(offset, LOCATION_COUNT * LOCATION_RECORD_SIZE) >= 0 || offset % LOCATION_RECORD_SIZE >= LOCATION_STRING_OFFSET) {
-            return -1;
-        }
-
-        return offset / LOCATION_RECORD_SIZE;
-    }
-
-    /**
-     * Returns the {@link #isMachineDisplay} bits of the trigger display state that a DWORD of the game-data block holds: the mission objectives
-     * of a player or a leaderboard field.
-     *
-     * @param address the classic address of the DWORD, DWORD-aligned
-     * @return the bits of the state the DWORD holds, {@code 0} for none
-     */
-    static int findDisplayBits(int address) {
-        int offset = address - ClassicAddressSpace.GAME_DATA_ADDRESS;
-
-        if (Integer.compareUnsigned(offset - MISSION_OBJECTIVES_OFFSET, PlayerTable.PLAYER_SLOTS * Integer.BYTES) < 0) {
-            return getMachineObjectivesBit((offset - MISSION_OBJECTIVES_OFFSET) / Integer.BYTES);
-        }
-
-        return switch (offset) {
-            case LEADERBOARD_COMPUTERS_OFFSET -> MACHINE_LEADERBOARD_COMPUTERS;
-            case LEADERBOARD_TYPE_OFFSET -> MACHINE_LEADERBOARD | MACHINE_LEADERBOARD_LOCATION;
-            case LEADERBOARD_GOAL_OFFSET, LEADERBOARD_STRING_OFFSET -> MACHINE_LEADERBOARD;
-            default -> 0;
-        };
-    }
-
-    /**
-     * Returns the {@link #isMachineDisplay} bit of the mission objectives of a player ({@link #MACHINE_OBJECTIVES_MASK}).
-     *
-     * @param player the player index, from {@code 0} through {@code 11}
-     * @return the bit of the player's mission objectives
-     */
-    static int getMachineObjectivesBit(int player) {
-        return 1 << player;
-    }
-
-    /**
      * Returns the game-context offset of the trigger state field that holds a byte: the DWORD, the location WORD or the leaderboard BYTE or WORD.
      *
      * @param contextOffset a game-context offset
@@ -711,11 +620,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final @NotNull PlayerWait @NotNull [] playerWaits;
     /**
-     * The waits of players {@code 0}-{@code 7} that hold machine state, one entry per player for its waiting byte and wait DWORD
-     * ({@link #isMachineWait}).
-     */
-    private final @NotNull MachineEntries machineWaits;
-    /**
      * The milliseconds of game time by which a trigger update counts the waits down: the frame duration of the last update,
      * {@link GameSpeed#FASTEST_DURATION} before the first. Outside the hash, as every update sets it before it counts the waits down.
      */
@@ -793,10 +697,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     int outcomeDisplay;
 
     final int @NotNull [] switches;
-    /**
-     * The switches that hold machine state, one entry per switch ({@link #isMachineSwitch}).
-     */
-    private final @NotNull MachineEntries machineSwitches;
     private final int @NotNull [] missionObjectives;
     /**
      * The mission objectives of players {@code 8}-{@code 11}, reachable only through the EUD emulation or a written current player.
@@ -804,35 +704,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private final int @NotNull [] upperMissionObjectives;
     byte @Nullable [] unitProperties;
     final @NotNull TriggerLocation @NotNull [] locations;
-    /**
-     * The locations whose bounds hold machine state, one entry per location ({@link #isMachineLocation}).
-     */
-    private final @NotNull MachineEntries machineLocations;
-    /**
-     * The locations whose extent holds machine state, one entry per location ({@link #isMachineLocationExtent}).
-     */
-    private final @NotNull MachineEntries machineLocationExtents;
     int preparedLocation;
     /**
      * The gap bytes of the count cache after the location BYTE and before the leaderboard pairs, as DWORDs: the first one holds only the two
      * bytes above the mode and location BYTEs. Only a count-cache index past the all-units counts writes them.
      */
     final int @NotNull [] countCacheGap;
-    /**
-     * Whether the count-cache mode and location may differ between machines ({@link #isMachineCountCache()}).
-     */
-    private boolean machineCountCache;
-    /**
-     * Whether the counts the count cache holds may differ between machines ({@link #isMachineCountCacheContents()}).
-     */
-    private boolean machineCountCacheContents;
     @Nullable ScrTriggerSystem.ExtendedDeathsOperations extendedDeathsOperations;
     int extendedDeathsMode;
-    /**
-     * The machine state the running execution reads, which decides the machine marks of its record and of the death counts it writes; outside
-     * the hash, as it follows no execution between executions.
-     */
-    final @NotNull TriggerMachineReads machineReads;
     /**
      * The classic trigger lists of the EUD emulation, built with the address space.
      */
@@ -876,14 +755,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     final int @NotNull [] leaderboardPlayerIndices;
     final int @NotNull [] leaderboardValues;
     int leaderboardComputers;
-    /**
-     * Whether the leaderboard pairs hold machine state ({@link #isMachineLeaderboard()}).
-     */
-    private boolean machineLeaderboard;
-    /**
-     * The trigger display state that holds machine state, as {@code MACHINE_*} bits ({@link #isMachineDisplay}).
-     */
-    private int machineDisplay;
 
     /**
      * Whether a waiting Center View of the local player's triggers waits for the camera ({@link #completeCenterView()}); outside the hash, as
@@ -907,7 +778,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.playerWaits       = new PlayerWait[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.machineWaits      = new MachineEntries(PlayerTable.PLAYABLE_PLAYER_SLOTS);
         this.waitFrameDuration = GameSpeed.FASTEST_DURATION;
         this.cycleCountdown    = 1;
         this.periodicCountdown = PERIODIC_COUNTDOWN_RELOAD;
@@ -956,7 +826,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.outcomeDisplay      = 0;
 
         this.switches               = new int[SWITCH_COUNT / Integer.SIZE];
-        this.machineSwitches        = new MachineEntries(SWITCH_COUNT);
         this.missionObjectives      = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.upperMissionObjectives = new int[PlayerTable.PLAYER_SLOTS - PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.unitProperties         = null;
@@ -966,25 +835,20 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             this.locations[index] = new TriggerLocation(index);
         }
 
-        this.machineLocations          = new MachineEntries(LOCATION_COUNT);
-        this.machineLocationExtents    = new MachineEntries(LOCATION_COUNT);
-        this.preparedLocation          = 0;
-        this.countCacheGap             = new int[LEADERBOARD_PAIRS_DWORD];
-        this.machineCountCache         = false;
-        this.machineCountCacheContents = false;
-        this.extendedDeathsOperations  = null;
-        this.extendedDeathsMode        = 0;
-        this.machineReads              = new TriggerMachineReads(this);
-        this.triggerMirror             = null;
-        this.emptyTrigger              = null;
-        this.regionRecord              = null;
-        this.regionRecordView          = null;
-        this.eudFailed                 = false;
-        this.eudFailureAddress         = 0;
-        this.decodedRecords            = new DecodedRecordCache();
-        this.linkScratch               = new int[1];
-        this.walkCaches                = ClassicTriggerWalkUtils.createWalkCaches();
-        this.nextScenarioString        = 0;
+        this.preparedLocation         = 0;
+        this.countCacheGap            = new int[LEADERBOARD_PAIRS_DWORD];
+        this.extendedDeathsOperations = null;
+        this.extendedDeathsMode       = 0;
+        this.triggerMirror            = null;
+        this.emptyTrigger             = null;
+        this.regionRecord             = null;
+        this.regionRecordView         = null;
+        this.eudFailed                = false;
+        this.eudFailureAddress        = 0;
+        this.decodedRecords           = new DecodedRecordCache();
+        this.linkScratch              = new int[1];
+        this.walkCaches               = ClassicTriggerWalkUtils.createWalkCaches();
+        this.nextScenarioString       = 0;
 
         this.leaderboardType     = 0;
         this.leaderboardLocation = 0;
@@ -996,8 +860,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardValues        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         // The leaderboards include computer players.
         this.leaderboardComputers = 1;
-        this.machineLeaderboard   = false;
-        this.machineDisplay       = 0;
 
         this.centerViewPending = false;
         this.events            = new TriggerEvents();
@@ -1484,282 +1346,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Checks whether a player's wait holds machine state: a wait that a machine execution may have started on some machines only
-     * ({@link TriggerMachineReads}). The shared state hash leaves the waiting byte and the wait DWORD of a marked wait out.
-     *
-     * @param player the player index, any value
-     * @return {@code true} if the player is one of players {@code 0}-{@code 7} and its wait is marked, {@code false} otherwise
-     */
-    boolean isMachineWait(int player) {
-        return player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS && this.machineWaits.isMarked(player);
-    }
-
-    /**
-     * Marks a player's wait as machine state ({@link #isMachineWait}); a marked wait stays marked, as every later write of it depends on its
-     * own value or on local input. A player outside players {@code 0}-{@code 7} has no wait to mark.
-     *
-     * @param player the player index, any value
-     */
-    void markMachineWait(int player) {
-        if (player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            this.machineWaits.mark(player);
-        }
-    }
-
-    /**
-     * Checks whether any wait of players {@code 0}-{@code 7} holds machine state ({@link #isMachineWait}).
-     *
-     * @return {@code true} if a wait is marked, {@code false} otherwise
-     */
-    boolean hasMachineWaits() {
-        return !this.machineWaits.isEmpty();
-    }
-
-    /**
-     * Checks whether a switch holds machine state: a switch that a machine execution may have written on some machines only
-     * ({@link TriggerMachineReads}). The shared state hash leaves the bit of a marked switch out.
-     *
-     * @param index the switch index, any value
-     * @return {@code true} if the index is a switch and the switch is marked, {@code false} otherwise
-     */
-    boolean isMachineSwitch(int index) {
-        return Integer.compareUnsigned(index, SWITCH_COUNT) < 0 && this.machineSwitches.isMarked(index);
-    }
-
-    /**
-     * Checks whether any switch holds machine state ({@link #isMachineSwitch}).
-     *
-     * @return {@code true} if a switch is marked, {@code false} otherwise
-     */
-    boolean hasMachineSwitches() {
-        return !this.machineSwitches.isEmpty();
-    }
-
-    /**
-     * Marks or unmarks a switch as machine state ({@link #isMachineSwitch}).
-     *
-     * @param index   the switch index from {@code 0} through {@code 255}
-     * @param machine {@code true} to mark the switch, {@code false} to unmark it
-     */
-    void setMachineSwitch(int index, boolean machine) {
-        if (machine) {
-            this.machineSwitches.mark(index);
-        } else {
-            this.machineSwitches.unmark(index);
-        }
-    }
-
-    /**
-     * Checks whether a DWORD of the switch table holds a switch marked as machine state ({@link #isMachineSwitch}).
-     *
-     * @param dword the switch DWORD index, from {@code 0} through {@code 7}
-     * @return {@code true} if a switch of the DWORD is marked, {@code false} otherwise
-     */
-    boolean isMachineSwitchDword(int dword) {
-        return !this.machineSwitches.isEmpty() && this.getMachineSwitchBits(dword) != 0;
-    }
-
-    /**
-     * Marks the {@code 32} switches of a DWORD of the switch table as machine state ({@link #isMachineSwitch}).
-     *
-     * @param dword the switch DWORD index, from {@code 0} through {@code 7}
-     */
-    void markMachineSwitchDword(int dword) {
-        for (int bit = 0; bit < Integer.SIZE; bit++) {
-            this.machineSwitches.mark((dword << SWITCH_DWORD_SHIFT) + bit);
-        }
-    }
-
-    /**
-     * Marks every switch as machine state ({@link #isMachineSwitch}).
-     */
-    void markMachineSwitches() {
-        for (int index = 0; index < SWITCH_COUNT; index++) {
-            this.machineSwitches.mark(index);
-        }
-    }
-
-    /**
-     * Checks whether the leaderboard pairs hold machine state: the last leaderboard computation read a marked death count, counts of the count
-     * cache that may differ between machines or a marked location, or the leaderboard display holds machine state, so that the computation may
-     * run at other frames or over other operands on each machine ({@link TriggerMachineReads#readLeaderboard}, {@link #markMachineDisplay}). The
-     * shared state hash leaves the pairs of a machine leaderboard out.
-     *
-     * @return {@code true} if the leaderboard pairs hold machine state, {@code false} otherwise
-     */
-    boolean isMachineLeaderboard() {
-        return this.machineLeaderboard;
-    }
-
-    /**
-     * Sets whether the leaderboard pairs hold machine state ({@link #isMachineLeaderboard()}).
-     *
-     * @param machine {@code true} if the pairs hold machine state, {@code false} otherwise
-     */
-    void setMachineLeaderboard(boolean machine) {
-        this.machineLeaderboard = machine;
-    }
-
-    /**
-     * Checks whether the count-cache mode and location may differ between machines: an execution with a machine read may have filled the count
-     * cache or reset its mode on some machines only, and no fill of the location counts outside such an execution followed
-     * ({@link TriggerMachineReads#prepareLocationCounts}). The shared state hash leaves the count cache out in any case: a count of a trigger
-     * pass reads counts that any fill of the same pass gives alike on every machine while the counted units do not change between the fills, as
-     * a fill reads the units of the world again; a count after a fill that may have run on some machines only is a machine read
-     * ({@link TriggerMachineReads#readCountCache}), and a leaderboard that reads counts that may differ holds machine state
-     * ({@link #isMachineCountCacheContents()}).
-     *
-     * @return {@code true} if the count-cache mode and location may differ, {@code false} otherwise
-     */
-    boolean isMachineCountCache() {
-        return this.machineCountCache;
-    }
-
-    /**
-     * Marks the count-cache mode and location as state that may differ between machines ({@link #isMachineCountCache()}).
-     */
-    void markMachineCountCache() {
-        this.machineCountCache = true;
-    }
-
-    /**
-     * Unmarks the count-cache mode and location ({@link #isMachineCountCache()}).
-     */
-    void clearMachineCountCache() {
-        this.machineCountCache = false;
-    }
-
-    /**
-     * Checks whether the counts the count cache holds may differ between machines: since the last trigger pass started, which resets the
-     * count-cache mode on every machine, a fill request outside an execution with a machine read found the count-cache mode marked
-     * ({@link #isMachineCountCache()}), so it may have kept the counts of an earlier fill on some machines only while others filled again
-     * ({@link TriggerMachineReads#prepareCommandCounts}).
-     *
-     * @return {@code true} if the counts of the count cache may differ, {@code false} otherwise
-     */
-    boolean isMachineCountCacheContents() {
-        return this.machineCountCacheContents;
-    }
-
-    /**
-     * Marks the counts the count cache holds as state that may differ between machines ({@link #isMachineCountCacheContents()}).
-     */
-    void markMachineCountCacheContents() {
-        this.machineCountCacheContents = true;
-    }
-
-    /**
-     * Unmarks the counts the count cache holds ({@link #isMachineCountCacheContents()}).
-     */
-    void clearMachineCountCacheContents() {
-        this.machineCountCacheContents = false;
-    }
-
-    /**
-     * Checks whether the bounds of a location hold machine state: a location that a machine execution may have moved on some machines only
-     * ({@link TriggerMachineReads}), or whose extent is marked ({@link #isMachineLocationExtent}). The shared state hash leaves the bounds of a
-     * marked location out.
-     *
-     * @param index the location index, any value
-     * @return {@code true} if the index is a location and its bounds or its extent are marked, {@code false} otherwise
-     */
-    boolean isMachineLocation(int index) {
-        return Integer.compareUnsigned(index, LOCATION_COUNT) < 0 &&
-               (this.machineLocations.isMarked(index) || this.machineLocationExtents.isMarked(index));
-    }
-
-    /**
-     * Checks whether the bounds of any location hold machine state ({@link #isMachineLocation}).
-     *
-     * @return {@code true} if a location is marked, {@code false} otherwise
-     */
-    boolean hasMachineLocations() {
-        return !this.machineLocations.isEmpty() || !this.machineLocationExtents.isEmpty();
-    }
-
-    /**
-     * Marks or unmarks the bounds of a location as machine state ({@link #isMachineLocation}); a marked extent keeps the bounds marked
-     * ({@link #isMachineLocationExtent}).
-     *
-     * @param index   the location index, from {@code 0} through {@code 254}
-     * @param machine {@code true} to mark the location, {@code false} to unmark it
-     */
-    void setMachineLocation(int index, boolean machine) {
-        if (machine) {
-            this.machineLocations.mark(index);
-        } else {
-            this.machineLocations.unmark(index);
-        }
-    }
-
-    /**
-     * Checks whether the extent of a location holds machine state: a location whose bounds a machine execution may have written through the
-     * address space on some machines only ({@link TriggerMachineReads}). Move Location keeps the extent, so a move does not make the bounds of
-     * such a location alike on every machine.
-     *
-     * @param index the location index, any value
-     * @return {@code true} if the index is a location and its extent is marked, {@code false} otherwise
-     */
-    boolean isMachineLocationExtent(int index) {
-        return Integer.compareUnsigned(index, LOCATION_COUNT) < 0 && this.machineLocationExtents.isMarked(index);
-    }
-
-    /**
-     * Marks the bounds and the extent of a location as machine state ({@link #isMachineLocation}, {@link #isMachineLocationExtent}).
-     *
-     * @param index the location index, from {@code 0} through {@code 254}
-     */
-    void markMachineLocationExtent(int index) {
-        this.machineLocations.mark(index);
-        this.machineLocationExtents.mark(index);
-    }
-
-    /**
-     * Marks the bounds and the extent of every location as machine state ({@link #isMachineLocation}, {@link #isMachineLocationExtent}).
-     */
-    void markMachineLocations() {
-        for (int index = 0; index < LOCATION_COUNT; index++) {
-            this.machineLocations.mark(index);
-            this.machineLocationExtents.mark(index);
-        }
-    }
-
-    /**
-     * Checks whether trigger display state holds machine state: the mission objectives of a player, the leaderboard and its periodic countdown,
-     * the leaderboard location, whether the leaderboards include computer players, or the next scenario, which a machine execution may have set
-     * on some machines only ({@link TriggerMachineReads}). The shared state hash leaves marked display state out.
-     *
-     * @param bits the {@code MACHINE_*} bits of the state to check
-     * @return {@code true} if any of the state is marked, {@code false} otherwise
-     */
-    boolean isMachineDisplay(int bits) {
-        return (this.machineDisplay & bits) != 0;
-    }
-
-    /**
-     * Marks trigger display state as machine state ({@link #isMachineDisplay}). A marked leaderboard may be calculated at other frames or over
-     * other operands on each machine, so its pairs hold machine state as well ({@link #isMachineLeaderboard()}).
-     *
-     * @param bits the {@code MACHINE_*} bits of the state to mark
-     */
-    void markMachineDisplay(int bits) {
-        this.machineDisplay |= bits;
-
-        if ((bits & MACHINE_LEADERBOARD_MASK) != 0) {
-            this.machineLeaderboard = true;
-        }
-    }
-
-    /**
-     * Unmarks trigger display state ({@link #isMachineDisplay}).
-     *
-     * @param bits the {@code MACHINE_*} bits of the state to unmark
-     */
-    void clearMachineDisplay(int bits) {
-        this.machineDisplay &= ~bits;
-    }
-
-    /**
      * Sets the leader slots of a team network game, which the active-player walk ({@link #getNextActivePlayer}) visits in force order instead of
      * slots {@code 0}-{@code 7}. A slot can lead only one force: a repeated slot leads only the first force that names it. Only a game with a
      * multiplayer session and the teams option has leaders.
@@ -2033,8 +1619,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Sets or clears a switch, as Set Switch does with the set and clear states. The write updates the machine mark of the switch
-     * ({@link TriggerMachineReads#writeSwitch}).
+     * Sets or clears a switch, as Set Switch does with the set and clear states.
      *
      * @param index the switch index from {@code 0} through {@code 255}
      * @param set   {@code true} to set the switch, {@code false} to clear it
@@ -2048,21 +1633,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         } else {
             this.switches[index >>> SWITCH_DWORD_SHIFT] &= ~bit;
         }
-
-        this.machineReads.writeSwitch(index, true);
     }
 
     /**
-     * Toggles a switch, as Set Switch does with the toggle state. The write updates the machine mark of the switch
-     * ({@link TriggerMachineReads#writeSwitch}).
+     * Toggles a switch, as Set Switch does with the toggle state.
      *
      * @param index the switch index from {@code 0} through {@code 255}
      * @throws IllegalArgumentException if the index is not a switch
      */
     public void toggleSwitch(int index) {
         this.switches[requireSwitch(index) >>> SWITCH_DWORD_SHIFT] ^= 1 << (index & SWITCH_BIT_MASK);
-
-        this.machineReads.writeSwitch(index, false);
     }
 
     /**
@@ -2112,8 +1692,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Sets the mission objectives of a player as Set Mission Objectives does: the string index is stored for players {@code 0} through
      * {@code 11}; for a later player index it is written to the player's mission objectives DWORD of the game data through the EUD address
-     * space. The objectives show the map string, which may be a registered string ({@link MapStringSection#registerString}). A write of players
-     * {@code 0} through {@code 11} updates the machine mark of their objectives ({@link TriggerMachineReads#writeDisplay}).
+     * space. The objectives show the map string, which may be a registered string ({@link MapStringSection#registerString}).
      *
      * @param player      the player index
      * @param stringIndex the map string index
@@ -2122,7 +1701,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void setMissionObjectives(int player, int stringIndex) {
         if (Integer.compareUnsigned(player, PlayerTable.PLAYER_SLOTS) < 0) {
             this.setMissionObjectivesStringIndex(player, stringIndex);
-            this.machineReads.writeDisplay(getMachineObjectivesBit(player), true);
         } else {
             ExtendedDeathsUtils.writeGameDataDword(this, MISSION_OBJECTIVES_OFFSET + Integer.BYTES * player, stringIndex);
         }
@@ -2171,7 +1749,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         this.leaderboardLocation = requireLocation(location);
 
-        this.machineReads.writeDisplay(MACHINE_LEADERBOARD_LOCATION, true);
         this.storeLeaderboard(type, unitType, goal, stringIndex);
     }
 
@@ -2185,8 +1762,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardType     = TriggerActionIds.LEADERBOARD_GREED;
         this.leaderboardGoal     = goal;
         this.leaderboardUnitType = TriggerScoreActionsUtils.RESOURCE_BOTH;
-
-        this.machineReads.writeDisplay(MACHINE_LEADERBOARD, false);
     }
 
     /**
@@ -2197,15 +1772,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Includes or excludes computer players in the leaderboards, as Leaderboard Computer Players does with the set and clear states. The write
-     * updates the machine mark of the setting ({@link TriggerMachineReads#writeDisplay}).
+     * Includes or excludes computer players in the leaderboards, as Leaderboard Computer Players does with the set and clear states.
      *
      * @param included {@code true} to include computer players, {@code false} to exclude them
      */
     public void setLeaderboardComputersIncluded(boolean included) {
         this.leaderboardComputers = included ? 1 : 0;
-
-        this.machineReads.writeDisplay(MACHINE_LEADERBOARD_COMPUTERS, true);
     }
 
     /**
@@ -2482,8 +2054,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Stores the shown leaderboard and schedules its calculation for the next frame. The write updates the machine mark of the leaderboard
-     * ({@link TriggerMachineReads#writeDisplay}).
+     * Stores the shown leaderboard and schedules its calculation for the next frame.
      *
      * @param type        the leaderboard action type
      * @param unitType    the unit, resource or score operand
@@ -2496,8 +2067,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardUnitType = unitType & WORD_MASK;
         this.leaderboardGoal     = goal;
         this.leaderboardString   = stringIndex;
-
-        this.machineReads.writeDisplay(MACHINE_LEADERBOARD, true);
     }
 
     /**
@@ -2847,52 +2416,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns the scope of the state a read of a byte range of the game data shows, as the EUD game-data block reads it: a switch byte with a
-     * switch marked as machine state ({@link #isMachineSwitch}), a bound byte of a marked location ({@link #isMachineLocation}) and a byte of
-     * marked display state, the mission objectives of a player or a leaderboard field ({@link #isMachineDisplay}), hold machine state, every
-     * other byte shared state.
-     *
-     * @param contextOffset the game-context offset of the first byte
-     * @param length        the number of bytes
-     * @return {@link StateScope#MACHINE} if the range holds a marked switch, location bound or display byte, else {@link StateScope#SHARED}
-     */
-    public @NotNull StateScope getGameDataReadScope(int contextOffset, int length) {
-        int end = contextOffset + length;
-
-        if (!this.machineSwitches.isEmpty()) {
-            int switchesEnd = Math.min(end, SWITCHES_OFFSET + SWITCH_COUNT / Byte.SIZE);
-
-            for (int offset = Math.max(contextOffset, SWITCHES_OFFSET); offset < switchesEnd; offset++) {
-                int firstSwitch = (offset - SWITCHES_OFFSET) * Byte.SIZE;
-
-                for (int bit = 0; bit < Byte.SIZE; bit++) {
-                    if (this.machineSwitches.isMarked(firstSwitch + bit)) {
-                        return StateScope.MACHINE;
-                    }
-                }
-            }
-        }
-
-        if (this.hasMachineLocations()) {
-            for (int offset = Math.max(contextOffset, LOCATIONS_OFFSET); offset < Math.min(end, COUNTDOWN_PAUSED_OFFSET); offset++) {
-                if (this.isMachineLocation(findLocationBounds(ClassicAddressSpace.GAME_DATA_ADDRESS + offset))) {
-                    return StateScope.MACHINE;
-                }
-            }
-        }
-
-        if (this.machineDisplay != 0) {
-            for (int offset = contextOffset & ~ClassicRegion.DWORD_OFFSET_MASK; offset < end; offset += Integer.BYTES) {
-                if (this.isMachineDisplay(findDisplayBits(ClassicAddressSpace.GAME_DATA_ADDRESS + offset))) {
-                    return StateScope.MACHINE;
-                }
-            }
-        }
-
-        return StateScope.SHARED;
-    }
-
-    /**
      * Reads a byte of the trigger state by its game-context offset, as the EUD game-data block does.
      *
      * @param contextOffset an offset accepted by {@link #hasGameDataOffset(int)}
@@ -3032,15 +2555,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}). In an execution with a machine
-     * read the wait becomes machine state ({@link #isMachineWait}).
+     * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}).
      *
      * @param player   the player index, any value
      * @param duration the unsigned wait DWORD
      * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
      */
     public void beginWait(int player, int duration) {
-        this.machineReads.writeWait(player);
         this.setWait(player, true, duration);
     }
 
@@ -3327,11 +2848,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Writes the trigger state a later update reads: the waits with their machine marks and the countdowns, the evaluation state, the running records
-     * of every trigger player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit
-     * properties, the locations ({@link TriggerLocation#writeSnapshot}) with the machine marks of their bounds and extents, the count cache
-     * ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state, the leaderboard with the machine marks of the display state and the EUD
-     * emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section ({@link #writeLocalSnapshot}).
+     * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
+     * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
+     * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state, the
+     * leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section
+     * ({@link #writeLocalSnapshot}).
      * The bound players and tables are the game's; the decoded record and walk caches, the condition operands and the trigger events are rebuilt or
      * filled by each update.
      *
@@ -3340,7 +2861,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBytes(this.waitingPlayers);
         writer.writeInts(this.waitTimers);
-        this.machineWaits.writeSnapshot(writer);
         writer.writeInt(this.waitFrameDuration);
         writer.writeInt(this.cycleCountdown);
         writer.writeInt(this.periodicCountdown);
@@ -3382,7 +2902,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.resultFlags);
 
         writer.writeInts(this.switches);
-        this.machineSwitches.writeSnapshot(writer);
         writer.writeInts(this.missionObjectives);
         writer.writeInts(this.upperMissionObjectives);
 
@@ -3394,18 +2913,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             location.writeSnapshot(writer);
         }
 
-        this.machineLocations.writeSnapshot(writer);
-        this.machineLocationExtents.writeSnapshot(writer);
-
         writer.writeInt(this.preparedLocation);
         writer.writeInts(this.countCacheGap);
 
         if (writer.writePresence(this.accountingSnapshot)) {
             this.accountingSnapshot.writeSnapshot(writer);
         }
-
-        writer.writeBoolean(this.machineCountCache);
-        writer.writeBoolean(this.machineCountCacheContents);
 
         writer.writeInt(this.extendedDeathsMode);
         writer.writeBoolean(this.eudFailed);
@@ -3420,8 +2933,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInts(this.leaderboardPlayerIndices);
         writer.writeInts(this.leaderboardValues);
         writer.writeInt(this.leaderboardComputers);
-        writer.writeBoolean(this.machineLeaderboard);
-        writer.writeInt(this.machineDisplay);
 
         this.writeEmulationSnapshot(writer);
     }
@@ -3436,7 +2947,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.waitingPlayers);
         reader.readInts(this.waitTimers);
-        this.machineWaits.readSnapshot(reader);
         this.waitFrameDuration = reader.readInt();
         this.cycleCountdown    = reader.readInt();
         this.periodicCountdown = reader.readInt();
@@ -3475,7 +2985,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.resultFlags         = reader.readInt();
 
         reader.readInts(this.switches);
-        this.machineSwitches.readSnapshot(reader);
         reader.readInts(this.missionObjectives);
         reader.readInts(this.upperMissionObjectives);
 
@@ -3491,14 +3000,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             location.readSnapshot(reader);
         }
 
-        this.machineLocations.readSnapshot(reader);
-        this.machineLocationExtents.readSnapshot(reader);
-
-        this.preparedLocation          = reader.readInt();
+        this.preparedLocation = reader.readInt();
         reader.readInts(this.countCacheGap);
         this.readAccountingSnapshot(reader);
-        this.machineCountCache         = reader.readBoolean();
-        this.machineCountCacheContents = reader.readBoolean();
 
         this.extendedDeathsMode = reader.readInt();
         this.eudFailed          = reader.readBoolean();
@@ -3513,8 +3017,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         reader.readInts(this.leaderboardPlayerIndices);
         reader.readInts(this.leaderboardValues);
         this.leaderboardComputers = reader.readInt();
-        this.machineLeaderboard   = reader.readBoolean();
-        this.machineDisplay       = reader.readInt();
 
         this.readEmulationSnapshot(reader);
     }
@@ -3753,121 +3255,87 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * the outcome display, the pending Center View and the state of the address space that follows the machine ({@link #computeMachineStateHash}). It
      * also leaves out the wait frame duration and the instruction limit, which the caller of an update supplies, the pass flag, which is
      * {@code false} between updates, the pause request, which an update takes, and the countdown display, which is presentation.
-     * <p>
-     * In the shared pass a record marked as a machine execution leaves its execution state out ({@link ScrRunningTrigger#computeStateHash}), a wait
-     * marked as machine state its waiting byte and wait DWORD ({@link #isMachineWait}), a switch marked as machine state its bit
-     * ({@link #isMachineSwitch}), a marked location its bounds ({@link #isMachineLocation}), marked display state its fields
-     * ({@link #isMachineDisplay}), and a machine leaderboard its pairs ({@link #isMachineLeaderboard()}); {@link #contributeStateHash} adds the marks
-     * of the waits, switches, locations and location extents. The shared pass also leaves out the position of the record the walk ran last, which
-     * only the state snapshot and this hash read, as a walk visits a disabled record without setting it and the execution state of a marked record
-     * may differ, and the count cache (its mode, location, gap bytes and counts), which an execution with a machine read may fill on some machines
-     * only: a count of a trigger pass reads counts that any fill of the same pass gives alike on every machine while the counted units do not change
-     * between the fills ({@link #isMachineCountCache()}, {@link TriggerMachineReads#prepareLocationCounts}), a count after a fill that may have run
-     * on some machines only is a machine read ({@link TriggerMachineReads#readCountCache}), and a leaderboard that reads counts that may differ is a
-     * machine leaderboard.
      *
-     * @param hash  the preceding diagnostic hash
-     * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @param hash the preceding diagnostic hash
      * @return the hash including retained scheduling effects
      * @throws NullPointerException if the bound trigger players have no record lists
      */
-    public int computeStateHash(int hash, @NotNull StateScope scope) {
-        hash = this.computeSchedulingStateHash(hash, scope);
-        hash = this.computeLeaderboardStateHash(hash, scope);
-        hash = this.computeEvaluationStateHash(hash, scope);
+    public int computeStateHash(int hash) {
+        hash = this.computeSchedulingStateHash(hash);
+        hash = this.computeLeaderboardStateHash(hash);
+        hash = this.computeEvaluationStateHash(hash);
         hash = this.computePlayerStateHash(hash);
 
         if (this.playerRecords != null) {
             for (int player = 0; player < this.playerRecords.length; player++) {
-                hash = this.computeRecordStateHash(hash, player, scope);
+                hash = this.computeRecordStateHash(hash, player);
             }
         }
 
-        hash = this.computeControlStateHash(hash, scope);
-        hash = this.computeObjectiveStateHash(hash, scope);
-        hash = this.computeLocationStateHash(hash, scope);
+        hash = this.computeControlStateHash(hash);
+        hash = this.computeObjectiveStateHash(hash);
+        hash = this.computeLocationStateHash(hash);
         hash = this.computeExtendedDeathsStateHash(hash);
 
-        return this.computeEmulationStateHash(hash, scope);
+        return this.computeEmulationStateHash(hash);
     }
 
     /**
-     * Mixes the trigger state into a state hash, as the pass of a scope holds it: the state of {@link #computeStateHash}, then the machine marks of
-     * the waits, of the switches, of the locations and of their extents ({@link MachineEntries#contributeStateHash}), the same in both passes.
+     * Mixes the trigger state into a state hash ({@link #computeStateHash}).
      *
-     * @param hash  the hash being computed
-     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     * @param hash the hash being computed
      * @throws NullPointerException if the bound trigger players have no record lists
      */
-    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
-        hash.mix(this.computeStateHash(0, scope));
-        this.machineWaits.contributeStateHash(hash, scope);
-        this.machineSwitches.contributeStateHash(hash, scope);
-        this.machineLocations.contributeStateHash(hash, scope);
-        this.machineLocationExtents.contributeStateHash(hash, scope);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.computeStateHash(0));
     }
 
     /**
-     * Adds the parts of the state {@link #computeStateHash} adds in the shared pass to a breakdown under construction, each hashed alone:
-     * {@code scheduling}, {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls},
-     * {@code objectives}, {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
+     * Adds the parts of the state {@link #computeStateHash} adds to a breakdown under construction, each hashed alone: {@code scheduling},
+     * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
+     * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
      * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}.
      *
      * @param parts the parts of the breakdown
      * @throws NullPointerException if the bound trigger players have no record lists
      */
     public void contributeStateHashParts(@NotNull StateHashParts parts) {
-        parts.add(SCHEDULING_HASH_PART, (hash, scope) -> hash.mix(this.computeSchedulingStateHash(0, scope)));
-        parts.add(LEADERBOARD_HASH_PART, (hash, scope) -> hash.mix(this.computeLeaderboardStateHash(0, scope)));
-        parts.add(EVALUATION_HASH_PART, (hash, scope) -> hash.mix(this.computeEvaluationStateHash(0, scope)));
+        parts.add(SCHEDULING_HASH_PART, (hash, scope) -> hash.mix(this.computeSchedulingStateHash(0)));
+        parts.add(LEADERBOARD_HASH_PART, (hash, scope) -> hash.mix(this.computeLeaderboardStateHash(0)));
+        parts.add(EVALUATION_HASH_PART, (hash, scope) -> hash.mix(this.computeEvaluationStateHash(0)));
         parts.add(PLAYERS_HASH_PART, (hash, scope) -> hash.mix(this.computePlayerStateHash(0)));
 
         if (this.playerRecords != null) {
             for (int index = 0; index < this.playerRecords.length; index++) {
                 int player = index;
 
-                parts.add(RECORDS_HASH_PART_PREFIX + player, (hash, scope) -> hash.mix(this.computeRecordStateHash(0, player, scope)));
+                parts.add(RECORDS_HASH_PART_PREFIX + player, (hash, scope) -> hash.mix(this.computeRecordStateHash(0, player)));
             }
         }
 
-        parts.add(CONTROLS_HASH_PART, (hash, scope) -> {
-            hash.mix(this.computeControlStateHash(0, scope));
-            this.machineWaits.contributeStateHash(hash, scope);
-        });
-        parts.add(OBJECTIVES_HASH_PART, (hash, scope) -> {
-            hash.mix(this.computeObjectiveStateHash(0, scope));
-            this.machineSwitches.contributeStateHash(hash, scope);
-        });
-        parts.add(LOCATIONS_HASH_PART, (hash, scope) -> {
-            hash.mix(this.computeLocationStateHash(0, scope));
-            this.machineLocations.contributeStateHash(hash, scope);
-            this.machineLocationExtents.contributeStateHash(hash, scope);
-        });
+        parts.add(CONTROLS_HASH_PART, (hash, scope) -> hash.mix(this.computeControlStateHash(0)));
+        parts.add(OBJECTIVES_HASH_PART, (hash, scope) -> hash.mix(this.computeObjectiveStateHash(0)));
+        parts.add(LOCATIONS_HASH_PART, (hash, scope) -> hash.mix(this.computeLocationStateHash(0)));
         parts.add(EXTENDED_DEATHS_HASH_PART, (hash, scope) -> hash.mix(this.computeExtendedDeathsStateHash(0)));
 
         if (this.extendedDeathsOperations instanceof ClassicAddressSpace space) {
             ClassicTriggerMirror mirror = this.triggerMirror;
 
-            parts.add(MIRROR_HASH_PART,
-                      (hash, scope) -> hash.mixBoolean(mirror != null).mix(mirror == null ? 0 : mirror.computeStateHash(0, this, scope)));
+            parts.add(MIRROR_HASH_PART, (hash, scope) -> hash.mixBoolean(mirror != null).mix(mirror == null ? 0 : mirror.computeStateHash(0, this)));
             space.contributeStateHashParts(parts);
         }
 
         ScrRunningTrigger empty = this.emptyTrigger;
 
-        parts.add(EMPTY_TRIGGER_HASH_PART,
-                  (hash, scope) -> hash.mixBoolean(empty != null).mix(empty == null ? 0 : empty.computeStateHash(0, scope)));
+        parts.add(EMPTY_TRIGGER_HASH_PART, (hash, scope) -> hash.mixBoolean(empty != null).mix(empty == null ? 0 : empty.computeStateHash(0)));
     }
 
     /**
-     * Adds the countdowns to a hash. The shared pass adds {@link MachineEntries#PLACEHOLDER} in place of the periodic countdown while the
-     * leaderboard holds machine state ({@link #isMachineDisplay}).
+     * Adds the countdowns to a hash.
      */
-    private int computeSchedulingStateHash(int hash, @NotNull StateScope scope) {
-        boolean machineSchedule = scope == StateScope.SHARED && this.isMachineDisplay(MACHINE_LEADERBOARD);
-
+    private int computeSchedulingStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.cycleCountdown;
-        hash = HASH_MULTIPLIER * hash + (machineSchedule ? MachineEntries.PLACEHOLDER : this.periodicCountdown);
+        hash = HASH_MULTIPLIER * hash + this.periodicCountdown;
         hash = HASH_MULTIPLIER * hash + this.clockCountdown;
         hash = HASH_MULTIPLIER * hash + this.elapsedClockTicks;
         hash = HASH_MULTIPLIER * hash + this.countdownTimer;
@@ -3876,34 +3344,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the leaderboard state to a hash. Marked display state ({@link #isMachineDisplay}) adds its bits in both passes, and in the shared pass
-     * {@link MachineEntries#PLACEHOLDER} in place of each marked leaderboard field. A machine leaderboard ({@link #isMachineLeaderboard()}) adds
-     * its flag in both passes, and in the shared pass {@link MachineEntries#PLACEHOLDER} in place of its pairs.
+     * Adds the leaderboard state to a hash.
      */
-    private int computeLeaderboardStateHash(int hash, @NotNull StateScope scope) {
-        boolean shared = scope == StateScope.SHARED;
-        boolean machineSetup = shared && this.isMachineDisplay(MACHINE_LEADERBOARD);
-        boolean machineLocation = shared && this.isMachineDisplay(MACHINE_LEADERBOARD_LOCATION);
-        boolean machineComputers = shared && this.isMachineDisplay(MACHINE_LEADERBOARD_COMPUTERS);
-
-        if (this.machineDisplay != 0) {
-            hash = HASH_MULTIPLIER * hash + this.machineDisplay;
-        }
-
-        hash = HASH_MULTIPLIER * hash + (machineSetup ? MachineEntries.PLACEHOLDER : this.leaderboardType);
-        hash = HASH_MULTIPLIER * hash + (machineLocation ? MachineEntries.PLACEHOLDER : this.leaderboardLocation);
-        hash = HASH_MULTIPLIER * hash + (machineSetup ? MachineEntries.PLACEHOLDER : this.leaderboardUnitType);
-        hash = HASH_MULTIPLIER * hash + (machineSetup ? MachineEntries.PLACEHOLDER : this.leaderboardGoal);
-        hash = HASH_MULTIPLIER * hash + (machineSetup ? MachineEntries.PLACEHOLDER : this.leaderboardString);
-        hash = HASH_MULTIPLIER * hash + (machineComputers ? MachineEntries.PLACEHOLDER : this.leaderboardComputers);
-
-        if (this.machineLeaderboard) {
-            hash = HASH_MULTIPLIER * hash + 1;
-
-            if (scope == StateScope.SHARED) {
-                return HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
-            }
-        }
+    private int computeLeaderboardStateHash(int hash) {
+        hash = HASH_MULTIPLIER * hash + this.leaderboardType;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardLocation;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardUnitType;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardGoal;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardString;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardComputers;
 
         for (int value : this.leaderboardPlayerIndices) {
             hash = HASH_MULTIPLIER * hash + value;
@@ -3917,18 +3366,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the evaluation state to a hash. The shared pass leaves the count-cache mode out ({@link #computeControlStateHash}).
+     * Adds the evaluation state to a hash.
      */
-    private int computeEvaluationStateHash(int hash, @NotNull StateScope scope) {
+    private int computeEvaluationStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationStateInitialized ? 1 : 0);
 
         if (this.evaluationStateInitialized) {
             hash = HASH_MULTIPLIER * hash + Long.hashCode(this.playerEvaluationFlags);
             hash = HASH_MULTIPLIER * hash + Arrays.hashCode(this.fallbackRecord);
-
-            if (scope != StateScope.SHARED) {
-                hash = HASH_MULTIPLIER * hash + this.preparationFlag;
-            }
+            hash = HASH_MULTIPLIER * hash + this.preparationFlag;
         }
 
         hash = HASH_MULTIPLIER * hash + (this.currentPlayerInitialized ? 1 : 0);
@@ -3968,7 +3414,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
     }
 
-    private int computeRecordStateHash(int hash, int player, @NotNull StateScope scope) {
+    private int computeRecordStateHash(int hash, int player) {
         ScrRunningTrigger[][] records = this.playerRecords;
 
         if (records == null) {
@@ -3976,13 +3422,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         for (ScrRunningTrigger record : records[player]) {
-            hash = record.computeStateHash(hash, scope);
+            hash = record.computeStateHash(hash);
         }
 
         return hash;
     }
 
-    private int computeControlStateHash(int hash, @NotNull StateScope scope) {
+    private int computeControlStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationControlsInitialized ? 1 : 0);
 
         if (this.evaluationControlsInitialized) {
@@ -3991,43 +3437,31 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + this.resultFlags;
         }
 
-        if (this.machineCountCache || this.machineCountCacheContents) {
-            hash = HASH_MULTIPLIER * hash + (this.machineCountCache ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + (this.machineCountCacheContents ? 1 : 0);
+        hash = HASH_MULTIPLIER * hash + (this.accountingSnapshot == null ? 0 : 1);
+
+        if (this.accountingSnapshot != null) {
+            hash = this.accountingSnapshot.computeStateHash(hash);
         }
 
-        if (scope != StateScope.SHARED) {
-            hash = HASH_MULTIPLIER * hash + (this.accountingSnapshot == null ? 0 : 1);
+        hash = HASH_MULTIPLIER * hash + this.preparedLocation;
 
-            if (this.accountingSnapshot != null) {
-                hash = this.accountingSnapshot.computeStateHash(hash);
-            }
+        for (int value : this.countCacheGap) {
+            hash = HASH_MULTIPLIER * hash + value;
+        }
 
-            hash = HASH_MULTIPLIER * hash + this.preparedLocation;
+        hash = HASH_MULTIPLIER * hash + (this.currentRecordInitialized ? 1 : 0);
 
-            for (int value : this.countCacheGap) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            hash = HASH_MULTIPLIER * hash + (this.currentRecordInitialized ? 1 : 0);
-
-            if (this.currentRecordInitialized) {
-                hash = HASH_MULTIPLIER * hash + this.currentRecordPlayer;
-                hash = HASH_MULTIPLIER * hash + this.currentRecordIndex;
-            }
+        if (this.currentRecordInitialized) {
+            hash = HASH_MULTIPLIER * hash + this.currentRecordPlayer;
+            hash = HASH_MULTIPLIER * hash + this.currentRecordIndex;
         }
 
         hash = HASH_MULTIPLIER * hash + this.phaseGate;
         hash = HASH_MULTIPLIER * hash + this.triggersEnabledWhileGated;
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-            if (scope == StateScope.SHARED && this.machineWaits.isMarked(player)) {
-                hash = HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
-            } else {
-                hash = HASH_MULTIPLIER * hash + (this.waitingPlayers[player] & BYTE_MASK);
-                hash = HASH_MULTIPLIER * hash + this.waitTimers[player];
-            }
-
+            hash = HASH_MULTIPLIER * hash + (this.waitingPlayers[player] & BYTE_MASK);
+            hash = HASH_MULTIPLIER * hash + this.waitTimers[player];
             hash = HASH_MULTIPLIER * hash + (this.initiallyActive[player] & BYTE_MASK);
         }
 
@@ -4035,30 +3469,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the switches, mission objectives, next scenario and unit properties to a hash. The shared pass clears the bits of the marked switches
-     * ({@link #isMachineSwitch}) and adds {@link MachineEntries#PLACEHOLDER} in place of marked mission objectives and a marked next scenario
-     * ({@link #isMachineDisplay}).
+     * Adds the switches, mission objectives, next scenario and unit properties to a hash.
      */
-    private int computeObjectiveStateHash(int hash, @NotNull StateScope scope) {
-        for (int index = 0; index < this.switches.length; index++) {
-            int value = this.switches[index];
-
-            if (scope == StateScope.SHARED && !this.machineSwitches.isEmpty()) {
-                value &= ~this.getMachineSwitchBits(index);
-            }
-
+    private int computeObjectiveStateHash(int hash) {
+        for (int value : this.switches) {
             hash = HASH_MULTIPLIER * hash + value;
         }
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
-            boolean machineObjectives = scope == StateScope.SHARED && this.isMachineDisplay(getMachineObjectivesBit(player));
-
-            hash = HASH_MULTIPLIER * hash + (machineObjectives ? MachineEntries.PLACEHOLDER : this.getMissionObjectivesStringIndex(player));
+            hash = HASH_MULTIPLIER * hash + this.getMissionObjectivesStringIndex(player);
         }
 
-        boolean machineScenario = scope == StateScope.SHARED && this.isMachineDisplay(MACHINE_NEXT_SCENARIO);
-
-        hash = HASH_MULTIPLIER * hash + (machineScenario ? MachineEntries.PLACEHOLDER : this.nextScenarioString);
+        hash = HASH_MULTIPLIER * hash + this.nextScenarioString;
         hash = HASH_MULTIPLIER * hash + (this.unitProperties == null ? 0 : 1);
 
         if (this.unitProperties != null) {
@@ -4069,34 +3491,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns the bits of a switch DWORD whose switches are marked ({@link #isMachineSwitch}).
+     * Adds the locations to a hash.
      */
-    private int getMachineSwitchBits(int dword) {
-        int bits = 0;
-
-        for (int bit = 0; bit < Integer.SIZE; bit++) {
-            if (this.machineSwitches.isMarked((dword << SWITCH_DWORD_SHIFT) + bit)) {
-                bits |= 1 << bit;
-            }
-        }
-
-        return bits;
-    }
-
-    /**
-     * Adds the locations to a hash. The shared pass adds {@link MachineEntries#PLACEHOLDER} in place of the bounds of a marked location
-     * ({@link #isMachineLocation}).
-     */
-    private int computeLocationStateHash(int hash, @NotNull StateScope scope) {
+    private int computeLocationStateHash(int hash) {
         for (TriggerLocation location : this.locations) {
-            if (scope == StateScope.SHARED && this.isMachineLocation(location.getIndex())) {
-                hash = HASH_MULTIPLIER * hash + MachineEntries.PLACEHOLDER;
-            } else {
-                hash = HASH_MULTIPLIER * hash + location.getLeft();
-                hash = HASH_MULTIPLIER * hash + location.getTop();
-                hash = HASH_MULTIPLIER * hash + location.getRight();
-                hash = HASH_MULTIPLIER * hash + location.getBottom();
-            }
+            hash = HASH_MULTIPLIER * hash + location.getLeft();
+            hash = HASH_MULTIPLIER * hash + location.getTop();
+            hash = HASH_MULTIPLIER * hash + location.getRight();
+            hash = HASH_MULTIPLIER * hash + location.getBottom();
         }
 
         for (TriggerLocation location : this.locations) {
@@ -4131,11 +3533,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * trigger lists ({@link ClassicTriggerMirror#computeStateHash}) and its regions ({@link ClassicAddressSpace#computeStateHash}), then whether
      * the fallback record of the classic trigger walk has an execution, and its state ({@link ScrRunningTrigger#computeStateHash}).
      *
-     * @param hash  the preceding diagnostic hash
-     * @param scope the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @param hash the preceding diagnostic hash
      * @return the hash including the EUD emulation
      */
-    private int computeEmulationStateHash(int hash, @NotNull StateScope scope) {
+    private int computeEmulationStateHash(int hash) {
         ClassicAddressSpace space = this.extendedDeathsOperations instanceof ClassicAddressSpace classic ? classic : null;
 
         hash = HASH_MULTIPLIER * hash + (space == null ? 0 : 1);
@@ -4144,7 +3545,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + (this.triggerMirror == null ? 0 : 1);
 
             if (this.triggerMirror != null) {
-                hash = this.triggerMirror.computeStateHash(hash, this, scope);
+                hash = this.triggerMirror.computeStateHash(hash, this);
             }
 
             hash = space.computeStateHash(hash);
@@ -4153,7 +3554,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + (this.emptyTrigger == null ? 0 : 1);
 
         if (this.emptyTrigger != null) {
-            hash = this.emptyTrigger.computeStateHash(hash, scope);
+            hash = this.emptyTrigger.computeStateHash(hash);
         }
 
         return hash;

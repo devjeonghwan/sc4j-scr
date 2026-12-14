@@ -3477,7 +3477,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Mixes the simulation fields and links of the unit into a state hash. A sprite link mixes only whether it names a sprite, as the sprite pool is
-     * of the machine's scope.
+     * of the machine's scope. The unit pool columns of the machine's scope stay out ({@link StateScope#MACHINE}): the button set, the wireframe
+     * randomizer, the secondary-order position and the classic event bytes; the full state hash holds them through the unit pool.
      *
      * @param hash the preceding state hash
      * @return the hash including the unit state
@@ -3559,15 +3560,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.getThirdLarvaSideCount();
         hash = STATE_HASH_MULTIPLIER * hash + this.getFourthLarvaSideCount();
         hash = STATE_HASH_MULTIPLIER * hash + this.getSecondaryOrderState();
-
-        if (this.getSecondaryOrderPosition() != 0) {
-            hash = STATE_HASH_MULTIPLIER * hash + this.getSecondaryOrderPosition();
-        }
-
-        if (this.getClassicEventBytes() != 0) {
-            hash = STATE_HASH_MULTIPLIER * hash + this.getClassicEventBytes();
-        }
-
         hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDestinationCountdown();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPathRecalculationCountdown();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPathCollisionFlags();
@@ -3583,7 +3575,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.getCreepTimer();
         hash = STATE_HASH_MULTIPLIER * hash + this.getCarryingFlags();
         hash = STATE_HASH_MULTIPLIER * hash + this.getLastAttackingPlayer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getWireframeRandomizer();
         hash = STATE_HASH_MULTIPLIER * hash + this.getCloakCounter();
         hash = STATE_HASH_MULTIPLIER * hash + this.getParasiteFlags();
         hash = STATE_HASH_MULTIPLIER * hash + this.getBlindnessState();
@@ -3597,7 +3588,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionDirection();
         hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionCellX();
         hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionCellY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCurrentButtonSet();
         hash = STATE_HASH_MULTIPLIER * hash + this.getHighlightedOrderCount();
         hash = STATE_HASH_MULTIPLIER * hash + this.getUserActionFlags();
         hash = STATE_HASH_MULTIPLIER * hash + this.getSpellTargetFlags();

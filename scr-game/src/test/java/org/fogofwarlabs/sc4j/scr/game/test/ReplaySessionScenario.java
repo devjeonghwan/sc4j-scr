@@ -33,7 +33,8 @@ import java.util.*;
  * through the sessions. The command blocks of each frame form a group; the peers own the groups in turn, each sends its groups as session
  * commands {@value #LEAD_FRAMES} frames before the replay loads them, and every peer puts each group it receives back into its replay's command
  * list. The groups the replay loads before that lead stay in every peer's replay from the start. Every session confirms the shared state hash of
- * every tick ({@link #getConfirmedHashes}), which a test compares with the hashes of the straight playback ({@link #playStraight}).
+ * every tick ({@link #getConfirmedHashes}), which a test compares with the hashes of the straight playback ({@link #playStraight}). Once every
+ * peer is settled at the same tick ({@link #settle}), a test can compare each peer's full state hash with the straight playback's too.
  */
 public final class ReplaySessionScenario implements AutoCloseable {
     /**
@@ -440,6 +441,34 @@ public final class ReplaySessionScenario implements AutoCloseable {
     }
 
     /**
+     * The state hashes of a straight playback ({@link #playStraight}), by tick: the shared state hash and the full state hash of every tick
+     * that ran, each taken before the tick.
+     */
+    public static final class StraightHashes {
+        private final @NotNull List<@NotNull Long> sharedHashes;
+        private final @NotNull List<@NotNull Long> fullHashes;
+
+        private StraightHashes(@NotNull List<@NotNull Long> sharedHashes, @NotNull List<@NotNull Long> fullHashes) {
+            this.sharedHashes = sharedHashes;
+            this.fullHashes   = fullHashes;
+        }
+
+        /**
+         * @return the shared state hash of each tick that ran, by tick
+         */
+        public @NotNull List<@NotNull Long> getSharedHashes() {
+            return Collections.unmodifiableList(this.sharedHashes);
+        }
+
+        /**
+         * @return the full state hash of each tick that ran, by tick
+         */
+        public @NotNull List<@NotNull Long> getFullHashes() {
+            return Collections.unmodifiableList(this.fullHashes);
+        }
+    }
+
+    /**
      * Starts the peers of a replay, each at the replay's start, over a network whose links have mixed one-way latencies, jitter and loss: the
      * latency of each direction depends on both peers.
      *
@@ -488,17 +517,18 @@ public final class ReplaySessionScenario implements AutoCloseable {
     }
 
     /**
-     * Plays a replay back straight, one tick after the other, as a forward-only replay player does, and takes the shared state hash before
-     * every tick.
+     * Plays a replay back straight, one tick after the other, as a forward-only replay player does, and takes the shared and the full state
+     * hash before every tick.
      *
      * @param gameData  the installed game data
      * @param contents  the replay file's bytes
      * @param tickLimit the most ticks to play
-     * @return the shared state hash of each tick that ran, by tick
+     * @return the state hashes of each tick that ran
      * @throws IOException if the replay cannot be read or its start does not fit the game
      */
-    public static @NotNull List<@NotNull Long> playStraight(@NotNull GameData gameData, byte @NotNull [] contents, int tickLimit) throws IOException {
-        List<Long> hashes = new ArrayList<>();
+    public static @NotNull StraightHashes playStraight(@NotNull GameData gameData, byte @NotNull [] contents, int tickLimit) throws IOException {
+        List<Long> sharedHashes = new ArrayList<>();
+        List<Long> fullHashes = new ArrayList<>();
 
         try (ReplayStart start = createStart(ReplayFile.parse(contents), gameData)) {
             Simulation simulation = start.getSimulation();
@@ -506,14 +536,15 @@ public final class ReplaySessionScenario implements AutoCloseable {
             simulation.setInputs(start.getInputs());
             simulation.getEffects().setPresenting(false);
 
-            while (hashes.size() < tickLimit && !start.getEnd().isReached(simulation.getGame(), false)) {
-                hashes.add(simulation.computeSharedTickHash());
+            while (sharedHashes.size() < tickLimit && !start.getEnd().isReached(simulation.getGame(), false)) {
+                sharedHashes.add(simulation.computeSharedTickHash());
+                fullHashes.add(simulation.computeTickHash());
                 simulation.tick();
                 simulation.confirm(simulation.getTick());
             }
         }
 
-        return hashes;
+        return new StraightHashes(sharedHashes, fullHashes);
     }
 
     /**
@@ -642,6 +673,51 @@ public final class ReplaySessionScenario implements AutoCloseable {
         }
 
         throw Exceptions.newIllegalStateException("The peers did not confirm {0} ticks within {1} rounds.", ticks, MAXIMUM_ROUNDS);
+    }
+
+    /**
+     * Runs rounds until every peer is settled at the same tick ({@link RollbackSession#isSettled()}): the peers first bring their games up to
+     * date, then the furthest tick is the target. In each round a peer brings its game up to date and, if it is behind the target, sends its due
+     * groups and runs one tick, then the network's clock moves {@value #ROUND_MILLIS} ms.
+     *
+     * @return the tick at which every peer is settled
+     * @throws IllegalStateException if a peer's game failed or the peers did not settle within the rounds
+     */
+    public int settle() {
+        int target = -1;
+
+        for (int round = 0; round < MAXIMUM_ROUNDS; round++) {
+            boolean current = true;
+            boolean settled = true;
+
+            for (Peer peer : this.peers) {
+                if (!peer.session.update()) {
+                    current = false;
+                    settled = false;
+
+                    continue;
+                }
+
+                if (target != -1 && peer.session.getTick() < target) {
+                    peer.sendGroups(this.groups, this.original, this.peers.size());
+                    peer.session.runTick();
+                }
+
+                settled &= peer.session.getTick() == target && peer.session.isSettled();
+            }
+
+            if (target == -1 && current) {
+                for (Peer peer : this.peers) {
+                    target = Math.max(target, peer.session.getTick());
+                }
+            } else if (settled) {
+                return target;
+            }
+
+            this.network.advance(ROUND_MILLIS);
+        }
+
+        throw Exceptions.newIllegalStateException("The peers did not settle within {0} rounds.", MAXIMUM_ROUNDS);
     }
 
 

@@ -71,10 +71,11 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the trigger context is installed, then its state in the pass of the scope ({@link ScrTriggerContext#contributeStateHash}).
+     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#contributeStateHash}), the same in every pass.
+     * The game holds this system as {@link StateScope#MACHINE} state, so only the full pass reaches it.
      *
      * @param hash  the hash being computed
-     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     * @param scope the scope of the pass
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
@@ -83,22 +84,8 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
         hash.mixBoolean(triggerContext != null);
 
         if (triggerContext != null) {
-            triggerContext.contributeStateHash(hash, scope);
+            triggerContext.contributeStateHash(hash);
         }
-    }
-
-    /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass. A part made of other contributors answers for them too.
-     * <p>
-     * The trigger context may: the shared pass leaves out the execution state of the records marked as machine executions
-     * ({@link ScrRunningTrigger#isMachineExecution()}) and the waits marked as machine state ({@link ScrTriggerContext#isMachineWait}).
-     *
-     * @return {@code true}
-     */
-    @Override
-    public boolean hasMachineEntries() {
-        return true;
     }
 
     /**

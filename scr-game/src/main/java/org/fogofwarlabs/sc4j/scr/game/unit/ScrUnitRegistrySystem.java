@@ -20,7 +20,8 @@ import java.io.IOException;
  * Holds the unit registry of one SC:R game ({@link UnitRegistry}), which world initialization installs before the units are populated.
  * <p>
  * The SC:R game creates its unit registry system with itself, and the engine game registers that instance under {@link #KEY}, so the engine
- * state hash and the state snapshot hold the unit registry through this system.
+ * state hash and the state snapshot hold the unit registry through this system. The system is of the machine's scope ({@link StateScope#MACHINE}):
+ * no game rule reads the registry, so the full state hash holds it and the shared state hash leaves it out.
  */
 public final class ScrUnitRegistrySystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**

@@ -132,6 +132,29 @@ public final class RunningGameScenario {
     }
 
     /**
+     * Starts a replay file as the client of a machine of its own plays it back ({@link #startClientReplay(GameData, Path, boolean)}), with the
+     * unit finder search counter of a process of its own ({@link LiveMapGameScenario#separateSearchCounter}), so several runtimes of one process
+     * stand for several machines.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @param replay   the replay file, a replay that contains its map
+     * @param seekBack whether the replay player seeks back
+     * @return the started replay runtime
+     * @throws IOException if the replay or the installed text files cannot be read
+     */
+    public static @NotNull ReplayRuntime startMachineClientReplay(@NotNull GameData gameData, @NotNull Path replay, boolean seekBack) throws IOException {
+        byte[] contents = Files.readAllBytes(replay);
+        ReplayRuntime runtime = createRuntime(ReplayFile.parse(contents), gameData);
+
+        LiveMapGameScenario.prepareInterface(runtime.getGame());
+        LiveMapGameScenario.separateSearchCounter(runtime.getGame());
+        runtime.setSourceFile(GameSourceFile.create(replay, contents));
+        runtime.setSeekBack(seekBack);
+
+        return run(runtime);
+    }
+
+    /**
      * Starts the replay as a live game whose local player is {@link #HUMAN} and runs it to its start frame.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used

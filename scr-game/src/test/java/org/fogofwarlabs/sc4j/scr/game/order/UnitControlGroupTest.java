@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -265,14 +266,14 @@ final class UnitControlGroupTest {
 
         ControlGroupScenario.selectUnits(game, 1, 2, 3);
 
-        long before = selection.computeStateHash();
+        long before = selection.computeStateHash(StateScope.MACHINE);
 
         Assertions.assertFalse(selection.executeControlGroup(game, 0, FIRST_IGNORED_RECORD, HOTKEY_SET));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, MAXIMUM_RECORD_BYTE, HOTKEY_RECALL));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, PRIMARY_CONTROL_GROUP, FIRST_UNKNOWN_OPERATION));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, PRIMARY_CONTROL_GROUP, UNKNOWN_OPERATION_BYTE));
 
-        Assertions.assertEquals(before, selection.computeStateHash());
+        Assertions.assertEquals(before, selection.computeStateHash(StateScope.MACHINE));
 
         Assertions.assertTrue(selection.executeControlGroup(game, 0, NEXT_PLAYER_RECORD, HOTKEY_SET));
 

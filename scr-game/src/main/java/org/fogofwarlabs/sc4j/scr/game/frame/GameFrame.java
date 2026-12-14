@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
@@ -341,16 +342,18 @@ public final class GameFrame {
     }
 
     /**
-     * Mixes the retained phase state into a diagnostic hash. Leaves out the secondary sprite effects, which depend on the local player's vision.
+     * Mixes the retained phase state into a diagnostic hash, as the pass of a scope holds it. Leaves out the secondary sprite effects, which depend
+     * on the local player's vision; the map visibility leaves out its machine state in the shared pass ({@link MapVisibility#computeStateHash}).
      *
-     * @param hash the preceding diagnostic hash
+     * @param hash  the preceding diagnostic hash
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @return the hash including retained phase state
      */
-    public int computeStateHash(int hash) {
+    public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + this.phaseIndex;
         hash = this.units.computeStateHash(hash);
         hash = this.projectiles.computeStateHash(hash);
-        hash = this.visibility.computeStateHash(hash);
+        hash = this.visibility.computeStateHash(hash, scope);
         hash = this.movement.computeStateHash(hash);
 
         return hash;

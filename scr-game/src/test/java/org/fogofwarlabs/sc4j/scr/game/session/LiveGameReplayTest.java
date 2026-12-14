@@ -207,7 +207,7 @@ final class LiveGameReplayTest {
 
         StateHash accountingHash = new StateHash();
 
-        accounting.contributeStateHash(accountingHash);
+        accounting.contributeStateHash(accountingHash, StateScope.MACHINE);
 
         hash = hash * SIMULATION_HASH_MULTIPLIER + accountingHash.getValue();
 
@@ -274,7 +274,7 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(triggers);
 
-        text.append(triggers.computeStateHash(0, StateScope.MACHINE));
+        text.append(triggers.computeStateHash(0));
         text.append(" acc=");
 
         UnitAccounting accounting = state.getPlayerTable().getUnitAccounting();
@@ -283,7 +283,7 @@ final class LiveGameReplayTest {
 
         StateHash accountingHash = new StateHash();
 
-        accounting.contributeStateHash(accountingHash);
+        accounting.contributeStateHash(accountingHash, StateScope.MACHINE);
 
         text.append(accountingHash.getValue());
         text.append(" reg=");

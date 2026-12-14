@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -50,21 +49,6 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
     }
 
     /**
-     * Creates a {@link ClassicHostByteTableRegion} instance over a host BYTE table of the local machine, whose reads show
-     * {@link StateScope#LOCAL} state ({@link #getReadScope}); writes change the host table.
-     *
-     * @param base   the classic base
-     * @param size   the size in bytes
-     * @param reader reads the byte at an index
-     * @param writer stores the byte at an index
-     * @return the created {@link ClassicHostByteTableRegion} instance
-     */
-    public static @NotNull ClassicHostByteTableRegion createLocalRegion(int base, int size,
-                                                                        @NotNull IntUnaryOperator reader, @NotNull ByteWriter writer) {
-        return new ClassicHostByteTableRegion(base, size, reader, writer, StateScope.LOCAL);
-    }
-
-    /**
      * Creates a {@link ClassicHostByteTableRegion} instance for the damage-overlay region {@link #IMAGE_DAMAGE_OVERLAYS} over the game's
      * damage-overlay counts.
      *
@@ -88,7 +72,6 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
     private final @NotNull IntUnaryOperator reader;
     private final @NotNull ByteWriter writer;
     private final boolean writeIgnored;
-    private final @NotNull StateScope readScope;
 
 
     /**
@@ -100,19 +83,12 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
      * @param writer stores the byte at an index
      */
     public ClassicHostByteTableRegion(int base, int size, @NotNull IntUnaryOperator reader, @NotNull ByteWriter writer) {
-        this(base, size, reader, writer, StateScope.SHARED);
-    }
-
-    private ClassicHostByteTableRegion(int base, int size,
-                                       @NotNull IntUnaryOperator reader, @NotNull ByteWriter writer,
-                                       @NotNull StateScope readScope) {
         this.base = base;
         this.size = size;
 
         this.reader       = reader;
         this.writer       = writer;
         this.writeIgnored = false;
-        this.readScope    = readScope;
     }
 
     private ClassicHostByteTableRegion(int base, int size, @NotNull IntUnaryOperator reader) {
@@ -124,7 +100,6 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
             throw Exceptions.newIllegalStateException("A write-ignored region is never written.");
         };
         this.writeIgnored = true;
-        this.readScope    = StateScope.SHARED;
     }
 
 
@@ -152,18 +127,6 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
     @Override
     public boolean isWriteIgnored() {
         return this.writeIgnored;
-    }
-
-    /**
-     * Returns the scope of the state a read of a byte range shows.
-     *
-     * @param offset the offset of the first byte, below {@link #getSize()}
-     * @param length the number of bytes
-     * @return the read scope the region was created with
-     */
-    @Override
-    public @NotNull StateScope getReadScope(int offset, int length) {
-        return this.readScope;
     }
 
 

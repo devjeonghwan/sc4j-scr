@@ -1,8 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
-import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
@@ -11,8 +8,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies that the kills and deaths of the unit type after the last unit type read the counters after their tables in the game-context layout,
- * and that marking every death count as machine state marks the entries that marking each death count does.
+ * Verifies that the kills and deaths of the unit type after the last unit type read the counters after their tables in the game-context layout.
  */
 final class PlayerScoresTest {
     /**
@@ -36,11 +32,6 @@ final class PlayerScoresTest {
      * The player of the Deaths read of a table without technology storage.
      */
     private static final int UNLINKED_DEATHS_PLAYER = 0;
-
-    /**
-     * A death count marked as machine state before every death count is marked.
-     */
-    private static final int MARKED_DEATH_INDEX = 41;
 
     /**
      * The death count that the test sets.
@@ -96,33 +87,6 @@ final class PlayerScoresTest {
         Assertions.assertFalse(technology.isAvailable(FIRST_PLAYER, SCANNER_SWEEP));
         Assertions.assertTrue(technology.isAvailable(FIRST_PLAYER, TANK_SIEGE_MODE));
         Assertions.assertEquals(SECOND_OF_FOUR_AVAILABLE, scores.getDeaths(AVAILABILITY_PLAYER, TriggerUnitGroups.NONE));
-    }
-
-    @Test
-    void mark_all_machine_deaths_should_mark_the_entries_of_set_machine_death_on_each_index() {
-        GameContent expectedContent = PlayerProgressTestUtils.createGameContent();
-        GameContent actualContent = PlayerProgressTestUtils.createGameContent();
-        PlayerScores expected = new PlayerScores(expectedContent.getPlayerTable(UnitType.KIND));
-        PlayerScores actual = new PlayerScores(actualContent.getPlayerTable(UnitType.KIND));
-        MachineEntries expectedEntries = expectedContent.getPlayerTable(UnitType.KIND).getMachineEntries(PlayerProgressColumns.DEATHS);
-        MachineEntries actualEntries = actualContent.getPlayerTable(UnitType.KIND).getMachineEntries(PlayerProgressColumns.DEATHS);
-
-        expected.setMachineDeath(MARKED_DEATH_INDEX, true);
-        actual.setMachineDeath(MARKED_DEATH_INDEX, true);
-
-        for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
-            expected.setMachineDeath(index, true);
-        }
-
-        actual.markAllMachineDeaths();
-
-        Assertions.assertEquals(PlayerUnitCounts.NATIVE_COUNT, actualEntries.getCount());
-        Assertions.assertEquals(expectedEntries.getCount(), actualEntries.getCount());
-        Assertions.assertEquals(expectedEntries.getChangeCount(), actualEntries.getChangeCount());
-
-        for (int index = 0; index < expectedEntries.getLength(); index++) {
-            Assertions.assertEquals(expectedEntries.isMarked(index), actualEntries.isMarked(index), "entry " + index);
-        }
     }
 
     @Test

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
@@ -328,14 +327,14 @@ final class ScrTriggerContextTest {
                 context -> context.eudFailureAddress = FAILURE_ADDRESS,
                 ScrTriggerContext::requireFallbackTrigger
         );
-        int initial = new ScrTriggerContext().computeStateHash(0, StateScope.MACHINE);
+        int initial = new ScrTriggerContext().computeStateHash(0);
 
         for (int index = 0; index < changes.size(); index++) {
             ScrTriggerContext changed = new ScrTriggerContext();
 
             changes.get(index).accept(changed);
 
-            Assertions.assertNotEquals(initial, changed.computeStateHash(0, StateScope.MACHINE), "change " + index);
+            Assertions.assertNotEquals(initial, changed.computeStateHash(0), "change " + index);
         }
     }
 
@@ -345,7 +344,7 @@ final class ScrTriggerContextTest {
 
         context.evaluationControlsInitialized = true;
 
-        int initial = context.computeStateHash(0, StateScope.MACHINE);
+        int initial = context.computeStateHash(0);
 
         context.localPlayer        = OTHER_LOCAL_PLAYER;
         context.replayObservation  = true;
@@ -354,7 +353,7 @@ final class ScrTriggerContextTest {
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
         context.centerViewPending  = true;
 
-        Assertions.assertEquals(initial, context.computeStateHash(0, StateScope.MACHINE),
+        Assertions.assertEquals(initial, context.computeStateHash(0),
                                 "Peers and replays with other local players hash equal trigger states.");
     }
 }

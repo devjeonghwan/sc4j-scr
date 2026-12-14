@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -58,10 +59,11 @@ public final class UnitHangar {
      */
     public static final @NotNull ColumnKey<IntColumn> OUTSIDE_COLUMN = ColumnKey.ofInt("hangarOutside", 0, ColumnReset.KEEP);
     /**
-     * The Carrier or Reaver BYTE after the hangar counts, only stored: save, load and EUD access it
-     * ({@link Unit#getHangarSpareByte()}).
+     * The Carrier or Reaver BYTE after the hangar counts, only stored: save, load and EUD access it ({@link Unit#getHangarSpareByte()}). It is of
+     * the machine's scope ({@link StateScope#MACHINE}): the shared state hash leaves it out, and the full state hash and the snapshot hold it.
      */
-    public static final @NotNull ColumnKey<IntColumn> SPARE_BYTE_COLUMN = ColumnKey.ofInt("hangarSpareByte", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> SPARE_BYTE_COLUMN = ColumnKey.ofInt("hangarSpareByte", 0, ColumnReset.KEEP)
+                                                                                   .withScope(StateScope.MACHINE);
     /**
      * The unit pool columns of the Vulture and hangar state, in registration order.
      */

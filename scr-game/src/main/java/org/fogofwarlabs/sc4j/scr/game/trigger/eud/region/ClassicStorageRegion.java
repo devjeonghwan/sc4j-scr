@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -144,20 +143,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createHostRegion(int base, byte @NotNull [] host, boolean writeIgnored) {
-        return new ClassicStorageRegion(base, host, writeIgnored, false, true, StateScope.SHARED);
-    }
-
-    /**
-     * Creates a {@link ClassicStorageRegion} instance over a retained host buffer of the local machine, whose reads show
-     * {@link StateScope#LOCAL} state ({@link #getReadScope}). The region writes nothing to state snapshots; the owner of the buffer restores it
-     * in place.
-     *
-     * @param base the classic base
-     * @param host the host bytes, retained (writes change them)
-     * @return the created {@link ClassicStorageRegion} instance
-     */
-    public static @NotNull ClassicStorageRegion createLocalHostRegion(int base, byte @NotNull [] host) {
-        return new ClassicStorageRegion(base, host, false, false, true, StateScope.LOCAL);
+        return new ClassicStorageRegion(base, host, writeIgnored, false, true, false);
     }
 
     /**
@@ -214,7 +200,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
             int base = EMULATOR_STORAGE[index];
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
-            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false, StateScope.SHARED));
+            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false, false));
         }
 
         return regions;
@@ -228,7 +214,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true, false, StateScope.SHARED);
+        return new ClassicStorageRegion(base, storage, false, true, false, false);
     }
 
     /**
@@ -240,7 +226,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createMachineEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true, false, StateScope.MACHINE);
+        return new ClassicStorageRegion(base, storage, false, true, false, true);
     }
 
     /**
@@ -266,10 +252,9 @@ public final class ClassicStorageRegion implements ClassicRegion {
     private final boolean writeIgnored;
     private final boolean emulatorStorage;
     /**
-     * The scope of the state a read shows: {@link StateScope#MACHINE} for storage that follows the machine
-     * ({@link #createMachineEmulatorStorageRegion}), {@link StateScope#LOCAL} for a local host buffer ({@link #createLocalHostRegion}).
+     * Whether the storage follows the machine ({@link #createMachineEmulatorStorageRegion}).
      */
-    private final @NotNull StateScope readScope;
+    private final boolean machineState;
 
     /**
      * The snapshot side of the region's own storage, or {@code null} for a region over a host buffer.
@@ -296,17 +281,17 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @param storage the bytes the region serves and owns, retained
      */
     public ClassicStorageRegion(int base, byte @NotNull [] storage) {
-        this(base, storage, false, false, false, StateScope.SHARED);
+        this(base, storage, false, false, false, false);
     }
 
     private ClassicStorageRegion(int base, byte @NotNull [] storage,
-                                 boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer, @NotNull StateScope readScope) {
+                                 boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer, boolean machineState) {
         this.base    = base;
         this.storage = storage;
 
         this.writeIgnored    = writeIgnored;
         this.emulatorStorage = emulatorStorage;
-        this.readScope       = readScope;
+        this.machineState    = machineState;
 
         this.changes = hostBuffer ? null : new ClassicStorageChanges(storage);
     }
@@ -355,19 +340,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      */
     @Override
     public boolean isMachineState() {
-        return this.readScope == StateScope.MACHINE;
-    }
-
-    /**
-     * Returns the scope of the state a read of a byte range shows.
-     *
-     * @param offset the offset of the first byte, below {@link #getSize()}
-     * @param length the number of bytes
-     * @return the read scope the region was created with
-     */
-    @Override
-    public @NotNull StateScope getReadScope(int offset, int length) {
-        return this.readScope;
+        return this.machineState;
     }
 
 

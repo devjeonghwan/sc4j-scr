@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -148,6 +149,10 @@ final class MapVisibilityTest {
      * The index of the visibility override in the control snapshot.
      */
     private static final int VISIBILITY_OVERRIDE_INDEX = 0;
+    /**
+     * The index of the display byte in the control snapshot.
+     */
+    private static final int DISPLAY_INDEX = 2;
     /**
      * The index of the graphics refresh control in the control snapshot.
      */
@@ -452,7 +457,21 @@ final class MapVisibilityTest {
         localControls[GRAPHICS_DIRTY_INDEX]      = GRAPHICS_DIRTY_CONTROL;
         localControls[DISPLAY_DIRTY_INDEX]       = DISPLAY_DIRTY_CONTROL;
 
-        Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0),
-                                new MapVisibility(terrain, localControls).computeStateHash(0));
+        Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0, StateScope.MACHINE),
+                                new MapVisibility(terrain, localControls).computeStateHash(0, StateScope.MACHINE));
+    }
+
+    @Test
+    void compute_state_hash_should_mix_the_display_byte_in_the_full_pass_only() throws IOException {
+        TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
+        int[] displayControls = new int[CONTROL_COUNT];
+
+        displayControls[DISPLAY_INDEX] = 1;
+
+        MapVisibility visibility = new MapVisibility(terrain, new int[CONTROL_COUNT]);
+        MapVisibility displayed = new MapVisibility(terrain, displayControls);
+
+        Assertions.assertEquals(visibility.computeStateHash(0, StateScope.SHARED), displayed.computeStateHash(0, StateScope.SHARED));
+        Assertions.assertNotEquals(visibility.computeStateHash(0, StateScope.MACHINE), displayed.computeStateHash(0, StateScope.MACHINE));
     }
 }

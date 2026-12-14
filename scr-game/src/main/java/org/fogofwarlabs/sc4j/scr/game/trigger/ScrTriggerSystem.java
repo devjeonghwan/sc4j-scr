@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -61,18 +60,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
          * @param amount        the action DWORD
          */
         void setExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount);
-
-        /**
-         * Returns the scope of the state the DWORD selected by already encoded operands shows
-         * ({@link org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion#getReadScope}).
-         *
-         * @param playerOperand the encoded address index, not a player selector
-         * @param unitOperand   the unsigned unit WORD
-         * @return the scope of the DWORD, {@link StateScope#SHARED} by default
-         */
-        default @NotNull StateScope getExtendedDeathsReadScope(int playerOperand, int unitOperand) {
-            return StateScope.SHARED;
-        }
     }
 
     /**
@@ -188,9 +175,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             if (previous == 0) {
                 context.periodicCountdown = ScrTriggerContext.PERIODIC_COUNTDOWN_RELOAD;
 
-                context.machineReads.startLeaderboard();
                 TriggerLeaderboardUtils.computeLeaderboard(context);
-                context.machineReads.readLeaderboard();
             }
 
             previous               = context.clockCountdown;
@@ -235,8 +220,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.preparationFlag            = 0;
         context.evaluationStateInitialized = true;
 
-        context.machineReads.startPass();
-
         if (context.players == null || context.playerRecords == null) {
             throw Exceptions.newUnsupportedOperationException("Trigger evaluation requires retained player records.");
         }
@@ -248,8 +231,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                  player = context.getNextActivePlayer(player)) {
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
-
-                context.machineReads.startWalk();
 
                 boolean hasRecords;
 
@@ -519,33 +500,25 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 return;
             }
 
-            runRecord(context, records[recordIndex], TriggerMachineReads.NO_RECORD_ADDRESS, false, player, recordIndex, null);
+            runRecord(context, records[recordIndex], player, recordIndex, null);
         }
     }
 
     /**
      * Evaluates one running trigger as the body of the trigger loop: the record is bound to the player whose walk runs it
      * ({@link ScrRunningTrigger#bind}), a disabled record is skipped, a record with running actions resumes them, otherwise the conditions are
-     * tested and the actions run from the first. The machine reads of the context follow the execution ({@link TriggerMachineReads}); a record
-     * marked as a machine execution marks the state its actions may write before its execution state is read
-     * ({@link TriggerMachineReads#visitRecord}).
+     * tested and the actions run from the first.
      *
-     * @param context      the trigger context
-     * @param record       the running trigger
-     * @param address      the classic address of the record bytes, or {@link TriggerMachineReads#NO_RECORD_ADDRESS} if no write reaches them
-     * @param regionMemory whether the record lies in region memory and runs on an execution over its decode
-     * @param player       the player whose walk runs the record
-     * @param recordIndex  the position of the record in the walk
-     * @param conditions   the rows of the record's conditions when they are those of its definition, else {@code null}
+     * @param context     the trigger context
+     * @param record      the running trigger
+     * @param player      the player whose walk runs the record
+     * @param recordIndex the position of the record in the walk
+     * @param conditions  the rows of the record's conditions when they are those of its definition, else {@code null}
      */
-    static void runRecord(@NotNull ScrTriggerContext context,
-                          @NotNull ScrRunningTrigger record, int address, boolean regionMemory,
+    static void runRecord(@NotNull ScrTriggerContext context, @NotNull ScrRunningTrigger record,
                           int player, int recordIndex,
                           @Nullable TriggerConditions.ConditionRows conditions) {
-        TriggerMachineReads machineReads = context.machineReads;
-
         record.bind(context, player);
-        machineReads.visitRecord(record, address);
 
         if ((record.executionFlags & TriggerFlags.EXECUTION_DISABLED) != 0) {
             return;
@@ -556,26 +529,18 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.currentRecordInitialized = true;
 
         if ((record.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) != 0) {
-            machineReads.startResumedActions(record, address, regionMemory);
             TriggerActionsUtils.executeActions(context, record);
-            machineReads.end();
 
             return;
         }
 
-        machineReads.startConditions(record, address);
-
         boolean passed = conditions != null ? conditions.test(context) : TriggerConditions.testConditions(context, record.definition);
-
-        machineReads.endConditions(record);
 
         if (passed) {
             record.currentActionIndex = 0;
 
             TriggerActionsUtils.executeActions(context, record);
         }
-
-        machineReads.end();
     }
 
     /**

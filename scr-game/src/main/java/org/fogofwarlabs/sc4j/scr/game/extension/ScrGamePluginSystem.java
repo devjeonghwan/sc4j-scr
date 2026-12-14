@@ -202,17 +202,16 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
     }
 
     /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
      * <p>
-     * Checks the game's simulation plugins ({@link ScrSimulationPlugins#hasMachineEntries()}).
+     * Checks the game's simulation plugins ({@link ScrSimulationPlugins#hasMachineState()}).
      *
-     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
      */
     @Override
-    public boolean hasMachineEntries() {
+    public boolean hasMachineState() {
         ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
 
-        return plugins != null && plugins.hasMachineEntries();
+        return plugins != null && plugins.hasMachineState();
     }
 }

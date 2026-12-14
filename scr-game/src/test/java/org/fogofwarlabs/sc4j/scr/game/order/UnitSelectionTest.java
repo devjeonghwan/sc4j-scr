@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ArrayDatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -355,8 +357,25 @@ final class UnitSelectionTest {
     void compute_state_hash_should_leave_out_the_local_player_index() {
         UnitPool pool = createPool(UNIT_CAPACITY);
 
-        Assertions.assertEquals(new UnitSelection(pool, false, 0, PLAYER).computeStateHash(),
-                                new UnitSelection(pool, false, 0, OTHER_PLAYER).computeStateHash());
+        Assertions.assertEquals(new UnitSelection(pool, false, 0, PLAYER).computeStateHash(StateScope.MACHINE),
+                                new UnitSelection(pool, false, 0, OTHER_PLAYER).computeStateHash(StateScope.MACHINE));
+    }
+
+    @Test
+    void compute_state_hash_should_mix_the_production_statistics_in_the_full_pass_only() {
+        UnitSelection selection = new UnitSelection(createPool(UNIT_CAPACITY), true, TEAM_SIZE, PLAYER);
+        ProductionStatistics statistics = new ProductionStatistics(true, new int[ProductionStatistics.VALUE_COUNT],
+                                                                   new float[ProductionStatistics.VALUE_COUNT]);
+
+        selection.bindStatistics(statistics);
+
+        long sharedHash = selection.computeStateHash(StateScope.SHARED);
+        long hash = selection.computeStateHash(StateScope.MACHINE);
+
+        statistics.record(PLAYER, 0, 1);
+
+        Assertions.assertEquals(sharedHash, selection.computeStateHash(StateScope.SHARED));
+        Assertions.assertNotEquals(hash, selection.computeStateHash(StateScope.MACHINE));
     }
 
     @Test
@@ -373,7 +392,7 @@ final class UnitSelectionTest {
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(), target.computeStateHash());
+        Assertions.assertEquals(source.computeStateHash(StateScope.MACHINE), target.computeStateHash(StateScope.MACHINE));
         Assertions.assertEquals(SECOND_POOL_INDEX, target.getSelectedPoolIndex(OTHER_PLAYER, 0), "the command owner uses the command slot");
         Assertions.assertEquals(THIRD_POOL_INDEX, target.getSelectedPoolIndexRaw(OTHER_PLAYER, 1));
         Assertions.assertEquals(FOURTH_POOL_INDEX, target.readContextByte(HOTKEY_RECORDS_OFFSET));

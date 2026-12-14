@@ -65,6 +65,25 @@ final class EudStaticRegionsTest {
     }
 
     @Test
+    void string_section_state_hash_should_follow_the_section_bytes() {
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        space.addAll(ClassicDynamicRegionsUtils.create(new MapStringSection(new byte[0x40], false)));
+
+        int created = space.computeStateHash(0);
+
+        space.writeDword(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + 0x10, 0x78);
+
+        int written = space.computeStateHash(0);
+
+        Assertions.assertNotEquals(created, written, "A write of the string section changes the state hash.");
+
+        space.writeDword(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + 0x10, 0);
+
+        Assertions.assertEquals(created, space.computeStateHash(0), "The state hash follows the bytes, not the writes.");
+    }
+
+    @Test
     void random_state_write_replaces_the_state_and_keeps_the_counters() {
         LcgRandom random = new LcgRandom(1234);
 

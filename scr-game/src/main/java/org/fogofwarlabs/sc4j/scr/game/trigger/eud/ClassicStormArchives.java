@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -242,18 +241,6 @@ public final class ClassicStormArchives {
         @Override
         public int getSize() {
             return NODE_SIZE;
-        }
-
-        /**
-         * Returns the scope of the state a read of a byte range shows.
-         *
-         * @param offset the offset of the first byte, below {@link #getSize()}
-         * @param length the number of bytes
-         * @return {@link StateScope#MACHINE} if the range overlaps the path buffer of the object, else {@link StateScope#SHARED}
-         */
-        @Override
-        public @NotNull StateScope getReadScope(int offset, int length) {
-            return offset < LINKS_SIZE + PATH_SIZE && offset + length > LINKS_SIZE ? StateScope.MACHINE : StateScope.SHARED;
         }
 
 

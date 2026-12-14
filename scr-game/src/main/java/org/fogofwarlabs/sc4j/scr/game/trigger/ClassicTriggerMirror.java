@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -212,27 +211,6 @@ final class ClassicTriggerMirror {
             }
 
             return this.trigger.readByte(offset - RECORD_OFFSET);
-        }
-
-        /**
-         * Returns the scope of the state a read of a byte range shows: the links are shared, the record bytes have the scope the running trigger
-         * gives them ({@link ScrRunningTrigger#getReadScope}).
-         *
-         * @param offset the offset of the first byte, below {@link #getSize()}
-         * @param length the number of bytes
-         * @return {@link StateScope#MACHINE} if the range holds execution state of a machine execution, else {@link StateScope#SHARED}
-         */
-        @Override
-        public @NotNull StateScope getReadScope(int offset, int length) {
-            int end = offset + length;
-
-            if (end <= RECORD_OFFSET) {
-                return StateScope.SHARED;
-            }
-
-            int start = Math.max(offset, RECORD_OFFSET);
-
-            return this.trigger.getReadScope(start - RECORD_OFFSET, end - start);
         }
 
         /**
@@ -482,15 +460,14 @@ final class ClassicTriggerMirror {
     /**
      * Adds the values {@link #writeSnapshot} writes to a diagnostic hash: the heads, the base of the next node and the node count, then for every
      * node its base, the player and position of its running trigger, whether the running triggers still hold the trigger there
-     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution in the pass of a scope
+     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution
      * ({@link ScrRunningTrigger#computeStateHash}), and its links.
      *
      * @param hash    the hash so far
      * @param context the trigger context whose running triggers the nodes show
-     * @param scope   the scope of the state hash pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash with the lists mixed in
      */
-    int computeStateHash(int hash, @NotNull ScrTriggerContext context, @NotNull StateScope scope) {
+    int computeStateHash(int hash, @NotNull ScrTriggerContext context) {
         for (int value : this.heads) {
             hash = HASH_MULTIPLIER * hash + value;
         }
@@ -507,7 +484,7 @@ final class ClassicTriggerMirror {
             hash = HASH_MULTIPLIER * hash + (attached ? 1 : 0);
 
             if (!attached) {
-                hash = node.trigger.computeStateHash(hash, scope);
+                hash = node.trigger.computeStateHash(hash);
             }
 
             hash = HASH_MULTIPLIER * hash + node.previous;

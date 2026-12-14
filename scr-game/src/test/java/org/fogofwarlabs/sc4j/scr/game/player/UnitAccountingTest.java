@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -313,6 +315,14 @@ final class UnitAccountingTest {
         return getCounterIndex(tableOffset, unitType * PLAYER_SLOTS + player);
     }
 
+    private static long computeStateHash(@NotNull UnitAccounting accounting, @NotNull StateScope scope) {
+        StateHash hash = new StateHash();
+
+        accounting.contributeStateHash(hash, scope);
+
+        return hash.getValue();
+    }
+
 
     @Test
     void update_should_retain_type_counts_for_empty_preplaced_egg_queues() throws IOException {
@@ -519,6 +529,29 @@ final class UnitAccountingTest {
         snapshot[getCounterIndex(PROTOSS_SUPPLY_CAPS_OFFSET, SECOND_FORCE_LEADER)] = SUPPLY_CAP;
 
         UnitAccountingAssert.assertKnownCounters(snapshot, accounting);
+    }
+
+    @Test
+    void contribute_state_hash_should_leave_out_the_unit_counts_produced_counts_and_production_scores_in_the_shared_pass() {
+        int[] offsets = {COMPLETED_UNIT_COUNTS_OFFSET, PRODUCED_UNIT_COUNTS_OFFSET, UNIT_PRODUCTION_SCORES_OFFSET, BUILDING_COUNTS_OFFSET};
+
+        for (int offset : offsets) {
+            UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
+            long sharedHash = computeStateHash(accounting, StateScope.SHARED);
+            long hash = computeStateHash(accounting, StateScope.MACHINE);
+
+            accounting.writeContextDword(offset, 1);
+
+            Assertions.assertEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "Counter " + Integer.toHexString(offset));
+            Assertions.assertNotEquals(hash, computeStateHash(accounting, StateScope.MACHINE), "Counter " + Integer.toHexString(offset));
+        }
+
+        UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
+        long sharedHash = computeStateHash(accounting, StateScope.SHARED);
+
+        accounting.writeContextDword(ZERG_SUPPLY_PROVIDED_OFFSET, 1);
+
+        Assertions.assertNotEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "The supply counters are in the shared pass.");
     }
 
     @Test

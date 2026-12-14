@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,7 +17,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.production.CostTests;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
@@ -287,10 +285,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * The vertical alert screen position, after the horizontal one ({@link LocalView#setAlertScreen}).
          */
         private static final int ALERT_SCREEN_Y_OFFSET = GameStructureView.ALERT_SCREEN_OFFSET + Integer.BYTES;
-        /**
-         * The size in bytes of the alert screen position.
-         */
-        private static final int ALERT_SCREEN_SIZE = GameStructureView.ALERT_SCREEN_END - GameStructureView.ALERT_SCREEN_OFFSET;
 
         private static @NotNull UnsupportedOperationException createUnmappedAccessException(int offset) {
             return Exceptions.newUnsupportedOperationException("EUD address 0x{0} (game data +0x{1}) is not represented; native serves it from its " +
@@ -520,47 +514,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
 
             return false;
-        }
-
-        /**
-         * Returns the scope of the state a read of a byte range shows, the widest scope of its bytes: {@link StateScope#SHARED} for state every
-         * machine holds alike, {@link StateScope#MACHINE} for state that follows the machine, {@link StateScope#LOCAL} for state of the local
-         * player's interface or input. A trigger that reads machine or local state marks the death counts it writes as machine state
-         * ({@link PlayerScores#setMachineDeath}).
-         * <p>
-         * The bytes that follow the local player or the local view are local: the local player DWORD, the screen tile WORDs, the console race,
-         * the alert screen position and the local relation table. The switch, location bound, mission objective and leaderboard bytes of the
-         * trigger state follow their marks ({@link ScrTriggerContext#getGameDataReadScope}); every other byte is shared.
-         *
-         * @param offset the offset of the first byte, below {@link #getSize()}
-         * @param length the number of bytes
-         * @return {@link StateScope#LOCAL} if the range holds a local byte, else {@link StateScope#MACHINE} if it holds trigger state marked as
-         *         machine state, else {@link StateScope#SHARED}
-         */
-        @Override
-        public @NotNull StateScope getReadScope(int offset, int length) {
-            if (overlaps(offset, length, GameStructureView.LOCAL_PLAYER_OFFSET, Integer.BYTES) ||
-                overlaps(offset, length, GameStructureView.SCREEN_TILES_OFFSET, Integer.BYTES) ||
-                overlaps(offset, length, GameStructureView.CONSOLE_RACE_OFFSET, Byte.BYTES) ||
-                overlaps(offset, length, GameStructureView.ALERT_SCREEN_OFFSET, ALERT_SCREEN_SIZE) ||
-                overlaps(offset, length, GameContext.LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS)) {
-                return StateScope.LOCAL;
-            }
-
-            return this.triggers == null ? StateScope.SHARED : this.triggers.getGameDataReadScope(offset, length);
-        }
-
-        /**
-         * Tests whether two byte ranges of the block overlap.
-         *
-         * @param offset the offset of the first range
-         * @param length the number of bytes of the first range
-         * @param start  the offset of the second range
-         * @param size   the number of bytes of the second range
-         * @return {@code true} if the ranges share a byte, {@code false} otherwise
-         */
-        private static boolean overlaps(int offset, int length, int start, int size) {
-            return offset < start + size && start < offset + length;
         }
 
         /**
@@ -2159,29 +2112,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     @Override
     public int readExtendedDeaths(int playerOperand, int unitOperand) {
         return this.readForTrigger(getAddress(playerOperand, unitOperand));
-    }
-
-    /**
-     * Returns the scope of the state the DWORD selected by already encoded operands shows: that of the bytes of the region holding it
-     * ({@link ClassicRegion#getReadScope}), {@link StateScope#SHARED} outside every region.
-     *
-     * @param playerOperand the encoded address index, not a player selector
-     * @param unitOperand   the unsigned unit WORD
-     * @return the scope of the DWORD
-     */
-    @Override
-    public @NotNull StateScope getExtendedDeathsReadScope(int playerOperand, int unitOperand) {
-        int address = getAddress(playerOperand, unitOperand);
-        RegionEntry entry = this.findEntry(address);
-
-        if (entry == null) {
-            return StateScope.SHARED;
-        }
-
-        long start = address & DWORD_MASK;
-        int offset = (int) (start - entry.base);
-
-        return entry.region.getReadScope(offset, (int) Math.min(Integer.BYTES, entry.end - start));
     }
 
     /**

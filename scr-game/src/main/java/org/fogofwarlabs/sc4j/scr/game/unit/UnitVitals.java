@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -10,8 +11,11 @@ import java.util.List;
 /**
  * Declares the vitals of a unit as unit pool columns ({@link #COLUMNS}): the hit points, shield points and energy, the damage overlays, the
  * removal timer, the last attacking player, the wireframe randomizer, the previous hit points and the kill count, which combat, the spells, the
- * computer players, the triggers and the display read. Every column keeps its value when its slot is allocated again ({@link ColumnReset#KEEP}),
- * as a native unit keeps its fields until it is initialized; {@link Unit} reads and writes the columns through its accessors.
+ * computer players, the triggers and the display read. The wireframe randomizer and the kill count are of the machine's scope
+ * ({@link StateScope#MACHINE}): the simulation reads the kill count only to update it and the wireframe randomizer not at all, so the shared
+ * state hash leaves them out, and the full state hash and the snapshot hold them. Every column keeps its value when its slot is allocated again
+ * ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized; {@link Unit} reads and writes the columns through its
+ * accessors.
  */
 public final class UnitVitals {
     /**
@@ -41,7 +45,8 @@ public final class UnitVitals {
     /**
      * The wireframe randomizer BYTE ({@link Unit#getWireframeRandomizer()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> WIREFRAME_RANDOMIZER_COLUMN = ColumnKey.ofInt("wireframeRandomizer", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> WIREFRAME_RANDOMIZER_COLUMN = ColumnKey.ofInt("wireframeRandomizer", 0, ColumnReset.KEEP)
+                                                                                             .withScope(StateScope.MACHINE);
     /**
      * The previous hit points WORD ({@link Unit#getPreviousVisibleHitPoints()}).
      */
@@ -50,10 +55,11 @@ public final class UnitVitals {
     /**
      * The kill count ({@link Unit#getKillCount()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> KILL_COUNT_COLUMN = ColumnKey.ofInt("killCount", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> KILL_COUNT_COLUMN = ColumnKey.ofInt("killCount", 0, ColumnReset.KEEP)
+                                                                                   .withScope(StateScope.MACHINE);
     /**
-     * The unit pool columns of the vitals, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), then the kill count,
-     * which that hash leaves out.
+     * The unit pool columns of the vitals, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), which leaves out the
+     * wireframe randomizer, then the kill count, which that hash leaves out too.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             HIT_POINTS_COLUMN, SHIELD_POINTS_COLUMN, ENERGY_COLUMN, DAMAGE_OVERLAY_COUNT_COLUMN, REMAINING_LIFETIME_COLUMN,

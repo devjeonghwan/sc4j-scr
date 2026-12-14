@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -778,18 +779,21 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Computes a diagnostic hash of the selection context and storage; the local player index differs between peers and stays out.
+     * Computes a diagnostic hash of the selection context and storage, as the pass of a scope holds it; the local player index differs between
+     * peers and stays out. The production statistics and the selection scope totals and changes are machine state, which only the full pass
+     * mixes.
      *
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @return the diagnostic hash
      */
-    public long computeStateHash() {
+    public long computeStateHash(@NotNull StateScope scope) {
         long hash = StateHash.OFFSET_BASIS;
 
         hash = (hash ^ this.unitPool.getCapacity()) * StateHash.PRIME;
         hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * StateHash.PRIME;
         hash = (hash ^ this.teamSize) * StateHash.PRIME;
 
-        if (this.statistics != null) {
+        if (scope == StateScope.MACHINE && this.statistics != null) {
             hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * StateHash.PRIME;
         }
 
@@ -818,12 +822,15 @@ public final class UnitSelection implements SnapshotContributor {
         }
 
         hash = mix(hash, this.timestamps);
-        hash = mix(hash, this.scopeTotals);
-        hash = mix(hash, this.scopeChanges);
 
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * StateHash.PRIME;
-            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * StateHash.PRIME;
+        if (scope == StateScope.MACHINE) {
+            hash = mix(hash, this.scopeTotals);
+            hash = mix(hash, this.scopeChanges);
+
+            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
+                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * StateHash.PRIME;
+                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * StateHash.PRIME;
+            }
         }
 
         return hash;
