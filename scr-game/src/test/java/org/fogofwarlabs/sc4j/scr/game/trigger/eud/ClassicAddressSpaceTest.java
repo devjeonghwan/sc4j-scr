@@ -188,17 +188,29 @@ final class ClassicAddressSpaceTest {
     }
 
     /**
-     * Creates the breakdown of the parts of the state hash of an address space.
+     * Creates the breakdown of the parts of the shared state hash of an address space.
      *
      * @param space the address space
      * @return the breakdown
      */
     private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space) {
-        StateHashParts parts = new StateHashParts(0, StateScope.SHARED);
+        return createBreakdown(space, StateScope.SHARED);
+    }
+
+    /**
+     * Creates the breakdown of the parts of the state hash of an address space in the pass of a scope.
+     *
+     * @param space the address space
+     * @param scope the scope of the pass, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @return the breakdown
+     */
+    private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space, @NotNull StateScope scope) {
+        StateHashParts parts = new StateHashParts(0, scope);
+        int hash = space.computeStateHash(0);
 
         space.contributeStateHashParts(parts);
 
-        return parts.createBreakdown(space.computeStateHash(0));
+        return parts.createBreakdown(scope == StateScope.MACHINE ? space.computeMachineStateHash(hash) : hash);
     }
 
     /**
@@ -487,5 +499,25 @@ final class ClassicAddressSpaceTest {
 
         Assertions.assertEquals(List.of(String.format("region %08X ClassicStorageRegion", first.findRegion(IMAGE_ENTRY).getBase())),
                                 findDifferentParts(createBreakdown(first), createBreakdown(second)));
+    }
+
+    @Test
+    void contribute_state_hash_parts_should_name_the_machine_regions_of_a_full_breakdown() {
+        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
+        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        StateHashBreakdown breakdown = createBreakdown(first, StateScope.MACHINE);
+        int zergTableAddress = CONSOLE_AREA_TABLES[ZERG_CONSOLE_RACE * CONSOLE_AREA_TABLE_ROW_SIZE];
+        String terranTable = String.format("machine region %08X ClassicStorageRegion", CONSOLE_AREAS);
+        String zergTable = String.format("machine region %08X ClassicStorageRegion", zergTableAddress);
+        String gameInfo = String.format("region %08X ClassicGameInfoRegion", ClassicGameInfoRegion.BASE);
+        List<String> different = findDifferentParts(breakdown, createBreakdown(second, StateScope.MACHINE));
+
+        Assertions.assertTrue(breakdown.getNames().contains(terranTable), "The regions that follow the machine are named parts.");
+        Assertions.assertEquals(createBreakdown(first).getNames(),
+                                breakdown.getNames().stream().filter(name -> !name.startsWith("machine ")).toList(),
+                                "The shared breakdown holds the other parts.");
+        Assertions.assertTrue(different.containsAll(List.of(zergTable, terranTable, gameInfo)), "The machine state of every region is in its part.");
     }
 }

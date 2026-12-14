@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem;
 import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrMovementSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
@@ -99,6 +100,10 @@ final class GameTest {
      * The value the machine state tests write into a part that starts at zero.
      */
     private static final int MACHINE_VALUE = 1;
+    /**
+     * The size of the string section payload of the registered map string test, which holds no strings.
+     */
+    private static final int STRING_SECTION_SIZE = 0x40;
 
     /**
      * The unit slot the cloaked-unit list test puts at the head of the list.
@@ -543,6 +548,16 @@ final class GameTest {
             UnitRegistry registry = new UnitRegistry(game.getUnitSystem().requireUnitPool());
 
             game.getUnitRegistrySystem().setRegistry(registry);
+        });
+    }
+
+    @Test
+    void shared_state_hash_leaves_out_the_registered_map_strings() {
+        assertMachineState("registered map string", game -> {
+            MapStringSection strings = new MapStringSection(new byte[STRING_SECTION_SIZE], false);
+
+            game.getInterfaceLink().getMessageLines().setMapStringSection(strings);
+            strings.registerString(new byte[]{MACHINE_VALUE});
         });
     }
 

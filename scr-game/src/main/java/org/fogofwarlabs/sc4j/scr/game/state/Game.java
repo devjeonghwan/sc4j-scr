@@ -157,14 +157,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * the state hash and the snapshot leave out.
      * <p>
      * The systems are the SC:R game system, which a setup's {@link GameSetup#OPTION} creates, the data-owning systems it creates, in the order of
-     * their parts in the state hash, with the trigger context system ({@link ScrTriggerContextSystem}), the trigger machine state system
-     * ({@link ScrTriggerMachineStateSystem}) and the unit registry system ({@link ScrUnitRegistrySystem}) of the machine scope, as no game rule
-     * outside the triggers reads trigger state and none reads the unit registry, the SC:R systems under the engine system keys
-     * ({@link ScrOrderSystem}, {@link ScrRequirementSystem}, {@link ScrProjectileSystem}, {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem},
-     * {@link UnitSounds} and the stateless views), the game plugin system ({@link ScrGamePluginSystem}) and the SC:R hooks
-     * ({@link ScrHooks#register}). The tick phases are the steps of the {@link FrameSequence} in native order, with the trigger system's phase
-     * between the foliage and the display clock steps. A setup with a world start runs the world initialization ({@link WorldStart#INITIALIZER}) and
-     * the map objects ({@link WorldStart#POPULATOR}).
+     * their parts in the state hash, with the trigger context system ({@link ScrTriggerContextSystem}) and the unit registry system
+     * ({@link ScrUnitRegistrySystem}) of the machine scope, as no game rule outside the triggers reads trigger state and none reads the unit
+     * registry, the SC:R systems under the engine system keys ({@link ScrOrderSystem}, {@link ScrRequirementSystem}, {@link ScrProjectileSystem},
+     * {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem}, {@link UnitSounds} and the stateless views), the game plugin system
+     * ({@link ScrGamePluginSystem}) and the SC:R hooks ({@link ScrHooks#register}). The tick phases are the steps of the {@link FrameSequence} in
+     * native order, with the trigger system's phase between the foliage and the display clock steps. A setup with a world start runs the world
+     * initialization ({@link WorldStart#INITIALIZER}) and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -218,8 +217,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
                        .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
                        .setSystemScope(ScrTriggerContextSystem.KEY, StateScope.MACHINE)
-                       .useSystem(ScrTriggerMachineStateSystem.KEY, context -> new ScrTriggerMachineStateSystem())
-                       .setSystemScope(ScrTriggerMachineStateSystem.KEY, StateScope.MACHINE)
                        .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
                        .setSystemScope(ScrUnitRegistrySystem.KEY, StateScope.MACHINE)
                        .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
@@ -2759,14 +2756,14 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the state this game system keeps itself, without the values that follow the local player: the counters, the frame
-     * ({@link GameFrame#computeStateHash}), the registered map strings, the execution scope, the foliage ({@link Foliage#computeStateHash}), the
-     * random generator, the map's tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep
-     * flag, whether the order pool is initialized, the unit strength tables and the selection ({@link UnitSelection#computeStateHash}). The orders
-     * are mixed with the engine order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins
-     * ({@link ScrSimulationPlugin}).
+     * ({@link GameFrame#computeStateHash}), the execution scope, the foliage ({@link Foliage#computeStateHash}), the random generator, the map's
+     * tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep flag, whether the order pool
+     * is initialized, the unit strength tables and the selection ({@link UnitSelection#computeStateHash}). The orders are mixed with the engine
+     * order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
      * <p>
-     * The command dispatch marker count and the call counts of the random generator are machine state: the full pass mixes them, the shared pass
-     * leaves them out. The frame and the selection leave out their machine state in the shared pass as well.
+     * The command dispatch marker count, the call counts of the random generator and the registered map strings
+     * ({@link MapStringSection#computeRegisteredStringHash}) are machine state: the full pass mixes them, the shared pass leaves them out. The
+     * frame and the selection leave out their machine state in the shared pass as well.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -2787,12 +2784,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         if (this.frame != null) {
             hash.mix(this.frame.computeStateHash(0, scope));
-        }
-
-        MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
-
-        if (mapStrings != null && mapStrings.getRegisteredStringCount() != 0) {
-            hash.mix(mapStrings.computeRegisteredStringHash(0));
         }
 
         hash.mixBoolean(this.executionScope != null);
@@ -2821,6 +2812,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             for (int sourceIndex = 0; sourceIndex < LcgRandom.SOURCE_COUNT; sourceIndex++) {
                 hash.mix(generator.getCallCount(sourceIndex));
             }
+
+            MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
+
+            if (mapStrings != null && mapStrings.getRegisteredStringCount() != 0) {
+                hash.mix(mapStrings.computeRegisteredStringHash(0));
+            }
         }
 
         this.contributeMapHash(hash);
@@ -2839,7 +2836,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
     /**
      * Checks whether this part holds state its shared pass leaves out: the command dispatch marker count, the call counts of the random
-     * generator, and the machine state of the frame and the selection ({@link #contributeStateHash}).
+     * generator, the registered map strings, and the machine state of the frame and the selection ({@link #contributeStateHash}).
      *
      * @return {@code true}
      */

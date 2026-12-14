@@ -16,6 +16,9 @@ import java.util.Map;
  * A walk that meets the same link at a position runs the same record, so it needs no region lookup while the region
  * layout is the same. Only aligned links whose next-link DWORD lies in their region are held, at the first
  * {@link #POSITION_LIMIT} positions; the condition rows are held once per node, for at most as many nodes.
+ * <p>
+ * A position is read as an unsigned int, so a walk position at or past {@code 2^31} that wrapped to a negative int is
+ * neither held nor stored. The cache never ends a walk: a walk of any length follows its links.
  */
 final class WalkCache {
     /**
@@ -24,7 +27,8 @@ final class WalkCache {
     private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     /**
-     * The walk positions held; a walk that runs more records (a looping chain) runs the rest without the cache.
+     * The walk positions held, compared as unsigned ints; a walk that runs more records (a looping chain) runs the rest
+     * without the cache.
      */
     private static final int POSITION_LIMIT = 1 << 16;
 
@@ -142,20 +146,21 @@ final class WalkCache {
     }
 
     /**
-     * Tests whether a walk position holds the record of a link.
+     * Tests whether a walk position holds the record of a link; a position at or past {@link #POSITION_LIMIT} as an
+     * unsigned int holds none.
      *
-     * @param position the walk position
+     * @param position the walk position, an unsigned int
      * @param link     the link
      * @return {@code true} if the walk position holds the record of the link, {@code false} otherwise
      */
     boolean holds(int position, int link) {
-        return position < this.links.length && this.links[position] == link && this.regions[position] != null;
+        return Integer.compareUnsigned(position, this.links.length) < 0 && this.links[position] == link && this.regions[position] != null;
     }
 
     /**
-     * Holds a record inside another region at a walk position.
+     * Holds a record inside another region at a walk position, unless the position is past the held positions.
      *
-     * @param position the walk position
+     * @param position the walk position, an unsigned int
      * @param link     the link that named the record
      * @param region   the region holding the link
      */
@@ -169,9 +174,9 @@ final class WalkCache {
     }
 
     /**
-     * Holds a node at a walk position.
+     * Holds a node at a walk position, unless the position is past the held positions.
      *
-     * @param position the walk position
+     * @param position the walk position, an unsigned int
      * @param link     the link that named the node
      * @param region   the node region
      * @param node     the node's execution
@@ -201,15 +206,16 @@ final class WalkCache {
     }
 
     /**
-     * Holds the link and region of a walk position, growing the entries up to {@link #POSITION_LIMIT} positions.
+     * Holds the link and region of a walk position, growing the entries up to {@link #POSITION_LIMIT} positions; a
+     * position at or past the limit as an unsigned int is not held.
      *
-     * @param position the walk position
+     * @param position the walk position, an unsigned int
      * @param link     the link that named the record
      * @param region   the region holding the link
      * @return {@code true} if the position is held, {@code false} otherwise
      */
     private boolean store(int position, int link, @NotNull ClassicRegion region) {
-        if (position >= POSITION_LIMIT) {
+        if (Integer.compareUnsigned(position, POSITION_LIMIT) >= 0) {
             return false;
         }
 

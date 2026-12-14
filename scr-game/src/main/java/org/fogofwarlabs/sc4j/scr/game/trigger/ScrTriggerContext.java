@@ -3293,7 +3293,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Adds the parts of the state {@link #computeStateHash} adds to a breakdown under construction, each hashed alone: {@code scheduling},
      * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
      * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
-     * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}.
+     * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}. In a full breakdown the parts of the address space
+     * also hold its state that follows the machine ({@link #computeMachineStateHash}).
      *
      * @param parts the parts of the breakdown
      * @throws NullPointerException if the bound trigger players have no record lists

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -196,6 +197,15 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The name of a memory source's region in a state hash breakdown, before its base and kind.
      */
     private static final @NotNull String PROVIDED_HASH_PART = "provided";
+    /**
+     * The name of a region that follows the machine ({@link ClassicRegion#isMachineState()}) in a full state hash breakdown, before its base and
+     * kind.
+     */
+    private static final @NotNull String MACHINE_REGION_HASH_PART = "machine region";
+    /**
+     * The name of a memory source's region that follows the machine in a full state hash breakdown, before its base and kind.
+     */
+    private static final @NotNull String MACHINE_PROVIDED_HASH_PART = "machine provided";
 
     /**
      * One region of the address space with what its accesses read on every call, read when the region is added: its unsigned range, whether it
@@ -1649,22 +1659,33 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Adds the parts of the state hash of the address space ({@link #computeStateHash}) to a breakdown under construction, each hashed alone:
-     * per region that does not follow the machine ({@link ClassicRegion#isMachineState()}), in address order, its base, size and own state
-     * ({@link ClassicRegion#computeStateHash}) as {@code region <base> <kind>}, then per memory source region that does not follow the machine,
-     * in the order the regions were provided, its base and the digest of its bytes as {@code provided <base> <kind>}. The base is eight
-     * hexadecimal digits and the kind is the simple name of the region's class.
+     * Adds the parts of the state hash of the address space to a breakdown under construction, each hashed alone, in the pass of the breakdown's
+     * scope ({@link StateHashParts#getScope()}).
+     * <p>
+     * The shared pass ({@link #computeStateHash}) adds per region that does not follow the machine ({@link ClassicRegion#isMachineState()}), in
+     * address order, its base, size and own state ({@link ClassicRegion#computeStateHash}) as {@code region <base> <kind>}, then per memory
+     * source region that does not follow the machine, in the order the regions were provided, its base and the digest of its bytes as
+     * {@code provided <base> <kind>}.
+     * <p>
+     * The full pass, which also holds the machine state hash ({@link #computeMachineStateHash}), adds every region and every memory source region
+     * the same way, each region with its own state that follows the machine ({@link ClassicRegion#computeMachineStateHash}) as well; the regions
+     * that follow the machine are named {@code machine region <base> <kind>} and {@code machine provided <base> <kind>}.
+     * <p>
+     * The base is eight hexadecimal digits and the kind is the simple name of the region's class.
      *
      * @param parts the parts of the breakdown
      */
     public void contributeStateHashParts(@NotNull StateHashParts parts) {
+        boolean machine = parts.getScope() == StateScope.MACHINE;
         String[] names = this.sortedPartNames;
 
         if (names == null) {
             names = new String[this.sorted.length];
 
             for (int index = 0; index < names.length; index++) {
-                names[index] = createPartName(REGION_HASH_PART, this.sorted[index]);
+                ClassicRegion region = this.sorted[index];
+
+                names[index] = createPartName(region.isMachineState() ? MACHINE_REGION_HASH_PART : REGION_HASH_PART, region);
             }
 
             this.sortedPartNames = names;
@@ -1673,18 +1694,25 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         for (int index = 0; index < this.sorted.length; index++) {
             ClassicRegion region = this.sorted[index];
 
-            if (!region.isMachineState()) {
-                parts.add(names[index], (hash, scope) -> hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0)));
+            if (machine || !region.isMachineState()) {
+                parts.add(names[index], (hash, scope) -> {
+                    hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0));
+
+                    if (scope == StateScope.MACHINE) {
+                        hash.mix(region.computeMachineStateHash(0));
+                    }
+                });
             }
         }
 
         for (int index = 0; index < this.provided.length; index++) {
             ClassicRegion region = this.provided[index];
 
-            if (!region.isMachineState()) {
+            if (machine || !region.isMachineState()) {
                 int digest = this.findProvidedDigest(index);
+                String name = createPartName(region.isMachineState() ? MACHINE_PROVIDED_HASH_PART : PROVIDED_HASH_PART, region);
 
-                parts.add(createPartName(PROVIDED_HASH_PART, region), (hash, scope) -> hash.mix(region.getBase()).mix(digest));
+                parts.add(name, (hash, scope) -> hash.mix(region.getBase()).mix(digest));
             }
         }
     }

@@ -21,9 +21,9 @@ import java.io.IOException;
  * installs.
  * <p>
  * The engine game registers the instance under {@link #KEY}. The engine state hash and the state snapshot hold the trigger context through this
- * system; the local section of the snapshot holds the context's values that follow the local player
- * ({@link ScrTriggerContext#writeLocalSnapshot}). A state hash breakdown names the parts of the context's hash
- * ({@link ScrTriggerContext#contributeStateHashParts}).
+ * system, its state that follows the machine included ({@link ScrTriggerContext#computeMachineStateHash}); the local section of the snapshot holds
+ * the context's values that follow the local player ({@link ScrTriggerContext#writeLocalSnapshot}). A state hash breakdown names the parts of the
+ * context's hash ({@link ScrTriggerContext#contributeStateHashParts}).
  */
 public final class ScrTriggerContextSystem implements GameSystem, StateHashPartContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -71,8 +71,9 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#contributeStateHash}), the same in every pass.
-     * The game holds this system as {@link StateScope#MACHINE} state, so only the full pass reaches it.
+     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#contributeStateHash}) and its state that follows
+     * the machine ({@link ScrTriggerContext#computeMachineStateHash}), the same in every pass. The game holds this system as
+     * {@link StateScope#MACHINE} state, so only the full pass reaches it.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass
@@ -85,13 +86,15 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
 
         if (triggerContext != null) {
             triggerContext.contributeStateHash(hash);
+            hash.mix(triggerContext.computeMachineStateHash(0));
         }
     }
 
     /**
      * Adds the named parts of this part's hash to a breakdown under construction.
      * <p>
-     * Adds the parts of the trigger context ({@link ScrTriggerContext#contributeStateHashParts}); before world initialization there are none.
+     * Adds the parts of the trigger context ({@link ScrTriggerContext#contributeStateHashParts}) in the pass of the breakdown's scope; before
+     * world initialization there are none.
      *
      * @param parts the parts of the breakdown
      */
