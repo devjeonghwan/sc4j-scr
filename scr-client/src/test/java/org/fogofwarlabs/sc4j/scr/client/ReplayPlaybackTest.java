@@ -184,10 +184,10 @@ final class ReplayPlaybackTest {
         Assertions.assertFalse(playback.hasPacer());
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, frame));
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION,
-                                                                                         FASTEST_FRAME_DURATION, frame));
+                                                                                          FASTEST_FRAME_DURATION, frame));
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runUnpacedFrames(frame));
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION,
-                                                                                          elapsed -> frames[0]++));
+                                                                                           elapsed -> frames[0]++));
         Assertions.assertEquals(0, frames[0], "no frame runs without a pacer");
     }
 

@@ -45,7 +45,7 @@ final class MachineSettingsStateHashTest {
 
     @Test
     void the_same_local_inputs_keep_the_same_full_state_hash_on_other_machine_settings(@NotNull InstallationTestResources resources,
-                                                                                         @TempDir @NotNull Path folder) throws IOException {
+                                                                                       @TempDir @NotNull Path folder) throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING);
         Path forwardReplay = copyReplay(replay, folder, FORWARD_REPLAY);
         Path seekingReplay = copyReplay(replay, folder, SEEKING_REPLAY);
