@@ -47,13 +47,13 @@ final class MapStringSectionTest {
     /**
      * The offsets of bytes in four different blocks of the large fixture section, the last in its last block.
      */
-    private static final int @NotNull [] LARGE_CHANGED_OFFSETS = { 3, 5 * BLOCK_SIZE + 1, 30 * BLOCK_SIZE + 63, LARGE_SECTION_SIZE - 1 };
+    private static final int @NotNull [] LARGE_CHANGED_OFFSETS = {3, 5 * BLOCK_SIZE + 1, 30 * BLOCK_SIZE + 63, LARGE_SECTION_SIZE - 1};
     private static final long SEED = 0x57a7_2026L;
     /**
      * The number of DWORD writes compared with byte writes, and the masks of the bytes each write may change.
      */
     private static final int DWORD_WRITE_COUNT = 2000;
-    private static final int @NotNull [] DWORD_CHANGE_MASKS = { 0, 0xFF, 0xFF00FF00, 0x00FF0000, -1 };
+    private static final int @NotNull [] DWORD_CHANGE_MASKS = {0, 0xFF, 0xFF00FF00, 0x00FF0000, -1};
 
     /**
      * The snapshot part of one string section ({@link MapStringSection#writeSnapshot}).

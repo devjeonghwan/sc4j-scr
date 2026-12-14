@@ -596,6 +596,7 @@ final class EngineRoomClientTest {
 
                 finishGame(driver, hostGame);
                 finishGame(driver, guestGame);
+
                 host.leave();
                 guest.leave();
                 driver.runUntil(() -> guest.getGames().isEmpty(), "the guest no longer lists the started room");

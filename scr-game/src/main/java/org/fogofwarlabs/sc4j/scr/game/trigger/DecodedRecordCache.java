@@ -10,11 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Holds the definitions of records inside other regions that run on an execution ({@link RegionRecordRunnerUtils#executeDecoded}),
- * keyed by region and offset. A record's definition is a function of its 2400 bytes, so a run reuses the definition last
- * decoded at the same place and decodes again only the conditions, actions and owner selectors whose bytes changed since
- * (self-modifying triggers rewrite their own records). In a region that tracks its changes ({@link ClassicRegion#getChangeCount()}), only
- * the parts of a record that changed since its last check are compared again, and only the fields whose bytes differ are copied.
+ * Holds the definitions of records inside other regions that run on an execution ({@link RegionRecordRunnerUtils#executeDecoded}), keyed by region
+ * and offset. A record's definition is a function of its 2400 bytes, so a run reuses the definition last decoded at the same place and decodes again
+ * only the conditions, actions and owner selectors whose bytes changed since (self-modifying triggers rewrite their own records). In a region that
+ * tracks its changes ({@link ClassicRegion#getChangeCount()}), only the parts of a record that changed since its last check are compared again, and
+ * only the fields whose bytes differ are copied.
  */
 final class DecodedRecordCache {
     /**
@@ -348,9 +348,8 @@ final class DecodedRecordCache {
     }
 
     /**
-     * Brings the last decode of a record in a tracked region up to date, comparing only the windows from the changes found
-     * since its last check: in place with the array of a region with plain bytes ({@link ClassicRegion#getPlainBytes}), else
-     * with the window read from the region.
+     * Brings the last decode of a record in a tracked region up to date, comparing only the windows from the changes found since its last check: in
+     * place with the array of a region with plain bytes ({@link ClassicRegion#getPlainBytes}), else with the window read from the region.
      *
      * @param region the region holding the record
      * @param offset the record offset

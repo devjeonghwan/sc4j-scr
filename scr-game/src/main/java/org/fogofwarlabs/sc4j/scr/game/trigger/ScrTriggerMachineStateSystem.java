@@ -24,7 +24,8 @@ public final class ScrTriggerMachineStateSystem implements GameSystem, StateHash
     /**
      * The key of the trigger machine state system of an SC:R game.
      */
-    public static final @NotNull SystemKey<ScrTriggerMachineStateSystem> KEY = SystemKey.of("scr-trigger-machine-state", ScrTriggerMachineStateSystem.class);
+    public static final @NotNull SystemKey<ScrTriggerMachineStateSystem> KEY = SystemKey.of("scr-trigger-machine-state",
+                                                                                            ScrTriggerMachineStateSystem.class);
 
     private @Nullable ScrTriggerContextSystem contextSystem;
 

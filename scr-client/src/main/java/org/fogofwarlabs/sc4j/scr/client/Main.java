@@ -3954,10 +3954,9 @@ public final class Main implements PresentationSink {
 
     /**
      * Runs the frames of a live game due by its native frame schedule through the pacer of the game's replay player
-     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}); a session game runs the same schedule through
-     * its network game ({@link #runSessionFrames}). A frame that waits for a player's turn keeps
-     * the time of itself and of the later due frames, so the game catches up once the turn arrived; a spent playback budget keeps the time of the
-     * frames it did not run.
+     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}); a session game runs the same schedule through its
+     * network game ({@link #runSessionFrames}). A frame that waits for a player's turn keeps the time of itself and of the later due frames, so the
+     * game catches up once the turn arrived; a spent playback budget keeps the time of the frames it did not run.
      *
      * @param elapsedMilliseconds the scene time since the previous pass
      * @param deadline            the host time in nanoseconds when the playback budget is spent

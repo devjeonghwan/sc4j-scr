@@ -532,7 +532,7 @@ final class UnitAccountingTest {
     }
 
     @Test
-    void contribute_state_hash_should_leave_out_the_unit_counts_produced_counts_and_production_scores_in_the_shared_pass() {
+    void contribute_state_hash_should_leave_the_counts_and_production_scores_out_of_the_shared_pass() {
         int[] offsets = {COMPLETED_UNIT_COUNTS_OFFSET, PRODUCED_UNIT_COUNTS_OFFSET, UNIT_PRODUCTION_SCORES_OFFSET, BUILDING_COUNTS_OFFSET};
 
         for (int offset : offsets) {

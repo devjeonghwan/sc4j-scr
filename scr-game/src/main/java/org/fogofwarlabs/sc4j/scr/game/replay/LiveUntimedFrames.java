@@ -29,8 +29,7 @@ public final class LiveUntimedFrames implements UntimedTicks {
     }
 
     /**
-     * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the
-     *         speed
+     * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the speed
      */
     @Override
     public int getTicksPerUpdate() {
@@ -39,7 +38,7 @@ public final class LiveUntimedFrames implements UntimedTicks {
 
 
     /**
-     * @return the policy's name, for diagnostics
+     * @return the policy's name and the live frame duration, for diagnostics
      */
     @Override
     public @NotNull String toString() {

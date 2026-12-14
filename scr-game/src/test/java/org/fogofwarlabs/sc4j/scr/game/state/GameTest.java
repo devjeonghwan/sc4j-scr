@@ -649,7 +649,8 @@ final class GameTest {
         circle.initializeNativeStorage(ImageIds.SELECTION_CIRCLE_22PIXELS, 0, 0, 0, SpriteImage.MODIFIER_SELECTION_CIRCLE);
         healthBar.initializeNativeStorage(ImageIds.HEALTH_BAR, 0, 0, 0, SpriteImage.MODIFIER_HEALTH_BAR);
         sprite.setFlags(Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_HIDDEN);
-        // A restore that leaves the local section unread clears the selection flags, which are in the state hash, so it is unchecked.
+
+        // Rebuilds without a state hash check, as clearing the selection flags changes the state hash.
         game.getEngineGame().rebuildLocalState();
 
         Assertions.assertEquals(0, circles.getAllocatedCount());

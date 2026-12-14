@@ -216,8 +216,7 @@ public final class ReplayPlayback {
      *
      * @param elapsedMilliseconds       the client time since the previous call
      * @param frameDurationMilliseconds the game's frame duration
-     * @param update                    updates the paused replay player ({@link ClientSession#updatePausedReplay}) with client time in
-     *                                  milliseconds and returns the loops that ran
+     * @param update                    updates the paused replay player ({@link ClientSession#updatePausedReplay}) with client time in milliseconds and returns the loops that ran
      * @return the loops that ran
      * @throws IllegalStateException if there is no pacer
      */

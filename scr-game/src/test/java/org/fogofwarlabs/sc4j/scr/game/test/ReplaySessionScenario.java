@@ -552,6 +552,9 @@ public final class ReplaySessionScenario implements AutoCloseable {
      * client, which EUD triggers may read ({@link LiveMapGameScenario#prepareInterface}), and the unit finder search counter of a process of
      * its own ({@link LiveMapGameScenario#separateSearchCounter}).
      *
+     * @param replay   the replay
+     * @param gameData the installed game data
+     * @return the created start
      * @throws IOException if the replay holds no map or its start does not fit the game
      */
     private static @NotNull ReplayStart createStart(@NotNull ReplayFile replay, @NotNull GameData gameData) throws IOException {

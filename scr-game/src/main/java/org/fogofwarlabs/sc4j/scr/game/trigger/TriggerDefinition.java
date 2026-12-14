@@ -414,6 +414,9 @@ public final class TriggerDefinition implements TriggerRecords {
     /**
      * Folds every hashed field into a preceding hash, one field at a time. The factor of the preceding hash is a power of {@code 31}, odd and
      * never {@code 0}.
+     *
+     * @param hash the preceding hash
+     * @return the hash including every hashed field
      */
     private int foldFields(int hash) {
         for (Condition condition : this.conditions) {

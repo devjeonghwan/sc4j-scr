@@ -289,6 +289,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      */
     private static final class SnapshotSections {
         private final @NotNull List<ByteBuffer> sections;
+
         private int position;
 
         /**
@@ -296,6 +297,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
          */
         private SnapshotSections() {
             this.sections = new ArrayList<>();
+
             this.position = 0;
         }
 
@@ -1120,8 +1122,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * @param references the unit references of the game
      * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
      */
-    private void writeSaveSections(@NotNull IntFunction<@NotNull ByteBuffer> sections,
-                                   @NotNull Consumer<byte @NotNull []> output,
+    private void writeSaveSections(@NotNull IntFunction<@NotNull ByteBuffer> sections, @NotNull Consumer<byte @NotNull []> output,
                                    @NotNull SaveReferences references, boolean clearFree) {
         ByteBuffer count = sections.apply(SAVED_REGION_COUNT_SIZE);
         ByteBuffer military = sections.apply(SAVED_MILITARY_SIZE);

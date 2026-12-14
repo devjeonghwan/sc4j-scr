@@ -37,7 +37,7 @@ final class SessionDesyncDumpTest {
     private static final int[] PLAYER_IDS = {0, 1};
 
     /**
-     * The peer whose simulation gets {@value #CHANGED_MINERALS} more minerals for its own player at {@value #CHANGE_TICK}.
+     * The peer whose simulation gets {@value #CHANGED_MINERALS} more minerals for its own player at tick {@value #CHANGE_TICK}.
      */
     private static final int CHANGED_PEER = 1;
     private static final int CHANGE_TICK = 100;
@@ -77,6 +77,10 @@ final class SessionDesyncDumpTest {
 
     /**
      * Reads the hash parts of a check from a dump, by part name.
+     *
+     * @param dump the dump text
+     * @param tick the tick of the check
+     * @return the hash value text of each part of the check, by part name
      */
     private static @NotNull Map<@NotNull String, @NotNull String> readParts(@NotNull String dump, int tick) {
         String prefix = "hash parts tick " + tick + " ";
@@ -114,6 +118,7 @@ final class SessionDesyncDumpTest {
             Assertions.assertNotNull(own);
 
             own.setMinerals(own.getMinerals() + CHANGED_MINERALS);
+
             scenario.runTicks(LAST_TICK);
 
             for (int peer = 0; peer < scenario.getPeerCount(); peer++) {

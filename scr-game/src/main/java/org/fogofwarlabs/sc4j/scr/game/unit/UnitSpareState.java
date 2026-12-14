@@ -29,8 +29,7 @@ public final class UnitSpareState {
     /**
      * The skin WORD of the {@code SKIN} trailer section of a saved game ({@link Unit#getSkin()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> SKIN_COLUMN = ColumnKey.ofInt("skin", 0, ColumnReset.KEEP)
-                                                                             .withScope(StateScope.MACHINE);
+    public static final @NotNull ColumnKey<IntColumn> SKIN_COLUMN = ColumnKey.ofInt("skin", 0, ColumnReset.KEEP).withScope(StateScope.MACHINE);
     /**
      * The unit pool columns of the spare fields, which the SC:R unit hash leaves out ({@link Unit#computeStateHash(long)}).
      */

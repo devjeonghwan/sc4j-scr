@@ -390,8 +390,8 @@ public final class SpriteImagePool {
     /**
      * Reads the references written by {@link #writeSnapshot} into the slots, after the slots and the sprites were read. An image that has
      * graphics keeps the graphics it holds, which are the frames of its {@code images.dat} ID ({@link SpriteImage#readSnapshot}); an image
-     * without loads them. The snapshot fits the pool when its capacity is the pool's, the references name sprites the game has and the game data
-     * loads the graphics.
+     * without graphics loads them. The snapshot fits the pool when its capacity is the pool's, the references name sprites the game has and the
+     * game data loads the graphics.
      *
      * @param reader   the reader of the snapshot
      * @param sprites  the sprite pool of the game, or {@code null} if the game has none

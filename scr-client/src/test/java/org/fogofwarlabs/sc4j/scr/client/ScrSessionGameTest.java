@@ -659,7 +659,8 @@ final class ScrSessionGameTest {
             ClientSession session = machine.requireSession();
 
             Assertions.assertEquals(0, session.getFrameDuration(), machine.name);
-            Assertions.assertEquals(GameSpeed.UNTIMED_LIVE_FRAMES_PER_PASS, mostUntimedPerPass[index], machine.name + " runs one untimed frame a pass");
+            Assertions.assertEquals(GameSpeed.UNTIMED_LIVE_FRAMES_PER_PASS, mostUntimedPerPass[index],
+                                    machine.name + " runs one untimed frame a pass");
             Assertions.assertTrue(frames[index] >= PACING_PASSES * UNTIMED_MINIMUM_PERCENT / PERCENT,
                                   machine.name + ": " + frames[index] + " frames in " + PACING_PASSES + " passes");
         }
@@ -984,10 +985,12 @@ final class ScrSessionGameTest {
                 ClientSession session = machine.requireSession();
 
                 machine.client.update();
+
                 int ran = session.runSessionFrames(PACING_PASS_MILLIS, false, () -> this.runSessionFrame(machine, writeFrame, writtenDuration));
 
                 frames[index] += ran;
                 mostPerPass[index] = Math.max(mostPerPass[index], ran);
+
                 session.updateNetworkGame();
             }
         }

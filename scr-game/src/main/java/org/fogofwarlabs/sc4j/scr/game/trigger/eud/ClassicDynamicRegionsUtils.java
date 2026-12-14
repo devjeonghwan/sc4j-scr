@@ -409,6 +409,11 @@ public final class ClassicDynamicRegionsUtils {
          */
         private long digestChangeCount;
 
+        /**
+         * Creates a {@link StringSection} instance.
+         *
+         * @param strings the loaded map string section
+         */
         StringSection(@NotNull MapStringSection strings) {
             this.strings = strings;
 

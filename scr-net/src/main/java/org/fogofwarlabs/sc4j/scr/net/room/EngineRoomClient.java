@@ -745,7 +745,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             return;
         }
 
-        this.openGame(lobby, network, EngineGameRoom.createGuest(lobby, this.clock, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
+        this.openGame(lobby, network,
+                      EngineGameRoom.createGuest(lobby, this.clock, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
 
         this.joinDirectory = directory;
         this.state         = State.JOINING;
@@ -863,7 +864,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             this.joinFailure = failure.getKind() == LobbyFailureKind.HOST_UNREACHABLE ? ProviderSession.JoinState.TIMED_OUT
                                                                                       : ProviderSession.JoinState.REJECTED;
             this.closeGame();
-            this.state = State.FAILED;
+            this.state       = State.FAILED;
         } else if (room != null) {
             if (listed != null) {
                 this.joinedGame = new ListedGame(createJoinedInformation(listed.getInformation(), room), listed.getAddress(), listed.getRevision());

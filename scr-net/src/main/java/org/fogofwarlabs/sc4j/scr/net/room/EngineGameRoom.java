@@ -227,8 +227,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * @return the room state: {@link State#COUNTDOWN} from the game start until the start countdown ran out, {@link State#GAME} after it,
-     *         {@link State#JOINING} until the room arrived, else {@link State#LOBBY}
+     * @return the room state: {@link State#COUNTDOWN} from the game start until the start countdown ran out, {@link State#GAME} after it, {@link State#JOINING} until the room arrived, else {@link State#LOBBY}
      */
     @Override
     public @NotNull State getState() {

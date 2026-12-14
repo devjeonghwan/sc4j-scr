@@ -54,6 +54,9 @@ final class LocalPlayerSharedHashTest {
 
     /**
      * Returns the game players of a recording that a human played, in header order.
+     *
+     * @param replay the recording
+     * @return the game players of the humans
      */
     private static @NotNull List<Integer> findHumanPlayers(@NotNull ReplayFile replay) {
         List<Integer> players = new ArrayList<>();
@@ -77,6 +80,10 @@ final class LocalPlayerSharedHashTest {
 
     /**
      * Finds the parts of the full state hashes of two games that differ, by name.
+     *
+     * @param first  the first game
+     * @param second the second game
+     * @return the names of the parts that differ
      */
     private static @NotNull List<@NotNull String> findDifferentFullParts(@NotNull ReplayRuntime first, @NotNull ReplayRuntime second) {
         StateHashBreakdown firstParts = first.getGame().getEngineGame().computeDetailedStateHashBreakdown();

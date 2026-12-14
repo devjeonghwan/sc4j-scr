@@ -181,7 +181,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private static final @NotNull String DESYNC_FULL_PARTS_TITLE = "full state hash parts, may differ per machine by design";
     /**
-     * The local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
+     * The number of local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
      */
     private static final int SESSION_HASH_HISTORY_CAPACITY = 32;
     private static final char FILE_NAME_REPLACEMENT = '_';
@@ -1235,8 +1235,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the received Sync commands that did not match the local record they name ({@link SyncRing#check}), or the desyncs the network
-     *         session of a session game detected ({@link #onSessionDesync})
+     * @return the received Sync commands that did not match the local record they name ({@link SyncRing#check}), or the desyncs the network session of a session game detected ({@link #onSessionDesync})
      */
     public int getSyncMismatches() {
         return this.syncMonitor.getMismatchCount() + this.sessionMismatches;
@@ -2462,9 +2461,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Writes the desync dump of a session game's first desync: the kept local state hashes, the hash of every part of each from the last one
-     * before the mismatched tick on and of the current state, the current state's with the parts the systems name, the parts of the current full
-     * state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the
-     * hashes are copied now, and the file is formatted and written on a background thread, which logs its path.
+     * before the mismatched tick on, the parts of the current shared state hash with the parts the systems name
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedSharedStateHashBreakdown()}), the parts of the current full state hash
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the hashes are
+     * copied now, and the file is formatted and written on a background thread, which logs its path.
      *
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run

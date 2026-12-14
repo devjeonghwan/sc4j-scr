@@ -2852,9 +2852,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
      * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state, the
      * leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section
-     * ({@link #writeLocalSnapshot}).
-     * The bound players and tables are the game's; the decoded record and walk caches, the condition operands and the trigger events are rebuilt or
-     * filled by each update.
+     * ({@link #writeLocalSnapshot}). The bound players and tables are the game's; the decoded record and walk caches, the condition operands and the
+     * trigger events are rebuilt or filled by each update.
      *
      * @param writer the writer of the snapshot
      */
@@ -3332,6 +3331,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Adds the countdowns to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the countdowns
      */
     private int computeSchedulingStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.cycleCountdown;
@@ -3345,6 +3347,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Adds the leaderboard state to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the leaderboard state
      */
     private int computeLeaderboardStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.leaderboardType;
@@ -3367,6 +3372,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Adds the evaluation state to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the evaluation state
      */
     private int computeEvaluationStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationStateInitialized ? 1 : 0);
@@ -3394,6 +3402,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return hash;
     }
 
+    /**
+     * Adds the bound players and the record counts of their lists to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the players
+     * @throws NullPointerException if the bound trigger players have no record lists
+     */
     private int computePlayerStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.players == null ? 0 : 1);
 
@@ -3414,6 +3429,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
     }
 
+    /**
+     * Adds the running records of one trigger player to a hash.
+     *
+     * @param hash   the preceding hash
+     * @param player the trigger player
+     * @return the hash including the running records of the player
+     */
     private int computeRecordStateHash(int hash, int player) {
         ScrRunningTrigger[][] records = this.playerRecords;
 
@@ -3428,6 +3450,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return hash;
     }
 
+    /**
+     * Adds the evaluation controls, the count cache, the current record and the waits to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the evaluation controls
+     */
     private int computeControlStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.evaluationControlsInitialized ? 1 : 0);
 
@@ -3470,6 +3498,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Adds the switches, mission objectives, next scenario and unit properties to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the objectives
      */
     private int computeObjectiveStateHash(int hash) {
         for (int value : this.switches) {
@@ -3492,6 +3523,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Adds the locations to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the locations
      */
     private int computeLocationStateHash(int hash) {
         for (TriggerLocation location : this.locations) {
@@ -3509,6 +3543,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         return hash;
     }
 
+    /**
+     * Adds the extended Deaths mode and the EUD failure state to a hash.
+     *
+     * @param hash the preceding hash
+     * @return the hash including the extended Deaths state
+     */
     private int computeExtendedDeathsStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.extendedDeathsMode;
         hash = HASH_MULTIPLIER * hash + (this.eudFailed ? 1 : 0);

@@ -275,7 +275,6 @@ final class GameCheatsTest {
         LockstepMapGameScenario scenario = startNetworkGame(ONE_HUMAN);
         LiveGame live = scenario.getLiveGame(0);
         Game game = scenario.getGame(0);
-
         GameFrame frame = game.getFrame();
 
         Assertions.assertNotNull(frame);
@@ -287,7 +286,8 @@ final class GameCheatsTest {
         live.setLocalCheatsAllowed(true);
 
         Assertions.assertEquals(LiveGame.TEXT_CHEAT,
-                                live.submitText("black sheep wall", game.getCheatFlags(), game.areCheatsEnabled(), game.getRuntimeRandom(), TYPED_TIME));
+                                live.submitText("black sheep wall",
+                                                game.getCheatFlags(), game.areCheatsEnabled(), game.getRuntimeRandom(), TYPED_TIME));
 
         scenario.stepFrames(NETWORK_CHEAT_FRAMES);
 
@@ -313,10 +313,12 @@ final class GameCheatsTest {
         live.setLocalCheatsAllowed(true);
 
         Assertions.assertEquals(LiveGame.TEXT_DISCARDED,
-                                live.submitText("black sheep wall", game.getCheatFlags(), game.areCheatsEnabled(), game.getRuntimeRandom(), TYPED_TIME));
+                                live.submitText("black sheep wall",
+                                                game.getCheatFlags(), game.areCheatsEnabled(), game.getRuntimeRandom(), TYPED_TIME));
 
         // A recorded Cheat command is refused by the game as well.
-        Assertions.assertTrue(live.submit(ReplayCommandIds.CHEAT, ReplayCommandCodecs.encodeValue(ReplayCommandIds.CHEAT, GameCheats.BLACK_SHEEP_WALL)));
+        Assertions.assertTrue(live.submit(ReplayCommandIds.CHEAT,
+                                          ReplayCommandCodecs.encodeValue(ReplayCommandIds.CHEAT, GameCheats.BLACK_SHEEP_WALL)));
 
         scenario.stepFrames(NETWORK_CHEAT_FRAMES);
 

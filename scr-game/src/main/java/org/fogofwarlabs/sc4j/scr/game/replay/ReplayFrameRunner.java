@@ -145,8 +145,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return the frame duration of the live game loop in milliseconds ({@link GameSpeed#getLiveDuration}): the duration of the live speed
-     *         setting ({@link #getLiveSpeed()}) or its override, as the duration table holds it, which may be {@code 0} or less
+     * @return the frame duration of the live game loop in milliseconds ({@link GameSpeed#getLiveDuration}): the duration of the live speed setting ({@link #getLiveSpeed()}) or its override, as the duration table holds it, which may be {@code 0} or less
      */
     public int getLiveDuration() {
         return this.timing.getLiveDuration(this.game.getRequestedGameSpeed(), this.lobbySpeed);
@@ -217,10 +216,10 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
      * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. The engine clock takes the tick rate of
-     * the live game loop ({@link #updateTickRate}), the same in a live game and its replay. A failed partial frame fails the engine tick runner and cannot be retried as though it had completed: no frame runs until a
-     * restore of a snapshot at or before the failed tick ({@link Simulation#restore}) ends the failure. The restore brings back the partial
-     * frame's game state that the snapshot holds (the frame phases, the execution scope, the random generator); the frame state of this caller
-     * is set again at the next tick's command point.
+     * the live game loop ({@link #updateTickRate}), the same in a live game and its replay. A failed partial frame fails the engine tick runner
+     * and cannot be retried as though it had completed: no frame runs until a restore of a snapshot at or before the failed tick
+     * ({@link Simulation#restore}) ends the failure. The restore brings back the partial frame's game state that the snapshot holds (the frame
+     * phases, the execution scope, the random generator); the frame state of this caller is set again at the next tick's command point.
      *
      * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
@@ -324,6 +323,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         }
 
         this.game.getRandom().setEnabled(0);
+
         this.updateTickRate();
     }
 

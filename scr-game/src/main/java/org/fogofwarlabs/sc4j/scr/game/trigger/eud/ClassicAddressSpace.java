@@ -1248,6 +1248,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The entries of the regions of {@link #sorted}, in the same order.
      */
     private @NotNull RegionEntry @NotNull [] sortedEntries;
+
     /**
      * The names of the regions of {@link #sorted} in a state hash breakdown ({@link #contributeStateHashParts}), in the same order, or
      * {@code null} until a breakdown names them.
@@ -1307,11 +1308,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * Creates an empty {@link ClassicAddressSpace} instance.
      */
     public ClassicAddressSpace() {
-        this.regions     = new ArrayList<>();
-        this.sorted      = new ClassicRegion[0];
-        this.sortedBases = new long[0];
-        this.sortedEnds  = new long[0];
-
+        this.regions       = new ArrayList<>();
+        this.sorted        = new ClassicRegion[0];
+        this.sortedBases   = new long[0];
+        this.sortedEnds    = new long[0];
         this.sortedEntries = new RegionEntry[0];
 
         this.sortedPartNames = null;
@@ -1442,10 +1442,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     private void setSorted(@NotNull ClassicRegion @NotNull [] sortedAll) {
-        this.sorted      = sortedAll;
-        this.sortedBases = new long[sortedAll.length];
-        this.sortedEnds  = new long[sortedAll.length];
-
+        this.sorted        = sortedAll;
+        this.sortedBases   = new long[sortedAll.length];
+        this.sortedEnds    = new long[sortedAll.length];
         this.sortedEntries = new RegionEntry[sortedAll.length];
 
         for (int index = 0; index < sortedAll.length; index++) {

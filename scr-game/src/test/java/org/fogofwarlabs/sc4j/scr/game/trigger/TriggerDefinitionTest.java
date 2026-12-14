@@ -13,7 +13,7 @@ final class TriggerDefinitionTest {
     private static final long SEED = 0x7219_2026L;
     private static final int MULTIPLIER = 31;
     private static final int OWNER_COUNT = TriggerRecordCodec.ACTION_INDEX_OFFSET - TriggerRecordCodec.OWNERS_OFFSET;
-    private static final int @NotNull [] PRECEDING_HASHES = { 0, 1, -1, 0x1234_5678, Integer.MIN_VALUE, Integer.MAX_VALUE };
+    private static final int @NotNull [] PRECEDING_HASHES = {0, 1, -1, 0x1234_5678, Integer.MIN_VALUE, Integer.MAX_VALUE};
 
     private static int foldFields(@NotNull TriggerDefinition definition, int hash) {
         for (int index = 0; index < TriggerRecordCodec.CONDITION_COUNT; index++) {

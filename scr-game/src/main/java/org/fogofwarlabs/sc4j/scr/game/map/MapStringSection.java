@@ -332,6 +332,7 @@ public final class MapStringSection {
         }
 
         writer.setReservedInt(countPosition, count);
+
         writer.writeInt(this.firstRegisteredIndex);
         writer.writeInt(this.registeredStrings.size());
 
@@ -346,8 +347,7 @@ public final class MapStringSection {
      * they derived from the bytes ({@link #findChangeSince}) see the change.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds the section of other bytes, more blocks than its bytes hold, blocks out of order or
-     *                     outside the section, more strings than the string indices allow or a string longer than a registered string can be
+     * @throws IOException if the snapshot ends early, holds the section of other bytes, more blocks than its bytes hold, blocks out of order or outside the section, more strings than the string indices allow or a string longer than a registered string can be
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         byte[] digest = new byte[DigestUtils.SHA_256_LENGTH];
@@ -381,6 +381,7 @@ public final class MapStringSection {
         }
 
         this.restoreUnwrittenBlocks(previous + 1, blockCount);
+
         this.readRegisteredStrings(reader);
     }
 
@@ -407,10 +408,10 @@ public final class MapStringSection {
         int block = offset >>> CHANGE_BLOCK_SHIFT;
 
         while (block <= lastBlock) {
-            int group = block >>> (CHANGE_GROUP_SHIFT - CHANGE_BLOCK_SHIFT);
+            int group = block >>> GROUP_BLOCK_SHIFT;
 
             if (this.groupChangeCounts[group] <= changeCount) {
-                block = group + 1 << (CHANGE_GROUP_SHIFT - CHANGE_BLOCK_SHIFT);
+                block = group + 1 << GROUP_BLOCK_SHIFT;
             } else if (this.blockChangeCounts[block] <= changeCount) {
                 block++;
             } else {
@@ -575,7 +576,6 @@ public final class MapStringSection {
      */
     private int findChangedBlock(int block) {
         byte[] initial = this.initialBytes;
-
         int endBlock = this.blockChangeCounts.length;
 
         for (int stamped = this.findStampedBlock(block, endBlock); stamped != NO_BLOCK; stamped = this.findStampedBlock(stamped + 1, endBlock)) {

@@ -523,10 +523,9 @@ public final class TriggerConditions {
     }
 
     /**
-     * Fills the count cache from a location: when the cache does not already hold this location, it is cleared and
-     * filled from the units of the rectangle query over the location's low WORD bounds that pass the elevation filter
-     * and are neither hallucinations nor subunits; completed units also count their contents. The leaderboard calculation
-     * and the location counts of the context also make it outside any execution.
+     * Fills the count cache from a location: when the cache does not already hold this location, it is cleared and filled from the units of the
+     * rectangle query over the location's low WORD bounds that pass the elevation filter and are neither hallucinations nor subunits; completed units
+     * also count their contents. The leaderboard calculation and the location counts of the context also make it outside any execution.
      *
      * @param context  the trigger context
      * @param location the location index

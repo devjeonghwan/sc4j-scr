@@ -123,6 +123,7 @@ final class GameSceneTest {
      * @param client    the client
      * @param limit     the most frames to run
      * @param condition the condition that ends the frames
+     * @throws IOException if a client frame fails
      */
     private void runFrames(@NotNull SceneClient client, int limit, @NotNull BooleanSupplier condition) throws IOException {
         for (int frame = 0; frame < limit; frame++) {
