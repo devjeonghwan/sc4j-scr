@@ -2862,14 +2862,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the folder of the player's saved games, or {@code null} without one
+     * @return the folder this game's saved games are written into and listed from, or {@code null} without one
      */
     public @Nullable Path getSaveDirectory() {
         return this.saveDirectory;
     }
 
     /**
-     * Sets the folder the saved games of the player's ID are written into and listed from.
+     * Sets the folder this game's saved games are written into and listed from: the player's own folder for a single player game, the shared
+     * folder of network games for a network game.
      *
      * @param saveDirectory the folder, or {@code null} without one (Save Game and Load Game are then unavailable)
      */

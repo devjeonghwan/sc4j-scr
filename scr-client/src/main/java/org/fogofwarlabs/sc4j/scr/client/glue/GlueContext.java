@@ -614,7 +614,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the folder of the run player's saved games
+     * @return the folder of the run player's single player saved games
      */
     public @NotNull Path getSaveDirectory() {
         return this.folders.getSaveDirectory(this.client.getPlayer());

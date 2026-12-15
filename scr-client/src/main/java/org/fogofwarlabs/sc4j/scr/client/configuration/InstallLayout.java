@@ -9,9 +9,12 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Resolves the client's folders in the mod's files ({@link ModFiles}): the maps, replays and saved games of the mod's storage folder, the client's
- * own folders and files in it (single player IDs, desync dumps, the recent maps), user paths relative to the storage folder, and the data
- * directory used when none is given explicitly.
+ * Resolves the client's folders in the mod's files ({@link ModFiles}): the map folder of the mod's storage folder with the replays and the
+ * network games' saved games in it, the client's own folders and files in the storage folder (single player IDs, their saved games, desync
+ * dumps, the recent maps), user paths relative to the storage folder, and the data directory used when none is given explicitly.
+ * <p>
+ * The replay and saved game folders follow the StarCraft user folder: {@code Maps/Replays}, {@code Maps/Save} for the saved games of network
+ * games, and {@code Save} with one folder per single player ID.
  */
 public final class InstallLayout {
     /**
@@ -26,6 +29,14 @@ public final class InstallLayout {
      * The folder of the single player IDs.
      */
     public static final @NotNull String CHARACTER_FOLDER = "characters";
+    /**
+     * The replay folder in the map folder.
+     */
+    public static final @NotNull String REPLAY_FOLDER = "Replays";
+    /**
+     * The saved game folder: in the storage folder it holds a folder per single player ID, in the map folder the saved games of network games.
+     */
+    public static final @NotNull String SAVE_FOLDER = "Save";
     /**
      * The file of the maps this client hosted last.
      */
@@ -173,10 +184,10 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the mod's replay folder ({@link ModFiles#getReplaysDirectory})
+     * @return {@code <maps>/Replays}, the folder of the replays the client writes and lists
      */
     public @NotNull Path getReplayDirectory() {
-        return this.files.getReplaysDirectory();
+        return this.getMapDirectory().resolve(REPLAY_FOLDER);
     }
 
     /**
@@ -187,10 +198,17 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the mod's saved game folder ({@link ModFiles#getSavesDirectory}), the folder of the single player IDs' saved game folders
+     * @return {@code <storage>/Save}, the folder of the single player IDs' saved game folders
      */
     public @NotNull Path getSaveDirectory() {
-        return this.files.getSavesDirectory();
+        return this.files.resolve(SAVE_FOLDER);
+    }
+
+    /**
+     * @return {@code <maps>/Save}, the folder of the saved games of network games
+     */
+    public @NotNull Path getNetworkSaveDirectory() {
+        return this.getMapDirectory().resolve(SAVE_FOLDER);
     }
 
     /**

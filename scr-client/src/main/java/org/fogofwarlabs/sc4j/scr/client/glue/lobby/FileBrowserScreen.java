@@ -229,7 +229,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * @return the listed files of the open folder in list order (the root's other files included), without its folders
+     * @return the listed files of the open folder in list order, without its folders
      */
     protected final @NotNull List<Path> getListedFiles() {
         List<Path> files = new ArrayList<>();
@@ -254,9 +254,8 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Selects a file: in the open folder's list, else in its own folder below the root, which opens, else among the root's other files
-     * ({@link #getRootFiles}), where the root opens. A file the name query hides, a file the list does not take and a file outside these folders
-     * are not selected, and the list stays as it is.
+     * Selects a file: in the open folder's list, else in its own folder below the root, which opens. A file the name query hides, a file the list
+     * does not take and a file outside the root are not selected, and the list stays as it is.
      *
      * @param file the file, as the list names it
      * @return {@code true} if the file is selected, {@code false} otherwise
@@ -273,14 +272,11 @@ public abstract class FileBrowserScreen extends GlueScreen {
             return false;
         }
 
-        if (parent != null && parent.startsWith(rootFolder) && this.isListed(file) && Files.isRegularFile(file)) {
-            this.folder = parent;
-        } else if (this.getRootFiles(this.getContext()).contains(file)) {
-            this.folder = rootFolder;
-        } else {
+        if (parent == null || !parent.startsWith(rootFolder) || !this.isListed(file) || !Files.isRegularFile(file)) {
             return false;
         }
 
+        this.folder = parent;
         this.fillEntries();
 
         return this.selectFile(file);
@@ -308,13 +304,21 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Returns files of other folders that the root folder lists after its own files.
+     * Checks whether the list takes a file by its file name extension, ignoring case.
      *
-     * @param glueContext the shared services
-     * @return the files, empty by default
+     * @param file the file
+     * @return {@code true} if the file name ends with one of the listed file extensions, {@code false} otherwise
      */
-    protected @NotNull List<Path> getRootFiles(@NotNull GlueContext glueContext) {
-        return List.of();
+    protected boolean isListed(@NotNull Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+
+        for (String extension : this.extensions) {
+            if (name.endsWith(extension)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -418,17 +422,6 @@ public abstract class FileBrowserScreen extends GlueScreen {
             names.addIconItem(child.getFileName().toString(), FILE_ICON);
         }
 
-        if (current.equals(this.root)) {
-            for (Path extra : this.getRootFiles(this.getContext())) {
-                if (!this.matchesQuery(extra)) {
-                    continue;
-                }
-
-                this.entries.add(new Entry(extra, false));
-                names.addIconItem(String.valueOf(extra.getFileName()), FILE_ICON);
-            }
-        }
-
         requireBound(this.folderLabel).setReplacedText(current.getFileName() == null ? "" : current.getFileName().toString());
         names.select(this.entries.isEmpty() ? ListBox.NO_SELECTION : FIRST_ROW, names.getVisibleRows(this.getContext().getCanvas()));
         this.updateSelection();
@@ -451,18 +444,6 @@ public abstract class FileBrowserScreen extends GlueScreen {
 
     private boolean matchesQuery(@NotNull Path file) {
         return this.nameQuery.isEmpty() || String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).contains(this.nameQuery);
-    }
-
-    private boolean isListed(@NotNull Path file) {
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-
-        for (String extension : this.extensions) {
-            if (name.endsWith(extension)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private @Nullable Entry getSelectedEntry() {

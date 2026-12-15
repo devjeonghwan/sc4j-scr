@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -19,8 +20,9 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Verifies the map folders a LAN client gets from the glue folders: only the install root's {@code maps} folder, with
- * downloads in its {@code Download} subfolder, and never the {@code Maps} folder of a StarCraft: Remastered installation.
+ * Verifies the glue folders: the saved game folder of a game, shared in the map folder for network games and the player's own for single
+ * player games, and the map folders a LAN client gets: only the install root's {@code maps} folder, with downloads in its {@code Download}
+ * subfolder, and never the {@code Maps} folder of a StarCraft: Remastered installation.
  */
 final class GlueFoldersTest {
     private static final @NotNull Path TEST_OUTPUT = Path.of("build", "test-output", "glue-folders");
@@ -29,6 +31,8 @@ final class GlueFoldersTest {
     private static final @NotNull String MAP_FOLDER = "maps";
     private static final @NotNull String DOWNLOAD_FOLDER = "Download";
     private static final @NotNull String MAP_FILE = "(2)Map.scm";
+    private static final @NotNull String SAVE_FOLDER = "Save";
+    private static final @NotNull String LOCAL_ID_NAME = "Raynor";
 
     private static void deleteFolder(@NotNull Path folder) throws IOException {
         List<Path> paths;
@@ -44,16 +48,23 @@ final class GlueFoldersTest {
 
 
     @Test
+    void get_save_directory_should_share_the_map_folder_save_folder_only_for_network_games() {
+        Path root = Path.of("install").toAbsolutePath();
+        GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
+        ClientPlayer localId = ClientPlayer.ofLocalId(LOCAL_ID_NAME, LOCAL_ID_NAME);
+        Path localIdSaves = root.resolve(SAVE_FOLDER).resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(LOCAL_ID_NAME);
+
+        Assertions.assertEquals(root.resolve(MAP_FOLDER).resolve(SAVE_FOLDER), folders.getSaveDirectory(localId, true));
+        Assertions.assertEquals(localIdSaves, folders.getSaveDirectory(localId, false));
+    }
+
+    @Test
     void get_lan_map_folders_should_search_only_the_install_root_maps_folder() throws IOException {
         Path root = Files.createTempDirectory(Files.createDirectories(TEST_OUTPUT), "root").toAbsolutePath();
 
         try {
             InstallLayout layout = ClientLaunchScenario.createLayout(root);
-            GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(),
-                                                  layout.getMapDirectory(),
-                                                  layout.getReplayDirectory(),
-                                                  layout.getSaveDirectory(),
-                                                  layout.getRecentMapsFile());
+            GlueFolders folders = GlueFolders.of(layout);
             MapFolders lanFolders = folders.getLanMapFolders();
 
             Assertions.assertEquals(List.of(root.resolve(MAP_FOLDER)), lanFolders.getReadFolders());
