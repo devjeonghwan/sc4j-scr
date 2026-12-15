@@ -71,6 +71,7 @@ final class LoginScreenTest {
      */
     private static final @NotNull String RESERVED_NAME = "con";
     private static final @NotNull String SAVED_GAME = "mission.snx";
+    private static final @NotNull String NETWORK_SAVED_GAME = "melee.mlx";
 
     private static @NotNull RecordingCommunitySession createCommunity() {
         return new RecordingCommunitySession(RecordingCommunitySession.createPresence(SELF_KEY, BeaconLinkGlueScenario.ACCOUNT_NAME,
@@ -172,6 +173,7 @@ final class LoginScreenTest {
             Files.write(savedGames.resolve(SAVED_GAME), new byte[]{0});
             Files.createDirectories(otherSavedGames);
             Files.write(otherSavedGames.resolve(SAVED_GAME), new byte[]{0});
+            Files.write(saveFolder.resolve(NETWORK_SAVED_GAME), new byte[]{0});
 
             scenario.type(DELETE_HOTKEY);
 
@@ -182,6 +184,7 @@ final class LoginScreenTest {
             Assertions.assertEquals(List.of(firstName), listNames(characters));
             Assertions.assertFalse(Files.exists(savedGames), "the deleted ID's saved games are deleted");
             Assertions.assertTrue(Files.exists(otherSavedGames.resolve(SAVED_GAME)), "another player's saved games are kept");
+            Assertions.assertTrue(Files.exists(saveFolder.resolve(NETWORK_SAVED_GAME)), "the saved games of network games are kept");
             Assertions.assertEquals(0, requireList(scenario).getSelection(), "the selection moves to the last row");
 
             scenario.press(Key.ENTER);

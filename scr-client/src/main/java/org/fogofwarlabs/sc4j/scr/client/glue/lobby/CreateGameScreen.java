@@ -15,8 +15,6 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
-import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
@@ -1012,26 +1010,27 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Returns files of other folders that the root folder lists after its own files.
+     * Checks whether the list takes a file by its file name extension, ignoring case.
      * <p>
-     * The map folder lists the player's multiplayer saves.
+     * The list takes the maps, and the saved games of network games of the current edition in the save folder
+     * ({@link GlueFolders#isNetworkSavedGame}).
      *
-     * @param glueContext the shared services
-     * @return the files, empty by default
+     * @param file the file
+     * @return {@code true} if the file is a map or a network saved game of the current edition in the save folder, {@code false} otherwise
      */
     @Override
-    protected @NotNull List<Path> getRootFiles(@NotNull GlueContext glueContext) {
-        return SavedGame.list(glueContext.getSaveDirectory(), new ScrSaveFormat(SaveGameKind.of(glueContext.isExpansion(), true)));
+    protected boolean isListed(@NotNull Path file) {
+        return super.isListed(file) || this.isSavedGame(file);
     }
 
     /**
-     * @param file a listed file
-     * @return {@code true} if the file is a multiplayer save of the current edition, {@code false} otherwise
+     * @param file a file
+     * @return {@code true} if the file is a network saved game of the current edition in the save folder, {@code false} otherwise
      */
     private boolean isSavedGame(@NotNull Path file) {
-        return String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(
-                SaveGameKind.of(this.getContext().isExpansion(), true).getExtension()
-        );
+        GlueContext glueContext = this.getContext();
+
+        return glueContext.getFolders().isNetworkSavedGame(file, glueContext.isExpansion());
     }
 
     /**

@@ -334,13 +334,11 @@ final class GlueState implements ClientState {
      * @throws IOException if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
      */
     void open(@NotNull ClientContext client, @NotNull String locale, @NotNull GlueScreenSwitch screenSwitch, boolean overGame) throws IOException {
-        InstallLayout layout = this.options.getInstallLayout();
         GlueResume first = overGame ? null : this.resume;
         GlueInterface opened;
 
         try {
-            GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
-                                                  layout.getSaveDirectory(), layout.getRecentMapsFile());
+            GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
 
             opened = GlueInterface.open(client, locale, folders, first, this.settings, screenSwitch);
         } catch (IOException | RuntimeException exception) {

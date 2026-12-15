@@ -129,11 +129,7 @@ final class GlueInterfaceTest {
             HostWindow window = createHiddenWindow(host);
 
             InstallLayout layout = ClientLaunchScenario.createLayout(root);
-            GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(),
-                                                  layout.getMapDirectory(),
-                                                  layout.getReplayDirectory(),
-                                                  layout.getSaveDirectory(),
-                                                  layout.getRecentMapsFile());
+            GlueFolders folders = GlueFolders.of(layout);
             DirectGlueScreenSwitch screenSwitch = new DirectGlueScreenSwitch();
 
             try (ScrInstallation installation = ScrInstallation.open(installationPath, TestWorkUtils.getCompute());

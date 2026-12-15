@@ -129,13 +129,14 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Sets the folder a join searches for the saved game of a saved-game lobby: the player's multiplayer save folder, of the product's kind.
+     * Sets the folder a join searches for the saved game of a saved-game lobby: the folder of the network games' saved games, of the product's
+     * kind.
      *
      * @param glueContext the glue services
      * @param client      the client that joins
      */
     static void setSaveDirectory(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
-        client.setSaveDirectory(glueContext.getSaveDirectory(), SaveGameKind.of(glueContext.isExpansion(), true));
+        client.setSaveDirectory(glueContext.getFolders().getNetworkSaveDirectory(), SaveGameKind.of(glueContext.isExpansion(), true));
     }
 
     /**

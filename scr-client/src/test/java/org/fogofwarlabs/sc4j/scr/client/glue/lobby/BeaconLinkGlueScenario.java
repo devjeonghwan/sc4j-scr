@@ -279,8 +279,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         this.beaconLink = new RecordingBeaconLink(community, rooms, null, accountName);
 
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
-        GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
-                                              layout.getSaveDirectory(), layout.getRecentMapsFile());
+        GlueFolders folders = GlueFolders.of(layout);
 
         this.installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         this.mixer        = new AudioMixer(new SilentAudioDevice(System::nanoTime));

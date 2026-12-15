@@ -44,7 +44,7 @@ final class LiveReplayWriter {
     }
 
     /**
-     * @return the replay folder under the selected install root: {@code <install root>/replays}
+     * @return the install layout's replay folder ({@link org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout#getReplayDirectory()})
      */
     @NotNull Path getReplayDirectory() {
         return this.options.getInstallLayout().getReplayDirectory();

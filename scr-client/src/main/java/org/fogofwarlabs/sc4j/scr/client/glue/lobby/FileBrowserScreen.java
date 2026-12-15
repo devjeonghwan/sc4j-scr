@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
@@ -27,9 +28,9 @@ import java.util.Locale;
 /**
  * Lists local folders, maps and replays with their information panels.
  * <p>
- * Folders precede files; each group sorts names ignoring case. The root omits its parent row. A name query keeps only the files whose names
- * contain it, ignoring case. OK opens a folder or chooses a file, and a double press acts as OK. Cancel returns to the campaign screen. Cloud
- * folders are unavailable.
+ * Folders precede files; each group sorts names ignoring case. The root omits its parent row, and the players' single player saved game
+ * folders in the save folder are hidden. A name query keeps only the files whose names contain it, ignoring case. OK opens a folder or
+ * chooses a file, and a double press acts as OK. Cancel returns to the campaign screen. Cloud folders are unavailable.
  */
 public abstract class FileBrowserScreen extends GlueScreen {
     /**
@@ -229,7 +230,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * @return the listed files of the open folder in list order (the root's other files included), without its folders
+     * @return the listed files of the open folder in list order, without its folders
      */
     protected final @NotNull List<Path> getListedFiles() {
         List<Path> files = new ArrayList<>();
@@ -254,9 +255,8 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Selects a file: in the open folder's list, else in its own folder below the root, which opens, else among the root's other files
-     * ({@link #getRootFiles}), where the root opens. A file the name query hides, a file the list does not take and a file outside these folders
-     * are not selected, and the list stays as it is.
+     * Selects a file: in the open folder's list, else in its own folder below the root, which opens. A file the name query hides, a file the list
+     * does not take, a file in a folder the list hides and a file outside the root are not selected, and the list stays as it is.
      *
      * @param file the file, as the list names it
      * @return {@code true} if the file is selected, {@code false} otherwise
@@ -273,14 +273,12 @@ public abstract class FileBrowserScreen extends GlueScreen {
             return false;
         }
 
-        if (parent != null && parent.startsWith(rootFolder) && this.isListed(file) && Files.isRegularFile(file)) {
-            this.folder = parent;
-        } else if (this.getRootFiles(this.getContext()).contains(file)) {
-            this.folder = rootFolder;
-        } else {
+        if (parent == null || !parent.startsWith(rootFolder) || !this.isFolderReachable(rootFolder, parent) || !this.isListed(file) ||
+            !Files.isRegularFile(file)) {
             return false;
         }
 
+        this.folder = parent;
         this.fillEntries();
 
         return this.selectFile(file);
@@ -308,13 +306,21 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Returns files of other folders that the root folder lists after its own files.
+     * Checks whether the list takes a file by its file name extension, ignoring case.
      *
-     * @param glueContext the shared services
-     * @return the files, empty by default
+     * @param file the file
+     * @return {@code true} if the file name ends with one of the listed file extensions, {@code false} otherwise
      */
-    protected @NotNull List<Path> getRootFiles(@NotNull GlueContext glueContext) {
-        return List.of();
+    protected boolean isListed(@NotNull Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+
+        for (String extension : this.extensions) {
+            if (name.endsWith(extension)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -349,9 +355,11 @@ public abstract class FileBrowserScreen extends GlueScreen {
         this.folder = rootFolder;
 
         Path remembered = this.getRememberedFile(glueContext);
+        Path rememberedFolder = remembered == null ? null : remembered.getParent();
 
-        if (remembered != null && remembered.getParent() != null && remembered.startsWith(rootFolder) && Files.isRegularFile(remembered)) {
-            this.folder = remembered.getParent();
+        if (remembered != null && rememberedFolder != null && remembered.startsWith(rootFolder) && Files.isRegularFile(remembered) &&
+            this.isFolderReachable(rootFolder, rememberedFolder)) {
+            this.folder = rememberedFolder;
         }
 
         this.fillEntries();
@@ -387,7 +395,9 @@ public abstract class FileBrowserScreen extends GlueScreen {
             try (DirectoryStream<Path> children = Files.newDirectoryStream(current)) {
                 for (Path child : children) {
                     if (Files.isDirectory(child)) {
-                        folders.add(child);
+                        if (this.isFolderListed(child)) {
+                            folders.add(child);
+                        }
                     } else if (this.isListed(child) && this.matchesQuery(child)) {
                         files.add(child);
                     }
@@ -418,20 +428,37 @@ public abstract class FileBrowserScreen extends GlueScreen {
             names.addIconItem(child.getFileName().toString(), FILE_ICON);
         }
 
-        if (current.equals(this.root)) {
-            for (Path extra : this.getRootFiles(this.getContext())) {
-                if (!this.matchesQuery(extra)) {
-                    continue;
-                }
-
-                this.entries.add(new Entry(extra, false));
-                names.addIconItem(String.valueOf(extra.getFileName()), FILE_ICON);
-            }
-        }
-
         requireBound(this.folderLabel).setReplacedText(current.getFileName() == null ? "" : current.getFileName().toString());
         names.select(this.entries.isEmpty() ? ListBox.NO_SELECTION : FIRST_ROW, names.getVisibleRows(this.getContext().getCanvas()));
         this.updateSelection();
+    }
+
+    /**
+     * Checks whether the list shows a folder: it hides the folders in the save folder, which hold the players' single player saved games
+     * ({@link GlueFolders#isSinglePlayerSaveDirectory}).
+     *
+     * @param folder a folder below the root
+     * @return {@code true} if the folder is not in the save folder, {@code false} otherwise
+     */
+    private boolean isFolderListed(@NotNull Path folder) {
+        return !this.getContext().getFolders().isSinglePlayerSaveDirectory(folder);
+    }
+
+    /**
+     * Checks whether the list reaches a folder from the root: the list shows every folder between them.
+     *
+     * @param rootFolder the root folder
+     * @param folder     the root or a folder below it
+     * @return {@code true} if every folder below the root up to the folder is shown, {@code false} otherwise
+     */
+    private boolean isFolderReachable(@NotNull Path rootFolder, @NotNull Path folder) {
+        for (Path current = folder; current != null && !current.equals(rootFolder); current = current.getParent()) {
+            if (!this.isFolderListed(current)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private boolean selectFile(@NotNull Path file) {
@@ -451,18 +478,6 @@ public abstract class FileBrowserScreen extends GlueScreen {
 
     private boolean matchesQuery(@NotNull Path file) {
         return this.nameQuery.isEmpty() || String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).contains(this.nameQuery);
-    }
-
-    private boolean isListed(@NotNull Path file) {
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-
-        for (String extension : this.extensions) {
-            if (name.endsWith(extension)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private @Nullable Entry getSelectedEntry() {
