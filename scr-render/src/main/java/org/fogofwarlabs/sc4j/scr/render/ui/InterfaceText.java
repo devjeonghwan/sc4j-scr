@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -532,8 +533,9 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws one line with inline alignment jumps and persistent color codes. The caret does not advance the pen and is drawn after the line at its
-     * saved position. Each segment is drawn through the engine {@link Font} form in the layout's style, with its pen in screen pixels.
+     * Draws one line with inline alignment jumps and persistent color codes. The caret does not advance the pen and is drawn after the line at the
+     * pen of the glyph after it ({@link #findCaretPen}), on its segment's glyph path. Each segment is drawn through the engine {@link Font} form in
+     * the layout's style, with its pen in screen pixels.
      *
      * @param canvas    the interface renderer between {@code begin} and {@code end}
      * @param transform the interface-to-screen transform
@@ -555,8 +557,8 @@ public final class InterfaceText {
         float screenY = transform.toScreenY(y);
         int[] shifts = Float.isNaN(right) ? new int[0] : computeAlignmentShifts(drawn, x, right, text -> font.measure(text, kerning));
         StringBuilder colorCodes = new StringBuilder();
+        String caretSegment = drawn;
         float pen = x;
-        float caretPen = x;
         int start = 0;
         int shift = 0;
 
@@ -567,8 +569,8 @@ public final class InterfaceText {
 
             String segment = drawn.substring(start, index);
 
-            if (caret >= start && caret < index || caret == index && index == drawn.length()) {
-                caretPen = pen + font.measure(segment.substring(0, Math.min(segment.length(), caret + 1 - start)), kerning);
+            if (caret >= start && caret < index) {
+                caretSegment = segment;
             }
 
             if (!segment.isEmpty()) {
@@ -590,18 +592,57 @@ public final class InterfaceText {
             start = index + 1;
         }
 
-        if (caret >= 0) {
-            // The color codes before the caret, its own code 0x04 included, give the caret glyph its color.
-            StringBuilder caretCodes = new StringBuilder();
+        if (caret < 0) {
+            return;
+        }
 
-            for (int code = 0; code <= caret; code++) {
-                if (InterfaceFont.isColorCode(drawn.charAt(code))) {
-                    caretCodes.append(drawn.charAt(code));
-                }
+        // The color codes before the caret, its own code 0x04 included, give the caret glyph its color.
+        StringBuilder caretCodes = new StringBuilder();
+
+        for (int code = 0; code <= caret; code++) {
+            if (InterfaceFont.isColorCode(drawn.charAt(code))) {
+                caretCodes.append(drawn.charAt(code));
+            }
+        }
+
+        float caretPen = findCaretPen(drawn, caret, x, shifts, (text, end) -> font.measure(text, end, kerning));
+
+        font.drawInLine(canvas, caretCodes + CARET_GLYPH, caretSegment, transform.toScreenX(caretPen), screenY, color, style);
+    }
+
+    /**
+     * Finds the pen of the edit caret on a drawn line: the pen the glyph after it is drawn at. That is the advance of the caret's segment
+     * up to its code {@code 0x04}, measured within the whole segment so the glyph before the caret keeps its kerning with the glyph after it,
+     * plus the advances and alignment jumps of the segments before it. The caret itself advances nothing.
+     *
+     * @param line    the drawn line without the caret glyph ({@link #removeCaretGlyph})
+     * @param caret   the index of the caret's code {@code 0x04} in the line
+     * @param x       the pen x where the line starts
+     * @param shifts  the jumps of the line's alignment codes in order ({@link #computeAlignmentShifts})
+     * @param measure the advance of a text's characters before an end index as the whole text draws them, in interface pixels
+     * @return the caret pen in interface pixels
+     */
+    static float findCaretPen(@NotNull String line, int caret, float x, int @NotNull [] shifts, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+        float pen = x;
+        int start = 0;
+        int shift = 0;
+
+        for (int index = 0; index <= line.length(); index++) {
+            if (index < line.length() && !isAlignmentCode(line.charAt(index))) {
+                continue;
             }
 
-            font.draw(canvas, caretCodes + CARET_GLYPH, transform.toScreenX(caretPen), screenY, color, style);
+            String segment = line.substring(start, index);
+
+            if (caret < index) {
+                return pen + (float) measure.applyAsDouble(segment, caret + 1 - start);
+            }
+
+            pen += (float) measure.applyAsDouble(segment, segment.length()) + (shift < shifts.length ? shifts[shift++] : 0);
+            start = index + 1;
         }
+
+        return pen;
     }
 
     /**

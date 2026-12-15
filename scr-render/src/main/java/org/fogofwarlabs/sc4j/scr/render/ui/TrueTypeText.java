@@ -1014,10 +1014,25 @@ public final class TrueTypeText implements AutoCloseable {
      * @return the width in interface pixels
      */
     public float measure(int slot, @NotNull String text, int renderScale) {
+        return this.measure(slot, text, text.length(), renderScale);
+    }
+
+    /**
+     * Measures the first characters of a line as the line draws them: the advances of the code points before {@code end}, the last of them
+     * kerned with the glyph after it in the line.
+     *
+     * @param slot        the font slot
+     * @param text        the line
+     * @param end         the UTF-16 index after the measured characters
+     * @param renderScale the render scale
+     * @return the width in interface pixels
+     */
+    public float measure(int slot, @NotNull String text, int end, int renderScale) {
         float width = 0;
         int[] codePoints = text.codePoints().toArray();
+        int count = text.codePointCount(0, Math.clamp(end, 0, text.length()));
 
-        for (int index = 0; index < codePoints.length; index++) {
+        for (int index = 0; index < count; index++) {
             width += this.calculateAdvance(slot, codePoints, index, renderScale);
         }
 

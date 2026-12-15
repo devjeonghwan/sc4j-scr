@@ -5,10 +5,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Checks the alignment, wrapping and end-of-text rules of {@link InterfaceText} and the color it carries across lines.
+ * Checks the alignment, wrapping and end-of-text rules of {@link InterfaceText}, the color it carries across lines and the pen of the edit caret.
  */
 final class InterfaceTextTest {
     /**
@@ -51,6 +53,55 @@ final class InterfaceTextTest {
     private static final int START_COLOR = InterfaceFont.getCodeColor(2);
 
     /**
+     * The edit caret as the edit control inserts it: code {@code 0x04}, the caret glyph and code {@code 0x01}.
+     */
+    private static final @NotNull String CARET = "\u0004¦\u0001";
+    /**
+     * The right-alignment code of the caret cases.
+     */
+    private static final char RIGHT_ALIGN_CODE = 0x12;
+    /**
+     * The pen x where the caret cases start and the jump of their alignment code.
+     */
+    private static final float CARET_LINE_PEN = 20;
+    private static final int CARET_LINE_SHIFT = 100;
+    /**
+     * The advances of narrow, wide and Hangul glyphs; every other printable character advances {@link #CHARACTER_WIDTH}.
+     */
+    private static final @NotNull Map<Character, Integer> GLYPH_WIDTHS = Map.of('i', 3, 'W', 13, 'A', 9, 'V', 9, '한', 14, '글', 15);
+    /**
+     * The kerning of glyph pairs, added to the advance of the first glyph.
+     */
+    private static final @NotNull Map<String, Integer> KERNING_PAIRS = Map.of("AV", -2, "Wi", -1, "한글", -3);
+    /**
+     * The advance of a text's characters before an end index as the whole text draws them: codes advance nothing, and each glyph is kerned
+     * with the next glyph of the text past the codes between them.
+     */
+    private static final @NotNull ToDoubleBiFunction<String, Integer> KERNED_MEASURE = (text, end) -> {
+        int width = 0;
+
+        for (int index = 0; index < end; index++) {
+            char character = text.charAt(index);
+
+            if (character < FIRST_PRINTABLE) {
+                continue;
+            }
+
+            width += GLYPH_WIDTHS.getOrDefault(character, CHARACTER_WIDTH);
+
+            for (int next = index + 1; next < text.length(); next++) {
+                if (text.charAt(next) >= FIRST_PRINTABLE) {
+                    width += KERNING_PAIRS.getOrDefault("" + character + text.charAt(next), 0);
+
+                    break;
+                }
+            }
+        }
+
+        return width;
+    };
+
+    /**
      * Finds the pen color of a line's first glyph as a font draws it: each code changes the pen through the game's code colors, and the color
      * before a code becomes the one code {@code 1} switches back to.
      *
@@ -70,6 +121,18 @@ final class InterfaceTextTest {
         }
 
         return color;
+    }
+
+    /**
+     * Finds the caret pen of an edit line as it is drawn from {@link #CARET_LINE_PEN}, its alignment code jumping {@link #CARET_LINE_SHIFT}.
+     *
+     * @param line the edit line with {@link #CARET}
+     * @return the caret pen
+     */
+    private static float findCaretPen(@NotNull String line) {
+        String drawn = InterfaceText.removeCaretGlyph(line);
+
+        return InterfaceText.findCaretPen(drawn, drawn.indexOf(CARET.charAt(0)), CARET_LINE_PEN, new int[]{CARET_LINE_SHIFT}, KERNED_MEASURE);
     }
 
 
@@ -199,6 +262,23 @@ final class InterfaceTextTest {
         Assertions.assertEquals("ab\u0004\u0001cd", InterfaceText.removeCaretGlyph("ab\u0004¦\u0001cd"));
         // A U+00A6 not preceded by code 0x04 is an ordinary glyph.
         Assertions.assertEquals("a¦b", InterfaceText.removeCaretGlyph("a¦b"));
+    }
+
+    @Test
+    void find_caret_pen_should_be_the_pen_the_glyph_after_the_caret_is_drawn_at() {
+        // The glyph before the caret keeps its kerning with the glyph after it: V at 20 + 9 - 2, i at 20 + 13 - 1 and 20 + 3 + 13 - 1.
+        Assertions.assertEquals(27, findCaretPen("A" + CARET + "V"));
+        Assertions.assertEquals(32, findCaretPen("W" + CARET + "i"));
+        Assertions.assertEquals(35, findCaretPen("iW" + CARET + "i"));
+        // Hangul glyphs: 글 at 20 + 14 - 3.
+        Assertions.assertEquals(31, findCaretPen("한" + CARET + "글"));
+        // At the end the caret follows the whole text; at the start it stays at the pen.
+        Assertions.assertEquals(40, findCaretPen("ab" + CARET));
+        Assertions.assertEquals(20, findCaretPen(CARET + "한"));
+        // Color codes advance nothing.
+        Assertions.assertEquals(27, findCaretPen("\u0003A\u0006" + CARET + "V"));
+        // After an alignment code: 20 + 10 for "x", the jump 100, then 9 - 2 for the kerned A.
+        Assertions.assertEquals(137, findCaretPen("x" + RIGHT_ALIGN_CODE + "A" + CARET + "V"));
     }
 
     @Test

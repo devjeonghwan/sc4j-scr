@@ -481,14 +481,28 @@ public final class InterfaceFont implements Font {
      * @return the width in font pixels
      */
     public float measure(@NotNull String text, boolean kerning) {
-        if (this.shouldUseTrueType(text)) {
-            return this.trueType.measure(this.getTrueTypeSlot(text), text, this.getEffectiveRenderScale());
+        return this.measure(text, text.length(), kerning);
+    }
+
+    /**
+     * Measures the first characters of a line as the line draws them: the line selects the glyph path and face, and on the TrueType path the
+     * last measured glyph is kerned with the glyph after it in the line.
+     *
+     * @param line    the line
+     * @param end     the UTF-16 index after the measured characters
+     * @param kerning whether the one-pixel kerning is added (not for {@code RC_NO_TEXTKERN} controls)
+     * @return the width in font pixels
+     */
+    public float measure(@NotNull String line, int end, boolean kerning) {
+        if (this.shouldUseTrueType(line)) {
+            return this.trueType.measure(this.getTrueTypeSlot(line), line, end, this.getEffectiveRenderScale());
         }
 
         int width = 0;
+        int count = Math.clamp(end, 0, line.length());
 
-        for (int index = 0; index < text.length(); index++) {
-            width += this.calculateAdvance(text.charAt(index), kerning);
+        for (int index = 0; index < count; index++) {
+            width += this.calculateAdvance(line.charAt(index), kerning);
         }
 
         return width;
@@ -575,7 +589,7 @@ public final class InterfaceFont implements Font {
      * @return the advance in screen pixels
      */
     public float draw(@NotNull InterfaceRenderer renderer, @NotNull String text, float x, float y, float scale, int defaultColor, boolean kerning) {
-        return this.drawStyled(renderer, text, x, y, scale, getCodeColor(defaultColor), GAME_COLORS, kerning, false);
+        return this.drawStyled(renderer, text, text, x, y, scale, getCodeColor(defaultColor), GAME_COLORS, kerning, false);
     }
 
     /**
@@ -592,21 +606,41 @@ public final class InterfaceFont implements Font {
      */
     @Override
     public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
+        String line = text.toString();
+
+        return x + this.drawInLine(canvas, line, line, x, y, color, style);
+    }
+
+    /**
+     * Draws a part of a line in a style on the glyph path and face the whole line takes ({@link #isTrueType}), so the part's glyphs are the
+     * line's. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
+     *
+     * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
+     * @param part   the drawn part, without line breaks
+     * @param line   the line that selects the glyph path and face
+     * @param x      the left edge of the pen in canvas units
+     * @param y      the line top in canvas units
+     * @param color  the packed {@code 0xRRGGBBAA} colour the part starts in
+     * @param style  the style of the line
+     * @return the advance of the part in canvas units
+     * @throws IllegalArgumentException if the canvas is not an interface renderer
+     */
+    float drawInLine(@NotNull Canvas canvas, @NotNull String part, @NotNull String line, float x, float y, int color, @NotNull TextStyle style) {
         if (!(canvas instanceof InterfaceRenderer renderer)) {
             throw Exceptions.newIllegalArgumentException("An interface font draws on its interface renderer, not on {0}.", canvas);
         }
 
-        return x + this.drawStyled(renderer, text.toString(), x, y, style.getScale(), color, style.getColors(), style.isKerning(), style.isPixelSnapped());
+        return this.drawStyled(renderer, part, line, x, y, style.getScale(), color, style.getColors(), style.isKerning(), style.isPixelSnapped());
     }
 
     private float drawStyled(@NotNull InterfaceRenderer renderer,
-                             @NotNull String text,
+                             @NotNull String text, @NotNull String line,
                              float x, float y,
                              float scale,
                              int color, @NotNull TextColorHook colors,
                              boolean kerning, boolean pixelSnapped) {
-        if (this.shouldUseTrueType(text)) {
-            return this.trueType.drawColored(this.getTrueTypeSlot(text), text,
+        if (this.shouldUseTrueType(line)) {
+            return this.trueType.drawColored(this.getTrueTypeSlot(line), text,
                                              x, y,
                                              scale, this.getEffectiveRenderScale(),
                                              color, colors,

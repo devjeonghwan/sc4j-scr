@@ -302,6 +302,7 @@ public final class WebPanelStyleUtils {
     /**
      * Draws one line box of page text with the body's shadow: the shadow in black one pixel right and down, then the text. The line's top is the top
      * of its CSS line box (the text is laid out top aligned in the slot's line box); color codes of the text color the text, not the shadow.
+     * The edit caret ({@link EditText#CARET}) casts no shadow, so the shadow of the text after it stays under that text.
      *
      * @param painter the painter
      * @param slot    a web text slot ({@link #getFontSlot})
@@ -320,7 +321,9 @@ public final class WebPanelStyleUtils {
                                 float width, float height,
                                 int format,
                                 int color) {
-        painter.drawColorText(slot, StatText.stripColors(text), left + SHADOW_OFFSET, top + SHADOW_OFFSET, width, height, format, SHADOW);
+        String shadow = StatText.stripColors(text.replace(EditText.CARET, ""));
+
+        painter.drawColorText(slot, shadow, left + SHADOW_OFFSET, top + SHADOW_OFFSET, width, height, format, SHADOW);
         painter.drawColorText(slot, text, left, top, width, height, format, color);
     }
 
