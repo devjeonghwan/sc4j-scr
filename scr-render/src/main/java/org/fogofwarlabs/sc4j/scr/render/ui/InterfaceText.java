@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,8 +113,6 @@ public final class InterfaceText {
      */
     private static final int BOUNDS_LEFT_START = Short.MAX_VALUE;
 
-    private static @Nullable Probe probe;
-
     /**
      * Selects word or character boundaries for text wrapping.
      */
@@ -128,24 +125,6 @@ public final class InterfaceText {
          * Ends pieces before the character that passes the right edge.
          */
         CHARACTER
-    }
-
-    /**
-     * Receives every laid-out text (diagnostics).
-     */
-    public interface Probe {
-        /**
-         * Called when a text is laid out.
-         *
-         * @param text      the text
-         * @param format    the format bits
-         * @param top       the rectangle top
-         * @param bottom    the inclusive rectangle bottom, or {@code top - 1} without a rectangle
-         * @param inkTop    the ink top of the first line
-         * @param inkBottom the ink bottom of the last line
-         * @param trueType  whether the TrueType path drew the text
-         */
-        void onLaidOut(@NotNull String text, int format, float top, float bottom, float inkTop, float inkBottom, boolean trueType);
     }
 
     /**
@@ -207,16 +186,6 @@ public final class InterfaceText {
             return this.bottom - this.top;
         }
     }
-
-    /**
-     * Sets the diagnostics probe.
-     *
-     * @param textProbe the probe, or {@code null}
-     */
-    public static void setProbe(@Nullable Probe textProbe) {
-        probe = textProbe;
-    }
-
 
     /**
      * Draws a text into a rectangle with a starting color code of the game table.
@@ -429,22 +398,6 @@ public final class InterfaceText {
                              screenTop,
                              (int) Math.ceil(transform.toScreenX(left + width)) - screenLeft,
                              (int) Math.ceil(transform.toScreenY(top + height)) - screenTop);
-        }
-
-        Probe listener = probe;
-
-        if (listener != null) {
-            float[] first = font.getInkBounds(lines.getFirst());
-            float[] last = font.getInkBounds(lines.getLast());
-            float lastTop = y;
-
-            for (int index = 0; index < lines.size() - 1; index++) {
-                lastTop += font.getTextHeight(lines.get(index)) + LINE_GAP;
-            }
-
-            if (first != null && last != null) {
-                listener.onLaidOut(text, format, top, bottom, y + first[0], lastTop + last[1], font.isTrueType(lines.getFirst()));
-            }
         }
 
         drawLines(renderer, transform, font, lines, left, right, y, format, alignmentRight, color, style);

@@ -317,8 +317,6 @@ final class LanMapTransferTest {
         List<Integer> zerglingPercents = downloadAndVerifyMap(zergling, folder.resolve("zergling"));
         List<Integer> bottleneckPercents = downloadAndVerifyMap(bottleneck, folder.resolve("bottleneck"));
 
-        System.out.println("LAN MAP TRANSFER PERCENTS: zergling-blood.scm " + zerglingPercents + ", (2)Bottleneck.scm " + bottleneckPercents);
-
         // Bottleneck (68376 bytes) passes through more percent values than zergling-blood.scm (35255 bytes).
         Assertions.assertTrue(zerglingPercents.size() > MINIMUM_ZERGLING_PERCENT_VALUES, zerglingPercents.toString());
         Assertions.assertTrue(bottleneckPercents.size() > zerglingPercents.size(), bottleneckPercents + " / " + zerglingPercents);

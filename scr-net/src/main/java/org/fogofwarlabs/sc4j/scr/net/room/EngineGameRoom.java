@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -542,7 +543,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
             return true;
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("ENGINE ROOM: the game cannot start: {0}", exception);
+            LOGGER.exception(LogLevel.WARNING, exception, "ENGINE ROOM: the game cannot start");
 
             return false;
         }
@@ -799,7 +800,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
         if (this.host == null && this.lobbyError == null && this.lobby.getStart() == null && local != null &&
             local.getMapState() == LobbyMapState.MISSING) {
-            LOGGER.warning("ENGINE ROOM: the map of the room cannot be received; the room ends (chatFDERROR)");
+            LOGGER.warning("ENGINE ROOM: the map of the room cannot be received; the room ends");
 
             this.lobbyError = LobbyError.FILE_ERROR;
         }

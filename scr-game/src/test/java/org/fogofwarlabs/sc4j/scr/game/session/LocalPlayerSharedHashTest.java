@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.LiveMapGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -138,8 +137,7 @@ final class LocalPlayerSharedHashTest {
                                                         @Nullable String mapName) throws IOException {
         GameSourceFile sourceFile = mapName != null ? GameSourceFile.read(GameTestResources.getPath(mapName)) : null;
 
-        return LiveMapGameScenario.startRecorded(resources.getGameData(), replay, localPlayer, sourceFile,
-                                                 RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT, 0, 0);
+        return LiveMapGameScenario.startRecorded(resources.getGameData(), replay, localPlayer, sourceFile);
     }
 
     /**

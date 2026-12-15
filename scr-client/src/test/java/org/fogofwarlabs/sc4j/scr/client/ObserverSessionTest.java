@@ -111,8 +111,7 @@ final class ObserverSessionTest {
 
         try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute());
              ClientSession session = ClientSession.startNetwork(TestWorkUtils.getScope(), gameDirectory, installation, mapPath, setup, GAME_SEED,
-                                                                OBSERVER_PLAYER,
-                                                                transport, TURNS_IN_TRANSIT, false, null)) {
+                                                                OBSERVER_PLAYER, transport, TURNS_IN_TRANSIT, null)) {
             LiveGame live = session.getLiveGame();
 
             Assertions.assertNotNull(live);

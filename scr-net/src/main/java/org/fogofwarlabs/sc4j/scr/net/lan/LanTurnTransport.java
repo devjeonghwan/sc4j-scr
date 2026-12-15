@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -29,11 +30,11 @@ import java.util.List;
  * {@code 7} down to slot {@code 0}; observer turns are excluded. Session accesses hold the supplied lock shared with
  * {@link LanClient#startNetworkThread()}.
  * <p>
- * Once a second the transport logs the game's network state at {@code INFO} ({@code LAN GAME}): the turns sent and received in that second,
- * the last turn numbers both ways, per peer the expected turn, the queued turns, the time since its last packet, the keep-alive round trip
- * time, its late turns ({@link LateTurnCounts}), the turn resend requests sent for its turns and received from it in that second and, on a
- * network with channels, the channel's delay and whether it is relayed; then the last Sync command sent, the local player, the packets in
- * and out, the slots a waiting receive misses and every departure with its reason. A peer that sends nothing for more than
+ * The transport describes the game's network state for the frame profile's reports ({@link #describe()}): the turns sent and received since
+ * the last description, the last turn numbers both ways, per peer the expected turn, the queued turns, the time since its last packet, the
+ * keep-alive round trip time, its late turns ({@link LateTurnCounts}), the turn resend requests sent for its turns and received from it and,
+ * on a network with channels, the channel's delay and whether it is relayed; then the last Sync command sent, the local player, the packets
+ * in and out and the slots a waiting receive misses. It logs every departure with its reason. A peer that sends nothing for more than
  * {@value #SILENCE_MILLISECONDS} milliseconds is logged ({@code LAN GAME PEER SILENT}).
  * <p>
  * The transport is its own waiting state ({@link #getWaitingState()}). The players a waiting receive misses are its awaited participants,
@@ -56,10 +57,9 @@ import java.util.List;
  * The first turn the started game sends sets the session's keep-alive interval to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds
  * instead of the lobby's {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport {
+public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
-    private static final int REPORT_MILLISECONDS = 1000;
     private static final int SILENCE_MILLISECONDS = 2000;
     /**
      * No completed turn for this long opens the waiting dialog.
@@ -131,11 +131,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      */
     private boolean turnSent;
 
-    private int sentInSecond;
-    private int receivedInSecond;
-    private int waitsInSecond;
+    private int sentTurns;
+    private int receivedTurns;
+    private int waits;
     private byte @Nullable [] lastSync;
-    private long lastReport;
     private final @NotNull LateTurnCounts lateTurns;
 
     private volatile long lastExchange;
@@ -212,12 +211,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
         this.turnSent = false;
 
-        this.sentInSecond     = 0;
-        this.receivedInSecond = 0;
-        this.waitsInSecond    = 0;
-        this.lastSync         = null;
-        this.lastReport       = System.currentTimeMillis();
-        this.lateTurns        = new LateTurnCounts(LanLobby.PLAYER_ID_COUNT);
+        this.sentTurns     = 0;
+        this.receivedTurns = 0;
+        this.waits         = 0;
+        this.lastSync      = null;
+        this.lateTurns     = new LateTurnCounts(LanLobby.PLAYER_ID_COUNT);
 
         this.lastExchange  = 0;
         this.lastCompleted = session.getTime();
@@ -450,7 +448,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             this.session.sendTurn(turn);
         }
 
-        this.sentInSecond++;
+        this.sentTurns++;
 
         if (turn.length >= OutgoingTurnBuffer.SYNC_COMMAND_LENGTH &&
             (turn[0] == ReplayCommandIds.SYNC || turn[0] == ReplayCommandIds.KEEP_ALIVE)) {
@@ -514,7 +512,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                     }
                 }
 
-                this.receivedInSecond++;
+                this.receivedTurns++;
                 this.lastCompleted = now;
                 this.waitingPeers.clear();
 
@@ -528,7 +526,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 long waited = Integer.toUnsignedLong(now - this.lastCompleted);
                 int turn = this.session.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence();
 
-                this.waitsInSecond++;
+                this.waits++;
 
                 for (int slot = 0; slot < LobbyTable.RECORDS; slot++) {
                     int status = batch.getStatus(slot);
@@ -550,7 +548,6 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
 
             this.logSilence(now);
-            this.report();
         }
 
         return turns;
@@ -876,51 +873,51 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         }
     }
 
-    private void report() {
-        long now = System.currentTimeMillis();
+    /**
+     * Describes the game's network state since the last description and starts the next counts.
+     *
+     * @return the description, such as {@code "LAN local 1, sent 240 (next 1024), received 240 (expected 1024), ..."}
+     */
+    @Override
+    public @NotNull String describe() {
+        synchronized (this.lock) {
+            StringBuilder peers = new StringBuilder();
+            int tick = LanClient.getCurrentTick();
+            LanClient owner = this.client;
 
-        if (now - this.lastReport < REPORT_MILLISECONDS) {
-            return;
+            for (ProviderPeer peer : this.session.getPeers()) {
+                ProviderChannel turns = peer.getChannel(ProviderPacket.TURN);
+                InetSocketAddress address = peer.getAddress();
+                ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
+
+                peers.append(String.format(" [player %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends sent %d received %d%s]",
+                                           peer.getId(),
+                                           peer.getFlags(),
+                                           turns.getExpectedSequence(),
+                                           turns.getReceivedCount(),
+                                           tick - peer.getLastReceiveTime(),
+                                           peer.hasRoundTripTime() ? peer.getRoundTripTime() + " ms" : "-",
+                                           this.lateTurns.take(peer.getId()),
+                                           peer.takeTurnResendRequestsSent(), peer.takeTurnResendRequestsReceived(),
+                                           describeChannel(channel)));
+            }
+
+            ProviderChannel own = this.session.getSelf().getChannel(ProviderPacket.TURN);
+            String description = String.format("LAN local %d, sent %d (next %d), received %d (expected %d), waits %d missing 0x%X, sync %s, " +
+                                               "packets in %d out %d%s",
+                                               this.session.getLocalId(),
+                                               this.sentTurns, own.getNextOutgoingSequence(),
+                                               this.receivedTurns, own.getExpectedSequence(),
+                                               this.waits, this.getWaitingSlots(),
+                                               this.lastSync == null ? "-" : HexFormat.of().formatHex(this.lastSync),
+                                               owner == null ? -1 : owner.getPacketsIn(), owner == null ? -1 : owner.getPacketsOut(),
+                                               peers);
+
+            this.sentTurns     = 0;
+            this.receivedTurns = 0;
+            this.waits         = 0;
+
+            return description;
         }
-
-        this.lastReport = now;
-
-        StringBuilder peers = new StringBuilder();
-        int tick = LanClient.getCurrentTick();
-        LanClient owner = this.client;
-
-        for (ProviderPeer peer : this.session.getPeers()) {
-            ProviderChannel turns = peer.getChannel(ProviderPacket.TURN);
-            InetSocketAddress address = peer.getAddress();
-            ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
-
-            peers.append(String.format(" [player %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d/s resends sent %d/s received %d/s%s]",
-                                       peer.getId(),
-                                       peer.getFlags(),
-                                       turns.getExpectedSequence(),
-                                       turns.getReceivedCount(),
-                                       tick - peer.getLastReceiveTime(),
-                                       peer.hasRoundTripTime() ? peer.getRoundTripTime() + " ms" : "-",
-                                       this.lateTurns.take(peer.getId()),
-                                       peer.takeTurnResendRequestsSent(), peer.takeTurnResendRequestsReceived(),
-                                       describeChannel(channel)));
-        }
-
-        LOGGER.info(
-                String.format(
-                        "LAN GAME: local %d, sent %d/s (next %d), received %d/s (expected %d), waits %d/s missing 0x%X, sync %s, packets in %d out %d%s",
-                        this.session.getLocalId(),
-                        this.sentInSecond, this.session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence(),
-                        this.receivedInSecond, this.session.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence(),
-                        this.waitsInSecond, this.getWaitingSlots(),
-                        this.lastSync == null ? "-" : HexFormat.of().formatHex(this.lastSync),
-                        owner == null ? -1 : owner.getPacketsIn(), owner == null ? -1 : owner.getPacketsOut(),
-                        peers
-                )
-        );
-
-        this.sentInSecond     = 0;
-        this.receivedInSecond = 0;
-        this.waitsInSecond    = 0;
     }
 }

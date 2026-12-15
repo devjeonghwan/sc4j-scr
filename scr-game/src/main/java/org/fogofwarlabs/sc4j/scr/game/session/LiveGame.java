@@ -1205,6 +1205,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
+     * @return the network turn stream ({@link #attachNetwork}), or {@code null} for a game without one
+     */
+    public @Nullable LockstepTransport getTransport() {
+        return this.transport;
+    }
+
+    /**
      * @return the local participant's departure from the network session, which ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or outside a network game
      */
     public @Nullable PeerDeparture getLocalDeparture() {

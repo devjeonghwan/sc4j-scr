@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -283,6 +284,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private @Nullable ScrNetworkGameFactory<A> factory;
     private @Nullable RoomDirectory<A> joinDirectory;
     private boolean gameTaken;
+    private boolean pollFailing;
     private @Nullable EngineGameRoom endedRoom;
 
     private @Nullable GameInformation hostedGame;
@@ -337,6 +339,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.factory       = null;
         this.joinDirectory = null;
         this.gameTaken     = false;
+        this.pollFailing   = false;
         this.endedRoom     = null;
 
         this.hostedGame = null;
@@ -752,7 +755,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             network.close();
             directory.close();
 
-            LOGGER.warning("ENGINE ROOM JOIN: the network cannot join {0}: {1}", listed.getInformation().getName(), exception);
+            LOGGER.exception(LogLevel.WARNING, exception, "ENGINE ROOM JOIN: the network cannot join {0}", listed.getInformation().getName());
 
             this.joinFailure = ProviderSession.JoinState.REJECTED;
             this.state       = State.FAILED;
@@ -774,20 +777,21 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         ScrGameStartSource<A> created = new ScrGameStartSource<>(lobby, network, room);
         ScrNetworkGameFactory<A> createdFactory = new ScrNetworkGameFactory<>(this.waitingTimes);
 
-        this.source    = created;
-        this.factory   = createdFactory;
-        this.game      = new NetworkGame<>(this.work, created, this.clock, createdFactory.getGames(), createdFactory);
-        this.gameTaken = false;
-        this.endedRoom = null;
-        this.briefing  = Briefing.NONE;
+        this.source      = created;
+        this.factory     = createdFactory;
+        this.game        = new NetworkGame<>(this.work, created, this.clock, createdFactory.getGames(), createdFactory);
+        this.gameTaken   = false;
+        this.pollFailing = false;
+        this.endedRoom   = null;
+        this.briefing    = Briefing.NONE;
     }
 
     /**
      * Runs the network once: updates the network's game list, polls the room's network game until the game thread takes it, updates the room
-     * and follows a join until the room opens or the join fails. A network game whose network fails while it stays open is logged and polled
-     * again at the next update; one whose network is closed ({@link RoomNetwork#isClosed()}) or whose poll fails otherwise fails the join or
-     * ends the room with {@link #NETWORK_FAILURE_ERROR}. A lobby that fails after the room opened and before the game start ends the room
-     * ({@link #endRoom}).
+     * and follows a join until the room opens or the join fails. A network game whose network fails while it stays open is polled again at the
+     * next update; the first of failed polls in a row is logged. One whose network is closed ({@link RoomNetwork#isClosed()}) or whose poll
+     * fails otherwise fails the join or ends the room with {@link #NETWORK_FAILURE_ERROR}. A lobby that fails after the room opened and before
+     * the game start ends the room ({@link #endRoom}).
      */
     @Override
     public synchronized void update() {
@@ -804,6 +808,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
         try {
             current.poll();
+
+            this.pollFailing = false;
         } catch (IOException | UncheckedIOException exception) {
             if (this.roomNetwork.isClosed()) {
                 this.failGame(room, exception);
@@ -811,7 +817,11 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
                 return;
             }
 
-            LOGGER.warning("ENGINE ROOM: the network game cannot be polled: {0}", exception.getMessage());
+            if (!this.pollFailing) {
+                LOGGER.warning("ENGINE ROOM: the network game cannot be polled: {0}", exception.getMessage());
+            }
+
+            this.pollFailing = true;
         } catch (RuntimeException exception) {
             this.failGame(room, exception);
 
@@ -848,7 +858,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * {@link #NETWORK_FAILURE_ERROR}, which the room shows ({@link EngineGameRoom#end}) until the client leaves it.
      */
     private void failGame(@NotNull EngineGameRoom room, @NotNull Exception exception) {
-        LOGGER.warning("ENGINE ROOM: the network game failed: {0}", exception);
+        LOGGER.exception(LogLevel.WARNING, exception, "ENGINE ROOM: the network game failed");
 
         this.closeGame();
 
@@ -1060,6 +1070,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.factory       = null;
         this.joinDirectory = null;
         this.gameTaken     = false;
+        this.pollFailing   = false;
         this.endedRoom     = null;
         this.briefing      = Briefing.NONE;
     }

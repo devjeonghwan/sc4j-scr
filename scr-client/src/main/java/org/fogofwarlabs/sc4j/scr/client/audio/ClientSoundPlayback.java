@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
-import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
@@ -251,7 +251,10 @@ public final class ClientSoundPlayback implements AutoCloseable {
      */
     private final @NotNull ScrSoundFiles files;
 
-    private @Nullable FrameTiming phaseTiming;
+    /**
+     * The profile section that the sound work is measured in ({@link #setSoundSection}), or {@code null}.
+     */
+    private @Nullable ProfileSection soundSection;
 
     private final boolean @NotNull [] unavailable;
     private final int @NotNull [] lengths;
@@ -296,7 +299,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         this.decoder = decoder;
         this.files   = files;
 
-        this.phaseTiming = null;
+        this.soundSection = null;
 
         this.unavailable = new boolean[SfxdataDat.SOUND_COUNT];
         this.lengths     = new int[SfxdataDat.SOUND_COUNT];
@@ -330,12 +333,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Sets the frame phase timing that the sound work of every frame is added to.
+     * Sets the profile section that the sound work of every event is measured in.
      *
-     * @param phaseTiming the opened frame phase timing, or {@code null} while no timing is recorded
+     * @param soundSection the section, or {@code null} to measure nothing
      */
-    public void setPhaseTiming(@Nullable FrameTiming phaseTiming) {
-        this.phaseTiming = phaseTiming;
+    public void setSoundSection(@Nullable ProfileSection soundSection) {
+        this.soundSection = soundSection;
     }
 
     /**
@@ -443,11 +446,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Plays one sound event of the game at a map position and adds the sound work to the frame phase timing. The observer hears the event first
-     * ({@link #setObserver}), unless a game plugin gives its file. A sound whose file a game plugin gives ({@link ScrGameView#findSoundFile})
-     * plays that file ({@link #playFile}); a sound of the table plays under its channel rules ({@link ScrSoundCue}) and is skipped at or below
-     * the silence threshold; while unit speech is muted every game sound plays at a fifth of its volume. Nothing plays while the playback is
-     * disabled ({@link #setEnabled}) or after repeated device failures closed the output.
+     * Plays one sound event of the game at a map position, measured in the sound section ({@link #setSoundSection}). The observer hears the
+     * event first ({@link #setObserver}), unless a game plugin gives its file. A sound whose file a game plugin gives
+     * ({@link ScrGameView#findSoundFile}) plays that file ({@link #playFile}); a sound of the table plays under its channel rules
+     * ({@link ScrSoundCue}) and is skipped at or below the silence threshold; while unit speech is muted every game sound plays at a fifth of
+     * its volume. Nothing plays while the playback is disabled ({@link #setEnabled}) or after repeated device failures closed the output.
      *
      * @param gameView       the game view, whose plugins give sound files
      * @param presentation   the presentation state of the game, whose local interface mutes unit speech
@@ -461,7 +464,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
      */
     public @Nullable PlayingSound playEvent(@NotNull ScrGameView gameView, @NotNull ScrPresentation presentation, @NotNull ClientCamera camera,
                                             int soundId, int sourceUnitType, int positionX, int positionY) {
-        long start = System.nanoTime();
+        ProfileSection section = this.soundSection;
+
+        if (section != null) {
+            section.begin();
+        }
 
         try {
             ScrSoundTypeView sounds = gameView.requireGameData().getSoundTypes();
@@ -486,10 +493,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
 
             return this.playTableSound(output, sounds, camera, soundId, sourceUnitType, positionX, positionY, unitSpeechMuted);
         } finally {
-            FrameTiming timing = this.phaseTiming;
-
-            if (timing != null) {
-                timing.addSound(System.nanoTime() - start);
+            if (section != null) {
+                section.end();
             }
         }
     }

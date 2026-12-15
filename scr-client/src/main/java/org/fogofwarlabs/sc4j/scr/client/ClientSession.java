@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
-import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -19,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
@@ -1007,7 +1007,6 @@ public final class ClientSession implements AutoCloseable {
      * @param localPlayerId  the local player's network player ID in the new game
      * @param transport      the turn stream, continuing the lobby's
      * @param turnsInTransit the own turns kept in transit
-     * @param keepAlive      debug switch: Keep Alive instead of Sync
      * @param locale         the requested locale, or {@code null}
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the file is not a network saved game of this client
@@ -1018,8 +1017,7 @@ public final class ClientSession implements AutoCloseable {
                                                                @NotNull String gameName, int turnRate,
                                                                int localPlayerId,
                                                                @NotNull LockstepTransport transport,
-                                                               int turnsInTransit, boolean keepAlive,
-                                                               @Nullable String locale) throws IOException {
+                                                               int turnsInTransit, @Nullable String locale) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
         SaveGameSession savedSession = SaveGameSession.read(saved);
         MeleeGameSetup setup = savedSession.getSetup();
@@ -1033,7 +1031,7 @@ public final class ClientSession implements AutoCloseable {
 
         LiveGame liveGame = savedSession.createLiveGame(players, localPlayerId);
 
-        liveGame.attachNetwork(transport, turnsInTransit, keepAlive);
+        liveGame.attachNetwork(transport, turnsInTransit, false);
         LOGGER.info("LAN SAVED GAME RESOLVED: " + file.getFileName() + ", local slot " + liveGame.getLocalPlayer() + ", " + players);
 
         return startRestored(work, gameDirectory, installation, file, saved, liveGame, locale);
@@ -1086,7 +1084,6 @@ public final class ClientSession implements AutoCloseable {
      * @param localPlayerId  the local player's network player ID
      * @param transport      the turn stream, continuing the lobby's
      * @param turnsInTransit the own turns kept in transit
-     * @param keepAlive      debug switch: Keep Alive instead of Sync
      * @param locale         the requested locale, or {@code null}
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the header cannot be decoded
@@ -1095,13 +1092,12 @@ public final class ClientSession implements AutoCloseable {
                                                       @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
                                                       int localPlayerId,
                                                       @NotNull LockstepTransport transport,
-                                                      int turnsInTransit, boolean keepAlive,
-                                                      @Nullable String locale) throws IOException {
+                                                      int turnsInTransit, @Nullable String locale) throws IOException {
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
         LiveGame liveGame = new LiveGame(setup, seed, localPlayerId);
 
-        liveGame.attachNetwork(transport, turnsInTransit, keepAlive);
+        liveGame.attachNetwork(transport, turnsInTransit, false);
 
         StringBuilder records = new StringBuilder();
         ReplayHeader header = liveGame.getReplay().getHeader();
@@ -1385,10 +1381,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private boolean loopPending;
     /**
-     * Whether the game loop the session did not follow yet completed its frame.
-     */
-    private boolean loopCompleted;
-    /**
      * Whether a seek of the replay ran when the session last looked ({@link #followSeekEnd}).
      */
     private boolean seekRunning;
@@ -1418,10 +1410,6 @@ public final class ClientSession implements AutoCloseable {
     private @Nullable ScrSoundPlayer soundPlayer;
 
     /**
-     * The pacing of the live game's frames and turn waits, which a network game reports once a second ({@link #reportLivePacing()}).
-     */
-    private final @NotNull LivePacingStatistics pacingStatistics;
-    /**
      * Test harness: called with the frame about to exchange its turn ({@link #setTurnListener}), or {@code null}.
      */
     private @Nullable LongConsumer turnListener;
@@ -1445,7 +1433,10 @@ public final class ClientSession implements AutoCloseable {
      */
     private final @NotNull ScrSoundFiles soundFiles;
 
-    private @Nullable FrameTiming phaseTiming;
+    /**
+     * The profile section that the sound work of every frame is measured in ({@link #setSoundSection}), or {@code null}.
+     */
+    private @Nullable ProfileSection soundSection;
 
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
@@ -1594,9 +1585,8 @@ public final class ClientSession implements AutoCloseable {
         this.pausedMode      = PLAYING_TIMING_MODE;
         this.waitingForTurns = false;
 
-        this.loopPending   = false;
-        this.loopCompleted = false;
-        this.seekRunning   = false;
+        this.loopPending = false;
+        this.seekRunning = false;
 
         this.presentationSink   = null;
         this.localInterfaceMode = LocalInterfaceMode.NONE;
@@ -1605,8 +1595,7 @@ public final class ClientSession implements AutoCloseable {
         this.tickEffects = null;
         this.soundPlayer = null;
 
-        this.pacingStatistics = new LivePacingStatistics(System.nanoTime());
-        this.turnListener     = null;
+        this.turnListener = null;
 
         this.locale              = GameLocaleUtils.FALLBACK;
         this.audioSet            = SoundPathResolver.AudioSet.REMASTERED;
@@ -1618,7 +1607,7 @@ public final class ClientSession implements AutoCloseable {
         this.soundPlayback = null;
         this.soundFiles    = new ScrSoundFiles(this.installation.getResources());
 
-        this.phaseTiming = null;
+        this.soundSection = null;
 
         this.messageLayout = null;
         this.textTables    = null;
@@ -2273,15 +2262,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the frame phase timing that the simulation frames and the sound work of the session are added to.
+     * Sets the profile section that the sound work of the session is measured in.
      *
-     * @param phaseTiming the opened frame phase timing, or {@code null} while no timing is recorded
+     * @param soundSection the section, or {@code null} to measure nothing
      */
-    public void setPhaseTiming(@Nullable FrameTiming phaseTiming) {
-        this.phaseTiming = phaseTiming;
+    public void setSoundSection(@Nullable ProfileSection soundSection) {
+        this.soundSection = soundSection;
 
         if (this.soundPlayback != null) {
-            this.soundPlayback.setPhaseTiming(phaseTiming);
+            this.soundPlayback.setSoundSection(soundSection);
         }
     }
 
@@ -2326,6 +2315,22 @@ public final class ClientSession implements AutoCloseable {
         SessionNetwork<?> network = this.sessionNetwork;
 
         return network == null ? null : network.findPacer();
+    }
+
+    /**
+     * @return the network session of a session game once it exists, or {@code null} for any other game and before
+     */
+    public @Nullable NetworkSession findNetworkSession() {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        return network == null ? null : network.findSession();
+    }
+
+    /**
+     * @return the network turn stream of a live network game ({@link LiveGame#getTransport()}), or {@code null} for any other game
+     */
+    public @Nullable LockstepTransport findTransport() {
+        return this.liveGame == null ? null : this.liveGame.getTransport();
     }
 
     /**
@@ -2485,26 +2490,6 @@ public final class ClientSession implements AutoCloseable {
      */
     public boolean isWaitingForTurns() {
         return this.waitingForTurns;
-    }
-
-    /**
-     * Records a frame the client presented, for the live pacing report ({@link #reportLivePacing()}).
-     */
-    void recordPresentedFrame() {
-        this.pacingStatistics.recordPresentedFrame();
-    }
-
-    /**
-     * Logs the pacing of a network game once a second at {@code INFO} ({@code LIVE PACING}): the frames simulated per second with their
-     * average and longest simulation time, the frames presented per second, and the milliseconds per second the game waited for players' turns
-     * with its longest single wait. The period of any other session is discarded without a log.
-     */
-    void reportLivePacing() {
-        String report = this.pacingStatistics.takeReport(System.nanoTime());
-
-        if (report != null && this.isNetworkGame()) {
-            LOGGER.info("LIVE PACING: " + report);
-        }
     }
 
     /**
@@ -2996,7 +2981,7 @@ public final class ClientSession implements AutoCloseable {
             // One set of sound channels per session; a restart reuses it.
             if (this.soundPlayback == null) {
                 this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.soundFiles, this.audio);
-                this.soundPlayback.setPhaseTiming(this.phaseTiming);
+                this.soundPlayback.setSoundSection(this.soundSection);
             }
 
             this.soundPlayback.setEnabled(this.soundEffectsEnabled);
@@ -3806,9 +3791,9 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
-     * turns for its frame arrived, under the watchdog and the pacing statistics ({@link ReplayRuntime#runTick()}). A session game's loop runs
-     * through its network game once the network session exists and the participants' inputs let it; until then it waits as for a turn. A failed
-     * loop is retained as the stopping reason.
+     * turns for its frame arrived, under the watchdog ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once
+     * the network session exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the
+     * stopping reason.
      *
      * @return {@code true} if a frame completed, {@code false} otherwise
      */
@@ -3835,8 +3820,6 @@ public final class ClientSession implements AutoCloseable {
             }
 
             SimulationWatchdog frameWatchdog = this.watchdog;
-            long stepStart = System.nanoTime();
-            boolean ran = false;
 
             if (frameWatchdog != null) {
                 frameWatchdog.begin(this.state.getCurrentFrame());
@@ -3845,9 +3828,7 @@ public final class ClientSession implements AutoCloseable {
             try {
                 ReplayRuntime current = this.requireRuntime();
 
-                ran = current.runTick();
-
-                if (ran) {
+                if (current.runTick()) {
                     return true;
                 }
 
@@ -3861,12 +3842,6 @@ public final class ClientSession implements AutoCloseable {
                 if (frameWatchdog != null) {
                     frameWatchdog.end();
                 }
-
-                // A session game's attempt that ran no tick is no frame: its turn wait goes on.
-                if (ran || network == null) {
-                    this.pacingStatistics.endTurnWait(stepStart);
-                    this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
-                }
             }
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
@@ -3876,29 +3851,25 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Notes that the live game waits for a network player's turn ({@link #isWaitingForTurns()}) under the pacing statistics.
+     * Notes that the live game waits for a network player's turn ({@link #isWaitingForTurns()}).
      *
      * @return {@code false}: no frame completed
      */
     private boolean waitForTurns() {
         this.waitingForTurns = true;
-        this.pacingStatistics.beginTurnWait(System.nanoTime());
 
         return false;
     }
 
     /**
-     * Notes a game loop that the simulation ran, its tick and whether it completed its frame (it ran one and did not end the game), which the
-     * session follows after the loop's tick ({@link #followLoop}). The listener only reads the game.
+     * Notes a game loop that the simulation ran, which the session follows after the loop's tick ({@link #followLoop}). The listener only reads
+     * the game.
      *
      * @param game the engine game after the loop
      * @param tick the tick of the loop
      */
     private void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
-        ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
-
-        this.loopPending   = true;
-        this.loopCompleted = replaySession != null && replaySession.isFrameCompleted();
+        this.loopPending = true;
     }
 
     /**
@@ -3927,10 +3898,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: a loop that completed its
-     * frame counts as a simulation tick of the phase timing, then the loop's effects play ({@link TickEffects#play()}): its sounds when it was
-     * audible and its presentation through the presentation sink ({@link #setPresentationSink}). A failure, also one of an effect, is retained
-     * as the stopping reason.
+     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: the loop's effects play
+     * ({@link TickEffects#play()}): its sounds when it was audible and its presentation through the presentation sink
+     * ({@link #setPresentationSink}). A failure, also one of an effect, is retained as the stopping reason.
      *
      * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
      */
@@ -3942,10 +3912,6 @@ public final class ClientSession implements AutoCloseable {
         this.loopPending = false;
 
         try {
-            if (this.loopCompleted && this.phaseTiming != null) {
-                this.phaseTiming.addSimulationTick();
-            }
-
             TickEffects effects = this.tickEffects;
 
             if (effects != null) {

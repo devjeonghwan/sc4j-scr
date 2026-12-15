@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.base.log.LogSink;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
@@ -67,7 +66,7 @@ import java.util.function.BooleanSupplier;
  * rules: {@link EngineRoomClient}s over an in-memory network with latency, jitter and loss, each machine's game a headless {@link ClientSession}
  * on the room's network game ({@link ClientSession#startSession}). Every machine runs the same commands at the same frames with the same shared
  * state hashes and no desync; a chat line reaches the other machines; a machine that leaves ends its game and answers the others until they
- * took its departure, which they record as Leave Game; each machine's network game logs its statistics once a second. The native LAN game
+ * took its departure, which they record as Leave Game. The native LAN game
  * ({@link LanReferenceGame}) of the same setups, seed and commands, each submitted to run at the frame the session game ran it, records the same
  * commands with the same shared state hashes of every frame, and the session game's replay plays back at its game speed with the same shared
  * state hashes of every frame.
@@ -128,8 +127,6 @@ final class ScrSessionGameTest {
      */
     private static final int LAN_COMMAND_DELAY = 3;
     private static final @NotNull String REPLAY_FILE_NAME = "session.rep";
-    private static final @NotNull String STATISTICS_LINE = "NETWORK GAME: ";
-    private static final long MILLIS_PER_SECOND = 1000L;
 
     /**
      * Lists no games and opens no sockets: the test joins the host's room directly.
@@ -343,32 +340,6 @@ final class ScrSessionGameTest {
     }
 
     /**
-     * Collects the statistics lines of the network games.
-     */
-    private static final class StatisticsLines implements LogSink {
-        private final @NotNull List<@NotNull String> lines;
-
-        private StatisticsLines() {
-            this.lines = Collections.synchronizedList(new ArrayList<>());
-        }
-
-        @Override
-        public void write(@NotNull LogLevel level, @NotNull String line) {
-            if (line.contains(STATISTICS_LINE)) {
-                this.lines.add(line);
-            }
-        }
-
-        private int count(@NotNull NativePeerIds peerIds) {
-            String prefix = STATISTICS_LINE + peerIds.getLocalPeer() + " at tick";
-
-            synchronized (this.lines) {
-                return (int) this.lines.stream().filter(line -> line.contains(prefix)).count();
-            }
-        }
-    }
-
-    /**
      * One machine: its network, its room client and, once the room's game started, its game session with the shared state hash of each frame it
      * ran.
      */
@@ -385,7 +356,6 @@ final class ScrSessionGameTest {
         private final @NotNull Set<@NotNull Long> commandedFrames;
         private final @NotNull List<@NotNull Integer> chatSenders;
 
-        private long firstFrameMillis;
         private long leaveMillis;
         private long closeMillis;
 
@@ -402,9 +372,8 @@ final class ScrSessionGameTest {
             this.commandedFrames = new HashSet<>();
             this.chatSenders     = new ArrayList<>();
 
-            this.firstFrameMillis = -1L;
-            this.leaveMillis      = -1L;
-            this.closeMillis      = -1L;
+            this.leaveMillis = -1L;
+            this.closeMillis = -1L;
         }
 
         private @NotNull ClientSession requireSession() {
@@ -494,17 +463,15 @@ final class ScrSessionGameTest {
 
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull List<@NotNull Machine> machines;
-    private final @NotNull StatisticsLines statistics;
     private long millis;
 
     private @Nullable ScrInstallation installation;
     private @NotNull LogLevel previousLevel;
 
     ScrSessionGameTest() {
-        this.memory     = new InMemoryDatagramNetwork();
-        this.machines   = new ArrayList<>();
-        this.statistics = new StatisticsLines();
-        this.millis     = 0L;
+        this.memory   = new InMemoryDatagramNetwork();
+        this.machines = new ArrayList<>();
+        this.millis   = 0L;
 
         this.installation  = null;
         this.previousLevel = Logging.getLevel();
@@ -516,12 +483,10 @@ final class ScrSessionGameTest {
         this.previousLevel = Logging.getLevel();
 
         Logging.setLevel(LogLevel.INFO);
-        Logging.addSink(this.statistics);
     }
 
     @AfterEach
     void tearDown() {
-        Logging.removeSink(this.statistics);
         Logging.setLevel(this.previousLevel);
         this.leaveGames();
 
@@ -550,7 +515,6 @@ final class ScrSessionGameTest {
         this.play(null);
         this.assertSameGame(2);
         this.assertChat();
-        this.assertStatistics();
     }
 
     @Test
@@ -611,7 +575,6 @@ final class ScrSessionGameTest {
 
         this.assertSameGame(4);
         this.assertChat();
-        this.assertStatistics();
     }
 
     @Test
@@ -952,10 +915,6 @@ final class ScrSessionGameTest {
         if (session.stepFrame(false)) {
             Game game = session.getGame();
 
-            if (machine.firstFrameMillis < 0L) {
-                machine.firstFrameMillis = this.millis;
-            }
-
             machine.sharedHashes.put((long) game.getCurrentFrame(), game.getEngineGame().computeSharedStateHash());
         }
 
@@ -1198,20 +1157,6 @@ final class ScrSessionGameTest {
 
         for (Machine machine : this.machines.subList(1, this.machines.size())) {
             Assertions.assertEquals(List.of(sender), machine.chatSenders, machine.name);
-        }
-    }
-
-    /**
-     * Asserts that each machine's network game logged its statistics about once a second of its game's clock.
-     */
-    private void assertStatistics() {
-        for (Machine machine : this.machines) {
-            long seconds = (this.millis - machine.firstFrameMillis) / MILLIS_PER_SECOND;
-            int lines = this.statistics.count(machine.requirePeerIds());
-
-            Assertions.assertTrue(seconds > 1L, machine.name);
-            Assertions.assertTrue(lines >= seconds * MILLIS_PER_SECOND / (MILLIS_PER_SECOND + FRAME_MILLIS) - 1 && lines <= seconds + 1,
-                                  machine.name + ": " + lines + " lines in " + seconds + " s");
         }
     }
 
