@@ -1913,11 +1913,20 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return {@code true} if a live single-player game is held by a game popup or glue options popup, {@code false} otherwise
+     * @return {@code true} if a game dialog is open over the game: a game popup ({@link #isGamePopupOpen}), the menus' popup
+     * ({@link #isGluePopupOverGame}), a console dialog ({@link ConsoleView#isDialogOpen}) or the network waiting dialog
+     * ({@link #isNetworkWaitDialogOpen}), {@code false} otherwise
+     */
+    boolean isGameDialogOpen() {
+        return this.isGamePopupOpen() || this.isGluePopupOverGame() || this.consoleView != null && this.consoleView.isDialogOpen() ||
+               this.isNetworkWaitDialogOpen();
+    }
+
+    /**
+     * @return {@code true} if a live single-player game is held by a game dialog ({@link #isGameDialogOpen}), {@code false} otherwise
      */
     boolean isSinglePlayerPaused() {
-        return this.session != null && this.requireSession().isLive() && !this.requireSession().isNetworkGame() &&
-               (this.isGamePopupOpen() || this.isGluePopupOverGame());
+        return this.session != null && this.requireSession().isLive() && !this.requireSession().isNetworkGame() && this.isGameDialogOpen();
     }
 
     /**
@@ -1983,14 +1992,21 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if the scroll pauses: no console layout, a popup over a live game or a confined pointer, {@code false} otherwise
+             * @return {@code true} if the scroll pauses: no console layout or a confined pointer, {@code false} otherwise
              */
             @Override
             public boolean isScrollPaused() {
                 ConsoleLayout layout = Main.this.consoleView == null ? null : Main.this.consoleView.getLayout();
 
-                return layout == null || Main.this.requireSession().isLive() && Main.this.isGamePopupOpen() ||
-                       Main.this.gameClientState.isPointerConfined();
+                return layout == null || Main.this.gameClientState.isPointerConfined();
+            }
+
+            /**
+             * @return {@code true} if a game dialog is open over the game ({@link Main#isGameDialogOpen}), {@code false} otherwise
+             */
+            @Override
+            public boolean isGameDialogOpen() {
+                return Main.this.isGameDialogOpen();
             }
 
             /**

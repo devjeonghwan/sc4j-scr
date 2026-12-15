@@ -18,12 +18,12 @@ import org.jetbrains.annotations.NotNull;
  * scroll step table at every interface tick ({@link #updateTick}) while scroll keys are held or the pointer rests in an edge zone of the game view,
  * at the key and edge scroll speeds of the options. The scroll moves the game screen's top-left corner in whole map pixels
  * ({@link GameScreenCamera#ofPlayView}); the edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX},
- * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so, and runs on during a drag; the key scroll and the
- * edge scroll do not move the camera while the host blocks them ({@link Host#isCameraInputBlocked}). The pointer comes from
- * the game screen's pointer ({@link #updateTick}), which the client gives as the system cursor inside the window; the keys come from the host's
- * key states, not from the screen's key events, and the camera's zoom animates on the client's frame time ({@link ClientCamera#advanceZoom}).
- * Its slash commands are the engine camera commands of the shown game's camera and the native scroll, and SC:R's own zoom and drag panning
- * commands ({@link #registerCommands}).
+ * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so and while a game dialog is open over the game
+ * ({@link Host#isGameDialogOpen}), and runs on during a drag; the key scroll and the edge scroll do not move the camera while the host blocks
+ * them ({@link Host#isCameraInputBlocked}). The pointer comes from the game screen's pointer ({@link #updateTick}), which the client gives as the
+ * system cursor inside the window; the keys come from the host's key states, not from the screen's key events, and the camera's zoom animates on
+ * the client's frame time ({@link ClientCamera#advanceZoom}). Its slash commands are the engine camera commands of the shown game's camera and the
+ * native scroll, and SC:R's own zoom and drag panning commands ({@link #registerCommands}).
  * <p>
  * A Center View scroll that a trigger starts ({@link #startCenterView}) moves the whole view toward its target instead
  * ({@link GameScreenCamera#ofWholeView}), one step of the table's speed row {@value #CENTER_VIEW_SPEED} at every interface tick unless the host
@@ -65,12 +65,20 @@ public final class ScrCameraDriver implements CameraDriver {
         @NotNull ClientCamera getClientCamera();
 
         /**
-         * @return {@code true} if the scroll pauses and the edge direction clears, for example while a popup covers a live game, {@code false} otherwise
+         * @return {@code true} if the scroll pauses and the edge direction clears, for example while the selection box confines the pointer,
+         * {@code false} otherwise
          */
         boolean isScrollPaused();
 
         /**
-         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game, {@code false} otherwise
+         * @return {@code true} if a game dialog is open over the game (a menu page, a popup, a console dialog or the network waiting dialog),
+         * which pauses the edge and key scroll but not a Center View scroll, {@code false} otherwise
+         */
+        boolean isGameDialogOpen();
+
+        /**
+         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game,
+         * {@code false} otherwise
          */
         boolean isCenterViewPaused();
 
@@ -190,7 +198,7 @@ public final class ScrCameraDriver implements CameraDriver {
             return;
         }
 
-        if (this.host.isScrollPaused()) {
+        if (this.host.isScrollPaused() || this.host.isGameDialogOpen()) {
             this.scroll.clearEdge();
 
             return;

@@ -21,8 +21,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Verifies that SC:R's camera driver scrolls one native step per interface tick by keys and edge zones, runs the Center View scroll and registers
- * the camera commands.
+ * Verifies that SC:R's camera driver scrolls one native step per interface tick by keys and edge zones unless a game dialog is open, runs the
+ * Center View scroll and registers the camera commands.
  */
 final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -75,6 +75,7 @@ final class ScrCameraDriverTest {
         private final @NotNull Set<ScrCameraInput> blockedInputs;
 
         private boolean paused;
+        private boolean gameDialogOpen;
         private boolean centerViewPaused;
         private @Nullable Key heldKey;
 
@@ -83,6 +84,7 @@ final class ScrCameraDriverTest {
             this.blockedInputs = EnumSet.noneOf(ScrCameraInput.class);
 
             this.paused           = false;
+            this.gameDialogOpen   = false;
             this.centerViewPaused = false;
             this.heldKey          = null;
         }
@@ -95,6 +97,11 @@ final class ScrCameraDriverTest {
         @Override
         public boolean isScrollPaused() {
             return this.paused;
+        }
+
+        @Override
+        public boolean isGameDialogOpen() {
+            return this.gameDialogOpen;
         }
 
         @Override
@@ -267,6 +274,29 @@ final class ScrCameraDriverTest {
     }
 
     @Test
+    void update_tick_should_take_no_held_key_and_no_edge_while_a_game_dialog_is_open() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+
+        host.gameDialogOpen = true;
+        host.heldKey        = Key.LEFT;
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(0, driver.getScrollEdgeX(), "the edge clears");
+        Assertions.assertEquals(TARGET_X, view.getX(), "the held key does not scroll");
+        Assertions.assertEquals(TARGET_Y, view.getY());
+
+        host.gameDialogOpen = false;
+        host.heldKey        = Key.RIGHT;
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(TARGET_X + STEP_UNIT, view.getX(), "the key scroll runs again once the dialog closes: step 1");
+    }
+
+    @Test
     void update_tick_should_clear_the_edge_and_keep_the_camera_while_the_edge_scroll_is_blocked() {
         GameViewport viewport = createViewport();
         ClientCamera camera = createCamera(viewport);
@@ -352,6 +382,22 @@ final class ScrCameraDriverTest {
         Assertions.assertEquals(TARGET_Y, view.getY());
         Assertions.assertEquals(0, driver.getScrollEdgeX(), "the edge clears while the Center View runs");
         Assertions.assertEquals(0, arrivals.get());
+    }
+
+    @Test
+    void update_tick_should_step_the_center_view_while_a_game_dialog_is_open() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofWholeView(camera, viewport);
+
+        host.gameDialogOpen = true;
+        driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, () -> {
+        });
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP, view.getX(), "step 1 of the Center View row");
     }
 
     @Test
