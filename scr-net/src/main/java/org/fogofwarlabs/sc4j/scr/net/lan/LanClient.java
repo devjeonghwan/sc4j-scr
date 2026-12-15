@@ -80,7 +80,7 @@ public final class LanClient implements ScrRoomClient {
      *
      * @param work       the scope the discovery's and the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
-     * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
+     * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
      * @return the created {@link LanClient} instance
      * @throws IOException if the multicast socket cannot be opened
      */
@@ -95,7 +95,7 @@ public final class LanClient implements ScrRoomClient {
      * @param work       the scope the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network
-     * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
+     * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
      * @return the created {@link LanClient} instance
      */
     public static @NotNull LanClient open(@NotNull WorkScope work,
@@ -164,11 +164,8 @@ public final class LanClient implements ScrRoomClient {
      */
     private @Nullable SavedGame savedGame;
     /**
-     * The folder a joiner searches for the saved game an advertisement names ({@link #setSaveDirectory}).
-     */
-    private @Nullable Path saveDirectory;
-    /**
-     * The format of the multiplayer saved games of the client's product ({@code mlx} or {@code mlt} files).
+     * The format of the multiplayer saved games of the client's product ({@code mlx} or {@code mlt} files) that a joiner searches its map
+     * folders for ({@link #setSaveGameKind}).
      */
     private @NotNull ScrSaveFormat saveFormat;
     /**
@@ -212,7 +209,6 @@ public final class LanClient implements ScrRoomClient {
         this.mapFolders = mapFolders;
 
         this.savedGame        = null;
-        this.saveDirectory    = null;
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
         this.savedGameMissing = false;
 
@@ -431,16 +427,13 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Sets the folder a joiner searches for the saved game an advertisement names and the kind of its files. Takes
-     * effect for the next join.
+     * Sets the kind of the files a joiner searches its map folders for when an advertisement names a saved game. Takes effect for the next join.
      *
-     * @param directory the multiplayer saved game folder, or {@code null} for none (a saved game then cannot be joined)
-     * @param kind      the kind of the client's multiplayer saved games
+     * @param kind the kind of the client's multiplayer saved games
      */
     @Override
-    public void setSaveDirectory(@Nullable Path directory, @NotNull SaveGameKind kind) {
-        this.saveDirectory = directory;
-        this.saveFormat    = new ScrSaveFormat(kind);
+    public void setSaveGameKind(@NotNull SaveGameKind kind) {
+        this.saveFormat = new ScrSaveFormat(kind);
     }
 
     /**
@@ -724,17 +717,16 @@ public final class LanClient implements ScrRoomClient {
             ProviderSession.JoinState joinState = current.pollJoin();
 
             if (joinState == ProviderSession.JoinState.JOINED) {
-                // A saved game requires a local file with the advertised id.
+                // A saved game requires a local file with the advertised id in the map folders.
                 GameInformation listed = this.getGameInformation();
                 SavedGame saved = null;
 
                 if (listed != null && listed.getSaveGameId() != 0) {
-                    Path directory = this.saveDirectory;
-
-                    saved = directory == null ? null : SavedGame.find(directory, this.saveFormat, (int) listed.getSaveGameId());
+                    saved = SavedGame.find(this.mapFolders, this.saveFormat, (int) listed.getSaveGameId());
 
                     if (saved == null) {
-                        LOGGER.warning("LAN JOIN: no saved game of save id 0x" + Long.toHexString(listed.getSaveGameId()) + " in " + directory);
+                        LOGGER.warning("LAN JOIN: no saved game of save id 0x" + Long.toHexString(listed.getSaveGameId()) + " in " +
+                                       this.mapFolders.getReadFolders());
                         this.leave();
 
                         this.savedGameMissing = true;

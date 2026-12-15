@@ -268,12 +268,11 @@ public interface ScrRoomClient extends AutoCloseable {
     @Nullable Path getMapPath();
 
     /**
-     * Sets the folder a joiner searches for the saved game an advertisement names and the kind of its files. Takes effect for the next join.
+     * Sets the kind of the files a joiner searches its map folders for when an advertisement names a saved game. Takes effect for the next join.
      *
-     * @param directory the multiplayer saved game folder, or {@code null} for none (a saved game then cannot be joined)
-     * @param kind      the kind of the client's multiplayer saved games
+     * @param kind the kind of the client's multiplayer saved games
      */
-    void setSaveDirectory(@Nullable Path directory, @NotNull SaveGameKind kind);
+    void setSaveGameKind(@NotNull SaveGameKind kind);
 
     /**
      * @return the saved game the hosted or joined room loads, or {@code null} for a new game

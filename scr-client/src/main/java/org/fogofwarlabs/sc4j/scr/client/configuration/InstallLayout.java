@@ -174,8 +174,8 @@ public final class InstallLayout {
     }
 
     /**
-     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only map folder a network
-     * joiner searches, with all its subfolders, the replay and saved game folders among them.
+     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only folder a network
+     * joiner searches for a map or a saved game, with all its subfolders, the replay and saved game folders among them.
      *
      * @return the mod's map folder
      */

@@ -62,6 +62,10 @@ final class LanSavedGameTest {
     private static final int INSTRUCTION_LIMIT = 100_000;
 
     private static final @NotNull String SAVE_NAME = "lansave";
+    /**
+     * The folder of a client's map folder that its network saved games are written to.
+     */
+    private static final @NotNull String SAVE_FOLDER = "Save";
     private static final @NotNull String MAP_NAME = "(4)Blood Bath.scm";
     private static final @NotNull String SCENARIO = "staredit\\scenario.chk";
 
@@ -148,6 +152,20 @@ final class LanSavedGameTest {
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + this.getFrame() + ": " + this.runtime.getFailure());
         }
+    }
+
+    /**
+     * Creates a client's map folder holding a copy of the map.
+     *
+     * @param mapPath the map file
+     * @param folder  the map folder
+     * @return the map folder
+     * @throws IOException if the folder cannot be created or the map cannot be copied
+     */
+    private static @NotNull Path copyMap(@NotNull Path mapPath, @NotNull Path folder) throws IOException {
+        Files.copy(mapPath, Files.createDirectories(folder).resolve(String.valueOf(mapPath.getFileName())));
+
+        return folder;
     }
 
     /**
@@ -434,7 +452,7 @@ final class LanSavedGameTest {
      * Fails without the installed game and its melee maps; skipped when the network does not deliver the discovery in
      * time.
      *
-     * @param folders the temporary folder of the clients' saved games
+     * @param folders the temporary folder of the clients' map folders, each with the map and the saved games in its {@code Save} folder
      */
     @Test
     void saved_game_reloads_into_a_new_lobby_and_continues_in_sync(@TempDir @NotNull Path folders) throws Exception {
@@ -442,18 +460,18 @@ final class LanSavedGameTest {
 
         byte[] mapFile = Files.readAllBytes(mapPath);
         ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
-        Path savesA = folders.resolve("a");
-        Path savesB = folders.resolve("b");
+        Path mapsA = copyMap(mapPath, folders.resolve("a"));
+        Path mapsB = copyMap(mapPath, folders.resolve("b"));
+        Path savesA = mapsA.resolve(SAVE_FOLDER);
+        Path savesB = mapsB.resolve(SAVE_FOLDER);
         long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
         Map<Integer, Integer> originalHashes = new HashMap<>();
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             LanClient clientA = LanClient.open(TestWorkUtils.getScope(), "playera",
-                                                MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER));
-             LanClient clientB = LanClient.open(TestWorkUtils.getScope(), "playerb",
-                                                MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER))) {
-            clientA.setSaveDirectory(savesA, SaveGameKind.MULTIPLAYER);
-            clientB.setSaveDirectory(savesB, SaveGameKind.MULTIPLAYER);
+             LanClient clientA = LanClient.open(TestWorkUtils.getScope(), "playera", MapFolders.of(List.of(mapsA), LanMapTransfer.DOWNLOAD_FOLDER));
+             LanClient clientB = LanClient.open(TestWorkUtils.getScope(), "playerb", MapFolders.of(List.of(mapsB), LanMapTransfer.DOWNLOAD_FOLDER))) {
+            clientA.setSaveGameKind(SaveGameKind.MULTIPLAYER);
+            clientB.setSaveGameKind(SaveGameKind.MULTIPLAYER);
 
             // The original game: A hosts, B joins, two computers.
             int originalPort = LanTestPortUtils.bindFreePort(port -> clientA.host("s4joriginal",
