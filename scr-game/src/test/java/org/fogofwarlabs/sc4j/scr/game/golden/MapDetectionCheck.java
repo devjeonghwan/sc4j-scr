@@ -25,7 +25,8 @@ import java.util.List;
  * classifies the run like the replay detection ({@link Classification}).
  * <p>
  * The game is created with the code constants of the installed executable, the map archive as the game's source file (both only for a map archive,
- * not for a raw scenario) and a fixed seed, as a melee game against one Zerg computer or as a Use Map Settings game. The run is an {@code error} when
+ * not for a raw scenario) and a fixed seed, as a melee game against one Zerg computer or as a Use Map Settings game, and starts its session as the
+ * client starts it ({@link LiveGame#startSession}), which supplies the local outgoing turn and the turn limits. The run is an {@code error} when
  * the game cannot be set up, fails (an exception or a stall), ends at an EUD access that the native game does not serve either, or completes fewer
  * than {@value #FRAMES} frames; it is {@code ok} otherwise.
  */
@@ -95,6 +96,7 @@ final class MapDetectionCheck {
             runtime.setSourceFile(GameSourceFile.read(map));
         }
 
+        game.startSession(state, runtime.getFrameTiming());
         runtime.start(0);
 
         ReplayRunScenario run = new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> game.exchangeTurn(state.getCurrentFrame()));

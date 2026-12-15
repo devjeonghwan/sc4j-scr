@@ -37,10 +37,6 @@ public enum ExternalInput {
      * The maps folder of {@link #INSTALLATION}, the first name for {@link #resolveFile}.
      */
     public static final @NotNull String MAPS_FOLDER = "Maps";
-    /**
-     * The folder of test maps inside {@link #MAPS_FOLDER}, the second name for {@link #resolveFile}.
-     */
-    public static final @NotNull String TEST_MAPS_FOLDER = "test";
 
     private final @NotNull String propertyName;
     private final @NotNull String description;

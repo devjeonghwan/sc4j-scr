@@ -293,7 +293,7 @@ final class ComputerOrdersTest {
 
     @Test
     void computer_does_not_repair_building_with_full_hit_points_and_damaged_shields() throws IOException {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "eud_com.scx");
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
 
         Map<Long, Integer> words = NetworkReplayScenario.collectResourceWords(ExternalInput.INSTALLATION.getPath(), map,
                                                                               GameTestResources.REPLAY_EUD_COMPUTER_SHIELD_REPAIR_DESYNC,

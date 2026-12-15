@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,7 @@ final class EudStormArchivesTest {
     @Test
     void storm_archive_regions_match_the_native_recording() throws IOException {
         Path executable = ExternalInput.INSTALLATION.resolveFile(GameData.EXECUTABLE_DIRECTORY, GameData.EXECUTABLE_FILE_NAME);
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "eud_com.scx").toAbsolutePath();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toAbsolutePath();
         NativeCodeConstants constants = new NativeCodeConstants();
 
         Assertions.assertTrue(constants.loadExecutable(executable));

@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
@@ -250,14 +251,14 @@ final class LanUseMapSettingsGameTest {
 
 
     /**
-     * Checks that the host creates the lobby of {@code Maps/test/zergling.scm} (a map whose eight slots are human, one force, trigger-made
+     * Checks that the host creates the lobby of {@link GameTestResources#MAP_ZERGLING_BLOOD} (a map whose eight slots are human, one force, trigger-made
      * zerglings), the joiner takes its slot, the countdown runs, both pass the ready room ({@link LanLobby#updateBriefing()}) and both games take the
      * turn stream over ({@link LanTurnTransport}). Each player then moves its zerglings; every Sync command must match the receiver's own record and
      * both simulations must hash alike every frame.
      */
     @Test
     void both_players_move_their_zerglings_and_every_sync_matches() throws Exception {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "zergling.scm");
+        Path mapPath = GameTestResources.getPath(GameTestResources.MAP_ZERGLING_BLOOD);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
@@ -265,7 +266,7 @@ final class LanUseMapSettingsGameTest {
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
         Network network = new Network();
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", "zergling.scm", mapFile.length, 0);
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", mapPath.getFileName().toString(), mapFile.length, 0);
 
         network.hostSession.createGame("game", "statistics", "", PlayerTable.PLAYABLE_PLAYER_SLOTS, 0, 0, 0, gameData, "host", "");
 

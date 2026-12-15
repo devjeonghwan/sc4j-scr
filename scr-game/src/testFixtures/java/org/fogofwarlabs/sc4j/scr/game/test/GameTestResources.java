@@ -185,6 +185,14 @@ public final class GameTestResources {
      */
     public static final @NotNull String MAP_EUD_CIVILIZATION_DEFENSE = "maps/user/eud-civ.scx";
     /**
+     * The EUD worm growing Use Map Settings user map of {@link #REPLAY_EUD_WORM_GROWING}, also a case of the map detection.
+     */
+    public static final @NotNull String MAP_EUD_WORM_GROWING = "maps/user/eud-worm.scx";
+    /**
+     * A Use Map Settings user map whose eight slots are human in one force and whose triggers make zerglings, also a case of the map detection.
+     */
+    public static final @NotNull String MAP_ZERGLING_BLOOD = "maps/user/zergling-blood.scm";
+    /**
      * A single-player map of the classic map archive whose briefing plays WAV files from the map archive.
      */
     public static final @NotNull String MAP_ARCHIVE_NEW_AVALON = "maps/archive/new-avalon.scm";

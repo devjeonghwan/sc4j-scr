@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.jetbrains.annotations.NotNull;
@@ -199,7 +200,7 @@ final class LanClientLiveTest {
      */
     @Test
     void hosted_eud_map_advertises_the_eud_and_original_limits_flags() throws Exception {
-        Path eudPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "eud_com.scx");
+        Path eudPath = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
         Path meleePath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
         try (LanClient host = LanClient.open("hostplayer", NO_MAP_FOLDERS)) {

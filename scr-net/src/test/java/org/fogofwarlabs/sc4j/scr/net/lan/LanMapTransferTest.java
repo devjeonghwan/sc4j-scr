@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
@@ -102,7 +103,7 @@ final class LanMapTransferTest {
      */
     private static final long FED_MAP_SEED = 11;
     /**
-     * The fewest percent values the zergling.scm download reports.
+     * The fewest percent values the zergling-blood.scm download reports.
      */
     private static final int MINIMUM_ZERGLING_PERCENT_VALUES = 3;
     /**
@@ -310,15 +311,15 @@ final class LanMapTransferTest {
     @RequiresInstallation
     @Test
     void joiner_without_the_map_downloads_zergling_and_bottleneck_byte_for_byte(@TempDir @NotNull Path folder) throws Exception {
-        Path zergling = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "zergling.scm");
+        Path zergling = GameTestResources.getPath(GameTestResources.MAP_ZERGLING_BLOOD);
         Path bottleneck = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME);
 
         List<Integer> zerglingPercents = downloadAndVerifyMap(zergling, folder.resolve("zergling"));
         List<Integer> bottleneckPercents = downloadAndVerifyMap(bottleneck, folder.resolve("bottleneck"));
 
-        System.out.println("LAN MAP TRANSFER PERCENTS: zergling.scm " + zerglingPercents + ", (2)Bottleneck.scm " + bottleneckPercents);
+        System.out.println("LAN MAP TRANSFER PERCENTS: zergling-blood.scm " + zerglingPercents + ", (2)Bottleneck.scm " + bottleneckPercents);
 
-        // Bottleneck (68376 bytes) passes through more percent values than zergling.scm (35255 bytes).
+        // Bottleneck (68376 bytes) passes through more percent values than zergling-blood.scm (35255 bytes).
         Assertions.assertTrue(zerglingPercents.size() > MINIMUM_ZERGLING_PERCENT_VALUES, zerglingPercents.toString());
         Assertions.assertTrue(bottleneckPercents.size() > zerglingPercents.size(), bottleneckPercents + " / " + zerglingPercents);
     }

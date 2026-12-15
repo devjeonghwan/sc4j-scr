@@ -406,7 +406,7 @@ final class UnitTerranConstructionTest {
 
     @Test
     void builder_without_ground_weapon_keeps_native_sync_words_through_facing_check() throws IOException {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "civ.scx");
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE);
 
         Map<Long, Integer> words = NetworkReplayScenario.collectResourceWords(ExternalInput.INSTALLATION.getPath(), map,
                                                                               GameTestResources.REPLAY_CIVILIZATION_DEFENSE_BUILDER_DESYNC,

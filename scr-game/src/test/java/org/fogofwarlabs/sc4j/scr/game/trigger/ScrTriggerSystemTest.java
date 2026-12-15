@@ -647,7 +647,7 @@ final class ScrTriggerSystemTest {
     @RequiresInstallation
     @Test
     void defeat_releases_player_classic_trigger_list() throws IOException {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, "eud_com.scx");
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
 
         Map<Long, Integer> words = NetworkReplayScenario.collectResourceWords(ExternalInput.INSTALLATION.getPath(), map,
                                                                               GameTestResources.REPLAY_EUD_COMPUTER_DEFEAT_DESYNC,

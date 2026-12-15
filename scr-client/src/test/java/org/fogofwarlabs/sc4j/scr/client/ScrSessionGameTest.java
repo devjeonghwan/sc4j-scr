@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -74,7 +75,6 @@ import java.util.function.BooleanSupplier;
 final class ScrSessionGameTest {
     private static final @NotNull String MELEE_MAP = "(4)Blood Bath.scm";
     private static final @NotNull String MELEE_MAP_NAME = "Blood Bath";
-    private static final @NotNull String USE_MAP_SETTINGS_MAP = "zergling.scm";
     private static final @NotNull String USE_MAP_SETTINGS_MAP_NAME = "zergling";
     private static final @NotNull String ROOM_NAME = "session game";
     private static final @NotNull String PLAYER_NAME_PREFIX = "player";
@@ -670,7 +670,7 @@ final class ScrSessionGameTest {
 
     @Test
     void two_players_pass_the_ready_room_and_play_a_use_map_settings_game_alike(@TempDir @NotNull Path folder) throws IOException {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, USE_MAP_SETTINGS_MAP);
+        Path mapPath = GameTestResources.getPath(GameTestResources.MAP_ZERGLING_BLOOD);
 
         this.openRoom(folder, mapPath, USE_MAP_SETTINGS_MAP_NAME, RoomGameOptions.USE_MAP_SETTINGS, 2);
 

@@ -348,16 +348,14 @@ final class ClientSessionTest {
     private static final @NotNull String LAST_REPLAY_FILE_NAME = "LastReplay.rep";
 
     /**
-     * The installed EUD test map whose first view read stops the frame, the frames the stopped game may run, and the Stop command type.
+     * The frames a live game of the EUD worm growing map, whose first view read stops the frame, may run after the stop, and the Stop command type.
      */
-    private static final @NotNull String EUD_MAP = "worm.scx";
     private static final int MAXIMUM_STOP_FRAMES = 1000;
     private static final int STOP_COMMAND_TYPE = 0x1A;
 
     /**
-     * The installed civilization defense map and the frames its live game runs before its replay is viewed.
+     * The frames the live game of the civilization defense map runs before its replay is viewed.
      */
-    private static final @NotNull String CIVILIZATION_DEFENSE_MAP = "civ.scx";
     private static final int EUD_LIVE_FRAMES = 400;
     /**
      * The frame at which the replay branch of the civilization defense map reads an EUD address without a native region.
@@ -1736,7 +1734,7 @@ final class ClientSessionTest {
     @Test
     void stopped_live_game_writes_replay_up_to_stop(@TempDir @NotNull Path folder) throws IOException {
         Path gameDirectory = ExternalInput.INSTALLATION.getPath();
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, EUD_MAP);
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_WORM_GROWING);
 
         MeleeGameSetup setup = MeleeGameSetup.loadUseMapSettings(map, MELEE_PLAYER_NAME, MELEE_PLAYER_RACE, 0, FASTEST_SPEED);
 
@@ -1787,7 +1785,7 @@ final class ClientSessionTest {
     @Test
     void eud_map_replay_ends_at_its_eud_failure_in_viewer(@TempDir @NotNull Path folder) throws IOException {
         Path gameDirectory = ExternalInput.INSTALLATION.getPath();
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, ExternalInput.TEST_MAPS_FOLDER, CIVILIZATION_DEFENSE_MAP);
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE);
 
         Path replay = folder.resolve(LAST_REPLAY_FILE_NAME);
         MeleeGameSetup setup = MeleeGameSetup.loadUseMapSettings(map, MELEE_PLAYER_NAME, MELEE_PLAYER_RACE, 0, GameSpeed.FASTEST);
