@@ -50,6 +50,19 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether the game has a frame, and with it the snapshot side of its bullet list ({@link ProjectilePhase.Context#writeSnapshot}): the

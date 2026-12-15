@@ -749,6 +749,19 @@ public final class SpriteImage extends Entity {
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only the fields of this entity.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the {@code images.dat} ID, the frame index, the frame index offset, the offset, the flags, the modifier and its data, the color

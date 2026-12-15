@@ -631,6 +631,19 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes every player slot ({@link Player#writeSnapshot}) after whether it is occupied, the start locations, then for the relations, the

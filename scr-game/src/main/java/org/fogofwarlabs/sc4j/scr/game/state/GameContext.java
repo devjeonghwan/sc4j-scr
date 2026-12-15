@@ -68,6 +68,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private static final int LOCAL_RELATIONS_END = LOCAL_RELATIONS_OFFSET + PlayerTable.PLAYER_SLOTS;
     /**
+     * The zeros the shared state snapshot holds in place of the local relation table; never written.
+     */
+    private static final byte @NotNull [] NO_LOCAL_RELATIONS = new byte[PlayerTable.PLAYER_SLOTS];
+    /**
      * The default fog level of visible tiles.
      */
     private static final int DEFAULT_VISIBLE_FOG_LEVEL = 0x1F;
@@ -645,13 +649,26 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
      * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage with zeros in the local relation table,
-     * the committed {@code stat_txt} table, the map file, the button sets and the last error string. The local relation table and the
-     * visible fog level are written in the local section ({@link #writeLocalSnapshot}). The {@code stat_txt} table and the map file do not change
-     * once set and are written as constant arrays ({@link StateSnapshotWriter#writeConstantBytes}).
+     * the committed {@code stat_txt} table, the map file, the button sets and the last error string. Writing changes no state. The local
+     * relation table and the visible fog level are written in the local section ({@link #writeLocalSnapshot}). The {@code stat_txt} table and
+     * the map file do not change once set and are written as constant arrays ({@link StateSnapshotWriter#writeConstantBytes}).
      *
      * @param writer the writer of the snapshot
      */
@@ -688,13 +705,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeBytes(this.contextLobbyColors);
         writer.writeBytes(this.contextPauses);
 
-        System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
-        Arrays.fill(this.contextStorage, LOCAL_RELATIONS_OFFSET, LOCAL_RELATIONS_END, (byte) 0);
-
-        writer.writeBytes(this.contextStorage);
-
-        System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
-
+        writer.writeInt(this.contextStorage.length);
+        writer.writeByteRange(this.contextStorage, 0, LOCAL_RELATIONS_OFFSET);
+        writer.writeByteRange(NO_LOCAL_RELATIONS, 0, NO_LOCAL_RELATIONS.length);
+        writer.writeByteRange(this.contextStorage, LOCAL_RELATIONS_END, this.contextStorage.length - LOCAL_RELATIONS_END);
         writer.writeBoolean(this.contextSnapshotsTaken);
 
         if (writer.writePresence(this.statTextTable)) {
@@ -770,9 +784,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
-
-        writer.writeBytes(this.localRelations);
+        writer.writeInt(PlayerTable.PLAYER_SLOTS);
+        writer.writeByteRange(this.contextStorage, LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS);
         writer.writeInt(this.visibleFogLevel);
     }
 

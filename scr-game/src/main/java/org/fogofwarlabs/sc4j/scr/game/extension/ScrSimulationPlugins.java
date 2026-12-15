@@ -131,6 +131,25 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Every plugin must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(plugin)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the number of plugins, then the state of every plugin in extension order.

@@ -2859,6 +2859,20 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * The simulation plugins and the replay session, when present, must be ready; the other parts this part writes only read.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return (this.simulationPlugins == null || this.simulationPlugins.canCaptureConcurrently()) &&
+               (this.replaySession == null || this.replaySession.canCaptureConcurrently());
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the counters this game system keeps, the cheat switch, the world readiness and the reason the game ended; the execution scope, the

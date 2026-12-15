@@ -108,6 +108,19 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads this part's state, and the units and sprites its memory regions show, and changes only a memo of this part.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether the trigger context is installed, then its state ({@link ScrTriggerContext#writeSnapshot}).

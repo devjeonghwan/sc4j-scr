@@ -387,6 +387,19 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads this part's state and the sprites and images, and changes only a scratch array of the sprite pool that nothing else reads.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the startup sprite effect ({@link SpriteEffectPool#writeSpriteEffect}), then for the sprite effect, sprite and image pools whether each
