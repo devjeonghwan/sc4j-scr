@@ -32,6 +32,11 @@ public final class ClientCamera {
      * The relative distance to the target zoom below which the animated zoom snaps to it and stops.
      */
     private static final double ZOOM_SETTLE_RATIO = 0.002;
+    /**
+     * The factors of the smooth step of the eased zoom ({@link #zoomTo}): {@code 3 t^2 - 2 t^3} of the progress {@code t}.
+     */
+    private static final double EASE_SQUARE_FACTOR = 3;
+    private static final double EASE_CUBE_FACTOR = 2;
     private static final int CALLER_TRACE_LIMIT = 4;
     /**
      * The divisor that takes a viewport dimension to its center.
@@ -96,13 +101,20 @@ public final class ClientCamera {
     private float zoom;
 
     /**
-     * Whether an animated zoom runs ({@link #zoomToward}, {@link #advanceZoom}).
+     * Whether an animated zoom runs ({@link #zoomToward}, {@link #zoomTo}, {@link #advanceZoom}).
      */
     private boolean zoomAnimating;
     /**
      * The zoom the animation approaches.
      */
     private float targetZoom;
+    /**
+     * The eased zoom ({@link #zoomTo}): the zoom it started from, its duration and the time it ran in seconds; a duration of {@code 0} while the
+     * animation is the exponential approach of {@link #zoomToward}.
+     */
+    private float startZoom;
+    private double zoomDurationSeconds;
+    private double zoomElapsedSeconds;
     /**
      * The anchor of the animated zoom: the screen position that keeps showing the anchor's map position.
      */
@@ -136,12 +148,15 @@ public final class ClientCamera {
         this.verticalPosition   = 0;
         this.zoom               = 1.0f;
 
-        this.zoomAnimating = false;
-        this.targetZoom    = 1.0f;
-        this.anchorScreenX = 0;
-        this.anchorScreenY = 0;
-        this.anchorWorldX  = 0;
-        this.anchorWorldY  = 0;
+        this.zoomAnimating       = false;
+        this.targetZoom          = 1.0f;
+        this.startZoom           = 1.0f;
+        this.zoomDurationSeconds = 0;
+        this.zoomElapsedSeconds  = 0;
+        this.anchorScreenX       = 0;
+        this.anchorScreenY       = 0;
+        this.anchorWorldX        = 0;
+        this.anchorWorldY        = 0;
 
         this.camera.setMapAlignment(MapAlignment.START);
         this.camera.setZoomLimits(GameViewport.MINIMUM_ZOOM, GameViewport.MAXIMUM_ZOOM);
@@ -334,8 +349,8 @@ public final class ClientCamera {
     }
 
     /**
-     * Changes zoom at once while retaining the map position under the pointer when boundaries permit. A running animated zoom ({@link #zoomToward})
-     * stops.
+     * Changes zoom at once while retaining the map position under the pointer when boundaries permit. A running animated zoom ({@link #zoomToward},
+     * {@link #approachZoom}, {@link #zoomTo}) stops.
      *
      * @param factor     the positive multiplicative zoom factor
      * @param horizontal the pointer position from the left viewport edge in screen pixels
@@ -345,18 +360,53 @@ public final class ClientCamera {
     public void zoomAt(float factor, float horizontal, float vertical) {
         checkZoomArguments(factor, horizontal, vertical);
 
-        float worldHorizontal = this.screenToWorldX(horizontal);
-        float worldVertical = this.screenToWorldY(vertical);
-        float zoom = Math.clamp(this.getZoom() * factor, this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight), GameViewport.MAXIMUM_ZOOM);
+        this.zoomAtOnce(this.clampZoom(this.getZoom() * factor), horizontal, vertical);
+    }
 
-        this.zoomAnimating = false;
-        this.place(worldHorizontal - horizontal / zoom, worldVertical - vertical / zoom, zoom);
+    /**
+     * Zooms to a zoom about a screen position, clamped to the camera's zoom limits: at once for no duration, as {@link #zoomAt} does, otherwise eased
+     * over the duration ({@link #advanceZoom}). The eased zoom follows a smooth step in logarithmic space, slow at its start and its end, and the map
+     * position under the screen position at this moment stays under it for the rest of the animation when boundaries permit. The call replaces a
+     * running animated zoom; an immediate zoom ({@link #zoomAt}) and an animated zoom ({@link #zoomToward}, {@link #approachZoom}) stop the eased
+     * zoom.
+     *
+     * @param zoom            the number of screen pixels per world pixel
+     * @param horizontal      the anchor position from the left viewport edge in screen pixels
+     * @param vertical        the anchor position from the top viewport edge in screen pixels
+     * @param durationSeconds the duration in seconds, {@code 0} for at once
+     * @throws IllegalArgumentException if the zoom is not positive, any argument is not finite or the duration is negative
+     */
+    public void zoomTo(float zoom, float horizontal, float vertical, double durationSeconds) {
+        checkZoomArguments(zoom, horizontal, vertical);
+
+        if (!Double.isFinite(durationSeconds) || durationSeconds < 0) {
+            throw Exceptions.newIllegalArgumentException("The zoom duration must be finite and not negative.");
+        }
+
+        float target = this.clampZoom(zoom);
+
+        if (durationSeconds == 0) {
+            this.zoomAtOnce(target, horizontal, vertical);
+
+            return;
+        }
+
+        this.anchorScreenX       = horizontal;
+        this.anchorScreenY       = vertical;
+        this.anchorWorldX        = this.screenToWorldX(horizontal);
+        this.anchorWorldY        = this.screenToWorldY(vertical);
+        this.targetZoom          = target;
+        this.startZoom           = this.getZoom();
+        this.zoomDurationSeconds = durationSeconds;
+        this.zoomElapsedSeconds  = 0;
+        this.zoomAnimating       = target != this.startZoom;
     }
 
     /**
      * Starts or extends an animated zoom ({@link #advanceZoom}) about a screen position. The target zoom is multiplied by the factor, so repeated
-     * wheel steps accumulate, and stays within the camera's zoom limits. The map position under the screen position at this moment stays under it for
-     * the rest of the animation when boundaries permit.
+     * wheel steps accumulate, and stays within the camera's zoom limits; a running eased zoom ({@link #zoomTo}) stops, and the target then starts
+     * from the current zoom. The map position under the screen position at this moment stays under it for the rest of the animation when boundaries
+     * permit.
      *
      * @param factor     the positive multiplicative factor of the target zoom
      * @param horizontal the anchor position from the left viewport edge in screen pixels
@@ -366,20 +416,32 @@ public final class ClientCamera {
     public void zoomToward(float factor, float horizontal, float vertical) {
         checkZoomArguments(factor, horizontal, vertical);
 
-        this.anchorScreenX = horizontal;
-        this.anchorScreenY = vertical;
-        this.anchorWorldX  = this.screenToWorldX(horizontal);
-        this.anchorWorldY  = this.screenToWorldY(vertical);
-        this.targetZoom    = Math.clamp(this.getTargetZoom() * factor,
-                                        this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight),
-                                        GameViewport.MAXIMUM_ZOOM);
-        this.zoomAnimating = this.targetZoom != this.getZoom();
+        float zoom = this.zoomDurationSeconds == 0 ? this.getTargetZoom() : this.getZoom();
+
+        this.startApproach(this.clampZoom(zoom * factor), horizontal, vertical);
     }
 
     /**
-     * Advances the animated zoom by real time. The zoom approaches its target exponentially in logarithmic space,
+     * Starts or retargets an animated zoom ({@link #advanceZoom}) toward a zoom about a screen position, clamped to the camera's zoom limits. It
+     * animates like the wheel zoom ({@link #zoomToward}) and stops a running eased zoom ({@link #zoomTo}). The map position under the screen
+     * position at this moment stays under it for the rest of the animation when boundaries permit.
+     *
+     * @param zoom       the number of screen pixels per world pixel
+     * @param horizontal the anchor position from the left viewport edge in screen pixels
+     * @param vertical   the anchor position from the top viewport edge in screen pixels
+     * @throws IllegalArgumentException if the zoom is not positive or any argument is not finite
+     */
+    public void approachZoom(float zoom, float horizontal, float vertical) {
+        checkZoomArguments(zoom, horizontal, vertical);
+
+        this.startApproach(this.clampZoom(zoom), horizontal, vertical);
+    }
+
+    /**
+     * Advances the animated zoom by real time. The wheel zoom ({@link #zoomToward}) approaches its target exponentially in logarithmic space,
      * {@code zoom *= (target / zoom) ^ (1 - exp(-seconds / ZOOM_TIME_CONSTANT_SECONDS))}, independent of the frame rate, and snaps to the target once
-     * within {@code 0.2} percent of it. The camera position follows the anchor and is clamped to the map.
+     * within {@code 0.2} percent of it. The eased zoom ({@link #zoomTo}) is {@code start * (target / start) ^ (3 t^2 - 2 t^3)} at the share {@code t}
+     * of its duration that ran, and the target once the duration ran. The camera position follows the anchor and is clamped to the map.
      *
      * @param elapsedSeconds the real time since the previous call, in seconds
      */
@@ -389,14 +451,31 @@ public final class ClientCamera {
         }
 
         // The limits can change with the viewport while the animation runs.
-        float target = Math.clamp(this.targetZoom, this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight), GameViewport.MAXIMUM_ZOOM);
-        float current = this.getZoom();
-        double progress = 1 - Math.exp(-elapsedSeconds / ZOOM_TIME_CONSTANT_SECONDS);
-        double next = current * Math.pow(target / (double) current, progress);
+        float target = this.clampZoom(this.targetZoom);
+        double next;
 
-        if (Math.abs(next / target - 1) < ZOOM_SETTLE_RATIO) {
-            next               = target;
-            this.zoomAnimating = false;
+        if (this.zoomDurationSeconds > 0) {
+            this.zoomElapsedSeconds += elapsedSeconds;
+
+            double progress = Math.min(1, this.zoomElapsedSeconds / this.zoomDurationSeconds);
+            double eased = progress * progress * (EASE_SQUARE_FACTOR - EASE_CUBE_FACTOR * progress);
+
+            next = this.startZoom * Math.pow(target / (double) this.startZoom, eased);
+
+            if (progress >= 1) {
+                next               = target;
+                this.zoomAnimating = false;
+            }
+        } else {
+            float current = this.getZoom();
+            double progress = 1 - Math.exp(-elapsedSeconds / ZOOM_TIME_CONSTANT_SECONDS);
+
+            next = current * Math.pow(target / (double) current, progress);
+
+            if (Math.abs(next / target - 1) < ZOOM_SETTLE_RATIO) {
+                next               = target;
+                this.zoomAnimating = false;
+            }
         }
 
         float zoom = (float) next;
@@ -474,6 +553,49 @@ public final class ClientCamera {
      */
     public void applyViewport() {
         this.place(this.getX(), this.getY(), this.getZoom());
+    }
+
+    /**
+     * Clamps a zoom to the camera's zoom limits: the smallest zoom at which the game view still shows only the map, and
+     * {@link GameViewport#MAXIMUM_ZOOM}.
+     *
+     * @param zoom the number of screen pixels per world pixel
+     * @return the clamped zoom
+     */
+    private float clampZoom(float zoom) {
+        return Math.clamp(zoom, this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight), GameViewport.MAXIMUM_ZOOM);
+    }
+
+    /**
+     * Starts the exponential approach of the animated zoom ({@link #advanceZoom}) toward a zoom, anchored at a screen position.
+     *
+     * @param zoom       the number of screen pixels per world pixel, within the zoom limits
+     * @param horizontal the anchor position from the left viewport edge in screen pixels
+     * @param vertical   the anchor position from the top viewport edge in screen pixels
+     */
+    private void startApproach(float zoom, float horizontal, float vertical) {
+        this.anchorScreenX       = horizontal;
+        this.anchorScreenY       = vertical;
+        this.anchorWorldX        = this.screenToWorldX(horizontal);
+        this.anchorWorldY        = this.screenToWorldY(vertical);
+        this.targetZoom          = zoom;
+        this.zoomDurationSeconds = 0;
+        this.zoomAnimating       = zoom != this.getZoom();
+    }
+
+    /**
+     * Changes the zoom at once, stopping a running animated zoom, and keeps the map position under a screen position when boundaries permit.
+     *
+     * @param zoom       the number of screen pixels per world pixel, within the zoom limits
+     * @param horizontal the screen position from the left viewport edge in screen pixels
+     * @param vertical   the screen position from the top viewport edge in screen pixels
+     */
+    private void zoomAtOnce(float zoom, float horizontal, float vertical) {
+        float worldHorizontal = this.screenToWorldX(horizontal);
+        float worldVertical = this.screenToWorldY(vertical);
+
+        this.zoomAnimating = false;
+        this.place(worldHorizontal - horizontal / zoom, worldVertical - vertical / zoom, zoom);
     }
 
     /**

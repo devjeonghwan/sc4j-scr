@@ -51,6 +51,14 @@ final class ClientCameraTest {
     private static final int ANCHORED_STEP_COUNT = 20;
     private static final int SETTLE_STEP_COUNT = 60;
     private static final int CLAMPED_STEP_COUNT = 30;
+    /**
+     * The duration of an eased zoom in seconds, and its half.
+     */
+    private static final double EASED_ZOOM_SECONDS = 1.0;
+    private static final double HALF_EASED_ZOOM_SECONDS = 0.5;
+    private static final double EASED_STEP_SECONDS = 0.25;
+    private static final float EASED_FAR_ZOOM = 3.0f;
+    private static final float WHEEL_OUT_FACTOR = 0.5f;
 
     /**
      * The last map column and row of {@link #MAP_SIZE}.
@@ -327,6 +335,121 @@ final class ClientCameraTest {
         panned.advanceZoom(1);
 
         Assertions.assertEquals(center, panned.screenToWorldX(VIEWPORT_CENTER_X), ANCHOR_TOLERANCE);
+    }
+
+    /**
+     * The eased zoom moves on a smooth step in logarithmic space: halfway through its duration the zoom is halfway in logarithmic space, and at the
+     * end it is the target; the anchor stays on every step.
+     */
+    @Test
+    void zoom_to_should_ease_to_the_target_over_the_duration_about_the_anchor() {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        camera.centerOn(MAP_CENTER, MAP_CENTER);
+
+        float worldHorizontal = camera.screenToWorldX(POINTER_X);
+        float worldVertical = camera.screenToWorldY(POINTER_Y);
+
+        camera.zoomTo(ZOOM_IN_FACTOR, POINTER_X, POINTER_Y, EASED_ZOOM_SECONDS);
+
+        Assertions.assertEquals(1.0f, camera.getZoom(), "nothing moves before time passes");
+        Assertions.assertEquals(ZOOM_IN_FACTOR, camera.getTargetZoom());
+        Assertions.assertTrue(camera.isZoomAnimating());
+
+        camera.advanceZoom(HALF_EASED_ZOOM_SECONDS);
+
+        Assertions.assertEquals(Math.sqrt(ZOOM_IN_FACTOR), camera.getZoom(), ZOOM_TOLERANCE, "the smooth step is halfway at half the duration");
+        Assertions.assertEquals(worldHorizontal, camera.screenToWorldX(POINTER_X), ANCHOR_TOLERANCE);
+        Assertions.assertEquals(worldVertical, camera.screenToWorldY(POINTER_Y), ANCHOR_TOLERANCE);
+
+        camera.advanceZoom(HALF_EASED_ZOOM_SECONDS);
+
+        Assertions.assertEquals(ZOOM_IN_FACTOR, camera.getZoom(), "the zoom is the target once the duration ran");
+        Assertions.assertFalse(camera.isZoomAnimating());
+        Assertions.assertEquals(worldHorizontal, camera.screenToWorldX(POINTER_X), ANCHOR_TOLERANCE);
+        Assertions.assertEquals(worldVertical, camera.screenToWorldY(POINTER_Y), ANCHOR_TOLERANCE);
+    }
+
+    /**
+     * A new eased zoom replaces a running one from the current zoom; a wheel step continues from the current zoom, and an immediate zoom stops the
+     * eased zoom; no duration zooms at once within the zoom limits.
+     */
+    @Test
+    void zoom_to_should_be_replaced_by_a_new_call_and_stopped_by_the_player_zoom() {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        camera.centerOn(MAP_CENTER, MAP_CENTER);
+        camera.zoomTo(ZOOM_IN_FACTOR, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, EASED_ZOOM_SECONDS);
+        camera.advanceZoom(EASED_STEP_SECONDS);
+        camera.zoomTo(EASED_FAR_ZOOM, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, EASED_ZOOM_SECONDS);
+
+        Assertions.assertEquals(EASED_FAR_ZOOM, camera.getTargetZoom());
+
+        camera.advanceZoom(EASED_STEP_SECONDS);
+
+        Assertions.assertTrue(camera.isZoomAnimating(), "the new call runs its own duration");
+
+        camera.advanceZoom(EASED_ZOOM_SECONDS);
+
+        Assertions.assertEquals(EASED_FAR_ZOOM, camera.getZoom());
+
+        camera.zoomTo(1.0f, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, EASED_ZOOM_SECONDS);
+        camera.advanceZoom(EASED_STEP_SECONDS);
+
+        float current = camera.getZoom();
+
+        camera.zoomToward(WHEEL_OUT_FACTOR, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+
+        Assertions.assertEquals(current * WHEEL_OUT_FACTOR, camera.getTargetZoom(), TARGET_ZOOM_TOLERANCE, "the wheel starts from the current zoom");
+
+        camera.zoomTo(1.0f, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, EASED_ZOOM_SECONDS);
+        camera.advanceZoom(EASED_STEP_SECONDS);
+        camera.zoomAt(1, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+
+        Assertions.assertFalse(camera.isZoomAnimating(), "an immediate zoom stops the eased zoom");
+
+        camera.zoomTo(ZOOM_IN_FACTOR, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, 0);
+
+        Assertions.assertEquals(ZOOM_IN_FACTOR, camera.getZoom(), "no duration zooms at once");
+        Assertions.assertFalse(camera.isZoomAnimating());
+
+        camera.zoomTo(100, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, 0);
+
+        Assertions.assertEquals(MAXIMUM_ZOOM, camera.getZoom());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.zoomTo(1, 0, 0, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.zoomTo(1, 0, 0, Double.NaN));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.zoomTo(0, 0, 0, 1));
+    }
+
+    /**
+     * An animated zoom toward a zoom stops a running eased zoom and reaches that zoom, not a factor of the eased zoom's target; it replaces the
+     * target of a running wheel zoom.
+     */
+    @Test
+    void approach_zoom_should_stop_an_eased_zoom_and_reach_its_zoom() {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        camera.centerOn(MAP_CENTER, MAP_CENTER);
+        camera.zoomTo(EASED_FAR_ZOOM, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, EASED_ZOOM_SECONDS);
+        camera.advanceZoom(HALF_EASED_ZOOM_SECONDS);
+        camera.approachZoom(1.0f, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+
+        Assertions.assertEquals(1.0f, camera.getTargetZoom());
+        Assertions.assertTrue(camera.isZoomAnimating());
+
+        camera.advanceZoom(1);
+
+        Assertions.assertEquals(1.0f, camera.getZoom(), "the eased zoom stopped");
+        Assertions.assertFalse(camera.isZoomAnimating());
+
+        camera.zoomToward(ZOOM_IN_FACTOR, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+        camera.approachZoom(EASED_FAR_ZOOM, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+
+        Assertions.assertEquals(EASED_FAR_ZOOM, camera.getTargetZoom());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.approachZoom(0, 0, 0));
     }
 
     @Test

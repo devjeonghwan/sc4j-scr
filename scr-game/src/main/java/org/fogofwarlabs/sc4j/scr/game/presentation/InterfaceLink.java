@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraZoom;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrModCommandSubmitter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrPauseRequester;
@@ -26,7 +27,8 @@ import java.io.IOException;
  * Connects one game to the local interface: the presentation events the simulation raises for the client (under-attack alerts, command errors,
  * notifications, message lines, display refreshes; the sounds are the game's {@link UnitSounds}) and the local inputs it reads (key states,
  * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter
- * and the pause requester of a live session's local player, and the network requester of a live network game's local player.
+ * and the pause requester of a live session's local player, the network requester of a live network game's local player, and the camera zoom of
+ * the client that shows the game.
  * <p>
  * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
  * the interface values of each tick and the turn limits) are a per-tick machine input of the game ({@link #writeMachineInputs}); the local state
@@ -93,6 +95,10 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     private @Nullable ScrNetworkRequester networkRequester;
     /**
+     * The zoom of the client's game view, or {@code null} when no client shows the game.
+     */
+    private @Nullable ScrCameraZoom cameraZoom;
+    /**
      * The listener of the local interface's display panels, or {@code null} when no client shows them.
      */
     private @Nullable DisplayRefreshListener displayRefreshListener;
@@ -133,6 +139,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.modCommandSubmitter    = null;
         this.pauseRequester         = null;
         this.networkRequester       = null;
+        this.cameraZoom             = null;
         this.displayRefreshListener = null;
 
         this.localActions = null;
@@ -322,6 +329,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
+     * Returns the zoom of the game view, which the client supplies while it shows the game, live or replayed.
+     *
+     * @return the zoom, or {@code null} while no client shows the game
+     */
+    public @Nullable ScrCameraZoom getCameraZoom() {
+        return this.cameraZoom;
+    }
+
+    /**
      * Sets the local interface's selection that the simulation reports to (live play only; a replay records the resulting commands).
      *
      * @param localSelection the local selection, or {@code null} for a new {@link HeadlessLocalSelection}
@@ -396,6 +412,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public void setNetworkRequester(@Nullable ScrNetworkRequester networkRequester) {
         this.networkRequester = networkRequester;
+    }
+
+    /**
+     * Sets the zoom of the game view, which the client that shows the game owns.
+     *
+     * @param cameraZoom the zoom, or {@code null} when no client shows the game
+     */
+    public void setCameraZoom(@Nullable ScrCameraZoom cameraZoom) {
+        this.cameraZoom = cameraZoom;
     }
 
     /**
