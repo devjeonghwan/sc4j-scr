@@ -366,6 +366,19 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether the unit pool is initialized

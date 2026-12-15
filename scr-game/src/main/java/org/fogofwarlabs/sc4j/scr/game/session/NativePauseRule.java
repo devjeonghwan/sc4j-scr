@@ -119,4 +119,17 @@ public final class NativePauseRule implements PauseRule {
     public boolean canSnapshot() {
         return true;
     }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * The rule writes no state of its own.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
 }

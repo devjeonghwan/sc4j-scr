@@ -128,6 +128,19 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads this part's state and the units, and changes only a scratch buffer of this part.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether the computer-player phase exists, then its state ({@link ComputerPlayerPhase#writeSnapshot}).

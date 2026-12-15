@@ -1241,6 +1241,19 @@ public final class ProjectilePhase {
         }
 
         /**
+         * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of
+         * other contributors answers for them too.
+         * <p>
+         * Writing reads only the fields of this entity.
+         *
+         * @return {@code true}
+         */
+        @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        /**
          * Writes this part of the simulation state: the position.
          * <p>
          * Writes the position, whether the bullet is active and its generation, the owner, weapon and behavior, the order state and signal, the

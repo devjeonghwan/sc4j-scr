@@ -664,6 +664,21 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * The state of a live game's network session, when set, must be ready.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        SnapshotContributor session = this.sessionState;
+
+        return session == null || session.canCaptureConcurrently();
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the command cursor, whether the startup turn step is pending, the latency setting and the last completed frame, then the replay

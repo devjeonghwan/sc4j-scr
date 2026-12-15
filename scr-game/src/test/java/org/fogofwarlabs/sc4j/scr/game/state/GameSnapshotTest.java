@@ -28,7 +28,8 @@ import java.util.*;
 import java.util.stream.Stream;
 
 /**
- * Checks that a restored state snapshot of a game reruns the ticks of a replay with the state hashes and snapshot bytes of the first run.
+ * Checks that a restored state snapshot of a game reruns the ticks of a replay with the state hashes and snapshot bytes of the first run, and
+ * that a buffer capture, also one that copies unchanged parts from an earlier capture, holds the bytes of a capture by a single writer.
  */
 final class GameSnapshotTest {
     /**
@@ -79,6 +80,7 @@ final class GameSnapshotTest {
         ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, replay, false);
         org.fogofwarlabs.sc4j.engine.game.Game game = runtime.getSimulation().getGame();
         StateSnapshotBuffer capture = new StateSnapshotBuffer();
+        StateSnapshotBuffer copy = new StateSnapshotBuffer();
         int interval = (int) Math.max(RERUN_TICKS, frames / checkCount);
         int firstTick = game.getTick();
         int checks = 0;
@@ -88,7 +90,7 @@ final class GameSnapshotTest {
 
         while (running && game.getTick() < frames) {
             if ((game.getTick() - firstTick) % interval == 0) {
-                running = checkRerun(runtime, capture, skipFailedPlayback);
+                running = checkRerun(runtime, capture, copy, skipFailedPlayback);
                 checks++;
             }
 
@@ -102,16 +104,22 @@ final class GameSnapshotTest {
 
     /**
      * Captures the game of a runtime, runs up to {@link #RERUN_TICKS} ticks, restores the capture through the runtime's simulation and runs the
-     * same ticks again. The restored game has the captured state hash and snapshot bytes, each tick of the second run has the tick and the state
-     * hash of the first run, and both runs end with equal snapshot bytes of every snapshot-contributing system and of the whole game.
+     * same ticks again. The capture holds the snapshot bytes of a single writer, and so does a capture after the first run that copies the
+     * unchanged parts from the first capture. The restored game has the captured state hash and snapshot bytes, each tick of the second run has
+     * the tick and the state hash of the first run, and both runs end with equal snapshot bytes of every snapshot-contributing system and of the
+     * whole game.
      *
      * @param runtime            the runtime of a running replay
      * @param capture            the buffer of the capture
+     * @param copy               the buffer of the capture after the first run
      * @param skipFailedPlayback whether a playback failure of the first run skips the test instead of failing it
      * @return {@code true} if the replay goes on after the checked ticks, {@code false} if it ended
      * @throws IOException if the snapshot does not fit the game
      */
-    private static boolean checkRerun(@NotNull ReplayRuntime runtime, @NotNull StateSnapshotBuffer capture, boolean skipFailedPlayback) throws IOException {
+    private static boolean checkRerun(@NotNull ReplayRuntime runtime,
+                                      @NotNull StateSnapshotBuffer capture,
+                                      @NotNull StateSnapshotBuffer copy,
+                                      boolean skipFailedPlayback) throws IOException {
         Simulation simulation = runtime.getSimulation();
         org.fogofwarlabs.sc4j.engine.game.Game game = simulation.getGame();
         int tick = game.getTick();
@@ -119,9 +127,18 @@ final class GameSnapshotTest {
         capture.capture(game, true);
 
         byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
+
+        assertSnapshotEquals(SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game)), captured, "the capture at tick " + tick);
+
         List<long[]> firstRun = runTicks(runtime, skipFailedPlayback);
         Map<String, byte[]> firstParts = captureParts(game);
         byte[] firstSnapshot = SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game));
+
+        copy.capture(game, true, capture, null);
+
+        Assertions.assertEquals(game.computeStateHash(), copy.getStateHash());
+        assertSnapshotEquals(firstSnapshot, SystemSnapshotScenario.writeSnapshot(copy.toSnapshot()),
+                             "the capture that copies from the capture at tick " + tick);
 
         simulation.restore(capture, false);
 
