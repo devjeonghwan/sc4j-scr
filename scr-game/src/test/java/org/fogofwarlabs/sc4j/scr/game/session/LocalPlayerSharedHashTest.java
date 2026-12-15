@@ -216,14 +216,31 @@ final class LocalPlayerSharedHashTest {
         Assertions.assertTrue(run.ticks > replay.getHeader().getFrames() / 2, "the games run through the recording");
     }
 
-    @Test
-    void two_local_players_of_an_eud_game_keep_the_same_shared_state_hash_apart_from_trigger_state(@NotNull InstallationTestResources resources) throws IOException {
-        String replayName = GameTestResources.REPLAY_EUD_COMPUTER_SHIELD_REPAIR_DESYNC;
+    /**
+     * Runs a recorded EUD game of two human players live as the client of each runs it, loaded from its map file, and checks that the games run
+     * to the end of the recording and that the trigger state of the local player makes their full state hashes differ.
+     *
+     * @param resources  the installed game resources
+     * @param replayName the recording ({@link GameTestResources})
+     * @param mapName    the map file of the recording ({@link GameTestResources})
+     * @throws IOException if the recording, the map file or an installed resource cannot be read
+     */
+    private static void assertEudLocalPlayers(@NotNull InstallationTestResources resources, @NotNull String replayName, @NotNull String mapName) throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replayName)));
-        LocalPlayerRun run = runLocalPlayers(resources, replayName, GameTestResources.MAP_EUD_COMPUTER);
+        LocalPlayerRun run = runLocalPlayers(resources, replayName, mapName);
 
         Assertions.assertEquals(replay.getHeader().getFrames() + 1, run.ticks, "the games run to the end of the recording");
         Assertions.assertTrue(run.differentFullHashes > 0, "the full state hash holds the trigger state of the local player");
         Assertions.assertTrue(run.differentFullParts.contains(TRIGGER_CONTEXT_PART), () -> "the different full parts " + run.differentFullParts);
+    }
+
+    @Test
+    void two_local_players_of_an_eud_game_keep_the_same_shared_state_hash_apart_from_trigger_state(@NotNull InstallationTestResources resources) throws IOException {
+        assertEudLocalPlayers(resources, GameTestResources.REPLAY_EUD_COMPUTER_SHIELD_REPAIR_DESYNC, GameTestResources.MAP_EUD_COMPUTER);
+    }
+
+    @Test
+    void two_local_players_of_a_civilization_defense_game_keep_the_same_shared_state_hash_apart_from_trigger_state(@NotNull InstallationTestResources resources) throws IOException {
+        assertEudLocalPlayers(resources, GameTestResources.REPLAY_CIVILIZATION_DEFENSE_BUILDER_DESYNC, GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE);
     }
 }

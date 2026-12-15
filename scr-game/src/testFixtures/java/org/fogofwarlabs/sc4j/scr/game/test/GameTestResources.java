@@ -180,6 +180,11 @@ public final class GameTestResources {
      */
     public static final @NotNull String MAP_EUD_COMPUTER = "maps/user/eud-com.scx";
     /**
+     * The EUD civilization defense Use Map Settings user map of {@link #REPLAY_CIVILIZATION_DEFENSE_BUILDER_DESYNC}, also a case of the map
+     * detection.
+     */
+    public static final @NotNull String MAP_EUD_CIVILIZATION_DEFENSE = "maps/user/eud-civ.scx";
+    /**
      * A single-player map of the classic map archive whose briefing plays WAV files from the map archive.
      */
     public static final @NotNull String MAP_ARCHIVE_NEW_AVALON = "maps/archive/new-avalon.scm";
