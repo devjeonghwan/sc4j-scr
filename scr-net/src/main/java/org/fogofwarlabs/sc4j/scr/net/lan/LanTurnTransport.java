@@ -60,6 +60,8 @@ import java.util.List;
 public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
+    private static final @NotNull String SOURCE_NAME = "lan";
+
     private static final int SILENCE_MILLISECONDS = 2000;
     /**
      * No completed turn for this long opens the waiting dialog.
@@ -103,7 +105,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Describes a channel for the report: its delay and whether it is relayed.
      *
      * @param channel the channel, or {@code null} for a network without channels
-     * @return the description with a leading space, for example {@code " link 48 ms relayed"}, or an empty string without a channel
+     * @return the description with a leading space, for example {@code " relayed 48 ms"}, or an empty string without a channel
      */
     private static @NotNull String describeChannel(@Nullable ParticipantChannel channel) {
         if (channel == null) {
@@ -112,7 +114,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
         long delay = channel.getDelayMillis();
 
-        return " link " + (delay == ParticipantChannel.UNKNOWN_DELAY ? "-" : delay + " ms") + (channel.isRelayed() ? " relayed" : " direct");
+        return (channel.isRelayed() ? " relayed " : " direct ") + (delay == ParticipantChannel.UNKNOWN_DELAY ? "-" : delay + " ms");
     }
 
 
@@ -874,9 +876,17 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
+     * @return the name of the source in the reports, {@code "lan"}
+     */
+    @Override
+    public @NotNull String getName() {
+        return SOURCE_NAME;
+    }
+
+    /**
      * Describes the game's network state since the last description and starts the next counts.
      *
-     * @return the description, such as {@code "LAN local 1, sent 240 (next 1024), received 240 (expected 1024), ..."}
+     * @return the description: a line such as {@code "local 1, sent 240 (next 1024), received 240 (expected 1024), ..."}, then a line per peer
      */
     @Override
     public @NotNull String describe() {
@@ -890,7 +900,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 InetSocketAddress address = peer.getAddress();
                 ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
 
-                peers.append(String.format(" [player %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends sent %d received %d%s]",
+                peers.append(String.format("%nplayer %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends out %d in %d%s",
                                            peer.getId(),
                                            peer.getFlags(),
                                            turns.getExpectedSequence(),
@@ -903,7 +913,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
 
             ProviderChannel own = this.session.getSelf().getChannel(ProviderPacket.TURN);
-            String description = String.format("LAN local %d, sent %d (next %d), received %d (expected %d), waits %d missing 0x%X, sync %s, " +
+            String description = String.format("local %d, sent %d (next %d), received %d (expected %d), waits %d missing 0x%X, sync %s, " +
                                                "packets in %d out %d%s",
                                                this.session.getLocalId(),
                                                this.sentTurns, own.getNextOutgoingSequence(),
