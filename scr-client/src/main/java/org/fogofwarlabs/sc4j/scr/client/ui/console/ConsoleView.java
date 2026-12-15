@@ -179,8 +179,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private static final int PRODUCTION_ITEM_GAP = 2;
     private static final int PRODUCTION_PLAYER_WIDTH = 2;
     private static final int PRODUCTION_PROGRESS_HEIGHT = 2;
-    private static final int WIDE_DIGIT_NUDGE = 3;
-    private static final int DEFAULT_DIGIT_NUDGE = 2;
     private static final int SIDEBAR_LEFT_INDEX = 0;
     private static final int SIDEBAR_TOP_INDEX = 1;
     private static final int SIDEBAR_SCALE_INDEX = 2;
@@ -700,22 +698,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         return hdScale == 0
                ? AssetResolver.AssetSet.SD
                : hdScale == HdConsoleLayout.HD2_SCALE ? AssetResolver.AssetSet.HD2 : AssetResolver.AssetSet.HD;
-    }
-
-    /**
-     * Selects the digit nudge for exact two-character text matches, with larger values in windowed or HD2 mode.
-     *
-     * @param value         the two-character level text
-     * @param windowedOrHd2 whether the console is windowed or uses the HD2 asset set
-     * @return the digit nudge in pixels
-     */
-    private static int getStatLevelNudge(@NotNull String value, boolean windowedOrHd2) {
-        return switch (value) {
-            case "3 ", "5 " -> windowedOrHd2 ? WIDE_DIGIT_NUDGE : 1;
-            case "0 " -> windowedOrHd2 ? WIDE_DIGIT_NUDGE : 0;
-            case "4 " -> windowedOrHd2 ? DEFAULT_DIGIT_NUDGE : 1;
-            default -> windowedOrHd2 ? DEFAULT_DIGIT_NUDGE : 0;
-        };
     }
 
     /**
@@ -1724,7 +1706,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the windowed-mode branch of icon digit placement.
+     * Sets the windowed-mode input of the icon digit nudge ({@link IconTextUtils#getDigitNudge}).
      *
      * @param windowed whether the window is not full screen
      */
@@ -3163,7 +3145,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Bottom-aligns and right-aligns the measured icon text, applying the quality-dependent digit nudge and caller shifts.
+     * Right-aligns the measured icon text on the control's inclusive right edge and bottom-aligns it on its inclusive bottom edge
+     * ({@link IconTextUtils#calculateTop}), with the HD digit nudge of the window mode, the asset set and the font's render scale and the caller
+     * shifts.
      */
     private void drawIconText(@NotNull ConsoleLayout console,
                               @NotNull DialogLayout.Control control,
@@ -3173,14 +3157,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceFont font = this.smallFont;
         int right = control.getX() + control.getWidth() - 1;
         int bottom = control.getY() + control.getHeight() - 1;
-        int nudge = hd ? getStatLevelNudge(value, this.windowed || hd2) : 0;
-        float width = font.measure(value, true);
-        float x = right - width;
-        float y = bottom + nudge - 1 - font.getMeasuredHeight(value);
-
-        if (font.isTrueType(value)) {
-            y = Math.round(y - font.getMinimumTop(value) * HALF);
-        }
+        int nudge = hd ? IconTextUtils.getDigitNudge(value, this.windowed || hd2, font.getRenderScale()) : 0;
+        float x = right - font.measure(value, true);
+        float y = IconTextUtils.calculateTop(bottom, nudge, font.getMeasuredHeight(value), font.isTrueType(value), font.getMinimumTop(value));
 
         InterfaceText.drawAt(this.renderer, console, font, value, x + shiftX, y + shiftY, right + shiftX, Tooltip.TEXT_COLOR_CODE);
     }
