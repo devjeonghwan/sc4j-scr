@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
@@ -11,9 +14,9 @@ import java.util.List;
 import java.util.ServiceLoader;
 
 /**
- * Creates the simulation plugins of the {@link ScrSimulationExtension} implementations that the jar of the running mod names. They are found
- * once per class loader, with the class loader of {@link ScrSimulationExtension}, so a mod jar in its own class loader finds its own
- * implementations.
+ * Creates the simulation plugins, the pause rules and the saved-game layouts of the {@link ScrSimulationExtension} implementations that the jar
+ * of the running mod names. They are found once per class loader, with the class loader of {@link ScrSimulationExtension}, so a mod jar in its
+ * own class loader finds its own implementations.
  */
 public final class ScrSimulationExtensionUtils {
     private static final @NotNull List<@NotNull ScrSimulationExtension> EXTENSIONS = ServiceLoader.load(ScrSimulationExtension.class, ScrSimulationExtension.class.getClassLoader())
@@ -67,6 +70,48 @@ public final class ScrSimulationExtensionUtils {
 
             if (rule != null) {
                 return rule;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Creates the layout a running game is saved in: that of the first extension that creates one ({@link ScrSimulationExtension#createSaveLayout}),
+     * otherwise the native layout.
+     *
+     * @param game the running game
+     * @return the created layout
+     */
+    public static @NotNull SaveLayout createSaveLayout(@NotNull Game game) {
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            SaveLayout layout = extension.createSaveLayout(game);
+
+            if (layout != null) {
+                return layout;
+            }
+        }
+
+        return new NativeSaveLayout();
+    }
+
+    /**
+     * Finds the layout of the saved-game files with a format mark: the native layout for {@link SaveGameFile#FORMAT_MARK}, otherwise that of the
+     * first extension that finds one ({@link ScrSimulationExtension#findSaveLayout}).
+     *
+     * @param formatMark the plain DWORD after the file's banner
+     * @return the layout of the files with the mark, or {@code null} if neither the native layout nor an extension has the mark
+     */
+    public static @Nullable SaveLayout findSaveLayout(int formatMark) {
+        if (formatMark == SaveGameFile.FORMAT_MARK) {
+            return new NativeSaveLayout();
+        }
+
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            SaveLayout layout = extension.findSaveLayout(formatMark);
+
+            if (layout != null) {
+                return layout;
             }
         }
 

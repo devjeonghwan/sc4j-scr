@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 
 import org.fogofwarlabs.sc4j.scr.game.save.section.GameInformationSection;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
+import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -10,9 +11,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 
 /**
- * Checks saved-file startup headers and the layout reader's malformed-header boundary.
+ * Checks saved-file startup headers, the layout a file's format mark names and the layout reader's malformed-header boundary.
  */
 final class SaveGameFileTest {
     private static final int SAVING_PLAYER_SLOT = 3;
@@ -31,6 +33,25 @@ final class SaveGameFileTest {
      */
     private static final int PLAYERS_SIZE = 432;
     private static final int GAME_STRUCTURE_SIZE = 0x17700;
+    /**
+     * The format mark of the layout the test extension finds.
+     */
+    private static final int EXTENSION_FORMAT_MARK = 'T' | 'E' << Byte.SIZE | 'S' << Short.SIZE | 'T' << (Integer.SIZE - Byte.SIZE);
+
+    /**
+     * The layout of {@link #EXTENSION_FORMAT_MARK} with the native game parts.
+     */
+    private static final class ExtensionLayout implements SaveLayout {
+        @Override
+        public int getFormatMark() {
+            return EXTENSION_FORMAT_MARK;
+        }
+
+        @Override
+        public @NotNull List<@NotNull SaveSection> createWorldParts() {
+            return new NativeSaveLayout().createWorldParts();
+        }
+    }
 
     /**
      * Creates a startup header without game parts.
@@ -97,12 +118,30 @@ final class SaveGameFileTest {
     }
 
     @Test
-    void layout_parse_should_reject_an_unsupported_format_mark() {
+    void layout_parse_should_reject_a_format_mark_of_no_known_layout() {
         byte[] contents = createHeader(SaveGameFile.FORMAT_MARK ^ 1, GameInformationSection.VERSION, 0);
         IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class, () -> SaveGameLayoutCheck.parse(contents));
 
         Assertions.assertInstanceOf(IOException.class, exception.getCause());
-        Assertions.assertTrue(exception.getCause().getMessage().startsWith("The file is no native saved game of format 109 version 4"));
+        Assertions.assertEquals("The file is no saved game of a known layout (mark 0x" + Integer.toHexString(SaveGameFile.FORMAT_MARK ^ 1) + ").",
+                                exception.getCause().getMessage());
+        Assertions.assertFalse(SaveGameFile.isSaveFile(contents));
+    }
+
+    @Test
+    void parse_should_take_the_layout_a_simulation_extension_finds_by_the_format_mark() throws Throwable {
+        byte[] contents = createHeader(EXTENSION_FORMAT_MARK, GameInformationSection.VERSION, 0);
+        SaveLayout layout = new ExtensionLayout();
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        recording.setSaveLayout(layout);
+
+        Assertions.assertThrows(IOException.class, () -> SaveGameFile.parse(contents), "No extension finds the mark.");
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            Assertions.assertTrue(SaveGameFile.isSaveFile(contents));
+            Assertions.assertSame(layout, SaveGameFile.parse(contents).getLayout());
+        });
     }
 
     @Test
@@ -134,7 +173,8 @@ final class SaveGameFileTest {
         SaveGameFile file = SaveGameFile.parse(contents);
         ByteBuffer information = ByteBuffer.wrap(file.getInformation()).order(ByteOrder.LITTLE_ENDIAN);
 
-        Assertions.assertTrue(SaveGameFile.isNativeFile(contents));
+        Assertions.assertTrue(SaveGameFile.isSaveFile(contents));
+        Assertions.assertInstanceOf(NativeSaveLayout.class, file.getLayout());
         Assertions.assertEquals(INFORMATION_FORMAT, Short.toUnsignedInt(information.getShort(0)));
         Assertions.assertEquals(INFORMATION_VERSION, Short.toUnsignedInt(information.getShort(Short.BYTES)));
         Assertions.assertEquals(PLAYERS_SIZE, file.getPlayers().length);

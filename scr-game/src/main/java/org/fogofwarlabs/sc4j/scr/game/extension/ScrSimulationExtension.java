@@ -1,5 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePauseRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -9,8 +13,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Extends running games of the SC:R mod with simulation plugins, per-game state that takes part in the simulation: it hears the frames, the
- * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); and with the rule
- * of the Pause and Resume commands of a live game ({@link #createPauseRule}), which needs no plugin. A mod built from
+ * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); with the rule
+ * of the Pause and Resume commands of a live game ({@link #createPauseRule}), which needs no plugin; and with saved-game layouts other than the
+ * native layout ({@link #createSaveLayout}, {@link #findSaveLayout}), which need no plugin either. A mod built from
  * the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar; {@link ScrSimulationExtensionUtils}
  * calls the named implementations in the order of that file. The SC:R mod itself names none.
@@ -49,6 +54,29 @@ public interface ScrSimulationExtension {
      * @return the created rule, or {@code null} for the next extension's rule or the native rule
      */
     default @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {
+        return null;
+    }
+
+    /**
+     * Creates the layout a running game is saved in instead of the native layout ({@link NativeSaveLayout}), each time the game is saved
+     * ({@link SaveGameUtils#write}); the first extension in extension order that creates a layout decides. A layout's format mark differs from
+     * the native mark, and the extension finds the layout again by that mark ({@link #findSaveLayout}) so that its files load.
+     *
+     * @param game the running game, after the save was allowed ({@link Game#isSaveAllowed()})
+     * @return the created layout, or {@code null} for the next extension's layout or the native layout
+     */
+    default @Nullable SaveLayout createSaveLayout(@NotNull Game game) {
+        return null;
+    }
+
+    /**
+     * Finds the layout of the saved-game files whose format mark is not the native mark, when a file is read ({@link SaveGameFile#parse}); the
+     * first extension in extension order that finds a layout decides.
+     *
+     * @param formatMark the plain DWORD after the file's banner
+     * @return the layout of the files with the mark, or {@code null} if the extension has none
+     */
+    default @Nullable SaveLayout findSaveLayout(int formatMark) {
         return null;
     }
 }

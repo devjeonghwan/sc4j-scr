@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.save.pool.*;
@@ -21,13 +22,15 @@ import java.util.Arrays;
  * File layout:
  * <ol>
  * <li>the banner ({@link SaveGameDescription}) and its end byte {@code 0x1A};</li>
- * <li>the plain DWORD {@link #FORMAT_MARK} (WORD version 4, WORD format 109);</li>
+ * <li>the plain DWORD format mark of the file's layout ({@link SaveLayout}): {@link #FORMAT_MARK} (WORD version 4, WORD format 109) for the
+ * native layout;</li>
  * <li>the game information section ({@link GameInformationSection}, {@code 0xB5} bytes);</li>
  * <li>the plain DWORD file offset of the trailer ({@link TrailerSection}), stored when the trailer is written;</li>
  * <li>the player records section ({@link #PLAYERS_SIZE} bytes: the twelve player records of the replay header);</li>
  * <li>the game structure section ({@link GameStructureSection}, {@link GameContext#CONTEXT_SIZE} bytes);</li>
  * <li>the plain DWORD record slot (the saving machine's own player record);</li>
- * <li>the game parts {@link SaveGameUtils#read} reads in order (images through foliage), then the trailer.</li>
+ * <li>the pool parts and the game parts of the layout, which {@link SaveGameUtils#read} reads in order (images through foliage in the native
+ * layout), then the trailer.</li>
  * </ol>
  * A section is the replay section codec (CRC-32, block count, then {@code 0x2000}-byte blocks each stored or
  * compressed). The pre-load reads the parts up to the record slot before the game starts; {@link #parse} keeps them, the
@@ -35,7 +38,7 @@ import java.util.Arrays;
  */
 public final class SaveGameFile {
     /**
-     * The plain DWORD after the banner: WORD version 4, WORD format 109.
+     * The plain DWORD after the banner of a native saved game: WORD version 4, WORD format 109.
      */
     public static final int FORMAT_MARK = GameInformationSection.VERSION | GameInformationSection.FORMAT << Short.SIZE;
     /**
@@ -69,12 +72,13 @@ public final class SaveGameFile {
     }
 
     /**
-     * Checks for a saved-game banner followed by {@link #FORMAT_MARK}.
+     * Checks for a saved-game banner followed by the format mark of a known layout: {@link #FORMAT_MARK} or the mark of a layout a simulation
+     * extension finds ({@link ScrSimulationExtensionUtils#findSaveLayout}).
      *
      * @param data the file contents
-     * @return {@code true} if the file has a banner and the saved-game format mark, {@code false} otherwise
+     * @return {@code true} if the file has a banner and the format mark of a known layout, {@code false} otherwise
      */
-    public static boolean isNativeFile(byte @NotNull [] data) {
+    public static boolean isSaveFile(byte @NotNull [] data) {
         int bannerEnd;
 
         try {
@@ -83,7 +87,8 @@ public final class SaveGameFile {
             return false;
         }
 
-        return data.length >= bannerEnd + 1 + Integer.BYTES && new SaveFileReader(data, bannerEnd + 1).readDword() == FORMAT_MARK;
+        return data.length >= bannerEnd + 1 + Integer.BYTES &&
+               ScrSimulationExtensionUtils.findSaveLayout(new SaveFileReader(data, bannerEnd + 1).readDword()) != null;
     }
 
     /**
@@ -92,7 +97,7 @@ public final class SaveGameFile {
      *
      * @param data the file contents
      * @return the created {@link SaveGameFile} instance
-     * @throws IOException if the file is not a saved game of format 109 version 4 or its header is malformed
+     * @throws IOException if the file has no format mark of a known layout, is not a saved game of format 109 version 4 or its header is malformed
      */
     public static @NotNull SaveGameFile parse(byte @NotNull [] data) throws IOException {
         int bannerEnd = findBannerEnd(data);
@@ -101,9 +106,10 @@ public final class SaveGameFile {
         try {
             SaveFileReader input = new SaveFileReader(data, bannerEnd + 1);
             int mark = input.readDword();
+            SaveLayout layout = ScrSimulationExtensionUtils.findSaveLayout(mark);
 
-            if (mark != FORMAT_MARK) {
-                throw Exceptions.newIOException("The file is no native saved game of format 109 version 4 (mark 0x{0}).", Integer.toHexString(mark));
+            if (layout == null) {
+                throw Exceptions.newIOException("The file is no saved game of a known layout (mark 0x{0}).", Integer.toHexString(mark));
             }
 
             byte[] information = input.readSection(GameInformationSection.SIZE);
@@ -119,7 +125,8 @@ public final class SaveGameFile {
                 throw Exceptions.newIOException("The saved game has the trailer offset {0} outside its game parts.", trailerOffset);
             }
 
-            return new SaveGameFile(data.clone(), description, information, players, gameStructure, recordSlot, input.getPosition(), trailerOffset);
+            return new SaveGameFile(data.clone(), layout, description, information, players, gameStructure, recordSlot, input.getPosition(),
+                                    trailerOffset);
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
         }
@@ -147,6 +154,7 @@ public final class SaveGameFile {
 
 
     private final byte @NotNull [] data;
+    private final @NotNull SaveLayout layout;
 
     private final @NotNull SaveGameDescription description;
     private final byte @NotNull [] information;
@@ -161,6 +169,7 @@ public final class SaveGameFile {
     private final int trailerOffset;
 
     private SaveGameFile(byte @NotNull [] data,
+                         @NotNull SaveLayout layout,
                          @NotNull SaveGameDescription description,
                          byte @NotNull [] information,
                          byte @NotNull [] players,
@@ -168,7 +177,8 @@ public final class SaveGameFile {
                          int recordSlot,
                          int bodyOffset,
                          int trailerOffset) {
-        this.data = data;
+        this.data   = data;
+        this.layout = layout;
 
         this.description   = description;
         this.information   = information;
@@ -178,6 +188,13 @@ public final class SaveGameFile {
 
         this.bodyOffset    = bodyOffset;
         this.trailerOffset = trailerOffset;
+    }
+
+    /**
+     * @return the layout the file's format mark names
+     */
+    public @NotNull SaveLayout getLayout() {
+        return this.layout;
     }
 
     /**
