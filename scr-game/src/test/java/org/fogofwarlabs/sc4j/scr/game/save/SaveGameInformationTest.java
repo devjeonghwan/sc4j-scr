@@ -28,7 +28,7 @@ final class SaveGameInformationTest {
 
         byte[] multiplayerData = Files.readAllBytes(multiplayerPath);
 
-        Assertions.assertTrue(SaveGameFile.isNativeFile(multiplayerData));
+        Assertions.assertTrue(SaveGameFile.isSaveFile(multiplayerData));
 
         SaveGameInformation multiplayer = SaveGameInformation.read(multiplayerData);
 

@@ -2411,6 +2411,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * @return a copy of the initially-active bytes of players {@code 0}-{@code 7}, which a saved game keeps
+     */
+    public byte @NotNull [] getSavedInitiallyActive() {
+        return this.initiallyActive.clone();
+    }
+
+    /**
      * @param player the player index
      * @param index  the record index in evaluation order
      * @return a copy of the retained trigger record
@@ -3000,20 +3007,50 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             int count = buffer.getShort(SAVED_RECORD_COUNTS + player * Short.BYTES) & WORD_MASK;
 
-            this.playerRecords[player] = new ScrRunningTrigger[count];
+            this.playerRecords[player] = this.decodeSavedRecords(player, section, offset, count);
 
-            for (int index = 0; index < count; index++) {
-                this.extendedDeathsMode |= TriggerRecordCodec.scanExtendedDeaths(section, offset);
-
-                ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(section, offset), section, offset);
-
-                execution.bind(this, player);
-
-                this.playerRecords[player][index] = execution;
-
-                offset += TriggerRecordCodec.RECORD_SIZE;
-            }
+            offset += count * TriggerRecordCodec.RECORD_SIZE;
         }
+    }
+
+    /**
+     * Replaces the initially-active bytes of players {@code 0}-{@code 7} with those of a saved game ({@link #getSavedInitiallyActive}).
+     *
+     * @param initiallyActive the eight initially-active bytes
+     * @throws IllegalArgumentException if the bytes are not eight
+     */
+    public void restoreSavedInitiallyActive(byte @NotNull [] initiallyActive) {
+        if (initiallyActive.length != PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            throw Exceptions.newIllegalArgumentException("The {0} saved initially-active bytes are not {1}.", initiallyActive.length,
+                                                         PlayerTable.PLAYABLE_PLAYER_SLOTS);
+        }
+
+        System.arraycopy(initiallyActive, 0, this.initiallyActive, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
+    }
+
+    /**
+     * Appends saved running records to a trigger player's running records, each complete {@link TriggerRecordCodec#RECORD_SIZE}-byte record a
+     * new execution of its own decoded definition, bound to this context and the player ({@link ScrRunningTrigger#bind}).
+     *
+     * @param player  the trigger player
+     * @param records the classic bytes of the records in evaluation order ({@link #getPlayerRecord})
+     * @throws IllegalArgumentException if the player is not {@code 0} through {@code 7}
+     * @throws IllegalStateException    if the classic players have not been bound
+     */
+    public void appendSavedPlayerRecords(int player, byte @NotNull [] records) {
+        requireTriggerPlayer(player);
+
+        if (this.players == null || this.playerRecords == null) {
+            throw Exceptions.newIllegalStateException("Classic trigger players have not been initialized.");
+        }
+
+        ScrRunningTrigger[] current = this.playerRecords[player];
+        ScrRunningTrigger[] appended = this.decodeSavedRecords(player, records, 0, records.length / TriggerRecordCodec.RECORD_SIZE);
+        ScrRunningTrigger[] combined = Arrays.copyOf(current, current.length + appended.length);
+
+        System.arraycopy(appended, 0, combined, current.length, appended.length);
+
+        this.playerRecords[player] = combined;
     }
 
     /**
@@ -3023,6 +3060,34 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public void restoreSavedUnitProperties(byte @NotNull [] properties) {
         this.unitProperties = properties.clone();
+    }
+
+    /**
+     * Decodes saved running records, each a new execution of its own decoded definition, bound to this context and a trigger player.
+     *
+     * @param player  the trigger player
+     * @param records the bytes holding the records
+     * @param offset  the offset of the first record
+     * @param count   the number of records
+     * @return the executions in record order
+     */
+    private @NotNull ScrRunningTrigger @NotNull [] decodeSavedRecords(int player, byte @NotNull [] records, int offset, int count) {
+        ScrRunningTrigger[] executions = new ScrRunningTrigger[count];
+
+        for (int index = 0; index < count; index++) {
+            int recordOffset = offset + index * TriggerRecordCodec.RECORD_SIZE;
+
+            this.extendedDeathsMode |= TriggerRecordCodec.scanExtendedDeaths(records, recordOffset);
+
+            ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(records, recordOffset), records,
+                                                                             recordOffset);
+
+            execution.bind(this, player);
+
+            executions[index] = execution;
+        }
+
+        return executions;
     }
 
     /**

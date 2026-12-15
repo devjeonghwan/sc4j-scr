@@ -30,8 +30,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Checks the active-player walk, the classic trigger lists, the count-cache memory, the engine trigger terms, the location load and the state
- * hash of {@link ScrTriggerContext}.
+ * Checks the active-player walk, the classic trigger lists, the count-cache memory, the engine trigger terms, the location load, the saved
+ * trigger section and the state hash of {@link ScrTriggerContext}.
  * <p>
  * The count-cache memory after the all-units type counts (unit type {@code 228}) and the classic list heads are EUD-visible, so their layout
  * is the contract: the count-cache state packs the preparation flag and the prepared location ({@code flag | location << 8}), and the list
@@ -102,6 +102,15 @@ final class ScrTriggerContextTest {
     private static final int LOCATION_BOTTOM = 127;
     private static final int LOCATION_STRING = 3;
     private static final int LOCATION_ELEVATION = 0x8;
+
+    /*
+     * The saved trigger records fixtures: a trigger of all players and a trigger of one player with a marked condition amount, and an
+     * initially-active byte of player 0 that no player binding sets.
+     */
+    private static final int SAVED_RECORD_TRIGGERS = 2;
+    private static final int SAVED_RECORD_PLAYER = 6;
+    private static final byte SAVED_RECORD_MARK = 0x5A;
+    private static final int SAVED_INITIALLY_ACTIVE = 0x7E;
 
     /*
      * The state hash fixtures: a player of the upper mission objectives, a map string, gap bytes of the count cache, a classic address, the
@@ -383,6 +392,38 @@ final class ScrTriggerContextTest {
         Assertions.assertEquals(LOCATION_STRING, location.getStringIndex());
         Assertions.assertEquals(LOCATION_ELEVATION, location.getElevationFlags());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> context.loadLocations(new byte[MapLocations.LOCATION_RECORD_SIZE]));
+    }
+
+    @Test
+    void append_saved_player_records_should_restore_the_running_records_of_a_saved_game() {
+        byte[] records = new byte[SAVED_RECORD_TRIGGERS * TriggerRecordCodec.RECORD_SIZE];
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+
+        records[TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS]                   = 1;
+        records[TriggerRecordCodec.RECORD_SIZE + TriggerRecordCodec.OWNERS_OFFSET + SAVED_RECORD_PLAYER] = 1;
+        records[TriggerRecordCodec.RECORD_SIZE + TriggerRecordCodec.CONDITION_AMOUNT_FIELD]              = SAVED_RECORD_MARK;
+
+        context.initializeClassicPlayerRecords(createHumans());
+        context.loadRecords(records);
+        context.setPlayerResult(INITIALLY_ACTIVE_RESULT_PLAYER, SAVED_INITIALLY_ACTIVE);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> restored.appendSavedPlayerRecords(0, new byte[0]));
+
+        restored.initializeClassicPlayerRecords(createHumans());
+        restored.restoreSavedInitiallyActive(context.getSavedInitiallyActive());
+
+        for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
+            for (int index = 0; index < context.getPlayerRecordCount(player); index++) {
+                restored.appendSavedPlayerRecords(player, context.getPlayerRecord(player, index));
+            }
+        }
+
+        Assertions.assertEquals(SAVED_RECORD_TRIGGERS, restored.getPlayerRecordCount(SAVED_RECORD_PLAYER));
+        Assertions.assertArrayEquals(context.writeSaveRecords(), restored.writeSaveRecords(), "The saved records restore the same trigger section.");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> restored.restoreSavedInitiallyActive(new byte[1]));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> restored.appendSavedPlayerRecords(PlayerTable.PLAYABLE_PLAYER_SLOTS, new byte[0]));
     }
 
     @Test

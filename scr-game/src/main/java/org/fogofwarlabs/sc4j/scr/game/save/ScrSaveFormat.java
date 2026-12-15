@@ -11,7 +11,7 @@ import java.nio.ByteOrder;
 
 /**
  * Describes the StarCraft: Remastered saved games of one kind ({@link SaveGameKind}) as a {@link GameFileFormat}. {@link SaveGameFile} reads
- * them and {@link SaveGameUtils} writes and restores them in the native file layout.
+ * them and {@link SaveGameUtils} writes and restores them in the native file layout or the layout of a simulation extension ({@link SaveLayout}).
  * <p>
  * The four kinds share one file layout, so {@link #matches} and {@link #readSummary} accept a file of any kind; the kind names the file name
  * extension the format lists and saves.
@@ -65,7 +65,7 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
      */
     @Override
     public boolean matches(byte @NotNull [] contents) {
-        return SaveGameFile.isNativeFile(contents);
+        return SaveGameFile.isSaveFile(contents);
     }
 
     /**

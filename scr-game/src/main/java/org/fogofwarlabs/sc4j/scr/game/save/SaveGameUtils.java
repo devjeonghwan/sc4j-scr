@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitPsi;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.pool.*;
@@ -36,9 +37,10 @@ public final class SaveGameUtils {
     }
 
     /**
-     * Writes the state of a running game in file order: the banner, the format mark, the game information, the trailer
-     * offset, the player records, the game structure, the record slot, the pool parts ({@link #createPoolParts()}), the
-     * remaining game parts ({@link #createWorldParts()}) and the trailer.
+     * Writes the state of a running game in file order: the banner, the format mark of the game's layout, the game information, the trailer
+     * offset, the player records, the game structure, the record slot, the pool parts ({@link #createPoolParts()}), the remaining game parts of
+     * the layout ({@link SaveLayout#createWorldParts()}) and the trailer. The layout is the one a simulation extension creates for the game
+     * ({@link ScrSimulationExtensionUtils#createSaveLayout}), otherwise the native layout.
      * <p>
      * Writing changes the running game: the completed Pylons leave the provider list and lose their psi field sprites
      * before the pool parts ({@link UnitPsi#releaseProviders}) and are added again, with new sprites and their idle order,
@@ -63,11 +65,12 @@ public final class SaveGameUtils {
         }
 
         byte[] header = require(game.getGameContext().getGameHeaderSection(), "game header");
+        SaveLayout layout = ScrSimulationExtensionUtils.createSaveLayout(game);
         SaveFileWriter output = new SaveFileWriter();
 
         output.writeBytes(description.toBannerBytes());
         output.writeBytes(new byte[]{(byte) SaveGameDescription.END_OF_BANNER});
-        output.writeDword(SaveGameFile.FORMAT_MARK);
+        output.writeDword(layout.getFormatMark());
         output.writeSection(GameInformationSection.write(game,
                                                          saveGameId,
                                                          countPlayers(header, PlayerTypes.HUMAN),
@@ -95,7 +98,7 @@ public final class SaveGameUtils {
         game.getSelectionImages().restoreAfterSave();
         game.getPsi().restoreProviders(context.getRuntime().getInstructionLimit());
 
-        for (SaveSection part : createWorldParts()) {
+        for (SaveSection part : layout.createWorldParts()) {
             part.write(context, output);
         }
 
@@ -110,9 +113,9 @@ public final class SaveGameUtils {
     }
 
     /**
-     * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game
-     * structure and the random state the pre-load took, the local relation table rebuilt from the restored relations
-     * ({@link SelectionImages#updateLocalRelations}, while the selections are still empty), the game parts in file order,
+     * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game structure and the random
+     * state the pre-load took, the local relation table rebuilt from the restored relations ({@link SelectionImages#updateLocalRelations}, while
+     * the selections are still empty), the pool parts and the game parts of the file's layout ({@link SaveGameFile#getLayout()}) in file order,
      * then the trailer; the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}). A game whose simulation plugins do
      * not allow a save ({@link Game#isSaveAllowed()}) is not loaded: a saved game holds no plugin state.
      *
@@ -138,7 +141,7 @@ public final class SaveGameUtils {
             part.read(context, input);
         }
 
-        for (SaveSection part : createWorldParts()) {
+        for (SaveSection part : file.getLayout().createWorldParts()) {
             part.read(context, input);
         }
 
@@ -200,25 +203,6 @@ public final class SaveGameUtils {
                        new UnitPoolSection(),
                        new BulletPoolSection(),
                        new OrderPoolSection());
-    }
-
-    /**
-     * Creates the parts between the pool parts and the trailer, in file order.
-     *
-     * @return the created game parts
-     */
-    private static @NotNull List<SaveSection> createWorldParts() {
-        return List.of(new TerrainOverlaySection(),
-                       new CreepRecessionSection(),
-                       new MapArraysSection(),
-                       new TriggerSection(),
-                       new ExtensionBlockSection(),
-                       new SelectionSection(),
-                       new PathingSection(),
-                       new ComputerSection(),
-                       new MapSettingsSection(),
-                       new ScreenPositionSection(),
-                       new FoliageSection());
     }
 
     /**

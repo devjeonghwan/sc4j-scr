@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
@@ -33,8 +34,8 @@ import java.util.function.ToIntFunction;
  * The plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands and frame starts of
  * the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the recording's replay
  * section in its game, allows a save and supplies a pause rule as the recording says. It counts its frame starts and writes the count with the
- * game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live game without a plugin as the
- * recording says, and creates no plugin when the recording says so.
+ * game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live game without a plugin and the
+ * saved-game layout as the recording says, and creates no plugin when the recording says so.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -70,6 +71,8 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private @Nullable Supplier<@NotNull PauseRule> pauseRules;
         private @Nullable Supplier<@NotNull PauseRule> createdPauseRules;
 
+        private @Nullable SaveLayout saveLayout;
+
         private boolean pluginCreated;
 
         /**
@@ -100,6 +103,8 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
             this.pauseRules        = null;
             this.createdPauseRules = null;
+
+            this.saveLayout = null;
 
             this.pluginCreated = true;
         }
@@ -250,6 +255,16 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         public void setCreatedPauseRules(@Nullable Supplier<@NotNull PauseRule> createdPauseRules) {
             this.createdPauseRules = createdPauseRules;
+        }
+
+        /**
+         * Sets the saved-game layout the extension creates for every game it saves ({@link ScrSimulationExtension#createSaveLayout}) and finds
+         * by its format mark ({@link ScrSimulationExtension#findSaveLayout}).
+         *
+         * @param saveLayout the layout, or {@code null} for the native layout
+         */
+        public void setSaveLayout(@Nullable SaveLayout saveLayout) {
+            this.saveLayout = saveLayout;
         }
 
         /**
@@ -519,5 +534,32 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         Supplier<PauseRule> createdPauseRules = recording == null ? null : recording.createdPauseRules;
 
         return createdPauseRules == null ? null : createdPauseRules.get();
+    }
+
+    /**
+     * Creates the saved-game layout of a game while the current thread records with a layout ({@link Recording#setSaveLayout}).
+     *
+     * @param game the running game, after the save was allowed
+     * @return the recording's layout, or {@code null} while the thread does not record or the recording has no layout
+     */
+    @Override
+    public @Nullable SaveLayout createSaveLayout(@NotNull Game game) {
+        Recording recording = RECORDINGS.get();
+
+        return recording == null ? null : recording.saveLayout;
+    }
+
+    /**
+     * Finds the saved-game layout of a format mark while the current thread records with a layout of that mark ({@link Recording#setSaveLayout}).
+     *
+     * @param formatMark the plain DWORD after the file's banner
+     * @return the recording's layout, or {@code null} while the thread does not record or the recording has no layout of the mark
+     */
+    @Override
+    public @Nullable SaveLayout findSaveLayout(int formatMark) {
+        Recording recording = RECORDINGS.get();
+        SaveLayout layout = recording == null ? null : recording.saveLayout;
+
+        return layout != null && layout.getFormatMark() == formatMark ? layout : null;
     }
 }

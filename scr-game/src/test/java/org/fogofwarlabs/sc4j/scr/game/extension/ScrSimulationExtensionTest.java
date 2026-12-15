@@ -49,7 +49,7 @@ import java.util.Random;
 
 /**
  * Checks the simulation plugins of a running game: their creation inputs, events, decisions, adjustments, mod commands, replay sections, save
- * refusal and snapshot state.
+ * refusal and snapshot state; and the saved-game layout of a simulation extension.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -103,6 +103,47 @@ final class ScrSimulationExtensionTest {
      */
     private static final int SEEK_FROM_TICK = 1200;
     private static final int SEEK_TO_TICK = 300;
+
+    /**
+     * The format mark of {@link AppendedPartLayout} and the DWORD its appended part writes.
+     */
+    private static final int APPENDED_PART_FORMAT_MARK = 'T' | 'E' << Byte.SIZE | 'S' << Short.SIZE | 'T' << (Integer.SIZE - Byte.SIZE);
+    private static final int APPENDED_PART_VALUE = 0x5343344A;
+
+    /**
+     * A layout of the native game parts and a part after them that writes {@link #APPENDED_PART_VALUE} and keeps the DWORD it reads.
+     */
+    private static final class AppendedPartLayout implements SaveLayout, SaveSection {
+        private int readValue;
+
+        private AppendedPartLayout() {
+            this.readValue = 0;
+        }
+
+        @Override
+        public int getFormatMark() {
+            return APPENDED_PART_FORMAT_MARK;
+        }
+
+        @Override
+        public @NotNull List<@NotNull SaveSection> createWorldParts() {
+            List<SaveSection> parts = new ArrayList<>(new NativeSaveLayout().createWorldParts());
+
+            parts.add(this);
+
+            return parts;
+        }
+
+        @Override
+        public void write(@NotNull SaveGameContext context, @NotNull SaveFileWriter output) {
+            output.writeDword(APPENDED_PART_VALUE);
+        }
+
+        @Override
+        public void read(@NotNull SaveGameContext context, @NotNull SaveFileReader input) {
+            this.readValue = input.readDword();
+        }
+    }
 
     private static @NotNull Game createLiveGame(@NotNull GameData gameData, @NotNull LiveGame live, @NotNull ChkFile scenario) throws IOException {
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario, gameData,
@@ -729,6 +770,31 @@ final class ScrSimulationExtensionTest {
 
             Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive)),
                                     "a saved game holds no plugin state");
+        });
+    }
+
+    @Test
+    void a_game_is_saved_and_loaded_in_the_layout_a_simulation_extension_creates(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
+                                                                  SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        AppendedPartLayout layout = new AppendedPartLayout();
+
+        recording.setSaveLayout(layout);
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, map);
+            SaveGameFile file = SaveGameUtils.write(new SaveGameContext(runtime, live), description);
+            LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+            ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+
+            SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
+
+            Assertions.assertSame(layout, file.getLayout(), "the file's format mark names the extension's layout");
+            Assertions.assertEquals(APPENDED_PART_VALUE, layout.readValue, "the appended part reads what it wrote");
         });
     }
 
