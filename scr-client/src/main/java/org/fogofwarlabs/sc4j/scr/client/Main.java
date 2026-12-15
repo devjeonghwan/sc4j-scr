@@ -5698,6 +5698,9 @@ public final class Main implements PresentationSink {
             this.viewJumps.startAlert();
         }
 
+        // The game's plugins read and set the zoom of the shown game's camera.
+        this.requireSession().getPresentation().getInterfaceLink().setCameraZoom(new ClientCameraZoom(this.requireSession().getCamera()));
+
         Locale textTarget = GameLocaleUtils.toLocale(this.requireSession().getLocale());
         boolean livePlay = this.requireSession().isLive();
         IntPredicate humanSenders = sender -> {

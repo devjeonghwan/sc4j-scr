@@ -108,7 +108,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     /**
      * Sets the game view's zoom about its center; the camera keeps the zoom within its limits.
      * <p>
-     * The zoom animates like the wheel zoom ({@link ClientCamera#zoomToward}).
+     * The zoom animates like the wheel zoom ({@link ClientCamera#approachZoom}) and stops a script's eased zoom.
      *
      * @param percent the zoom in percent of the native scale
      */
@@ -118,7 +118,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
         GameViewport viewport = this.main.gameViewport;
         float zoom = camera.getNativeZoom() * percent / PERCENT;
 
-        camera.zoomToward(zoom / camera.getTargetZoom(), (viewport.getGameLeft() + viewport.getGameRight()) * HALF, this.main.viewHeight * HALF);
+        camera.approachZoom(zoom, (viewport.getGameLeft() + viewport.getGameRight()) * HALF, this.main.viewHeight * HALF);
     }
 
     /**
