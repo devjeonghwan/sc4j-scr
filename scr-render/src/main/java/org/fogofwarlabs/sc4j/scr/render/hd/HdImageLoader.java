@@ -80,6 +80,10 @@ final class HdImageLoader {
      * The threads of the background lane that the loader leaves to the other background work.
      */
     private static final int RESERVED_THREADS = 1;
+    /**
+     * The fewest tasks the loader runs at a time, unless the background lane runs fewer.
+     */
+    private static final int MINIMUM_WORKERS = 2;
 
     /**
      * The native upload buffers a load sequence keeps prepared ahead of the uploads before it waits for them.
@@ -339,7 +343,8 @@ final class HdImageLoader {
     private long sequencePreparedBytes;
 
     /**
-     * Creates an {@link HdImageLoader} instance that prepares on a view of a background lane, which runs at most one task fewer than the lane.
+     * Creates an {@link HdImageLoader} instance that prepares on a view of a background lane, which runs at most one task fewer than the lane
+     * and at least two tasks, or as many as the lane if it runs fewer.
      *
      * @param animations         the HD anims read
      * @param compressedTextures whether layers are kept in their S3TC blocks
@@ -349,7 +354,9 @@ final class HdImageLoader {
         this.animations         = animations;
         this.compressedTextures = compressedTextures;
 
-        this.workerCount = Math.max(1, background.getParallelism() - RESERVED_THREADS);
+        int parallelism = background.getParallelism();
+
+        this.workerCount = Math.min(parallelism, Math.max(MINIMUM_WORKERS, parallelism - RESERVED_THREADS));
         this.lane        = background.createLimited(LANE_NAME, this.workerCount);
 
         this.pending       = new ConcurrentHashMap<>();
