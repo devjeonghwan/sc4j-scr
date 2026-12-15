@@ -305,7 +305,7 @@ public final class InterfaceFont implements Font {
             return 0;
         }
 
-        float minimumTop = this.trueType.getMinimumTop(this.getTrueTypeSlot(text), text, this.getEffectiveRenderScale());
+        float minimumTop = this.trueType.getMinimumTop(this.getTrueTypeSlot(text), text, this.getRenderScale());
 
         return minimumTop < TrueTypeText.NO_GLYPH_TOP ? minimumTop : 0;
     }
@@ -319,7 +319,7 @@ public final class InterfaceFont implements Font {
      */
     public int getMeasuredHeight(@NotNull String text) {
         if (this.shouldUseTrueType(text)) {
-            return (int) this.trueType.getQuadBottom(this.getTrueTypeSlot(text), text, this.getEffectiveRenderScale());
+            return (int) this.trueType.getQuadBottom(this.getTrueTypeSlot(text), text, this.getRenderScale());
         }
 
         int bottom = 0;
@@ -363,13 +363,17 @@ public final class InterfaceFont implements Font {
      */
     public float getLineBottom(@NotNull String text) {
         if (this.shouldUseTrueType(text)) {
-            return this.trueType.getQuadBottom(this.getTrueTypeSlot(text), text, this.getEffectiveRenderScale());
+            return this.trueType.getQuadBottom(this.getTrueTypeSlot(text), text, this.getRenderScale());
         }
 
         return this.getMeasuredHeight(text);
     }
 
-    private int getEffectiveRenderScale() {
+    /**
+     * @return the render scale {@code k} the TrueType glyphs are measured and drawn with: the mode's render scale in TrueType mode, otherwise
+     * {@code 1}
+     */
+    public int getRenderScale() {
         return this.trueTypeMode ? this.renderScale : 1;
     }
 
@@ -461,7 +465,7 @@ public final class InterfaceFont implements Font {
      */
     public float measure(@NotNull String line, int end, boolean kerning) {
         if (this.shouldUseTrueType(line)) {
-            return this.trueType.measure(this.getTrueTypeSlot(line), line, end, this.getEffectiveRenderScale());
+            return this.trueType.measure(this.getTrueTypeSlot(line), line, end, this.getRenderScale());
         }
 
         int width = 0;
@@ -592,7 +596,7 @@ public final class InterfaceFont implements Font {
         if (this.shouldUseTrueType(text)) {
             return this.trueType.drawColored(this.getTrueTypeSlot(text), text,
                                              x, y,
-                                             scale, this.getEffectiveRenderScale(),
+                                             scale, this.getRenderScale(),
                                              color, colors,
                                              !this.trueTypeOnly, pixelSnapped);
         }
