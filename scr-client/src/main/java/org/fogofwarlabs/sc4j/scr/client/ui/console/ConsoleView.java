@@ -2034,6 +2034,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * @return {@code true} if one of the console's game dialogs is open: the vision, alliance or Messaging dialog, {@code false} otherwise
+     */
+    public boolean isDialogOpen() {
+        return this.visionDialog.isOpen() || this.allianceDialog.isOpen() || this.messagingDialog.isOpen();
+    }
+
+    /**
      * @return the open alliance dialog ({@code allyfltr} in a game) as an open dialog, or {@code null}
      * @throws IOException if the dialog cannot be loaded
      */
