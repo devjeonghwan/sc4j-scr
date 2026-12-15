@@ -41,7 +41,7 @@ final class ScrOptionsTest {
         InterfaceSettings settings = options.getInterfaceSettings();
         Map<String, Object> values = new LinkedHashMap<>();
 
-        values.put("graphics.renderer", options.getSceneQuality());
+        values.put("graphics.renderer", options.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         values.put("graphics.fpsLimitEnabled", graphics.isFrameRateLimitEnabled());
         values.put("graphics.fpsLimit", graphics.getFrameRateLimit());
         values.put("graphics.smoothTurning", graphics.isSmoothTurning());

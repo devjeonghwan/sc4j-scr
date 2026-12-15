@@ -1112,7 +1112,7 @@ public final class OptionsPopup extends GluePopup {
     }
 
     /**
-     * Keeps a changed value under the option's key: a checked HD graphics box keeps the HD quality chosen before.
+     * Keeps a changed value under the option's key: the HD graphics box keeps classic or HD graphics.
      *
      * @param option the option
      * @param value  the value in the page's form
@@ -1126,10 +1126,7 @@ public final class OptionsPopup extends GluePopup {
         } else if (key.equals(EngineSettings.VSYNC)) {
             settings.setOption(EngineSettings.VSYNC, (Boolean) value ? VSYNC_ON : VSYNC_OFF);
         } else if (key.equals(ScrOptions.RENDERER)) {
-            GraphicsChoice current = settings.findOption(ScrOptions.RENDERER);
-            GraphicsChoice hd = current == GraphicsChoice.HD2 ? GraphicsChoice.HD2 : GraphicsChoice.HD;
-
-            settings.setOption(ScrOptions.RENDERER, (Boolean) value ? hd : GraphicsChoice.CLASSIC);
+            settings.setOption(ScrOptions.RENDERER, (Boolean) value ? GraphicsChoice.HD : GraphicsChoice.CLASSIC);
         } else if (key.equals(ScrOptions.AUDIO_SET)) {
             SoundPathResolver.AudioSet audioSet = (Boolean) value ? SoundPathResolver.AudioSet.REMASTERED : SoundPathResolver.AudioSet.CLASSIC;
 

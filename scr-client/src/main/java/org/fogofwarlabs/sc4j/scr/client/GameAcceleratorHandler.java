@@ -177,7 +177,7 @@ final class GameAcceleratorHandler {
         switch (id) {
             case GameAccelerators.TOGGLE_MUSIC -> this.main.toggleMusicSetting();
             case GameAccelerators.TOGGLE_SOUND -> this.main.toggleSoundEffectsSetting();
-            case GameAccelerators.GRAPHICS -> this.main.cycleSceneQuality();
+            case GameAccelerators.GRAPHICS -> this.main.toggleGraphics();
             case GameAccelerators.CHAT_HISTORY -> this.main.openChatHistory();
             case GameAccelerators.MOUSE_CONFINE -> this.main.toggleMouseConfine();
             default -> {

@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class ScrOptions {
     /**
-     * The graphics: classic or an HD quality.
+     * The graphics: classic or HD, whose quality the graphics device selects; a kept {@code hd2} reads as HD.
      */
     public static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);
     /**

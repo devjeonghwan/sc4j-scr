@@ -34,13 +34,18 @@ final class GlueStateOptionsTest {
         }
 
         @Override
+        public HdRenderAssets.@NotNull Quality getDeviceQuality() {
+            return HdRenderAssets.Quality.HD;
+        }
+
+        @Override
         public void select(HdRenderAssets.@Nullable Quality selectedQuality) {
             Assertions.fail("The choices select no graphics.");
         }
     }
 
     private static @NotNull GlueState createGlueState(@NotNull ClientOptions options) {
-        return new GlueState(options, new FixedSelection(options.getSceneQuality()));
+        return new GlueState(options, new FixedSelection(options.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY)));
     }
 
     @Test

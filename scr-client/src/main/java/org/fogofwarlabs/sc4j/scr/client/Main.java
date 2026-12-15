@@ -1644,6 +1644,14 @@ public final class Main implements PresentationSink {
             }
 
             /**
+             * @return the HD quality the graphics device takes ({@link GraphicsChoice#selectHdQuality})
+             */
+            @Override
+            public HdRenderAssets.@NotNull Quality getDeviceQuality() {
+                return GraphicsChoice.selectHdQuality(Main.this.requireHostWindow().getGraphicsDevice().getCapabilities().getVideoMemory());
+            }
+
+            /**
              * Selects the graphics at once: the image set of an HD quality loads once and stays with the client.
              *
              * @param quality the HD quality, or {@code null} for the classic graphics
@@ -1816,7 +1824,8 @@ public final class Main implements PresentationSink {
 
         this.placementLayer.setPass(this.worldPass);
 
-        this.worldSkin = new WorldSkin(options.getSceneQuality());
+        // The quality of HD graphics of the options is selected again when the client opens and its graphics device is known (open).
+        this.worldSkin = new WorldSkin(options.getSceneQuality(0));
 
         this.consolePlayer         = Math.max(0, options.getConsolePlayer());
         this.consoleReplayControls = options.getConsolePlayer() < 0 || options.isConsoleReplayControls();
@@ -2491,10 +2500,11 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
-     * upload context and the frame timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the
-     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as
-     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
+     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer, the shared upload context and the frame
+     * timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the client-wide input handlers
+     * ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as input events. The client's
+     * scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2508,9 +2518,12 @@ public final class Main implements PresentationSink {
 
         HostWindow mainWindow = client.getDisplay().getWindow();
         GraphicsDevice device = mainWindow.getGraphicsDevice();
+        long videoMemory = device.getCapabilities().getVideoMemory();
 
         this.sceneClient = client;
         this.hostWindow  = mainWindow;
+
+        this.worldSkin.setQuality(this.options.getSceneQuality(videoMemory));
 
         this.applyDisplayPacing();
 
@@ -2529,7 +2542,7 @@ public final class Main implements PresentationSink {
         client.addInputHandler(this.clientKeys);
         client.addInputHandler(this.leadingInput);
 
-        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
+        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " + (videoMemory >> 20) + " MiB");
 
         this.renderedFrames   = 0;
         this.previousPassTime = client.getTime();
@@ -3222,7 +3235,7 @@ public final class Main implements PresentationSink {
         ScrClientScene scene = this.findScene();
 
         if (scene != null && scene.isShowingMenus() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
-            this.cycleSceneQuality();
+            this.toggleGraphics();
 
             return true;
         }
@@ -5309,10 +5322,10 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Cycles classic, HD2 and HD graphics, persisted as the options popup's HD graphics are.
+     * Toggles classic and HD graphics, persisted as the options popup's HD graphics are.
      */
-    void cycleSceneQuality() {
-        this.glueState.cycleGraphics();
+    void toggleGraphics() {
+        this.glueState.toggleGraphics();
     }
 
     /**
@@ -6380,9 +6393,10 @@ public final class Main implements PresentationSink {
         ConsoleCommands.register(registry, this.commandTarget);
         PreviewCommands.register(registry, this.commandTarget);
 
-        ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics as F5 does")
-                                                .describe("The image set of the chosen graphics loads. A PNG file name captures the " +
-                                                          "first loading frame there, for screenshot sequences.");
+        ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics at an exact resolution")
+                                                .describe("The image set of the chosen graphics loads. F5 and the options toggle classic " +
+                                                          "and HD; their HD resolution follows the video memory. A PNG file name captures " +
+                                                          "the first loading frame there, for screenshot sequences.");
 
         for (GraphicsChoice choice : GraphicsChoice.values()) {
             graphics.subcommand(choice.getName(), "[file.png]", choice.getDescription(), arguments -> {

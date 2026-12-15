@@ -306,8 +306,8 @@ public final class ClientOptions {
         String consoleSlot = consoleReplayControls ? console.substring(0, console.length() - CONSOLE_REPLAY_SUFFIX.length()) : console;
         int consolePlayer = consoleSlot == null ? -1 : ClientValuesUtils.parseInteger("--console", consoleSlot);
 
-        GraphicsChoice renderer = launchOptions.find(ScrLaunchOptions.RENDERER.getKey());
-        HdRenderAssets.Quality sceneQuality = (renderer == null ? DEFAULT_RENDERER : renderer).getQuality();
+        GraphicsChoice requestedRenderer = launchOptions.find(ScrLaunchOptions.RENDERER.getKey());
+        GraphicsChoice renderer = requestedRenderer == null ? DEFAULT_RENDERER : requestedRenderer;
         boolean hdLighting = readFlag(launchOptions, ScrLaunchOptions.HD_LIGHTING, DEFAULT_HD_LIGHTING);
         String hdSkinChoice = launchOptions.find(ScrLaunchOptions.HD_SKIN.getKey());
         String hdSkin = hdSkinChoice == null ? null : ClientValuesUtils.parseHdSkin("--hd-skin", hdSkinChoice);
@@ -446,7 +446,7 @@ public final class ClientOptions {
             dataFolder = readDataFolder(values);
 
             if (!isGiven(launchOptions, ScrLaunchOptions.RENDERER)) {
-                sceneQuality = values.get(ScrOptions.RENDERER).getQuality();
+                renderer = values.get(ScrOptions.RENDERER);
             }
 
             if (!isGiven(launchOptions, ScrLaunchOptions.HD_SKIN)) {
@@ -517,7 +517,7 @@ public final class ClientOptions {
                                                   seekFrames,
                                                   help,
                                                   cameraX, cameraY, zoom,
-                                                  sceneQuality,
+                                                  renderer, requestedRenderer != null,
                                                   hdLighting,
                                                   hdSkin,
                                                   consolePlayer, consoleReplayControls,
@@ -779,7 +779,8 @@ public final class ClientOptions {
     private final float cameraY;
     private final float zoom;
 
-    private final @Nullable HdRenderAssets.Quality sceneQuality;
+    private final @NotNull GraphicsChoice renderer;
+    private final boolean rendererExact;
     private boolean hdLighting;
     private final @Nullable String hdSkin;
 
@@ -825,7 +826,8 @@ public final class ClientOptions {
      * @param cameraX               the initial camera x-coordinate
      * @param cameraY               the initial camera y-coordinate
      * @param zoom                  the initial camera zoom
-     * @param sceneQuality          the scene asset quality, or {@code null} for classic graphics
+     * @param renderer              the graphics the run starts with
+     * @param rendererExact         whether {@code --renderer} named the graphics, whose HD quality then holds
      * @param hdLighting            whether HD lighting is enabled
      * @param hdSkin                the HD skin, or {@code null} for the default animations
      * @param consolePlayer         the console player index
@@ -855,7 +857,7 @@ public final class ClientOptions {
                           long @NotNull [] seekFrames,
                           boolean help,
                           float cameraX, float cameraY, float zoom,
-                          @Nullable HdRenderAssets.Quality sceneQuality,
+                          @NotNull GraphicsChoice renderer, boolean rendererExact,
                           boolean hdLighting,
                           @Nullable String hdSkin,
                           int consolePlayer, boolean consoleReplayControls,
@@ -919,9 +921,10 @@ public final class ClientOptions {
         this.cameraY = cameraY;
         this.zoom    = zoom;
 
-        this.sceneQuality = sceneQuality;
-        this.hdLighting   = hdLighting;
-        this.hdSkin       = hdSkin;
+        this.renderer      = renderer;
+        this.rendererExact = rendererExact;
+        this.hdLighting    = hdLighting;
+        this.hdSkin        = hdSkin;
 
         this.consolePlayer         = consolePlayer;
         this.consoleReplayControls = consoleReplayControls;
@@ -1110,10 +1113,18 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the HD scene asset quality selected by {@code --renderer} ({@code hd} by default), or {@code null} for the classic renderer
+     * Returns the HD scene asset quality the run starts with: the one {@code --renderer} names, else for the HD graphics of the options (the
+     * default) the quality the graphics device takes ({@link GraphicsChoice#selectHdQuality}).
+     *
+     * @param videoMemory the dedicated video memory of the graphics device in bytes, {@code 0} if the device does not report it
+     * @return the HD quality, or {@code null} for the classic graphics
      */
-    public @Nullable HdRenderAssets.Quality getSceneQuality() {
-        return this.sceneQuality;
+    public HdRenderAssets.@Nullable Quality getSceneQuality(long videoMemory) {
+        if (this.rendererExact || this.renderer == GraphicsChoice.CLASSIC) {
+            return this.renderer.getQuality();
+        }
+
+        return GraphicsChoice.selectHdQuality(videoMemory);
     }
 
     /**

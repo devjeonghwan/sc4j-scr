@@ -50,6 +50,11 @@ final class GlueState implements ClientState {
         HdRenderAssets.@Nullable Quality getQuality();
 
         /**
+         * @return the HD quality the graphics device takes ({@link GraphicsChoice#selectHdQuality})
+         */
+        HdRenderAssets.@NotNull Quality getDeviceQuality();
+
+        /**
          * Selects the graphics at once: the image set of an HD quality loads once and stays with the client.
          *
          * @param quality the HD quality, or {@code null} for the classic graphics
@@ -141,23 +146,25 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Selects the graphics, which are kept in the run's options and applied at once, as the options popup's HD graphics are.
+     * Selects graphics of an exact quality at once, as {@code /graphics} does; the run's options keep the choice of classic or HD graphics.
      *
      * @param choice the graphics
      */
     void selectGraphics(@NotNull GraphicsChoice choice) {
-        this.settings.setOption(ScrOptions.RENDERER, choice);
+        this.selectQuality(choice.getQuality());
+        this.settings.setOption(ScrOptions.RENDERER, choice == GraphicsChoice.CLASSIC ? GraphicsChoice.CLASSIC : GraphicsChoice.HD);
     }
 
     /**
-     * Selects the graphics after the shown ones in the F5 cycle, applied and persisted as {@link #selectGraphics} does.
+     * Toggles classic and HD graphics, as F5 does: the choice is kept in the run's options and applied at once, as the options popup's HD
+     * graphics are.
      *
-     * @return the selected graphics
+     * @return the selected graphics, {@link GraphicsChoice#CLASSIC} or {@link GraphicsChoice#HD}
      */
-    @NotNull GraphicsChoice cycleGraphics() {
+    @NotNull GraphicsChoice toggleGraphics() {
         GraphicsChoice next = GraphicsChoice.of(this.selection.getQuality()).getNext();
 
-        this.selectGraphics(next);
+        this.settings.setOption(ScrOptions.RENDERER, next);
 
         return next;
     }
@@ -207,8 +214,9 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Applies a graphics option of the run: the HD graphics apply at once, as F5 does (one image set in the client context), and a real-time
-     * lighting other than the client's rebuilds the selected image set, as a graphics selection does.
+     * Applies a graphics option of the run: the graphics apply at once, as F5 does (one image set in the client context), and a real-time
+     * lighting other than the client's rebuilds the selected image set, as a graphics selection does. HD graphics keep a shown HD quality and
+     * otherwise show the quality the graphics device takes.
      *
      * @param key the key of the option
      */
@@ -216,7 +224,11 @@ final class GlueState implements ClientState {
         SettingValues values = this.options.getOptionStore().getOptions();
 
         if (key.equals(ScrOptions.RENDERER)) {
-            this.selectQuality(values.get(ScrOptions.RENDERER).getQuality());
+            if (values.get(ScrOptions.RENDERER) == GraphicsChoice.CLASSIC) {
+                this.selectQuality(null);
+            } else if (this.selection.getQuality() == null) {
+                this.selection.select(this.selection.getDeviceQuality());
+            }
         } else if (key.equals(ScrOptions.HD_LIGHTING)) {
             boolean hdLighting = values.get(ScrOptions.HD_LIGHTING);
 

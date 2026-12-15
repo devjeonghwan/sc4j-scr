@@ -353,10 +353,13 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_select_renderer_quality_and_reject_unknown_renderer() throws SettingValuesException {
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions().getSceneQuality());
-        Assertions.assertNull(ClientLaunchScenario.createOptions("--renderer", "classic").getSceneQuality());
-        Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientLaunchScenario.createOptions("--renderer", "hd2").getSceneQuality());
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions("--renderer", "hd").getSceneQuality());
+        long videoMemory = GraphicsChoice.HD_VIDEO_MEMORY;
+
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions().getSceneQuality(videoMemory));
+        Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientLaunchScenario.createOptions().getSceneQuality(videoMemory - 1));
+        Assertions.assertNull(ClientLaunchScenario.createOptions("--renderer", "classic").getSceneQuality(videoMemory));
+        Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientLaunchScenario.createOptions("--renderer", "hd2").getSceneQuality(videoMemory));
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions("--renderer", "hd").getSceneQuality(0));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--renderer", "carbot"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--renderer"));
     }
@@ -443,7 +446,7 @@ final class ClientOptionsTest {
         Assertions.assertSame(store, options.getOptionStore());
         Assertions.assertTrue(graphics.isFrameRateLimitEnabled());
         Assertions.assertEquals(144, graphics.getFrameRateLimit());
-        Assertions.assertEquals(HdRenderAssets.Quality.HD2, options.getSceneQuality());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, options.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY), "a kept hd2 reads as HD");
         Assertions.assertEquals("Carbot", options.getHdSkin());
         Assertions.assertFalse(options.isHdLighting());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, options.getAudioSet());
@@ -489,7 +492,7 @@ final class ClientOptionsTest {
 
         Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
-        Assertions.assertEquals(HdRenderAssets.Quality.HD2, fromOptions.getSceneQuality());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, fromOptions.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, fromOptions.getAudioSet());
         Assertions.assertNull(fromOptions.getLocale(), "the locale comes from --locale only");
@@ -507,7 +510,7 @@ final class ClientOptionsTest {
         Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
         Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());
-        Assertions.assertNull(overridden.getSceneQuality());
+        Assertions.assertNull(overridden.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, overridden.getAudioSet());
         Assertions.assertEquals("enUS", overridden.getLocale());
 
