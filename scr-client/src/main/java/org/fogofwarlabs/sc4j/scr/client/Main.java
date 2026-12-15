@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -49,6 +50,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -152,7 +154,6 @@ import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
-import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -165,7 +166,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -281,15 +281,6 @@ public final class Main implements PresentationSink {
      * The world-coordinate margin around the visible camera rectangle for attack alerts.
      */
     private static final int ATTACK_ALERT_CAMERA_MARGIN = 64;
-
-    /**
-     * The system property naming the text-position probe file (developer harness).
-     */
-    private static final @NotNull String TEXT_PROBE_PROPERTY = "sc4j.textProbe";
-    /**
-     * The system property whose value {@code true} makes LAN game turns carry Keep Alive instead of Sync (debug switch).
-     */
-    private static final @NotNull String LAN_KEEP_ALIVE_PROPERTY = "sc4j.lanKeepAlive";
 
     /**
      * The tolerance for treating camera zoom as the reference zoom.
@@ -415,11 +406,6 @@ public final class Main implements PresentationSink {
     private static final int NO_FRAME_LIMIT = 0;
 
     /**
-     * Test harness: a live game runs unpaced up to this frame ({@code -Dsc4j.fastForwardTo}), or {@code -1}.
-     */
-    private static final long FAST_FORWARD_FRAME = Long.getLong("sc4j.fastForwardTo", -1L);
-
-    /**
      * How long a command reply stays in the message area.
      */
     private static final int COMMAND_REPLY_MILLISECONDS = 20_000;
@@ -450,8 +436,6 @@ public final class Main implements PresentationSink {
     private static final int WINDOW_COLOR_TARGET = 0;
 
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
-
-    private static final int TEXT_PROBE_LINE_FEED = 0x0A;
 
     /**
      * The number of digit keys, {@code 0..9}.
@@ -624,7 +608,6 @@ public final class Main implements PresentationSink {
         List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
-        installTextProbe(options.getInstallLayout());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
 
         return new Main(platform, options, installation, new BeaconLinkAccess(beaconLink, run.getIdentity()), textPresenter, build);
@@ -632,8 +615,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Starts a LAN game whose lobby counted down: the lobby's table resolves with the host's seed, the local player plays its own record, and the
-     * game takes over the lobby's turn stream with three own turns in transit. The system property {@link #LAN_KEEP_ALIVE_PROPERTY} set to
-     * {@code true} is a debug switch: turns then carry Keep Alive instead of Sync.
+     * game takes over the lobby's turn stream with three own turns in transit.
      * <p>
      * The game of an engine room ({@link EngineRoomClient}) starts instead on the room's network game ({@link #startSessionGame}).
      * <p>
@@ -672,8 +654,7 @@ public final class Main implements PresentationSink {
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalId(),
                                                                         lanClient.createTurnTransport(),
-                                                                        DEFAULT_NETWORK_TURNS_IN_TRANSIT, Boolean.getBoolean(LAN_KEEP_ALIVE_PROPERTY),
-                                                                        locale);
+                                                                        DEFAULT_NETWORK_TURNS_IN_TRANSIT, locale);
 
             attachChats(started, lanClient, request.getCommunityChat());
             started.setGameFlags(lanClient.getGameFlags());
@@ -695,8 +676,7 @@ public final class Main implements PresentationSink {
                                                            mapPath, setup, feed != null ? feed.getSeed() : lobby.getSeed(),
                                                            providerSession.getLocalId(),
                                                            lanClient.createTurnTransport(),
-                                                           DEFAULT_NETWORK_TURNS_IN_TRANSIT, Boolean.getBoolean(LAN_KEEP_ALIVE_PROPERTY),
-                                                           locale);
+                                                           DEFAULT_NETWORK_TURNS_IN_TRANSIT, locale);
 
         attachChats(started, lanClient, request.getCommunityChat());
         started.setGameFlags(lanClient.getGameFlags());
@@ -828,43 +808,6 @@ public final class Main implements PresentationSink {
         return unit == null ? "none"
                             : String.format(Locale.ROOT, "unit %d type %d at %d,%d", unit.getIndex(), unit.getUnitId(), unit.getPositionX(),
                                             unit.getPositionY());
-    }
-
-    /**
-     * Installs the text-position probe when {@code -Dsc4j.textProbe=<file.csv>} is given (developer harness): every text laid out by
-     * {@link InterfaceText} with a rectangle is written once per text, format and rectangle as
-     * {@code format;top;bottom;inkTop;inkBottom;trueType;text}.
-     *
-     * @param installLayout the selected client directories
-     */
-    private static void installTextProbe(@NotNull InstallLayout installLayout) {
-        String target = System.getProperty(TEXT_PROBE_PROPERTY);
-
-        if (target == null) {
-            return;
-        }
-
-        Path path = installLayout.resolveUserPath(Path.of(target));
-        Set<String> seen = new HashSet<>();
-
-        InterfaceText.setProbe((text, format, top, bottom, inkTop, inkBottom, trueType) -> {
-            if (bottom < top) {
-                return;
-            }
-
-            String line = String.format(Locale.ROOT, "%x;%.2f;%.2f;%.2f;%.2f;%b;%s", format, top, bottom, inkTop, inkBottom, trueType,
-                                        text.replace((char) TEXT_PROBE_LINE_FEED, '|').replace(';', ','));
-
-            if (!seen.add(line)) {
-                return;
-            }
-
-            try {
-                Files.writeString(path, line + System.lineSeparator(), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            } catch (IOException exception) {
-                LOGGER.warning("TEXT PROBE: " + exception.getMessage());
-            }
-        });
     }
 
     /**
@@ -1184,9 +1127,9 @@ public final class Main implements PresentationSink {
     private int debugVisionPlayer;
 
     /**
-     * Optional per-frame phase timing ({@link FrameTiming}); {@code null} when disabled.
+     * The SC:R sections of the engine client's frame profile, created when the client opens ({@link #open}).
      */
-    private @Nullable FrameTiming frameTiming;
+    private @Nullable ClientProfile clientProfile;
 
     /**
      * The progress of the HD preload shown by a loading frame, or a negative value when none is shown.
@@ -1408,11 +1351,10 @@ public final class Main implements PresentationSink {
 
     /**
      * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames
-     * run only input and simulation, and the frame timing row of a drawn frame covers the passes before it ({@link #presentSkipped}). The user's
-     * frame rate limit lengthens its draw interval when the limit's period is longer.
+     * run only input and simulation, and the frame profile's frame of a drawn frame covers the passes before it. The user's frame rate limit
+     * lengthens its draw interval when the limit's period is longer.
      */
     private final @NotNull PresentThrottle presentThrottle;
-    private boolean presentSkipped;
     /**
      * The frame rate limit of the graphics options last written into the display's frame limits ({@link #applyDisplayPacing}), {@code 0} while
      * the options set none.
@@ -1580,7 +1522,7 @@ public final class Main implements PresentationSink {
         this.debugView         = false;
         this.debugVisionPlayer = 0;
 
-        this.frameTiming = null;
+        this.clientProfile = null;
 
         this.loadingProgress = -1;
         this.loading         = new LoadingService();
@@ -1788,14 +1730,6 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return the frame timing that marks each drawn layer, or {@code null} when timing is off
-             */
-            @Override
-            public @Nullable FrameTiming getFrameTiming() {
-                return Main.this.frameTiming;
-            }
-
-            /**
              * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
              * ({@link SceneRenderer#drawExternal}).
              *
@@ -1819,7 +1753,6 @@ public final class Main implements PresentationSink {
         this.pacedResult = FRAME_RAN;
 
         this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
-        this.presentSkipped        = false;
         this.appliedFrameRateLimit = NO_FRAME_LIMIT;
 
         this.placementLayer.setPass(this.worldPass);
@@ -2501,10 +2434,11 @@ public final class Main implements PresentationSink {
 
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
-     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer, the shared upload context and the frame
-     * timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the client-wide input handlers
-     * ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as input events. The client's
-     * scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer, the shared upload context and the SC:R
+     * sections of the frame profile ({@link ClientProfile}), binds the window's input method to the edit controls ({@link InputMethod#install})
+     * and adds the client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped
+     * files arrive as input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell
+     * presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2531,7 +2465,10 @@ public final class Main implements PresentationSink {
         // the render thread's work (null if it cannot be created: uploads stay here).
         this.uploadContext = device.createSharedContext();
         this.renderer      = new WorldRenderer(device);
-        this.frameTiming   = FramePhaseUtils.open(this.options.getInstallLayout(), device);
+        this.clientProfile = new ClientProfile(client.getProfile(), client.getUpdateSection(), client.getDrawSection(), this.worldPass,
+                                               this.worldSkin::getHdScene);
+
+        new ProfileCommands(client.getProfile()).register(this.commands);
 
         this.updateDimensions();
         this.installTextInput();
@@ -2559,9 +2496,7 @@ public final class Main implements PresentationSink {
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
     void beginPass(long time) throws IOException {
-        if (this.frameTiming != null && !this.presentSkipped) {
-            this.frameTiming.beginFrame();
-        }
+        this.requireClientProfile().follow(this.session);
 
         ClientSession started = this.session;
 
@@ -2587,7 +2522,6 @@ public final class Main implements PresentationSink {
         // waits for the display or the host's pacing.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
         this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled(), this.getSceneTime());
-        this.presentSkipped = false;
 
         this.applyDisplayPacing();
         this.applyGameSpeedOption();
@@ -2641,25 +2575,12 @@ public final class Main implements PresentationSink {
      */
     boolean updateClient(long time) {
         long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
-        long updateStart = System.nanoTime();
 
-        this.debugPanel.recordFrame(updateStart);
         this.updateInput(elapsed);
         this.updateSound();
         this.updatePointerSpeed();
-        this.debugPanel.recordUpdate(System.nanoTime() - updateStart);
-
-        if (this.frameTiming != null) {
-            this.frameTiming.mark(FramePhaseUtils.INPUT_AND_SIMULATION);
-        }
 
         this.previousPassTime = time;
-
-        ClientSession pacedSession = this.session;
-
-        if (pacedSession != null) {
-            pacedSession.reportLivePacing();
-        }
 
         if (!this.hasFramebuffer()) {
             return false;
@@ -2674,7 +2595,6 @@ public final class Main implements PresentationSink {
         }
 
         if (!this.presentThrottle.takePresentDue(this.getSceneTime())) {
-            this.presentSkipped = true;
             this.requireSceneClient().skipFrame();
 
             return false;
@@ -2738,18 +2658,6 @@ public final class Main implements PresentationSink {
 
         this.completeFrame();
 
-        ClientSession presentedSession = this.session;
-
-        if (presentedSession != null) {
-            presentedSession.recordPresentedFrame();
-        }
-
-        if (this.frameTiming != null) {
-            this.frameTiming.mark(FramePhaseUtils.SWAP);
-            this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
-        }
-
-        // The shell paces after the timing record and before the next frame, outside the measured phases.
         return lastFrame;
     }
 
@@ -2840,7 +2748,7 @@ public final class Main implements PresentationSink {
         // A failing step is logged and the later steps still run: the GL objects go before the windows and the host.
         IgnoreException.execute(
                 this::removeInputHandlers,
-                () -> closeResource(this.frameTiming),
+                this::endProfile,
                 this.glueState::close,
                 this.loading::cancel,
                 this::closeImageSet,
@@ -3898,16 +3806,14 @@ public final class Main implements PresentationSink {
         this.receiveChat();
 
         boolean live = this.requireSession().isLive();
-        // Test harness (-Dsc4j.fastForwardTo): a live game runs unpaced and silent up to that frame.
-        boolean fastForward = live && this.requireSession().getLastCompletedFrame() < FAST_FORWARD_FRAME;
         boolean unlimited = this.playback.isUnlimited();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
 
         if (live && this.requireSession().isSessionGame()) {
-            this.runSessionFrames(elapsedMilliseconds, fastForward || unlimited, deadline);
+            this.runSessionFrames(elapsedMilliseconds, unlimited, deadline);
         } else if (!this.playback.hasPacer()) {
             this.stopGameWithoutPacer();
-        } else if (fastForward || unlimited) {
+        } else if (unlimited) {
             this.runUnpacedFrames(false, deadline);
         } else if (live) {
             this.runLiveFrames(elapsedMilliseconds, deadline);
@@ -3922,7 +3828,7 @@ public final class Main implements PresentationSink {
      * once the turn arrived.
      *
      * @param elapsedMilliseconds the scene time since the previous pass
-     * @param unpaced             whether the frames run without host-clock pacing (the unlimited playback speed, a live game's fast forward)
+     * @param unpaced             whether the frames run without host-clock pacing (the unlimited playback speed)
      * @param deadline            the host time in nanoseconds when the playback budget is spent
      */
     private void runSessionFrames(long elapsedMilliseconds, boolean unpaced, long deadline) {
@@ -3983,7 +3889,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Runs frames without host-clock pacing (the unlimited playback speed, a live game's fast forward) through the pacer of the game's replay
+     * Runs frames without host-clock pacing (the unlimited playback speed) through the pacer of the game's replay
      * player ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the
      * playback budget is spent (after at least one frame).
      *
@@ -4321,7 +4227,6 @@ public final class Main implements PresentationSink {
             this.session  = loadedSession;
             this.renderer = loadedRenderer;
 
-            loadedSession.setPhaseTiming(this.frameTiming);
             loadedSession.setPresentationSink(this);
             loadedSession.setResyncListener(this::redrawMessages);
 
@@ -4692,9 +4597,13 @@ public final class Main implements PresentationSink {
                                  viewport == null ? 0 : viewport.getCameraX(), viewport == null ? 0 : viewport.getCameraY(),
                                  viewport == null ? 1 : viewport.getZoom());
 
+        ClientProfile profile = this.requireClientProfile();
+
         if (camera != null && loadingMessage == null) {
             ChkUnit selectedUnit = this.requireSession().getSelectedPlacement();
             SceneRenderer scene = this.getSceneRenderer();
+
+            profile.getWorld().begin();
 
             try {
                 this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
@@ -4703,6 +4612,8 @@ public final class Main implements PresentationSink {
             }
 
             this.renderer.finishWorld();
+            profile.getWorld().end();
+            profile.getOverlay().begin();
 
             if (this.renderer.isSdPresentPending()) {
                 this.drawSdInterface();
@@ -4775,6 +4686,8 @@ public final class Main implements PresentationSink {
                                             ACCENT_COLOR);
             }
         } else {
+            profile.getOverlay().begin();
+
             // Without a replay the view is empty; the debug box says how to open one.
             if (loadingMessage == null) {
                 this.developerTexts.queue("Drop a .rep file here, or press Enter and type /replay open.",
@@ -4791,9 +4704,8 @@ public final class Main implements PresentationSink {
             }
         }
 
-        if (this.frameTiming != null) {
-            this.frameTiming.mark(FramePhaseUtils.WORLD_OVERLAY);
-        }
+        profile.getOverlay().end();
+        profile.getHud().begin();
 
         this.updateWarnings();
 
@@ -4804,9 +4716,8 @@ public final class Main implements PresentationSink {
         this.renderer.endFrame();
         this.developerTexts.draw(this.getInterfaceRenderer(), this.framebufferWidth, this.framebufferHeight);
 
-        if (this.frameTiming != null) {
-            this.frameTiming.mark(FramePhaseUtils.HUD);
-        }
+        profile.getHud().end();
+        profile.getConsole().begin();
 
         if (!this.sdInterfaceDrawn) {
             this.drawConsole();
@@ -4821,9 +4732,7 @@ public final class Main implements PresentationSink {
 
         this.sdInterfaceDrawn = false;
 
-        if (this.frameTiming != null) {
-            this.frameTiming.mark(FramePhaseUtils.CONSOLE);
-        }
+        profile.getConsole().end();
     }
 
     /**
@@ -4931,6 +4840,31 @@ public final class Main implements PresentationSink {
         Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
 
         return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
+    }
+
+    /**
+     * @return the SC:R sections of the frame profile
+     * @throws IllegalStateException if the client is not open
+     */
+    private @NotNull ClientProfile requireClientProfile() {
+        ClientProfile current = this.clientProfile;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The client is not open.");
+        }
+
+        return current;
+    }
+
+    /**
+     * Ends the profile session of the running game, if the client opened.
+     */
+    private void endProfile() {
+        ClientProfile current = this.clientProfile;
+
+        if (current != null) {
+            current.end();
+        }
     }
 
     /**
@@ -5228,10 +5162,6 @@ public final class Main implements PresentationSink {
         }
 
         this.completeFrame();
-
-        if (this.frameTiming != null) {
-            this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
-        }
     }
 
     /**
@@ -6380,18 +6310,24 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the camera commands
-     * come with each game screen ({@link ScrCameraDriver#registerCommands}).
+     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands, and the frame profile
+     * command ({@link ProfileCommands}) once the client opened; the camera commands come with each game screen
+     * ({@link ScrCameraDriver#registerCommands}).
      *
      * @return the created {@link ConsoleCommandRegistry} instance
      */
     private @NotNull ConsoleCommandRegistry createCommandRegistry() {
         ConsoleCommandRegistry registry = DebugCommands.createRegistry();
+        SceneClient client = this.sceneClient;
 
         DebugCommands.register(registry, this.createDebugTarget());
         ReplayCommands.register(registry, this.commandTarget);
         ConsoleCommands.register(registry, this.commandTarget);
         PreviewCommands.register(registry, this.commandTarget);
+
+        if (client != null) {
+            new ProfileCommands(client.getProfile()).register(registry);
+        }
 
         ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics at an exact resolution")
                                                 .describe("The image set of the chosen graphics loads. F5 and the options toggle classic " +
@@ -9496,9 +9432,20 @@ public final class Main implements PresentationSink {
                         framesPerSecond >= GOOD_FRAME_RATE_THRESHOLD ? DebugPanel.GOOD_COLOR
                                                                      : framesPerSecond >= WARNING_FRAME_RATE_THRESHOLD ? DebugPanel.WARNING_COLOR
                                                                                                                        : DebugPanel.ERROR_COLOR);
-        performance.add("Frame", String.format(Locale.ROOT, "%.1f ms avg, %.1f ms max", this.debugPanel.getAverageFrameMilliseconds(),
-                                               this.debugPanel.getMaximumFrameMilliseconds()));
-        performance.add("Update", String.format(Locale.ROOT, "%.2f ms input + simulation", this.debugPanel.getAverageUpdateMilliseconds()));
+
+        ClientProfile profile = this.requireClientProfile();
+        ProfileReport report = profile.getProfile().getLastReport();
+
+        performance.add("Frame", String.format(Locale.ROOT, "%.1f ms", profile.getRecentFrameMilliseconds()));
+        performance.add("Sections", profile.describeRecentSections());
+
+        if (report != null) {
+            List<String> lines = report.formatLines();
+
+            for (int index = 0; index < lines.size(); index++) {
+                performance.add(index == 0 ? "Last report" : "", lines.get(index), DebugPanel.MUTED_COLOR);
+            }
+        }
 
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
         String rendererName = quality == null ? "classic" : quality.name() + (this.options.isHdLighting() ? " lit" : " forward");

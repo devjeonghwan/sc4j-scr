@@ -104,11 +104,6 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The upload time after which a streaming frame defers further new images to the next frame.
      */
     private static final long UPLOAD_BUDGET_NANOSECONDS = 3_000_000;
-    /**
-     * Prints draw-call statistics every {@code 600} frames when the system property {@code sc4j.hdStatistics} is {@code true}.
-     */
-    private static final boolean STATISTICS = Boolean.getBoolean("sc4j.hdStatistics");
-    private static final int STATISTICS_INTERVAL = 600;
 
     private static final int MODE_TILE = 0;
     private static final int MODE_SPRITE = 1;
@@ -144,10 +139,6 @@ public final class HdSceneRenderer implements SceneRenderer {
      * by one minus the edge alpha.
      */
     private static final int MODE_EDGE_EFFECT = 18;
-    /**
-     * The number of shader modes, for the per-mode draw-call statistics.
-     */
-    private static final int MODE_COUNT = MODE_EDGE_EFFECT + 1;
 
     private static final int TILES_ALL = 0;
     private static final int TILES_UNMASKED = 1;
@@ -631,7 +622,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private long vertexRingOffset;
 
     private long drawCalls;
-    private final long @NotNull [] modeDrawCalls;
     private long frameCounter;
 
     private final @NotNull GraphicsDevice device;
@@ -799,9 +789,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.vertexRingOffset = 0L;
 
-        this.drawCalls     = 0L;
-        this.modeDrawCalls = new long[MODE_COUNT];
-        this.frameCounter  = 0L;
+        this.drawCalls    = 0L;
+        this.frameCounter = 0L;
 
         // A failing step closes the renderer, which releases what the steps before it created.
         try {
@@ -895,6 +884,13 @@ public final class HdSceneRenderer implements SceneRenderer {
      */
     public long getTextureBytes() {
         return this.imageSet.getTextureBytes();
+    }
+
+    /**
+     * @return the draw calls of the scene since the renderer was created
+     */
+    public long getDrawCalls() {
+        return this.drawCalls;
     }
 
     /**
@@ -2606,14 +2602,6 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.flush();
 
-        if (STATISTICS && this.frameCounter % STATISTICS_INTERVAL == 0) {
-            LOGGER.debug("HD STATS: frame {0}, {1} draw calls per frame, {2} MB textures, by mode {3}",
-                         this.frameCounter,
-                         this.drawCalls / this.frameCounter,
-                         this.imageSet.getTextureBytes() >> HdImageSet.MEBIBYTE_SHIFT,
-                         Arrays.toString(Arrays.stream(this.modeDrawCalls).map(count -> count / this.frameCounter).toArray()));
-        }
-
         this.sceneActive = false;
 
         Texture sceneColor = this.sceneColorTexture;
@@ -3024,7 +3012,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.drawCalls++;
-        this.modeDrawCalls[mode]++;
 
         pass.draw(this.vertexBuffer, firstVertex, vertexCount);
         pass.end();

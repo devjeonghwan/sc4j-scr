@@ -793,36 +793,6 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
     /**
-     * Returns the ink extent of a line below its top (diagnostics): the outline tops and bottoms under the shared Latin baseline,
-     * {@code (asc0px - yMax * s) / k} and {@code (asc0px - yMin * s) / k}.
-     *
-     * @param slot        the font slot
-     * @param text        the text
-     * @param renderScale the render scale
-     * @return {@code {top, bottom}}, or {@code null} when no glyph is drawn
-     */
-    public float @Nullable [] getInkBounds(int slot, @NotNull String text, int renderScale) {
-        float top = Float.MAX_VALUE;
-        float bottom = -Float.MAX_VALUE;
-
-        for (int codePoint : text.codePoints().toArray()) {
-            float[] box = this.getHeaderBox(slot, codePoint);
-
-            if (box == null) {
-                continue;
-            }
-
-            float scale = box[BOX_UNIT_SCALE] * renderScale;
-            float baseline = this.getBaseline(slot) * renderScale;
-
-            top    = Math.min(top, (baseline - box[BOX_Y_MAX] * scale) / renderScale);
-            bottom = Math.max(bottom, (baseline - box[BOX_Y_MIN] * scale) / renderScale);
-        }
-
-        return top == Float.MAX_VALUE ? null : new float[]{top, bottom};
-    }
-
-    /**
      * Returns the glyf header box of a drawn code point: {@code {yMin, yMax, unit scale}}, or {@code null} for a control code, a space or a code
      * point without a glyph.
      *

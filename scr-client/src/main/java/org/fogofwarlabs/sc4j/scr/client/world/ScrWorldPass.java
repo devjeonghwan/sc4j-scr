@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
-import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
-import org.fogofwarlabs.sc4j.scr.client.debug.FramePhaseUtils;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
@@ -26,6 +26,19 @@ import java.util.function.IntUnaryOperator;
  * The skin and its backends reach the engine view only through these layers.
  */
 public final class ScrWorldPass {
+    /**
+     * The name of the profile section of the terrain layer.
+     */
+    public static final @NotNull String TERRAIN_SECTION = "terrain";
+    /**
+     * The name of the profile section of the scene layer.
+     */
+    public static final @NotNull String SCENE_SECTION = "scene";
+    /**
+     * The name of the profile section of the scene finish layer.
+     */
+    public static final @NotNull String FINISH_SECTION = "scene finish";
+
     /**
      * What the SC:R world layers read from the client for a frame, the colors the players are shown with included.
      */
@@ -63,11 +76,6 @@ public final class ScrWorldPass {
         void setAssetWarning(@NotNull String warning);
 
         /**
-         * @return the frame timing that marks each drawn layer, or {@code null} when timing is off
-         */
-        @Nullable FrameTiming getFrameTiming();
-
-        /**
          * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
          * ({@link SceneRenderer#drawExternal}).
          *
@@ -80,8 +88,8 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the terrain of the world pass from the tile IDs of the game's terrain ({@link ScrGameView#createTileReader}) and marks its
-     * timing; terrain that cannot be read leaves an asset warning.
+     * Draws the terrain of the world pass from the tile IDs of the game's terrain ({@link ScrGameView#createTileReader}), measured in the
+     * terrain section; terrain that cannot be read leaves an asset warning.
      */
     private final class TerrainLayer implements WorldLayer {
         /**
@@ -91,6 +99,10 @@ public final class ScrWorldPass {
          */
         @Override
         public void draw(@NotNull ViewTransform viewport) {
+            ProfileSection section = ScrWorldPass.this.terrainSection;
+
+            begin(section);
+
             try {
                 ScrGameView view = ScrWorldPass.this.context.getView();
                 IntUnaryOperator tileIds = view.createTileReader();
@@ -102,9 +114,9 @@ public final class ScrWorldPass {
                 }
             } catch (IOException exception) {
                 ScrWorldPass.this.context.setAssetWarning("Terrain: " + exception.getMessage());
+            } finally {
+                end(section);
             }
-
-            ScrWorldPass.this.markTiming(FramePhaseUtils.TERRAIN);
         }
     }
 
@@ -134,7 +146,7 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the sprites extracted from the game while it plays, then marks its timing.
+     * Draws the sprites extracted from the game while it plays, measured in the scene section.
      */
     private final class SceneLayer implements WorldLayer {
         /**
@@ -146,7 +158,15 @@ public final class ScrWorldPass {
         public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
 
-            if (client.isPlaybackRequested()) {
+            if (!client.isPlaybackRequested()) {
+                return;
+            }
+
+            ProfileSection section = ScrWorldPass.this.sceneSection;
+
+            begin(section);
+
+            try {
                 // The world overlay reads the interface state, so it is prepared before the extraction.
                 WorldOverlayState overlay = client.prepareOverlay();
 
@@ -157,14 +177,14 @@ public final class ScrWorldPass {
                                                        ScrWorldPass.this.playerColors,
                                                        client,
                                                        ScrWorldPass.this.warnings);
+            } finally {
+                end(section);
             }
-
-            ScrWorldPass.this.markTiming(FramePhaseUtils.SCENE_EXTRACTION);
         }
     }
 
     /**
-     * Finishes the scene of the world pass (its overlays, fog and lighting) and marks its timing.
+     * Finishes the scene of the world pass (its overlays, fog and lighting), measured in the scene finish section.
      */
     private final class SceneFinishLayer implements WorldLayer {
         /**
@@ -174,8 +194,37 @@ public final class ScrWorldPass {
          */
         @Override
         public void draw(@NotNull ViewTransform viewport) {
-            ScrWorldPass.this.requireScene().finishScene();
-            ScrWorldPass.this.markTiming(FramePhaseUtils.SCENE_FINISH);
+            ProfileSection section = ScrWorldPass.this.finishSection;
+
+            begin(section);
+
+            try {
+                ScrWorldPass.this.requireScene().finishScene();
+            } finally {
+                end(section);
+            }
+        }
+    }
+
+    /**
+     * Begins a measured stretch of a section, if there is one.
+     *
+     * @param section the section, or {@code null}
+     */
+    private static void begin(@Nullable ProfileSection section) {
+        if (section != null) {
+            section.begin();
+        }
+    }
+
+    /**
+     * Ends a measured stretch of a section, if there is one.
+     *
+     * @param section the section, or {@code null}
+     */
+    private static void end(@Nullable ProfileSection section) {
+        if (section != null) {
+            section.end();
         }
     }
 
@@ -189,6 +238,10 @@ public final class ScrWorldPass {
 
     private @Nullable SceneRenderer scene;
     private @Nullable WorldRenderer renderer;
+
+    private @Nullable ProfileSection terrainSection;
+    private @Nullable ProfileSection sceneSection;
+    private @Nullable ProfileSection finishSection;
 
     /**
      * Creates a {@link ScrWorldPass} instance with the four SC:R layers followed by the client's own layers.
@@ -211,6 +264,23 @@ public final class ScrWorldPass {
 
         this.scene    = null;
         this.renderer = null;
+
+        this.terrainSection = null;
+        this.sceneSection   = null;
+        this.finishSection  = null;
+    }
+
+    /**
+     * Measures the SC:R layers in sections of a profile under a parent section: {@value #TERRAIN_SECTION}, {@value #SCENE_SECTION} and
+     * {@value #FINISH_SECTION}.
+     *
+     * @param profile the profile
+     * @param parent  the parent section of the layers' sections
+     */
+    public void measureIn(@NotNull Profile profile, @NotNull ProfileSection parent) {
+        this.terrainSection = profile.addSection(TERRAIN_SECTION, parent);
+        this.sceneSection   = profile.addSection(SCENE_SECTION, parent);
+        this.finishSection  = profile.addSection(FINISH_SECTION, parent);
     }
 
     /**
@@ -262,18 +332,5 @@ public final class ScrWorldPass {
         }
 
         return current;
-    }
-
-    /**
-     * Marks the timing of a drawn layer.
-     *
-     * @param phase the phase ({@link FramePhaseUtils})
-     */
-    private void markTiming(int phase) {
-        FrameTiming timing = this.context.getFrameTiming();
-
-        if (timing != null) {
-            timing.mark(phase);
-        }
     }
 }

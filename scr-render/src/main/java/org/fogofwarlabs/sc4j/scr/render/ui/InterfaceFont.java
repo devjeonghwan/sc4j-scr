@@ -369,40 +369,6 @@ public final class InterfaceFont implements Font {
         return this.getMeasuredHeight(text);
     }
 
-    /**
-     * Returns the ink extent of a line below its top (diagnostics): bitmap {@code min(yoff)} and {@code max(yoff + h)}; TrueType the outline extent
-     * under the shared baseline.
-     *
-     * @param text the text
-     * @return {@code {top, bottom}} in interface pixels, or {@code null} when no glyph is drawn
-     */
-    public float @Nullable [] getInkBounds(@NotNull String text) {
-        if (this.shouldUseTrueType(text)) {
-            return this.trueType.getInkBounds(this.getTrueTypeSlot(text), text, this.getEffectiveRenderScale());
-        }
-
-        int top = Integer.MAX_VALUE;
-        int bottom = Integer.MIN_VALUE;
-
-        for (int index = 0; index < text.length(); index++) {
-            char character = text.charAt(index);
-            FontGlyph glyph = this.findGlyph(character);
-
-            if (character <= SPACE || glyph == null) {
-                continue;
-            }
-
-            if (glyph.getHeight() == 0) {
-                continue;
-            }
-
-            top    = Math.min(top, glyph.getOffsetY());
-            bottom = Math.max(bottom, glyph.getOffsetY() + glyph.getHeight());
-        }
-
-        return top == Integer.MAX_VALUE ? null : new float[]{top, bottom};
-    }
-
     private int getEffectiveRenderScale() {
         return this.trueTypeMode ? this.renderScale : 1;
     }
