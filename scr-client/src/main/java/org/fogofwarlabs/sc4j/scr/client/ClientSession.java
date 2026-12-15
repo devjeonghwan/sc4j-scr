@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
@@ -255,6 +256,23 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public @NotNull Simulation getSimulation() {
             return this.simulation;
+        }
+
+        /**
+         * Sets the compute lane of the driver's data-parallel work, such as the captures of its timeline. The game session that holds the
+         * driver sets the lane of its work scope and clears it when it closes.
+         * <p>
+         * The runtime's replay player, if any, writes the captures of its timeline through the lane ({@link ReplayPlayer#setCompute}).
+         *
+         * @param compute the compute lane, or {@code null} to run that work on the calling thread
+         */
+        @Override
+        public void setCompute(@Nullable ComputeLane compute) {
+            ReplayPlayer player = ClientSession.this.getReplayPlayer();
+
+            if (player != null) {
+                player.setCompute(compute);
+            }
         }
 
 
