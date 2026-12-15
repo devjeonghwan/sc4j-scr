@@ -475,14 +475,14 @@ public final class GameSetup {
 
     /**
      * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map reference
-     * without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type is neither none
+     * without name, size or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type is neither none
      * nor closed, the random seed as its seed, the {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the unit
      * slots of the engine unit pool of a setup with limits and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
     public org.fogofwarlabs.sc4j.engine.game.@NotNull GameSetup createEngineSetup() {
-        MapReference map = new MapReference("", new byte[0]);
+        MapReference map = new MapReference("", 0L, new byte[0]);
         org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder setup = new org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder(map);
 
         for (int slotId = 0; slotId < this.players.length; slotId++) {

@@ -19,14 +19,17 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 /**
- * Verifies the maps of an SC:R game room: a map file larger than a byte array is referenced and found by digests read in blocks, the host
- * opens a map's file for the transfer, and a joiner receives a map into a file of up to the largest map length and keeps it only when its
- * scenario parses.
+ * Verifies the maps of an SC:R game room: a map file larger than a byte array is referenced and found by digests read in blocks, a map is found
+ * by its size and digest among other files of the map folders, the host opens a map's file for the transfer, and a joiner receives a map into
+ * a file of up to the largest map length and keeps it only when its scenario parses.
  */
 final class ScrLobbyMapsTest {
     private static final @NotNull String MAP_FILE_NAME = "melee.chk";
     private static final @NotNull String BROKEN_FILE_NAME = "broken.scx";
     private static final @NotNull String LARGE_FILE_NAME = "large.scx";
+    private static final @NotNull String REPLAY_FILE_NAME = "LastReplay.rep";
+    private static final @NotNull String REPLAY_FOLDER = "Replays";
+    private static final @NotNull String MAP_FOLDER = "maps";
     /**
      * The size of a map file larger than a byte array holds, written sparse.
      */
@@ -68,6 +71,21 @@ final class ScrLobbyMapsTest {
 
         Assertions.assertEquals(LARGE_FILE_NAME, map.getName());
         Assertions.assertEquals(file, maps.findFile(map));
+    }
+
+    @Test
+    void a_joiner_finds_a_map_by_its_size_and_digest_among_the_replays(@TempDir @NotNull Path folder) throws IOException {
+        byte[] scenario = createScenario();
+        Path replays = Files.createDirectories(folder.resolve(REPLAY_FOLDER));
+        Path replay = Files.write(replays.resolve(REPLAY_FILE_NAME), new byte[scenario.length + 1]);
+        Path file = Files.write(Files.createDirectories(folder.resolve(MAP_FOLDER)).resolve(MAP_FILE_NAME), scenario);
+        MapReference map = ScrLobbyMaps.createReference(file);
+        ScrLobbyMaps maps = createMaps(folder);
+
+        Assertions.assertEquals(scenario.length, map.getSize());
+        Assertions.assertEquals(file, maps.findFile(map));
+        Assertions.assertNull(maps.findFile(new MapReference(MAP_FILE_NAME, Files.size(replay), map.getDigest())),
+                              "a file of the reference's size is a copy only with the reference's digest");
     }
 
     @Test
