@@ -92,10 +92,11 @@ public final class ScrHudLayout implements HudLayout {
 
     /**
      * Places one dialog and its controls: a moved dialog or control at its place in the classic screen, which stands where the dialog's anchor
-     * puts it in the interface width ({@link ScrConsolePlacement.Anchor#computeClassicLeft}), a hidden one past the interface's right edge, where
-     * it is neither drawn nor hit; the controls of a hidden dialog are hidden with it. The minimap dialog first grows or shrinks with its area to
-     * the minimap size of the placement, its bottom-left corner kept ({@link DialogLayout#createResizedLayout}), so that a moved dialog keeps its
-     * top left and an unmoved one the bottom of its area.
+     * puts it in the interface width ({@link ScrConsolePlacement.Anchor#computeClassicLeft}), a hidden one past the interface's right edge; the
+     * controls of a hidden dialog are hidden with it, and the console neither draws nor hits a hidden dialog
+     * ({@link ConsoleView#isConsoleDialogShown}). The minimap dialog first grows or shrinks with its area to the minimap size of the placement, its
+     * bottom-left corner kept ({@link DialogLayout#createResizedLayout}), so that a moved dialog keeps its top left and an unmoved one the bottom of
+     * its area.
      *
      * @param layout         the dialog
      * @param dialog         the dialog's name in the placement

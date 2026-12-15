@@ -1479,14 +1479,14 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Lists the open in-game dialogs, bottom first: the shown console dialogs, the text box, the replay vision, alliance and Messaging dialogs,
-     * the game popup, the network wait dialog and the glue's popups over the game.
+     * Lists the open in-game dialogs, bottom first: the shown console dialogs, the shown text box, the replay vision, alliance and Messaging
+     * dialogs, the game popup, the network wait dialog and the glue's popups over the game.
      *
      * @param layout the console's layout
      * @throws IOException if a dialog asset cannot be loaded
      */
     private void collectGameDialogs(@NotNull ConsoleLayout layout) throws IOException {
-        // A replay's hidden panes take their console dialogs out of the list (ReplaySideBar).
+        // A dialog the console placement hides and a replay's hidden pane are not in the list (ConsoleView.isConsoleDialogShown).
         for (ConsoleDialog dialog : layout.getDialogs()) {
             if (this.main.consoleView.isConsoleDialogShown(dialog.getLayout())) {
                 this.addConsoleDialog(dialog);
@@ -1495,7 +1495,7 @@ final class GameClientState implements ClientState {
 
         ConsoleDialog textBox = this.main.consoleView.getTextBoxLayer(this.chatPrompt.isOpen());
 
-        if (textBox != null) {
+        if (textBox != null && this.main.consoleView.isConsoleDialogShown(textBox.getLayout())) {
             this.addConsoleDialog(textBox);
         }
 
