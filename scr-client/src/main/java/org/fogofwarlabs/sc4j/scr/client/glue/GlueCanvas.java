@@ -1245,15 +1245,17 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Measures the rendered text.
+     * Measures the first characters of a line as the line is drawn: the whole line selects the glyph path and face, and the last measured
+     * glyph is kerned with the glyph after it in the line. Text ranges, pointer indexes and edit scrolling measure through it.
      *
      * @param slot the font slot
-     * @param text one line
-     * @return its width in interface pixels
+     * @param line one line
+     * @param end  the UTF-16 index after the measured characters
+     * @return the advance of the characters in interface pixels
      */
     @Override
-    public float measure(int slot, @NotNull String text) {
-        return this.getFont(slot).measure(text, true);
+    public float measure(int slot, @NotNull String line, int end) {
+        return this.getFont(slot).measure(line, end, true);
     }
 
     /**

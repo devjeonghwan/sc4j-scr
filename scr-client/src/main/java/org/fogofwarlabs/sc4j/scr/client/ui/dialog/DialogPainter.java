@@ -263,7 +263,20 @@ public interface DialogPainter {
      * @param text one line
      * @return its width in interface pixels
      */
-    float measure(int slot, @NotNull String text);
+    default float measure(int slot, @NotNull String text) {
+        return this.measure(slot, text, text.length());
+    }
+
+    /**
+     * Measures the first characters of a line as the line is drawn: the whole line selects the glyph path and face, and the last measured
+     * glyph is kerned with the glyph after it in the line. Text ranges, pointer indexes and edit scrolling measure through it.
+     *
+     * @param slot the font slot
+     * @param line one line
+     * @param end  the UTF-16 index after the measured characters
+     * @return the advance of the characters in interface pixels
+     */
+    float measure(int slot, @NotNull String line, int end);
 
     /**
      * Selects the font slot of a control.

@@ -124,15 +124,27 @@ final class InterfaceTextTest {
     }
 
     /**
-     * Finds the caret pen of an edit line as it is drawn from {@link #CARET_LINE_PEN}, its alignment code jumping {@link #CARET_LINE_SHIFT}.
+     * Finds the caret glyph pen of an edit line as it is drawn from {@link #CARET_LINE_PEN}, its alignment code jumping {@link #CARET_LINE_SHIFT}.
+     *
+     * @param line     the edit line with {@link #CARET}
+     * @param trueType whether the caret glyph takes the TrueType glyph path
+     * @return the caret glyph pen
+     */
+    private static float findCaretPen(@NotNull String line, boolean trueType) {
+        String drawn = InterfaceText.removeCaretGlyph(line);
+        int[] shifts = {CARET_LINE_SHIFT};
+
+        return InterfaceText.findCaretPen(drawn, drawn.indexOf(CARET.charAt(0)), CARET_LINE_PEN, shifts, KERNED_MEASURE, trueType);
+    }
+
+    /**
+     * Finds the caret glyph pen of an edit line on the bitmap glyph path ({@link #findCaretPen(String, boolean)}).
      *
      * @param line the edit line with {@link #CARET}
-     * @return the caret pen
+     * @return the caret glyph pen
      */
     private static float findCaretPen(@NotNull String line) {
-        String drawn = InterfaceText.removeCaretGlyph(line);
-
-        return InterfaceText.findCaretPen(drawn, drawn.indexOf(CARET.charAt(0)), CARET_LINE_PEN, new int[]{CARET_LINE_SHIFT}, KERNED_MEASURE);
+        return findCaretPen(line, false);
     }
 
 
@@ -257,6 +269,18 @@ final class InterfaceTextTest {
     }
 
     @Test
+    void find_piece_end_should_end_a_piece_as_the_wrap_does_from_any_start() {
+        // Width 55: "abcdef" ends at 60 > 55 from index 0; from index 2 "cdefgh" does.
+        Assertions.assertEquals(5, InterfaceText.findPieceEnd("abcdefgh", 0, WRAP_RIGHT, InterfaceText.WrapMode.CHARACTER, MEASURE));
+        Assertions.assertEquals(7, InterfaceText.findPieceEnd("abcdefgh", 2, WRAP_RIGHT, InterfaceText.WrapMode.CHARACTER, MEASURE));
+        // A first word that does not fit is cut by characters; a character wider than the width still makes a piece.
+        Assertions.assertEquals(5, InterfaceText.findPieceEnd("abcdefgh ij", 0, WRAP_RIGHT, InterfaceText.WrapMode.WORD, MEASURE));
+        Assertions.assertEquals(1, InterfaceText.findPieceEnd("abc", 0, 5, InterfaceText.WrapMode.CHARACTER, MEASURE));
+        // No width breaks only at line feeds.
+        Assertions.assertEquals(3, InterfaceText.findPieceEnd("ab\ncd", 0, 0, InterfaceText.WrapMode.CHARACTER, MEASURE));
+    }
+
+    @Test
     void remove_caret_glyph_should_drop_only_the_edit_caret_glyph() {
         // The caret string 04 A6 01 keeps its color codes but loses the glyph for measuring and wrapping.
         Assertions.assertEquals("ab\u0004\u0001cd", InterfaceText.removeCaretGlyph("ab\u0004¦\u0001cd"));
@@ -279,6 +303,27 @@ final class InterfaceTextTest {
         Assertions.assertEquals(27, findCaretPen("\u0003A\u0006" + CARET + "V"));
         // After an alignment code: 20 + 10 for "x", the jump 100, then 9 - 2 for the kerned A.
         Assertions.assertEquals(137, findCaretPen("x" + RIGHT_ALIGN_CODE + "A" + CARET + "V"));
+    }
+
+    @Test
+    void find_caret_pen_should_shift_the_true_type_caret_glyph_left_of_its_pen() {
+        // The TrueType caret glyph stands 3.25 left of the pen of the glyph after it: 27 - 3.25, 31 - 3.25, 40 - 3.25 and 20 - 3.25.
+        Assertions.assertEquals(23.75f, findCaretPen("A" + CARET + "V", true));
+        Assertions.assertEquals(27.75f, findCaretPen("한" + CARET + "글", true));
+        Assertions.assertEquals(36.75f, findCaretPen("ab" + CARET, true));
+        Assertions.assertEquals(16.75f, findCaretPen(CARET + "한", true));
+        // After an alignment code the shift adds to the jump: 137 - 3.25.
+        Assertions.assertEquals(133.75f, findCaretPen("x" + RIGHT_ALIGN_CODE + "A" + CARET + "V", true));
+    }
+
+    @Test
+    void find_caret_pen_should_truncate_only_the_bitmap_caret_glyph_pen_to_a_whole_pixel() {
+        String drawn = InterfaceText.removeCaretGlyph("A" + CARET + "V");
+        int caret = drawn.indexOf(CARET.charAt(0));
+
+        // A fractional line pen 20.5 puts the glyph after the caret at 27.5: the bitmap caret glyph at 27, the TrueType one at 27.5 - 3.25.
+        Assertions.assertEquals(27, InterfaceText.findCaretPen(drawn, caret, 20.5f, new int[0], KERNED_MEASURE, false));
+        Assertions.assertEquals(24.25f, InterfaceText.findCaretPen(drawn, caret, 20.5f, new int[0], KERNED_MEASURE, true));
     }
 
     @Test

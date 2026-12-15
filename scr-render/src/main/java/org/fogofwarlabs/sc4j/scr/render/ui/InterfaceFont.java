@@ -555,7 +555,7 @@ public final class InterfaceFont implements Font {
      * @return the advance in screen pixels
      */
     public float draw(@NotNull InterfaceRenderer renderer, @NotNull String text, float x, float y, float scale, int defaultColor, boolean kerning) {
-        return this.drawStyled(renderer, text, text, x, y, scale, getCodeColor(defaultColor), GAME_COLORS, kerning, false);
+        return this.drawStyled(renderer, text, x, y, scale, getCodeColor(defaultColor), GAME_COLORS, kerning, false);
     }
 
     /**
@@ -572,41 +572,25 @@ public final class InterfaceFont implements Font {
      */
     @Override
     public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-        String line = text.toString();
-
-        return x + this.drawInLine(canvas, line, line, x, y, color, style);
-    }
-
-    /**
-     * Draws a part of a line in a style on the glyph path and face the whole line takes ({@link #isTrueType}), so the part's glyphs are the
-     * line's. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
-     *
-     * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
-     * @param part   the drawn part, without line breaks
-     * @param line   the line that selects the glyph path and face
-     * @param x      the left edge of the pen in canvas units
-     * @param y      the line top in canvas units
-     * @param color  the packed {@code 0xRRGGBBAA} colour the part starts in
-     * @param style  the style of the line
-     * @return the advance of the part in canvas units
-     * @throws IllegalArgumentException if the canvas is not an interface renderer
-     */
-    float drawInLine(@NotNull Canvas canvas, @NotNull String part, @NotNull String line, float x, float y, int color, @NotNull TextStyle style) {
         if (!(canvas instanceof InterfaceRenderer renderer)) {
             throw Exceptions.newIllegalArgumentException("An interface font draws on its interface renderer, not on {0}.", canvas);
         }
 
-        return this.drawStyled(renderer, part, line, x, y, style.getScale(), color, style.getColors(), style.isKerning(), style.isPixelSnapped());
+        return x + this.drawStyled(renderer, text.toString(),
+                                   x, y,
+                                   style.getScale(),
+                                   color, style.getColors(),
+                                   style.isKerning(), style.isPixelSnapped());
     }
 
     private float drawStyled(@NotNull InterfaceRenderer renderer,
-                             @NotNull String text, @NotNull String line,
+                             @NotNull String text,
                              float x, float y,
                              float scale,
                              int color, @NotNull TextColorHook colors,
                              boolean kerning, boolean pixelSnapped) {
-        if (this.shouldUseTrueType(line)) {
-            return this.trueType.drawColored(this.getTrueTypeSlot(line), text,
+        if (this.shouldUseTrueType(text)) {
+            return this.trueType.drawColored(this.getTrueTypeSlot(text), text,
                                              x, y,
                                              scale, this.getEffectiveRenderScale(),
                                              color, colors,

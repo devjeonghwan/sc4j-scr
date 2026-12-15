@@ -2048,7 +2048,7 @@ public abstract class GlueScreen {
         GlueCanvas canvas = this.getContext().getCanvas();
         int slot = InterfaceFonts.toInputLineBox(this.getEditFontSlot(canvas, edit.getDefinition()));
 
-        return edit.getEditText().findIndexAt(x, text -> canvas.measure(slot, text));
+        return edit.getEditText().findIndexAt(x, (line, end) -> canvas.measure(slot, line, end));
     }
 
     /**

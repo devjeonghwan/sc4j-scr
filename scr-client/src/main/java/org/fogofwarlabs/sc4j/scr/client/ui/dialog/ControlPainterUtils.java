@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
+import org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.Set;
+import java.util.function.ToDoubleBiFunction;
 
 /**
  * Draws shared push buttons, check boxes, radio buttons, text and edit controls through a {@link DialogPainter}. Controls with their own runtime
@@ -309,9 +311,10 @@ public final class ControlPainterUtils {
         }
 
         float room = right - left + 1 - painter.measure(slot, EDIT_CARET_GLYPH) - markWidth;
+        ToDoubleBiFunction<String, Integer> measure = (line, end) -> painter.measure(slot, line, end);
 
-        edit.updateScroll(mode, room, character -> painter.measure(slot, character));
-        edit.setTextLeft(left);
+        edit.setTextBox(left, right - left + 1);
+        edit.updateScroll(mode, room, measure);
 
         String text = edit.getDrawnText(focused);
 
@@ -325,13 +328,13 @@ public final class ControlPainterUtils {
             }
         }
 
-        String visible = edit.getText().substring(Math.min(edit.getScroll(), edit.getText().length()));
+        // The selection and the composition clause are filled alike, measured within the first line of the drawn text.
+        String line = edit.getDrawnLine(measure);
 
-        // The selection is filled as the composition clause is.
         if (focused) {
             fillTextRange(painter,
                           slot,
-                          visible,
+                          line,
                           edit.getSelectionStart() - edit.getScroll(),
                           edit.getSelectionEnd() - edit.getScroll(),
                           left,
@@ -349,7 +352,7 @@ public final class ControlPainterUtils {
 
         fillTextRange(painter,
                       slot,
-                      visible,
+                      line,
                       compositionStart + clause[CLAUSE_START_INDEX],
                       compositionStart + clause[CLAUSE_END_INDEX],
                       left,
@@ -357,8 +360,9 @@ public final class ControlPainterUtils {
     }
 
     /**
-     * Fills the selected characters {@code [start, end)} of a drawn line, clamped to it: from the floor of the width before them over the
-     * ceiling of their own width, one line of the font tall. The text inputs and the read-only logs mark their selection with this one fill.
+     * Fills the selected characters {@code [start, end)} of a drawn line, clamped to it: from the floor of the advance before them over the
+     * ceiling of their own advance, both measured within the line ({@link DialogPainter#measure(int, String, int)}), one line of the font tall.
+     * The text inputs and the read-only logs mark their selection with this one fill.
      *
      * @param painter the painter
      * @param slot    the line's font slot
@@ -376,10 +380,24 @@ public final class ControlPainterUtils {
             return;
         }
 
-        float x = left + (float) Math.floor(painter.measure(slot, line.substring(0, from)));
-        float width = (float) Math.ceil(painter.measure(slot, line.substring(from, to)));
+        float before = painter.measure(slot, line, from);
+        float x = left + (float) Math.floor(before);
+        float width = (float) Math.ceil(painter.measure(slot, line, to) - before);
 
         painter.fillRectangle(x, top, width, painter.getLineHeight(slot) - InterfaceText.LINE_GAP, COMPOSITION_FILL);
+    }
+
+    /**
+     * Finds the code point boundary of a drawn line nearest a horizontal position ({@link TextBoundaryUtils#findIndexAt}), with each leading part
+     * of the line measured within the line. The text inputs and the read-only logs map a pointer to an index with it.
+     *
+     * @param line    the drawn line
+     * @param x       the position from the line's left edge
+     * @param measure the advance of a line's characters before an index as the line is drawn ({@link DialogPainter#measure(int, String, int)})
+     * @return the UTF-16 index of the boundary, from {@code 0} to the line's length
+     */
+    public static int findIndexAt(@NotNull String line, float x, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+        return TextBoundaryUtils.findIndexAt(line, x, part -> measure.applyAsDouble(line, part.length()));
     }
 
     /**

@@ -103,6 +103,10 @@ public final class InterfaceText {
      * The caret as the edit control inserts it: code {@code 0x04} followed by {@link #CARET_GLYPH}.
      */
     private static final @NotNull String CARET_MARK = "\u0004" + CARET_GLYPH;
+    /**
+     * The shift of the caret glyph from its pen on the TrueType glyph path, in interface pixels; the bitmap path draws it at its pen.
+     */
+    private static final float TRUE_TYPE_CARET_SHIFT = -3.25f;
 
     /**
      * The growth of the bounds words at the end of a layout call ({@link #measureBounds}).
@@ -486,9 +490,9 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws one line with inline alignment jumps and persistent color codes. The caret does not advance the pen and is drawn after the line at the
-     * pen of the glyph after it ({@link #findCaretPen}), on its segment's glyph path. Each segment is drawn through the engine {@link Font} form in
-     * the layout's style, with its pen in screen pixels.
+     * Draws one line with inline alignment jumps and persistent color codes. The caret does not advance the pen and is drawn after the line on
+     * its own glyph path, at the pen {@link #findCaretPen} gives. Each segment is drawn through the engine {@link Font} form in the layout's
+     * style, with its pen in screen pixels.
      *
      * @param canvas    the interface renderer between {@code begin} and {@code end}
      * @param transform the interface-to-screen transform
@@ -510,7 +514,6 @@ public final class InterfaceText {
         float screenY = transform.toScreenY(y);
         int[] shifts = Float.isNaN(right) ? new int[0] : computeAlignmentShifts(drawn, x, right, text -> font.measure(text, kerning));
         StringBuilder colorCodes = new StringBuilder();
-        String caretSegment = drawn;
         float pen = x;
         int start = 0;
         int shift = 0;
@@ -521,10 +524,6 @@ public final class InterfaceText {
             }
 
             String segment = drawn.substring(start, index);
-
-            if (caret >= start && caret < index) {
-                caretSegment = segment;
-            }
 
             if (!segment.isEmpty()) {
                 font.draw(canvas, colorCodes + segment, transform.toScreenX(pen), screenY, color, style);
@@ -558,24 +557,31 @@ public final class InterfaceText {
             }
         }
 
-        float caretPen = findCaretPen(drawn, caret, x, shifts, (text, end) -> font.measure(text, end, kerning));
+        String caretGlyph = caretCodes + CARET_GLYPH;
+        float caretPen = findCaretPen(drawn, caret, x, shifts, (text, end) -> font.measure(text, end, kerning), font.isTrueType(caretGlyph));
 
-        font.drawInLine(canvas, caretCodes + CARET_GLYPH, caretSegment, transform.toScreenX(caretPen), screenY, color, style);
+        font.draw(canvas, caretGlyph, transform.toScreenX(caretPen), screenY, color, style);
     }
 
     /**
-     * Finds the pen of the edit caret on a drawn line: the pen the glyph after it is drawn at. That is the advance of the caret's segment
-     * up to its code {@code 0x04}, measured within the whole segment so the glyph before the caret keeps its kerning with the glyph after it,
-     * plus the advances and alignment jumps of the segments before it. The caret itself advances nothing.
+     * Finds the pen the edit caret glyph of a drawn line is drawn at. The caret advances nothing and stands at the pen of the glyph after it: the
+     * advance of the caret's segment up to its code {@code 0x04}, measured within the whole segment so the glyph before the caret keeps its
+     * kerning with the glyph after it, plus the advances and alignment jumps of the segments before it. The caret glyph takes its own glyph
+     * path: on the TrueType path it is drawn 3.25 interface pixels left of that pen, between the glyphs around it; on the bitmap path at that
+     * pen truncated to a whole interface pixel, as bitmap glyph quads are placed.
      *
-     * @param line    the drawn line without the caret glyph ({@link #removeCaretGlyph})
-     * @param caret   the index of the caret's code {@code 0x04} in the line
-     * @param x       the pen x where the line starts
-     * @param shifts  the jumps of the line's alignment codes in order ({@link #computeAlignmentShifts})
-     * @param measure the advance of a text's characters before an end index as the whole text draws them, in interface pixels
-     * @return the caret pen in interface pixels
+     * @param line      the drawn line without the caret glyph ({@link #removeCaretGlyph})
+     * @param caret     the index of the caret's code {@code 0x04} in the line
+     * @param x         the pen x where the line starts
+     * @param shifts    the jumps of the line's alignment codes in order ({@link #computeAlignmentShifts})
+     * @param measure   the advance of a text's characters before an end index as the whole text draws them, in interface pixels
+     * @param trueType  whether the caret glyph takes the TrueType glyph path ({@link InterfaceFont#isTrueType})
+     * @return the pen of the caret glyph in interface pixels
      */
-    static float findCaretPen(@NotNull String line, int caret, float x, int @NotNull [] shifts, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+    static float findCaretPen(@NotNull String line, int caret,
+                              float x, int @NotNull [] shifts,
+                              @NotNull ToDoubleBiFunction<String, Integer> measure,
+                              boolean trueType) {
         float pen = x;
         int start = 0;
         int shift = 0;
@@ -588,14 +594,17 @@ public final class InterfaceText {
             String segment = line.substring(start, index);
 
             if (caret < index) {
-                return pen + (float) measure.applyAsDouble(segment, caret + 1 - start);
+                pen += (float) measure.applyAsDouble(segment, caret + 1 - start);
+
+                break;
             }
 
             pen += (float) measure.applyAsDouble(segment, segment.length()) + (shift < shifts.length ? shifts[shift++] : 0);
             start = index + 1;
         }
 
-        return pen;
+        // Flooring the pen floors the quad left, since the bitmap glyph x offset is whole.
+        return trueType ? pen + TRUE_TYPE_CARET_SHIFT : (float) Math.floor(pen);
     }
 
     /**
@@ -850,21 +859,11 @@ public final class InterfaceText {
     }
 
     private static int @NotNull [] wrapBreaks(@NotNull String text, float width, @NotNull WrapMode mode, @NotNull ToDoubleFunction<String> measure) {
-        float right = width > 0 ? width : Float.NaN;
         List<Integer> ends = new ArrayList<>();
         int start = 0;
 
         while (start < text.length()) {
-            int end = findLineEnd(text, start, 0, right, mode, measure);
-
-            // Fall back to character wrapping when the first word cannot fit.
-            if (end == start && mode == WrapMode.WORD) {
-                end = findLineEnd(text, start, 0, right, WrapMode.CHARACTER, measure);
-            }
-
-            if (end == start) {
-                end = start + 1;
-            }
+            int end = findPieceEnd(text, start, width, mode, measure);
 
             ends.add(end);
             start = end;
@@ -881,6 +880,30 @@ public final class InterfaceText {
         }
 
         return result;
+    }
+
+    /**
+     * Returns the end of the wrap piece that starts at an index, as {@link #wrapBreaks(String, float, ToDoubleFunction)} cuts it: the piece starts
+     * at pen {@code 0}, word wrapping falls back to character wrapping when the first word does not fit, and a piece holds at least one
+     * character. A layout's first line in a wrap mode is the piece from index {@code 0} at the layout's width less one.
+     *
+     * @param text    the text
+     * @param start   the index where the piece starts, below the text's length
+     * @param width   the wrap width; {@code 0} or less only breaks at line and form feeds
+     * @param mode    the wrap mode
+     * @param measure the advance of a text in interface pixels
+     * @return the end index of the piece
+     */
+    public static int findPieceEnd(@NotNull String text, int start, float width, @NotNull WrapMode mode, @NotNull ToDoubleFunction<String> measure) {
+        float right = width > 0 ? width : Float.NaN;
+        int end = findLineEnd(text, start, 0, right, mode, measure);
+
+        // Fall back to character wrapping when the first word cannot fit.
+        if (end == start && mode == WrapMode.WORD) {
+            end = findLineEnd(text, start, 0, right, WrapMode.CHARACTER, measure);
+        }
+
+        return end == start ? start + 1 : end;
     }
 
     /**
