@@ -67,6 +67,7 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
@@ -1537,7 +1538,7 @@ public final class Main implements PresentationSink {
         this.overlayComposed = false;
         this.frameComposed   = false;
 
-        this.gameClientState = new GameClientState(this);
+        this.gameClientState = new GameClientState(this, ScrClientExtensionUtils.allowsChatCaretKeys());
 
         this.pendingLiveCommand = -1;
 
@@ -2019,11 +2020,13 @@ public final class Main implements PresentationSink {
 
             /**
              * @param key a scroll key
-             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game), {@code false} otherwise
+             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game, none the chat line holds),
+             * {@code false} otherwise
              */
             @Override
             public boolean isScrollKeyDown(@NotNull Key key) {
-                return (Main.this.requireSession().isLive() || key != Key.HOME) && Main.this.isWindowKeyDown(key);
+                return (Main.this.requireSession().isLive() || key != Key.HOME) && Main.this.isWindowKeyDown(key) &&
+                       !Main.this.gameClientState.getChatPrompt().isHoldingKey(key);
             }
 
             /**
@@ -9001,7 +9004,7 @@ public final class Main implements PresentationSink {
         if (line != null && this.session != null && this.isConsoleDrawn()) {
             try {
                 // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
-                this.requireConsoleView().drawChatBox(line, this.getSceneTime());
+                this.requireConsoleView().drawChatBox(line, prompt.getScrollMode(), this.getSceneTime());
             } catch (IOException exception) {
                 this.setAssetWarning("Chat box: " + exception.getMessage());
             }

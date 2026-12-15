@@ -144,6 +144,18 @@ public final class InputMethod {
     }
 
     /**
+     * Tells whether a composition is shown in the focused edit while an edit control takes text. The window's input method then takes the caret
+     * keys that move within the composition; the key presses that a composition update sends through the input sink come while none is shown.
+     *
+     * @return {@code true} if a composition is shown, {@code false} otherwise and without a bound input method
+     */
+    public static boolean isComposing() {
+        InputMethod binding = findTakingText();
+
+        return binding != null && binding.composing;
+    }
+
+    /**
      * @return the target clause of the shown composition as {start, end, cursor} characters from its start, or {@code null} without a composition
      */
     public static int @Nullable [] getCompositionClause() {
@@ -346,19 +358,23 @@ public final class InputMethod {
      * @param composition the composition, or {@code null} for a result
      */
     private void update(@NotNull String text, @Nullable TextComposition composition) {
+        boolean shown = this.composing;
+
+        // No composition is shown while the update sends its keys and characters.
+        this.composing = false;
+
         for (int step = 0; step < this.caretMovedLeft; step++) {
             this.pressKey(Key.RIGHT);
         }
 
         this.caretMovedLeft = 0;
 
-        if (this.composing) {
+        if (shown) {
             for (int step = 0; step < this.compositionLength; step++) {
                 this.pressKey(Key.BACKSPACE);
             }
         }
 
-        this.composing         = false;
         this.compositionLength = 0;
         this.rejected          = false;
         this.inserting         = true;

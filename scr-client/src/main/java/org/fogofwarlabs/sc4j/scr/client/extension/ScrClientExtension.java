@@ -9,8 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, and
- * the slots its single-player create screen offers.
+ * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, the
+ * slots its single-player create screen offers, and the keys its chat line takes.
  * <p>
  * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
@@ -51,6 +51,18 @@ public interface ScrClientExtension {
      * @return {@code true} if the single-player create screen offers computers in those slots, {@code false} otherwise
      */
     default boolean allowsComputersInHumanSlots() {
+        return false;
+    }
+
+    /**
+     * Tells whether the open chat line takes the caret keys as an edit control does: Left and Right move the caret by one character, Home and
+     * End to the start and the end, and Shift held extends the selection. A caret key the chat line takes does not scroll the map until it is
+     * released. When no extension allows them, the chat line leaves these keys to the map's key scroll as in the SC:R mod; the extension
+     * answers the same every time.
+     *
+     * @return {@code true} if the chat line takes the caret keys, {@code false} otherwise
+     */
+    default boolean allowsChatCaretKeys() {
         return false;
     }
 }

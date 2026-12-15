@@ -236,6 +236,7 @@ final class InputMethodTest {
             Assertions.assertEquals(3, edit.getCaret());
             Assertions.assertEquals("ab" + KANA.charAt(0) + EditText.CARET + KANA.charAt(1), drawEditText(edit));
             Assertions.assertArrayEquals(new int[]{0, KANA.length(), 1}, InputMethod.getCompositionClause());
+            Assertions.assertTrue(InputMethod.isComposing());
 
             // The next update takes the composition back from its end.
             Assertions.assertTrue(commit(KANA));
@@ -243,6 +244,7 @@ final class InputMethodTest {
             Assertions.assertEquals("ab" + KANA, edit.getText());
             Assertions.assertEquals(4, edit.getCaret());
             Assertions.assertNull(InputMethod.getCompositionClause());
+            Assertions.assertFalse(InputMethod.isComposing());
         } finally {
             InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
         }

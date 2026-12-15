@@ -3489,10 +3489,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Draws the selected chat label and edit text, attaching the shared caret timer when the edit model changes.
      *
      * @param edit the chat edit text (the shared edit model of the edit control)
+     * @param mode the scroll mode of the edit text
      * @param time the interface clock in milliseconds
      * @throws IOException if the dialog file is missing
      */
-    public void drawChatBox(@NotNull EditText edit, long time) throws IOException {
+    public void drawChatBox(@NotNull EditText edit, @NotNull EditText.ScrollMode mode, long time) throws IOException {
         ConsoleLayout console = this.layout;
         InterfaceFont font = this.normalFont;
         GluText strings = this.controlText;
@@ -3535,8 +3536,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             edit.attach(this.timers, time);
         }
 
-        // EDITTEXT through the shared edit draw; the pen is the control left, which moved past the label (pad 0), and in game
-        // (resource set 2) the end of the text stays visible.
+        // EDITTEXT through the shared edit draw; the pen is the control left, which moved past the label (pad 0).
         ControlDefinition editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
         InterfaceAssets loaded = this.assets;
 
@@ -3548,7 +3548,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ControlPainterUtils.drawEditText(this.painter,
                                          this.painter.getControlFontSlot(editDefinition),
                                          edit,
-                                         EditText.ScrollMode.END,
+                                         mode,
                                          editLeft, editControl.getY(),
                                          editControl.getX() + editControl.getWidth() - 1, editControl.getHeight(),
                                          console.getInterfaceWidth() - 1,

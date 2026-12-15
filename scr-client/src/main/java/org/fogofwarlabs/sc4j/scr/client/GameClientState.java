@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
@@ -227,16 +226,17 @@ final class GameClientState implements ClientState {
     /**
      * Creates a {@link GameClientState} instance.
      *
-     * @param main the client that still owns the session and the interface objects
+     * @param main          the client that still owns the session and the interface objects
+     * @param chatCaretKeys whether the open chat line takes Left, Right, Home and End ({@link ChatPrompt#ChatPrompt(boolean)})
      */
-    GameClientState(@NotNull Main main) {
+    GameClientState(@NotNull Main main, boolean chatCaretKeys) {
         this.gameDialogLayers = new ArrayList<>();
         this.consoleDialogs   = new IdentityHashMap<>();
 
         this.main = main;
 
         this.inspection  = new UnitInspection();
-        this.chatPrompt  = new ChatPrompt();
+        this.chatPrompt  = new ChatPrompt(chatCaretKeys);
         this.pluginInput = new GamePluginInput();
 
         this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);
@@ -610,6 +610,11 @@ final class GameClientState implements ClientState {
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
 
+        // A press or a release ends the chat line's hold of the key; the line holds it again only if it takes the press.
+        if (type != InputEvent.Type.KEY_REPEATED) {
+            this.chatPrompt.releaseKey(key);
+        }
+
         if (type == InputEvent.Type.KEY_RELEASED) {
             return false;
         }
@@ -629,11 +634,11 @@ final class GameClientState implements ClientState {
         }
 
         if (type != InputEvent.Type.KEY_PRESSED) {
-            // A held Backspace or Delete repeats in the chat line (the key-down repeats reach the edit control).
+            // A held editing key repeats in the chat line (the key-down repeats reach the edit control).
             boolean editing = this.chatPrompt.isOpen();
 
             if (editing) {
-                this.pressEditingKey(key);
+                this.chatPrompt.pressKey(key, modifiers, this.main.getSceneTime());
             }
 
             return editing;
@@ -788,23 +793,10 @@ final class GameClientState implements ClientState {
         switch (key) {
             case ESCAPE -> this.chatPrompt.close();
             case ENTER, KEYPAD_ENTER -> this.submitTypedLine(this.chatPrompt.take());
-            default -> this.pressEditingKey(key);
+            default -> this.chatPrompt.pressKey(key, modifiers, this.main.getSceneTime());
         }
 
         return true;
-    }
-
-    /**
-     * Applies Backspace or Delete to the open typed line; other keys have no effect.
-     *
-     * @param key the key
-     */
-    private void pressEditingKey(@NotNull Key key) {
-        if (key == Key.BACKSPACE) {
-            this.chatPrompt.press(TextEditKey.BACKSPACE, this.main.getSceneTime());
-        } else if (key == Key.DELETE) {
-            this.chatPrompt.press(TextEditKey.DELETE, this.main.getSceneTime());
-        }
     }
 
     /**
