@@ -47,6 +47,10 @@ final class ClientProfile implements ProfileSource {
      * The name of the counter of the HD scene's draw calls.
      */
     static final @NotNull String DRAW_CALLS_COUNTER = "draw calls";
+    /**
+     * The name of the source in the reports, which describes the HD scene's texture memory.
+     */
+    static final @NotNull String SOURCE_NAME = "graphics";
 
     private static final double NANOSECONDS_PER_MILLISECOND = 1_000_000.0;
 
@@ -260,6 +264,14 @@ final class ClientProfile implements ProfileSource {
      */
     double getRecentFrameMilliseconds() {
         return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
+    }
+
+    /**
+     * @return the name of the source in the reports, {@value #SOURCE_NAME}
+     */
+    @Override
+    public @NotNull String getName() {
+        return SOURCE_NAME;
     }
 
     /**
