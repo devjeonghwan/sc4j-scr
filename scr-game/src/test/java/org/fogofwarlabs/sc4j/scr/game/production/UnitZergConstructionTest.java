@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
@@ -27,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.replay.NativeCommandScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -50,7 +52,8 @@ import java.util.Arrays;
 
 /**
  * Checks the Zerg building morph lifecycle, the Drone build of an emptied queue slot, the messages of a failed Drone build, the refund and the
- * order capacity test of a canceled Egg, the queue slot clear of a canceled Cocoon, and the exit test of a canceled Nydus Canal.
+ * order capacity test of a canceled Egg, the queue slot clear of a canceled Cocoon, and the exit test and the placement sound of a canceled Nydus
+ * Canal.
  * <p>
  * The units.dat memory layout is the contract of the Drone build test, because replays reproduce the value it gives: the construction image of the
  * empty type {@code 228} is the Unit Direction bytes of types {@code 0..3}, an images.dat entry past the images.dat memory. The same holds for the
@@ -733,6 +736,33 @@ final class UnitZergConstructionTest {
 
         Assertions.assertTrue(game.getUnitConstruction().cancelBuildingUnit(canal, INSTRUCTION_LIMIT));
         Assertions.assertEquals(minerals + mineralCost * REFUND_QUARTERS / QUARTER_DIVISOR, player.getMinerals());
+        Assertions.assertEquals(DRONE_TYPE, canal.getUnitId());
+    }
+
+    @Test
+    void cancel_building_unit_should_play_the_placement_sound_in_the_voice_of_the_canceled_building() throws IOException {
+        Game game = createWorld();
+        Unit canal = createIncompleteNydusCanal(game);
+        UnitSounds sounds = game.getUnitSounds();
+
+        sounds.clear();
+
+        Assertions.assertTrue(game.getUnitConstruction().cancelBuildingUnit(canal, INSTRUCTION_LIMIT));
+
+        int placementSounds = 0;
+
+        for (int index = 0; index < sounds.getCount(); index++) {
+            if (sounds.getValues(index).getSoundId() != SoundIds.ZERG_BUILDING_PLACEMENT) {
+                continue;
+            }
+
+            placementSounds++;
+
+            Assertions.assertSame(canal, sounds.getSource(index));
+            Assertions.assertEquals(NYDUS_CANAL_TYPE, sounds.getValues(index).getVoice(), "the sound plays before the building turns into the Drone");
+        }
+
+        Assertions.assertEquals(1, placementSounds);
         Assertions.assertEquals(DRONE_TYPE, canal.getUnitId());
     }
 

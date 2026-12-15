@@ -46,12 +46,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Verifies the commands that the command input encodes in live and replay games: Unload All of every transport, the unload of one cargo unit,
- * training, canceling, targeting, selection, plugin buttons and Select Larva.
+ * training, canceling, targeting, selection, plugin buttons and Select Larva, and the sound of an accepted placement.
  */
 @RequiresInstallation
 final class CommandInputTest {
@@ -269,6 +270,30 @@ final class CommandInputTest {
     }
 
     /**
+     * Starts the placement of a building by a new builder of the human player and clicks it, recording the feedback of the click.
+     *
+     * @param game         the running game
+     * @param sink         the sink of the build command
+     * @param feedback     the recorded feedback: the text id, the sound name and the race of each feedback
+     * @param builderType  the type of the builder
+     * @param action       the placement action of the builder
+     * @param buildingType the placed type
+     */
+    private static void clickPlacement(@NotNull Game game, @NotNull RecordingCommandSink sink,
+                                       @NotNull List<String> feedback,
+                                       int builderType, @NotNull ButtonAction action, int buildingType) {
+        Unit builder = RunningGameScenario.createUnit(game, builderType, TRANSPORT_X, TRANSPORT_Y, HUMAN);
+        ConsoleModel console = createConsole(game, builder);
+        ScrCommandIssuer issuer = sink.createIssuer(console);
+        CommandInput input = new CommandInput(console, issuer);
+
+        input.setFeedbackOutput((statTextId, soundName, race) -> feedback.add(statTextId + " " + soundName + " " + race));
+        console.getMode().startPlacement(action, buildingType, builder);
+
+        Assertions.assertEquals(CommandInput.Result.COMMAND, input.clickPlacement(issuer, PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
+    }
+
+    /**
      * Checks that every selected Larva belongs to the required Hatchery.
      *
      * @param hatchery  the required parent
@@ -472,6 +497,30 @@ final class CommandInputTest {
                                                 (byte) ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, 0},
                                      submitted.get(1).getPayload());
         Assertions.assertEquals(HUMAN, submitted.get(1).getPlayer());
+    }
+
+    @Test
+    void click_placement_should_play_the_placement_sound_of_the_placed_type_race() {
+        RecordingCommandSink sink = new RecordingCommandSink();
+        List<RecordingCommandSink.Command> submitted = sink.getCommands();
+        List<String> feedback = new ArrayList<>();
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Assertions.assertNotNull(runtime);
+
+            Game game = runtime.getGame();
+
+            clickPlacement(game, sink, feedback, ScrUnitIds.ZERG_DRONE, ButtonAction.ZERG_BUILD, ScrUnitIds.ZERG_SPAWNING_POOL);
+            clickPlacement(game, sink, feedback, ScrUnitIds.TERRAN_SCV, ButtonAction.TERRAN_BUILD, ScrUnitIds.TERRAN_SUPPLY_DEPOT);
+            clickPlacement(game, sink, feedback, ScrUnitIds.PROTOSS_PROBE, ButtonAction.PROTOSS_BUILD, ScrUnitIds.PROTOSS_PYLON);
+        });
+
+        Assertions.assertEquals(List.of(CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.ZERG,
+                                        CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.TERRAN,
+                                        CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.PROTOSS),
+                                feedback,
+                                "each accepted placement plays the placement sound of its type's race without text");
+        Assertions.assertEquals(3, submitted.size());
     }
 
     @Test
