@@ -294,7 +294,7 @@ public final class SaveGameRoundTripScenario {
                                               ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
                                               ReplayWriter.CURRENT_FIX_FLAGS);
 
-        loaded.markSavedGameStart();
+        loaded.markSavedGameStart(file);
 
         ReplayRuntime runtime = new ReplayRuntime(loaded,
                                                   ChkFile.parseTolerant(mapData),

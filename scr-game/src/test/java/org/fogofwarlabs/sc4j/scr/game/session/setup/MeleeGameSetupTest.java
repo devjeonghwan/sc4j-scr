@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.InMemorySavedGameStart;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -250,7 +251,8 @@ final class MeleeGameSetupTest {
             Assertions.assertNotNull(mapData);
 
             MeleeGameSetup setup = MeleeGameSetup.createSaved(mapData, ReplayFile.readHeaderSection(file), true,
-                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS], false, null);
+                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS], false,
+                                                              new InMemorySavedGameStart());
             LiveGame game = new LiveGame(setup, SEED, replay.getHeader().getPlayers().get(TEAMMATE_SLOT).getId());
             int[] commandSlots = setup.getResolvedCommandSlots();
 

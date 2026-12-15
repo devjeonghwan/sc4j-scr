@@ -64,6 +64,10 @@ final class ProjectilePhaseTest {
      */
     private static final int STATE_HASH_SEED = 1;
     /**
+     * The generation a restore gives the bullet storage.
+     */
+    private static final long RESTORED_GENERATION = 0x1_0000_0002L;
+    /**
      * A target X outside the signed WORD the target field keeps, and a negative target Y.
      */
     private static final int WRAPPED_TARGET_X = 70000;
@@ -171,6 +175,20 @@ final class ProjectilePhaseTest {
         return bullet;
     }
 
+
+    @Test
+    void set_generation_should_restore_the_generation_of_the_context_and_of_a_bullet() {
+        ProjectilePhase.Context context = new ProjectilePhase.Context();
+        ProjectilePhase.Bullet bullet = context.getBullet(0);
+
+        Assertions.assertEquals(0, context.getGeneration());
+
+        context.setGeneration(RESTORED_GENERATION);
+        bullet.setGeneration(RESTORED_GENERATION - 1);
+
+        Assertions.assertEquals(RESTORED_GENERATION, context.getGeneration());
+        Assertions.assertEquals(RESTORED_GENERATION - 1, bullet.getGeneration());
+    }
 
     @Test
     void bullet_and_flingy_updates_require_established_lists_and_context() {
@@ -321,6 +339,15 @@ final class ProjectilePhaseTest {
             Assertions.assertEquals(first.getGeneration() + 1, second.getGeneration());
             Assertions.assertEquals(ScrWeaponIds.GEMINI_MISSILES, first.getWeapon());
             Assertions.assertSame(source, first.getSourceUnit());
+
+            context.setGeneration(RESTORED_GENERATION);
+
+            ProjectilePhase.Bullet restored = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES,
+                                                                               CombatGameScenario.FIRST_UNIT_X, CombatGameScenario.FIRST_UNIT_Y,
+                                                                               CombatGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertNotNull(restored);
+            Assertions.assertEquals(RESTORED_GENERATION + 1, restored.getGeneration(), "the next bullet continues from a restored generation");
 
             long hash = game.getEngineGame().computeStateHash();
 

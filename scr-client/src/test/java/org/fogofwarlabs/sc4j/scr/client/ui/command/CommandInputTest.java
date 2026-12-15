@@ -91,12 +91,15 @@ final class CommandInputTest {
      */
     private static final int NO_TARGET_UNIT_TYPE = 0xe4;
     /**
-     * The tile of the placement clicks, and the orders of a Nydus exit and of a flag beacon.
+     * The tile of the placement clicks, the orders of a Nydus exit and of a flag beacon, the sound of an accepted placement and the number of
+     * placements one race each.
      */
     private static final int PLACEMENT_TILE_X = 100;
     private static final int PLACEMENT_TILE_Y = 80;
     private static final int BUILD_NYDUS_EXIT_ORDER = 46;
     private static final int CTFCOP2_ORDER = 155;
+    private static final @NotNull String PLACEMENT_SOUND = "SND_Z_THUNK";
+    private static final int RACE_PLACEMENT_COUNT = 3;
 
     private static final int SELECTED_COUNT_OFFSET = 0;
     private static final int SELECTED_HANDLE_OFFSET = 1;
@@ -515,12 +518,12 @@ final class CommandInputTest {
             clickPlacement(game, sink, feedback, ScrUnitIds.PROTOSS_PROBE, ButtonAction.PROTOSS_BUILD, ScrUnitIds.PROTOSS_PYLON);
         });
 
-        Assertions.assertEquals(List.of(CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.ZERG,
-                                        CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.TERRAN,
-                                        CommandInput.NO_TEXT + " SND_Z_THUNK " + ScrRaceIds.PROTOSS),
+        Assertions.assertEquals(List.of(CommandInput.NO_TEXT + " " + PLACEMENT_SOUND + " " + ScrRaceIds.ZERG,
+                                        CommandInput.NO_TEXT + " " + PLACEMENT_SOUND + " " + ScrRaceIds.TERRAN,
+                                        CommandInput.NO_TEXT + " " + PLACEMENT_SOUND + " " + ScrRaceIds.PROTOSS),
                                 feedback,
                                 "each accepted placement plays the placement sound of its type's race without text");
-        Assertions.assertEquals(3, submitted.size());
+        Assertions.assertEquals(RACE_PLACEMENT_COUNT, submitted.size());
     }
 
     @Test

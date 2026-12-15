@@ -14,8 +14,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
@@ -57,7 +55,7 @@ public final class SaveGameSession {
                                                           file.getDescription().isMultiplayer(),
                                                           lobbyTypes, lobbyRaces,
                                                           classicLimits,
-                                                          toPath(file.getDescription().getMapPath()));
+                                                          file);
 
         if (limits != null && !classicLimits && !Arrays.equals(limits, ReplayWriter.CURRENT_LIMITS)) {
             throw Exceptions.newIOException("The saved game ran with the pool limits {0}, which a game does not start with.",
@@ -65,18 +63,6 @@ public final class SaveGameSession {
         }
 
         return new SaveGameSession(setup, seed, localPlayerId);
-    }
-
-    private static @Nullable Path toPath(@NotNull String mapPath) {
-        if (mapPath.isEmpty()) {
-            return null;
-        }
-
-        try {
-            return Path.of(mapPath);
-        } catch (InvalidPathException exception) {
-            return null;
-        }
     }
 
 

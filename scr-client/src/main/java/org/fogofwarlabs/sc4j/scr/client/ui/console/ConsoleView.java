@@ -2812,8 +2812,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Draws the resource counters of {@link ResourceBar} in their {@code statres} slots, laid out by {@link ResourceRowLayout}:
      * each counter keeps its slot while its text fits, a wider counter moves left with the counters on its left, and the
-     * text keeps its font size. The counters keep their offsets from the game view's top edge ({@link GameViewport}). The counters update also
-     * while the resource dialog is not drawn, which draws nothing.
+     * text keeps its font size. The counters keep their offsets from the game view's top edge ({@link GameViewport}). The counters also update
+     * while the resource dialog is not drawn; nothing is drawn then.
      */
     private void drawResources(@NotNull ConsoleModel model,
                                @NotNull ConsoleLayout console, @NotNull GameViewport viewport,

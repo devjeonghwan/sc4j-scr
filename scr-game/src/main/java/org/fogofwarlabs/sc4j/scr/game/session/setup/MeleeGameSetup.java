@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkValidatorUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.SavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -403,7 +404,7 @@ public final class MeleeGameSetup {
      * @param lobbyTypes    the twelve lobby types of the game structure
      * @param lobbyRaces    the twelve lobby races of the game structure
      * @param classicLimits whether the saved game ran with the classic resource limits
-     * @param mapPath       the map file the saved game names, or {@code null} for none
+     * @param start         the saved game, which names the map file ({@link SavedGameStart#getMapPath()})
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException if the scenario is not valid
      */
@@ -411,10 +412,11 @@ public final class MeleeGameSetup {
                                                       boolean network,
                                                       byte @NotNull [] lobbyTypes, byte @NotNull [] lobbyRaces,
                                                       boolean classicLimits,
-                                                      @Nullable Path mapPath) throws IOException {
+                                                      @NotNull SavedGameStart start) throws IOException {
         MeleeGameSetup setup = new MeleeGameSetup(mapData, header);
 
-        setup.mapPath = mapPath;
+        setup.mapPath        = start.getMapPath();
+        setup.savedGameStart = start;
 
         setup.classicLimits = classicLimits;
 
@@ -555,6 +557,10 @@ public final class MeleeGameSetup {
      * The archive of the map file a live game starts from, or {@code null} for none.
      */
     private @Nullable MpqArchive mapArchive;
+    /**
+     * The saved game a game loaded from a saved game starts from ({@link #createSaved}), or {@code null} for a lobby.
+     */
+    private @Nullable SavedGameStart savedGameStart;
 
     /**
      * Whether the lobby option selects the classic resource limits (unit capacity {@code 1700}) instead of the extended ones.
@@ -648,8 +654,9 @@ public final class MeleeGameSetup {
 
         this.template = GameTemplate.parse(Arrays.copyOfRange(header, SAVED_TEMPLATE, SAVED_TEMPLATE + GameTemplate.SIZE));
 
-        this.mapPath    = null;
-        this.mapArchive = null;
+        this.mapPath        = null;
+        this.mapArchive     = null;
+        this.savedGameStart = null;
 
         this.classicLimits = false;
 
@@ -711,8 +718,9 @@ public final class MeleeGameSetup {
 
         this.template = useMapSettings ? GameTemplate.USE_MAP_SETTINGS : GameTemplate.MELEE;
 
-        this.mapPath    = null;
-        this.mapArchive = null;
+        this.mapPath        = null;
+        this.mapArchive     = null;
+        this.savedGameStart = null;
 
         this.classicLimits = false;
 
@@ -791,6 +799,13 @@ public final class MeleeGameSetup {
         for (int race : computerRaces) {
             checkRace(race);
         }
+    }
+
+    /**
+     * @return the saved game a game loaded from a saved game starts from, or {@code null} for a lobby
+     */
+    public @Nullable SavedGameStart getSavedGameStart() {
+        return this.savedGameStart;
     }
 
     /**

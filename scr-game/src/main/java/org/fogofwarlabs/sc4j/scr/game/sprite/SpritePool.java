@@ -325,6 +325,16 @@ public final class SpritePool {
     }
 
     /**
+     * Sets the number of allocations of a slot, for a restore; the free list and the slot's sprite stay as they are.
+     *
+     * @param poolIndex  the storage index
+     * @param generation the number of allocations
+     */
+    public void setGeneration(int poolIndex, int generation) {
+        this.allocator.setGeneration(poolIndex, generation);
+    }
+
+    /**
      * @param poolIndex the storage index
      * @return the next free index, or {@code -1}
      */

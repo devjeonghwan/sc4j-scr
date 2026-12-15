@@ -1896,6 +1896,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * Checks whether the replay of this live game is recorded: every simulation plugin allows it ({@link ScrSimulationPlugin#allowsReplay()}).
+     *
+     * @return {@code true} if the replay is recorded, {@code false} otherwise
+     */
+    public boolean isReplayAllowed() {
+        return this.simulationPlugins == null || this.simulationPlugins.allowsReplay();
+    }
+
+    /**
      * Closes the simulation plugins of this game ({@link ScrSimulationPlugins#close()}) when its owner is done with it; the game has no simulation
      * plugins afterwards ({@link #getSimulationPlugins()}), so a second call does nothing. A game without simulation plugins is left as it is.
      *

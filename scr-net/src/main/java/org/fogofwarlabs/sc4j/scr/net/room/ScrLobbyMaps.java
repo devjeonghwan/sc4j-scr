@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
+import org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange;
 import org.fogofwarlabs.sc4j.net.transfer.FileTransferSource;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrDataExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -20,8 +21,9 @@ import java.util.Locale;
 
 /**
  * Gives an SC:R game room the maps of this machine: the files of the SC4J map folders, a received map saved in their download folder under
- * the map's file name. A map is named by its file name and the digest of its contents ({@link MapReference}); a map file is an archive with
- * its scenario {@value ChkFile#ARCHIVE_ENTRY}, or a raw scenario file of the extension {@value #RAW_SCENARIO_EXTENSION}.
+ * the map's file name. A map is named by its file name, its size and the digest of its contents ({@link MapReference}); a file of the map
+ * folders is a copy of the map when it has the size and the digest, whatever its name, and a file of another size is not read. A map file is an
+ * archive with its scenario {@value ChkFile#ARCHIVE_ENTRY}, or a raw scenario file of the extension {@value #RAW_SCENARIO_EXTENSION}.
  * <p>
  * A map is never held in memory as a whole: the host sends it from its file, a joiner receives it into a file of up to the largest map length
  * and keeps it once its scenario parses, file digests are read in blocks, and a scenario is read from the archive file.
@@ -35,7 +37,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
     public static final @NotNull String RAW_SCENARIO_EXTENSION = ".chk";
 
     /**
-     * Creates the reference of a map file: its file name and the digest of its contents, read in blocks.
+     * Creates the reference of a map file: its file name, its size and the digest of its contents, read in blocks.
      *
      * @param file the map file
      * @return the created {@link MapReference} instance
@@ -98,10 +100,11 @@ public final class ScrLobbyMaps implements LobbyMaps {
     /**
      * Checks whether this machine has a map.
      * <p>
-     * A file of the map folders has the map when its contents have the reference's digest; the name is not compared.
+     * A file of the map folders has the map when it has the reference's size and its contents have the reference's digest; the name is not
+     * compared.
      *
      * @param map the map reference
-     * @return {@code true} if this machine has the map of the reference's digest, {@code false} otherwise
+     * @return {@code true} if this machine has the map of the reference's size and digest, {@code false} otherwise
      */
     @Override
     public boolean hasMap(@NotNull MapReference map) {
@@ -109,11 +112,12 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Opens the file contents of a map for the members that miss it ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The lobby reads them while it offers the map and
-     * closes the source when the offer ends. The contents must have the reference's digest; a member's download of other contents fails.
+     * Opens the file contents of a map for the members that miss it ({@link MapExchange}). The lobby reads them while it offers the map and
+     * closes the source when the offer ends. The contents must have the reference's size and digest; a member's download of other contents
+     * fails.
      *
      * @param map the map reference
-     * @return the source of the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
+     * @return the source of the contents of the map of the reference's size and digest, or {@code null} if this machine cannot send it
      * @throws IOException if the map cannot be opened
      */
     @Override
@@ -122,11 +126,11 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a joiner receives a missing map into ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The receiver sets how large a map it takes, holds the
-     * bytes received so far, and keeps the map once its download is complete and matches the reference's digest.
+     * Creates the receiver a joiner receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
+     * bytes received so far, and keeps the map once its download is complete and matches the reference's size and digest.
      *
      * @param map the map reference
-     * @return the created {@link org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver} instance
+     * @return the created {@link FileMapReceiver} instance
      * @throws IOException if the receiver cannot be created
      */
     @Override
@@ -135,11 +139,11 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Finds the file of a map this machine has ({@link FolderLobbyMaps#findFile}): a file's digest is read again only when its size or
-     * modification time changed.
+     * Finds the file of a map this machine has ({@link FolderLobbyMaps#findFile}): a file of another size than the reference's is not read, and
+     * a file's digest is read again only when its size or modification time changed.
      *
      * @param map the map reference
-     * @return the first file of the map folders with the reference's digest, or {@code null} if no folder holds one
+     * @return the first file of the map folders with the reference's size and digest, or {@code null} if no folder holds one
      */
     public @Nullable Path findFile(@NotNull MapReference map) {
         return this.files.findFile(map);

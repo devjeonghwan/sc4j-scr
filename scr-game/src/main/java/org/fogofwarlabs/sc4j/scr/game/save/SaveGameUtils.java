@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Writes a running game to a saved file and restores its state into a started game.
@@ -48,13 +49,18 @@ public final class SaveGameUtils {
      * pool parts ({@link SelectionImages#detachBeforeSave}); after them the local selection and the teammates' selections mark
      * their units again ({@link SelectionImages#restoreAfterSave}), while flashing circles stay off.
      * <p>
+     * The parts the layout adds to the trailer ({@link SaveLayout#createModParts}) are created right after the layout, before anything is written
+     * or changed, and are written after the trailer's own parts. The native layout adds none, and a layout of the native format mark may add none.
+     * A layout whose parts cannot be created fails the save after the file was written without them, so the game changes as every written save
+     * changes it, the same on every peer that saves at one Save command.
+     * <p>
      * A game whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is refused before anything is written or changed.
      *
      * @param context     the running game
      * @param description the banner
      * @param saveGameId  the Save command's time DWORD, the save id of the game information
      * @return the saved game
-     * @throws IllegalStateException if the game cannot be saved or has no game header
+     * @throws IllegalStateException if the game cannot be saved or has no game header, or its layout's parts cannot be created or written
      * @throws UncheckedIOException  if the written file cannot be parsed back
      */
     public static @NotNull SaveGameFile write(@NotNull SaveGameContext context, @NotNull SaveGameDescription description, int saveGameId) {
@@ -66,6 +72,25 @@ public final class SaveGameUtils {
 
         byte[] header = require(game.getGameContext().getGameHeaderSection(), "game header");
         SaveLayout layout = ScrSimulationExtensionUtils.createSaveLayout(game);
+        Map<String, byte[]> modParts = Map.of();
+        RuntimeException refusal = null;
+
+        try {
+            modParts = layout.createModParts(context);
+        } catch (RuntimeException exception) {
+            refusal = exception;
+        }
+
+        if (!modParts.isEmpty() && layout.getFormatMark() == SaveGameFile.FORMAT_MARK) {
+            throw Exceptions.newIllegalStateException("A layout of the native format mark adds the parts {0}.", modParts.keySet());
+        }
+
+        for (String tag : modParts.keySet()) {
+            if (!TrailerSection.isModPartTag(tag)) {
+                throw Exceptions.newIllegalStateException("A layout adds a part under the tag \"{0}\", which cannot tag a part of a layout.", tag);
+            }
+        }
+
         SaveFileWriter output = new SaveFileWriter();
 
         output.writeBytes(description.toBannerBytes());
@@ -103,7 +128,11 @@ public final class SaveGameUtils {
         }
 
         output.patchDword(trailerOffset, output.getPosition());
-        new TrailerSection().write(context, output);
+        new TrailerSection().write(context, output, modParts);
+
+        if (refusal != null) {
+            throw refusal;
+        }
 
         try {
             return SaveGameFile.parse(output.toByteArray());
@@ -115,9 +144,11 @@ public final class SaveGameUtils {
     /**
      * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game structure and the random
      * state the pre-load took, the local relation table rebuilt from the restored relations ({@link SelectionImages#updateLocalRelations}, while
-     * the selections are still empty), the pool parts and the game parts of the file's layout ({@link SaveGameFile#getLayout()}) in file order,
-     * then the trailer; the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}). A game whose simulation plugins do
-     * not allow a save ({@link Game#isSaveAllowed()}) is not loaded: a saved game holds no plugin state.
+     * the selections are still empty), the leading parts the file's layout added ({@link SaveLayout#readLeadingModParts}), the pool parts and the
+     * game parts of the file's layout ({@link SaveGameFile#getLayout()}) in file order, the trailer, then the trailing parts the layout added
+     * ({@link SaveLayout#readTrailingModParts}); the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}). A game
+     * whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is not loaded; a plugin's state reaches a saved game only
+     * through the parts of a layout.
      *
      * @param file    the saved game
      * @param context the started game
@@ -131,17 +162,19 @@ public final class SaveGameUtils {
             throw Exceptions.newIllegalStateException("The saved game cannot be loaded: a simulation plugin does not allow a save.");
         }
 
+        SaveLayout layout = file.getLayout();
         SaveFileReader input = file.openBody();
 
         GameStructureSection.restore(context, file.getGameStructure());
         game.getRandom().setState(file.getRandomState());
         game.getSelectionImages().updateLocalRelations();
+        layout.readLeadingModParts(context, file);
 
         for (SaveSection part : createPoolParts()) {
             part.read(context, input);
         }
 
-        for (SaveSection part : file.getLayout().createWorldParts()) {
+        for (SaveSection part : layout.createWorldParts()) {
             part.read(context, input);
         }
 
@@ -150,6 +183,7 @@ public final class SaveGameUtils {
         }
 
         new TrailerSection().read(context, file.openTrailer());
+        layout.readTrailingModParts(context, file);
 
         // The saved Pylons hold no provider links and rejoin the provider list after the trailer.
         game.getPsi().restoreProviders(context.getRuntime().getInstructionLimit());

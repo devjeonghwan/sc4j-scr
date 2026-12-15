@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * The layout of the native saved games: the format mark {@link SaveGameFile#FORMAT_MARK} and the native game parts.
+ * Describes the layout of the native saved games: the format mark {@link SaveGameFile#FORMAT_MARK} and the native game parts.
  */
 public final class NativeSaveLayout implements SaveLayout {
     /**
@@ -16,7 +16,7 @@ public final class NativeSaveLayout implements SaveLayout {
     }
 
     /**
-     * @return {@link SaveGameFile#FORMAT_MARK}
+     * @return the plain DWORD after the banner that marks the files of this layout, {@link SaveGameFile#FORMAT_MARK}
      */
     @Override
     public int getFormatMark() {
@@ -24,8 +24,10 @@ public final class NativeSaveLayout implements SaveLayout {
     }
 
     /**
-     * Creates the parts between the pool parts and the trailer, in file order: the terrain overlay, the creep recession, the map arrays, the
-     * triggers, the extension block, the selections, the pathing, the computer players, the map settings, the screen position and the foliage.
+     * Creates the parts between the pool parts and the trailer, in file order.
+     * <p>
+     * The native parts are the terrain overlay, the creep recession, the map arrays, the triggers, the extension block, the selections, the
+     * pathing, the computer players, the map settings, the screen position and the foliage.
      *
      * @return the created game parts
      */

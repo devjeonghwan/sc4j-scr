@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.SavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
@@ -14,6 +15,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
@@ -34,9 +37,10 @@ import java.util.Arrays;
  * </ol>
  * A section is the replay section codec (CRC-32, block count, then {@code 0x2000}-byte blocks each stored or
  * compressed). The pre-load reads the parts up to the record slot before the game starts; {@link #parse} keeps them, the
- * limits and the string section the started game needs.
+ * limits and the string section the started game needs. A live game loaded from the file starts from it ({@link SavedGameStart}), which offers the
+ * parts a saved-game layout added to the trailer ({@link #readModSection}).
  */
-public final class SaveGameFile {
+public final class SaveGameFile implements SavedGameStart {
     /**
      * The plain DWORD after the banner of a native saved game: WORD version 4, WORD format 109.
      */
@@ -125,8 +129,9 @@ public final class SaveGameFile {
                 throw Exceptions.newIOException("The saved game has the trailer offset {0} outside its game parts.", trailerOffset);
             }
 
-            return new SaveGameFile(data.clone(), layout, description, information, players, gameStructure, recordSlot, input.getPosition(),
-                                    trailerOffset);
+            return new SaveGameFile(data.clone(), layout,
+                                    description, information, players, gameStructure, recordSlot,
+                                    input.getPosition(), trailerOffset);
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
         }
@@ -233,6 +238,24 @@ public final class SaveGameFile {
     }
 
     /**
+     * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none or no valid path
+     */
+    @Override
+    public @Nullable Path getMapPath() {
+        String mapPath = this.description.getMapPath();
+
+        if (mapPath.isEmpty()) {
+            return null;
+        }
+
+        try {
+            return Path.of(mapPath);
+        } catch (InvalidPathException exception) {
+            return null;
+        }
+    }
+
+    /**
      * @return the generator state at the save
      */
     public int getRandomState() {
@@ -262,6 +285,25 @@ public final class SaveGameFile {
      */
     public @Nullable MapStringSection getStringSection() {
         return TrailerSection.readStrings(this.openTrailer());
+    }
+
+    /**
+     * Reads a part a saved-game layout added to the file. Each call decodes the part anew.
+     * <p>
+     * The parts follow the trailer's own parts ({@link SaveLayout#createModParts}, {@link TrailerSection#isModPartTag}).
+     *
+     * @param tag the part's tag: four printable ASCII characters other than the tags of SC:R's own sections and trailer parts
+     * @return the part's data, or {@code null} if the file has no part of the tag
+     * @throws IOException              if the part is malformed
+     * @throws IllegalArgumentException if the text cannot tag a part of a saved game
+     */
+    @Override
+    public byte @Nullable [] readModSection(@NotNull String tag) throws IOException {
+        try {
+            return TrailerSection.readModPart(this.openTrailer(), tag);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
     }
 
     /**

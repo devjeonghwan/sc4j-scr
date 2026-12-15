@@ -108,7 +108,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     /**
      * Sets the game view's zoom about its center; the camera keeps the zoom within its limits.
      * <p>
-     * The zoom animates like the wheel zoom ({@link ClientCamera#approachZoom}) and stops a script's eased zoom.
+     * The zoom animates like the wheel zoom ({@link ClientCamera#approachZoom}) and stops a plugin's eased zoom ({@link ClientCamera#zoomTo}).
      *
      * @param percent the zoom in percent of the native scale
      */

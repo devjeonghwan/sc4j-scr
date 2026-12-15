@@ -8664,7 +8664,8 @@ public final class Main implements PresentationSink {
         score.setActionsPerMinute(this.computeScoreActionsPerMinute(seconds * MILLISECONDS_PER_SECOND));
         score.setMapForceNames(this.getMapForceNames());
 
-        score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits);
+        score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits &&
+                                     (!this.requireSession().isLive() || this.requireSession().isReplayRecorded()));
         this.sessionClassicLimits = false;
         this.stopTriggerSounds();
         this.replayWriter.saveAtEnd(this.session);

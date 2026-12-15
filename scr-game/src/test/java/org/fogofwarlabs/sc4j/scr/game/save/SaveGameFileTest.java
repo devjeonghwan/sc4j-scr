@@ -136,7 +136,7 @@ final class SaveGameFileTest {
 
         recording.setSaveLayout(layout);
 
-        Assertions.assertThrows(IOException.class, () -> SaveGameFile.parse(contents), "No extension finds the mark.");
+        Assertions.assertThrows(IOException.class, () -> SaveGameFile.parse(contents), "no extension finds the mark");
 
         RecordingSimulationPluginSource.record(recording, () -> {
             Assertions.assertTrue(SaveGameFile.isSaveFile(contents));

@@ -420,7 +420,7 @@ final class ScrTriggerContextTest {
         }
 
         Assertions.assertEquals(SAVED_RECORD_TRIGGERS, restored.getPlayerRecordCount(SAVED_RECORD_PLAYER));
-        Assertions.assertArrayEquals(context.writeSaveRecords(), restored.writeSaveRecords(), "The saved records restore the same trigger section.");
+        Assertions.assertArrayEquals(context.writeSaveRecords(), restored.writeSaveRecords(), "the saved records restore the same trigger section");
         Assertions.assertThrows(IllegalArgumentException.class, () -> restored.restoreSavedInitiallyActive(new byte[1]));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> restored.appendSavedPlayerRecords(PlayerTable.PLAYABLE_PLAYER_SLOTS, new byte[0]));

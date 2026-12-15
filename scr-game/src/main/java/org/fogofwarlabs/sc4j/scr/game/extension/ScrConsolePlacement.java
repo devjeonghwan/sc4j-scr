@@ -219,7 +219,7 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * @return the number of changes so far, each move, hidden or restored part or art, covered or uncovered dialog, anchor, minimap size and mask change
+     * @return the number of changes so far: moves, hides, restores, covers, uncovers, anchors, minimap sizes and masks
      */
     public long getChangeCount() {
         return this.changeCount;
@@ -381,7 +381,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog the dialog
-     * @return {@code true} if the dialog is covered, a hidden dialog included, {@code false} otherwise
+     * @return {@code true} if the dialog is covered, whether it is hidden or not, {@code false} otherwise
      */
     public boolean isDialogCovered(@NotNull Dialog dialog) {
         return this.covered[dialog.ordinal()];

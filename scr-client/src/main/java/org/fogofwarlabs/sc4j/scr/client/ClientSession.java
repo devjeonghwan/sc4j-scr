@@ -2517,6 +2517,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return {@code true} if this session plays a live game whose replay is recorded ({@link Game#isReplayAllowed()}), {@code false} otherwise
+     */
+    public boolean isReplayRecorded() {
+        return this.liveGame != null && this.state.isReplayAllowed();
+    }
+
+    /**
      * @return {@code true} if this session runs a live network game, {@code false} otherwise
      */
     public boolean isNetworkGame() {

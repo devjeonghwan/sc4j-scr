@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
@@ -1010,10 +1011,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Checks whether the list takes a file by its file name extension, ignoring case.
-     * <p>
-     * The list takes the maps, and the saved games of network games of the current edition in the save folder
-     * ({@link GlueFolders#isNetworkSavedGame}).
+     * Checks whether the list takes a file: a map by its file name extension, ignoring case, or a saved game of network games of the current
+     * edition in the save folder itself ({@link GlueFolders#isNetworkSavedGame}).
      *
      * @param file the file
      * @return {@code true} if the file is a map or a network saved game of the current edition in the save folder, {@code false} otherwise
@@ -1030,7 +1029,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private boolean isSavedGame(@NotNull Path file) {
         GlueContext glueContext = this.getContext();
 
-        return glueContext.getFolders().isNetworkSavedGame(file, glueContext.isExpansion());
+        return glueContext.getFolders().isNetworkSavedGame(file, SaveGameKind.of(glueContext.isExpansion(), true));
     }
 
     /**

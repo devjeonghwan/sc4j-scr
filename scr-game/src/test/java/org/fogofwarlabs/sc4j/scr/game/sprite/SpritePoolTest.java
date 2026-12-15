@@ -28,6 +28,10 @@ final class SpritePoolTest {
      */
     private static final int SINGLE_SLOT_CAPACITY = 1;
     /**
+     * The generation a restore gives a slot.
+     */
+    private static final int RESTORED_GENERATION = 41;
+    /**
      * The capacity of the allocation and relocation pools, which is also the allocated count of the full allocation pool.
      */
     private static final int POOL_CAPACITY = 4;
@@ -301,6 +305,24 @@ final class SpritePoolTest {
         pool.clear();
 
         Assertions.assertEquals(0, pool.getGeneration(sprite.getPoolIndex()));
+    }
+
+    @Test
+    void set_generation_should_continue_the_allocations_from_the_restored_generation() {
+        SpritePool pool = new SpritePool(SINGLE_SLOT_CAPACITY);
+        Sprite sprite = pool.allocate();
+
+        Assertions.assertNotNull(sprite);
+
+        pool.setGeneration(sprite.getPoolIndex(), RESTORED_GENERATION);
+
+        Assertions.assertEquals(RESTORED_GENERATION, pool.getGeneration(sprite.getPoolIndex()));
+        Assertions.assertTrue(pool.isAllocated(sprite.getPoolIndex()), "the slot stays allocated");
+
+        pool.recycleFailedInitialization(sprite);
+
+        Assertions.assertSame(sprite, pool.allocate());
+        Assertions.assertEquals(RESTORED_GENERATION + 1, pool.getGeneration(sprite.getPoolIndex()));
     }
 
     @Test

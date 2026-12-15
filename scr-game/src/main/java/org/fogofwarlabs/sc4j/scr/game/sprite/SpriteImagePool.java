@@ -245,6 +245,16 @@ public final class SpriteImagePool {
     }
 
     /**
+     * Sets the number of allocations of a slot, for a restore; the free list and the slot's image stay as they are.
+     *
+     * @param poolIndex  the zero-based storage index
+     * @param generation the number of allocations
+     */
+    public void setGeneration(int poolIndex, int generation) {
+        this.requireSlots().allocator.setGeneration(poolIndex, generation);
+    }
+
+    /**
      * @param poolIndex the zero-based storage index
      * @return the following free index, or {@code -1} at the end
      */

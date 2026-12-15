@@ -69,7 +69,7 @@ public final class ClientCameraZoom implements ScrCameraZoom {
     @Override
     public void setZoom(float zoom, long durationMilliseconds) {
         if (!Float.isFinite(zoom) || zoom <= 0 || durationMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid zoom {0} over {1} ms", zoom, durationMilliseconds);
+            throw Exceptions.newIllegalArgumentException("The zoom {0} over {1} ms is not valid.", zoom, durationMilliseconds);
         }
 
         if (!this.isKnown()) {

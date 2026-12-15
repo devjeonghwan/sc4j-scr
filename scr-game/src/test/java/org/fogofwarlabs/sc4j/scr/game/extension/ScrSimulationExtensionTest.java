@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -36,6 +37,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,7 +46,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -111,6 +115,15 @@ final class ScrSimulationExtensionTest {
     private static final int APPENDED_PART_VALUE = 0x5343344A;
 
     /**
+     * The format mark of {@link ModPartLayout}, and the tags and data of the parts it adds.
+     */
+    private static final int MOD_PART_FORMAT_MARK = 'T' | 'E' << Byte.SIZE | 'S' << Short.SIZE | 'M' << (Integer.SIZE - Byte.SIZE);
+    private static final @NotNull String LEADING_PART_TAG = "TSTL";
+    private static final @NotNull String TRAILING_PART_TAG = "TSTT";
+    private static final byte @NotNull [] LEADING_PART = {0x4C, 0x45, 0x41, 0x44};
+    private static final byte @NotNull [] TRAILING_PART = new byte[70_000];
+
+    /**
      * A layout of the native game parts and a part after them that writes {@link #APPENDED_PART_VALUE} and keeps the DWORD it reads.
      */
     private static final class AppendedPartLayout implements SaveLayout, SaveSection {
@@ -142,6 +155,143 @@ final class ScrSimulationExtensionTest {
         @Override
         public void read(@NotNull SaveGameContext context, @NotNull SaveFileReader input) {
             this.readValue = input.readDword();
+        }
+    }
+
+    /**
+     * A layout of the native game parts and a part after them, which adds two parts to the trailer and keeps the order of its reads and the parts
+     * they found.
+     */
+    private static final class ModPartLayout implements SaveLayout, SaveSection {
+        private static byte @Nullable [] readPart(@NotNull SaveGameFile file, @NotNull String tag) {
+            try {
+                return file.readModSection(tag);
+            } catch (IOException exception) {
+                throw Exceptions.newUncheckedIOException(exception);
+            }
+        }
+
+
+        private final int formatMark;
+        private final @NotNull Map<@NotNull String, byte @NotNull []> parts;
+
+        private final @NotNull List<@NotNull String> reads;
+        private byte @Nullable [] leadingPart;
+        private byte @Nullable [] trailingPart;
+
+        private ModPartLayout(int formatMark, @NotNull Map<@NotNull String, byte @NotNull []> parts) {
+            this.formatMark = formatMark;
+            this.parts      = parts;
+
+            this.reads        = new ArrayList<>();
+            this.leadingPart  = null;
+            this.trailingPart = null;
+        }
+
+        @Override
+        public int getFormatMark() {
+            return this.formatMark;
+        }
+
+        @Override
+        public @NotNull List<@NotNull SaveSection> createWorldParts() {
+            List<SaveSection> worldParts = new ArrayList<>(new NativeSaveLayout().createWorldParts());
+
+            worldParts.add(this);
+
+            return worldParts;
+        }
+
+        @Override
+        public @NotNull Map<@NotNull String, byte @NotNull []> createModParts(@NotNull SaveGameContext context) {
+            return this.parts;
+        }
+
+        @Override
+        public void readLeadingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
+            this.reads.add("leading");
+            this.leadingPart = readPart(file, LEADING_PART_TAG);
+        }
+
+        @Override
+        public void readTrailingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
+            this.reads.add("trailing");
+            this.trailingPart = readPart(file, TRAILING_PART_TAG);
+        }
+
+        @Override
+        public void write(@NotNull SaveGameContext context, @NotNull SaveFileWriter output) {
+        }
+
+        @Override
+        public void read(@NotNull SaveGameContext context, @NotNull SaveFileReader input) {
+            this.reads.add("world");
+        }
+    }
+
+    /**
+     * A layout of the native game parts whose parts cannot be created.
+     */
+    private static final class RefusingPartLayout implements SaveLayout {
+        private RefusingPartLayout() {
+        }
+
+        @Override
+        public int getFormatMark() {
+            return MOD_PART_FORMAT_MARK;
+        }
+
+        @Override
+        public @NotNull List<@NotNull SaveSection> createWorldParts() {
+            return new NativeSaveLayout().createWorldParts();
+        }
+
+        @Override
+        public @NotNull Map<@NotNull String, byte @NotNull []> createModParts(@NotNull SaveGameContext context) {
+            throw Exceptions.newIllegalStateException("The parts of the layout cannot be created.");
+        }
+    }
+
+    /**
+     * A layout of the native game parts that keeps what the game holds when its parts are created and read: the state hash when the parts are
+     * created, the first created unit when the leading parts are read and the first psi provider when the trailing parts are read.
+     */
+    private static final class ProbingPartLayout implements SaveLayout {
+        private long createdStateHash;
+        private int leadingUnitIndex;
+        private int trailingProviderIndex;
+
+        private ProbingPartLayout() {
+            this.createdStateHash      = 0L;
+            this.leadingUnitIndex      = -1;
+            this.trailingProviderIndex = -1;
+        }
+
+        @Override
+        public int getFormatMark() {
+            return MOD_PART_FORMAT_MARK;
+        }
+
+        @Override
+        public @NotNull List<@NotNull SaveSection> createWorldParts() {
+            return new NativeSaveLayout().createWorldParts();
+        }
+
+        @Override
+        public @NotNull Map<@NotNull String, byte @NotNull []> createModParts(@NotNull SaveGameContext context) {
+            this.createdStateHash = context.getGame().getEngineGame().computeStateHash();
+
+            return Map.of(LEADING_PART_TAG, LEADING_PART);
+        }
+
+        @Override
+        public void readLeadingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
+            this.leadingUnitIndex = context.getGame().getUnitSystem().requireUnitPool().getFirstCreatedIndex(true);
+        }
+
+        @Override
+        public void readTrailingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
+            this.trailingProviderIndex = context.getGame().getPsi().getFirstProviderIndex();
         }
     }
 
@@ -769,7 +919,7 @@ final class ScrSimulationExtensionTest {
             recording.setSaveAllowed(false);
 
             Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive)),
-                                    "a saved game holds no plugin state");
+                                    "a game whose plugin does not allow a save is not loaded");
         });
     }
 
@@ -795,6 +945,149 @@ final class ScrSimulationExtensionTest {
 
             Assertions.assertSame(layout, file.getLayout(), "the file's format mark names the extension's layout");
             Assertions.assertEquals(APPENDED_PART_VALUE, layout.readValue, "the appended part reads what it wrote");
+        });
+    }
+
+    @Test
+    void a_game_is_saved_and_loaded_with_the_parts_its_layout_adds(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
+                                                                  SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        Map<String, byte[]> parts = new LinkedHashMap<>();
+
+        parts.put(LEADING_PART_TAG, LEADING_PART);
+        parts.put(TRAILING_PART_TAG, TRAILING_PART);
+
+        ModPartLayout layout = new ModPartLayout(MOD_PART_FORMAT_MARK, parts);
+
+        recording.setSaveLayout(layout);
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, map);
+            SaveGameFile file = SaveGameFile.parse(SaveGameUtils.write(new SaveGameContext(runtime, live), description).toByteArray());
+
+            Assertions.assertArrayEquals(LEADING_PART, file.readModSection(LEADING_PART_TAG));
+            Assertions.assertArrayEquals(TRAILING_PART, file.readModSection(TRAILING_PART_TAG));
+            Assertions.assertNull(file.readModSection("TSTX"));
+
+            LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+            ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+
+            Assertions.assertSame(file, recording.getSavedGameStarts().getLast(), "the loaded game's plugins are created with the saved game");
+            Assertions.assertNull(recording.getSavedGameStarts().getFirst(), "a game of a lobby starts from no saved game");
+
+            SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
+
+            Assertions.assertEquals(List.of("leading", "world", "trailing"), layout.reads);
+            Assertions.assertArrayEquals(LEADING_PART, layout.leadingPart);
+            Assertions.assertArrayEquals(TRAILING_PART, layout.trailingPart);
+        });
+    }
+
+    @Test
+    void a_save_is_refused_when_its_layout_adds_parts_it_cannot_add(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
+                                                                  SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, map);
+            SaveGameContext context = new SaveGameContext(runtime, live);
+
+            recording.setSaveLayout(new ModPartLayout(SaveGameFile.FORMAT_MARK, Map.of(LEADING_PART_TAG, LEADING_PART)));
+
+            Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.write(context, description), "the native format adds no part");
+
+            recording.setSaveLayout(new ModPartLayout(MOD_PART_FORMAT_MARK, Map.of("LMTS", LEADING_PART)));
+
+            Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.write(context, description), "a part takes no native tag");
+        });
+    }
+
+    @Test
+    void a_save_whose_layout_cannot_create_its_parts_changes_the_game_as_a_written_save(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame writtenLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame refusedLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
+                                                                  SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime written = LiveMapGameScenario.startLive(gameData, writtenLive, map);
+            ReplayRuntime refused = LiveMapGameScenario.startLive(gameData, refusedLive, map);
+
+            createUnit(written, ScrUnitIds.PROTOSS_PYLON, 0, RunningGameScenario.HUMAN);
+            createUnit(refused, ScrUnitIds.PROTOSS_PYLON, 0, RunningGameScenario.HUMAN);
+
+            Assertions.assertEquals(written.getGame().getEngineGame().computeStateHash(), refused.getGame().getEngineGame().computeStateHash());
+
+            recording.setSaveLayout(new ModPartLayout(MOD_PART_FORMAT_MARK, Map.of(LEADING_PART_TAG, LEADING_PART)));
+            SaveGameUtils.write(new SaveGameContext(written, writtenLive), description);
+
+            recording.setSaveLayout(new RefusingPartLayout());
+
+            Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.write(new SaveGameContext(refused, refusedLive), description));
+            Assertions.assertEquals(written.getGame().getEngineGame().computeStateHash(), refused.getGame().getEngineGame().computeStateHash(),
+                                    "the refused save changes the game as the written save does");
+        });
+    }
+
+    @Test
+    void mod_parts_are_created_before_the_save_changes_the_game_and_read_around_the_pool_parts(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
+                                                                  SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        ProbingPartLayout layout = new ProbingPartLayout();
+
+        recording.setSaveLayout(layout);
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, map);
+
+            createUnit(runtime, ScrUnitIds.PROTOSS_PYLON, 0, RunningGameScenario.HUMAN);
+
+            long unsavedStateHash = runtime.getGame().getEngineGame().computeStateHash();
+            SaveGameFile file = SaveGameUtils.write(new SaveGameContext(runtime, live), description);
+
+            Assertions.assertEquals(unsavedStateHash, layout.createdStateHash, "the parts are created before the save changes the game");
+
+            LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+            ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+
+            SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
+
+            Assertions.assertEquals(0, layout.leadingUnitIndex, "the leading parts are read before the pool parts create the units");
+            Assertions.assertEquals(0, layout.trailingProviderIndex, "the trailing parts are read before the Pylons join the provider list");
+            Assertions.assertNotEquals(0, loaded.getGame().getPsi().getFirstProviderIndex(), "the saved Pylon joins the provider list");
+        });
+    }
+
+    @Test
+    void the_replay_of_a_live_game_is_refused_while_a_simulation_plugin_does_not_allow_it(@NotNull InstallationTestResources resources) throws Throwable {
+        GameData gameData = resources.getGameData();
+        Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, map);
+
+            Assertions.assertTrue(runtime.getGame().isReplayAllowed());
+
+            recording.setReplayAllowed(false);
+
+            Assertions.assertFalse(runtime.getGame().isReplayAllowed());
         });
     }
 

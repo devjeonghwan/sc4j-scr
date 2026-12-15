@@ -129,8 +129,7 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Sets the folder a join searches for the saved game of a saved-game lobby: the folder of the network games' saved games, of the product's
-     * kind.
+     * Sets the folder a join searches for the saved game of a saved-game lobby: the network games' saved-game folder, with the edition's kind.
      *
      * @param glueContext the glue services
      * @param client      the client that joins

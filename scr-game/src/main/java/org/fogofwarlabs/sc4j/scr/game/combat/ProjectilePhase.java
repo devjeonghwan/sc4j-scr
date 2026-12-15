@@ -393,6 +393,22 @@ public final class ProjectilePhase {
         }
 
         /**
+         * @return the generation of the latest bullet that joined the active list or the one set last, {@code 0} before either
+         */
+        public long getGeneration() {
+            return this.generation;
+        }
+
+        /**
+         * Sets the generation of the latest bullet that joined the active list, as a restored game had it; the next bullet takes the following one.
+         *
+         * @param generation the generation
+         */
+        public void setGeneration(long generation) {
+            this.generation = generation;
+        }
+
+        /**
          * @return the number of active bullets
          */
         public int getActiveCount() {
@@ -943,10 +959,19 @@ public final class ProjectilePhase {
         }
 
         /**
-         * @return the generation the bullet took when it joined the active list, {@code 0} for a bullet of a saved game or an entry never used
+         * @return the generation the bullet took on joining the active list or the one set last, {@code 0} for a new or reset entry
          */
         public long getGeneration() {
             return this.generation;
+        }
+
+        /**
+         * Sets the generation of the bullet, as a restored game had it; the bullet's list links and fields stay as they are.
+         *
+         * @param generation the generation
+         */
+        public void setGeneration(long generation) {
+            this.generation = generation;
         }
 
         /**

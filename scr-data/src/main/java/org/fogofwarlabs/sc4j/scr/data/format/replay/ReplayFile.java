@@ -1141,9 +1141,9 @@ public final class ReplayFile {
      */
     private byte @Nullable [] @NotNull [] playerNames;
     /**
-     * Whether this in-memory recording starts from a saved game instead of initializing a new map.
+     * The saved game this in-memory recording starts from instead of initializing a new map, or {@code null} for none.
      */
-    private boolean savedGameStart;
+    private @Nullable SavedGameStart savedGameStart;
     /**
      * The game's speed override selector: the {@code XSPD} section's or a live game's, {@code 0} for none.
      */
@@ -1205,7 +1205,7 @@ public final class ReplayFile {
         this.headerSection = null;
 
         this.playerNames        = null;
-        this.savedGameStart     = false;
+        this.savedGameStart     = null;
         this.speedOverrideIndex = 0;
         this.customColors       = null;
         this.teamSlotRaces      = null;
@@ -1345,14 +1345,23 @@ public final class ReplayFile {
      * @return {@code true} if the game starts from a saved game, {@code false} otherwise
      */
     public boolean isSavedGameStart() {
+        return this.savedGameStart != null;
+    }
+
+    /**
+     * @return the saved game the game starts from, kept in memory only and never written, or {@code null} if the game starts otherwise
+     */
+    public @Nullable SavedGameStart getSavedGameStart() {
         return this.savedGameStart;
     }
 
     /**
      * Marks the game this recording runs as one that starts from a saved game.
+     *
+     * @param start the saved game, kept in memory only and never written
      */
-    public void markSavedGameStart() {
-        this.savedGameStart = true;
+    public void markSavedGameStart(@NotNull SavedGameStart start) {
+        this.savedGameStart = start;
     }
 
     /**

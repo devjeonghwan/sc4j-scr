@@ -17,6 +17,10 @@ final class SpriteImagePoolTest {
      */
     private static final int SINGLE_SLOT_CAPACITY = 1;
     /**
+     * The generation a restore gives a slot.
+     */
+    private static final int RESTORED_GENERATION = 41;
+    /**
      * An empty capacity, which the pool rejects.
      */
     private static final int EMPTY_CAPACITY = 0;
@@ -159,6 +163,24 @@ final class SpriteImagePoolTest {
         Assertions.assertEquals(1, single.getGeneration(image.getIndex()));
         Assertions.assertSame(image, single.allocate());
         Assertions.assertEquals(2, single.getGeneration(image.getIndex()));
+    }
+
+    @Test
+    void set_generation_should_continue_the_allocations_from_the_restored_generation() {
+        SpriteImagePool pool = new SpriteImagePool(SINGLE_SLOT_CAPACITY);
+        SpriteImage image = pool.allocate();
+
+        Assertions.assertNotNull(image);
+
+        pool.setGeneration(image.getIndex(), RESTORED_GENERATION);
+
+        Assertions.assertEquals(RESTORED_GENERATION, pool.getGeneration(image.getIndex()));
+        Assertions.assertTrue(pool.isAllocated(image.getIndex()), "the slot stays allocated");
+
+        pool.recycle(image);
+
+        Assertions.assertSame(image, pool.allocate());
+        Assertions.assertEquals(RESTORED_GENERATION + 1, pool.getGeneration(image.getIndex()));
     }
 
     @Test

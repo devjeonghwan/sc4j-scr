@@ -679,8 +679,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                                                   this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
                                                   ReplayWriter.CURRENT_FIX_FLAGS);
 
-        if (setup.getSavedHeader() != null) {
-            this.replay.markSavedGameStart();
+        SavedGameStart savedGameStart = setup.getSavedGameStart();
+
+        if (savedGameStart != null) {
+            this.replay.markSavedGameStart(savedGameStart);
         }
 
         // The name table keeps the records' name bytes (computer nation names, non-ASCII players).

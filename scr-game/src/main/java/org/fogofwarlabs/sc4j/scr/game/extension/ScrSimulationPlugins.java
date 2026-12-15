@@ -101,6 +101,21 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
     }
 
     /**
+     * Asks every plugin whether the replay of the live game is recorded ({@link ScrSimulationPlugin#allowsReplay()}).
+     *
+     * @return {@code true} if every plugin allows the replay, {@code false} otherwise
+     */
+    public boolean allowsReplay() {
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            if (!plugin.allowsReplay()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Hands a mod command to every plugin ({@link ScrSimulationPlugin#onModCommand}).
      *
      * @param player the issuing player's record

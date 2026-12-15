@@ -45,6 +45,7 @@ final class ClientCameraTest {
     private static final float ZOOM_IN_FACTOR = 2.0f;
     private static final float ZOOM_OUT_FACTOR = 0.0001f;
     private static final float MAXIMUM_ZOOM = 4.0f;
+    private static final float BEYOND_LIMIT_ZOOM = 100.0f;
     private static final double ZOOM_TIME_CONSTANT_SECONDS = 0.1;
     private static final double FRAME_SECONDS = 1.0 / 60;
     private static final int FAST_STEP_COUNT = 24;
@@ -52,7 +53,8 @@ final class ClientCameraTest {
     private static final int SETTLE_STEP_COUNT = 60;
     private static final int CLAMPED_STEP_COUNT = 30;
     /**
-     * The duration of an eased zoom in seconds, and its half.
+     * The eased zoom and the zooms that replace it: the duration of an eased zoom in seconds, its half and a step of it, the far zoom the
+     * animations go to and the factor of a wheel step out.
      */
     private static final double EASED_ZOOM_SECONDS = 1.0;
     private static final double HALF_EASED_ZOOM_SECONDS = 0.5;
@@ -415,7 +417,7 @@ final class ClientCameraTest {
         Assertions.assertEquals(ZOOM_IN_FACTOR, camera.getZoom(), "no duration zooms at once");
         Assertions.assertFalse(camera.isZoomAnimating());
 
-        camera.zoomTo(100, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, 0);
+        camera.zoomTo(BEYOND_LIMIT_ZOOM, VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y, 0);
 
         Assertions.assertEquals(MAXIMUM_ZOOM, camera.getZoom());
         Assertions.assertThrows(IllegalArgumentException.class, () -> camera.zoomTo(1, 0, 0, -1));

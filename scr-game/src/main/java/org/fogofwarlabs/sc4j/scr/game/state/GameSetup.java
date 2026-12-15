@@ -9,10 +9,12 @@ import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.SavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -407,6 +409,17 @@ public final class GameSetup {
     }
 
     /**
+     * Returns the saved game a live game loaded from a saved game starts from ({@link ReplayFile#getSavedGameStart()}), whose parts a saved-game
+     * layout added ({@link SavedGameStart#readModSection}) and which names the map the saved game was played on. The game's own state comes from
+     * the saved game after the game started ({@link SaveGameUtils#read}).
+     *
+     * @return the saved game, or {@code null} for a game that does not start from a saved game and for a setup without a replay
+     */
+    public @Nullable SavedGameStart getSavedGameStart() {
+        return this.replay == null ? null : this.replay.getSavedGameStart();
+    }
+
+    /**
      * @return the initial state of the game's random generator, the seed of its engine setup
      */
     public int getRandomSeed() {
@@ -475,14 +488,14 @@ public final class GameSetup {
 
     /**
      * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map reference
-     * without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type is neither none
+     * without name, size or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type is neither none
      * nor closed, the random seed as its seed, the {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the unit
      * slots of the engine unit pool of a setup with limits and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
     public org.fogofwarlabs.sc4j.engine.game.@NotNull GameSetup createEngineSetup() {
-        MapReference map = new MapReference("", new byte[0]);
+        MapReference map = new MapReference("", 0L, new byte[0]);
         org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder setup = new org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder(map);
 
         for (int slotId = 0; slotId < this.players.length; slotId++) {

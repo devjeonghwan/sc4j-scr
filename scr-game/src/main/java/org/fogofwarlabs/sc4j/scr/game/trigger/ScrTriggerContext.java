@@ -3021,11 +3021,20 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public void restoreSavedInitiallyActive(byte @NotNull [] initiallyActive) {
         if (initiallyActive.length != PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            throw Exceptions.newIllegalArgumentException("The {0} saved initially-active bytes are not {1}.", initiallyActive.length,
-                                                         PlayerTable.PLAYABLE_PLAYER_SLOTS);
+            throw Exceptions.newIllegalArgumentException("The {0} saved initially-active bytes are not {1}.",
+                                                         initiallyActive.length, PlayerTable.PLAYABLE_PLAYER_SLOTS);
         }
 
         System.arraycopy(initiallyActive, 0, this.initiallyActive, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
+    }
+
+    /**
+     * Replaces the unit property records with those of a saved game.
+     *
+     * @param properties the {@link #UNIT_PROPERTIES_SIZE} bytes of the records
+     */
+    public void restoreSavedUnitProperties(byte @NotNull [] properties) {
+        this.unitProperties = properties.clone();
     }
 
     /**
@@ -3054,15 +3063,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Replaces the unit property records with those of a saved game.
-     *
-     * @param properties the {@link #UNIT_PROPERTIES_SIZE} bytes of the records
-     */
-    public void restoreSavedUnitProperties(byte @NotNull [] properties) {
-        this.unitProperties = properties.clone();
-    }
-
-    /**
      * Decodes saved running records, each a new execution of its own decoded definition, bound to this context and a trigger player.
      *
      * @param player  the trigger player
@@ -3079,8 +3079,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
             this.extendedDeathsMode |= TriggerRecordCodec.scanExtendedDeaths(records, recordOffset);
 
-            ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(records, recordOffset), records,
-                                                                             recordOffset);
+            ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(records, recordOffset),
+                                                                             records, recordOffset);
 
             execution.bind(this, player);
 

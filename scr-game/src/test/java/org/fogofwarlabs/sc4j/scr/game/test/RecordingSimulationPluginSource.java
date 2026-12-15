@@ -6,11 +6,15 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.SavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -31,11 +35,11 @@ import java.util.function.ToIntFunction;
  * A simulation extension of the tests, named by the service file of the tests, that creates a plugin only while a thread records with it
  * ({@link #record}).
  * <p>
- * The plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands and frame starts of
- * the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the recording's replay
- * section in its game, allows a save and supplies a pause rule as the recording says. It counts its frame starts and writes the count with the
- * game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live game without a plugin and the
- * saved-game layout as the recording says, and creates no plugin when the recording says so.
+ * The plugin keeps the scenarios, map archives, replay sections and saved games its games were created with and the events, mod commands and
+ * frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
+ * recording's replay section in its game, allows a save and a replay and supplies a pause rule as the recording says. It counts its frame starts
+ * and writes the count with the game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live
+ * game without a plugin and the saved-game layout as the recording says, and creates no plugin when the recording says so.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -50,6 +54,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private final @NotNull List<@Nullable ChkFile> scenarios;
         private final @NotNull List<@Nullable MpqArchive> mapArchives;
         private final @NotNull List<byte @Nullable []> replaySections;
+        private final @NotNull List<@Nullable SavedGameStart> savedGameStarts;
 
         private final @NotNull List<SimulationEvent> events;
 
@@ -66,6 +71,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private byte @Nullable [] writtenReplaySection;
 
         private boolean saveAllowed;
+        private boolean replayAllowed;
         private boolean snapshotForm;
 
         private @Nullable Supplier<@NotNull PauseRule> pauseRules;
@@ -76,13 +82,14 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private boolean pluginCreated;
 
         /**
-         * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster, a replay section tag or a pause rule, which creates
-         * plugins that allow a save and have no snapshot form.
+         * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster, a replay section tag, a pause rule or a saved-game
+         * layout, which creates plugins that allow a save and a replay and have no snapshot form.
          */
         public Recording() {
-            this.scenarios      = new ArrayList<>();
-            this.mapArchives    = new ArrayList<>();
-            this.replaySections = new ArrayList<>();
+            this.scenarios       = new ArrayList<>();
+            this.mapArchives     = new ArrayList<>();
+            this.replaySections  = new ArrayList<>();
+            this.savedGameStarts = new ArrayList<>();
 
             this.events = new ArrayList<>();
 
@@ -98,8 +105,9 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             this.replaySectionTag     = null;
             this.writtenReplaySection = null;
 
-            this.saveAllowed  = true;
-            this.snapshotForm = false;
+            this.saveAllowed   = true;
+            this.replayAllowed = true;
+            this.snapshotForm  = false;
 
             this.pauseRules        = null;
             this.createdPauseRules = null;
@@ -131,6 +139,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         public @NotNull List<byte @Nullable []> getReplaySections() {
             return this.replaySections;
+        }
+
+        /**
+         * @return the saved games the games' setups start from ({@link GameSetup#getSavedGameStart()}) in creation order, {@code null} for none
+         */
+        public @NotNull List<@Nullable SavedGameStart> getSavedGameStarts() {
+            return this.savedGameStarts;
         }
 
         /**
@@ -226,6 +241,15 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         public void setSaveAllowed(boolean saveAllowed) {
             this.saveAllowed = saveAllowed;
+        }
+
+        /**
+         * Sets whether the plugins allow the replay of a live game.
+         *
+         * @param replayAllowed whether the replay is allowed
+         */
+        public void setReplayAllowed(boolean replayAllowed) {
+            this.replayAllowed = replayAllowed;
         }
 
         /**
@@ -424,6 +448,18 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
+         * Tells whether the replay of the live game is recorded while this plugin runs it; a replay is recorded only when every plugin allows it
+         * ({@link Game#isReplayAllowed()}), so a plugin whose game a replay would not play back returns {@code false}. The SC:R mod asks when it
+         * writes the replay of a live game.
+         *
+         * @return {@code true} if the replay is recorded, {@code false} otherwise
+         */
+        @Override
+        public boolean allowsReplay() {
+            return this.recording.replayAllowed;
+        }
+
+        /**
          * Finds the rule that decides the Pause and Resume commands of the game instead of the native rule.
          *
          * @return the rule, or {@code null} for the native rule
@@ -504,6 +540,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         recording.scenarios.add(game.getSetup().getScenario());
         recording.mapArchives.add(game.getSetup().getMapArchive());
+        recording.savedGameStarts.add(game.getSetup().getSavedGameStart());
 
         if (tag != null) {
             try {
@@ -537,10 +574,14 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
     }
 
     /**
-     * Creates the saved-game layout of a game while the current thread records with a layout ({@link Recording#setSaveLayout}).
+     * Creates the layout a running game is saved in instead of the native layout ({@link NativeSaveLayout}), each time the game is saved
+     * ({@link SaveGameUtils#write}); the first extension in extension order that creates a layout decides. A layout's format mark differs from
+     * the native mark, and the extension finds the layout again by that mark ({@link #findSaveLayout}) so that its files load.
+     * <p>
+     * This extension creates the layout of the recording ({@link Recording#setSaveLayout}) while the current thread records.
      *
-     * @param game the running game, after the save was allowed
-     * @return the recording's layout, or {@code null} while the thread does not record or the recording has no layout
+     * @param game the running game, after the save was allowed ({@link Game#isSaveAllowed()})
+     * @return the created layout, or {@code null} for the next extension's layout or the native layout
      */
     @Override
     public @Nullable SaveLayout createSaveLayout(@NotNull Game game) {
@@ -550,10 +591,14 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
     }
 
     /**
-     * Finds the saved-game layout of a format mark while the current thread records with a layout of that mark ({@link Recording#setSaveLayout}).
+     * Finds the layout of the saved-game files whose format mark is not the native mark, when a file is read ({@link SaveGameFile#parse}); the
+     * first extension in extension order that finds a layout decides.
+     * <p>
+     * This extension finds the layout of the recording ({@link Recording#setSaveLayout}) while the current thread records and the layout has the
+     * mark.
      *
      * @param formatMark the plain DWORD after the file's banner
-     * @return the recording's layout, or {@code null} while the thread does not record or the recording has no layout of the mark
+     * @return the layout of the files with the mark, or {@code null} if the extension has none
      */
     @Override
     public @Nullable SaveLayout findSaveLayout(int formatMark) {

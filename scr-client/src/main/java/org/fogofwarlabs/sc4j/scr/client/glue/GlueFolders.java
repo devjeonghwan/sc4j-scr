@@ -12,9 +12,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds the install folders and files the glue screens read and write ({@link InstallLayout}): single player IDs, maps, replays, saved games
- * and the recently hosted maps.
- * The Beacon.Link block list is the run's account's ignore list
+ * Holds the install folders and files the glue screens read and write ({@link InstallLayout}): single player IDs, maps, replays, saved games and
+ * the recently hosted maps. The Beacon.Link block list is the run's account's ignore list
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession#getIgnored()}).
  */
 public final class GlueFolders {
@@ -118,16 +117,16 @@ public final class GlueFolders {
 
 
     /**
-     * Checks whether a file is a saved game of network games: a file in the save folder itself with the multiplayer saved game extension of an
-     * edition, ignoring case.
+     * Checks whether a file is a saved game of network games: a file in the save folder itself with the extension of a saved-game kind,
+     * ignoring case.
      *
-     * @param file      the file
-     * @param expansion whether the edition is the expansion
-     * @return {@code true} if the file is a network saved game of the edition in the save folder, {@code false} otherwise
+     * @param file the file
+     * @param kind the saved-game kind of the network games
+     * @return {@code true} if the file is a saved game of the kind in the save folder, {@code false} otherwise
      */
-    public boolean isNetworkSavedGame(@NotNull Path file, boolean expansion) {
+    public boolean isNetworkSavedGame(@NotNull Path file, @NotNull SaveGameKind kind) {
         return this.saveDirectory.equals(file.getParent()) &&
-               String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(SaveGameKind.of(expansion, true).getExtension());
+               String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(kind.getExtension());
     }
 
     /**

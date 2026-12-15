@@ -44,6 +44,24 @@ public final class ClientCamera {
     private static final float CENTER_DIVISOR = 2.0f;
 
     /**
+     * The kind of the running animated zoom ({@link #advanceZoom}).
+     */
+    private enum ZoomAnimation {
+        /**
+         * No animated zoom runs.
+         */
+        NONE,
+        /**
+         * The exponential approach of the wheel zoom ({@link #zoomToward}, {@link #approachZoom}).
+         */
+        APPROACH,
+        /**
+         * The eased zoom over a duration ({@link #zoomTo}).
+         */
+        EASED
+    }
+
+    /**
      * Formats the external caller frames retained for camera diagnostics.
      *
      * @return the formatted caller frames
@@ -101,16 +119,15 @@ public final class ClientCamera {
     private float zoom;
 
     /**
-     * Whether an animated zoom runs ({@link #zoomToward}, {@link #zoomTo}, {@link #advanceZoom}).
+     * The kind of the running animated zoom ({@link #zoomToward}, {@link #zoomTo}, {@link #advanceZoom}).
      */
-    private boolean zoomAnimating;
+    private @NotNull ZoomAnimation zoomAnimation;
     /**
      * The zoom the animation approaches.
      */
     private float targetZoom;
     /**
-     * The eased zoom ({@link #zoomTo}): the zoom it started from, its duration and the time it ran in seconds; a duration of {@code 0} while the
-     * animation is the exponential approach of {@link #zoomToward}.
+     * The eased zoom ({@link #zoomTo}): the zoom it started from, its duration and the time it ran in seconds.
      */
     private float startZoom;
     private double zoomDurationSeconds;
@@ -148,7 +165,7 @@ public final class ClientCamera {
         this.verticalPosition   = 0;
         this.zoom               = 1.0f;
 
-        this.zoomAnimating       = false;
+        this.zoomAnimation       = ZoomAnimation.NONE;
         this.targetZoom          = 1.0f;
         this.startZoom           = 1.0f;
         this.zoomDurationSeconds = 0;
@@ -208,14 +225,14 @@ public final class ClientCamera {
      * @return the zoom a running animated zoom approaches, or the current zoom when none runs
      */
     public float getTargetZoom() {
-        return this.zoomAnimating ? this.targetZoom : this.getZoom();
+        return this.zoomAnimation != ZoomAnimation.NONE ? this.targetZoom : this.getZoom();
     }
 
     /**
      * @return {@code true} if an animated zoom runs, {@code false} otherwise
      */
     public boolean isZoomAnimating() {
-        return this.zoomAnimating;
+        return this.zoomAnimation != ZoomAnimation.NONE;
     }
 
     /**
@@ -399,7 +416,7 @@ public final class ClientCamera {
         this.startZoom           = this.getZoom();
         this.zoomDurationSeconds = durationSeconds;
         this.zoomElapsedSeconds  = 0;
-        this.zoomAnimating       = target != this.startZoom;
+        this.zoomAnimation       = target != this.startZoom ? ZoomAnimation.EASED : ZoomAnimation.NONE;
     }
 
     /**
@@ -416,7 +433,7 @@ public final class ClientCamera {
     public void zoomToward(float factor, float horizontal, float vertical) {
         checkZoomArguments(factor, horizontal, vertical);
 
-        float zoom = this.zoomDurationSeconds == 0 ? this.getTargetZoom() : this.getZoom();
+        float zoom = this.zoomAnimation == ZoomAnimation.EASED ? this.getZoom() : this.getTargetZoom();
 
         this.startApproach(this.clampZoom(zoom * factor), horizontal, vertical);
     }
@@ -446,7 +463,7 @@ public final class ClientCamera {
      * @param elapsedSeconds the real time since the previous call, in seconds
      */
     public void advanceZoom(double elapsedSeconds) {
-        if (!this.zoomAnimating || !(elapsedSeconds > 0)) {
+        if (this.zoomAnimation == ZoomAnimation.NONE || !(elapsedSeconds > 0)) {
             return;
         }
 
@@ -454,7 +471,7 @@ public final class ClientCamera {
         float target = this.clampZoom(this.targetZoom);
         double next;
 
-        if (this.zoomDurationSeconds > 0) {
+        if (this.zoomAnimation == ZoomAnimation.EASED) {
             this.zoomElapsedSeconds += elapsedSeconds;
 
             double progress = Math.min(1, this.zoomElapsedSeconds / this.zoomDurationSeconds);
@@ -464,7 +481,7 @@ public final class ClientCamera {
 
             if (progress >= 1) {
                 next               = target;
-                this.zoomAnimating = false;
+                this.zoomAnimation = ZoomAnimation.NONE;
             }
         } else {
             float current = this.getZoom();
@@ -474,7 +491,7 @@ public final class ClientCamera {
 
             if (Math.abs(next / target - 1) < ZOOM_SETTLE_RATIO) {
                 next               = target;
-                this.zoomAnimating = false;
+                this.zoomAnimation = ZoomAnimation.NONE;
             }
         }
 
@@ -574,13 +591,12 @@ public final class ClientCamera {
      * @param vertical   the anchor position from the top viewport edge in screen pixels
      */
     private void startApproach(float zoom, float horizontal, float vertical) {
-        this.anchorScreenX       = horizontal;
-        this.anchorScreenY       = vertical;
-        this.anchorWorldX        = this.screenToWorldX(horizontal);
-        this.anchorWorldY        = this.screenToWorldY(vertical);
-        this.targetZoom          = zoom;
-        this.zoomDurationSeconds = 0;
-        this.zoomAnimating       = zoom != this.getZoom();
+        this.anchorScreenX = horizontal;
+        this.anchorScreenY = vertical;
+        this.anchorWorldX  = this.screenToWorldX(horizontal);
+        this.anchorWorldY  = this.screenToWorldY(vertical);
+        this.targetZoom    = zoom;
+        this.zoomAnimation = zoom != this.getZoom() ? ZoomAnimation.APPROACH : ZoomAnimation.NONE;
     }
 
     /**
@@ -594,7 +610,7 @@ public final class ClientCamera {
         float worldHorizontal = this.screenToWorldX(horizontal);
         float worldVertical = this.screenToWorldY(vertical);
 
-        this.zoomAnimating = false;
+        this.zoomAnimation = ZoomAnimation.NONE;
         this.place(worldHorizontal - horizontal / zoom, worldVertical - vertical / zoom, zoom);
     }
 

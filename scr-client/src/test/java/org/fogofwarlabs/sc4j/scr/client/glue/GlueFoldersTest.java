@@ -33,6 +33,7 @@ final class GlueFoldersTest {
     private static final @NotNull Path TEST_OUTPUT = Path.of("build", "test-output", "glue-folders");
     private static final int MAP_SIZE = 1000;
     private static final long MAP_SEED = 5;
+    private static final @NotNull String INSTALL_FOLDER = "install";
     private static final @NotNull String MAP_FOLDER = "maps";
     private static final @NotNull String DOWNLOAD_FOLDER = "Download";
     private static final @NotNull String MAP_FILE = "(2)Map.scm";
@@ -58,8 +59,8 @@ final class GlueFoldersTest {
 
 
     @Test
-    void get_save_directory_should_give_the_player_folder_in_the_save_folder_of_the_map_folder() {
-        Path root = Path.of("install").toAbsolutePath();
+    void save_directories_are_the_save_folder_of_the_map_folder_and_its_player_folders() {
+        Path root = Path.of(INSTALL_FOLDER).toAbsolutePath();
         GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
         ClientPlayer guest = ClientPlayer.of(null);
         Path saves = root.resolve(MAP_FOLDER).resolve(SAVE_FOLDER);
@@ -72,23 +73,25 @@ final class GlueFoldersTest {
 
     @Test
     void is_network_saved_game_should_take_only_network_saves_of_the_edition_in_the_save_folder() {
-        Path root = Path.of("install").toAbsolutePath();
+        Path root = Path.of(INSTALL_FOLDER).toAbsolutePath();
         GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
         Path maps = root.resolve(MAP_FOLDER);
         Path saves = maps.resolve(SAVE_FOLDER);
         Path playerSaves = folders.getSaveDirectory(ClientPlayer.of(null));
+        SaveGameKind kind = SaveGameKind.MULTIPLAYER;
+        SaveGameKind originalKind = SaveGameKind.MULTIPLAYER_ORIGINAL;
 
-        Assertions.assertTrue(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), true));
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), false), "another edition's extension");
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(SINGLE_PLAYER_SAVED_GAME), true), "a single player saved game");
-        Assertions.assertFalse(folders.isNetworkSavedGame(playerSaves.resolve(NETWORK_SAVED_GAME), true), "a file in a player's folder");
-        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(NETWORK_SAVED_GAME), true), "a file in the map folder");
-        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(REPLAY_FOLDER).resolve(NETWORK_SAVED_GAME), true), "a file in the replays");
+        Assertions.assertTrue(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), kind));
+        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), originalKind), "another edition's extension");
+        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(SINGLE_PLAYER_SAVED_GAME), kind), "a single player saved game");
+        Assertions.assertFalse(folders.isNetworkSavedGame(playerSaves.resolve(NETWORK_SAVED_GAME), kind), "a file in a player's folder");
+        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(NETWORK_SAVED_GAME), kind), "a file in the map folder");
+        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(REPLAY_FOLDER).resolve(NETWORK_SAVED_GAME), kind), "a file in the replays");
     }
 
     @Test
     void is_single_player_save_directory_should_take_only_the_folders_in_the_save_folder() {
-        Path root = Path.of("install").toAbsolutePath();
+        Path root = Path.of(INSTALL_FOLDER).toAbsolutePath();
         GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
         Path maps = root.resolve(MAP_FOLDER);
         Path saves = maps.resolve(SAVE_FOLDER);
