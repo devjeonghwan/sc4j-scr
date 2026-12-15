@@ -59,6 +59,36 @@ final class ScrConsolePlacementTest {
     }
 
     @Test
+    void a_covered_dialog_keeps_its_place_and_stays_apart_from_hiding() {
+        ScrConsolePlacement placement = new ScrConsolePlacement(WIDTH, HEIGHT);
+
+        placement.moveDialog(ScrConsolePlacement.Dialog.COMMAND_CARD, LEFT, TOP);
+        placement.coverDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+        placement.coverDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+
+        Assertions.assertTrue(placement.isDialogCovered(ScrConsolePlacement.Dialog.COMMAND_CARD));
+        Assertions.assertFalse(placement.isDialogHidden(ScrConsolePlacement.Dialog.COMMAND_CARD), "a covered dialog is still hit");
+        Assertions.assertEquals(LEFT, placement.getDialogLeft(ScrConsolePlacement.Dialog.COMMAND_CARD));
+        Assertions.assertEquals(TOP, placement.getDialogTop(ScrConsolePlacement.Dialog.COMMAND_CARD));
+        Assertions.assertFalse(placement.isDialogCovered(ScrConsolePlacement.Dialog.MENU));
+        Assertions.assertEquals(2, placement.getChangeCount());
+
+        placement.hideDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+        placement.restoreDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+
+        Assertions.assertTrue(placement.isDialogCovered(ScrConsolePlacement.Dialog.COMMAND_CARD), "a hide and a restore keep the cover");
+        Assertions.assertFalse(placement.isDialogMoved(ScrConsolePlacement.Dialog.COMMAND_CARD));
+        Assertions.assertEquals(4, placement.getChangeCount());
+
+        placement.uncoverDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+        placement.uncoverDialog(ScrConsolePlacement.Dialog.COMMAND_CARD);
+        placement.uncoverDialog(ScrConsolePlacement.Dialog.MENU);
+
+        Assertions.assertFalse(placement.isDialogCovered(ScrConsolePlacement.Dialog.COMMAND_CARD));
+        Assertions.assertEquals(5, placement.getChangeCount());
+    }
+
+    @Test
     void anchors_place_the_classic_screen_at_an_interface_edge() {
         Assertions.assertEquals(0, ScrConsolePlacement.Anchor.LEFT.computeClassicLeft(WIDE_INTERFACE));
         Assertions.assertEquals(106, ScrConsolePlacement.Anchor.CENTER.computeClassicLeft(WIDE_INTERFACE));
