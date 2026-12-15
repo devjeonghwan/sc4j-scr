@@ -150,7 +150,7 @@ final class DebugCommandsTest {
     }
 
     /**
-     * The {@code /debug} help names every layer, the panel sections and every lighting view.
+     * The {@code /debug} help names every layer, the panel sections with the unit values they show and every lighting view.
      */
     @Test
     void debug_help_documents_every_layer_and_lighting_view() {
@@ -167,8 +167,13 @@ final class DebugCommandsTest {
         }
 
         for (String text : new String[]{"/debug - show or hide", "/debug page", "/debug all", "/debug none", "/debug off",
-                                        "Performance", "Game state", "Where:", "Example: /debug regions"}) {
+                                        "Performance", "Selection", "Orders / paths", "Game state", "Where:", "Example: /debug regions"}) {
             Assertions.assertTrue(help.contains(text), text);
+        }
+
+        for (String text : new String[]{"the active unit's index", "raw 1/256", "status bits", "order target position and unit",
+                                        "move target unit", "velocity, direction, path slot"}) {
+            Assertions.assertTrue(flat.contains(text), text);
         }
     }
 

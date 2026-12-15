@@ -125,6 +125,30 @@ public final class DebugPanel {
         }
 
         /**
+         * @param row the row below {@link #getRowCount()}
+         * @return the row label, empty for a continuation line
+         */
+        public @NotNull String getLabel(int row) {
+            return this.labels.get(row);
+        }
+
+        /**
+         * @param row the row below {@link #getRowCount()}
+         * @return the row value
+         */
+        public @NotNull String getValue(int row) {
+            return this.values.get(row);
+        }
+
+        /**
+         * @param row the row below {@link #getRowCount()}
+         * @return the packed {@code 0xRRGGBBAA} value color
+         */
+        public int getColor(int row) {
+            return this.colors.get(row);
+        }
+
+        /**
          * Adds a label/value row in the default value color.
          *
          * @param label the row label
@@ -257,12 +281,12 @@ public final class DebugPanel {
             y += TITLE_HEIGHT;
 
             for (int row = 0; row < section.getRowCount() && y + ROW_HEIGHT <= limit; row++) {
-                renderer.drawText(section.labels.get(row), left + PADDING, y + ROW_TEXT_OFFSET, TEXT_HEIGHT, LABEL_COLOR);
-                renderer.drawText(clip(renderer, section.values.get(row), width - LABEL_WIDTH),
+                renderer.drawText(section.getLabel(row), left + PADDING, y + ROW_TEXT_OFFSET, TEXT_HEIGHT, LABEL_COLOR);
+                renderer.drawText(clip(renderer, section.getValue(row), width - LABEL_WIDTH),
                                   left + PADDING + LABEL_WIDTH,
                                   y + ROW_TEXT_OFFSET,
                                   TEXT_HEIGHT,
-                                  section.colors.get(row));
+                                  section.getColor(row));
 
                 y += ROW_HEIGHT;
             }

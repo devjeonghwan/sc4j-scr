@@ -138,7 +138,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
@@ -204,7 +203,6 @@ public final class Main implements PresentationSink {
     private static final int ATTACK_AREA_BLINK_COUNT = 8;
     private static final int ATTACK_AREA_BLINK_COLOR = 0x10;
 
-    private static final int UNIT_POINT_FRACTION_BITS = 8;
     private static final int OPAQUE_ARGB = 0xFF000000;
 
     /**
@@ -543,17 +541,6 @@ public final class Main implements PresentationSink {
 
     private static final int OBJECTIVES_TEXT_CONTROL = 2;
 
-    private static final int UNIT_INSPECTION_TEXT_HEIGHT = 13;
-    private static final int UNIT_INSPECTION_PANEL_HORIZONTAL_INSET = 8;
-    private static final int UNIT_INSPECTION_PANEL_TOP = 40;
-    private static final int UNIT_INSPECTION_PANEL_HORIZONTAL_PADDING = 16;
-    private static final int UNIT_INSPECTION_ROW_HEIGHT = 16;
-    private static final int UNIT_INSPECTION_PANEL_VERTICAL_PADDING = 12;
-    private static final int UNIT_INSPECTION_PANEL_COLOR = 0x000000B0;
-    private static final int UNIT_INSPECTION_TEXT_HORIZONTAL_INSET = 8;
-    private static final int UNIT_INSPECTION_TEXT_TOP = 46;
-    private static final int UNIT_INSPECTION_TEXT_COLOR = 0xE0F0FFFF;
-
     private static final int GOOD_FRAME_RATE_THRESHOLD = 55;
     private static final int WARNING_FRAME_RATE_THRESHOLD = 30;
 
@@ -805,12 +792,6 @@ public final class Main implements PresentationSink {
         Path path = request.getPath();
 
         return path != null ? path : Path.of("campaign-" + request.getCampaignMission());
-    }
-
-    private static @NotNull String describeUnit(@Nullable Unit unit) {
-        return unit == null ? "none"
-                            : String.format(Locale.ROOT, "unit %d type %d at %d,%d", unit.getIndex(), unit.getUnitId(), unit.getPositionX(),
-                                            unit.getPositionY());
     }
 
     /**
@@ -6041,10 +6022,6 @@ public final class Main implements PresentationSink {
                 gameView.paintDrawLists(ScrDrawList.Space.SCREEN, pluginPainter);
             }
 
-            if (this.debugView) {
-                this.drawUnitInspection();
-            }
-
             this.drawPrompt();
             this.drawGamePopups();
             this.placeGameCursor();
@@ -9063,53 +9040,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Lists the public domain fields of the console's active unit at the top left of the view.
-     */
-    private void drawUnitInspection() {
-        Unit unit = this.consoleModel == null ? null : this.consoleModel.getSelection().getActiveUnit();
-
-        if (unit == null) {
-            return;
-        }
-
-        String[] lines = {
-                String.format(Locale.ROOT, "unit %d type %d owner %d", unit.getIndex(), unit.getUnitId(), unit.getOwnerIndex()),
-                String.format(Locale.ROOT, "position %d,%d heading %d", unit.getPositionX(), unit.getPositionY(), unit.getHeading()),
-                // Hit points, shields and energy are stored in 1/256 units.
-                String.format(Locale.ROOT, "hp %d shields %d energy %d (raw %d %d %d)", unit.getHitPoints() >> UNIT_POINT_FRACTION_BITS,
-                              unit.getShieldPoints() >> UNIT_POINT_FRACTION_BITS, unit.getEnergy() >> UNIT_POINT_FRACTION_BITS,
-                              unit.getHitPoints(), unit.getShieldPoints(), unit.getEnergy()),
-                String.format(Locale.ROOT, "status %08X", unit.getStatus()),
-                String.format(Locale.ROOT, "order %d secondary %d", unit.getPrimaryOrder(), unit.getSecondaryOrder()),
-                String.format(Locale.ROOT, "order target %s", describeUnit(unit.getOrderTargetUnit())),
-                String.format(Locale.ROOT, "move target %s", describeUnit(unit.getMovementTargetUnit())),
-                String.format(Locale.ROOT, "movement flags %02X speed %d top %d",
-                              unit.getMovementFlags(), unit.getCurrentSpeed(), unit.getTopSpeed()),
-                String.format(Locale.ROOT, "velocity %d,%d direction %d", unit.getVelocityX(), unit.getVelocityY(), unit.getMovementDirection()),
-                String.format(Locale.ROOT, "path %d", unit.getPathIndex())
-        };
-        float width = 0;
-
-        for (String line : lines) {
-            width = Math.max(width, this.requireInterfaceRenderer().measureText(line, UNIT_INSPECTION_TEXT_HEIGHT));
-        }
-
-        float left = this.gameViewport.getGameLeft() + UNIT_INSPECTION_PANEL_HORIZONTAL_INSET;
-
-        this.getInterfaceRenderer().fillRectangle(left, UNIT_INSPECTION_PANEL_TOP,
-                                                  width + UNIT_INSPECTION_PANEL_HORIZONTAL_PADDING,
-                                                  lines.length * UNIT_INSPECTION_ROW_HEIGHT + UNIT_INSPECTION_PANEL_VERTICAL_PADDING,
-                                                  UNIT_INSPECTION_PANEL_COLOR);
-
-        for (int index = 0; index < lines.length; index++) {
-            this.getInterfaceRenderer().drawText(lines[index],
-                                                 left + UNIT_INSPECTION_TEXT_HORIZONTAL_INSET,
-                                                 UNIT_INSPECTION_TEXT_TOP + index * UNIT_INSPECTION_ROW_HEIGHT,
-                                                 UNIT_INSPECTION_TEXT_HEIGHT, UNIT_INSPECTION_TEXT_COLOR);
-        }
-    }
-
-    /**
      * Presses the command-card button of a typed character that no key press matches: punctuation, a digit or a non-ASCII character, as the
      * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues.
      *
@@ -9466,8 +9396,9 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Draws the debug information over the game view: a replay progress strip across the top and a translucent box in the top right corner with the
-     * map, frame, random state, speed, the next recorded command and the status.
+     * Prepares the sections of the development panel ({@link DebugPanel}) that {@link #drawDebugPanel} draws over the console layer.
+     * <p>
+     * The Selection and Orders sections show the console's active unit, the unit whose status panel and command card the console shows.
      *
      * @param loadingMessage the loading message, or {@code null} outside a load
      */
@@ -9543,29 +9474,18 @@ public final class Main implements PresentationSink {
 
             DebugPanel.Section selection = new DebugPanel.Section(DebugPanel.Page.SELECTION, "Selection");
             DebugPanel.Section orders = new DebugPanel.Section(DebugPanel.Page.ORDERS, "Orders / paths");
-            int selected = this.worldInterface != null ? this.worldInterface.getSelectionCount() : 0;
+            InterfaceSelection consoleSelection = this.consoleModel != null ? this.consoleModel.getSelection() : null;
+            int selected = consoleSelection != null ? consoleSelection.getCount() : 0;
+            Unit unit = consoleSelection != null ? consoleSelection.getActiveUnit() : null;
 
             selection.add("Selected", selected + (selected == 1 ? " unit" : " units"));
+            orders.add("Layers", this.debugOverlay.getEnabledLayers().toString().toLowerCase(Locale.ROOT), DebugPanel.MUTED_COLOR);
 
-            if (selected > 0) {
-                Unit unit = this.worldInterface.getSelectedUnit(0);
-
-                selection.add("Unit", "type " + unit.getUnitId() + "  owner " + unit.getOwnerIndex() + "  at " + unit.getPositionX() + ", " +
-                                      unit.getPositionY());
-                selection.add("Vitals", "hp " + UnitQueries.getHitPoints(unit) +
-                                        "  shield " + (unit.getShieldPoints() >> UNIT_POINT_FRACTION_BITS) +
-                                        "  energy " + (unit.getEnergy() >> UNIT_POINT_FRACTION_BITS));
-
-                Unit target = unit.getOrderTargetUnit();
-
-                orders.add("Order", unit.getPrimaryOrder() + " state " + unit.getPrimaryOrderState() + "  secondary " + unit.getSecondaryOrder());
-                orders.add("Target",
-                           unit.getOrderTargetX() + ", " + unit.getOrderTargetY() +
-                           (target != null ? "  unit type " + target.getUnitId() : ""));
-                orders.add("Path", unit.getPathIndex() < 0 ? "none" : "slot " + unit.getPathIndex(), DebugPanel.MUTED_COLOR);
+            if (unit != null) {
+                DebugUnitRowUtils.addSelectionRows(selection, unit);
+                DebugUnitRowUtils.addOrderRows(orders, unit);
             }
 
-            orders.add("Layers", this.debugOverlay.getEnabledLayers().toString().toLowerCase(Locale.ROOT), DebugPanel.MUTED_COLOR);
             sections.add(selection);
             sections.add(orders);
 
