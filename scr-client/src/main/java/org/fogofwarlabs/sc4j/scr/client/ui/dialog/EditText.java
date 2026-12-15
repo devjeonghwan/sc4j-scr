@@ -146,15 +146,32 @@ public final class EditText {
      */
     public @NotNull String getDrawnText(boolean focused) {
         String text = this.model.getText();
-        int caret = this.model.getCaret();
-        int first = Math.min(this.scroll, text.length());
-        String current = text.substring(first);
+        String current = text.substring(Math.min(this.scroll, text.length()));
+        int caret = this.findDrawnCaret(focused);
 
-        if (!focused || !this.caretOn || caret < first) {
+        if (caret < 0) {
             return current;
         }
 
-        return current.substring(0, caret - first) + CARET + current.substring(caret - first);
+        return current.substring(0, caret) + CARET + current.substring(caret);
+    }
+
+    /**
+     * Returns the caret's index in the visible text while the caret shows: while focused and the caret blink is on, and not before the first
+     * visible character.
+     *
+     * @param focused whether the control has the keyboard focus (only then the caret shows)
+     * @return the UTF-16 index of the caret from the first visible character, or {@code -1} while the caret does not show
+     */
+    public int findDrawnCaret(boolean focused) {
+        int caret = this.model.getCaret();
+        int first = Math.min(this.scroll, this.model.getText().length());
+
+        if (!focused || !this.caretOn || caret < first) {
+            return -1;
+        }
+
+        return caret - first;
     }
 
 

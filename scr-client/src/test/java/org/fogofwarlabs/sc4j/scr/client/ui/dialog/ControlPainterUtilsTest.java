@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Verifies the font selection of a dialog control by its text size flags and the text range fill and pointer index measured within a drawn line.
+ * Verifies the font selection of a dialog control by its text size flags, the text range fill and pointer index measured within a drawn line, and
+ * the caret of a drawn edit text.
  */
 final class ControlPainterUtilsTest {
     /**
@@ -27,6 +28,18 @@ final class ControlPainterUtilsTest {
     private static final float FILL_HEIGHT = 12;
 
     /**
+     * The right edge of a drawn edit control less its pad and the control height.
+     */
+    private static final float EDIT_RIGHT = 300;
+    private static final float EDIT_HEIGHT = 20;
+    /**
+     * The text color of a page's text input.
+     */
+    private static final int PAGE_TEXT_COLOR = 0x89F85CFF;
+    private static final int MAXIMUM_LENGTH = 78;
+    private static final long TIME = 0;
+
+    /**
      * Fills a range of a line with the kerned measure.
      *
      * @param line  the drawn line
@@ -40,6 +53,47 @@ final class ControlPainterUtilsTest {
         ControlPainterUtils.fillTextRange(painter, NORMAL_FONT, line, start, end, LINE_LEFT, LINE_TOP);
 
         return painter.getFills();
+    }
+
+    /**
+     * Types a text into an empty edit text, the caret at its end.
+     *
+     * @param text the characters to type
+     * @return the edit text
+     */
+    private static @NotNull EditText createEditText(@NotNull String text) {
+        EditText edit = new EditText("", MAXIMUM_LENGTH, "");
+
+        for (char character : text.toCharArray()) {
+            edit.type(character, TIME);
+        }
+
+        return edit;
+    }
+
+    /**
+     * Draws an edit text with the shared edit draw and the kerned measure.
+     *
+     * @param edit    the edit text
+     * @param focused whether the control has the keyboard focus
+     * @param color   the text color of a page's text input, or {@code 0} for a dialog edit control
+     * @return the painter that recorded the draw
+     */
+    private static @NotNull RecordingDialogPainter drawEditText(@NotNull EditText edit, boolean focused, int color) {
+        RecordingDialogPainter painter = new RecordingDialogPainter(RecordingDialogPainter.KERNED_MEASURE);
+
+        ControlPainterUtils.drawEditText(painter,
+                                         NORMAL_FONT,
+                                         edit,
+                                         EditText.ScrollMode.CARET,
+                                         LINE_LEFT, LINE_TOP,
+                                         EDIT_RIGHT, EDIT_HEIGHT,
+                                         EDIT_RIGHT,
+                                         focused,
+                                         DialogPainter.CODE_TEXT,
+                                         color);
+
+        return painter;
     }
 
     @Test
@@ -72,5 +126,54 @@ final class ControlPainterUtilsTest {
         Assertions.assertEquals(4, ControlPainterUtils.findIndexAt("AVAV", 28.5f, RecordingDialogPainter.KERNED_MEASURE));
         // On the wide path Hangul advances 12.
         Assertions.assertEquals(1, ControlPainterUtils.findIndexAt("한A", 6, RecordingDialogPainter.KERNED_MEASURE));
+    }
+
+    @Test
+    void draw_edit_text_should_draw_a_page_input_caret_at_the_pen_of_the_character_after_it() {
+        EditText edit = createEditText("AVAV");
+
+        edit.moveCaret(1, false, TIME);
+
+        RecordingDialogPainter painter = drawEditText(edit, true, PAGE_TEXT_COLOR);
+        float caretWidth = 1 / RecordingDialogPainter.SCALE;
+
+        // The text is drawn without the caret glyph; A advances 9 - 1.5 before V, so the caret stands at 7.5, one screen pixel wide, one line tall.
+        Assertions.assertEquals("AVAV", painter.getTexts().getLast());
+        Assertions.assertEquals(1, painter.getFills().size());
+        Assertions.assertArrayEquals(new float[]{107.5f, LINE_TOP, caretWidth, RecordingDialogPainter.LINE_HEIGHT}, painter.getFills().getFirst());
+
+        // At the end of the line the caret stands after 7.5 + 9 + 7.5 + 9.
+        edit.moveCaret(4, false, TIME);
+
+        Assertions.assertArrayEquals(new float[]{133, LINE_TOP, caretWidth, RecordingDialogPainter.LINE_HEIGHT},
+                                     drawEditText(edit, true, PAGE_TEXT_COLOR).getFills().getFirst());
+    }
+
+    @Test
+    void draw_edit_text_should_hide_a_page_input_caret_without_focus_or_with_a_selection() {
+        EditText edit = createEditText("AVAV");
+
+        Assertions.assertTrue(drawEditText(edit, false, PAGE_TEXT_COLOR).getFills().isEmpty());
+
+        // The selection [1, 3) is filled from floor(7.5) over ceil(24 - 7.5); no caret is drawn with it.
+        edit.moveCaret(1, false, TIME);
+        edit.moveCaret(3, true, TIME);
+
+        List<float[]> fills = drawEditText(edit, true, PAGE_TEXT_COLOR).getFills();
+
+        Assertions.assertEquals(1, fills.size());
+        Assertions.assertArrayEquals(new float[]{107, LINE_TOP, 17, FILL_HEIGHT}, fills.getFirst());
+    }
+
+    @Test
+    void draw_edit_text_should_draw_the_caret_glyph_within_a_dialog_edit_text() {
+        EditText edit = createEditText("AVAV");
+
+        edit.moveCaret(1, false, TIME);
+
+        RecordingDialogPainter painter = drawEditText(edit, true, 0);
+
+        Assertions.assertEquals("A" + EditText.CARET + "VAV", painter.getCodeTexts().getLast());
+        Assertions.assertTrue(painter.getFills().isEmpty());
     }
 }

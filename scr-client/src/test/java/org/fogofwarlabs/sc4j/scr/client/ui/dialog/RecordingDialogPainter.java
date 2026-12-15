@@ -23,6 +23,10 @@ final class RecordingDialogPainter implements DialogPainter {
      * The line height of every font slot.
      */
     static final float LINE_HEIGHT = 15;
+    /**
+     * The screen pixels per interface pixel.
+     */
+    static final float SCALE = 2;
 
     private static final float FRAME_WIDTH = 8;
     private static final int CHARACTER_ADVANCE = 6;
@@ -178,6 +182,14 @@ final class RecordingDialogPainter implements DialogPainter {
                 return BAR_HEIGHT;
             }
         };
+    }
+
+    /**
+     * @return the screen pixels per interface pixel
+     */
+    @Override
+    public float getScale() {
+        return SCALE;
     }
 
     /**

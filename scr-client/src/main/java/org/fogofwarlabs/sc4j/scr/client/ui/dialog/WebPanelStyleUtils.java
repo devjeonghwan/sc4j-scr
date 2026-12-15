@@ -152,6 +152,10 @@ public final class WebPanelStyleUtils {
      * The mark that ends a cut text.
      */
     private static final @NotNull String CUT_MARK = "...";
+    /**
+     * The width of a text input's caret in screen pixels.
+     */
+    private static final float CARET_SCREEN_WIDTH = 1;
 
     /**
      * Returns the font slot of a page's text style. The family is {@link TrueTypeText#WEB_REGULAR_FAMILY} ({@code eurostile-reg}, the pages'
@@ -325,6 +329,25 @@ public final class WebPanelStyleUtils {
 
         painter.drawColorText(slot, shadow, left + SHADOW_OFFSET, top + SHADOW_OFFSET, width, height, format, SHADOW);
         painter.drawColorText(slot, text, left, top, width, height, format, color);
+    }
+
+    /**
+     * Draws the caret of a page's text input: a bar one screen pixel wide and one line box tall, in the text color, at the pen of the character
+     * after the caret, measured within the drawn line ({@link DialogPainter#measure(int, String, int)}). The caret advances nothing and casts no
+     * shadow.
+     *
+     * @param painter the painter
+     * @param slot    the input's font slot
+     * @param line    the drawn line
+     * @param caret   the UTF-16 index of the caret in the line
+     * @param left    the line's left edge
+     * @param top     the line box top
+     * @param color   the packed {@code 0xRRGGBBAA} text color
+     */
+    public static void drawCaret(@NotNull DialogPainter painter, int slot, @NotNull String line, int caret, float left, float top, int color) {
+        float x = left + painter.measure(slot, line, caret);
+
+        painter.fillRectangle(x, top, CARET_SCREEN_WIDTH / painter.getScale(), painter.getLineHeight(slot, line), color);
     }
 
     /**

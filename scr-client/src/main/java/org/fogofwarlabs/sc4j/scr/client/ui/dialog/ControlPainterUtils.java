@@ -272,7 +272,8 @@ public final class ControlPainterUtils {
 
     /**
      * Draws the input-language mark and visible edit text, then fills the selection and IME target clause. The scroll room reserves the caret glyph
-     * and language mark. A nonzero explicit color uses the web-panel text style.
+     * and language mark. A nonzero explicit color draws a page's text input: the web-panel text style, and the page's caret
+     * ({@link WebPanelStyleUtils#drawCaret}) instead of the caret glyph, hidden while text is selected.
      *
      * @param painter     the painter
      * @param fontSlot    the control's font slot
@@ -316,7 +317,8 @@ public final class ControlPainterUtils {
         edit.setTextBox(left, right - left + 1);
         edit.updateScroll(mode, room, measure);
 
-        String text = edit.getDrawnText(focused);
+        // The dialog edit control draws the caret glyph within its text; a page's text input draws its own caret after the text.
+        String text = edit.getDrawnText(focused && color == 0);
 
         if (!text.isEmpty()) {
             if (color == 0) {
@@ -343,20 +345,25 @@ public final class ControlPainterUtils {
 
         int[] clause = InputMethod.getCompositionClause();
 
-        if (clause == null) {
-            return;
+        if (clause != null) {
+            // The composition starts at the caret less the IME cursor.
+            int compositionStart = edit.getCaret() - edit.getScroll() - clause[CLAUSE_CURSOR_INDEX];
+
+            fillTextRange(painter,
+                          slot,
+                          line,
+                          compositionStart + clause[CLAUSE_START_INDEX],
+                          compositionStart + clause[CLAUSE_END_INDEX],
+                          left,
+                          top);
         }
 
-        // The composition starts at the caret less the IME cursor.
-        int compositionStart = edit.getCaret() - edit.getScroll() - clause[CLAUSE_CURSOR_INDEX];
+        // A page's text input shows its caret on the drawn line while nothing is selected.
+        int caret = edit.findDrawnCaret(focused);
 
-        fillTextRange(painter,
-                      slot,
-                      line,
-                      compositionStart + clause[CLAUSE_START_INDEX],
-                      compositionStart + clause[CLAUSE_END_INDEX],
-                      left,
-                      top);
+        if (color != 0 && caret >= 0 && caret <= line.length() && edit.getSelectionStart() == edit.getSelectionEnd()) {
+            WebPanelStyleUtils.drawCaret(painter, slot, line, caret, left, top, color);
+        }
     }
 
     /**

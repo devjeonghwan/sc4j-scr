@@ -227,6 +227,11 @@ public interface DialogPainter {
     }
 
     /**
+     * @return the screen pixels per interface pixel
+     */
+    float getScale();
+
+    /**
      * @param slot the font slot
      * @return the line height of the slot's font
      */

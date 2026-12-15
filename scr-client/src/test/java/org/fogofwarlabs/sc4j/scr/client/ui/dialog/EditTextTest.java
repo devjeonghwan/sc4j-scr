@@ -116,6 +116,20 @@ final class EditTextTest {
         edit.press(TextEditKey.HOME, TIME);
 
         Assertions.assertEquals("ghij", edit.getDrawnText(true));
+        Assertions.assertEquals(-1, edit.findDrawnCaret(true));
+    }
+
+    @Test
+    void find_drawn_caret_should_count_from_the_first_visible_character_while_focused() {
+        EditText edit = createTypedEditText("abcdefghij");
+
+        edit.updateScroll(EditText.ScrollMode.END, ROOM, MEASURE);
+        edit.press(TextEditKey.LEFT, TIME);
+
+        // The first visible character is g; the caret before j is the fourth boundary of ghij.
+        Assertions.assertEquals(3, edit.findDrawnCaret(true));
+        Assertions.assertEquals(-1, edit.findDrawnCaret(false));
+        Assertions.assertEquals("ghi" + CARET + "j", edit.getDrawnText(true));
     }
 
     @Test

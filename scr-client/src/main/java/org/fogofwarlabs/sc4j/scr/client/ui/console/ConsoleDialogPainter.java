@@ -282,6 +282,15 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
+     * @return the screen pixels per interface pixel of the selected layout
+     * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
+     */
+    @Override
+    public float getScale() {
+        return this.requireTransform().getScale();
+    }
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
