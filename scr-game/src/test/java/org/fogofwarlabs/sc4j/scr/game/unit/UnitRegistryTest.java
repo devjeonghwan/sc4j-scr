@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -17,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitCollisionRules;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
@@ -74,6 +78,23 @@ final class UnitRegistryTest {
     private static final int EGG_POOL_INDEX = 5;
     private static final int EGG_REMAINING_BUILD_TIME = 10;
 
+    /**
+     * The number of events of a block of the completed event sequence.
+     */
+    private static final int BLOCK_EVENTS = 4096;
+    /**
+     * The number of completed events of the block test: two full blocks and a part of the third.
+     */
+    private static final int BLOCK_TEST_EVENTS = 2 * BLOCK_EVENTS + 3;
+    /**
+     * The remaining build times of the block test repeat after this many events.
+     */
+    private static final int BLOCK_TEST_REMAINING_PERIOD = 1000;
+    /**
+     * An event of the second sealed block of the block test.
+     */
+    private static final int BLOCK_TEST_SEALED_EVENT = BLOCK_EVENTS + 5;
+
     private static final int REPLAY_BUS_NODE = 1;
     /**
      * A bit above the low word of a record ID or type, which the binding ignores.
@@ -82,6 +103,41 @@ final class UnitRegistryTest {
     private static final int RECORD_TYPE = 15;
     private static final int RECORD_FLAGS = 0xA5000001;
     private static final int SUBSCRIBER_ENABLED_FLAG = 0x80;
+
+    /**
+     * Writes and reads the state snapshot of a unit registry as one part.
+     */
+    private static final class RegistryPart implements SnapshotContributor {
+        private final @NotNull UnitRegistry registry;
+        private final @NotNull ScrUnitTypeView units;
+
+        private RegistryPart(@NotNull UnitRegistry registry, @NotNull ScrUnitTypeView units) {
+            this.registry = registry;
+            this.units    = units;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.registry.writeSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.registry.readSnapshot(reader, this.units);
+        }
+    }
+
 
     /**
      * Reads the registry state its API exposes while no subscriber is bound: the phase flags, the production event
@@ -375,6 +431,59 @@ final class UnitRegistryTest {
             Assertions.assertEquals(EGG_REMAINING_BUILD_TIME * FRAME_DURATION, liveEvent.getRemainingMilliseconds());
             Assertions.assertEquals(EGG_REMAINING_BUILD_TIME * REPLAY_FRAME_DURATION, replayEvent.getRemainingMilliseconds());
             Assertions.assertEquals(liveEvent.getTotalMilliseconds() / FRAME_DURATION, replayEvent.getTotalMilliseconds() / REPLAY_FRAME_DURATION);
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void completed_events_of_sealed_blocks_keep_their_values_hash_and_snapshot() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
+            Game game = Game.create(gameData, map, 0);
+
+            game.getUnitSystem().initializeUnitPool(GAME_UNIT_CAPACITY);
+            game.getPlayerTable().setPlayer(FIRST_OWNER, new Player(FIRST_OWNER, FIRST_OWNER, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0));
+
+            UnitPool unitPool = game.getUnitSystem().requireUnitPool();
+            ScrUnitTypeView units = gameData.getUnitTypes();
+            UnitRegistry registry = new UnitRegistry(unitPool);
+            UnitRegistry buffered = new UnitRegistry(unitPool);
+            UnitRegistry written = new UnitRegistry(unitPool);
+
+            for (UnitRegistry populated : List.of(registry, buffered, written)) {
+                populated.populateReplayOwners(game, FRAME_DURATION);
+            }
+
+            Unit unit = unitPool.getUnit(EGG_POOL_INDEX);
+
+            UnitMemoryScenario.of(unit).clearMemoryBytes(0, UNIT_RECORD_SIZE);
+            UnitMemoryScenario.of(unit).writeMemoryWord(UnitMemoryScenario.UNIT_TYPE_OFFSET, ScrUnitIds.ZERG_EGG);
+            UnitMemoryScenario.of(unit).writeMemoryWord(UnitMemoryScenario.BUILD_QUEUE_OFFSET, ScrUnitIds.ZERG_ZERGLING);
+            UnitMemoryScenario.of(unit).writeMemoryByte(UnitMemoryScenario.OWNER_OFFSET, FIRST_OWNER);
+            UnitPoolScenario.setFreeGeneration(unitPool, EGG_POOL_INDEX, 1);
+
+            for (int event = 0; event < BLOCK_TEST_EVENTS; event++) {
+                UnitMemoryScenario.of(unit).writeMemoryWord(REMAINING_BUILD_TIME_OFFSET, event % BLOCK_TEST_REMAINING_PERIOD);
+
+                registry.registerStoredUnit(unit, false);
+                registry.completeUnit(unit);
+            }
+
+            int expectedRemaining = BLOCK_TEST_SEALED_EVENT % BLOCK_TEST_REMAINING_PERIOD * FRAME_DURATION;
+
+            Assertions.assertEquals(BLOCK_TEST_EVENTS, registry.getProductionEventCount());
+            Assertions.assertEquals(expectedRemaining, registry.getProductionEvent(BLOCK_TEST_SEALED_EVENT).getRemainingMilliseconds());
+
+            SystemSnapshotScenario.copySnapshot(new RegistryPart(registry, units), new RegistryPart(buffered, units));
+            SystemSnapshotScenario.copySnapshot(new RegistryPart(registry, units), new RegistryPart(buffered, units));
+            SystemSnapshotScenario.restoreSnapshot(SystemSnapshotScenario.captureSnapshot(new RegistryPart(registry, units)),
+                                                   new RegistryPart(written, units));
+
+            for (UnitRegistry restored : List.of(buffered, written)) {
+                Assertions.assertEquals(BLOCK_TEST_EVENTS, restored.getProductionEventCount());
+                Assertions.assertEquals(expectedRemaining, restored.getProductionEvent(BLOCK_TEST_SEALED_EVENT).getRemainingMilliseconds());
+                Assertions.assertEquals(registry.computeStateHash(0), restored.computeStateHash(0));
+            }
         }
     }
 }

@@ -15,8 +15,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Holds the replay production records of the units of the replay owners.
@@ -124,6 +129,249 @@ public final class UnitRegistry {
         }
     }
 
+    /**
+     * Holds the completed production events in completion order, as {@link #EVENT_VALUES} values each.
+     * <p>
+     * The events fill blocks of {@link #BLOCK_EVENTS} events. A full block is sealed and never changes again: a state snapshot keeps it by
+     * reference ({@link StateSnapshotWriter#writeConstantBytes}), and the state hash mixes the hash of its values computed when it was sealed. The
+     * events after the last sealed block stay in the open block.
+     */
+    private static final class ProductionEventSequence {
+        /**
+         * The number of events of a block.
+         */
+        private static final int BLOCK_EVENTS = 4096;
+        /**
+         * The number of values of a block.
+         */
+        private static final int BLOCK_VALUES = BLOCK_EVENTS * EVENT_VALUES;
+        /**
+         * The number of bytes of a sealed block.
+         */
+        private static final int BLOCK_BYTES = BLOCK_VALUES * Integer.BYTES;
+        /**
+         * The factor of the hash preceding a sealed block: {@link #HASH_MULTIPLIER} to the power of {@link #BLOCK_VALUES}.
+         */
+        private static final int BLOCK_HASH_FACTOR = computePower(HASH_MULTIPLIER, BLOCK_VALUES);
+
+        private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
+
+        /**
+         * Computes a power in {@code int} arithmetic, which wraps as the state hash does.
+         *
+         * @param base     the base
+         * @param exponent the exponent, {@code 0} or more
+         * @return the base to the power of the exponent
+         */
+        private static int computePower(int base, int exponent) {
+            int power = 1;
+
+            for (int step = 0; step < exponent; step++) {
+                power *= base;
+            }
+
+            return power;
+        }
+
+        /**
+         * Computes the hash of the values of a sealed block as {@link #mixInto} mixes them into a hash of {@code 0}.
+         *
+         * @param values the values of the block
+         * @return the hash of the values
+         */
+        private static int computeBlockHash(byte @NotNull [] values) {
+            int hash = 0;
+
+            for (int offset = 0; offset < values.length; offset += Integer.BYTES) {
+                hash = HASH_MULTIPLIER * hash + (int) INTS.get(values, offset);
+            }
+
+            return hash;
+        }
+
+
+        private final @NotNull List<byte @NotNull []> blocks;
+        private int @NotNull [] blockHashes;
+
+        private final int @NotNull [] openValues;
+        private int openLength;
+
+        /**
+         * Creates a {@link ProductionEventSequence} instance without events.
+         */
+        ProductionEventSequence() {
+            this.blocks      = new ArrayList<>();
+            this.blockHashes = new int[0];
+
+            this.openValues = new int[BLOCK_VALUES];
+            this.openLength = 0;
+        }
+
+        /**
+         * @return the number of events
+         */
+        int size() {
+            return this.blocks.size() * BLOCK_EVENTS + this.openLength / EVENT_VALUES;
+        }
+
+        /**
+         * @return {@code true} if the sequence has no event, {@code false} otherwise
+         */
+        boolean isEmpty() {
+            return this.blocks.isEmpty() && this.openLength == 0;
+        }
+
+        /**
+         * Returns an event.
+         *
+         * @param index         the event index
+         * @param frameDuration the frame duration of the returned event
+         * @return the event
+         * @throws IndexOutOfBoundsException if the index is not below the number of events
+         */
+        @NotNull ProductionEvent get(int index, int frameDuration) {
+            Objects.checkIndex(index, this.size());
+
+            int block = index / BLOCK_EVENTS;
+            int offset = (index % BLOCK_EVENTS) * EVENT_VALUES;
+
+            if (block == this.blocks.size()) {
+                int[] open = this.openValues;
+
+                return new ProductionEvent(open[offset], open[offset + 1], open[offset + 2], open[offset + 3], open[offset + 4], frameDuration);
+            }
+
+            byte[] values = this.blocks.get(block);
+            int position = offset * Integer.BYTES;
+
+            return new ProductionEvent((int) INTS.get(values, position), (int) INTS.get(values, position + Integer.BYTES),
+                                       (int) INTS.get(values, position + 2 * Integer.BYTES), (int) INTS.get(values, position + 3 * Integer.BYTES),
+                                       (int) INTS.get(values, position + 4 * Integer.BYTES), frameDuration);
+        }
+
+
+        /**
+         * Appends an event, and seals the open block once it is full.
+         *
+         * @param event the event
+         */
+        void add(@NotNull ProductionEvent event) {
+            int offset = this.openLength;
+
+            this.openValues[offset]     = event.handle;
+            this.openValues[offset + 1] = event.owner;
+            this.openValues[offset + 2] = event.unitType;
+            this.openValues[offset + 3] = event.totalFrames;
+            this.openValues[offset + 4] = event.remainingFrames;
+
+            this.openLength = offset + EVENT_VALUES;
+
+            if (this.openLength == BLOCK_VALUES) {
+                this.sealOpenBlock();
+            }
+        }
+
+        /**
+         * Mixes the values of the events in order into a hash, each as {@code HASH_MULTIPLIER * hash + value}.
+         *
+         * @param hash the preceding hash
+         * @return the hash including the events
+         */
+        int mixInto(int hash) {
+            for (int block = 0; block < this.blocks.size(); block++) {
+                hash = BLOCK_HASH_FACTOR * hash + this.blockHashes[block];
+            }
+
+            for (int offset = 0; offset < this.openLength; offset++) {
+                hash = HASH_MULTIPLIER * hash + this.openValues[offset];
+            }
+
+            return hash;
+        }
+
+        /**
+         * Writes the sealed blocks as constant arrays and the values of the open block.
+         *
+         * @param writer the writer of the snapshot
+         */
+        void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.blocks.size());
+
+            for (byte[] block : this.blocks) {
+                writer.writeConstantBytes(block);
+            }
+
+            writer.writeInt(this.openLength);
+
+            for (int offset = 0; offset < this.openLength; offset++) {
+                writer.writeInt(this.openValues[offset]);
+            }
+        }
+
+        /**
+         * Reads the events written by {@link #writeSnapshot} back, replacing the current events. A sealed block that is the block this sequence
+         * holds at the same index keeps its hash.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends or holds a malformed block or open block
+         */
+        void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            int blockCount = reader.readInt();
+
+            if (blockCount < 0) {
+                throw Exceptions.newIOException("The state snapshot holds {0} production event blocks.", blockCount);
+            }
+
+            List<byte[]> readBlocks = new ArrayList<>();
+            int[] readHashes = new int[blockCount];
+
+            for (int block = 0; block < blockCount; block++) {
+                byte[] values = reader.readConstantBytes();
+
+                if (values.length != BLOCK_BYTES) {
+                    throw Exceptions.newIOException("The state snapshot holds a production event block of {0} bytes.", values.length);
+                }
+
+                boolean held = block < this.blocks.size() && this.blocks.get(block) == values;
+
+                readBlocks.add(values);
+                readHashes[block] = held ? this.blockHashes[block] : computeBlockHash(values);
+            }
+
+            int[] open = reader.readIntArray();
+
+            if (open.length % EVENT_VALUES != 0 || open.length >= BLOCK_VALUES) {
+                throw Exceptions.newIOException("The state snapshot holds an open production event block of {0} values.", open.length);
+            }
+
+            this.blocks.clear();
+            this.blocks.addAll(readBlocks);
+            this.blockHashes = readHashes;
+
+            System.arraycopy(open, 0, this.openValues, 0, open.length);
+            this.openLength = open.length;
+        }
+
+        /**
+         * Seals the full open block: encodes its values as a constant array and computes their hash.
+         */
+        private void sealOpenBlock() {
+            byte[] block = new byte[BLOCK_BYTES];
+
+            for (int offset = 0; offset < BLOCK_VALUES; offset++) {
+                INTS.set(block, offset * Integer.BYTES, this.openValues[offset]);
+            }
+
+            int count = this.blocks.size();
+
+            this.blocks.add(block);
+            this.blockHashes        = Arrays.copyOf(this.blockHashes, count + 1);
+            this.blockHashes[count] = computeBlockHash(block);
+
+            this.openLength = 0;
+        }
+    }
+
 
     /**
      * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining build time in frames.
@@ -179,7 +427,7 @@ public final class UnitRegistry {
     private final boolean @NotNull [] owners;
 
     private final @NotNull List<@NotNull List<@NotNull ProductionEvent>> pendingUnits;
-    private final @NotNull List<@NotNull ProductionEvent> productionEvents;
+    private final @NotNull ProductionEventSequence productionEvents;
 
     private boolean pendingSubscriberEffects;
     private boolean replaySubscriberBound;
@@ -202,7 +450,7 @@ public final class UnitRegistry {
         this.owners                  = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         this.pendingUnits     = new ArrayList<>();
-        this.productionEvents = new ArrayList<>();
+        this.productionEvents = new ProductionEventSequence();
 
         this.pendingSubscriberEffects = false;
         this.replaySubscriberBound    = false;
@@ -248,7 +496,7 @@ public final class UnitRegistry {
      * @return the stored production event
      */
     public @NotNull ProductionEvent getProductionEvent(int index) {
-        return this.productionEvents.get(index);
+        return this.productionEvents.get(index, this.frameDuration);
     }
 
     /**
@@ -486,7 +734,7 @@ public final class UnitRegistry {
             writer.writeInts(encodeEvents(pending));
         }
 
-        writer.writeInts(encodeEvents(this.productionEvents));
+        this.productionEvents.writeSnapshot(writer);
 
         writer.writeBoolean(this.pendingSubscriberEffects);
         writer.writeBoolean(this.replaySubscriberBound);
@@ -519,7 +767,7 @@ public final class UnitRegistry {
             decodeEvents(reader.readIntArray(), this.frameDuration, pending);
         }
 
-        decodeEvents(reader.readIntArray(), this.frameDuration, this.productionEvents);
+        this.productionEvents.readSnapshot(reader);
 
         this.pendingSubscriberEffects = reader.readBoolean();
         this.replaySubscriberBound    = reader.readBoolean();
@@ -556,14 +804,6 @@ public final class UnitRegistry {
             }
         }
 
-        for (ProductionEvent event : this.productionEvents) {
-            hash = HASH_MULTIPLIER * hash + event.handle;
-            hash = HASH_MULTIPLIER * hash + event.owner;
-            hash = HASH_MULTIPLIER * hash + event.unitType;
-            hash = HASH_MULTIPLIER * hash + event.totalFrames;
-            hash = HASH_MULTIPLIER * hash + event.remainingFrames;
-        }
-
-        return hash;
+        return this.productionEvents.mixInto(hash);
     }
 }
