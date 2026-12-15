@@ -255,8 +255,8 @@ final class LanDesyncDumpTest {
             for (int player = 0; player < PLAYERS; player++) {
                 LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, player);
 
-                live.attachNetwork(player == HOST_PLAYER ? hostTransport : joinerTransport, TURNS_IN_TRANSIT, false);
-                live.setDesyncDumpTarget(TestWorkUtils.getScope(), folder, LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
+                live.attachNetwork(player == HOST_PLAYER ? hostTransport : joinerTransport, TURNS_IN_TRANSIT);
+                live.getDesyncReport().setTarget(TestWorkUtils.getScope(), folder, LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
 
                 ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                                      gameData,

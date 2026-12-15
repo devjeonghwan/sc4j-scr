@@ -287,7 +287,7 @@ final class LanGameCaptureTest {
                 if (live == null) {
                     live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), HOST_PLAYER);
                     live.attachNetwork(new LanTurnTransport(session, () -> {
-                    }), GAME_TURNS_IN_TRANSIT, false);
+                    }), GAME_TURNS_IN_TRANSIT);
 
                     runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                            gameData,

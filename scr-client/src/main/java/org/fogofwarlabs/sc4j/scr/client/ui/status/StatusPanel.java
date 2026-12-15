@@ -81,7 +81,6 @@ public final class StatusPanel {
     private static final int SUPPLY_PROVIDED_CONTROL = -11;
     private static final int SUPPLY_AVAILABLE_CONTROL = -12;
     private static final int SUPPLY_CAP_CONTROL = -13;
-    private static final int HEALTH_FRACTION_BITS = 8;
     private static final int PERCENT_SCALE = 100;
     private static final int SUPPLY_POINTS_PER_UNIT = 2;
     /**
@@ -921,7 +920,7 @@ public final class StatusPanel {
             if (units.getShieldEnabled(unit.getUnitId()) != 0) {
                 line.text = String.format(Locale.ROOT,
                                           "%d/%d %c%d/%d",
-                                          unit.getShieldPoints() >> HEALTH_FRACTION_BITS,
+                                          UnitQueries.getShieldPoints(unit),
                                           units.getShieldAmount(displayType),
                                           color,
                                           hitPoints,
@@ -946,9 +945,9 @@ public final class StatusPanel {
         Control line = this.getOrCreateControl(ENERGY_LIFETIME_CONTROL);
 
         if (UnitTypeTraitsUtils.isSpellcaster(this.requireView().requireGameData().getUnitTypes(), unit) && visible) {
-            int energy = unit.getEnergy() >> HEALTH_FRACTION_BITS;
+            int energy = UnitQueries.getEnergy(unit);
             ScrUnitTypeView units = this.requireView().requireGameData().getUnitTypes();
-            int maximumEnergy = this.requireView().getUnitInitializer().getMaximumEnergy(unit, units) >> HEALTH_FRACTION_BITS;
+            int maximumEnergy = UnitQueries.toWholePoints(this.requireView().getUnitInitializer().getMaximumEnergy(unit, units));
 
             line.text = String.format(Locale.ROOT, "%c%d/%d", COLOR_WHITE, energy, maximumEnergy);
         } else if ((this.isHallucination(unit) || unit.getUnitId() == ScrUnitIds.ZERG_BROODLING) && visible) {

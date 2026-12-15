@@ -26,8 +26,8 @@ import java.util.Locale;
  * A command that does not fit the turn sends the turn early through the game's turn sender ({@link #setTurnSender}), as an extra turn,
  * and starts the next turn with it; while too many turns are in transit ({@link #MAXIMUM_TURNS_IN_TRANSIT}) the command is dropped.
  * <p>
- * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the Keep Alive and observer choices are the
- * game's setup, and the game's Sync records write their own ({@link SyncRing#writeSnapshot}).
+ * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the observer choice are the game's setup, and the
+ * game's Sync records write their own ({@link SyncRing#writeSnapshot}).
  * <p>
  * A game whose ticks may run again takes the buffer as a machine input source ({@link #writeMachineInputs}): a run again reads the bytes and
  * the length of the tick's first run, and what it queues or writes is replaced by the live buffer, which goes on with what the first runs and
@@ -102,7 +102,6 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
 
     private int length;
 
-    private boolean keepAlive;
     /**
      * Whether a send queues no Sync command for the next turn: an observer's game.
      */
@@ -126,9 +125,8 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
 
         this.length = 0;
 
-        this.keepAlive = false;
-        this.observer  = false;
-        this.syncRing  = null;
+        this.observer = false;
+        this.syncRing = null;
 
         this.queueSync();
     }
@@ -248,9 +246,7 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     public void startSync(@NotNull SyncRing syncRing) {
         this.syncRing = syncRing;
 
-        if (!this.keepAlive) {
-            this.writeSyncRecord(this.bytes);
-        }
+        this.writeSyncRecord(this.bytes);
     }
 
     /**
@@ -344,24 +340,7 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
         this.observer = true;
     }
 
-    /**
-     * Starts every following turn with Keep Alive ({@code 05}) instead of the Sync command, and requeues the current one.
-     * <p>
-     * Keep Alive supplies the required turn command without a Sync record.
-     */
-    public void useKeepAlive() {
-        this.keepAlive = true;
-        this.queueSync();
-    }
-
     private void queueSync() {
-        if (this.keepAlive) {
-            this.bytes[0] = (byte) KEEP_ALIVE_COMMAND;
-            this.length   = 1;
-
-            return;
-        }
-
         this.bytes[0] = (byte) SYNC_COMMAND;
         this.writeSyncRecord(this.bytes);
 

@@ -20,7 +20,7 @@ public final class LiveLagLimit implements OwedTimePolicy {
      *
      * @param frameRunner the frame runner of the live game, which holds its live speed setting
      */
-    public LiveLagLimit(@NotNull ReplayFrameRunner frameRunner) {
+    LiveLagLimit(@NotNull ReplayFrameRunner frameRunner) {
         this.frameRunner = frameRunner;
 
         this.lagLimit = GameSpeed.getLagLimit(frameRunner.getLiveSpeed());

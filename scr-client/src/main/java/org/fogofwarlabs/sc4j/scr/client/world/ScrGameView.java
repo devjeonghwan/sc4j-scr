@@ -87,7 +87,6 @@ public final class ScrGameView implements GameView {
      */
     public static final int NO_LOCAL_PLAYER = -1;
 
-    private static final int SHIELD_FRACTION_BITS = 8;
     /**
      * The number of damage layers of an SC:R unit: its shields.
      */
@@ -254,7 +253,7 @@ public final class ScrGameView implements GameView {
         public int getDamageLayerPoints(int layer) {
             ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
 
-            return shields.getPoints(ScrGameView.this.game.getEngineGame(), this.unit) >> SHIELD_FRACTION_BITS;
+            return UnitQueries.toWholePoints(shields.getPoints(ScrGameView.this.game.getEngineGame(), this.unit));
         }
 
         /**
@@ -267,7 +266,7 @@ public final class ScrGameView implements GameView {
         public int getMaximumDamageLayerPoints(int layer) {
             ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
 
-            return shields.getMaximumPoints(ScrGameView.this.game.getEngineGame(), this.unit) >> SHIELD_FRACTION_BITS;
+            return UnitQueries.toWholePoints(shields.getMaximumPoints(ScrGameView.this.game.getEngineGame(), this.unit));
         }
 
         /**

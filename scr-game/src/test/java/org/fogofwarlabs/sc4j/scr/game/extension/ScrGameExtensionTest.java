@@ -172,7 +172,7 @@ final class ScrGameExtensionTest {
 
             long straightWrites = findPlugin(straight.getGame()).getWrites();
 
-            Assertions.assertEquals(1, timeline.getRestoreCount());
+            Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
             Assertions.assertTrue(straightWrites > 0, "the map writes EUD memory before the earlier frame");
             Assertions.assertTrue(straightWrites < laterWrites, "the map writes EUD memory between the frames");
             Assertions.assertEquals(straightWrites, findPlugin(runtime.getGame()).getWrites());

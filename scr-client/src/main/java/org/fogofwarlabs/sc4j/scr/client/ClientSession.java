@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
@@ -1055,7 +1056,7 @@ public final class ClientSession implements AutoCloseable {
 
         LiveGame liveGame = savedSession.createLiveGame(players, localPlayerId);
 
-        liveGame.attachNetwork(transport, turnsInTransit, false);
+        liveGame.attachNetwork(transport, turnsInTransit);
         LOGGER.info("LAN SAVED GAME RESOLVED: " + file.getFileName() + ", local slot " + liveGame.getLocalPlayer() + ", " + players);
 
         return startRestored(work, gameDirectory, installation, file, saved, liveGame, locale);
@@ -1122,7 +1123,7 @@ public final class ClientSession implements AutoCloseable {
 
         LiveGame liveGame = new LiveGame(setup, seed, localPlayerId);
 
-        liveGame.attachNetwork(transport, turnsInTransit, false);
+        liveGame.attachNetwork(transport, turnsInTransit);
 
         StringBuilder records = new StringBuilder();
         ReplayHeader header = liveGame.getReplay().getHeader();
@@ -2125,8 +2126,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Returns the current host milliseconds per frame from the runtime duration table.
-     * A live game uses its requested or lobby speed, or its speed override; replay playback uses the viewer's speed, also for a replay with a
-     * speed override, which only the simulation's timing takes.
+     * A live game uses its live frame duration ({@link ReplayFrameRunner#getLiveDuration()}); replay playback uses the viewer's speed, also for a
+     * replay with a speed override, which only the simulation's timing takes.
      *
      * @return the frame duration in milliseconds
      * @throws IllegalStateException if replay construction has not completed
@@ -2135,7 +2136,7 @@ public final class ClientSession implements AutoCloseable {
         GameSpeed timing = this.getFrameTiming();
 
         if (this.liveGame != null) {
-            return timing.getLiveDuration(this.state.getRequestedGameSpeed(), this.liveGame.getSetup().getSpeed());
+            return this.state.requireReplayFrameRunner().getLiveDuration();
         }
 
         return timing.getTableDuration(timing.getSpeedIndex());
@@ -2149,11 +2150,11 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return how far the live game's frame schedule may fall behind the host clock, in milliseconds ({@link GameSpeed#getLagLimit(int)})
-     * @throws IllegalStateException if this session has no live game
+     * @return the live frame schedule of the running game ({@link ReplayFrameRunner#getLivePacing()})
+     * @throws UnsupportedOperationException if the game's frame runner is not established
      */
-    public int getLiveLagLimit() {
-        return GameSpeed.getLagLimit(this.getGameSpeed());
+    public @NotNull LivePacing getLivePacing() {
+        return this.state.requireReplayFrameRunner().getLivePacing();
     }
 
     /**
@@ -2370,10 +2371,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the network turn stream of a live network game ({@link LiveGame#getTransport()}), or {@code null} for any other game
+     * @return the profile source of a live network game's turn stream ({@link LiveGame#findTransportProfileSource()}), or {@code null} without one
      */
-    public @Nullable LockstepTransport findTransport() {
-        return this.liveGame == null ? null : this.liveGame.getTransport();
+    public @Nullable ProfileSource findTransportProfileSource() {
+        return this.liveGame == null ? null : this.liveGame.findTransportProfileSource();
     }
 
     /**
@@ -2559,13 +2560,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the current live game speed from {@code 0} through {@code 6}: the last executed Game Speed command, else the lobby speed
-     * @throws IllegalStateException if no speed is requested and this session has no live game
+     * @return the current live game speed from {@code 0} through {@code 6} ({@link ReplayFrameRunner#getLiveSpeed()})
+     * @throws IllegalStateException if this session has no live game
      */
     public int getGameSpeed() {
-        int requested = this.state.getRequestedGameSpeed();
+        this.requireLiveGame();
 
-        return requested >= 0 ? requested : this.requireLiveGame().getSetup().getSpeed();
+        return this.state.requireReplayFrameRunner().getLiveSpeed();
     }
 
     /**
@@ -4995,6 +4996,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (current != null) {
             this.gameSession = null;
+
             current.close();
         }
     }

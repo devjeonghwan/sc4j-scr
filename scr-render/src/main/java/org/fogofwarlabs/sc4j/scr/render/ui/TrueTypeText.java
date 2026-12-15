@@ -62,9 +62,9 @@ public final class TrueTypeText implements AutoCloseable {
     public static final int WEB_ARIAL_FAMILY = 2;
 
     /**
-     * The largest render scale {@code k}.
+     * The largest render scale {@code k}, the render scale of the glyphs at the full HD asset scale.
      */
-    static final int MAXIMUM_RENDER_SCALE = 4;
+    public static final int MAXIMUM_RENDER_SCALE = 4;
     /**
      * The value the smallest glyph top offset is reset to before a layout, and the result when no glyph is drawn ({@link #getMinimumTop}).
      */

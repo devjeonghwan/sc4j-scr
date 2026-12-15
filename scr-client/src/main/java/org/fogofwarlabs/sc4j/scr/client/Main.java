@@ -607,7 +607,7 @@ public final class Main implements PresentationSink {
      * <p>
      * The game of an engine room ({@link EngineRoomClient}) starts instead on the room's network game ({@link #startSessionGame}).
      * <p>
-     * The game writes its desync dump to the desync folder ({@link LiveGame#setDesyncDumpTarget}).
+     * The game writes its desync dump to the desync folder ({@link DesyncReport#setTarget}).
      *
      * @param clientContext the client resources
      * @param request       the network game request of the lobby
@@ -684,7 +684,7 @@ public final class Main implements PresentationSink {
      * of the participants, and the game runs on the room's network game ({@link ClientSession#startSession}). The original unit limits follow
      * the room's game flags.
      * <p>
-     * The game writes its desync dump to the desync folder ({@link LiveGame#setDesyncDumpTarget}).
+     * The game writes its desync dump to the desync folder ({@link DesyncReport#setTarget}).
      *
      * @param clientContext the client resources
      * @param request       the network game request of the room
@@ -764,7 +764,7 @@ public final class Main implements PresentationSink {
         Path folder = clientContext.getInstallLayout().getDesyncDirectory();
 
         if (liveGame != null) {
-            liveGame.setDesyncDumpTarget(started.getWork(), folder, mapName == null ? "" : mapName.toString(), build);
+            liveGame.getDesyncReport().setTarget(started.getWork(), folder, mapName == null ? "" : mapName.toString(), build);
         }
     }
 
@@ -885,6 +885,10 @@ public final class Main implements PresentationSink {
      * The client window of the engine client, or {@code null} before the client is open.
      */
     private @Nullable HostWindow hostWindow;
+    /**
+     * The input method bound to the client window ({@link InputMethod#install}), or {@code null} before the client is open.
+     */
+    private @Nullable InputMethod inputMethod;
 
     /**
      * The system clipboard of the client window; without the window it holds nothing.
@@ -1390,8 +1394,9 @@ public final class Main implements PresentationSink {
         this.sceneClient = null;
         this.openScenes  = 0;
 
-        this.hostWindow = null;
-        this.clipboard  = new WindowClipboard(() -> this.hostWindow);
+        this.hostWindow  = null;
+        this.inputMethod = null;
+        this.clipboard   = new WindowClipboard(() -> this.hostWindow);
 
         this.uploadContext = null;
 
@@ -1744,7 +1749,7 @@ public final class Main implements PresentationSink {
         this.placementLayer.setPass(this.worldPass);
 
         // The quality of HD graphics of the options is selected again when the client opens and its graphics device is known (open).
-        this.worldSkin = new WorldSkin(options.getSceneQuality(0));
+        this.worldSkin = new WorldSkin(options.getInitialSceneQuality());
 
         this.consolePlayer         = Math.max(0, options.getConsolePlayer());
         this.consoleReplayControls = options.getConsolePlayer() < 0 || options.isConsoleReplayControls();
@@ -1997,7 +2002,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if a popup holds a live single-player game ({@link #isSinglePlayerPaused}), {@code false} otherwise
+             * @return {@code true} if a game dialog holds a live single-player game ({@link Main#isSinglePlayerPaused}), {@code false} otherwise
              */
             @Override
             public boolean isCenterViewPaused() {
@@ -2701,6 +2706,18 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Tells whether the input method bound to the client window shows a composition in the text input that takes text
+     * ({@link InputMethod#isComposing}).
+     *
+     * @return {@code true} if a composition is shown, {@code false} otherwise and before the client is open
+     */
+    boolean isComposing() {
+        InputMethod method = this.inputMethod;
+
+        return method != null && method.isComposing();
+    }
+
+    /**
      * Finishes a run whose frame loop ended normally: saves the live game's replay, reports the automatic playback's end and the smoke result, and
      * captures the final screenshot of a screenshot run.
      *
@@ -2856,7 +2873,7 @@ public final class Main implements PresentationSink {
     }
 
     private void installTextInput() {
-        InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
+        this.inputMethod = InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
             /**
              * Sends a keyboard event.
              *
@@ -3910,8 +3927,7 @@ public final class Main implements PresentationSink {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.playback.runLiveFrames(elapsedMilliseconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit(),
-                                    () -> this.runPacedFrame(true, deadline));
+        this.playback.runLiveFrames(elapsedMilliseconds, this.requireSession().getLivePacing(), () -> this.runPacedFrame(true, deadline));
     }
 
     /**

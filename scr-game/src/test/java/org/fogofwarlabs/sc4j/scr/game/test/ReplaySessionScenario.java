@@ -285,7 +285,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
             this.firstMissing  = groups.firstSent;
             this.nextOwned     = groups.firstSent + Math.floorMod(index - groups.firstSent, peers.size());
 
-            this.session.setSnapshotInterval(SNAPSHOT_INTERVAL);
+            this.session.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL));
             this.session.getHashExchange().setHashListener((tick, hash) -> {
                 if (this.firstHashTick == NO_TICK) {
                     this.firstHashTick = tick;

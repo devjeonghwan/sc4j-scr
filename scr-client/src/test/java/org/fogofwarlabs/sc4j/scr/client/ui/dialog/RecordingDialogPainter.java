@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
+import org.fogofwarlabs.sc4j.scr.render.ui.LineMeasure;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.ToDoubleBiFunction;
 
 /**
  * A dialog painter for control tests: it records the drawn texts, color codes, colors and filled rectangles, gives every sheet frame the same
@@ -57,7 +57,7 @@ final class RecordingDialogPainter implements DialogPainter {
      * Measures a line as a font draws it: codes advance nothing, each glyph is kerned with the next glyph of the line past the codes, and a line
      * holding a character after {@link #LAST_NARROW_CHARACTER} advances every glyph {@link #WIDE_PATH_GAIN} more.
      */
-    static final @NotNull ToDoubleBiFunction<String, Integer> KERNED_MEASURE = (line, end) -> {
+    static final @NotNull LineMeasure KERNED_MEASURE = (line, end) -> {
         float gain = line.chars().anyMatch(character -> character > LAST_NARROW_CHARACTER) ? WIDE_PATH_GAIN : 0;
         float width = 0;
 
@@ -82,7 +82,7 @@ final class RecordingDialogPainter implements DialogPainter {
         return width;
     };
 
-    private final @NotNull ToDoubleBiFunction<String, Integer> measure;
+    private final @NotNull LineMeasure measure;
 
     private final @NotNull List<String> texts;
     private final @NotNull List<Float> widths;
@@ -103,7 +103,7 @@ final class RecordingDialogPainter implements DialogPainter {
      *
      * @param measure the advance of a line's characters before an index as the line is drawn
      */
-    RecordingDialogPainter(@NotNull ToDoubleBiFunction<String, Integer> measure) {
+    RecordingDialogPainter(@NotNull LineMeasure measure) {
         this.measure = measure;
 
         this.texts     = new ArrayList<>();
@@ -214,7 +214,7 @@ final class RecordingDialogPainter implements DialogPainter {
      */
     @Override
     public float measure(int slot, @NotNull String line, int end) {
-        return (float) this.measure.applyAsDouble(line, end);
+        return this.measure.measure(line, end);
     }
 
     /**

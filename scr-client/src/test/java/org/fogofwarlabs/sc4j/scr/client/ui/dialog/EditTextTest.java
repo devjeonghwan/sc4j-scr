@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
+import org.fogofwarlabs.sc4j.scr.render.ui.LineMeasure;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
-import java.util.function.ToDoubleBiFunction;
 
 /**
  * Verifies the first visible character of the caret-following and end-following scroll modes, the drawn line and caret, the pointer index
@@ -23,7 +22,7 @@ final class EditTextTest {
     /**
      * The advance of a line's characters before an index at ten pixels per character.
      */
-    private static final @NotNull ToDoubleBiFunction<String, Integer> MEASURE = (line, end) -> end * CHARACTER_ADVANCE;
+    private static final @NotNull LineMeasure MEASURE = (line, end) -> end * CHARACTER_ADVANCE;
 
     /**
      * The interface x where the visible text was drawn and the width of its box: twelve characters.
@@ -69,7 +68,7 @@ final class EditTextTest {
     void end_mode_keeps_end_of_text_visible() {
         EditText edit = createTypedEditText("abcdefghij");
 
-        // Room 45: going back from the end takes characters while their advance is below the room left: 45, 35, 25, 15, 5.
+        // Room 45: going back from the end takes characters while the line from them to the end is narrower than the room: 10, 20, 30, 40.
         edit.updateScroll(EditText.ScrollMode.END, ROOM, MEASURE);
 
         Assertions.assertEquals(6, edit.getScroll());
@@ -97,7 +96,7 @@ final class EditTextTest {
         Assertions.assertEquals(0, edit.getScroll());
 
         edit.type('e', TIME);
-        // 50 >= 45: the caret (5) becomes the first visible character, then four characters come back (45, 35, 25, 15, 5).
+        // 50 >= 45: the first visible character steps back from the caret (5) while the characters up to it stay narrower: 10, 20, 30, 40.
         edit.updateScroll(EditText.ScrollMode.CARET, ROOM, MEASURE);
 
         Assertions.assertEquals(1, edit.getScroll());

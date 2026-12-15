@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.jetbrains.annotations.NotNull;
@@ -129,7 +130,7 @@ final class BlteUtilsTest {
         byte[] content = createContent(LARGE_CONTENT_SIZE);
         byte[] container = createContainer(content, LARGE_CHUNK_SIZE);
 
-        try (WorkService direct = WorkService.createDirect()) {
+        try (WorkService direct = new DirectWorkService()) {
             Assertions.assertArrayEquals(BlteUtils.decode(container, TestWorkUtils.getCompute()),
                                          BlteUtils.decode(container, direct.getRoot().getCompute()));
         }

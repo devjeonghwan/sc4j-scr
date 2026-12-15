@@ -75,10 +75,6 @@ public final class CommandInput {
     private static final int UNIT_HANDLE_BYTES = Integer.BYTES;
 
     /**
-     * Unit energy and technology costs compare with eight fractional bits.
-     */
-    private static final int ENERGY_FRACTION_BITS = 8;
-    /**
      * The Stim Packs test: more than {@code 10} hit points.
      */
     private static final int STIM_MINIMUM_HIT_POINTS = 0xA00;
@@ -716,7 +712,7 @@ public final class CommandInput {
                 continue;
             }
 
-            int cost = view.requireGameData().getTechTypes().getEnergyCost(technology) << ENERGY_FRACTION_BITS;
+            int cost = UnitQueries.toStoredPoints(view.requireGameData().getTechTypes().getEnergyCost(technology));
 
             if (unlimited || unit.getEnergy() >= cost) {
                 return true;

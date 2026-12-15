@@ -176,7 +176,7 @@ final class PauseRuleTest {
                 LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                              GAME_SEED);
 
-                game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT, true);
+                game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT);
 
                 ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                                   game.getLocalPlayer(),
@@ -210,7 +210,7 @@ final class PauseRuleTest {
         LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                      GAME_SEED);
 
-        game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT, true);
+        game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT);
 
         ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                           game.getLocalPlayer(),

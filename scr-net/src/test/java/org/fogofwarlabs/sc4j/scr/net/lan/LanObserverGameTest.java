@@ -112,7 +112,7 @@ final class LanObserverGameTest {
         LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(),
                                      network.sessions[client].getLocalId());
 
-        live.attachNetwork(new LanTurnTransport(network.sessions[client], network::deliver), TURNS_IN_TRANSIT, false);
+        live.attachNetwork(new LanTurnTransport(network.sessions[client], network::deliver), TURNS_IN_TRANSIT);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                              data,

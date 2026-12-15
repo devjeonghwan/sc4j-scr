@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -29,7 +28,6 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +37,8 @@ import java.util.Locale;
  * local network, open from the game list on, or Beacon.Link), and once a game is created or joined the game socket
  * ({@link GameProxySocket}), the provider session ({@link ProviderSession}) and the lobby ({@link LanLobby}), the same on every network.
  * The glue screens drive it with {@link #update()} once per frame; after the lobby's countdown the game takes the session's turn stream
- * over ({@link #createTurnTransport()}), and the network thread pumps the session in a game work scope opened in the client's scope from
- * {@link #startNetworkThread()} until the game ends.
+ * over ({@link #createTurnTransport()}), and the network thread ({@link RoomNetworkLoop}) pumps the session in a game work scope opened in the
+ * client's scope from {@link #startNetworkThread()} until the game ends.
  */
 public final class LanClient implements ScrRoomClient {
     /**
@@ -55,21 +53,6 @@ public final class LanClient implements ScrRoomClient {
     private static final @NotNull Logger LOGGER = Logger.of(LanClient.class);
 
     /**
-     * The advertised turn rates and their round-trip latency thresholds in milliseconds.
-     */
-    private static final int @NotNull [] LATENCY_RATES = {0, 8, 10, 12, 14, 16, 20, 24};
-    private static final int @NotNull [] @NotNull [] LATENCY_THRESHOLDS = {
-            {187, 250, 400, 625},
-            {281, 375, 500, 625},
-            {225, 300, 400, 500},
-            {188, 250, 333, 417},
-            {161, 214, 286, 357},
-            {141, 188, 250, 313},
-            {113, 150, 200, 250},
-            {94, 125, 167, 208}
-    };
-
-    /**
      * The size of the client's presence GUID.
      */
     private static final int GUID_SIZE = 16;
@@ -82,14 +65,9 @@ public final class LanClient implements ScrRoomClient {
     private static final int PRESENCE_REVISION_WITHDRAWN = 2;
 
     /**
-     * The pause of the network thread between two pumps.
-     */
-    private static final @NotNull Duration NETWORK_INTERVAL = Duration.ofMillis(5);
-    /**
      * The time without a turn exchange after which the network thread reports the game idle, and between two reports.
      */
     private static final int IDLE_REPORT_MILLISECONDS = 1000;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
      * The name of the game work scope of the network thread and the name of the thread.
@@ -129,74 +107,6 @@ public final class LanClient implements ScrRoomClient {
         client.network.setPresence(LanPresenceInformation.create(playerName, null, client.guid).toRecord(PRESENCE_REVISION_BROWSING));
 
         return client;
-    }
-
-    /**
-     * Returns the latency bars of a player: none without a matching peer or for the local player; one while the player's
-     * round trip is unknown (the peer's last keep-alive round trip, valid once a ping went out and its answer came back,
-     * {@link ProviderPeer#hasRoundTripTime}); otherwise five less the thresholds of the turn rate that the round trip
-     * reaches ({@link #getLatencyBars(int, int)}).
-     *
-     * @param session  the session, {@code null} for none
-     * @param player   the player id, or {@code -1} for a slot without a player
-     * @param turnRate the game's network turn rate
-     * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
-     */
-    public static int getLatencyBars(@Nullable ProviderSession session, int player, int turnRate) {
-        if (session == null || player < 0 || player == session.getLocalId()) {
-            return 0;
-        }
-
-        ProviderPeer peer = session.findPeer(player);
-
-        // No bars without a peer; one without a round trip.
-        if (peer == null) {
-            return 0;
-        }
-
-        if (!peer.hasRoundTripTime()) {
-            return 1;
-        }
-
-        return getLatencyBars(peer.getRoundTripTime(), turnRate);
-    }
-
-    /**
-     * Returns the bars of a known round trip: five, one fewer for each threshold of the turn rate that the round trip
-     * reaches (unsigned); a rate without thresholds takes the first table (rate {@code 0}).
-     *
-     * @param roundTrip the round trip in milliseconds
-     * @param turnRate  the network turn rate
-     * @return the number of bars, {@code 1}..{@link #MAXIMUM_LATENCY_BARS}
-     */
-    public static int getLatencyBars(int roundTrip, int turnRate) {
-        int[] thresholds = LATENCY_THRESHOLDS[0];
-        int bars = MAXIMUM_LATENCY_BARS;
-
-        for (int index = 0; index < LATENCY_RATES.length; index++) {
-            if (LATENCY_RATES[index] == turnRate) {
-                thresholds = LATENCY_THRESHOLDS[index];
-            }
-        }
-
-        for (int threshold : thresholds) {
-            if (Integer.compareUnsigned(roundTrip, threshold) < 0) {
-                break;
-            }
-
-            bars--;
-        }
-
-        return bars;
-    }
-
-    /**
-     * Returns the low {@code 32} bits of the monotonic nanosecond clock converted to milliseconds.
-     *
-     * @return the tick in milliseconds
-     */
-    static int getCurrentTick() {
-        return (int) (System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
     }
 
     /**
@@ -267,11 +177,9 @@ public final class LanClient implements ScrRoomClient {
     private boolean savedGameMissing;
 
     /**
-     * The scope the game work scopes are opened in, the game work scope of the running network thread or {@code null} while none runs, and the
-     * time of the network thread's last idle report.
+     * The network thread of the games and the time of its last idle report.
      */
-    private final @NotNull WorkScope work;
-    private @Nullable WorkScope gameWork;
+    private final @NotNull RoomNetworkLoop networkLoop;
     private long lastIdleReport;
 
     private volatile @Nullable LanTurnTransport transport;
@@ -308,8 +216,7 @@ public final class LanClient implements ScrRoomClient {
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
         this.savedGameMissing = false;
 
-        this.work           = work;
-        this.gameWork       = null;
+        this.networkLoop    = new RoomNetworkLoop(work, GAME_SCOPE_NAME, NETWORK_THREAD_NAME);
         this.lastIdleReport = 0;
 
         this.transport = null;
@@ -444,7 +351,7 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Returns the latency bars of a lobby slot's player in this client's game ({@link #getLatencyBars(ProviderSession, int, int)}).
+     * Returns the latency bars of a lobby slot's player in this client's game ({@link NetworkTimingUtils#getLatencyBars(ProviderSession, int, int)}).
      *
      * @param player the player id, or {@code -1} for a slot without a player
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
@@ -453,7 +360,7 @@ public final class LanClient implements ScrRoomClient {
     public synchronized int getLatencyBars(int player) {
         GameInformation game = this.getGameInformation();
 
-        return getLatencyBars(this.session, player, game == null ? 0 : game.getNetworkTurnRate());
+        return NetworkTimingUtils.getLatencyBars(this.session, player, game == null ? 0 : game.getNetworkTurnRate());
     }
 
     /**
@@ -653,7 +560,7 @@ public final class LanClient implements ScrRoomClient {
         this.network.setPresence(LanPresenceInformation.create(this.playerName, gameName, this.guid).toRecord(PRESENCE_REVISION_HOSTING));
 
         // The lobby counts its slots, and the advertisement follows them.
-        this.lobby = new LanLobby(created, LanClient::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
+        this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
         this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
@@ -726,7 +633,7 @@ public final class LanClient implements ScrRoomClient {
         this.network.setPresence(LanPresenceInformation.create(this.playerName, gameName, this.guid).toRecord(PRESENCE_REVISION_HOSTING));
 
         // The lobby counts its slots, and the advertisement follows them.
-        this.lobby = new LanLobby(created, LanClient::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
+        this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
         this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
@@ -838,7 +745,8 @@ public final class LanClient implements ScrRoomClient {
                 }
 
                 this.savedGame = saved;
-                this.lobby     = new LanLobby(current, LanClient::getCurrentTick, null, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
+                this.lobby     = new LanLobby(current, NetworkTimingUtils::getCurrentTick, null, this.playerName,
+                                              new byte[LanLobby.PLAYER_BLOCK_SIZE]);
 
                 if (saved != null) {
                     this.lobby.setSavedGame(saved.getInformation());
@@ -953,21 +861,20 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Keeps the network running on its own thread every 5 milliseconds while the game loads and runs: opens the game work scope in the client's
-     * scope and starts the network loop in it ({@link #stepNetwork()}). The session is used under this client's lock, which the turn transport
-     * ({@link #createTurnTransport()}) also holds. The client owns the game work scope: the loop runs from the lobby's countdown, before the
-     * game's session exists, through the load and the ready room until the game ends ({@link #endGame}) or the client leaves or closes.
+     * Keeps the network running on its own thread while the game loads and runs: starts the network loop ({@link #stepNetwork()}) in the client's
+     * network thread ({@link RoomNetworkLoop}). The session is used under this client's lock, which the turn transport
+     * ({@link #createTurnTransport()}) also holds. The loop runs from the lobby's countdown, before the game's session exists, through the load and
+     * the ready room until the game ends ({@link #endGame}) or the client leaves or closes.
      */
     @Override
     public synchronized void startNetworkThread() {
-        if (this.gameWork != null) {
+        if (this.networkLoop.isRunning()) {
             return;
         }
 
-        this.gameWork       = this.work.openChild(GAME_SCOPE_NAME);
         this.lastIdleReport = 0;
 
-        this.gameWork.startLoop(ThreadSpec.named(NETWORK_THREAD_NAME), NETWORK_INTERVAL, this::stepNetwork);
+        this.networkLoop.start(this::stepNetwork);
     }
 
     /**
@@ -992,19 +899,10 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Stops the network thread of {@link #startNetworkThread()}: closes the game work scope, which stops and joins the thread.
+     * Stops the network thread of {@link #startNetworkThread()} ({@link RoomNetworkLoop#stop()}).
      */
     public void stopNetworkThread() {
-        WorkScope current;
-
-        synchronized (this) {
-            current       = this.gameWork;
-            this.gameWork = null;
-        }
-
-        if (current != null) {
-            current.close();
-        }
+        this.networkLoop.stop();
     }
 
     /**
@@ -1130,7 +1028,7 @@ public final class LanClient implements ScrRoomClient {
         return new ProviderSession((address, packet) -> {
             this.packetsOut++;
             gameSocket.send(address, packet);
-        }, LanClient::getCurrentTick);
+        }, NetworkTimingUtils::getCurrentTick);
     }
 
     /**

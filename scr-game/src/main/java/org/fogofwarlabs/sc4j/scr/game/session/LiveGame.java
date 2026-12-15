@@ -2,20 +2,17 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
-import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
@@ -40,13 +37,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 
 /**
  * Owns a live game's outgoing turns, executed-command history and recorded replay.
@@ -171,22 +163,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * The desync dump file name: date and time, then the map and the local player.
-     */
-    private static final @NotNull DateTimeFormatter DESYNC_FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
-    private static final @NotNull String DESYNC_FILE_EXTENSION = ".txt";
-    private static final @NotNull String DESYNC_TASK_LABEL = "desync-dump";
-    private static final @NotNull String DESYNC_CURRENT_SECTION = "current";
-    /**
-     * The title of the desync dump section with the parts of the full state hash, which may differ between machines by design.
-     */
-    private static final @NotNull String DESYNC_FULL_PARTS_TITLE = "full state hash parts, may differ per machine by design";
-    /**
      * The number of local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
      */
     private static final int SESSION_HASH_HISTORY_CAPACITY = 32;
-    private static final char FILE_NAME_REPLACEMENT = '_';
-    private static final char EXTENSION_SEPARATOR = '.';
 
     private static final int HEADER_ENGINE_STARCRAFT = 0;
     private static final int HEADER_ENGINE_BROOD_WAR = 1;
@@ -203,8 +182,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private static final int COMMAND_TYPE_COUNT = 1 << Byte.SIZE;
 
-    private static final @NotNull String LAN_LOG_LABEL = "LAN GAME";
-    private static final @NotNull String SESSION_LOG_LABEL = "SESSION GAME";
+    /**
+     * The log labels of a game over a network turn stream and of a session game.
+     */
+    static final @NotNull String LAN_LOG_LABEL = "LAN GAME";
+    static final @NotNull String SESSION_LOG_LABEL = "SESSION GAME";
 
     private static final @NotNull Logger LOGGER = Logger.of(LiveGame.class);
 
@@ -400,77 +382,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public static int readLatency(int value) {
         return Math.min(value & ~SILENT_LATENCY, MAXIMUM_LATENCY);
-    }
-
-    /**
-     * Converts a name to a file name part: characters a file name must not hold and control characters become {@code _}.
-     *
-     * @param name the name
-     * @return the file name part
-     */
-    private static @NotNull String toFileNamePart(@NotNull String name) {
-        StringBuilder part = new StringBuilder(name.length());
-
-        for (int index = 0; index < name.length(); index++) {
-            char character = name.charAt(index);
-
-            boolean replaced = Character.isISOControl(character) || FileNameUtils.BAD_CHARACTERS.indexOf(character) >= 0;
-
-            part.append(replaced ? FILE_NAME_REPLACEMENT : character);
-        }
-
-        return part.toString();
-    }
-
-    private static @NotNull String stripExtension(@NotNull String fileName) {
-        int separator = fileName.lastIndexOf(EXTENSION_SEPARATOR);
-
-        return separator > 0 ? fileName.substring(0, separator) : fileName;
-    }
-
-    /**
-     * Appends the lines of the kept local state hashes to a desync dump, then the hash of every part of each hash from the last one before the
-     * mismatched tick on, or of the last hash for a mismatch without tick.
-     *
-     * @param text         the dump text
-     * @param checks       the kept local state hashes, oldest first
-     * @param mismatchTick the mismatched tick, or {@link SyncMismatch#NO_TICK}
-     */
-    private static void appendHashChecks(@NotNull StringBuilder text, @NotNull List<StateHashHistory.@NotNull Entry> checks, int mismatchTick) {
-        for (StateHashHistory.Entry check : checks) {
-            SyncState.appendLine(text, "hash check tick %d hash %016x%s", check.getTick(), check.getHash(),
-                                 check.getTick() == mismatchTick ? " mismatch" : "");
-        }
-
-        int partsStart = mismatchTick == SyncMismatch.NO_TICK ? Math.max(checks.size() - 1, 0) : 0;
-
-        while (partsStart + 1 < checks.size() && checks.get(partsStart + 1).getTick() < mismatchTick) {
-            partsStart++;
-        }
-
-        for (int index = partsStart; index < checks.size(); index++) {
-            StateHashHistory.Entry check = checks.get(index);
-            StateHashBreakdown parts = check.getBreakdown();
-
-            if (parts != null) {
-                appendHashParts(text, String.format("hash parts tick %d", check.getTick()), parts);
-            }
-        }
-    }
-
-    /**
-     * Appends the lines of a state hash breakdown to a desync dump: its state hash, then one line per part.
-     *
-     * @param text  the dump text
-     * @param label the label at the start of each line
-     * @param parts the breakdown
-     */
-    private static void appendHashParts(@NotNull StringBuilder text, @NotNull String label, @NotNull StateHashBreakdown parts) {
-        SyncState.appendLine(text, "%s state hash %016x", label, parts.getStateHash());
-
-        for (int index = 0; index < parts.getCount(); index++) {
-            SyncState.appendLine(text, "%s %s %016x", label, parts.getName(index), parts.getValue(index));
-        }
     }
 
     private static byte @NotNull [] encodeSavedGameCommand(int typeId, int time, byte @NotNull [] name) {
@@ -676,13 +587,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final @NotNull DesyncMonitor syncMonitor;
 
     /**
-     * The game's work scope, whose blocking lane writes the desync dump, and the folder of the dump, written at the first Sync mismatch
-     * ({@link #setDesyncDumpTarget}), or {@code null} for none.
+     * Writes the desync dump at the first Sync mismatch or session desync.
      */
-    private @Nullable WorkScope desyncWork;
-    private @Nullable Path desyncFolder;
-    private @NotNull String desyncMapName;
-    private @NotNull String desyncBuild;
+    private final @NotNull DesyncReport desyncReport;
 
     private boolean localCheatsAllowed;
 
@@ -835,10 +742,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.cameraRow   = null;
         this.syncMonitor = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
 
-        this.desyncWork    = null;
-        this.desyncFolder  = null;
-        this.desyncMapName = "";
-        this.desyncBuild   = "";
+        this.desyncReport = new DesyncReport(this.records, this.commandSlots, this.localPlayerId, this.localPlayer, this.getLocalName());
 
         this.localCheatsAllowed = false;
 
@@ -1205,10 +1109,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the network turn stream ({@link #attachNetwork}), or {@code null} for a game without one
+     * @return the network turn stream ({@link #attachNetwork}) as a profile source, or {@code null} without one that describes itself
      */
-    public @Nullable LockstepTransport getTransport() {
-        return this.transport;
+    public @Nullable ProfileSource findTransportProfileSource() {
+        return this.transport instanceof ProfileSource source ? source : null;
     }
 
     /**
@@ -1232,20 +1136,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Sets where a network game writes its desync dump: at the first Sync mismatch, one plain-text file of the local simulation
-     * state (the compared record, the state it hashed and the current state) goes to the folder, written as a durable task on the blocking lane
-     * of the game's work scope, which the scope's close waits for.
-     *
-     * @param work    the game's work scope
-     * @param folder  the folder of the dump files
-     * @param mapName the map named in the file header and file name
-     * @param build   the build identity named in the file header
+     * @return the writer of the game's desync dump, which writes nothing until it has a target ({@link DesyncReport#setTarget})
      */
-    public void setDesyncDumpTarget(@NotNull WorkScope work, @NotNull Path folder, @NotNull String mapName, @NotNull String build) {
-        this.desyncWork    = work;
-        this.desyncFolder  = folder;
-        this.desyncMapName = mapName;
-        this.desyncBuild   = build;
+    public @NotNull DesyncReport getDesyncReport() {
+        return this.desyncReport;
     }
 
     /**
@@ -1836,9 +1730,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      *
      * @param transport      the turn stream
      * @param turnsInTransit the local turns kept in transit
-     * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()})
      */
-    public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
+    public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit) {
         this.transport    = transport;
         this.turnExchange = new TurnExchange(transport, this.outgoingTurn::send);
 
@@ -1848,10 +1741,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.turnRate = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
 
         this.outgoingTurn.setTurnSender(new TransportTurnSender(transport), turnsInTransit);
-
-        if (keepAlive) {
-            this.outgoingTurn.useKeepAlive();
-        }
     }
 
     /**
@@ -2383,7 +2272,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and the local record's hash
-     * inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump ({@link #setDesyncDumpTarget}).
+     * inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump ({@link DesyncReport#writeSyncMismatch}).
      *
      * @param mismatch   the mismatch, the received payload the sent Sync command
      * @param frame      the frame about to execute
@@ -2413,45 +2302,18 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         if (mismatches == 1) {
-            this.writeDesyncDump(turn, frame, failure, playerId, senderSlot);
+            Game state = this.syncGame;
+
+            if (state != null) {
+                this.desyncReport.writeSyncMismatch(ring, state, mismatch, frame, senderSlot, failure);
+            }
         }
-    }
-
-    /**
-     * Writes the desync dump of the first Sync mismatch: the state is copied now, and the file is formatted and written by a task of the game's
-     * work scope, which logs its path ({@link #startDumpWrite}).
-     *
-     * @param turn       the received turn, which starts with the Sync command
-     * @param frame      the frame about to execute
-     * @param failure    the description of the mismatch
-     * @param playerId   the sender's network id
-     * @param senderSlot the sender's slot
-     */
-    private void writeDesyncDump(byte @NotNull [] turn, int frame, @NotNull String failure, int playerId, int senderSlot) {
-        SyncRing ring = this.syncRing;
-        Game state = this.syncGame;
-        WorkScope work = this.desyncWork;
-        Path folder = this.desyncFolder;
-
-        if (ring == null || state == null || work == null || folder == null) {
-            return;
-        }
-
-        DesyncDump dump = ring.createDump(turn, state);
-        StringBuilder header = this.createDumpHeader();
-
-        SyncState.appendLine(header, "mismatch frame %d player id %d slot %d sent %s local %s", frame, playerId, senderSlot,
-                             HexFormat.of().formatHex(turn, 0, OutgoingTurnBuffer.SYNC_COMMAND_LENGTH), failure);
-
-        String text = header.toString();
-
-        this.startDumpWrite(work, folder, LAN_LOG_LABEL, () -> dump.format(text));
     }
 
     /**
      * Receives a desync that the network session of a session game detected, as a {@link DesyncListener}: counts it with the Sync mismatches
      * ({@link #getSyncMismatches()}) and logs it one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}. The
-     * first desync writes the desync dump of the current state and the kept local state hashes ({@link #setDesyncDumpTarget},
+     * first desync writes the desync dump of the current state and the kept local state hashes ({@link #getDesyncReport()},
      * {@link #getSessionHashes()}).
      *
      * @param mismatch      the detected mismatch
@@ -2470,61 +2332,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         if (mismatchCount == 1) {
-            this.writeSessionDesyncDump(mismatch, currentTick, playerId);
+            Game state = this.game;
+
+            if (state != null) {
+                this.desyncReport.writeSessionDesync(state, this.sessionHashes, mismatch, currentTick, playerId);
+            }
         }
-    }
-
-    /**
-     * Writes the desync dump of a session game's first desync: the kept local state hashes, the hash of every part of each from the last one
-     * before the mismatched tick on, the parts of the current shared state hash with the parts the systems name
-     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedSharedStateHashBreakdown()}), the parts of the current full state hash
-     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the hashes are
-     * copied now, and the file is formatted and written by a task of the game's work scope, which logs its path ({@link #startDumpWrite}).
-     *
-     * @param mismatch    the detected mismatch
-     * @param currentTick the tick about to run
-     * @param playerId    the network id of the participant whose state differs
-     */
-    private void writeSessionDesyncDump(@NotNull SyncMismatch mismatch, int currentTick, int playerId) {
-        Game state = this.game;
-        WorkScope work = this.desyncWork;
-        Path folder = this.desyncFolder;
-
-        if (state == null || work == null || folder == null) {
-            return;
-        }
-
-        SyncState current = new SyncState();
-
-        current.captureCurrent(state, SyncChecksumUtils.createCheckedSpriteTypes(state));
-
-        StateHashBreakdown currentParts = state.getEngineGame().computeDetailedSharedStateHashBreakdown();
-        StateHashBreakdown currentFullParts = state.getEngineGame().computeDetailedStateHashBreakdown();
-        int partsTick = state.getEngineGame().getClock().getTick();
-        List<StateHashHistory.Entry> checks = this.sessionHashes.getEntries();
-
-        StringBuilder header = this.createDumpHeader();
-
-        SyncState.appendLine(header, "desync tick %d frame %d player id %d %s", currentTick, state.getCurrentFrame(), playerId,
-                             mismatch.getDescription());
-
-        String text = header.toString();
-
-        this.startDumpWrite(work, folder, SESSION_LOG_LABEL, () -> {
-            StringBuilder dump = new StringBuilder(text);
-
-            dump.append('\n');
-            appendHashChecks(dump, checks, mismatch.getTick());
-            appendHashParts(dump, String.format("current hash parts tick %d", partsTick), currentParts);
-
-            dump.append('\n').append(DESYNC_FULL_PARTS_TITLE).append('\n');
-            appendHashParts(dump, String.format("current full hash parts tick %d", partsTick), currentFullParts);
-
-            dump.append('\n');
-            current.write(dump, DESYNC_CURRENT_SECTION);
-
-            return dump.toString();
-        });
     }
 
     /**
@@ -2532,56 +2345,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private @NotNull String getLocalName() {
         return this.isLocalObserver() ? this.setup.getObserverName(this.localSlot) : this.records[this.localSlot].getName();
-    }
-
-    /**
-     * Creates the header lines of a desync dump: the build, the map, the local player and every player record.
-     *
-     * @return the header lines
-     */
-    private @NotNull StringBuilder createDumpHeader() {
-        StringBuilder header = new StringBuilder();
-
-        SyncState.appendLine(header, "SC4J desync dump");
-        SyncState.appendLine(header, "build %s", this.desyncBuild);
-        SyncState.appendLine(header, "map %s", this.desyncMapName);
-        SyncState.appendLine(header, "local player id %d slot %d \"%s\"", this.localPlayerId, this.localPlayer, this.getLocalName());
-
-        for (int lobbySlot = 0; lobbySlot < PlayerTable.PLAYABLE_PLAYER_SLOTS; lobbySlot++) {
-            MeleeGameSetup.PlayerRecord record = this.records[lobbySlot];
-
-            if (record.getType() != PlayerTypes.NONE) {
-                SyncState.appendLine(header, "player id %d slot %d type %d race %d team %d \"%s\"",
-                                     record.getPlayerId(), this.commandSlots[lobbySlot], record.getType(), record.getRace(), record.getTeam(),
-                                     record.getName());
-            }
-        }
-
-        return header;
-    }
-
-    /**
-     * Formats and writes a desync dump file by a durable task on the blocking lane of the game's work scope; the task logs the file's path. The
-     * file name holds the date and time, the map and the local player.
-     *
-     * @param work   the game's work scope
-     * @param folder the folder of the dump files
-     * @param label  the log label of the game's network
-     * @param text   the formatter of the file text, called on the task's thread
-     */
-    private void startDumpWrite(@NotNull WorkScope work, @NotNull Path folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
-        String fileName = DESYNC_FILE_TIME.format(LocalDateTime.now()) + '_' + toFileNamePart(stripExtension(this.desyncMapName)) + '_' +
-                          toFileNamePart(this.getLocalName()) + DESYNC_FILE_EXTENSION;
-        Path file = folder.resolve(fileName);
-
-        work.getBlocking().executeDurable(DESYNC_TASK_LABEL, () -> {
-            try {
-                AtomicFileUtils.write(file, text.get().getBytes(StandardCharsets.UTF_8));
-                LOGGER.info("{0} DESYNC DUMP: {1}", label, file);
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("{0} DESYNC DUMP FAILED: {1}: {2}", label, file, exception.toString());
-            }
-        });
     }
 
     /**

@@ -925,7 +925,7 @@ final class ScrSessionGameTest {
      * Runs passes of every machine's client loop: the test's clock advances by {@value #PACING_PASS_MILLIS} ms, and each machine runs the frames
      * of its session game due after that time ({@link ClientSession#runSessionFrames}).
      *
-     * @param writeFrame      the frame before which each machine writes a duration to the Fastest entry of its duration table, or {@value #NO_TABLE_WRITE_FRAME} for none
+     * @param writeFrame      the frame before which each machine writes the Fastest duration, or {@value #NO_TABLE_WRITE_FRAME} for none
      * @param writtenDuration the written duration in milliseconds
      * @param mostPerPass     receives the most frames each machine ran in one pass, in the machines' order
      * @return the frames each machine ran in {@value #PACING_PASSES} passes, in the machines' order

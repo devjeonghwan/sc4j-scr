@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.BuildInfo;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.extension.ScrToolExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
@@ -49,7 +50,8 @@ import java.util.HexFormat;
  * The text language is the locale of the setting {@value #LOCALE_SETTING} when the installation has it, else English; the setting's default is
  * the option of the player's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
  * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}); the mod's command line tools are those of its tool
- * extensions ({@link ScrToolExtensionUtils}).
+ * extensions ({@link ScrToolExtensionUtils}). The game and simulation extensions of the mod's jar hear the run open with the run's work scope
+ * and close ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -151,8 +153,8 @@ public final class ScrMod implements Mod {
      *         installation and its data, adds the installation's build version to the identity, registers the installation's resource provider,
      *         the client scene with the text presenter of the mod's client extensions, the client's options ({@link ScrOptions}), the SC:R
      *         simulation and the content of the installation's data, the playback games, the native replay format, the native save format
-     *         of each {@link SaveGameKind} and the tools of the mod's tool extensions ({@link ScrToolExtensionUtils}). The installation is closed
-     *         again if the registration fails.
+     *         of each {@link SaveGameKind} and the tools of the mod's tool extensions ({@link ScrToolExtensionUtils}); then tells the game and the
+     *         simulation extensions that the run opens. The installation is closed again if the registration or an extension fails.
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
@@ -200,6 +202,7 @@ public final class ScrMod implements Mod {
             this.installation = opened;
 
             register(registration, opened, buildInfo, locale, textPresenter);
+            ScrExtensionRunUtils.openRun(context.getWork());
         } catch (RuntimeException | Error exception) {
             this.installation = null;
 
@@ -216,8 +219,9 @@ public final class ScrMod implements Mod {
     /**
      * Releases what {@link #load} opened, in reverse order.
      *
-     * @implSpec The client application releases its own resources when it returns and leaves the installation open; the installation (its data,
-     *         storage and resource provider) is closed here, by the mod that opened it.
+     * @implSpec The client application releases its own resources when it returns and leaves the installation open. The simulation and then
+     *         the game extensions hear the run close; the installation (its data, storage and resource provider) is closed last, by the mod that
+     *         opened it.
      */
     @Override
     public void close() {
@@ -225,6 +229,8 @@ public final class ScrMod implements Mod {
 
         if (opened != null) {
             this.installation = null;
+
+            ScrExtensionRunUtils.closeRun();
             opened.close();
         }
     }

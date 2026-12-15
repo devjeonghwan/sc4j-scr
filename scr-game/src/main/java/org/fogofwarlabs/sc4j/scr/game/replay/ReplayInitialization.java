@@ -396,13 +396,13 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Tests whether cheats apply as in a single-player game: outside a multiplayer session, or in one with at most one human player
+     * Tests whether the session refuses cheats ({@link GameCheats#areCheatsRefused()}): a multiplayer session with more than one human player
      * ({@link #countHumanPlayers}).
      *
-     * @return {@code true} if cheats apply as in a single-player game, {@code false} otherwise
+     * @return {@code true} if the session refuses cheats, {@code false} otherwise
      */
-    public boolean appliesCheatsAsSinglePlayer() {
-        return this.multiplayerSession == 0 || countHumanPlayers(this.header) <= 1;
+    public boolean areCheatsRefused() {
+        return this.multiplayerSession != 0 && countHumanPlayers(this.header) > 1;
     }
 
     /**

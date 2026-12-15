@@ -757,7 +757,7 @@ final class ScrSimulationExtensionTest {
             player.seek(SEEK_TO_TICK);
             straight.seek(SEEK_TO_TICK);
 
-            Assertions.assertEquals(1, timeline.getRestoreCount());
+            Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
             Assertions.assertTrue(findRecordingPlugin(straight).getStartedFrames() < laterFrames);
             Assertions.assertEquals(findRecordingPlugin(straight).getStartedFrames(), findRecordingPlugin(player).getStartedFrames());
             Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), player.getSimulation().getGame().computeStateHash());

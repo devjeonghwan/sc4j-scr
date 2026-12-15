@@ -315,7 +315,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
          * @return the little-endian section
          */
         private @NotNull ByteBuffer clearNext(int size) {
-            ByteBuffer section = this.next(size);
+            ByteBuffer section = this.takeNext(size);
 
             Arrays.fill(section.array(), (byte) 0);
             section.clear();
@@ -329,7 +329,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
          * @param size the size of the section
          * @return the little-endian section
          */
-        private @NotNull ByteBuffer next(int size) {
+        private @NotNull ByteBuffer takeNext(int size) {
             int index = this.position++;
 
             if (index < this.sections.size() && this.sections.get(index).capacity() == size) {
@@ -410,7 +410,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * @throws UncheckedIOException if the snapshot ends early or holds a section of another size
      */
     private static byte @NotNull [] readSnapshotSection(@NotNull StateSnapshotReader reader, @NotNull SnapshotSections sections, int size) {
-        byte[] section = sections.next(size).array();
+        byte[] section = sections.takeNext(size).array();
 
         try {
             reader.readBytes(section);

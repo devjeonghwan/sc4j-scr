@@ -356,7 +356,7 @@ final class BeaconLinkProviderTest {
 
         LiveGame live = new LiveGame(setup, lobby.getSeed(), client.getSession().getLocalId());
 
-        live.attachNetwork(client.createTurnTransport(), TURNS_IN_TRANSIT, false);
+        live.attachNetwork(client.createTurnTransport(), TURNS_IN_TRANSIT);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                              data,

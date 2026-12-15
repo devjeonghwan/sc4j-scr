@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditTextStyle;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebScrollBar;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
@@ -58,6 +59,10 @@ final class LobbyChatLog {
      */
     static final int NAME_COLOR = 0x4CC428FF;
     static final int MESSAGE_COLOR = 0x89F85CFF;
+    /**
+     * The look of the chat input: the web-panel look in {@link #MESSAGE_COLOR}.
+     */
+    static final @NotNull EditTextStyle INPUT_STYLE = EditTextStyle.createWebPanel(MESSAGE_COLOR);
 
     /**
      * The chat page ({@code .chatPanel}): the log ({@code .textAreaContainer.chatArea}) {@code 3} below the top and {@code 30} above the input
@@ -454,7 +459,7 @@ final class LobbyChatLog {
      * @return the UTF-16 index of the piece's text
      */
     private static int findIndexAt(@NotNull GlueCanvas canvas, @NotNull Piece piece, float x) {
-        return ControlPainterUtils.findIndexAt(piece.text, x - piece.left, (line, end) -> canvas.measure(TEXT, line, end));
+        return ControlPainterUtils.findIndexAt(piece.text, x - piece.left, canvas.getLineMeasure(TEXT));
     }
 
     private final int history;

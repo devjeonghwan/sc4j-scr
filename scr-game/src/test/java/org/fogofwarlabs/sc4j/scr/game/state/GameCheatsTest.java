@@ -133,23 +133,11 @@ final class GameCheatsTest {
      * @throws IOException if the fixture terrain records cannot be parsed
      */
     private static @NotNull Game createGame(int mode) throws IOException {
-        return createGame(mode, false);
-    }
-
-    /**
-     * Creates a {@link Game} instance with the frame controls required by these cheat checks.
-     *
-     * @param mode               the chosen visibility-override mode
-     * @param singlePlayerCheats whether cheats apply as in a single-player game although the visibility-override mode is set
-     * @return the created {@link Game} instance
-     * @throws IOException if the fixture terrain records cannot be parsed
-     */
-    private static @NotNull Game createGame(int mode, boolean singlePlayerCheats) throws IOException {
         Game game = Game.create(gameData, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), 1);
 
         game.getPlayerTable().setPlayer(FIRST_PLAYER, new Player(FIRST_PLAYER, FIRST_PLAYER, PlayerTypes.HUMAN, 0, 0));
         game.getPlayerTable().setPlayer(SECOND_PLAYER, new Player(SECOND_PLAYER, SECOND_PLAYER, PlayerTypes.COMPUTER, 0, 0));
-        game.setFrame(GameCheatsScenario.createFrame(game, mode, singlePlayerCheats));
+        game.setFrame(GameCheatsScenario.createFrame(game, mode));
 
         return game;
     }
@@ -214,7 +202,7 @@ final class GameCheatsTest {
 
 
     @Test
-    void apply_should_respect_cheat_option_and_block_multiplayer_with_another_human() throws IOException {
+    void apply_should_respect_cheat_option_and_session_refusal() throws IOException {
         Game game = createGame(SINGLE_PLAYER_MODE);
 
         game.setCheatsEnabled(CHEATS_DISABLED);
@@ -246,29 +234,29 @@ final class GameCheatsTest {
         Assertions.assertEquals(SHOW_ME_THE_MONEY_MINERALS, enabledCheatsPlayer.getMinerals());
         Assertions.assertTrue(game.isOperationCwal());
 
-        Game blocked = createGame(MULTIPLAYER_MODE);
+        Game refused = createGame(MULTIPLAYER_MODE);
 
-        blocked.getPlayerTable().setPlayer(SECOND_PLAYER, new Player(SECOND_PLAYER, SECOND_PLAYER, PlayerTypes.HUMAN, 0, 0));
-        blocked.setCheatsEnabled(CHEATS_ENABLED);
-        blocked.getGameCheats().apply(GameCheats.OPERATION_CWAL | GameCheats.SHOW_ME_THE_MONEY);
+        refused.getGameCheats().refuseCheats();
+        refused.setCheatsEnabled(CHEATS_ENABLED);
+        refused.getGameCheats().apply(GameCheats.OPERATION_CWAL | GameCheats.SHOW_ME_THE_MONEY);
 
-        Player blockedPlayer = blocked.getPlayerTable().getPlayer(FIRST_PLAYER);
+        Player refusedPlayer = refused.getPlayerTable().getPlayer(FIRST_PLAYER);
 
-        Assertions.assertNotNull(blockedPlayer);
+        Assertions.assertNotNull(refusedPlayer);
 
-        Assertions.assertEquals(0, blockedPlayer.getMinerals());
-        Assertions.assertFalse(blocked.isOperationCwal());
+        Assertions.assertEquals(0, refusedPlayer.getMinerals());
+        Assertions.assertFalse(refused.isOperationCwal());
 
-        Game solo = createGame(MULTIPLAYER_MODE, true);
+        Game accepted = createGame(MULTIPLAYER_MODE);
 
-        solo.setCheatsEnabled(CHEATS_ENABLED);
-        solo.getGameCheats().apply(GameCheats.OPERATION_CWAL | GameCheats.SHOW_ME_THE_MONEY);
+        accepted.setCheatsEnabled(CHEATS_ENABLED);
+        accepted.getGameCheats().apply(GameCheats.OPERATION_CWAL | GameCheats.SHOW_ME_THE_MONEY);
 
-        Player soloPlayer = solo.getPlayerTable().getPlayer(FIRST_PLAYER);
+        Player acceptedPlayer = accepted.getPlayerTable().getPlayer(FIRST_PLAYER);
 
-        Assertions.assertNotNull(soloPlayer);
+        Assertions.assertNotNull(acceptedPlayer);
 
-        Assertions.assertEquals(SHOW_ME_THE_MONEY_MINERALS, soloPlayer.getMinerals());
+        Assertions.assertEquals(SHOW_ME_THE_MONEY_MINERALS, acceptedPlayer.getMinerals());
     }
 
     @Test

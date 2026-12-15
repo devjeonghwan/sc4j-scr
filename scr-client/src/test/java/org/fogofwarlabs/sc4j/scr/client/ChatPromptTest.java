@@ -6,9 +6,11 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.CompositionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +56,47 @@ final class ChatPromptTest {
      * Two kana in one clause, as a Japanese input method composes them.
      */
     private static final @NotNull String KANA = "かな";
+
+    /**
+     * The composition state of a chat line without an input method: no composition is shown.
+     */
+    private static final @NotNull CompositionState NO_COMPOSITION = () -> false;
+
+    /**
+     * The composition state of the input method a test binds after the chat line it types into exists.
+     */
+    private static final class BoundComposition implements CompositionState {
+        private @Nullable InputMethod method;
+
+        /**
+         * Creates a {@link BoundComposition} instance without a bound input method.
+         */
+        private BoundComposition() {
+            this.method = null;
+        }
+
+        /**
+         * Binds the input method whose composition state the chat line reads.
+         *
+         * @param method the bound input method
+         */
+        private void bind(@NotNull InputMethod method) {
+            this.method = method;
+        }
+
+        /**
+         * Tells whether a composition is shown in the focused text input. The window's input method then takes the caret keys that move within
+         * the composition.
+         *
+         * @return {@code true} if a composition is shown, {@code false} otherwise
+         */
+        @Override
+        public boolean isComposing() {
+            InputMethod bound = this.method;
+
+            return bound != null && bound.isComposing();
+        }
+    }
 
     /**
      * Sends the key presses, releases and characters of an input method's composition to a chat line.
@@ -169,7 +212,7 @@ final class ChatPromptTest {
 
     @Test
     void press_key_should_move_the_caret_and_extend_the_selection_with_the_caret_keys_on() {
-        ChatPrompt prompt = new ChatPrompt(true);
+        ChatPrompt prompt = new ChatPrompt(true, NO_COMPOSITION);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -200,7 +243,7 @@ final class ChatPromptTest {
 
     @Test
     void press_key_should_leave_the_caret_keys_to_the_map_with_the_caret_keys_off() {
-        ChatPrompt prompt = new ChatPrompt(false);
+        ChatPrompt prompt = new ChatPrompt(false, NO_COMPOSITION);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -222,7 +265,7 @@ final class ChatPromptTest {
 
     @Test
     void chat_line_holds_a_key_it_took_until_its_release_also_after_closing() {
-        ChatPrompt prompt = new ChatPrompt(true);
+        ChatPrompt prompt = new ChatPrompt(true, NO_COMPOSITION);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -247,10 +290,11 @@ final class ChatPromptTest {
      */
     @Test
     void press_key_should_leave_the_caret_to_the_input_method_while_a_composition_is_shown() {
-        ChatPrompt prompt = new ChatPrompt(true);
+        BoundComposition composition = new BoundComposition();
+        ChatPrompt prompt = new ChatPrompt(true, composition);
         PromptSink sink = new PromptSink(prompt);
 
-        InputMethod.install(new HeadlessTextInputMethod(), sink);
+        composition.bind(InputMethod.install(new HeadlessTextInputMethod(), sink));
 
         try {
             prompt.open("ab", MODE_SINGLE_PLAYER, false);

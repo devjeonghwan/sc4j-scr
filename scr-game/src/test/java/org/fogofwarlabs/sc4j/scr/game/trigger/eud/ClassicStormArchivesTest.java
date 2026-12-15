@@ -21,6 +21,7 @@ final class ClassicStormArchivesTest {
     private static final int PART_HEADER = 1;
     private static final int PART_BLOCK_TABLE = 2;
     private static final int PART_HASH_TABLE = 3;
+    private static final int ARCHIVE_PARTS = 3;
     /**
      * The tag byte and the length DWORD before the bytes of a chunk.
      */
@@ -32,6 +33,7 @@ final class ClassicStormArchivesTest {
     private static final int MPQ_MAGIC = 0x1A51504D;
     private static final int HEADER_SIZE = 0x20;
     private static final int TABLE_ENTRY_SIZE = 16;
+    private static final int TABLE_COUNT = 2;
     private static final int SECTOR_SHIFT = 3;
     private static final int SECTOR_SHIFT_FIELD = 0x0E;
     private static final int HASH_TABLE_FIELD = 0x10;
@@ -50,7 +52,7 @@ final class ClassicStormArchivesTest {
     private static final int WRITTEN_VALUE = 0x11223344;
 
     private static byte @NotNull [] createEmbeddedArchives() {
-        int archiveSize = 3 * CHUNK_PREFIX_SIZE + HEADER_SIZE + 2 * TABLE_ENTRY_SIZE;
+        int archiveSize = ARCHIVE_PARTS * CHUNK_PREFIX_SIZE + HEADER_SIZE + TABLE_COUNT * TABLE_ENTRY_SIZE;
         ByteBuffer records = ByteBuffer.allocate(EMBEDDED_ARCHIVES * archiveSize).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int archive = 0; archive < EMBEDDED_ARCHIVES; archive++) {
@@ -63,7 +65,7 @@ final class ClassicStormArchivesTest {
     }
 
     private static byte @NotNull [] createMapArchive() {
-        ByteBuffer file = ByteBuffer.allocate(HEADER_SIZE + 2 * TABLE_ENTRY_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer file = ByteBuffer.allocate(HEADER_SIZE + TABLE_COUNT * TABLE_ENTRY_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
         file.putInt(MPQ_MAGIC).putInt(HEADER_SIZE);
         file.putShort(SECTOR_SHIFT_FIELD, (short) SECTOR_SHIFT);

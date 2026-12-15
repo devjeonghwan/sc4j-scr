@@ -914,7 +914,7 @@ final class ReplayRuntimeTest {
 
             runtime.requestSeek(SEEK_BACK_FRAME);
 
-            Assertions.assertEquals(1, timeline.getRestoreCount());
+            Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
             Assertions.assertSame(game, runtime.getGame());
             Assertions.assertSame(player, runtime.getPlayer());
 

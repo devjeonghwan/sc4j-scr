@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitTypeTraitsUtils;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -718,16 +719,16 @@ public final class WorldSceneExtraction {
         int shieldPercent = -1;
 
         if (units.getShieldEnabled(type) != 0) {
-            shieldPercent = (unit.getShieldPoints() >> Byte.SIZE) * PERCENT_SCALE / Math.max(units.getShieldAmount(type), 1);
+            shieldPercent = UnitQueries.getShieldPoints(unit) * PERCENT_SCALE / Math.max(units.getShieldAmount(type), 1);
         }
 
         int energyPercent = -1;
         boolean hallucination = (unit.getStatus() & UnitStatusFlags.HALLUCINATION) != 0;
 
         if (UnitTypeTraitsUtils.isSpellcaster(units, unit)) {
-            int maximumEnergy = gameView.getUnitInitializer().getMaximumEnergy(unit, units) >> Byte.SIZE;
+            int maximumEnergy = UnitQueries.toWholePoints(gameView.getUnitInitializer().getMaximumEnergy(unit, units));
 
-            energyPercent = (unit.getEnergy() >> Byte.SIZE) * PERCENT_SCALE / Math.max(maximumEnergy, 1);
+            energyPercent = UnitQueries.getEnergy(unit) * PERCENT_SCALE / Math.max(maximumEnergy, 1);
         } else if (hallucination || type == ScrUnitIds.ZERG_BROODLING) {
             // Displays remaining lifetime as a percentage of its default timer.
             int removalTimer = hallucination ? UnitHallucination.HALLUCINATION_REMOVAL_TIMER : UnitHallucination.BROODLING_REMOVAL_TIMER;

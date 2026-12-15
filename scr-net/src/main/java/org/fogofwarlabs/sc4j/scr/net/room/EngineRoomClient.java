@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -40,7 +39,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntSupplier;
@@ -57,9 +55,9 @@ import java.util.function.IntSupplier;
  * its Start reports the stage, and it ends once every participant reported it; a participant the stage awaits whose connection the network
  * reports lost is removed from the messages, which releases the stage.
  * <p>
- * The network games' sessions open their work scopes in the client's scope; the network thread runs in a game work scope opened in the
- * client's scope from {@link #startNetworkThread()} until the game ends. The client owns the network and closes it. Engine rooms load no saved
- * games.
+ * The network games' sessions open their work scopes in the client's scope; the network thread ({@link RoomNetworkLoop}) runs in a game work
+ * scope opened in the client's scope from {@link #startNetworkThread()} until the game ends. The client owns the network and closes it. Engine
+ * rooms load no saved games.
  *
  * @param <A> the type of the network's addresses
  */
@@ -79,12 +77,6 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     public static final @NotNull ScrGameRoom.LobbyError NETWORK_FAILURE_ERROR = ScrGameRoom.LobbyError.UNJOINABLE;
 
     private static final @NotNull Logger LOGGER = Logger.of(EngineRoomClient.class);
-
-    /**
-     * The pause of the network thread between two updates.
-     */
-    private static final @NotNull Duration NETWORK_INTERVAL = Duration.ofMillis(5);
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
      * The name of the game work scope of the network thread and the name of the thread.
@@ -232,7 +224,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         SecureRandom random = new SecureRandom();
 
         return new EngineRoomClient<>(work, playerName, provider, new LinkRoomNetwork(provider), identity, rules, waitingTimes, maps,
-                                      () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND, random::nextInt);
+                                      NetworkClock.SYSTEM, random::nextInt);
     }
 
     /**
@@ -300,11 +292,10 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private @NotNull Briefing briefing;
 
     /**
-     * The scope the network games' and the game work scopes are opened in, and the game work scope of the running network thread or
-     * {@code null} while none runs.
+     * The scope the network games' work scopes are opened in, and the network thread.
      */
     private final @NotNull WorkScope work;
-    private @Nullable WorkScope gameWork;
+    private final @NotNull RoomNetworkLoop networkLoop;
 
     /**
      * Creates an {@link EngineRoomClient} instance for a player on a network, which it owns and closes.
@@ -354,8 +345,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.turnRate  = DEFAULT_TURN_RATE;
         this.briefing  = Briefing.NONE;
 
-        this.work     = work;
-        this.gameWork = null;
+        this.work        = work;
+        this.networkLoop = new RoomNetworkLoop(work, GAME_SCOPE_NAME, NETWORK_THREAD_NAME);
     }
 
     /**
@@ -485,7 +476,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     /**
      * Returns the latency bars of a room slot's player in this client's game: none without a member of the id or for the local player; one
      * while the round trip time to the member's machine is unknown ({@link GameLobby#getRoundTripMillis}); otherwise the bars of the round trip
-     * at the game's network turn rate ({@link LanClient#getLatencyBars(int, int)}).
+     * at the game's network turn rate ({@link NetworkTimingUtils#getLatencyBars(int, int)}).
      *
      * @param player the player id, or {@code -1} for a slot without a player
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
@@ -514,7 +505,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
             GameInformation game = this.getGameInformation();
 
-            return LanClient.getLatencyBars((int) Math.min(roundTrip, Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
+            return NetworkTimingUtils.getLatencyBars((int) Math.min(roundTrip, Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
         }
 
         return 0;
@@ -890,7 +881,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             this.joinFailure = failure.getKind() == LobbyFailureKind.HOST_UNREACHABLE ? ProviderSession.JoinState.TIMED_OUT
                                                                                       : ProviderSession.JoinState.REJECTED;
             this.closeGame();
-            this.state = State.FAILED;
+            this.state       = State.FAILED;
         } else if (room != null) {
             ListedGame listed = this.joinedGame;
 
@@ -983,36 +974,20 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Keeps the network running on its own thread every 5 milliseconds while the game loads and runs: opens the game work scope in the client's
-     * scope and starts the update loop in it ({@link #update()}); the thread holds this client's lock. The client owns the game work scope: the
-     * loop runs from the room's countdown, before the game's session exists, through the load and the ready room until the client leaves or
-     * closes.
+     * Keeps the network running on its own thread while the game loads and runs: starts the update loop ({@link #update()}) in the client's network
+     * thread ({@link RoomNetworkLoop}); the thread holds this client's lock. The loop runs from the room's countdown, before the game's session
+     * exists, through the load and the ready room until the client leaves or closes.
      */
     @Override
     public synchronized void startNetworkThread() {
-        if (this.gameWork != null) {
-            return;
-        }
-
-        this.gameWork = this.work.openChild(GAME_SCOPE_NAME);
-
-        this.gameWork.startLoop(ThreadSpec.named(NETWORK_THREAD_NAME), NETWORK_INTERVAL, this::update);
+        this.networkLoop.start(this::update);
     }
 
     /**
-     * Stops the network thread of {@link #startNetworkThread()}: closes the game work scope, which stops and joins the thread.
+     * Stops the network thread of {@link #startNetworkThread()} ({@link RoomNetworkLoop#stop()}).
      */
     public void stopNetworkThread() {
-        WorkScope current;
-
-        synchronized (this) {
-            current       = this.gameWork;
-            this.gameWork = null;
-        }
-
-        if (current != null) {
-            current.close();
-        }
+        this.networkLoop.stop();
     }
 
     /**

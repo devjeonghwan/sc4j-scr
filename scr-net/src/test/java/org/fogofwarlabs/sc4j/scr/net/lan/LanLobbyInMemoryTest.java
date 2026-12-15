@@ -1885,7 +1885,7 @@ final class LanLobbyInMemoryTest {
                 LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), session.getLocalId());
                 LanTurnTransport transport = new LanTurnTransport(session, network::deliver);
 
-                live.attachNetwork(transport, TURNS_IN_TRANSIT, false);
+                live.attachNetwork(transport, TURNS_IN_TRANSIT);
 
                 ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario, data, live.getLocalPlayer(), true,
                                                                      VIEWPORT_WIDTH, VIEWPORT_HEIGHT, INSTRUCTION_LIMIT);

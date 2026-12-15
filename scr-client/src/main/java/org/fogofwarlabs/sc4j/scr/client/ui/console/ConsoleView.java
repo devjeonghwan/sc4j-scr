@@ -3532,7 +3532,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                          editControl.getX() + editControl.getWidth() - 1, editControl.getHeight(),
                                          console.getInterfaceWidth() - 1,
                                          dialog.getFocusedId() == CHAT_EDIT_CONTROL,
-                                         DialogPainter.CODE_TEXT);
+                                         EditTextStyle.CLASSIC);
     }
 
     /**

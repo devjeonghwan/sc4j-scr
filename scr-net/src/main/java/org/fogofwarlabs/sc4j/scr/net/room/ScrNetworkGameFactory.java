@@ -26,8 +26,7 @@ import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.replay.LiveLagLimit;
-import org.fogofwarlabs.sc4j.scr.game.replay.LiveUntimedFrames;
+import org.fogofwarlabs.sc4j.scr.game.replay.LivePacing;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.ScrSessionLoop;
@@ -335,10 +334,10 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      * session. The game supplies the tick rate through its clock, which its commands and phases may change during the game; a tick that cannot
      * run for a missing turn keeps its time within the pacer's {@link OwedTimePolicy}.
      * <p>
-     * The pacer runs the live game loop's frame schedule: it follows the game's clock, which holds the frame duration of the live speed
-     * ({@link ReplayFrameRunner}), runs at most {@value GameSpeed#MAXIMUM_LIVE_FRAMES_PER_PASS} frames an update and keeps the owed time up to
-     * the lag limit of the live speed setting ({@link LiveLagLimit}). A frame of duration {@code 0} or less runs at once,
-     * {@value GameSpeed#UNTIMED_LIVE_FRAMES_PER_PASS} an update ({@link LiveUntimedFrames}).
+     * The pacer runs the live game loop's frame schedule of the game's frame runner ({@link ReplayFrameRunner#getLivePacing()}): it follows the
+     * game's clock, which holds the frame duration of the live speed, runs at most {@value GameSpeed#MAXIMUM_LIVE_FRAMES_PER_PASS} frames an
+     * update and keeps the owed time up to the lag limit of the live speed setting. A frame of duration {@code 0} or less runs at once,
+     * {@value GameSpeed#UNTIMED_LIVE_FRAMES_PER_PASS} an update ({@link LivePacing#createPacer}).
      *
      * @param game this machine's game ({@link #createGame})
      * @return the created pacer
@@ -346,14 +345,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      */
     @Override
     public @NotNull SimulationPacer createPacer(@NotNull Game game) {
-        ReplayFrameRunner frameRunner = this.requireRuntime().getGame().requireReplayFrameRunner();
-        SimulationPacer pacer = new SimulationPacer(game.getClock().getTickRate(), GameSpeed.MAXIMUM_LIVE_FRAMES_PER_PASS);
-
-        pacer.setOwedTimePolicy(new LiveLagLimit(frameRunner));
-        pacer.setUntimedTicks(new LiveUntimedFrames(frameRunner));
-        pacer.setGameClock(game.getClock());
-
-        return pacer;
+        return this.requireRuntime().getGame().requireReplayFrameRunner().getLivePacing().createPacer(game.getClock());
     }
 
     /**

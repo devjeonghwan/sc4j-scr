@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
@@ -32,22 +31,6 @@ public enum GraphicsChoice {
      * The least video memory a graphics device reports to take the full resolution HD quality: 1500 MiB.
      */
     public static final long HD_VIDEO_MEMORY = 1500L << HdImageSet.MEBIBYTE_SHIFT;
-
-    /**
-     * Returns the choice of an HD quality.
-     *
-     * @param quality the HD quality, or {@code null} for the classic graphics
-     * @return the choice that shows the quality
-     */
-    public static @NotNull GraphicsChoice of(HdRenderAssets.@Nullable Quality quality) {
-        for (GraphicsChoice choice : values()) {
-            if (choice.quality == quality) {
-                return choice;
-            }
-        }
-
-        throw Exceptions.newIllegalStateException("No graphics choice shows {0}.", quality);
-    }
 
     /**
      * Selects the HD quality of a graphics device: {@link HdRenderAssets.Quality#HD} with at least {@link #HD_VIDEO_MEMORY} of reported video
@@ -87,13 +70,6 @@ public enum GraphicsChoice {
      */
     public @NotNull String getName() {
         return this.name().toLowerCase(Locale.ROOT);
-    }
-
-    /**
-     * @return the choice F5 selects after this one: HD after classic, classic after HD and HD2
-     */
-    public @NotNull GraphicsChoice getNext() {
-        return this == CLASSIC ? HD : CLASSIC;
     }
 
     /**

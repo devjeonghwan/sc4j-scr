@@ -576,7 +576,7 @@ final class LiveGameTest {
             asked.add(peer);
 
             return ConnectionState.CONNECTING;
-        }), TURNS_IN_TRANSIT, false);
+        }), TURNS_IN_TRANSIT);
 
         List<WaitingPlayer> players = game.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE));
 
@@ -589,7 +589,7 @@ final class LiveGameTest {
         WaitingPeers standard = new WaitingPeers(new WaitingTimes(0L, 0L, WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND));
 
         standard.update(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), 0L);
-        plain.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT, false);
+        plain.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT);
 
         Assertions.assertEquals(WAIT_COUNTDOWN, plain.getWaitCountdown(), "the engine waiting state counts down to its drop time");
         Assertions.assertEquals(ConnectionState.CONNECTED, plain.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE)).getFirst().getConnectionState(),
@@ -601,8 +601,8 @@ final class LiveGameTest {
         LiveGame counting = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
         LiveGame expired = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
 
-        counting.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
-        expired.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), 0), TURNS_IN_TRANSIT, false);
+        counting.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
+        expired.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), 0), TURNS_IN_TRANSIT);
 
         Assertions.assertFalse(counting.canDropWaitingPlayers(), "the native countdown still runs");
         Assertions.assertTrue(expired.canDropWaitingPlayers(), "the native countdown reached 0");
@@ -612,7 +612,7 @@ final class LiveGameTest {
         WaitingPeers standard = new WaitingPeers(WaitingTimes.STANDARD, peer -> ConnectionState.DISCONNECTED);
 
         standard.update(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), 0L, WaitingTimes.STANDARD_OVERDUE_MILLIS);
-        disconnected.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT, false);
+        disconnected.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT);
 
         Assertions.assertTrue(disconnected.canDropWaitingPlayers());
         Assertions.assertEquals(Math.ceilDiv(WaitingTimes.STANDARD_DISCONNECTED_DROP_MILLIS - WaitingTimes.STANDARD_OVERDUE_MILLIS,
@@ -621,7 +621,7 @@ final class LiveGameTest {
 
         LiveGame idle = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
 
-        idle.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        idle.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
 
         Assertions.assertFalse(idle.canDropWaitingPlayers(), "no player is overdue");
     }
@@ -630,7 +630,7 @@ final class LiveGameTest {
     void waiting_list_names_a_player_who_joined_again_once() throws IOException {
         LiveGame game = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
 
-        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
 
         Assertions.assertEquals(List.of(JOINER_NAME), game.getWaitingPlayerNames(new RuntimeRandom(GAME_GENERATOR_STATE)));
     }
@@ -645,7 +645,7 @@ final class LiveGameTest {
 
         LiveGame game = new LiveGame(createSetup(table), SEED, HOST_PLAYER);
 
-        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER, SECOND_PLAYER, THIRD_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER, SECOND_PLAYER, THIRD_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
 
         RuntimeRandom runtimeRandom = new RuntimeRandom(GAME_GENERATOR_STATE);
 
@@ -659,7 +659,7 @@ final class LiveGameTest {
         LiveGame game = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
         RuntimeRandom runtimeRandom = new RuntimeRandom(GAME_GENERATOR_STATE);
 
-        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
 
         Assertions.assertEquals(List.of(), game.getWaitingPlayerNames(runtimeRandom));
         Assertions.assertEquals(GAME_GENERATOR_STATE, runtimeRandom.getState(), "no dialog, no shuffle");
@@ -671,7 +671,7 @@ final class LiveGameTest {
         LiveGame game = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER);
         RuntimeRandom runtimeRandom = new RuntimeRandom(GAME_GENERATOR_STATE);
 
-        game.attachNetwork(createWaitingTransport(List.of(), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        game.attachNetwork(createWaitingTransport(List.of(), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT);
         game.setLocalCheatsAllowed(true);
 
         Assertions.assertEquals(TEXT_CHEAT, game.submitText("power overwhelming", 0, true, runtimeRandom, TYPED_TIME));
@@ -1020,7 +1020,7 @@ final class LiveGameTest {
         List<byte[]> sent = new ArrayList<>();
         int queued = 0;
 
-        live.attachNetwork(createStalledTransport(sent), TURNS_IN_TRANSIT, false);
+        live.attachNetwork(createStalledTransport(sent), TURNS_IN_TRANSIT);
 
         while (live.submit(ReplayCommandIds.STOP, STOP_PAYLOAD)) {
             queued++;

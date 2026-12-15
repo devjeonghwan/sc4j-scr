@@ -571,10 +571,10 @@ public abstract class GlueScreen {
 
     /**
      * @param control an {@code EDITTEXT} control
-     * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
+     * @return the look of its text, {@link EditTextStyle#CLASSIC} for the dialog's color code {@code 2}
      */
-    protected int getEditColor(@NotNull ControlDefinition control) {
-        return 0;
+    protected @NotNull EditTextStyle getEditStyle(@NotNull ControlDefinition control) {
+        return EditTextStyle.CLASSIC;
     }
 
     /**
@@ -1555,8 +1555,7 @@ public abstract class GlueScreen {
                                          left + control.getWidth() - 1 - inset, control.getHeight(),
                                          canvas.getInterfaceWidth() - 1,
                                          edit == this.getFocusedEdit(),
-                                         DialogPainter.CODE_TEXT,
-                                         this.getEditColor(control));
+                                         this.getEditStyle(control));
     }
 
     /**
@@ -1623,8 +1622,7 @@ public abstract class GlueScreen {
                                          textRight, line,
                                          canvas.getInterfaceWidth() - 1,
                                          edit == this.getFocusedEdit(),
-                                         DialogPainter.CODE_TEXT,
-                                         this.getEditColor(control));
+                                         this.getEditStyle(control));
     }
 
     /**
@@ -2048,7 +2046,7 @@ public abstract class GlueScreen {
         GlueCanvas canvas = this.getContext().getCanvas();
         int slot = InterfaceFonts.toInputLineBox(this.getEditFontSlot(canvas, edit.getDefinition()));
 
-        return edit.getEditText().findIndexAt(x, (line, end) -> canvas.measure(slot, line, end));
+        return edit.getEditText().findIndexAt(x, canvas.getLineMeasure(slot));
     }
 
     /**

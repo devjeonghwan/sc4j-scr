@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.CompositionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
@@ -227,7 +228,7 @@ final class GameClientState implements ClientState {
      * Creates a {@link GameClientState} instance.
      *
      * @param main          the client that still owns the session and the interface objects
-     * @param chatCaretKeys whether the open chat line takes Left, Right, Home and End ({@link ChatPrompt#ChatPrompt(boolean)})
+     * @param chatCaretKeys whether the open chat line takes Left, Right, Home and End ({@link ChatPrompt#ChatPrompt(boolean, CompositionState)})
      */
     GameClientState(@NotNull Main main, boolean chatCaretKeys) {
         this.gameDialogLayers = new ArrayList<>();
@@ -236,7 +237,7 @@ final class GameClientState implements ClientState {
         this.main = main;
 
         this.inspection  = new UnitInspection();
-        this.chatPrompt  = new ChatPrompt(chatCaretKeys);
+        this.chatPrompt  = new ChatPrompt(chatCaretKeys, main::isComposing);
         this.pluginInput = new GamePluginInput();
 
         this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);

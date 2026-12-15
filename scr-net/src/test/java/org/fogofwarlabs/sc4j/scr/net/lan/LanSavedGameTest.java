@@ -391,7 +391,7 @@ final class LanSavedGameTest {
                                              @NotNull ChkFile scenario,
                                              @NotNull Path mapPath, byte @NotNull [] mapFile) throws IOException {
         client.startNetworkThread();
-        live.attachNetwork(client.createTurnTransport(), TURNS_IN_TRANSIT, false);
+        live.attachNetwork(client.createTurnTransport(), TURNS_IN_TRANSIT);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                              data,

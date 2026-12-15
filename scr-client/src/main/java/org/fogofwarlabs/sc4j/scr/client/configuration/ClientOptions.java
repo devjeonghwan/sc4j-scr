@@ -51,6 +51,11 @@ public final class ClientOptions {
     private static final int DEFAULT_WINDOW_WIDTH = 1280;
     private static final int DEFAULT_WINDOW_HEIGHT = 800;
 
+    /**
+     * The video memory of a graphics device that is not known yet, as a device that reports none.
+     */
+    private static final long UNKNOWN_VIDEO_MEMORY = 0;
+
     private static final int SMOKE_FRAME_LIMIT = 120;
 
     private static final @NotNull String CONSOLE_REPLAY_SUFFIX = ":replay";
@@ -517,7 +522,8 @@ public final class ClientOptions {
                                                   seekFrames,
                                                   help,
                                                   cameraX, cameraY, zoom,
-                                                  renderer, requestedRenderer != null,
+                                                  requestedRenderer == null ? GraphicsRequest.createChosen(renderer)
+                                                                            : GraphicsRequest.createExact(requestedRenderer),
                                                   hdLighting,
                                                   hdSkin,
                                                   consolePlayer, consoleReplayControls,
@@ -779,8 +785,7 @@ public final class ClientOptions {
     private final float cameraY;
     private final float zoom;
 
-    private final @NotNull GraphicsChoice renderer;
-    private final boolean rendererExact;
+    private final @NotNull GraphicsRequest graphicsRequest;
     private boolean hdLighting;
     private final @Nullable String hdSkin;
 
@@ -826,8 +831,7 @@ public final class ClientOptions {
      * @param cameraX               the initial camera x-coordinate
      * @param cameraY               the initial camera y-coordinate
      * @param zoom                  the initial camera zoom
-     * @param renderer              the graphics the run starts with
-     * @param rendererExact         whether {@code --renderer} named the graphics, which then keep their HD quality
+     * @param graphicsRequest       the graphics the run starts with
      * @param hdLighting            whether HD lighting is enabled
      * @param hdSkin                the HD skin, or {@code null} for the default animations
      * @param consolePlayer         the console player index
@@ -857,7 +861,7 @@ public final class ClientOptions {
                           long @NotNull [] seekFrames,
                           boolean help,
                           float cameraX, float cameraY, float zoom,
-                          @NotNull GraphicsChoice renderer, boolean rendererExact,
+                          @NotNull GraphicsRequest graphicsRequest,
                           boolean hdLighting,
                           @Nullable String hdSkin,
                           int consolePlayer, boolean consoleReplayControls,
@@ -921,10 +925,9 @@ public final class ClientOptions {
         this.cameraY = cameraY;
         this.zoom    = zoom;
 
-        this.renderer      = renderer;
-        this.rendererExact = rendererExact;
-        this.hdLighting    = hdLighting;
-        this.hdSkin        = hdSkin;
+        this.graphicsRequest = graphicsRequest;
+        this.hdLighting      = hdLighting;
+        this.hdSkin          = hdSkin;
 
         this.consolePlayer         = consolePlayer;
         this.consoleReplayControls = consoleReplayControls;
@@ -1120,11 +1123,17 @@ public final class ClientOptions {
      * @return the HD quality, or {@code null} for the classic graphics
      */
     public HdRenderAssets.@Nullable Quality getSceneQuality(long videoMemory) {
-        if (this.rendererExact || this.renderer == GraphicsChoice.CLASSIC) {
-            return this.renderer.getQuality();
-        }
+        return this.graphicsRequest.resolveQuality(videoMemory);
+    }
 
-        return GraphicsChoice.selectHdQuality(videoMemory);
+    /**
+     * Returns the HD scene asset quality the run starts with before the graphics device is known ({@link #getSceneQuality} on a device that
+     * reports no video memory).
+     *
+     * @return the HD quality, or {@code null} for the classic graphics
+     */
+    public HdRenderAssets.@Nullable Quality getInitialSceneQuality() {
+        return this.getSceneQuality(UNKNOWN_VIDEO_MEMORY);
     }
 
     /**

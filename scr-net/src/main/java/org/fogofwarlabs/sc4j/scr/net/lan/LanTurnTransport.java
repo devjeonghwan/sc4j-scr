@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.NetworkTimingUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -896,7 +897,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     public @NotNull String describe() {
         synchronized (this.lock) {
             StringBuilder peers = new StringBuilder();
-            int tick = LanClient.getCurrentTick();
+            int tick = NetworkTimingUtils.getCurrentTick();
             LanClient owner = this.client;
 
             for (ProviderPeer peer : this.session.getPeers()) {

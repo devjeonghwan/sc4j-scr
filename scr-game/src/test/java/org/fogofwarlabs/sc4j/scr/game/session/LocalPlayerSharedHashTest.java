@@ -119,19 +119,9 @@ final class LocalPlayerSharedHashTest {
      * @return the names of the parts that differ
      */
     private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown firstParts, @NotNull StateHashBreakdown secondParts) {
-        List<String> different = new ArrayList<>();
+        Assertions.assertEquals(firstParts.getNames(), secondParts.getNames());
 
-        Assertions.assertEquals(firstParts.getCount(), secondParts.getCount());
-
-        for (int index = 0; index < firstParts.getCount(); index++) {
-            Assertions.assertEquals(firstParts.getName(index), secondParts.getName(index));
-
-            if (firstParts.getValue(index) != secondParts.getValue(index)) {
-                different.add(firstParts.getName(index));
-            }
-        }
-
-        return different;
+        return firstParts.findDifferentParts(secondParts);
     }
 
     /**

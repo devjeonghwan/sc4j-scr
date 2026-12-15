@@ -260,6 +260,17 @@ public final class GameSpeed implements SnapshotContributor {
         return LAG_LIMIT_FRAMES * BASE_DURATIONS[speedIndex];
     }
 
+    /**
+     * Selects the speed setting of a live game loop: the requested speed, or the lobby speed while none is requested.
+     *
+     * @param requestedSpeed the speed of the last executed Game Speed command {@code 0} through {@code 6}, or a negative value for none
+     * @param lobbySpeed     the lobby speed {@code 0} through {@code 6}
+     * @return the live speed setting {@code 0} through {@code 6}
+     */
+    public static int selectLiveSpeed(int requestedSpeed, int lobbySpeed) {
+        return requestedSpeed >= 0 ? requestedSpeed : lobbySpeed;
+    }
+
     private static @NotNull TickRate @NotNull [] createBaseTickRates() {
         TickRate[] tickRates = new TickRate[BASE_DURATIONS.length];
 
@@ -404,27 +415,14 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * Returns the frame duration of a live game loop: the duration of the requested speed, or of the lobby speed while none is requested, the
-     * override duration when an override is selected ({@link #getDuration}).
+     * Returns the tick rate of a live game loop at a speed setting: one tick of the speed's duration, the override duration when an override is
+     * selected ({@link #getDuration}), clamped to {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}.
      *
-     * @param requestedSpeed the requested speed {@code 0} through {@code 6}, or a negative value for none
-     * @param lobbySpeed     the lobby speed {@code 0} through {@code 6}
-     * @return the duration in milliseconds
-     */
-    public int getLiveDuration(int requestedSpeed, int lobbySpeed) {
-        return this.getDuration(requestedSpeed >= 0 ? requestedSpeed : lobbySpeed);
-    }
-
-    /**
-     * Returns the tick rate of a live game loop: one tick of its frame duration ({@link #getLiveDuration}), clamped to
-     * {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}.
-     *
-     * @param requestedSpeed the requested speed {@code 0} through {@code 6}, or a negative value for none
-     * @param lobbySpeed     the lobby speed {@code 0} through {@code 6}
+     * @param speedIndex the live speed setting {@code 0} through {@code 6}
      * @return the tick rate
      */
-    public @NotNull TickRate getLiveTickRate(int requestedSpeed, int lobbySpeed) {
-        return TickRate.ofMilliseconds(Math.clamp(this.getLiveDuration(requestedSpeed, lobbySpeed), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+    public @NotNull TickRate getLiveTickRate(int speedIndex) {
+        return TickRate.ofMilliseconds(Math.clamp(this.getDuration(speedIndex), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**

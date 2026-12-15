@@ -5,16 +5,20 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.replay.LivePacing;
+import org.fogofwarlabs.sc4j.scr.game.test.FrameRunnerTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongToIntFunction;
 
 /**
- * Verifies the replay viewer's playback speeds, the frames the replay player's pacer runs at a speed, the live frame pacing on the same pacer
- * with its catch-up after a slow pass or a turn wait, and its seek requests, seek options and Replay Seek command checks.
+ * Verifies the replay viewer's playback speeds, the frames the replay player's pacer runs at a speed or after a live pass, and its seek requests,
+ * seek options and Replay Seek command checks.
  */
 final class ReplayPlaybackTest {
     /**
@@ -70,37 +74,9 @@ final class ReplayPlaybackTest {
     private static final int SLOWEST_SPEED = 0;
 
     /**
-     * A live game at {@code #x5}: one millisecond frames, the Fastest lag limit, a slow pass that owes some frames, and a pass beyond the limit.
+     * The frames an unpaced run takes before a frame cannot run.
      */
-    private static final int SHORT_LIVE_FRAME_DURATION = 1;
-    private static final int FASTEST_LAG_LIMIT = 126;
-    private static final long SLOW_PASS_MILLISECONDS = 20;
-    private static final int SLOW_PASS_FRAMES = 20;
-    private static final long LATE_PASS_MILLISECONDS = 200;
-    /**
-     * The most live frames one pass runs.
-     */
-    private static final int MAXIMUM_LIVE_FRAMES_PER_PASS = 4;
-    /**
-     * Live passes at Fastest: one that owes two frames, one that owes three within the lag limit, and one beyond it.
-     */
-    private static final long TWO_FRAME_PASS_MILLISECONDS = 100;
-    private static final long THREE_FRAME_PASS_MILLISECONDS = 150;
-    private static final long LAGGING_PASS_MILLISECONDS = 170;
-    private static final int TWO_FRAMES = 2;
-    private static final int THREE_FRAMES = 3;
-    /**
-     * A pass shorter than a Fastest frame.
-     */
-    private static final long SHORT_PASS_MILLISECONDS = 10;
-    /**
-     * A live game drawn every 16 ms for a second, whose turns stop after frame 5 from 200 ms to 300 ms, shorter than the lag limit.
-     */
-    private static final int PASS_MILLISECONDS = 16;
-    private static final int RUN_MILLISECONDS = 1000;
-    private static final int WAIT_START_MILLISECONDS = 200;
-    private static final int WAIT_END_MILLISECONDS = 300;
-    private static final int FRAMES_BEFORE_WAIT = 5;
+    private static final int UNPACED_FRAMES = 20;
 
     /**
      * Creates a playback whose frames run on the pacer of a replay player.
@@ -114,6 +90,20 @@ final class ReplayPlaybackTest {
         playback.setPacer(new SimulationPacer(TickRate.DEFAULT));
 
         return playback;
+    }
+
+    /**
+     * Creates the live frame schedule of a game at the Fastest speed setting whose frames have no duration.
+     *
+     * @return the created schedule
+     * @throws IOException if the terrain fixture cannot be parsed
+     */
+    private static @NotNull LivePacing createUntimedPacing() throws IOException {
+        GameSpeed timing = GameSpeed.createPristineReplay();
+
+        timing.setTableDuration(GameSpeed.FASTEST, 0);
+
+        return FrameRunnerTestUtils.createFastestFrameRunner(timing).getLivePacing();
     }
 
     @Test
@@ -176,15 +166,33 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void a_pass_without_a_pacer_fails_instead_of_running_frames() {
+    void run_due_frames_and_paused_loops_should_pace_the_time_after_a_live_pass_without_frame_duration() throws IOException {
         ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+        SimulationPacer pacer = new SimulationPacer(TickRate.DEFAULT);
+        LivePacing pacing = createUntimedPacing();
+
+        playback.setPacer(pacer);
+
+        LongToIntFunction update = elapsed -> pacer.update(elapsed, () -> true);
+
+        // A live pass leaves its untimed frames on the pacer; a paced pass after it runs only the frames its time owes.
+        Assertions.assertEquals(1, playback.runLiveFrames(0, pacing, () -> true));
+        Assertions.assertEquals(0, playback.runDueFrames(0, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runLiveFrames(0, pacing, () -> true));
+        Assertions.assertEquals(0, playback.runPausedLoops(0, FASTEST_FRAME_DURATION, update));
+    }
+
+    @Test
+    void a_pass_without_a_pacer_fails_instead_of_running_frames() throws IOException {
+        ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+        LivePacing pacing = createUntimedPacing();
         int[] frames = {0};
         BooleanSupplier frame = () -> ++frames[0] > 0;
 
         Assertions.assertFalse(playback.hasPacer());
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, frame));
-        Assertions.assertThrows(IllegalStateException.class,
-                                () -> playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_FRAME_DURATION, frame));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runLiveFrames(FRAME_MILLISECONDS, pacing, frame));
         Assertions.assertThrows(IllegalStateException.class, () -> playback.runUnpacedFrames(frame));
         Assertions.assertThrows(IllegalStateException.class,
                                 () -> playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, elapsed -> frames[0]++));
@@ -196,7 +204,7 @@ final class ReplayPlaybackTest {
         ReplayPlayback playback = createPaced(ReplayPlayback.parseSpeed("max"));
         int[] frames = {0};
 
-        Assertions.assertEquals(SLOW_PASS_FRAMES, playback.runUnpacedFrames(() -> ++frames[0] <= SLOW_PASS_FRAMES));
+        Assertions.assertEquals(UNPACED_FRAMES, playback.runUnpacedFrames(() -> ++frames[0] <= UNPACED_FRAMES));
     }
 
     @Test
@@ -224,114 +232,6 @@ final class ReplayPlaybackTest {
         Assertions.assertEquals(1, playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, update));
         Assertions.assertEquals(0, playback.runPausedLoops(SHORT_FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, update));
         Assertions.assertFalse(pacer.isUnpaced());
-    }
-
-    @Test
-    void run_live_frames_should_run_owed_frames_and_restart_the_schedule_only_beyond_the_lag_limit() {
-        ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
-
-        Assertions.assertEquals(TWO_FRAMES,
-                                playback.runLiveFrames(TWO_FRAME_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        // 16 ms are left over: 166 ms owe three frames, 124 ms behind, within the lag limit.
-        Assertions.assertEquals(THREE_FRAMES,
-                                playback.runLiveFrames(THREE_FRAME_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        // 40 ms are left over: 210 ms are 168 ms behind, beyond the lag limit; the schedule restarts with one frame due.
-        Assertions.assertEquals(1, playback.runLiveFrames(LAGGING_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(0, playback.runLiveFrames(0, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-    }
-
-    @Test
-    void run_live_frames_should_run_at_most_the_bound_per_pass_and_keep_the_rest_owed() {
-        ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
-        int frames = 0;
-        int passes = 0;
-
-        // A slow pass owes twenty short frames, within the lag limit of the speed setting: the passes after it run them four at a time.
-        for (long elapsed = SLOW_PASS_MILLISECONDS; ; elapsed = 0) {
-            int ran = playback.runLiveFrames(elapsed, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true);
-
-            if (ran == 0) {
-                break;
-            }
-
-            Assertions.assertTrue(ran <= MAXIMUM_LIVE_FRAMES_PER_PASS, "frames of one pass: " + ran);
-
-            frames += ran;
-            passes++;
-        }
-
-        Assertions.assertTrue(frames >= SLOW_PASS_FRAMES - 1 && frames <= SLOW_PASS_FRAMES, "frames run after the slow pass: " + frames);
-        Assertions.assertTrue(passes <= SLOW_PASS_FRAMES / MAXIMUM_LIVE_FRAMES_PER_PASS + 1, "passes: " + passes);
-
-        // A pass beyond the lag limit restarts the schedule with one frame due.
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(0, playback.runLiveFrames(0, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-    }
-
-    @Test
-    void run_live_frames_should_keep_the_owed_time_of_frames_that_did_not_run() {
-        ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
-
-        // The frame waits for a turn: it is due again in the next pass, however short.
-        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
-        Assertions.assertEquals(1, playback.runLiveFrames(SHORT_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(0, playback.runLiveFrames(SHORT_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-
-        // A wait beyond the lag limit restarts the schedule with one frame due.
-        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-    }
-
-    @Test
-    void run_live_frames_should_run_one_frame_per_pass_without_a_frame_duration() {
-        ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
-
-        Assertions.assertEquals(1, playback.runLiveFrames(0, 0, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, 0, FASTEST_LAG_LIMIT, () -> true));
-    }
-
-    @Test
-    void live_pacing_catches_up_after_a_short_turn_wait_without_losing_frames() {
-        int[] waiting = this.runLivePasses(true);
-        int[] steady = this.runLivePasses(false);
-
-        Assertions.assertEquals(FRAMES_BEFORE_WAIT, waiting[1], "frames when the wait ends");
-        Assertions.assertTrue(waiting[2] >= TWO_FRAMES, "frames of the pass after the wait: " + waiting[2]);
-        Assertions.assertEquals(steady[0], waiting[0], "a wait shorter than the lag limit loses no frame");
-    }
-
-    /**
-     * Runs a second of live passes as the client does: each pass runs its due frames until a frame's turn has not arrived, which keeps its time.
-     *
-     * @param wait whether the turns after frame {@link #FRAMES_BEFORE_WAIT} arrive only at {@link #WAIT_END_MILLISECONDS}
-     * @return the frames run in the second, the frames run before the wait ended, and the frames of the first pass after it
-     */
-    private int @NotNull [] runLivePasses(boolean wait) {
-        ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
-        int[] frames = {0};
-        int framesBeforeWaitEnd = 0;
-        int firstPassAfterWait = 0;
-
-        for (int now = PASS_MILLISECONDS; now <= RUN_MILLISECONDS; now += PASS_MILLISECONDS) {
-            boolean turnsHeld = wait && now >= WAIT_START_MILLISECONDS && now < WAIT_END_MILLISECONDS;
-            int ran = playback.runLiveFrames(PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> {
-                if (turnsHeld && frames[0] >= FRAMES_BEFORE_WAIT) {
-                    return false;
-                }
-
-                frames[0]++;
-
-                return true;
-            });
-
-            if (now < WAIT_END_MILLISECONDS) {
-                framesBeforeWaitEnd = frames[0];
-            } else if (now - PASS_MILLISECONDS < WAIT_END_MILLISECONDS) {
-                firstPassAfterWait = ran;
-            }
-        }
-
-        return new int[]{frames[0], framesBeforeWaitEnd, firstPassAfterWait};
     }
 
     @Test

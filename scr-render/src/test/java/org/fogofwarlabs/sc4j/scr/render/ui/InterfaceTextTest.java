@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -77,7 +76,7 @@ final class InterfaceTextTest {
      * The advance of a text's characters before an end index as the whole text draws them: codes advance nothing, and each glyph is kerned
      * with the next glyph of the text past the codes between them.
      */
-    private static final @NotNull ToDoubleBiFunction<String, Integer> KERNED_MEASURE = (text, end) -> {
+    private static final @NotNull LineMeasure KERNED_MEASURE = (text, end) -> {
         int width = 0;
 
         for (int index = 0; index < end; index++) {

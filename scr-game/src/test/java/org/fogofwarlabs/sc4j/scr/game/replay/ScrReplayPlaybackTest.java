@@ -112,7 +112,7 @@ final class ScrReplayPlaybackTest {
         player.seek(SEEK_TO_TICK);
 
         Assertions.assertEquals(List.of(), previousGames);
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertSame(game, player.getSimulation().getGame());
         Assertions.assertEquals(SEEK_TO_TICK, player.getTick());
 
@@ -181,7 +181,7 @@ final class ScrReplayPlaybackTest {
         player.seek(SEEK_TO_TICK);
         straight.seek(SEEK_TO_TICK);
 
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertEquals(straight.getTick(), player.getTick());
         Assertions.assertEquals(readCompletedFrames(straight), readCompletedFrames(player));
         Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), player.getSimulation().getGame().computeStateHash());

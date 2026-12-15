@@ -507,7 +507,7 @@ final class LanLobbyTest {
                 // The joiner's own lobby table resolves with the host's seed; it plays its own record (ID 1).
                 game = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalId());
                 game.attachNetwork(new LanTurnTransport(session, () -> {
-                }), GAME_TURNS_IN_TRANSIT, true);
+                }), GAME_TURNS_IN_TRANSIT);
             }
 
             if (game.exchangeTurn(frame)) {

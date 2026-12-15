@@ -106,7 +106,6 @@ public final class Wireframe {
     private static final int NO_SHIELD_ENTRY = -1;
     private static final int DAMAGE_CELL_COUNT = 4;
     private static final int SHIELD_CELL_COUNT = 2;
-    private static final int HIT_POINT_FRACTION_BITS = 8;
 
 
     /**
@@ -207,7 +206,7 @@ public final class Wireframe {
         int maximumShields = units.getShieldAmount(UnitQueries.getDisplayedType(units, unit));
 
         if (units.getShieldEnabled(type) != 0 && maximumShields != 0) {
-            int shieldRow = (unit.getShieldPoints() >> HIT_POINT_FRACTION_BITS) * SHIELD_FULL_ROW / maximumShields;
+            int shieldRow = UnitQueries.getShieldPoints(unit) * SHIELD_FULL_ROW / maximumShields;
 
             for (int cell = 0; cell < SHIELD_CELL_COUNT; cell++) {
                 entries[DAMAGE_CELL_COUNT + cell] = readTintEntry(SHIELD_ROWS + cell + (long) shieldRow * SHIELD_CELL_COUNT);

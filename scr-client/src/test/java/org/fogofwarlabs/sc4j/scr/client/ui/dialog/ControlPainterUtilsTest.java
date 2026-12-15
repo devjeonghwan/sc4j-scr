@@ -36,6 +36,10 @@ final class ControlPainterUtilsTest {
      * The text color of a page's text input.
      */
     private static final int PAGE_TEXT_COLOR = 0x89F85CFF;
+    /**
+     * The look of a page's text input.
+     */
+    private static final @NotNull EditTextStyle PAGE_INPUT_STYLE = EditTextStyle.createWebPanel(PAGE_TEXT_COLOR);
     private static final int MAXIMUM_LENGTH = 78;
     private static final long TIME = 0;
 
@@ -76,10 +80,10 @@ final class ControlPainterUtilsTest {
      *
      * @param edit    the edit text
      * @param focused whether the control has the keyboard focus
-     * @param color   the text color of a page's text input, or {@code 0} for a dialog edit control
+     * @param style   the look of the edit text
      * @return the painter that recorded the draw
      */
-    private static @NotNull RecordingDialogPainter drawEditText(@NotNull EditText edit, boolean focused, int color) {
+    private static @NotNull RecordingDialogPainter drawEditText(@NotNull EditText edit, boolean focused, @NotNull EditTextStyle style) {
         RecordingDialogPainter painter = new RecordingDialogPainter(RecordingDialogPainter.KERNED_MEASURE);
 
         ControlPainterUtils.drawEditText(painter,
@@ -90,8 +94,7 @@ final class ControlPainterUtilsTest {
                                          EDIT_RIGHT, EDIT_HEIGHT,
                                          EDIT_RIGHT,
                                          focused,
-                                         DialogPainter.CODE_TEXT,
-                                         color);
+                                         style);
 
         return painter;
     }
@@ -134,7 +137,7 @@ final class ControlPainterUtilsTest {
 
         edit.moveCaret(1, false, TIME);
 
-        RecordingDialogPainter painter = drawEditText(edit, true, PAGE_TEXT_COLOR);
+        RecordingDialogPainter painter = drawEditText(edit, true, PAGE_INPUT_STYLE);
         float caretWidth = 1 / RecordingDialogPainter.SCALE;
 
         // The text is drawn without the caret glyph; A advances 9 - 1.5 before V, so the caret stands at 7.5, one screen pixel wide, one line tall.
@@ -146,20 +149,20 @@ final class ControlPainterUtilsTest {
         edit.moveCaret(4, false, TIME);
 
         Assertions.assertArrayEquals(new float[]{133, LINE_TOP, caretWidth, RecordingDialogPainter.LINE_HEIGHT},
-                                     drawEditText(edit, true, PAGE_TEXT_COLOR).getFills().getFirst());
+                                     drawEditText(edit, true, PAGE_INPUT_STYLE).getFills().getFirst());
     }
 
     @Test
     void draw_edit_text_should_hide_a_page_input_caret_without_focus_or_with_a_selection() {
         EditText edit = createTypedEditText("AVAV");
 
-        Assertions.assertTrue(drawEditText(edit, false, PAGE_TEXT_COLOR).getFills().isEmpty());
+        Assertions.assertTrue(drawEditText(edit, false, PAGE_INPUT_STYLE).getFills().isEmpty());
 
         // The selection [1, 3) is filled from floor(7.5) over ceil(24 - 7.5); no caret is drawn with it.
         edit.moveCaret(1, false, TIME);
         edit.moveCaret(3, true, TIME);
 
-        List<float[]> fills = drawEditText(edit, true, PAGE_TEXT_COLOR).getFills();
+        List<float[]> fills = drawEditText(edit, true, PAGE_INPUT_STYLE).getFills();
 
         Assertions.assertEquals(1, fills.size());
         Assertions.assertArrayEquals(new float[]{107, LINE_TOP, 17, FILL_HEIGHT}, fills.getFirst());
@@ -171,7 +174,7 @@ final class ControlPainterUtilsTest {
 
         edit.moveCaret(1, false, TIME);
 
-        RecordingDialogPainter painter = drawEditText(edit, true, 0);
+        RecordingDialogPainter painter = drawEditText(edit, true, EditTextStyle.CLASSIC);
 
         Assertions.assertEquals("A" + EditText.CARET + "VAV", painter.getCodeTexts().getLast());
         Assertions.assertTrue(painter.getFills().isEmpty());

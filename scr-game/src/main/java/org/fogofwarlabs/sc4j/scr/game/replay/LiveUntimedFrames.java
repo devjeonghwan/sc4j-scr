@@ -16,7 +16,7 @@ public final class LiveUntimedFrames implements UntimedTicks {
      *
      * @param frameRunner the frame runner of the live game, which holds its live frame duration
      */
-    public LiveUntimedFrames(@NotNull ReplayFrameRunner frameRunner) {
+    LiveUntimedFrames(@NotNull ReplayFrameRunner frameRunner) {
         this.frameRunner = frameRunner;
     }
 

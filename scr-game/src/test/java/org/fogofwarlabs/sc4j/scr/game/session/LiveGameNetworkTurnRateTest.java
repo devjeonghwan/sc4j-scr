@@ -62,7 +62,7 @@ final class LiveGameNetworkTurnRateTest {
                                          GAME_SEED);
             LiveSessionScenario.Loopback network = new LiveSessionScenario.Loopback();
 
-            game.attachNetwork(network, TURNS_IN_TRANSIT, true);
+            game.attachNetwork(network, TURNS_IN_TRANSIT);
 
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),

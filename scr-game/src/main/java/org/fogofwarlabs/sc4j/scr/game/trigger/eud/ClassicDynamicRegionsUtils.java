@@ -5,9 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -453,11 +451,11 @@ public final class ClassicDynamicRegionsUtils {
          * that moment: the address space then reads aligned DWORDs from the array instead of calling {@link #readDword}. Writes still go through
          * the region. The array stays the same for the life of the region; the address space reads it when the region is added.
          *
-         * @return the bytes of the string section ({@link MapStringSection#getBytes()}), which callers only read
+         * @return the array that holds the bytes of the string section ({@link MapStringSection#getBackingBytes()}), which callers only read
          */
         @Override
         public byte @NotNull [] getPlainBytes() {
-            return this.strings.getBytes();
+            return this.strings.getBackingBytes();
         }
 
         /**
@@ -520,21 +518,6 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Applies a SetDeaths modification to an aligned DWORD. Set To stores the amount without reading the current value;
-         * other modifiers read and modify it.
-         *
-         * @param offset   the byte offset of the DWORD, with four bytes inside the region
-         * @param modifier the trigger modifier ({@link TriggerModifiers})
-         * @param amount   the amount
-         */
-        @Override
-        public void writeModified(int offset, int modifier, int amount) {
-            int value = modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.strings.readDword(offset), modifier, amount);
-
-            this.strings.writeDword(offset, value);
-        }
-
-        /**
          * Stores one byte, changing the domain state that holds it.
          *
          * @param offset the byte offset, below {@link #getSize()}
@@ -570,7 +553,7 @@ public final class ClassicDynamicRegionsUtils {
             long changeCount = this.strings.getChangeCount();
 
             if (changeCount != this.digestChangeCount) {
-                this.digest            = Arrays.hashCode(this.strings.getBytes());
+                this.digest            = this.strings.computeBytesHash();
                 this.digestChangeCount = changeCount;
             }
 

@@ -8,7 +8,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -578,10 +577,7 @@ public final class InterfaceText {
      * @param trueType whether the caret glyph takes the TrueType glyph path ({@link InterfaceFont#isTrueType})
      * @return the pen of the caret glyph in interface pixels
      */
-    static float findCaretPen(@NotNull String line, int caret,
-                              float x, int @NotNull [] shifts,
-                              @NotNull ToDoubleBiFunction<String, Integer> measure,
-                              boolean trueType) {
+    static float findCaretPen(@NotNull String line, int caret, float x, int @NotNull [] shifts, @NotNull LineMeasure measure, boolean trueType) {
         float pen = x;
         int start = 0;
         int shift = 0;
@@ -594,12 +590,12 @@ public final class InterfaceText {
             String segment = line.substring(start, index);
 
             if (caret < index) {
-                pen += (float) measure.applyAsDouble(segment, caret + 1 - start);
+                pen += measure.measure(segment, caret + 1 - start);
 
                 break;
             }
 
-            pen += (float) measure.applyAsDouble(segment, segment.length()) + (shift < shifts.length ? shifts[shift++] : 0);
+            pen += measure.measure(segment, segment.length()) + (shift < shifts.length ? shifts[shift++] : 0);
             start = index + 1;
         }
 

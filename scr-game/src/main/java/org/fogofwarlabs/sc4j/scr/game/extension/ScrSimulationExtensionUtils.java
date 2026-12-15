@@ -22,6 +22,14 @@ public final class ScrSimulationExtensionUtils {
                                                                                                   .toList();
 
     /**
+     * @return the extensions in the order of the service file
+     */
+    static @NotNull List<@NotNull ScrSimulationExtension> getExtensions() {
+        return EXTENSIONS;
+    }
+
+
+    /**
      * Lets every extension create its simulation plugin of a game ({@link ScrSimulationExtension#createPlugin}). When an extension fails, the
      * plugins created before are closed in reverse extension order ({@link ScrSimulationPlugin#close()}), their close failures suppressed in the
      * extension's failure.

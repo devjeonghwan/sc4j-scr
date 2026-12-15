@@ -84,9 +84,8 @@ final class LiveGameNetworkTest {
     private static final int SYNC_FIRST_ROW_BYTE = 5;
 
     /**
-     * The command types of the Keep Alive, Stop and Select commands.
+     * The command types of the Stop and Select commands.
      */
-    private static final int KEEP_ALIVE_COMMAND_TYPE = 0x05;
     private static final int STOP_COMMAND_TYPE = 0x1A;
     private static final int SELECT_COMMAND_TYPE = 0x63;
 
@@ -249,15 +248,17 @@ final class LiveGameNetworkTest {
         LiveGame host = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, HOST_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
         LiveGame joiner = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, JOINER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
 
-        host.attachNetwork(network.createTransport(0), TURNS_IN_TRANSIT, true);
-        joiner.attachNetwork(network.createTransport(1), TURNS_IN_TRANSIT, false);
+        host.attachNetwork(network.createTransport(0), TURNS_IN_TRANSIT);
+        joiner.attachNetwork(network.createTransport(1), TURNS_IN_TRANSIT);
 
         // Alone, the host tops up its four turns in transit and waits.
         Assertions.assertFalse(host.exchangeTurn(0));
         Assertions.assertEquals(4, network.sent.getFirst().size());
-        Assertions.assertArrayEquals(new byte[]{KEEP_ALIVE_COMMAND_TYPE},
-                                     network.sent.getFirst().getFirst(),
-                                     "the host sends Keep Alive instead of Sync");
+
+        byte[] firstTurn = network.sent.getFirst().getFirst();
+
+        Assertions.assertEquals(OutgoingTurnBuffer.SYNC_COMMAND_LENGTH, firstTurn.length, "the host's first turn holds only the Sync command");
+        Assertions.assertEquals(OutgoingTurnBuffer.SYNC_COMMAND, firstTurn[0]);
 
         // The joiner's first exchange sends its four turns, runs the game start step (turn 0) and completes frame 0 (turn 1); the host's then
         // completes too.
@@ -302,7 +303,7 @@ final class LiveGameNetworkTest {
             SlowLoopback network = new SlowLoopback();
             List<Integer> turnFrames = new ArrayList<>();
 
-            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT, true);
+            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT);
 
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),
@@ -339,8 +340,8 @@ final class LiveGameNetworkTest {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
-            // Without Keep Alive turns, every turn sent carries the newest Sync record.
-            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT, false);
+            // Every turn sent carries the newest Sync record.
+            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT);
 
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),
@@ -383,7 +384,7 @@ final class LiveGameNetworkTest {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
-            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT, true);
+            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT);
 
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),
@@ -432,7 +433,7 @@ final class LiveGameNetworkTest {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
-            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT, true);
+            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT);
 
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),
@@ -487,8 +488,8 @@ final class LiveGameNetworkTest {
         LiveGame host = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, HOST_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
         LiveGame joiner = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, JOINER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
 
-        host.attachNetwork(network.createTransport(0), TURNS_IN_TRANSIT, true);
-        joiner.attachNetwork(network.createTransport(1), TURNS_IN_TRANSIT, false);
+        host.attachNetwork(network.createTransport(0), TURNS_IN_TRANSIT);
+        joiner.attachNetwork(network.createTransport(1), TURNS_IN_TRANSIT);
 
         Assertions.assertFalse(host.exchangeTurn(0));
         Assertions.assertTrue(joiner.exchangeTurn(0));

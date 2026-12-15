@@ -44,7 +44,7 @@ public final class MapVisibility {
      */
     private static final int CONTROL_COUNT = 5;
     /**
-     * The cheats that reveal the map, which are cleared while cheats are refused.
+     * The cheats that reveal the map, which are cleared while the session refuses cheats ({@link GameCheats#areCheatsRefused()}).
      */
     private static final int REVEAL_CHEATS = GameCheats.BLACK_SHEEP_WALL | GameCheats.WAR_AINT_WHAT_IT_USED_TO_BE;
     /**
@@ -101,7 +101,6 @@ public final class MapVisibility {
     private final @NotNull TerrainTileset terrain;
 
     private final int visibilityOverride;
-    private final boolean singlePlayerCheats;
     private int cheatFlags;
     private int visibilityFlags;
 
@@ -109,26 +108,13 @@ public final class MapVisibility {
     private int displayDirty;
 
     /**
-     * Creates a {@link MapVisibility} instance with the retained rendering and visibility controls, where a set shared mode byte refuses cheats
-     * ({@link #areCheatsRefused()}).
+     * Creates a {@link MapVisibility} instance with the retained rendering and visibility controls.
      *
      * @param terrain  the installed CV5 records
      * @param controls the shared mode BYTE, the cheat DWORD, the display BYTE, the graphics refresh BYTE and the display refresh DWORD, in that order
      * @throws IllegalArgumentException if the control array does not hold the five fields
      */
     public MapVisibility(@NotNull TerrainTileset terrain, int @NotNull [] controls) {
-        this(terrain, controls, false);
-    }
-
-    /**
-     * Creates a {@link MapVisibility} instance with the retained rendering and visibility controls.
-     *
-     * @param terrain            the installed CV5 records
-     * @param controls           the shared mode BYTE, the cheat DWORD, the display BYTE, the graphics refresh BYTE and the display refresh DWORD, in that order
-     * @param singlePlayerCheats whether cheats apply as in a single-player game although the shared mode byte is set
-     * @throws IllegalArgumentException if the control array does not hold the five fields
-     */
-    public MapVisibility(@NotNull TerrainTileset terrain, int @NotNull [] controls, boolean singlePlayerCheats) {
         if (controls.length != CONTROL_COUNT) {
             throw Exceptions.newIllegalArgumentException("Native map visibility requires five established control fields.");
         }
@@ -136,7 +122,6 @@ public final class MapVisibility {
         this.terrain = terrain;
 
         this.visibilityOverride = controls[CONTROL_VISIBILITY_OVERRIDE] & BYTE_MASK;
-        this.singlePlayerCheats = singlePlayerCheats;
         this.cheatFlags         = controls[CONTROL_CHEAT_FLAGS];
         this.visibilityFlags    = controls[CONTROL_VISIBILITY_FLAGS] & BYTE_MASK;
 
@@ -149,15 +134,6 @@ public final class MapVisibility {
      */
     public int getVisibilityOverride() {
         return this.visibilityOverride;
-    }
-
-    /**
-     * Tests whether cheats are refused: cheat commands are refused and the reveal cheats are cleared.
-     *
-     * @return {@code true} if the shared mode byte is set and cheats do not apply as in a single-player game, {@code false} otherwise
-     */
-    public boolean areCheatsRefused() {
-        return this.visibilityOverride != 0 && !this.singlePlayerCheats;
     }
 
     /**
@@ -245,14 +221,15 @@ public final class MapVisibility {
     }
 
     /**
-     * Applies the complete visibility reset: while cheats are refused ({@link #areCheatsRefused()}) the reveal cheats are cleared; the display byte
-     * records the reset while its refresh bit is clear; unless a reveal cheat is active the display is refreshed and every tile is marked unseen
-     * ({@link GameMap#resetVisibility()}).
+     * Applies the complete visibility reset: while the session refuses cheats ({@link GameCheats#areCheatsRefused()}) the reveal cheats are
+     * cleared; the display byte records the reset while its refresh bit is clear; unless a reveal cheat is active the display is refreshed and
+     * every tile is marked unseen ({@link GameMap#resetVisibility()}).
      *
-     * @param map the map with the per-tile visibility DWORDs
+     * @param map    the map with the per-tile visibility DWORDs
+     * @param cheats the cheats of the game, which tell whether the session refuses cheats
      */
-    public void resetVisibility(@NotNull GameMap map) {
-        if (this.areCheatsRefused()) {
+    public void resetVisibility(@NotNull GameMap map, @NotNull GameCheats cheats) {
+        if (cheats.areCheatsRefused()) {
             this.cheatFlags &= ~REVEAL_CHEATS;
         }
 
@@ -269,14 +246,15 @@ public final class MapVisibility {
     }
 
     /**
-     * Applies the reveal-cheat update: while cheats are refused ({@link #areCheatsRefused()}) the reveal cheats are cleared;
+     * Applies the reveal-cheat update: while the session refuses cheats ({@link GameCheats#areCheatsRefused()}) the reveal cheats are cleared;
      * {@link GameCheats#BLACK_SHEEP_WALL} clears every tile's not-visible and not-explored bits, otherwise
      * {@link GameCheats#WAR_AINT_WHAT_IT_USED_TO_BE} clears the not-visible bits; either then refreshes the display ({@link #refreshDisplay()}).
      *
-     * @param map the map with the per-tile visibility DWORDs
+     * @param map    the map with the per-tile visibility DWORDs
+     * @param cheats the cheats of the game, which tell whether the session refuses cheats
      */
-    public void applyRevealCheat(@NotNull GameMap map) {
-        if (this.areCheatsRefused()) {
+    public void applyRevealCheat(@NotNull GameMap map, @NotNull GameCheats cheats) {
+        if (cheats.areCheatsRefused()) {
             this.cheatFlags &= ~REVEAL_CHEATS;
         }
 

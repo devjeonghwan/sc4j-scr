@@ -30,6 +30,8 @@ import java.io.IOException;
  * <p>
  * The state snapshot holds the game's speed configuration and the controls that change after creation ({@link #writeSnapshot}); the game
  * system writes it with its own part ({@link Game#writeSnapshot}).
+ * <p>
+ * The runner gives the frame timing of the live game loop and the live frame schedule that paces it ({@link #getLivePacing()}).
  */
 public final class ReplayFrameRunner implements SnapshotContributor {
     private static final int VIEWPORT_VALUE_COUNT = 4;
@@ -54,6 +56,8 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     private final int instructionLimit;
     private final int triggerPhaseGate;
     private final int triggersEnabledWhileGated;
+
+    private final @NotNull LivePacing livePacing;
 
     private boolean replayFlag;
     private int gameSpeedOption;
@@ -108,6 +112,8 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.triggerPhaseGate          = triggerPhaseGate;
         this.triggersEnabledWhileGated = triggersEnabledWhileGated & BYTE_MASK;
 
+        this.livePacing = new LivePacing(this);
+
         this.replayFlag      = true;
         this.gameSpeedOption = -1;
 
@@ -136,23 +142,36 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return the speed setting of the live game loop: the requested speed, or the lobby speed while none is requested
+     * @return the speed setting of the live game loop from {@code 0} through {@code 6} ({@link GameSpeed#selectLiveSpeed})
      */
     public int getLiveSpeed() {
-        int requestedSpeed = this.game.getRequestedGameSpeed();
-
-        return requestedSpeed >= 0 ? requestedSpeed : this.lobbySpeed;
+        return GameSpeed.selectLiveSpeed(this.game.getRequestedGameSpeed(), this.lobbySpeed);
     }
 
     /**
-     * Returns the frame duration of the live game loop: the duration of the requested speed, or of the lobby speed while none is requested, the
-     * override duration when an override is selected ({@link GameSpeed#getLiveDuration}), as the duration table holds it, which may be {@code 0}
-     * or less.
+     * Returns the frame duration of the live game loop at its speed setting ({@link #getLiveSpeed()}), the override duration when an override is
+     * selected, as the duration table holds it ({@link GameSpeed#getDuration}), which may be {@code 0} or less.
      *
      * @return the frame duration in milliseconds
      */
     public int getLiveDuration() {
-        return this.timing.getLiveDuration(this.game.getRequestedGameSpeed(), this.lobbySpeed);
+        return this.timing.getDuration(this.getLiveSpeed());
+    }
+
+    /**
+     * Returns the tick rate of the live game loop: one tick of its frame duration, clamped ({@link GameSpeed#getLiveTickRate}).
+     *
+     * @return the tick rate
+     */
+    public @NotNull TickRate getLiveTickRate() {
+        return this.timing.getLiveTickRate(this.getLiveSpeed());
+    }
+
+    /**
+     * @return the live frame schedule of the game, which paces its frames at the live game loop's timing
+     */
+    public @NotNull LivePacing getLivePacing() {
+        return this.livePacing;
     }
 
     /**
@@ -243,12 +262,11 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * Sets the tick rate of the live game loop on the engine clock when it changed: one tick of the duration of the requested speed, or of the
-     * lobby speed while none is requested, the override duration when an override is selected ({@link GameSpeed#getLiveTickRate}).
+     * Sets the tick rate of the live game loop on the engine clock when it changed ({@link #getLiveTickRate()}).
      */
     private void updateTickRate() {
         GameClock clock = this.game.getEngineGame().getClock();
-        TickRate tickRate = this.timing.getLiveTickRate(this.game.getRequestedGameSpeed(), this.lobbySpeed);
+        TickRate tickRate = this.getLiveTickRate();
 
         if (!clock.getTickRate().equals(tickRate)) {
             clock.setTickRate(tickRate);

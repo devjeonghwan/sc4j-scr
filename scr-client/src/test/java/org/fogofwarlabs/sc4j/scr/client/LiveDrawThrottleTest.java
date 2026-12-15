@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
@@ -178,10 +179,10 @@ final class LiveDrawThrottleTest {
          * @param now the host time in milliseconds
          */
         private void runPass(int now) {
-            int frameDuration = this.runtime.getFrameTiming().getDuration(GameSpeed.FASTEST);
-            int lagLimit = GameSpeed.getLagLimit(GameSpeed.FASTEST);
+            ReplayFrameRunner frameRunner = this.runtime.getGame().requireReplayFrameRunner();
+            int frameDuration = frameRunner.getLiveDuration();
 
-            this.playback.runLiveFrames(now - this.lastPass, frameDuration, lagLimit, () -> this.runFrame(frameDuration));
+            this.playback.runLiveFrames(now - this.lastPass, frameRunner.getLivePacing(), () -> this.runFrame(frameDuration));
 
             this.lastPass = now;
 
@@ -299,7 +300,7 @@ final class LiveDrawThrottleTest {
 
                 LiveGame game = new LiveGame(setup, GAME_SEED);
 
-                game.attachNetwork(network.createTransport(index), TURNS_IN_TRANSIT, true);
+                game.attachNetwork(network.createTransport(index), TURNS_IN_TRANSIT);
 
                 ReplayRuntime runtime = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData),
                                                                      gameData,

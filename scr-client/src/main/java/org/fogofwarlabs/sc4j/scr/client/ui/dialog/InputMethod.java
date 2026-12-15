@@ -20,7 +20,7 @@ import java.util.Locale;
  * The edit controls and the chat prompt report whether one of them takes text ({@link #setTextInput}); the engine client turns the window's
  * input method on while a dialog's text input control or the chat prompt (through the open dialogs or the scene) takes text, and off otherwise.
  */
-public final class InputMethod {
+public final class InputMethod implements CompositionState {
     private static final int INPUT_JAPANESE = 1;
     private static final int INPUT_KOREAN = 2;
     private static final int INPUT_CHINESE_TRADITIONAL = 3;
@@ -61,9 +61,14 @@ public final class InputMethod {
      *
      * @param method the window's input method
      * @param sink   where the composition's input events go (the window's key and character paths)
+     * @return the bound input method
      */
-    public static void install(@NotNull TextInputMethod method, @NotNull Sink sink) {
-        current = new InputMethod(method, sink);
+    public static @NotNull InputMethod install(@NotNull TextInputMethod method, @NotNull Sink sink) {
+        InputMethod binding = new InputMethod(method, sink);
+
+        current = binding;
+
+        return binding;
     }
 
     /**
@@ -141,18 +146,6 @@ public final class InputMethod {
         if (binding != null && binding.inserting) {
             binding.rejected = true;
         }
-    }
-
-    /**
-     * Tells whether a composition is shown in the focused edit while an edit control takes text. The window's input method then takes the caret
-     * keys that move within the composition; the key presses that a composition update sends through the input sink come while none is shown.
-     *
-     * @return {@code true} if a composition is shown, {@code false} otherwise and without a bound input method
-     */
-    public static boolean isComposing() {
-        InputMethod binding = findTakingText();
-
-        return binding != null && binding.composing;
     }
 
     /**
@@ -312,6 +305,18 @@ public final class InputMethod {
         this.clauseStart  = 0;
         this.clauseEnd    = 0;
         this.clauseCursor = 0;
+    }
+
+    /**
+     * Tells whether a composition is shown in the focused edit while an edit control or the chat prompt takes text. The window's input method
+     * then takes the caret keys that move within the composition; the key presses that a composition update sends through the input sink come
+     * while none is shown.
+     *
+     * @return {@code true} if a composition is shown, {@code false} otherwise
+     */
+    @Override
+    public boolean isComposing() {
+        return this.takingText && this.composing;
     }
 
 

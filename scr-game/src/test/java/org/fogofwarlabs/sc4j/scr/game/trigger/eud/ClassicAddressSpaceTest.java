@@ -222,17 +222,9 @@ final class ClassicAddressSpaceTest {
      * @return the names of the parts that differ
      */
     private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
-        List<String> different = new ArrayList<>();
-
         Assertions.assertEquals(first.getNames(), second.getNames());
 
-        for (int index = 0; index < first.getCount(); index++) {
-            if (first.getValue(index) != second.getValue(index)) {
-                different.add(first.getName(index));
-            }
-        }
-
-        return different;
+        return first.findDifferentParts(second);
     }
 
     /**

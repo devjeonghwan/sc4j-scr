@@ -256,7 +256,7 @@ final class LanSyncCaptureTest {
                 return List.of(new PeerTurn(NetworkPeerUtils.getPeer(1 - localPlayerId), others),
                                new PeerTurn(NetworkPeerUtils.getPeer(localPlayerId), own));
             }
-        }, TURNS_IN_TRANSIT, false);
+        }, TURNS_IN_TRANSIT);
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),

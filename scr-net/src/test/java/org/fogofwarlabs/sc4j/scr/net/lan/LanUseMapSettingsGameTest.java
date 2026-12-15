@@ -226,7 +226,7 @@ final class LanUseMapSettingsGameTest {
         MeleeGameSetup setup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(setup, lobby.getSeed(), session.getLocalId());
 
-        live.attachNetwork(new LanTurnTransport(session, network::deliver), TURNS_IN_TRANSIT, false);
+        live.attachNetwork(new LanTurnTransport(session, network::deliver), TURNS_IN_TRANSIT);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                              data,

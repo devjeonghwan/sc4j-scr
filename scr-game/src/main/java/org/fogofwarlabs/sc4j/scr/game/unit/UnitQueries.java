@@ -39,7 +39,7 @@ public final class UnitQueries {
      */
     private static final int NO_HANGAR = 0xFF;
     /**
-     * The number of fraction bits of the hit points and the shield points.
+     * The number of fraction bits of the stored hit points, shield points and energy.
      */
     private static final int POINT_FRACTION_BITS = 8;
     /**
@@ -104,7 +104,7 @@ public final class UnitQueries {
      * @return the maximum hit points
      */
     public static int getMaximumHitPoints(int maximumHitPoints, @NotNull Unit unit) {
-        int maximum = maximumHitPoints >> POINT_FRACTION_BITS;
+        int maximum = toWholePoints(maximumHitPoints);
 
         if (maximum != 0) {
             return maximum;
@@ -147,7 +147,7 @@ public final class UnitQueries {
      * @return the life in whole points
      */
     public static int getLife(@NotNull ScrUnitTypeView units, @NotNull Unit unit) {
-        int shields = units.getShieldEnabled(unit.getUnitId()) != 0 ? unit.getShieldPoints() >> POINT_FRACTION_BITS : 0;
+        int shields = units.getShieldEnabled(unit.getUnitId()) != 0 ? getShieldPoints(unit) : 0;
 
         return getHitPoints(unit) + shields;
     }
@@ -166,6 +166,47 @@ public final class UnitQueries {
         int shields = units.getShieldEnabled(type) != 0 ? units.getShieldAmount(type) : 0;
 
         return getMaximumHitPoints(maximumHitPoints, unit) + shields;
+    }
+
+    /**
+     * Returns the shield points of a unit in whole points, rounded down.
+     *
+     * @param unit the unit
+     * @return the whole shield points
+     */
+    public static int getShieldPoints(@NotNull Unit unit) {
+        return toWholePoints(unit.getShieldPoints());
+    }
+
+    /**
+     * Returns the energy of a unit in whole points, rounded down.
+     *
+     * @param unit the unit
+     * @return the whole energy
+     */
+    public static int getEnergy(@NotNull Unit unit) {
+        return toWholePoints(unit.getEnergy());
+    }
+
+    /**
+     * Converts stored points with eight fraction bits (maximum hit points, shield points, energy and their maximums) to whole points,
+     * rounded down.
+     *
+     * @param points the stored points
+     * @return the whole points
+     */
+    public static int toWholePoints(int points) {
+        return points >> POINT_FRACTION_BITS;
+    }
+
+    /**
+     * Converts whole points (an energy cost) to stored points with eight fraction bits, as the unit stores its energy.
+     *
+     * @param wholePoints the whole points
+     * @return the stored points
+     */
+    public static int toStoredPoints(int wholePoints) {
+        return wholePoints << POINT_FRACTION_BITS;
     }
 
     /**

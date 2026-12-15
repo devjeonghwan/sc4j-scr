@@ -6,11 +6,11 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
+import org.fogofwarlabs.sc4j.scr.render.ui.LineMeasure;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
-import java.util.function.ToDoubleBiFunction;
 
 /**
  * Edits the text of an edit control in the client's look: the engine {@link TextEditModel} holds the text, the limits, the selection, the
@@ -183,7 +183,7 @@ public final class EditText {
      * @param measure the advance of a line's characters before an index as the line is drawn
      * @return the UTF-16 index of the text
      */
-    public int findIndexAt(float x, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+    public int findIndexAt(float x, @NotNull LineMeasure measure) {
         String text = this.model.getText();
         int first = Math.min(this.scroll, text.length());
 
@@ -196,7 +196,7 @@ public final class EditText {
      * @param measure the advance of a line's characters before an index as the line is drawn
      * @return the drawn line without the caret glyph
      */
-    public @NotNull String getDrawnLine(@NotNull ToDoubleBiFunction<String, Integer> measure) {
+    public @NotNull String getDrawnLine(@NotNull LineMeasure measure) {
         String text = this.model.getText();
 
         return this.findDrawnLine(text, Math.min(this.scroll, text.length()), measure);
@@ -212,7 +212,7 @@ public final class EditText {
      * @param measure the advance of a line's characters before an index as the line is drawn
      * @return the drawn line without the caret glyph
      */
-    private @NotNull String findDrawnLine(@NotNull String text, int first, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+    private @NotNull String findDrawnLine(@NotNull String text, int first, @NotNull LineMeasure measure) {
         if (first >= text.length()) {
             return "";
         }
@@ -221,7 +221,7 @@ public final class EditText {
         int end = InterfaceText.findPieceEnd(rest, 0,
                                              this.textWidth - 1,
                                              InterfaceText.WrapMode.CHARACTER,
-                                             piece -> measure.applyAsDouble(piece, piece.length()));
+                                             piece -> measure.measure(piece, piece.length()));
 
         return rest.substring(0, end);
     }
@@ -237,22 +237,22 @@ public final class EditText {
      * @param measure the advance of a line's characters before an index as the line is drawn
      * @return {@code true} if the characters fit the room on the line, {@code false} otherwise
      */
-    private boolean fitsDrawnLine(@NotNull String text, int first, int end, float width, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+    private boolean canFitDrawnLine(@NotNull String text, int first, int end, float width, @NotNull LineMeasure measure) {
         String line = this.findDrawnLine(text, first, measure);
 
-        return end - first <= line.length() && measure.applyAsDouble(line, end - first) < width;
+        return end - first <= line.length() && measure.measure(line, end - first) < width;
     }
 
     /**
      * Updates the first visible character within the supplied text room. CARET mode first brings the caret into view; END mode starts at the
      * text end. Both then step the first visible character back while the characters from it to the caret or the end stay on the line drawn
-     * from it and narrower than the room ({@link #fitsDrawnLine}).
+     * from it and narrower than the room ({@link #canFitDrawnLine}).
      *
      * @param mode    the scroll mode
      * @param width   the room in interface pixels
      * @param measure the advance of a line's characters before an index as the line is drawn
      */
-    public void updateScroll(@NotNull ScrollMode mode, float width, @NotNull ToDoubleBiFunction<String, Integer> measure) {
+    public void updateScroll(@NotNull ScrollMode mode, float width, @NotNull LineMeasure measure) {
         String text = this.model.getText();
         int caret = this.model.getCaret();
 
@@ -267,7 +267,7 @@ public final class EditText {
                 return;
             }
 
-            if (this.fitsDrawnLine(text, this.scroll, caret, width, measure)) {
+            if (this.canFitDrawnLine(text, this.scroll, caret, width, measure)) {
                 return;
             }
 
@@ -278,7 +278,7 @@ public final class EditText {
 
         this.scroll = end;
 
-        while (this.scroll > 0 && this.fitsDrawnLine(text, this.scroll - 1, end, width, measure)) {
+        while (this.scroll > 0 && this.canFitDrawnLine(text, this.scroll - 1, end, width, measure)) {
             this.scroll--;
         }
     }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFont;
+import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -9,11 +10,6 @@ import org.jetbrains.annotations.NotNull;
  * windowed mode or HD2 while the TrueType glyphs are below the full render scale, the smaller set otherwise.
  */
 final class IconTextUtils {
-    /**
-     * The render scale of the HD TrueType glyphs at the full HD asset scale; the larger digit nudges apply only below it.
-     */
-    private static final int FULL_RENDER_SCALE = 4;
-
     /**
      * The larger digit nudge of {@code "0 "}, {@code "3 "} and {@code "5 "}.
      */
@@ -35,7 +31,8 @@ final class IconTextUtils {
 
     /**
      * Returns the HD digit nudge of an icon number by an exact match of its two-character text. The larger set applies in windowed mode or HD2
-     * when the glyphs are measured below the full render scale ({@value #FULL_RENDER_SCALE}); glyphs at the full render scale take the smaller set.
+     * when the glyphs are measured below the full render scale ({@link TrueTypeText#MAXIMUM_RENDER_SCALE}); glyphs at the full render scale take
+     * the smaller set.
      *
      * @param value         the icon number's text
      * @param windowedOrHd2 whether the window is not full screen or the shown asset set is HD2
@@ -43,7 +40,7 @@ final class IconTextUtils {
      * @return the digit nudge in interface pixels
      */
     static int getDigitNudge(@NotNull String value, boolean windowedOrHd2, int renderScale) {
-        boolean larger = windowedOrHd2 && renderScale < FULL_RENDER_SCALE;
+        boolean larger = windowedOrHd2 && renderScale < TrueTypeText.MAXIMUM_RENDER_SCALE;
 
         return switch (value) {
             case "3 ", "5 " -> larger ? WIDE_DIGIT_NUDGE : RAISED_DIGIT_NUDGE;

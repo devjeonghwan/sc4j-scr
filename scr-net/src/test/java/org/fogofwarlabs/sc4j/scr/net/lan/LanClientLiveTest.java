@@ -174,8 +174,8 @@ final class LanClientLiveTest {
             Assertions.assertEquals(HOST_TURN_RATE, hostTransport.getTurnRate().getTurnsPerSecond());
             Assertions.assertEquals(HOST_TURN_RATE, joinerTransport.getTurnRate().getTurnsPerSecond());
 
-            hostGame.attachNetwork(hostTransport, TURNS_IN_TRANSIT, false);
-            joinerGame.attachNetwork(joinerTransport, TURNS_IN_TRANSIT, false);
+            hostGame.attachNetwork(hostTransport, TURNS_IN_TRANSIT);
+            joinerGame.attachNetwork(joinerTransport, TURNS_IN_TRANSIT);
 
             long hostFrame = 0;
             long joinerFrame = 0;

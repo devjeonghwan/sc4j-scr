@@ -313,6 +313,12 @@ final class MapVisibilityTest {
         MessageDigest visibilityDigest = MessageDigest.getInstance(DIGEST_ALGORITHM);
         ByteBuffer cacheOutput = ByteBuffer.allocate(TILE_COUNT * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer visibilityOutput = ByteBuffer.allocate(RESET_CASE_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        GameMap acceptingMap = new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, new int[TILE_COUNT], new int[TILE_COUNT]);
+        GameMap refusingMap = new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, new int[TILE_COUNT], new int[TILE_COUNT]);
+        GameCheats acceptingCheats = Game.create(null, acceptingMap, RANDOM_SEED).getGameCheats();
+        GameCheats refusingCheats = Game.create(null, refusingMap, RANDOM_SEED).getGameCheats();
+
+        refusingCheats.refuseCheats();
 
         for (int caseIndex = 0; caseIndex < CASE_COUNT; caseIndex++) {
             int[] tiles = new int[TILE_COUNT];
@@ -331,20 +337,23 @@ final class MapVisibilityTest {
 
             cacheDigest.update(cacheOutput.array());
 
+            int sharedMode = caseIndex % SHARED_MODE_COUNT;
             int[] controls = {
-                    caseIndex % SHARED_MODE_COUNT,
+                    sharedMode,
                     CHEAT_CASES[caseIndex % CHEAT_CASES.length],
                     caseIndex & BYTE_MASK,
                     GRAPHICS_DIRTY_CONTROL,
                     DISPLAY_DIRTY_CONTROL
             };
             MapVisibility visibility = new MapVisibility(terrain, controls);
+            // A set shared mode byte refuses cheats.
+            GameCheats cheats = sharedMode != 0 ? refusingCheats : acceptingCheats;
 
             for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
                 GameMapScenario.setFlags(map, tileIndex, caseIndex * FLAGS_CASE_STEP + tileIndex * FLAGS_TILE_STEP);
             }
 
-            visibility.resetVisibility(map);
+            visibility.resetVisibility(map, cheats);
 
             visibilityOutput.clear();
 

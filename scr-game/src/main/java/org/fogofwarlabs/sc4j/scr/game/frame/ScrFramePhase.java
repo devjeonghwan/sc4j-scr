@@ -103,7 +103,7 @@ public enum ScrFramePhase {
                                                viewport[GameFrame.VIEWPORT_HORIZONTAL], viewport[GameFrame.VIEWPORT_VERTICAL],
                                                viewport[GameFrame.VIEWPORT_WIDTH], viewport[GameFrame.VIEWPORT_HEIGHT]);
 
-                visibility.resetVisibility(game.getMap());
+                visibility.resetVisibility(game.getMap(), game.getGameCheats());
             }
         }
     },

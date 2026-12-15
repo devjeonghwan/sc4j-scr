@@ -156,13 +156,13 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Toggles classic and HD graphics, as F5 does: the choice is kept in the run's options and applied at once, as the options popup's HD
-     * graphics are.
+     * Toggles classic and HD graphics, as F5 does: HD after classic, classic after HD and HD2. The choice is kept in the run's options and applied
+     * at once, as the options popup's HD graphics are.
      *
      * @return the selected graphics, {@link GraphicsChoice#CLASSIC} or {@link GraphicsChoice#HD}
      */
     @NotNull GraphicsChoice toggleGraphics() {
-        GraphicsChoice next = GraphicsChoice.of(this.selection.getQuality()).getNext();
+        GraphicsChoice next = this.selection.getQuality() == null ? GraphicsChoice.HD : GraphicsChoice.CLASSIC;
 
         this.settings.setOption(ScrOptions.RENDERER, next);
 

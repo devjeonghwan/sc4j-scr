@@ -12,11 +12,6 @@ import java.util.Locale;
  */
 public final class DebugUnitRowUtils {
     /**
-     * The fraction bits of the stored shield points and energy, which are kept in 1/256 units.
-     */
-    private static final int POINT_FRACTION_BITS = 8;
-
-    /**
      * Adds the Selection rows of a unit: its index, type and owner, its position and heading, its hit points, shields and energy in whole points
      * and as the stored 1/256 values, and its status bits.
      *
@@ -27,8 +22,8 @@ public final class DebugUnitRowUtils {
         selection.add("Unit", "index " + unit.getIndex() + "  type " + unit.getUnitId() + "  owner " + unit.getOwnerIndex());
         selection.add("Position", unit.getPositionX() + ", " + unit.getPositionY() + "  heading " + unit.getHeading());
         selection.add("Vitals", "hp " + UnitQueries.getHitPoints(unit) +
-                                "  shield " + (unit.getShieldPoints() >> POINT_FRACTION_BITS) +
-                                "  energy " + (unit.getEnergy() >> POINT_FRACTION_BITS));
+                                "  shield " + UnitQueries.getShieldPoints(unit) +
+                                "  energy " + UnitQueries.getEnergy(unit));
         selection.add("", "raw " + unit.getHitPoints() + "  " + unit.getShieldPoints() + "  " + unit.getEnergy(), DebugPanel.MUTED_COLOR);
         selection.add("Status", String.format(Locale.ROOT, "0x%08X", unit.getStatus()));
     }

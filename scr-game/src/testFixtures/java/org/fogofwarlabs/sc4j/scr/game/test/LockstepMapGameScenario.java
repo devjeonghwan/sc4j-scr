@@ -86,7 +86,7 @@ public final class LockstepMapGameScenario {
 
             LiveGame live = new LiveGame(setup, seed, player);
 
-            live.attachNetwork(network.getTransport(peers.get(player)), TURNS_IN_TRANSIT, false);
+            live.attachNetwork(network.getTransport(peers.get(player)), TURNS_IN_TRANSIT);
 
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath, true);
 

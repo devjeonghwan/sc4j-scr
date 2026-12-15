@@ -18,8 +18,11 @@ import org.jetbrains.annotations.Nullable;
  * A mod with a simulation extension runs games SC:R does not run, so it needs a game identity of its own, as a mod whose game extension provides
  * memory ({@link ScrGameExtension#providesMemory()}): its own LAN join version (the SC:R mod's LAN lobby refuses to start without one) besides
  * its own mod identity for rooms and replays.
+ * <p>
+ * A run of the mod tells the extensions when it opens and closes ({@link ScrRunListener}), so an extension keeps what the games of the run share
+ * and gives its plugins the run's work scope.
  */
-public interface ScrSimulationExtension {
+public interface ScrSimulationExtension extends ScrRunListener {
     /**
      * Creates the extension's simulation plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so
      * every new game, live, replay or loaded save, starts with a new plugin.

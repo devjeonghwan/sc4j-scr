@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.profile.*;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrWorldPass;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
@@ -73,7 +72,7 @@ final class ClientProfile implements ProfileSource {
     private @Nullable SimulationPacer pacer;
     private @Nullable NetworkSession networkSession;
     private final @NotNull List<@NotNull ProfileSource> networkSources;
-    private @Nullable LockstepTransport transport;
+    private @Nullable ProfileSource transportSource;
 
     /**
      * Creates a {@link ClientProfile} instance that adds the SC:R sections to the engine client's profile and measures the world pass's layers.
@@ -101,11 +100,11 @@ final class ClientProfile implements ProfileSource {
 
         this.pacerProfile = new PacerProfile(profile, update);
 
-        this.session        = null;
-        this.pacer          = null;
-        this.networkSession = null;
-        this.networkSources = new ArrayList<>();
-        this.transport      = null;
+        this.session         = null;
+        this.pacer           = null;
+        this.networkSession  = null;
+        this.networkSources  = new ArrayList<>();
+        this.transportSource = null;
 
         worldPass.measureIn(profile, this.world);
         profile.addSource(this);
@@ -156,7 +155,7 @@ final class ClientProfile implements ProfileSource {
 
     /**
      * Follows the client's game at the start of a pass. A game that plays starts a profile session and measures its sound; the game's pacer, its
-     * network session ({@link SessionProfileSource}, a rollback session's costs through {@link TimelineProfileSource}) and a turn stream that
+     * network session ({@link SessionProfileSource}, its timeline's costs through {@link TimelineProfileSource}) and a turn stream that
      * describes itself ({@link ProfileSource}) join the session once they exist; a network session or turn stream that is replaced or goes away
      * takes its sources out. Another game or none ends the session ({@link #end()}).
      *
@@ -191,7 +190,7 @@ final class ClientProfile implements ProfileSource {
             this.detachPacer();
 
             if (currentPacer != null) {
-                currentPacer.setProfile(this.pacerProfile);
+                currentPacer.setObserver(this.pacerProfile);
             }
 
             this.pacer = currentPacer;
@@ -207,15 +206,15 @@ final class ClientProfile implements ProfileSource {
             }
         }
 
-        LockstepTransport currentTransport = playing.findTransport();
+        ProfileSource currentTransportSource = playing.findTransportProfileSource();
 
-        if (currentTransport != this.transport) {
+        if (currentTransportSource != this.transportSource) {
             this.removeTransportSource();
 
-            this.transport = currentTransport;
+            this.transportSource = currentTransportSource;
 
-            if (currentTransport instanceof ProfileSource source) {
-                this.profile.addSource(source);
+            if (currentTransportSource != null) {
+                this.profile.addSource(currentTransportSource);
             }
         }
     }
@@ -313,12 +312,14 @@ final class ClientProfile implements ProfileSource {
     }
 
     private void addNetworkSources(@NotNull NetworkSession network) {
+        TimelineCosts costs = network.findTimelineCosts();
+
         this.networkSession = network;
 
         this.networkSources.add(new SessionProfileSource(network));
 
-        if (network instanceof RollbackSession rollback) {
-            this.networkSources.add(new TimelineProfileSource(rollback.getCosts(), this.pacerProfile.getTicks()));
+        if (costs != null) {
+            this.networkSources.add(new TimelineProfileSource(costs, this.pacerProfile.getTicks()));
         }
 
         for (ProfileSource source : this.networkSources) {
@@ -337,18 +338,20 @@ final class ClientProfile implements ProfileSource {
     }
 
     private void removeTransportSource() {
-        if (this.transport instanceof ProfileSource source) {
+        ProfileSource source = this.transportSource;
+
+        if (source != null) {
             this.profile.removeSource(source);
         }
 
-        this.transport = null;
+        this.transportSource = null;
     }
 
     private void detachPacer() {
         SimulationPacer current = this.pacer;
 
-        if (current != null && current.getProfile() == this.pacerProfile) {
-            current.setProfile(null);
+        if (current != null && current.getObserver() == this.pacerProfile) {
+            current.setObserver(null);
         }
 
         this.pacer = null;

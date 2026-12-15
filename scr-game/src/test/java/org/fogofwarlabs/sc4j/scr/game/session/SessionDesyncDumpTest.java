@@ -120,7 +120,7 @@ final class SessionDesyncDumpTest {
 
                 triggers.setExtendedDeathsOperations(ClassicAddressSpace.create(triggers, scenario.getGame(peer)));
 
-                live.setDesyncDumpTarget(TestWorkUtils.getScope(), peerFolder, DUMP_MAP_NAME, BUILD);
+                live.getDesyncReport().setTarget(TestWorkUtils.getScope(), peerFolder, DUMP_MAP_NAME, BUILD);
                 live.getSessionHashes().attach(scenario.getRuntime(peer).getSimulation(), scenario.getSession(peer).getHashExchange());
             }
 

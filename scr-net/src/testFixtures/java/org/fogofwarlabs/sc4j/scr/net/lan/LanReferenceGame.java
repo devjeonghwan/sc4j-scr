@@ -134,7 +134,7 @@ public final class LanReferenceGame {
 
             LiveGame live = new LiveGame(setups.get(index), seed, playerId);
 
-            live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
+            live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT);
 
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario, gameData, live.getLocalPlayer(), true,
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT, INSTRUCTION_LIMIT);

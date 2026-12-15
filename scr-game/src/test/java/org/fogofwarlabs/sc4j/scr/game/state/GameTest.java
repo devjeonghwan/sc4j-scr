@@ -366,7 +366,7 @@ final class GameTest {
         List<Object> capturedLocalState = localStates.get(capturedTick);
 
         Assertions.assertNotNull(capturedLocalState, "The timeline captured the game at a snapshot interval.");
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertEquals(capturedTick, engineGame.getTick());
         Assertions.assertEquals(hashes[capturedTick - firstTick], engineGame.computeStateHash());
         Assertions.assertEquals(capturedLocalState, describeLocalState(runtime.getGame()));

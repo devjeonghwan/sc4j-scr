@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceImage;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
+import org.fogofwarlabs.sc4j.scr.render.ui.LineMeasure;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -282,6 +283,16 @@ public interface DialogPainter {
      * @return the advance of the characters in interface pixels
      */
     float measure(int slot, @NotNull String line, int end);
+
+    /**
+     * Returns the line measure of a font slot, which measures through {@link #measure(int, String, int)}.
+     *
+     * @param slot the font slot
+     * @return the line measure of the slot
+     */
+    default @NotNull LineMeasure getLineMeasure(int slot) {
+        return (line, end) -> this.measure(slot, line, end);
+    }
 
     /**
      * Selects the font slot of a control.

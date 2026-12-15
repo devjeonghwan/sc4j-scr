@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -171,12 +172,15 @@ public final class MapStringSection {
     }
 
     /**
-     * Returns the section bytes themselves, not a copy, for readers that read them in place; every change goes through {@link #writeByte} or
-     * {@link #writeDword}, which track it.
+     * Returns the array that holds the section bytes, not a copy, for the EUD emulation, which reads the bytes in place.
+     * <p>
+     * Callers must not write to the array: every change goes through {@link #writeByte} or {@link #writeDword}, which track it
+     * ({@link #getChangeCount()}, {@link #findChangeSince}), and the snapshots hold only the tracked changes.
      *
-     * @return the section bytes, which callers only read
+     * @return the array that holds the section bytes, which callers only read
      */
-    public byte @NotNull [] getBytes() {
+    @ApiStatus.Internal
+    public byte @NotNull [] getBackingBytes() {
         return this.bytes;
     }
 
@@ -311,6 +315,15 @@ public final class MapStringSection {
         }
 
         return hash;
+    }
+
+    /**
+     * Computes the hash of the section bytes, as EUD writes left them, with {@link Arrays#hashCode(byte[])}; the registered strings stay out.
+     *
+     * @return the hash of the section bytes
+     */
+    public int computeBytesHash() {
+        return Arrays.hashCode(this.bytes);
     }
 
     /**
@@ -496,7 +509,7 @@ public final class MapStringSection {
             int changedBytes = ((changed & BYTE_LOW_BITS) + BYTE_LOW_BITS | changed) & BYTE_HIGH_BITS;
 
             this.changeCount += Integer.bitCount(changedBytes);
-            this.blockChangeCounts[block]                       = this.changeCount;
+            this.blockChangeCounts[block]                         = this.changeCount;
             this.groupChangeCounts[offset >>> CHANGE_GROUP_SHIFT] = this.changeCount;
 
             return;

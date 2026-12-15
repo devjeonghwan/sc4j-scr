@@ -140,7 +140,6 @@ public final class TargetValidation {
      * The cheat bit of The Gathering.
      */
     private static final int UNLIMITED_ENERGY_CHEAT = GameCheats.THE_GATHERING;
-    private static final int ENERGY_FRACTION_BITS = 8;
 
     private static final int ACTION_NONE = ScrUnitTypeView.RIGHT_CLICK_NONE;
     private static final int ACTION_NORMAL = ScrUnitTypeView.RIGHT_CLICK_MOVE_AND_ATTACK;
@@ -328,7 +327,7 @@ public final class TargetValidation {
         boolean weaponTargeting = orders.getUseWeaponTargeting(order) != 0;
         int weapon = orders.getWeapon(order);
         int technology = orders.getTechnology(order);
-        int energy = technology < ScrTechIds.NONE ? view.requireGameData().getTechTypes().getEnergyCost(technology) << ENERGY_FRACTION_BITS : 0;
+        int energy = technology < ScrTechIds.NONE ? UnitQueries.toStoredPoints(view.requireGameData().getTechTypes().getEnergyCost(technology)) : 0;
         boolean unlimited = (view.getCheatFlags() & UNLIMITED_ENERGY_CHEAT) != 0;
         int[] error = {CommandErrorEvents.NO_ERROR_TEXT};
         boolean accepted = false;

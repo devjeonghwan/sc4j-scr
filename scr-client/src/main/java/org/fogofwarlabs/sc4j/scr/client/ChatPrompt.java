@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.CompositionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.jetbrains.annotations.NotNull;
@@ -18,8 +19,8 @@ import java.util.Set;
 
 /**
  * Keeps the chat edit control and routes client commands locally before live game text. The line takes Backspace and Delete; with the caret
- * keys on ({@link #ChatPrompt(boolean)}) it also takes Left, Right, Home and End as an edit control does, else it leaves them to the map's key
- * scroll. A key the line took stays held by the line until its release or its next press ({@link #isHoldingKey}).
+ * keys on ({@link #ChatPrompt(boolean, CompositionState)}) it also takes Left, Right, Home and End as an edit control does, else it leaves them
+ * to the map's key scroll. A key the line took stays held by the line until its release or its next press ({@link #isHoldingKey}).
  */
 public final class ChatPrompt {
     /**
@@ -158,6 +159,10 @@ public final class ChatPrompt {
      * Whether the open line takes Left, Right, Home and End.
      */
     private final boolean caretKeys;
+    /**
+     * Tells whether the window's input method shows a composition in the line.
+     */
+    private final @NotNull CompositionState composition;
 
     /**
      * The keys whose last press or repeat the line took, until their release or their next press.
@@ -174,10 +179,12 @@ public final class ChatPrompt {
     /**
      * Creates a {@link ChatPrompt} instance with no open line.
      *
-     * @param caretKeys whether the open line takes Left, Right, Home and End ({@link ScrClientExtensionUtils#allowsChatCaretKeys()})
+     * @param caretKeys   whether the open line takes Left, Right, Home and End ({@link ScrClientExtensionUtils#allowsChatCaretKeys()})
+     * @param composition tells whether the window's input method shows a composition in the line
      */
-    ChatPrompt(boolean caretKeys) {
-        this.caretKeys = caretKeys;
+    ChatPrompt(boolean caretKeys, @NotNull CompositionState composition) {
+        this.caretKeys   = caretKeys;
+        this.composition = composition;
 
         this.heldKeys = EnumSet.noneOf(Key.class);
 
@@ -286,7 +293,7 @@ public final class ChatPrompt {
 
     /**
      * Applies a key press or repeat to the open line: Backspace and Delete, and with the caret keys on Left, Right, Home and End, which extend
-     * the selection while Shift is held. While the input method shows a composition ({@link InputMethod#isComposing}), the caret keys go to
+     * the selection while Shift is held. While the input method shows a composition ({@link CompositionState#isComposing}), the caret keys go to
      * the input method: the line takes them and leaves its caret. The line holds a key it takes ({@link #isHoldingKey}).
      *
      * @param key                  the key
@@ -316,7 +323,7 @@ public final class ChatPrompt {
             return false;
         }
 
-        if (!caretKey || !InputMethod.isComposing()) {
+        if (!caretKey || !this.composition.isComposing()) {
             line.press(editing, KeyModifier.SHIFT.isIn(modifiers), hostTimeMilliseconds);
         }
 
