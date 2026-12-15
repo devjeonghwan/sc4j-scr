@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
@@ -696,14 +697,17 @@ public final class HdSceneRenderer implements SceneRenderer {
     private boolean closed;
 
     /**
-     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device.
+     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device with an image set of its own, whose work scope is opened
+     * in the given scope.
      *
+     * @param work   the scope the image set's work scope is opened in
      * @param world  the world renderer whose frame receives the resolved scene
      * @param assets the loaded HD assets of the map's tileset
-     * @throws IOException if the creep-edge textures cannot be decoded
+     * @throws IOException           if the creep-edge textures cannot be decoded
+     * @throws IllegalStateException if the scope is closed
      */
-    public HdSceneRenderer(@NotNull WorldRenderer world, @NotNull HdRenderAssets assets) throws IOException {
-        this(world, assets, new HdImageSet(assets.getAnimations(), false, world.getDevice()), true);
+    public HdSceneRenderer(@NotNull WorkScope work, @NotNull WorldRenderer world, @NotNull HdRenderAssets assets) throws IOException {
+        this(world, assets, new HdImageSet(work, assets.getAnimations(), false, world.getDevice()), true);
     }
 
     /**

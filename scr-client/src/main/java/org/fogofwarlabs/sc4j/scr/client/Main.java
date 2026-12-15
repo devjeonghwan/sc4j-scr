@@ -667,7 +667,8 @@ public final class Main implements PresentationSink {
         SavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
-            ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory, clientContext.getInstallation(),
+            ClientSession started = ClientSession.startNetworkSavedGame(clientContext.getWork(), gameDirectory,
+                                                                        clientContext.getInstallation(),
                                                                         saved.getFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalId(),
@@ -691,7 +692,7 @@ public final class Main implements PresentationSink {
                     ", speed " + request.getSpeed() + ", options " + HexFormat.of().formatHex(providerSession.getGameData()));
 
         CommandFeed feed = CommandFeed.fromProperty(clientContext.getInstallLayout());
-        ClientSession started = ClientSession.startNetwork(gameDirectory, clientContext.getInstallation(),
+        ClientSession started = ClientSession.startNetwork(clientContext.getWork(), gameDirectory, clientContext.getInstallation(),
                                                            mapPath, setup, feed != null ? feed.getSeed() : lobby.getSeed(),
                                                            providerSession.getLocalId(),
                                                            lanClient.createTurnTransport(),
@@ -756,7 +757,7 @@ public final class Main implements PresentationSink {
         LOGGER.info("SESSION GAME SETUP: local player " + peerIds.getLocalPlayerId() + ", seed 0x" + Integer.toHexString(resolution.getSeed()) +
                     ", speed " + setup.getSpeed() + ", flags " + gameFlags);
 
-        ClientSession started = ClientSession.startSession(gameDirectory, clientContext.getInstallation(),
+        ClientSession started = ClientSession.startSession(clientContext.getWork(), gameDirectory, clientContext.getInstallation(),
                                                            mapPath, setup, resolution.getSeed(),
                                                            client, peerIds,
                                                            locale);
@@ -791,9 +792,10 @@ public final class Main implements PresentationSink {
                                             @NotNull String build) {
         LiveGame liveGame = started.getLiveGame();
         Path mapName = mapPath.getFileName();
+        Path folder = clientContext.getInstallLayout().getDesyncDirectory();
 
         if (liveGame != null) {
-            liveGame.setDesyncDumpTarget(clientContext.getInstallLayout().getDesyncDirectory(), mapName == null ? "" : mapName.toString(), build);
+            liveGame.setDesyncDumpTarget(started.getWork(), folder, mapName == null ? "" : mapName.toString(), build);
         }
     }
 
@@ -1023,9 +1025,10 @@ public final class Main implements PresentationSink {
      */
     private final @NotNull LiveReplayWriter replayWriter;
     /**
-     * The watchdog of the sessions' simulation frames; a stalled frame writes the running game's replay.
+     * The watchdog of the sessions' simulation frames, which checks on the client's work scope from the open on, or {@code null} before the open;
+     * a stalled frame writes the running game's replay.
      */
-    private final @NotNull SimulationWatchdog simulationWatchdog;
+    private @Nullable SimulationWatchdog simulationWatchdog;
 
     @Nullable GameMenu gameMenu;
 
@@ -1498,7 +1501,7 @@ public final class Main implements PresentationSink {
         this.playing = false;
 
         this.replayWriter       = new LiveReplayWriter(options);
-        this.simulationWatchdog = new SimulationWatchdog();
+        this.simulationWatchdog = null;
 
         this.gameMenu = null;
 
@@ -2514,7 +2517,11 @@ public final class Main implements PresentationSink {
         // esES, frFR and itIT use enUS for map archives.
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.getTextLocale()));
 
-        this.simulationWatchdog.setStallListener(() -> this.replayWriter.saveStalled(this.session));
+        SimulationWatchdog watchdog = new SimulationWatchdog(client.getWork());
+
+        watchdog.setStallListener(() -> this.replayWriter.saveStalled(this.session));
+
+        this.simulationWatchdog = watchdog;
 
         HostWindow mainWindow = client.getDisplay().getWindow();
         GraphicsDevice device = mainWindow.getGraphicsDevice();
@@ -2821,7 +2828,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
-     * order; the window and its pointer belong to the engine client.
+     * order, the simulation watchdog last; the window and its pointer belong to the engine client.
      */
     private void close() {
         try {
@@ -2850,7 +2857,8 @@ public final class Main implements PresentationSink {
                 () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
                 () -> closeResource(this.uploadContext),
-                () -> closeResource(this.session)
+                () -> closeResource(this.session),
+                () -> closeResource(this.simulationWatchdog)
         );
     }
 
@@ -3549,9 +3557,11 @@ public final class Main implements PresentationSink {
      */
     private @NotNull ClientContext requireClientContext() throws IOException {
         if (this.clientContext == null) {
-            GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
-            ScrInstallation opened = this.installation != null ? this.installation : ScrInstallation.open(this.options.requireGameDirectory());
             SceneClient client = this.requireSceneClient();
+            GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
+            ScrInstallation opened = this.installation != null
+                                     ? this.installation
+                                     : ScrInstallation.open(this.options.requireGameDirectory(), client.getWork().getCompute());
             ClientAudio audio = this.createClientAudio(client);
 
             // The run's release check; a run without one (a tool run) knows no latest release.
@@ -3559,7 +3569,7 @@ public final class Main implements PresentationSink {
             ReleaseStatus release = found != null ? found : ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null);
 
             try {
-                this.clientContext = ClientContext.open(this.platform, device,
+                this.clientContext = ClientContext.open(this.platform, client.getWork(), device,
                                                         this.options.getInstallLayout(), opened, this.getTextLocale(),
                                                         client.getLayers(), client::getSurface,
                                                         audio,
@@ -4170,7 +4180,8 @@ public final class Main implements PresentationSink {
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
             } else if (melee != null && melee.getCampaign() != null && replayPath.equals(melee.getMap())) {
-                loadedSession = ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                loadedSession = ClientSession.startCampaign(this.requireClientContext().getWork(),
+                                                            this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                             melee.getCampaign(), melee.getName(), melee.getSpeed(),
                                                             this.options.getLocale());
             } else if (melee != null && replayPath.equals(melee.getMap())) {
@@ -4186,11 +4197,13 @@ public final class Main implements PresentationSink {
                                                              melee.getSpeed(),
                                                              this.options.isMapCompatibility());
 
-                loadedSession = ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                loadedSession = ClientSession.startMelee(this.requireClientContext().getWork(),
+                                                         this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                          melee.getMap(), setup,
                                                          this.options.getLocale());
             } else {
-                loadedSession = ClientSession.load(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                loadedSession = ClientSession.load(this.requireClientContext().getWork(),
+                                                   this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    replayPath,
                                                    this.options.getLocale());
             }
@@ -4326,7 +4339,7 @@ public final class Main implements PresentationSink {
             loadedSession.setResyncListener(this::redrawMessages);
 
             this.replayWriter.startSession();
-            loadedSession.setSimulationWatchdog(this.simulationWatchdog);
+            loadedSession.setSimulationWatchdog(Objects.requireNonNull(this.simulationWatchdog));
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -4483,7 +4496,8 @@ public final class Main implements PresentationSink {
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
                 this.sessionClassicLimits = setup.isClassicLimits();
 
-                return ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                return ClientSession.startMelee(this.requireClientContext().getWork(),
+                                                this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                 map, setup,
                                                 this.options.getLocale());
             }
@@ -4498,12 +4512,14 @@ public final class Main implements PresentationSink {
                     throw Exceptions.newIOException("The saved game has no file.");
                 }
 
-                return ClientSession.startSavedGame(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                return ClientSession.startSavedGame(this.requireClientContext().getWork(),
+                                                    this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                     map,
                                                     this.options.getLocale());
             }
             default -> {
-                return ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                return ClientSession.startCampaign(this.requireClientContext().getWork(),
+                                                   this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    Integer.toString(request.getCampaignMission()),
                                                    request.getPlayerName(),
                                                    this.options.getGameSpeed(),
@@ -5297,8 +5313,8 @@ public final class Main implements PresentationSink {
             // The client's one storage and one image set (ClientContext), both kept for the whole run.
             ClientContext context = this.requireClientContext();
 
-            images = new HdImageSet(HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()), this.options.isHdLighting(),
-                                    this.requireHostWindow().getGraphicsDevice(), this.uploadContext);
+            images = new HdImageSet(context.getWork(), HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()),
+                                    this.options.isHdLighting(), this.requireHostWindow().getGraphicsDevice(), this.uploadContext);
             context.setHdImages(images);
         } catch (IOException | RuntimeException exception) {
             this.setAssetWarning("HD renderer unavailable: " + exception.getMessage());
@@ -5372,7 +5388,7 @@ public final class Main implements PresentationSink {
 
             try {
                 this.consoleView.setPortraitPlayer(
-                        new PortraitPlayer(loadedSession.getResources(), client.getPortraitTables(),
+                        new PortraitPlayer(client.getWork(), loadedSession.getResources(), client.getPortraitTables(),
                                            VideoClipDecoder.of(this.platform.getVideoDecoder()))
                 );
             } catch (IOException | RuntimeException | LinkageError exception) {

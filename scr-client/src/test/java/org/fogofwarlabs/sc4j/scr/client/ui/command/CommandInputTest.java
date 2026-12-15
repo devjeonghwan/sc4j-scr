@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
@@ -150,7 +151,7 @@ final class CommandInputTest {
 
     @BeforeAll
     static void startGame() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 
@@ -688,7 +689,7 @@ final class CommandInputTest {
     void select_larva_selects_only_larvae_of_active_hatchery() throws IOException {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
 
-        try (ClientSession session = ClientSession.startCampaign(installationDirectory,
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), installationDirectory,
                                                                  MISSION, HUMAN_NAME, GameSpeed.FASTEST, ClientSessionScenario.GAME_SEED,
                                                                  GAME_LOCALE)) {
             LiveGame liveGame = session.getLiveGame();

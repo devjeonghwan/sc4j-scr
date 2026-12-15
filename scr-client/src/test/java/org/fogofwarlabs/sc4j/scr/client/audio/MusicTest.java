@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
@@ -154,7 +155,7 @@ final class MusicTest {
     private static float playTitle(@NotNull SettingValues options) throws IOException {
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
              Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
             music.play(Music.findTrack(TITLE_TRACK));
@@ -240,7 +241,7 @@ final class MusicTest {
         SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
              Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
             int title = Music.findTrack(TITLE_TRACK);

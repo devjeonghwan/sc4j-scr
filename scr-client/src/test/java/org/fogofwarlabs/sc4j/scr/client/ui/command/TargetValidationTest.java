@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
@@ -70,7 +71,8 @@ final class TargetValidationTest {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
         MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, PLAYER_RACE, COMPUTER_RACE, START_SLOT, GameSpeed.FASTEST);
-        ClientSession session = ClientSession.startMelee(installationDirectory, map, setup, ClientSessionScenario.GAME_SEED, null);
+        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), installationDirectory, map, setup,
+                                                         ClientSessionScenario.GAME_SEED, null);
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

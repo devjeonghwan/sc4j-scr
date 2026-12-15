@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -37,7 +38,7 @@ final class ScrRallyPointsTest {
 
     @Test
     void rally_points_read_and_write_the_native_rally_fields() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit hatchery = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -65,7 +66,7 @@ final class ScrRallyPointsTest {
 
     @Test
     void set_rally_target_should_keep_the_target_unit_at_its_position() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit hatchery = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -91,7 +92,7 @@ final class ScrRallyPointsTest {
 
     @Test
     void set_rally_point_should_apply_the_native_order_rules_when_the_owner_is_past_the_player_slots() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             RallyPoints rallyPoints = game.getEngineGame().getSystem(RallyPoints.KEY);

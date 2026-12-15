@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.session.setup;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
@@ -150,7 +151,8 @@ final class CampaignMissionsTest {
      */
     @Test
     void brood_war_terran_one_is_winnable_with_player_commands() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(BROOD_WAR_TERRAN_ONE);
@@ -235,7 +237,8 @@ final class CampaignMissionsTest {
 
     @Test
     void cow_level_cheat_wins_the_mission_but_not_for_the_replay_observer() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(BROOD_WAR_TERRAN_ONE);
@@ -307,7 +310,8 @@ final class CampaignMissionsTest {
      */
     @Test
     void original_terran_one_starts_without_expansion_and_replays_identically() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(ORIGINAL_TERRAN_ONE);

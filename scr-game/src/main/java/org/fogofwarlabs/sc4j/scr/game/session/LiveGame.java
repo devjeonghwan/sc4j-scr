@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -174,7 +175,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private static final @NotNull DateTimeFormatter DESYNC_FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
     private static final @NotNull String DESYNC_FILE_EXTENSION = ".txt";
-    private static final @NotNull String DESYNC_THREAD_NAME = "desync-dump";
+    private static final @NotNull String DESYNC_TASK_LABEL = "desync-dump";
     private static final @NotNull String DESYNC_CURRENT_SECTION = "current";
     /**
      * The title of the desync dump section with the parts of the full state hash, which may differ between machines by design.
@@ -675,8 +676,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final @NotNull DesyncMonitor syncMonitor;
 
     /**
-     * The folder of the desync dump, written at the first Sync mismatch ({@link #setDesyncDumpTarget}), or {@code null} for none.
+     * The game's work scope, whose blocking lane writes the desync dump, and the folder of the dump, written at the first Sync mismatch
+     * ({@link #setDesyncDumpTarget}), or {@code null} for none.
      */
+    private @Nullable WorkScope desyncWork;
     private @Nullable Path desyncFolder;
     private @NotNull String desyncMapName;
     private @NotNull String desyncBuild;
@@ -832,6 +835,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.cameraRow   = null;
         this.syncMonitor = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
 
+        this.desyncWork    = null;
         this.desyncFolder  = null;
         this.desyncMapName = "";
         this.desyncBuild   = "";
@@ -1222,13 +1226,16 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Sets where a network game writes its desync dump: at the first Sync mismatch, one plain-text file of the local simulation
-     * state (the compared record, the state it hashed and the current state) goes to the folder, written on a background thread.
+     * state (the compared record, the state it hashed and the current state) goes to the folder, written as a durable task on the blocking lane
+     * of the game's work scope, which the scope's close waits for.
      *
+     * @param work    the game's work scope
      * @param folder  the folder of the dump files
      * @param mapName the map named in the file header and file name
      * @param build   the build identity named in the file header
      */
-    public void setDesyncDumpTarget(@NotNull Path folder, @NotNull String mapName, @NotNull String build) {
+    public void setDesyncDumpTarget(@NotNull WorkScope work, @NotNull Path folder, @NotNull String mapName, @NotNull String build) {
+        this.desyncWork    = work;
         this.desyncFolder  = folder;
         this.desyncMapName = mapName;
         this.desyncBuild   = build;
@@ -2416,9 +2423,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private void writeDesyncDump(byte @NotNull [] turn, int frame, @NotNull String failure, int playerId, int senderSlot) {
         SyncRing ring = this.syncRing;
         Game state = this.syncGame;
+        WorkScope work = this.desyncWork;
         Path folder = this.desyncFolder;
 
-        if (ring == null || state == null || folder == null) {
+        if (ring == null || state == null || work == null || folder == null) {
             return;
         }
 
@@ -2430,7 +2438,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         String text = header.toString();
 
-        this.startDumpWrite(folder, LAN_LOG_LABEL, () -> dump.format(text));
+        this.startDumpWrite(work, folder, LAN_LOG_LABEL, () -> dump.format(text));
     }
 
     /**
@@ -2472,9 +2480,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private void writeSessionDesyncDump(@NotNull SyncMismatch mismatch, int currentTick, int playerId) {
         Game state = this.game;
+        WorkScope work = this.desyncWork;
         Path folder = this.desyncFolder;
 
-        if (state == null || folder == null) {
+        if (state == null || work == null || folder == null) {
             return;
         }
 
@@ -2494,7 +2503,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         String text = header.toString();
 
-        this.startDumpWrite(folder, SESSION_LOG_LABEL, () -> {
+        this.startDumpWrite(work, folder, SESSION_LOG_LABEL, () -> {
             StringBuilder dump = new StringBuilder(text);
 
             dump.append('\n');
@@ -2545,19 +2554,20 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Formats and writes a desync dump file on a background thread, which logs its path: the file name holds the date and time, the map and the
-     * local player.
+     * Formats and writes a desync dump file as a durable task on the blocking lane of the game's work scope, which logs its path: the file name
+     * holds the date and time, the map and the local player.
      *
+     * @param work   the game's work scope
      * @param folder the folder of the dump files
      * @param label  the log label of the game's network
-     * @param text   the formatter of the file text, called on the background thread
+     * @param text   the formatter of the file text, called on the task's thread
      */
-    private void startDumpWrite(@NotNull Path folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
+    private void startDumpWrite(@NotNull WorkScope work, @NotNull Path folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
         String fileName = DESYNC_FILE_TIME.format(LocalDateTime.now()) + '_' + toFileNamePart(stripExtension(this.desyncMapName)) + '_' +
                           toFileNamePart(this.getLocalName()) + DESYNC_FILE_EXTENSION;
         Path file = folder.resolve(fileName);
 
-        Thread.ofPlatform().daemon().name(DESYNC_THREAD_NAME).start(() -> {
+        work.getBlocking().executeDurable(DESYNC_TASK_LABEL, () -> {
             try {
                 AtomicFileUtils.write(file, text.get().getBytes(StandardCharsets.UTF_8));
                 LOGGER.info("{0} DESYNC DUMP: {1}", label, file);

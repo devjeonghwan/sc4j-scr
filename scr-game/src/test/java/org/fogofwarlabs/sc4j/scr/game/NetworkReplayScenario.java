@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -247,7 +248,7 @@ public final class NetworkReplayScenario {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(resource));
         Map<Long, Integer> words = new HashMap<>();
 
-        try (GameData data = GameData.loadFrom(gamePath)) {
+        try (GameData data = GameData.loadFrom(gamePath, TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = startNetworkReplay(data, gamePath, map, replay, localPlayer);
             Game game = runtime.getGame();
             ReplaySession session = runtime.getSession();

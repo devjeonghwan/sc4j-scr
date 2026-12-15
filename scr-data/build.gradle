@@ -17,3 +17,13 @@ dependencies {
     // The replays of the scr-game test resources (replays/focused/...), read as files by TestResourceUtils.
     testRuntimeOnly files('../scr-game/src/test/resources')
 }
+
+// The main sources of every SC:R module, which the thread creation check reads (org.fogofwarlabs.sc4j.scr.core.ThreadCreationTest).
+def modMainSources = fileTree(rootDir) {
+    include '*/src/main/java/**/*.java'
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'sc4j.sourceRoot', rootDir.absolutePath
+    inputs.files(modMainSources).withPropertyName('modMainSources').withPathSensitivity(PathSensitivity.RELATIVE)
+}

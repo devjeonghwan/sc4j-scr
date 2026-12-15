@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -255,7 +256,8 @@ final class EngineRoomClientTest {
 
         link.await(() -> session.getObservedAddress() != null, "the session registers");
 
-        ScrRoomClient client = ScrRoomClients.open(name, new BeaconLinkProvider(session, identity), new MapFolders(List.of(maps), maps));
+        ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), name, new BeaconLinkProvider(session, identity),
+                                                   new MapFolders(List.of(maps), maps));
 
         return Assertions.assertInstanceOf(EngineRoomClient.class, client);
     }
@@ -655,7 +657,7 @@ final class EngineRoomClientTest {
 
             Assertions.assertNotNull(rules);
 
-            EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(GUEST_NAME, failing.provider, failing,
+            EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(TestWorkUtils.getScope(), GUEST_NAME, failing.provider, failing,
                                                                              Objects.requireNonNull(failing.provider.getSessionIdentity()), rules,
                                                                              ScrNetworkGameFactory.WAITING_TIMES,
                                                                              new ScrLobbyMaps(new MapFolders(List.of(maps), maps),

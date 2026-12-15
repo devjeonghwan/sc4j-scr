@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -65,7 +66,7 @@ final class ScrComputerPlayerSystemTest {
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         Function<Game, ScrComputerPlayerSystem> part = Game::getComputerPlayers;
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, part, SnapshotRoundTripScenario.copyFromLaterGame(gameData, part));
         }
     }

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -43,7 +44,7 @@ final class EudAllianceMapTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_LOBBY_SLOT, GameSpeed.FASTEST);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(setup, GAME_SEED);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
             Game game = runtime.getGame();

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -242,7 +243,7 @@ final class LanGameCaptureTest {
             lobby.update();
         }
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LiveGame live = null;
             ReplayRuntime runtime = null;
             boolean raceRequested = false;

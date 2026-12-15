@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -84,7 +85,7 @@ final class PlayerColorRowsTest {
     void player_color_rows_follow_color_tables_and_receive_eud_writes() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             byte[] mapContents = replay.getMapData();
 
             Assertions.assertNotNull(mapContents);

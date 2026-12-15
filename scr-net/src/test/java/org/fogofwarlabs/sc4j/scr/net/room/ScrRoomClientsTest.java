@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
@@ -29,7 +30,7 @@ final class ScrRoomClientsTest {
     private static final @NotNull String PLAYER_NAME = "player";
 
     private static void assertOpensNativeClient(@NotNull NetworkProvider provider, @NotNull Path folder) {
-        ScrRoomClient client = ScrRoomClients.open(PLAYER_NAME, provider, new MapFolders(List.of(folder), folder));
+        ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), PLAYER_NAME, provider, new MapFolders(List.of(folder), folder));
 
         try {
             Assertions.assertInstanceOf(LanClient.class, client);

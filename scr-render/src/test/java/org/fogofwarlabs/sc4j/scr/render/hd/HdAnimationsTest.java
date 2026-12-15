@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -32,7 +33,7 @@ final class HdAnimationsTest {
 
     @Test
     void get_shared_image_should_share_the_base_anim_of_an_added_image_without_its_own() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             DatTable images = ImagesDat.createSchema().parse(storage.readFile("arr/images.dat"));
             ScrAddedGraphics graphics = new ScrAddedGraphics(FIRST_SCRIPT_ID);
             ScrModFiles files = path -> new byte[0];

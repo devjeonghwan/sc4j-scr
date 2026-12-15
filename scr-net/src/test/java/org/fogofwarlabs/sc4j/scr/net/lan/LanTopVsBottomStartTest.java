@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -149,7 +150,7 @@ final class LanTopVsBottomStartTest {
         LiveGame live = new LiveGame(gameSetup, seed, HOST_PLAYER);
         int[] words = new int[RECORDS];
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), map,
                                                                  gameData,
                                                                  live.getLocalPlayer(),

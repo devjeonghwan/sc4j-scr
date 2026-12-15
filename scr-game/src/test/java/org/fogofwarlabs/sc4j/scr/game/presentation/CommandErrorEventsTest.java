@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -167,7 +168,7 @@ final class CommandErrorEventsTest {
 
     @Test
     void failing_cost_tests_record_mineral_then_gas_error_text_and_sound() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
 
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -210,7 +211,7 @@ final class CommandErrorEventsTest {
 
     @Test
     void supply_blocked_queue_head_shows_error_only_on_first_attempt() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
 
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -249,7 +250,7 @@ final class CommandErrorEventsTest {
 
     @Test
     void unit_error_energy_and_nuclear_launch_events_record_race_sound_and_audience() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
 
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -275,7 +276,7 @@ final class CommandErrorEventsTest {
 
     @Test
     void blocked_sites_and_gas_depletion_raise_their_own_texts_and_sounds() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
 
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -305,7 +306,7 @@ final class CommandErrorEventsTest {
 
     @Test
     void pending_creation_failure_message_is_shown_once_for_its_player() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
 
             CommandErrorEvents events = game.getInterfaceLink().getCommandErrorEvents();

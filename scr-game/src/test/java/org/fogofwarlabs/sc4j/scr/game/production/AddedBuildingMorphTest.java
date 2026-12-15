@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -296,7 +297,7 @@ final class AddedBuildingMorphTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK,
                                                               installedData.getUnits())
                 .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -279,7 +280,7 @@ final class ComputerPlayerPhaseTest {
      */
     private static @NotNull GameData getGameData() throws IOException {
         if (saveGameData == null) {
-            saveGameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+            saveGameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         }
 
         return saveGameData;
@@ -370,7 +371,8 @@ final class ComputerPlayerPhaseTest {
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_COMPUTER_PHASE_SCHEDULER, SCHEDULER_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             GameData gameData = GameData.load(storage)) {
             TerrainTileset terrain = TerrainTileset.load(storage, SCHEDULER_TILESET);
             GameMap map = new GameMap(SCHEDULER_MAP_SIZE, SCHEDULER_MAP_SIZE, 0, new int[SCHEDULER_MAP_SIZE * SCHEDULER_MAP_SIZE],
                                       terrain.expandTileFlags(new int[SCHEDULER_MAP_SIZE * SCHEDULER_MAP_SIZE]));

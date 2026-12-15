@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -171,7 +172,7 @@ final class MeleeGameSetupTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             String[] templates = {"Melee(1).got", "Use Map Settings(1).got"};
             boolean[] useMapSettings = {false, true};
 

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
@@ -334,7 +335,7 @@ final class ScrGameStartSourceTest {
                                  @NotNull EngineGameRoom room) {
         ScrGameStartSource<InetSocketAddress> source = new ScrGameStartSource<>(lobby, network, room);
         ScrNetworkGameFactory<InetSocketAddress> factory = new ScrNetworkGameFactory<>(ScrNetworkGameFactory.WAITING_TIMES);
-        Machine machine = new Machine(room, source, new NetworkGame<>(source, () -> this.millis, factory.getGames(), factory));
+        Machine machine = new Machine(room, source, new NetworkGame<>(TestWorkUtils.getScope(), source, () -> this.millis, factory.getGames(), factory));
 
         this.machines.add(machine);
 

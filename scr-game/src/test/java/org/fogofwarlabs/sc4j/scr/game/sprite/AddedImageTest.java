@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -41,7 +42,7 @@ final class AddedImageTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
 
         gameData = installedData;
         scenario = AddedGraphicsScenario.register(installedData);

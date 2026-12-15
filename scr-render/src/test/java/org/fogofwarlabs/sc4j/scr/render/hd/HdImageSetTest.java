@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -38,8 +39,9 @@ final class HdImageSetTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "HD texture budget verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
-                 HdImageSet images = new HdImageSet(HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null),
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 HdImageSet images = new HdImageSet(TestWorkUtils.getScope(),
+                                                    HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null),
                                                     true, device)) {
                 long budget = HD2_TEXTURE_BUDGET_MEGABYTES << MEGABYTE_SHIFT;
                 long frame = 0;

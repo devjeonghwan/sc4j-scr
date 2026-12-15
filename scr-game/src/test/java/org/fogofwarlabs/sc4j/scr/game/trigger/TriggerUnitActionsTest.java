@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ArrayDatColumn;
@@ -220,7 +221,7 @@ final class TriggerUnitActionsTest {
         ScrUnitTypeView units = new ScrUnitTypeView(column -> new ArrayDatColumn(flags), ScrUnitTraits.createColumns(), UnitsDat.REQUIREMENT_INDEX,
                                                     (column, index) -> UnitTypeFlags.BUILDING);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             GameMap map = new GameMap(1, 1, 0, new int[1]);
 
             GameMapScenario.setOverlays(map, new int[1]);
@@ -238,7 +239,7 @@ final class TriggerUnitActionsTest {
 
     @Test
     void find_create_position_should_give_the_position_create_unit_places_the_unit_at() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -270,7 +271,7 @@ final class TriggerUnitActionsTest {
 
     @Test
     void create_unit_without_failure_messages_should_fail_without_the_placement_warning() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -296,7 +297,7 @@ final class TriggerUnitActionsTest {
 
     @Test
     void create_unit_should_spread_creep_only_under_a_created_hatchery() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -317,7 +318,7 @@ final class TriggerUnitActionsTest {
 
     @Test
     void create_unit_should_give_a_created_add_on_type_without_the_building_flag_to_the_neutral_player() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -338,7 +339,7 @@ final class TriggerUnitActionsTest {
 
     @Test
     void create_unit_should_request_the_building_power_refresh_for_a_created_unit_that_is_no_building() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {

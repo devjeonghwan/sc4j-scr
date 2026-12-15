@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
@@ -339,7 +340,7 @@ final class BeaconLinkProviderTest {
 
         link.await(() -> session.getObservedAddress() != null, "the session registers");
 
-        return new Player(session, LanClient.open(name, new BeaconLinkProvider(session), mapFolders));
+        return new Player(session, LanClient.open(TestWorkUtils.getScope(), name, new BeaconLinkProvider(session), mapFolders));
     }
 
     /**
@@ -936,7 +937,7 @@ final class BeaconLinkProviderTest {
                     Assertions.assertEquals(hostLobby.getSeed(), player.requireLobby().getSeed());
                 }
 
-                try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+                try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
                     for (Player player : players) {
                         startGame(player, scenario, mapData, mapPath, mapFile, data);
                     }

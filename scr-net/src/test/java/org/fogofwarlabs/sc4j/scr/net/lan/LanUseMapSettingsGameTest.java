@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
@@ -338,7 +339,7 @@ final class LanUseMapSettingsGameTest {
 
         Assertions.assertEquals(roomEnd, network.joinerSession.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Client hostClient = startGame(data, network, host, network.hostSession, scenario, mapData, mapPath, mapFile);
             Client joinerClient = startGame(data, network, joiner, network.joinerSession, scenario, mapData, mapPath, mapFile);
             Client[] clients = {hostClient, joinerClient};

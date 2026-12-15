@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.session.setup;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -53,7 +54,7 @@ final class FreeForAllSetupTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, TWO_PLAYER_MAP_NAME);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             byte[] template = storage.readFile(FREE_FOR_ALL_TEMPLATE);
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
 
@@ -75,7 +76,7 @@ final class FreeForAllSetupTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, FOUR_PLAYER_MAP_NAME);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (GameTemplate template : new GameTemplate[]{GameTemplate.MELEE, GameTemplate.FREE_FOR_ALL}) {
                 MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                           PLAYER_NAME, ScrRaceIds.TERRAN, 0,

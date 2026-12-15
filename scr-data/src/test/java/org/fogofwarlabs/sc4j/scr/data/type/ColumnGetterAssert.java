@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.type;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatSchema;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -112,7 +113,7 @@ final class ColumnGetterAssert {
     static void assertInstalledTable(@NotNull String fileName,
                                      @NotNull Supplier<DatSchema> schemaFactory, @NotNull Function<DatTable, Object> tableFactory,
                                      @NotNull Class<?> loaderClass, @NotNull Class<?> typeTableClass) throws Exception {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             compareTables(fileName, schemaFactory.get().parse(storage.readFile(DAT_DIRECTORY + fileName)), tableFactory, loaderClass, typeTableClass);
         }
     }

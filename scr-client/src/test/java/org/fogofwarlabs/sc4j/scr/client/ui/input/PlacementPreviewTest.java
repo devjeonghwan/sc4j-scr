@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -192,7 +193,7 @@ final class PlacementPreviewTest {
         Path gameDirectory = ExternalInput.INSTALLATION.getPath();
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
         MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", slot, FASTEST_SPEED);
-        ClientSession session = ClientSession.startMelee(gameDirectory, map, setup, ClientSessionScenario.GAME_SEED, null);
+        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, ClientSessionScenario.GAME_SEED, null);
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

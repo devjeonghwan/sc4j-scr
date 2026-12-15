@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponHitTypes;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
@@ -91,7 +92,7 @@ final class ComputerAdoptedUnitTest {
 
     @BeforeAll
     static void startGame() throws IOException {
-        runningGameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+        runningGameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         runtime         = RunningGameScenario.start(runningGameData);
     }
 

@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -765,7 +766,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
         }
     }
@@ -773,7 +774,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_with_computer_players_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         }
     }
@@ -781,7 +782,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_on_an_eud_map_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_EUD_WORM_GROWING);
         }
     }
@@ -789,7 +790,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void write_snapshot_should_change_no_psi_provider_selection_image_or_later_tick() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkCapture(() -> startWithProvidersAndSelection(gameData), GameTest::describeProvidersAndSelectionImages);
         }
     }

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -38,7 +39,7 @@ final class ProductionTooltipUtilsTest {
 
     @Test
     void build_cancel_should_name_upgrade_in_progress() throws IOException {
-        try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                                  "bw-terran-1", "Tester", FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
             StatText text = StatText.load(session.getResources(), "enUS");

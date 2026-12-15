@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.iscript;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -48,7 +49,7 @@ final class IscriptFileTest {
             return;
         }
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             scriptBytes = storage.readFile("scripts/iscript.bin");
             iscriptFile = IscriptFile.parse(scriptBytes);
         }

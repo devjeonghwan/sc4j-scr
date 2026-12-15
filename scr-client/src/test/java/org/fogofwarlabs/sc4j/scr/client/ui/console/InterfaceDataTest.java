@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
@@ -223,7 +224,7 @@ final class InterfaceDataTest {
     @RequiresInstallation
     @Test
     void installed_interface_definitions_load_stat_text_and_console_layouts() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             StatText text = StatText.load(resources, "enUS");
 
@@ -248,7 +249,7 @@ final class InterfaceDataTest {
     @RequiresInstallation
     @Test
     void interface_assets_load_cursors_and_button_frames_for_every_state() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), FIRST_TILESET);
 
             for (CursorContext context : CURSOR_CONTEXTS) {

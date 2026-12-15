@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.benchmark;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -48,6 +50,8 @@ public class ReplayPlaybackBenchmark {
     @Param("")
     public @Nullable String replay;
 
+    private @Nullable WorkService work;
+
     private @Nullable GameData gameData;
     private @Nullable ReplayFile replayFile;
     private @Nullable ChkFile mapFile;
@@ -63,6 +67,8 @@ public class ReplayPlaybackBenchmark {
     public ReplayPlaybackBenchmark() {
         this.replay = null;
 
+        this.work = null;
+
         this.gameData     = null;
         this.replayFile   = null;
         this.mapFile      = null;
@@ -74,7 +80,7 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Loads the installed game data and parses the replay.
+     * Creates the work service of the trial, loads the installed game data and parses the replay.
      *
      * @throws IOException           if the installation or the replay cannot be read
      * @throws IllegalStateException if the installation property or the replay parameter is not set, or the replay holds no map
@@ -93,7 +99,8 @@ public class ReplayPlaybackBenchmark {
             throw Exceptions.newIllegalStateException("The replay parameter names no file.");
         }
 
-        this.gameData     = GameData.loadFrom(Path.of(installationPath));
+        this.work         = WorkService.create(WorkSettings.createDefault());
+        this.gameData     = GameData.loadFrom(Path.of(installationPath), this.work.getRoot().getCompute());
         this.replayFile   = ReplayFile.parse(Files.readAllBytes(Path.of(replayPath)));
         this.replayFrames = this.replayFile.getHeader().getFrames();
         mapData           = this.replayFile.getMapData();
@@ -207,25 +214,33 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Closes the started replay ({@link ReplayRuntime#close()}) and the installed game data.
+     * Closes the started replay ({@link ReplayRuntime#close()}), the installed game data and the work service.
      */
     @TearDown(Level.Trial)
     public void closeInputs() {
         ReplayRuntime started = this.runtime;
         GameData loaded = this.gameData;
+        WorkService service = this.work;
 
         this.session  = null;
         this.game     = null;
         this.runtime  = null;
         this.gameData = null;
+        this.work     = null;
 
         try {
             if (started != null) {
                 started.close();
             }
         } finally {
-            if (loaded != null) {
-                loaded.close();
+            try {
+                if (loaded != null) {
+                    loaded.close();
+                }
+            } finally {
+                if (service != null) {
+                    service.close();
+                }
             }
         }
     }

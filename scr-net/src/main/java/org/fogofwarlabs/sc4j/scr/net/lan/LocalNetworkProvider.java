@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -21,11 +22,12 @@ public final class LocalNetworkProvider implements NetworkProvider {
     /**
      * Creates a {@link LocalNetworkProvider} instance with an opened LAN discovery.
      *
+     * @param work the scope the discovery's work scope is opened in, such as the client's scope
      * @return the created {@link LocalNetworkProvider} instance
      * @throws IOException if the discovery cannot be opened
      */
-    public static @NotNull LocalNetworkProvider open() throws IOException {
-        return new LocalNetworkProvider(LanDiscovery.open());
+    public static @NotNull LocalNetworkProvider open(@NotNull WorkScope work) throws IOException {
+        return new LocalNetworkProvider(LanDiscovery.open(work));
     }
 
 

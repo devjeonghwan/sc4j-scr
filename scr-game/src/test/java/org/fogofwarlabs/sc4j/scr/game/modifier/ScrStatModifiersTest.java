@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -49,7 +50,7 @@ final class ScrStatModifiersTest {
 
     @Test
     void valid_players_and_types_get_the_native_effect_values_through_the_engine_rules() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createGame(data);
             ScrStatModifiers modifiers = game.getStatModifiers();
             ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
@@ -76,7 +77,7 @@ final class ScrStatModifiersTest {
 
     @Test
     void queries_without_subject_get_the_effects_of_their_unit_type_and_no_weapon_damage_bonus() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createGame(data);
             ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
             Player player = game.getEngineGame().getPlayer(PLAYER);
@@ -100,7 +101,7 @@ final class ScrStatModifiersTest {
 
     @Test
     void apply_should_ask_a_weapon_stat_without_weapon_for_the_unit_type_with_no_subject() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createGame(data);
             ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
             Player player = game.getEngineGame().getPlayer(PLAYER);
@@ -120,7 +121,7 @@ final class ScrStatModifiersTest {
 
     @Test
     void engine_modifiers_of_an_added_type_apply_the_effect_of_its_own_entry() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             UnitType ghostCopy = new UnitType(ScrContentIds.of("Ghost copy"));
             int ghostCopyId = data.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(ghostCopy, "Ghost copy", ScrUnits.TERRAN_GHOST,
                                                                                         data.getUnits()).build());

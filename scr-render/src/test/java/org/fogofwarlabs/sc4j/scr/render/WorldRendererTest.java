@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
@@ -107,7 +108,8 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Renderer verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
                 int marine = ScrUnitIds.TERRAN_MARINE;
 
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getUnitImageIndex(marine));
@@ -145,7 +147,8 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
                 renderer.setPaletteGrayscale(true);
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "no gray before a map is loaded");
@@ -178,7 +181,8 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
 
@@ -237,7 +241,8 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Renderer effect verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
                 int center = TerrainTileset.TILE_SIZE / 2;
 
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
@@ -260,7 +265,8 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
                 int frames = renderer.getImageFrameCount(KAKARU);

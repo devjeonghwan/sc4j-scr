@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -43,7 +44,7 @@ final class SaveGameLiveRoundTripTest {
 
         SaveGameRoundTripScenario.assumeSelected(MELEE_CASE_NAME);
 
-        try (GameData gameData = GameData.loadFrom(installationDirectory)) {
+        try (GameData gameData = GameData.loadFrom(installationDirectory, TestWorkUtils.getCompute())) {
             LiveGame savedLive = new LiveGame(setup, SEED);
             ReplayRuntime saved = LiveMapGameScenario.startLive(gameData, savedLive, mapPath);
 

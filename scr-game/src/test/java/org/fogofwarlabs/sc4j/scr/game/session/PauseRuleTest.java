@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -134,7 +135,7 @@ final class PauseRuleTest {
 
         recording.setPauseRules(TimedPauseRule::new);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 for (int index = 0; index < GAME_COUNT; index++) {
                     outcomes.add(this.playTimedPause(mapData, gameData));
@@ -154,7 +155,7 @@ final class PauseRuleTest {
         recording.setPluginCreated(false);
         recording.setCreatedPauseRules(TimedPauseRule::new);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> outcomes.add(this.playTimedPause(mapData, gameData)));
         }
 
@@ -170,7 +171,7 @@ final class PauseRuleTest {
 
         recording.setPauseRules(() -> rule);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                              GAME_SEED);

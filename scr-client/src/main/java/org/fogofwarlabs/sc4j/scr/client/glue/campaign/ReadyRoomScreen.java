@@ -817,7 +817,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private @Nullable PortraitPlayer getPortraitPlayer(int slot) {
         if (this.portraits[slot] == null) {
             try {
-                this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getResources(),
+                this.portraits[slot] = new PortraitPlayer(this.getContext().getWork(), this.getContext().getCanvas().getResources(),
                                                           this.getContext().getPortraitTables(),
                                                           VideoClipDecoder.of(this.getContext().getCanvas().getVideoDecoder()));
             } catch (IOException | RuntimeException | LinkageError exception) {

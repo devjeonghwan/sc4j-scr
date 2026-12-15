@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.SpriteDrawOrder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -126,7 +127,7 @@ final class ScrSelectionRulesTest {
 
     @Test
     void can_join_multiple_selection_should_test_the_powerup_flag_of_the_empty_type_228() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, MAP_TILESET, new int[MAP_SIZE * MAP_SIZE]), RANDOM_SEED);
             DatTable units = game.requireGameData().getUnits();
             Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);

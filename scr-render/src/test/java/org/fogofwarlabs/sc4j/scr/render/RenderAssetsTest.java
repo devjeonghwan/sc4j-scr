@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -270,7 +271,7 @@ final class RenderAssetsTest {
                 ScrUnitIds.RESOURCE_VESPENE_GEYSER
         };
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (int tilesetIndex = 0; tilesetIndex < names.length; tilesetIndex++) {
                 RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, tilesetIndex);
                 int groupCount = storage.readFile("tileset/" + names[tilesetIndex] + ".cv5").length / TerrainTileset.CV5_RECORD_SIZE;
@@ -321,7 +322,7 @@ final class RenderAssetsTest {
     @RequiresInstallation
     @Test
     void is_previous_frame_repeated_should_find_the_repeated_classic_direction_frames() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
 
             // The Zergling GRP has one frame for every two directions: odd frames of a 17-frame set repeat the one before.
@@ -336,7 +337,7 @@ final class RenderAssetsTest {
     @RequiresInstallation
     @Test
     void nydus_canal_shadow_is_placed_at_its_classic_map_position() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
 
             // 128x128 canvas, frame 0 at (27, 36), 53x56.
@@ -353,7 +354,7 @@ final class RenderAssetsTest {
     @RequiresInstallation
     @Test
     void render_assets_load_creep_edges_lighting_tables_and_even_sized_marine_frames() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, JUNGLE_TILESET);
             byte[] palette = assets.copyPalette();
 

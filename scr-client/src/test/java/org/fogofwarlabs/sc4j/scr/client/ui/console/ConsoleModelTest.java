@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
@@ -106,7 +107,7 @@ final class ConsoleModelTest {
      * @throws IOException if the installed data or replay cannot be read
      */
     private static @NotNull ClientSession loadReplayAtFrame(@NotNull String replay, long frame) throws IOException {
-        ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), GameTestResources.getPath(replay));
+        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), GameTestResources.getPath(replay));
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

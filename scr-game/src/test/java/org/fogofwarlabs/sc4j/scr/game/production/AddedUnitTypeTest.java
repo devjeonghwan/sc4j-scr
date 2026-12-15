@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -89,7 +90,7 @@ final class AddedUnitTypeTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         ScrAddedUnitType trooper = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(ADDED_NAME)), ADDED_NAME, ScrUnits.TERRAN_MARINE,
                                                                 installedData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -280,7 +281,7 @@ final class EudChatLineTest {
 
         Files.write(mapPath, mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(createSetup(mapData, parts[0], parts[1]), SEED, LOCAL_SLOT);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
             MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();

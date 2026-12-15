@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -107,7 +108,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void start_research_should_give_the_preview_of_the_tech_command_the_verdict_of_its_execution() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createResearchGame(data, ScrUnitIds.ZERG_HATCHERY);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -140,7 +141,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void start_upgrade_should_give_the_preview_of_the_upgrade_command_the_verdict_of_its_execution() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createResearchGame(data, ScrUnitIds.ZERG_EVOLUTION_CHAMBER);
             Unit chamber = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -174,7 +175,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void cancel_research_should_cancel_only_the_research_kind_of_the_native_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createCancelGame(data);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -217,7 +218,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void cancel_research_should_refuse_another_player_and_cancel_whichever_runs_without_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createCancelGame(data);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             PlayerActions actions = game.getEngineGame().getPlayerActions();

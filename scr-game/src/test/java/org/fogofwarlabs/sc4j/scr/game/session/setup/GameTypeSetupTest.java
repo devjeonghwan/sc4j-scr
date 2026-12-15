@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -163,8 +164,8 @@ final class GameTypeSetupTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (String name : TEMPLATES) {
                 GameTemplate template = readTemplate(storage, name);
                 LiveGame game = createGame(mapData, template);
@@ -220,8 +221,8 @@ final class GameTypeSetupTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (String name : new String[]{"Melee(1).got", "Capture The Flag(1).got", "Sudden Death(1).got"}) {
                 GameTemplate template = readTemplate(storage, name);
                 LiveGame game = createGame(mapData, template);

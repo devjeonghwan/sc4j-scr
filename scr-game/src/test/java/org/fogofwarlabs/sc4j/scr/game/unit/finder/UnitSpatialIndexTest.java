@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatSchema;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -734,7 +735,7 @@ final class UnitSpatialIndexTest {
 
         Assertions.assertEquals(NEARBY_MOTION_RESOURCE_DIGEST, formatDigest(resourceDigest));
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = Game.create(data, new GameMap(NEARBY_MAP_WIDTH, NEARBY_MAP_HEIGHT, 0, new int[NEARBY_MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(NEARBY_UNIT_COUNT);
@@ -838,7 +839,7 @@ final class UnitSpatialIndexTest {
     @RequiresInstallation
     @Test
     void unexpanded_query_stamps_visited_units_with_the_counter() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = UnitFinderScenario.start(gameData);
             UnitSpatialIndex finder = game.getUnitSystem().getUnitSpatialIndex();
             SearchCounter counter = game.getUnitSystem().getUnitFinderSearchCounter();
@@ -874,7 +875,7 @@ final class UnitSpatialIndexTest {
     @RequiresInstallation
     @Test
     void apply_flying_separation_should_push_crowded_flyer_using_truncating_division() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = Game.create(gameData,
                                     new GameMap(SEPARATION_MAP_DIMENSION, SEPARATION_MAP_DIMENSION, 0, new int[SEPARATION_MAP_TILE_COUNT]),
                                     0);
@@ -928,7 +929,7 @@ final class UnitSpatialIndexTest {
     @RequiresInstallation
     @Test
     void collect_unstacking_candidates_should_use_half_open_bounds_without_duplicates() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = WalkableTerrainScenario.createStackedUnitGame(gameData);
             UnitPool unitPool = game.getUnitSystem().getUnitPool();
 

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
@@ -49,7 +50,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_refuse_an_own_unit_target_unless_the_order_may_target_its_unit() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -68,7 +69,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_refuse_target_points_outside_the_map_and_excluded_orders() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -93,7 +94,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_apply_the_technology_use_script_the_nuke_launch_and_the_queueable_flag() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -117,7 +118,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_give_a_unit_without_a_right_click_action_only_the_rally_recharge_and_pickup_orders() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_SPAWNING_POOL, ScrUnitIds.ZERG_ZERGLING);
             Unit spawningPool = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
@@ -133,7 +134,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_apply_the_rules_of_the_native_command_that_carries_the_request() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
             Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
@@ -182,7 +183,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_apply_the_rules_of_the_siege_and_burrow_commands() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
             Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
@@ -226,7 +227,7 @@ final class ScrOrderValidatorTest {
 
     @Test
     void check_should_refuse_a_lift_off_position_outside_the_map_before_the_building() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_BARRACKS, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit barracks = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);

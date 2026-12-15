@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -128,7 +129,7 @@ final class UnitSpeechTest {
 
     @Test
     void alert_mark_cadence_follows_host_ticks_across_session_restart() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                         GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
@@ -218,7 +219,7 @@ final class UnitSpeechTest {
 
     @Test
     void selection_cycles_what_then_pissed_and_acknowledges_with_yes() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                         GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
@@ -301,7 +302,7 @@ final class UnitSpeechTest {
 
     @Test
     void selection_response_draws_from_the_game_generator_that_creep_shares() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                         GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
@@ -324,7 +325,7 @@ final class UnitSpeechTest {
 
     @Test
     void building_response_reads_negative_hit_points_as_not_heavily_damaged() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                         GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();

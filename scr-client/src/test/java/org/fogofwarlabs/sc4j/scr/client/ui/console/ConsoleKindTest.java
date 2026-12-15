@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -214,7 +215,7 @@ final class ConsoleKindTest {
     @RequiresInstallation
     @Test
     void apm_text_ends_on_the_apm_plate_of_every_race_and_art_set() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), 0);
 
             for (AssetResolver.AssetSet assetSet : AssetResolver.AssetSet.values()) {
@@ -239,7 +240,7 @@ final class ConsoleKindTest {
     @RequiresInstallation
     @Test
     void time_pen_lies_on_the_time_plate_window_of_every_race_and_art_set() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), 0);
 
             for (AssetResolver.AssetSet assetSet : AssetResolver.AssetSet.values()) {

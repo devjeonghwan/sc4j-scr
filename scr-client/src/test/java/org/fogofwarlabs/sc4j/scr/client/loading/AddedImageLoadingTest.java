@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -117,7 +118,8 @@ final class AddedImageLoadingTest {
 
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
 
-        try (ClientHost host = platform.createHost(); ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath())) {
+        try (ClientHost host = platform.createHost();
+             ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
                                                                 .build());
 
@@ -126,15 +128,15 @@ final class AddedImageLoadingTest {
             AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
             ScrAddedGraphics graphics = gameData.getAddedGraphics();
 
-            try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
+            try (ClientContext client = ClientContext.open(platform, TestWorkUtils.getScope(), window.getGraphicsDevice(),
                                                            ClientLaunchScenario.createLayout(root), installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
                                                            null,
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
                 // As at the client start: the image set's task runs after the client data task.
-                HdImageSet images = new HdImageSet(HdAnimations.load(client.getResources(), HdRenderAssets.Quality.HD2, null), false,
-                                                   window.getGraphicsDevice());
+                HdImageSet images = new HdImageSet(client.getWork(), HdAnimations.load(client.getResources(), HdRenderAssets.Quality.HD2, null),
+                                                   false, window.getGraphicsDevice());
                 HdImageSetLoadTask imageTask = new HdImageSetLoadTask(images);
                 LoadingService loading = new LoadingService();
 

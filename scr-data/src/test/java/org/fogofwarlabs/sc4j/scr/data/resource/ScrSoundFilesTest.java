@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
@@ -41,7 +42,7 @@ final class ScrSoundFilesTest {
 
     @Test
     void read_should_read_the_file_of_the_sound_type_through_the_resolver_of_the_audio_set() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             ScrSoundTypeView sounds = readSoundTypes(storage);
             ScrSoundFiles files = new ScrSoundFiles(resources);
@@ -64,7 +65,7 @@ final class ScrSoundFilesTest {
 
     @Test
     void read_should_refuse_an_id_outside_the_sound_types() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrSoundTypeView sounds = readSoundTypes(storage);
             ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.terrain;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -214,7 +215,7 @@ final class TerrainTilesetTest {
 
         Assertions.assertNotNull(installationDirectory);
 
-        try (CascStorage storage = CascStorage.open(installationDirectory)) {
+        try (CascStorage storage = CascStorage.open(installationDirectory, TestWorkUtils.getCompute())) {
             for (int tilesetIndex = 0; tilesetIndex < TerrainTileset.TILESET_COUNT; tilesetIndex++) {
                 TerrainTileset terrain = TerrainTileset.load(storage, tilesetIndex);
 

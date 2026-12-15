@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.visibility;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -368,7 +369,7 @@ final class MapVisibilityTest {
 
         Assertions.assertEquals(CASE_COUNT * output.capacity(), nativeOutput.length);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (int caseIndex = 0; caseIndex < CASE_COUNT; caseIndex++) {
                 int[] tiles = new int[TILE_COUNT];
                 int[] overlay = new int[TILE_COUNT];

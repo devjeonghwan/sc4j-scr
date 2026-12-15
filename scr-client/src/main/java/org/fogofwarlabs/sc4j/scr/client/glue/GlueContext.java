@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
@@ -130,6 +131,13 @@ public final class GlueContext {
         this.channelChat        = null;
         this.channelChatTexts   = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         this.roomFilter         = new RoomFilter();
+    }
+
+    /**
+     * @return the client's work scope, which the glue's loaders and network clients open their work in
+     */
+    public @NotNull WorkScope getWork() {
+        return this.client.getWork();
     }
 
     /**

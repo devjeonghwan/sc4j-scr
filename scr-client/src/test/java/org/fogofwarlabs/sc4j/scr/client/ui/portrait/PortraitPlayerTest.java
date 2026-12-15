@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModFiles;
@@ -86,9 +87,9 @@ final class PortraitPlayerTest {
 
         Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portrait);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
-            PortraitPlayer player = new PortraitPlayer(resources, PortraitTables.load(resources), decoder);
+            PortraitPlayer player = new PortraitPlayer(TestWorkUtils.getScope(), resources, PortraitTables.load(resources), decoder);
             Object unit = new Object();
 
             player.setAddedGraphics(added);

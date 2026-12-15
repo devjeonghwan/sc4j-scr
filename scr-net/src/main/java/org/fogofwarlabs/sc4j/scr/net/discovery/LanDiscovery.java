@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
@@ -11,16 +12,15 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Publishes and discovers LAN game and presence instances using multicast DNS on IPv4 interfaces.
  * Advertisements include ordered service, data and address records with byte-swapped service ports.
  * Cached records expire by their advertised lifetime; goodbye records are removed immediately.
- * A dedicated receiver and scheduled query timer share synchronized discovery state.
+ * The receive loop, the query ticks and the repeated announces run on the blocking lane of the discovery's own work scope, a child of the
+ * scope it is opened in, and share synchronized discovery state. Closing the discovery closes the scope.
  */
 public final class LanDiscovery implements AutoCloseable {
     /**
@@ -62,14 +62,22 @@ public final class LanDiscovery implements AutoCloseable {
 
     private static final int MAXIMUM_DATAGRAM = 9000;
 
-    private static final int TICK_INTERVAL_MILLISECONDS = 250;
+    private static final @NotNull Duration TICK_INTERVAL = Duration.ofMillis(250);
     private static final int FIRST_QUERY_INTERVAL_MILLISECONDS = 1000;
     private static final int MAXIMUM_QUERY_INTERVAL_MILLISECONDS = 30000;
     /**
      * The factor the browse query interval grows by after each query.
      */
     private static final int QUERY_INTERVAL_GROWTH = 2;
-    private static final int ANNOUNCE_INTERVAL_MILLISECONDS = 1000;
+    private static final @NotNull Duration ANNOUNCE_INTERVAL = Duration.ofMillis(1000);
+
+    /**
+     * The name of the discovery's work scope and the labels of its receive loop, query ticks and repeated announces.
+     */
+    private static final @NotNull String WORK_SCOPE_NAME = "lan-discovery";
+    private static final @NotNull String RECEIVER_LABEL = "lan-discovery";
+    private static final @NotNull String TICK_LABEL = "lan-discovery-tick";
+    private static final @NotNull String ANNOUNCE_LABEL = "lan-discovery-announce";
 
     private static final long MILLISECONDS_PER_SECOND = 1000;
 
@@ -108,12 +116,14 @@ public final class LanDiscovery implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link LanDiscovery} instance listening on every IPv4 multicast interface.
+     * Creates a {@link LanDiscovery} instance listening on every IPv4 multicast interface, whose work scope is opened in the given scope.
      *
+     * @param work the scope the discovery's work scope is opened in, such as the client's scope
      * @return the created {@link LanDiscovery} instance
-     * @throws IOException if the multicast socket cannot be opened
+     * @throws IOException           if the multicast socket cannot be opened
+     * @throws IllegalStateException if the scope is closed
      */
-    public static @NotNull LanDiscovery open() throws IOException {
+    public static @NotNull LanDiscovery open(@NotNull WorkScope work) throws IOException {
         List<NetworkInterface> interfaces = new ArrayList<>();
 
         for (NetworkInterface candidate : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -147,7 +157,7 @@ public final class LanDiscovery implements AutoCloseable {
             int dotIndex = computerName.indexOf('.');
             String hostName = (dotIndex < 0 ? computerName : computerName.substring(0, dotIndex)) + HOST_NAME_SUFFIX;
 
-            return new LanDiscovery(socket, group, joined, hostName);
+            return new LanDiscovery(work, socket, group, joined, hostName);
         } catch (IOException | RuntimeException exception) {
             socket.close();
 
@@ -212,10 +222,11 @@ public final class LanDiscovery implements AutoCloseable {
     private int queryInterval;
     private long nextQueryTime;
 
-    private final @NotNull ScheduledExecutorService scheduler;
+    private final @NotNull WorkScope work;
     private volatile boolean closed;
 
-    private LanDiscovery(@NotNull MulticastSocket socket,
+    private LanDiscovery(@NotNull WorkScope work,
+                         @NotNull MulticastSocket socket,
                          @NotNull InetAddress group,
                          @NotNull List<NetworkInterface> interfaces,
                          @NotNull String hostName) {
@@ -231,21 +242,11 @@ public final class LanDiscovery implements AutoCloseable {
         this.queryInterval = FIRST_QUERY_INTERVAL_MILLISECONDS;
         this.nextQueryTime = 0;
 
-        Thread receiver = new Thread(this::receiveDatagrams, "lan-discovery");
+        this.work   = work.openChild(WORK_SCOPE_NAME);
+        this.closed = false;
 
-        this.scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, "lan-discovery-timer");
-
-            thread.setDaemon(true);
-
-            return thread;
-        });
-        this.closed    = false;
-
-        receiver.setDaemon(true);
-        receiver.start();
-
-        this.scheduler.scheduleWithFixedDelay(this::onTick, 0, TICK_INTERVAL_MILLISECONDS, TimeUnit.MILLISECONDS);
+        this.work.getBlocking().execute(RECEIVER_LABEL, this::receiveDatagrams);
+        this.work.getBlocking().scheduleRepeating(TICK_LABEL, Duration.ZERO, TICK_INTERVAL, this::onTick);
     }
 
     /**
@@ -459,7 +460,7 @@ public final class LanDiscovery implements AutoCloseable {
         Runnable announce = added ? () -> this.announce(announced) : () -> this.announceData(announced);
 
         announce.run();
-        this.scheduler.schedule(announce, ANNOUNCE_INTERVAL_MILLISECONDS, TimeUnit.MILLISECONDS);
+        this.work.getBlocking().schedule(ANNOUNCE_LABEL, ANNOUNCE_INTERVAL, announce);
     }
 
 
@@ -777,8 +778,8 @@ public final class LanDiscovery implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Withdraws every published instance with goodbye records, stops the timer and closes the socket, which ends the
-     *         receiver thread.
+     * @implSpec Withdraws every published instance with goodbye records, closes the socket, which ends the receive loop, and closes the
+     *         discovery's work scope, which cancels the query ticks and the repeated announces.
      */
     @Override
     public void close() {
@@ -794,7 +795,7 @@ public final class LanDiscovery implements AutoCloseable {
         }
 
         this.closed = true;
-        this.scheduler.shutdownNow();
         this.socket.close();
+        this.work.close();
     }
 }

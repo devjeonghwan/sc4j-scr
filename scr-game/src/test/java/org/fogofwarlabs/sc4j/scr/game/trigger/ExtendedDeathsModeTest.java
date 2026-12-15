@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
@@ -317,7 +318,7 @@ final class ExtendedDeathsModeTest {
 
         SaveGameRoundTripScenario.assumeSelected(name);
 
-        try (GameData gameData = GameData.loadFrom(installationDirectory)) {
+        try (GameData gameData = GameData.loadFrom(installationDirectory, TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(setup, SEED);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
 

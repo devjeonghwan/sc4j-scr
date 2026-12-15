@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -192,7 +193,7 @@ final class LanSavedGameTest {
 
         Path file = folder.resolve(SAVE_NAME + SaveGameKind.MULTIPLAYER.getExtension());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LanLobby startedHost = network.lobbies[FIRST_PLAYER];
 
             Assertions.assertNotNull(startedHost);
@@ -446,9 +447,11 @@ final class LanSavedGameTest {
         long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
         Map<Integer, Integer> originalHashes = new HashMap<>();
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             LanClient clientA = LanClient.open("playera", MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER));
-             LanClient clientB = LanClient.open("playerb", MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             LanClient clientA = LanClient.open(TestWorkUtils.getScope(), "playera",
+                                                MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER));
+             LanClient clientB = LanClient.open(TestWorkUtils.getScope(), "playerb",
+                                                MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER))) {
             clientA.setSaveDirectory(savesA, SaveGameKind.MULTIPLAYER);
             clientB.setSaveDirectory(savesB, SaveGameKind.MULTIPLAYER);
 

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayBuildCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
@@ -94,7 +95,7 @@ final class EudWallMapTest {
             byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
             MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_LOBBY_SLOT, GameSpeed.FASTEST);
 
-            this.gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+            this.gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
 
             this.live    = new LiveGame(setup, GAME_SEED);
             this.runtime = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);

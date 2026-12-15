@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -115,7 +116,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void check_construction_should_apply_the_tests_of_the_native_build_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit drone = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -157,7 +158,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void order_construction_should_only_check_when_the_request_is_a_preview_with_or_without_a_requested_order() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit drone = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -193,7 +194,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void order_construction_should_take_a_requested_order_without_command_only_as_the_worker_build_order() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
             Unit drone = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
@@ -236,7 +237,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void check_construction_should_check_an_add_on_and_the_site_of_its_building_as_the_native_build_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createFactoryGame(data);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -277,7 +278,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void order_construction_should_order_place_add_on_at_the_center_of_the_building_footprint() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = createFactoryGame(data);
             Unit factory = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
@@ -308,7 +309,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void order_construction_should_have_the_building_place_its_add_on_when_the_frames_run() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             ScrUnitTypeView units = data.getUnitTypes();
@@ -364,7 +365,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void get_construction_type_should_read_the_add_on_order_and_the_add_on_under_construction() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_FACTORY, ScrUnitIds.ZERG_ZERGLING, ScrUnitIds.TERRAN_MACHINE_SHOP);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -390,7 +391,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void get_construction_type_should_read_the_queued_type_and_the_constructed_building() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_SCV, ScrUnitIds.TERRAN_SUPPLY_DEPOT);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit scv = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -416,7 +417,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void get_construction_remaining_time_should_count_only_buildings_under_construction() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_SCV, ScrUnitIds.TERRAN_SUPPLY_DEPOT);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit scv = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -441,7 +442,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void cancel_should_route_the_native_cancel_commands_by_the_completed_status_of_the_building() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit hatchery = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
@@ -477,7 +478,7 @@ final class ScrConstructionSystemTest {
 
     @Test
     void is_near_site_should_measure_from_the_worker_to_the_snapped_footprint() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
             Unit drone = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);

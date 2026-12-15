@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.OrdersDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.TechdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -87,7 +88,7 @@ final class RequirementIndexStateHashTest {
     void an_upgrade_test_of_one_machine_keeps_the_shared_state_hash() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_PYTHON)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game tested = start(replay, gameData).getGame();
             Game other = start(replay, gameData).getGame();
             IntColumn testedIndices = getUpgradeIndices(tested);

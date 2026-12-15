@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -27,16 +28,18 @@ public final class ScrRoomClients {
      * and the longest map an extension allows ({@link ScrNetworkExtensionUtils#getMaximumMapLength}). Otherwise the client is a
      * {@link LanClient}.
      *
+     * @param work       the scope the client's work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link ScrRoomClient} instance
      */
-    public static @NotNull ScrRoomClient open(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
+    public static @NotNull ScrRoomClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network,
+                                              @NotNull MapFolders mapFolders) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
 
         if (rules == null) {
-            return LanClient.open(playerName, network, mapFolders);
+            return LanClient.open(work, playerName, network, mapFolders);
         }
 
         if (network instanceof BeaconLinkProvider provider) {
@@ -46,14 +49,14 @@ public final class ScrRoomClients {
                 WaitingTimes times = ScrNetworkExtensionUtils.createWaitingTimes(network);
                 ScrLobbyMaps maps = new ScrLobbyMaps(mapFolders, ScrNetworkExtensionUtils.getMaximumMapLength(network));
 
-                return EngineRoomClient.open(playerName, provider, identity, rules, times == null ? ScrNetworkGameFactory.WAITING_TIMES : times,
-                                             maps);
+                return EngineRoomClient.open(work, playerName, provider, identity, rules,
+                                             times == null ? ScrNetworkGameFactory.WAITING_TIMES : times, maps);
             }
         }
 
         LOGGER.warning("ENGINE ROOM: the network {0} plays no engine rooms; its games use the native lobby.", network);
 
-        return LanClient.open(playerName, network, mapFolders);
+        return LanClient.open(work, playerName, network, mapFolders);
     }
 
 

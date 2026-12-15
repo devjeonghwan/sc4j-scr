@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -250,12 +251,12 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = new ArrayList<>();
         List<ReplayRuntime> runtimes = new ArrayList<>();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (int player = 0; player < PLAYERS; player++) {
                 LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, player);
 
                 live.attachNetwork(player == HOST_PLAYER ? hostTransport : joinerTransport, TURNS_IN_TRANSIT, false);
-                live.setDesyncDumpTarget(folder, LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
+                live.setDesyncDumpTarget(TestWorkUtils.getScope(), folder, LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
 
                 ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                                      gameData,

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 import org.fogofwarlabs.sc4j.scr.client.glue.CharacterFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
@@ -137,7 +138,7 @@ final class CampaignEpisodesTest {
     @RequiresInstallation
     @Test
     void find_scenario_should_find_named_mission_case_insensitively() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
             CampaignEpisodes.Entry branch = CampaignEpisodes.findScenario("zerg04b.scx", missions);

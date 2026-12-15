@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
@@ -81,7 +82,7 @@ final class GlueVideoTest {
     }
 
     private static byte @NotNull [] @NotNull [] readClipContents() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             byte[][] clips = new byte[CLIPS.length][];
 
             for (int index = 0; index < CLIPS.length; index++) {
@@ -94,7 +95,7 @@ final class GlueVideoTest {
 
     @Test
     void ready_room_videos_follow_their_loop_flag() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             List<ControlDefinition> terran = collectVideoElements(resources.readDialog(TERRAN_READY_ROOM).getControls());
             int playOnceCount = 0;

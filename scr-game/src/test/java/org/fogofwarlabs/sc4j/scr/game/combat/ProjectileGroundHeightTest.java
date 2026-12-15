@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -91,7 +92,7 @@ final class ProjectileGroundHeightTest {
 
     @Test
     void get_miss_chance_should_read_sprite_height_before_unit_position_storage() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             TerrainTileset terrain = data.getTerrainTileset(runtime.getGame().getMap().getTileset());
 
@@ -125,7 +126,7 @@ final class ProjectileGroundHeightTest {
 
     @Test
     void get_miss_chance_should_compare_ground_height_of_terrain_retained_below_creep() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             TerrainTileset terrain = data.getTerrainTileset(runtime.getGame().getMap().getTileset());
 
@@ -161,7 +162,7 @@ final class ProjectileGroundHeightTest {
 
     @Test
     void get_miss_chance_should_skip_ground_height_cover_comparison_when_attacker_flies() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {

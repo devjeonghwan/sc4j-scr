@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.image;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ final class DdsGrpFileTest {
     @RequiresInstallation
     @Test
     void installed_tileset_containers_match_megatiles_and_classic_creep_edges() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             int megatileCount = storage.readFile("tileset/jungle.vx4ex").length / VX4EX_MEGATILE_SIZE;
             DdsGrpFile highResolutionTiles = DdsGrpFile.parse(storage.readFile("TileSet/Jungle.dds.vr4"));
             DdsGrpFile reducedResolutionTiles = DdsGrpFile.parse(storage.readFile("HD2/TileSet/Jungle.dds.vr4"));

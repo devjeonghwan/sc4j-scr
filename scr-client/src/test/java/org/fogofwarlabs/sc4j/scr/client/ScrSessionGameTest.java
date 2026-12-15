@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
@@ -511,7 +512,7 @@ final class ScrSessionGameTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        this.installation  = ScrInstallation.open(ExternalInput.INSTALLATION.getPath());
+        this.installation  = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         this.previousLevel = Logging.getLevel();
 
         Logging.setLevel(LogLevel.INFO);
@@ -561,7 +562,7 @@ final class ScrSessionGameTest {
         this.play(null);
         this.assertSameGame(2);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LanReferenceGame reference = this.playLanReference(gameData, mapPath);
 
             for (int index = 0; index < this.machines.size(); index++) {
@@ -804,7 +805,7 @@ final class ScrSessionGameTest {
         DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, () -> this.millis, LINK_SEED + index,
                                                                          new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
-        EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(name, new TestProvider(),
+        EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(TestWorkUtils.getScope(), name, new TestProvider(),
                                                                             new TestRoomNetwork(new AuthenticatedNetwork(network)),
                                                                             IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
                                                                             new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
@@ -846,7 +847,8 @@ final class ScrSessionGameTest {
 
             setup.setMapArchive(mapArchive);
 
-            ClientSession session = ClientSession.startSession(ExternalInput.INSTALLATION.getPath(), opened, mapPath, setup, resolution.getSeed(),
+            ClientSession session = ClientSession.startSession(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened, mapPath,
+                                                               setup, resolution.getSeed(),
                                                                machine.client, peerIds, null);
 
             machine.session    = session;
@@ -1174,7 +1176,7 @@ final class ScrSessionGameTest {
 
         Assertions.assertNotNull(opened);
 
-        try (ClientSession viewer = ClientSession.load(ExternalInput.INSTALLATION.getPath(), opened, replay, null)) {
+        try (ClientSession viewer = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened, replay, null)) {
             viewer.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             viewer.startReplay();
 

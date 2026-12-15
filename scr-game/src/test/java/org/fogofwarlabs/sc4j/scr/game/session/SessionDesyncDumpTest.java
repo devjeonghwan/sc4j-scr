@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.SessionMapGameScenario;
@@ -106,7 +107,7 @@ final class SessionDesyncDumpTest {
     void desync_dumps_of_both_peers_differ_only_in_the_hash_part_of_the_changed_value(@TempDir @NotNull Path folder) throws Exception {
         List<String> dumps = new ArrayList<>();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
             SessionMapGameScenario scenario = SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
 
@@ -119,7 +120,7 @@ final class SessionDesyncDumpTest {
 
                 triggers.setExtendedDeathsOperations(ClassicAddressSpace.create(triggers, scenario.getGame(peer)));
 
-                live.setDesyncDumpTarget(peerFolder, DUMP_MAP_NAME, BUILD);
+                live.setDesyncDumpTarget(TestWorkUtils.getScope(), peerFolder, DUMP_MAP_NAME, BUILD);
                 live.getSessionHashes().attach(scenario.getRuntime(peer).getSimulation(), scenario.getSession(peer).getHashExchange());
             }
 

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
@@ -159,7 +160,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void footprint_follows_native_placement_box_and_tile_grid() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             PlacementRules rules = new ScrPlacementRules(game, null);
             UnitType barracks = ScrUnits.get(ScrUnitIds.TERRAN_BARRACKS);
@@ -177,7 +178,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void site_beside_command_center_takes_barracks_and_refuses_buildings_of_other_rules() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             ScrUnitTypeView units = data.getUnitTypes();
             PlacementRules rules = new ScrPlacementRules(game, null);
@@ -217,7 +218,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void check_site_should_return_blocked_on_command_center() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             PlacementRules rules = new ScrPlacementRules(game, null);
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -234,7 +235,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void check_site_should_not_count_the_builder_in_the_way_of_its_own_site() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrUnitTypeView units = data.getUnitTypes();
             int centerX = toSiteCenter(units.getPlacementWidth(ScrUnitIds.TERRAN_BARRACKS));
             int centerY = toSiteCenter(units.getPlacementHeight(ScrUnitIds.TERRAN_BARRACKS));
@@ -256,7 +257,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void an_add_on_site_is_checked_with_the_footprint_of_its_builder_at_the_add_on_offset() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrUnitTypeView units = data.getUnitTypes();
             int factoryType = ScrUnitIds.TERRAN_FACTORY;
             int factoryWidth = units.getPlacementWidth(factoryType);

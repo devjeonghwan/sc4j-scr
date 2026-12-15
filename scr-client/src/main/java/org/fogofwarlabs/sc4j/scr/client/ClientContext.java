@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
@@ -51,7 +52,8 @@ import java.util.function.Supplier;
 
 /**
  * Owns the renderer, fonts, cursor and shared resource caches for the client run over an opened installation, which it reads and leaves open:
- * whoever opened the installation closes it. Creation and use require the window's OpenGL context.
+ * whoever opened the installation closes it. Creation and use require the window's OpenGL context. The work of the client's screens and loads runs
+ * in the client's work scope ({@link #getWork()}), which the engine client owns.
  */
 public final class ClientContext implements AutoCloseable {
     /**
@@ -79,6 +81,7 @@ public final class ClientContext implements AutoCloseable {
      * status. The installation and the audio's mixer stay their owners': the context closes neither, also when the creation fails.
      *
      * @param platform      the client platform the client runs on
+     * @param work          the client's work scope, which the engine client owns
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
      * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
@@ -92,7 +95,7 @@ public final class ClientContext implements AutoCloseable {
      * @return the created {@link ClientContext} instance
      * @throws IOException if the renderer or the fonts cannot be loaded
      */
-    public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull GraphicsDevice device,
+    public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull WorkScope work, @NotNull GraphicsDevice device,
                                               @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation, @NotNull String locale,
                                               @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
                                               @Nullable ClientAudio audio,
@@ -110,8 +113,8 @@ public final class ClientContext implements AutoCloseable {
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(platform, installLayout, installation, renderer, gameFonts, glueFonts, new GameCursor(resources, renderer),
-                                     layers, surface, audio, beaconLink, textPresenter, releaseStatus);
+            return new ClientContext(platform, work, installLayout, installation, renderer, gameFonts, glueFonts,
+                                     new GameCursor(resources, renderer), layers, surface, audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
                 glueFonts.close();
@@ -130,6 +133,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     private final @NotNull ClientPlatform platform;
+    private final @NotNull WorkScope work;
     private final @NotNull InstallLayout installLayout;
 
     private final @NotNull Map<Integer, InterfaceAssets> tilesetAssets;
@@ -236,6 +240,7 @@ public final class ClientContext implements AutoCloseable {
      * Creates a {@link ClientContext} instance for the acquired client resources.
      *
      * @param platform          the client platform the client runs on
+     * @param work              the client's work scope, which the engine client owns
      * @param installLayout     the selected client directories
      * @param installation      the opened installation
      * @param interfaceRenderer the shared interface renderer
@@ -249,7 +254,7 @@ public final class ClientContext implements AutoCloseable {
      * @param textPresenter     how the client shows map texts and the texts of other players
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
-    private ClientContext(@NotNull ClientPlatform platform,
+    private ClientContext(@NotNull ClientPlatform platform, @NotNull WorkScope work,
                           @NotNull InstallLayout installLayout,
                           @NotNull ScrInstallation installation,
                           @NotNull InterfaceRenderer interfaceRenderer,
@@ -260,6 +265,7 @@ public final class ClientContext implements AutoCloseable {
                           @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                           @NotNull ReleaseStatus releaseStatus) {
         this.platform      = platform;
+        this.work          = work;
         this.installLayout = installLayout;
 
         this.tilesetAssets = new HashMap<>();
@@ -434,6 +440,13 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull ClientPlatform getPlatform() {
         return this.platform;
+    }
+
+    /**
+     * @return the client's work scope, in which the client's screens and loads run their work
+     */
+    public @NotNull WorkScope getWork() {
+        return this.work;
     }
 
     /**

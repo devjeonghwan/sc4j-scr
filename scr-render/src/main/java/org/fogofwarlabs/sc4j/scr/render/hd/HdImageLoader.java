@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
@@ -10,7 +11,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Iterator;
@@ -19,13 +19,14 @@ import java.util.Map;
 import java.util.concurrent.*;
 
 /**
- * Reads and prepares HD image textures on background threads for upload on the render thread.
+ * Reads and prepares HD image textures on a limited view of the background lane for upload on the render thread: the view leaves one thread of
+ * the lane to the other background work, so that work never waits behind a whole HD load.
  * <p>
  * Preparing an image reads its {@code .anim} from CASC, parses it and copies the level-{@code 0} data of the diffuse, team-color and (for the lit
  * path) emissive, normal, specular and AO/depth layers into native buffers in their upload format (compressed blocks when the driver supports S3TC,
  * decoded RGBA otherwise). The upload stays on the render thread. Results are keyed by image and lighting path.
  */
-final class HdImageLoader implements AutoCloseable {
+final class HdImageLoader {
     /**
      * The emissive, normal, specular and AO/depth layer names of the lit path.
      */
@@ -72,17 +73,13 @@ final class HdImageLoader implements AutoCloseable {
     private static final @NotNull String TEAM_COLOR_LAYER_NAME = "teamcolor";
 
     /**
-     * The logical processors per worker thread and the bounds of the worker thread count.
+     * The name of the loader's view of the background lane.
      */
-    private static final int PROCESSORS_PER_WORKER = 2;
-    private static final int MINIMUM_WORKER_COUNT = 2;
-    private static final int MAXIMUM_WORKER_COUNT = 12;
+    private static final @NotNull String LANE_NAME = "hd-images";
     /**
-     * The number of worker threads that read and prepare images: half the logical processors, from two up to twelve.
+     * The threads of the background lane that the loader leaves to the other background work.
      */
-    private static final int WORKER_COUNT = Math.clamp(Runtime.getRuntime().availableProcessors() / PROCESSORS_PER_WORKER,
-                                                       MINIMUM_WORKER_COUNT,
-                                                       MAXIMUM_WORKER_COUNT);
+    private static final int RESERVED_THREADS = 1;
 
     /**
      * The native upload buffers a load sequence keeps prepared ahead of the uploads before it waits for them.
@@ -318,7 +315,11 @@ final class HdImageLoader implements AutoCloseable {
     private final @NotNull HdAnimations animations;
     private final boolean compressedTextures;
 
-    private final @NotNull ExecutorService executor;
+    /**
+     * The most preparations that run at a time, and the view of the background lane that runs them.
+     */
+    private final int workerCount;
+    private final @NotNull WorkLane lane;
 
     private final @NotNull Map<Integer, Future<Prepared>> pending;
     private final @NotNull Map<Integer, HdFrameGeometry> geometries;
@@ -338,23 +339,18 @@ final class HdImageLoader implements AutoCloseable {
     private long sequencePreparedBytes;
 
     /**
-     * Creates an {@link HdImageLoader} instance with {@link #WORKER_COUNT} daemon worker threads.
+     * Creates an {@link HdImageLoader} instance that prepares on a view of a background lane, which runs at most one task fewer than the lane.
      *
      * @param animations         the HD anims read
      * @param compressedTextures whether layers are kept in their S3TC blocks
+     * @param background         the background lane of the loader's scope
      */
-    HdImageLoader(@NotNull HdAnimations animations, boolean compressedTextures) {
+    HdImageLoader(@NotNull HdAnimations animations, boolean compressedTextures, @NotNull WorkLane background) {
         this.animations         = animations;
         this.compressedTextures = compressedTextures;
 
-        this.executor = Executors.newFixedThreadPool(WORKER_COUNT, runnable -> {
-            Thread thread = new Thread(runnable, "HD image loader");
-
-            thread.setDaemon(true);
-            thread.setPriority(Thread.NORM_PRIORITY - 1);
-
-            return thread;
-        });
+        this.workerCount = Math.max(1, background.getParallelism() - RESERVED_THREADS);
+        this.lane        = background.createLimited(LANE_NAME, this.workerCount);
 
         this.pending       = new ConcurrentHashMap<>();
         this.geometries    = new ConcurrentHashMap<>();
@@ -390,7 +386,7 @@ final class HdImageLoader implements AutoCloseable {
     private @NotNull Future<Prepared> request(int image, boolean lighting, boolean sequenced) {
         int requested = this.generation;
 
-        return this.pending.computeIfAbsent(getRequestKey(image, lighting), unused -> this.executor.submit(() -> {
+        return this.pending.computeIfAbsent(getRequestKey(image, lighting), unused -> this.lane.submit(LANE_NAME, () -> {
             Prepared prepared = null;
 
             try {
@@ -411,7 +407,7 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Starts preparing images in order on the worker threads, independent of the render thread. The workers keep up to
+     * Starts preparing images in order on the loader's lane, independent of the render thread. The lane keeps up to
      * {@link #SEQUENCE_PREPARED_BYTES} of buffers prepared ahead of the images taken. Replaces a previous sequence.
      *
      * @param images   the images in the order they will be taken
@@ -458,7 +454,7 @@ final class HdImageLoader implements AutoCloseable {
             return;
         }
 
-        while (this.sequenceNext < images.length && this.sequenceRunning < WORKER_COUNT && this.sequencePreparedBytes < SEQUENCE_PREPARED_BYTES) {
+        while (this.sequenceNext < images.length && this.sequenceRunning < this.workerCount && this.sequencePreparedBytes < SEQUENCE_PREPARED_BYTES) {
             int image = images[this.sequenceNext++];
 
             if (this.pending.containsKey(getRequestKey(image, this.sequenceLighting))) {
@@ -524,7 +520,7 @@ final class HdImageLoader implements AutoCloseable {
             if (future == null) {
                 int requested = this.generation;
 
-                this.pendingSheets.put(sheet, this.executor.submit(() -> {
+                this.pendingSheets.put(sheet, this.lane.submit(LANE_NAME, () -> {
                     Prepared prepared = this.prepare(sheet, lighting);
 
                     if (requested != this.generation) {
@@ -683,7 +679,7 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Drops all queued and finished preparations and frees their buffers.
+     * Drops all queued and finished preparations and frees their buffers; a running preparation frees its own buffers when it ends.
      */
     void clear() {
         synchronized (this) {
@@ -706,62 +702,5 @@ final class HdImageLoader implements AutoCloseable {
 
             this.pendingSheets.clear();
         }
-    }
-
-
-    /**
-     * Closes this resource, relinquishing any underlying resources.
-     * This method is invoked automatically on objects managed by the
-     * {@code try}-with-resources statement.
-     *
-     * @apiNote While this interface method is declared to throw {@code
-     *         Exception}, implementers are <em>strongly</em> encouraged to
-     *         declare concrete implementations of the {@code close} method to
-     *         throw more specific exceptions, or to throw no exception at all
-     *         if the close operation cannot fail.
-     *
-     *         <p>
-     *         Cases where the close operation may fail require careful
-     *         attention by implementers. It is strongly advised to relinquish
-     *         the underlying resources and to internally <em>mark</em> the
-     *         resource as closed, prior to throwing the exception. The {@code
-     *         close} method is unlikely to be invoked more than once and so
-     *         this ensures that the resources are released in a timely manner.
-     *         Furthermore it reduces problems that could arise when the resource
-     *         wraps, or is wrapped, by another resource.
-     *
-     *         <p>
-     *         <em>Implementers of this interface are also strongly advised
-     *         to not have the {@code close} method throw {@link
-     *         InterruptedException}.</em>
-     *
-     *         <p>
-     *         This exception interacts with a thread's interrupted status,
-     *         and runtime misbehavior is likely to occur if an {@code
-     *         InterruptedException} is {@linkplain Throwable#addSuppressed
-     *         suppressed}.
-     *
-     *         <p>
-     *         More generally, if it would cause problems for an
-     *         exception to be suppressed, the {@code AutoCloseable.close}
-     *         method should not throw it.
-     *
-     *         <p>
-     *         Note that unlike the {@link Closeable#close close}
-     *         method of {@link Closeable}, this {@code close} method
-     *         is <em>not</em> required to be idempotent.  In other words,
-     *         calling this {@code close} method more than once may have some
-     *         visible side effect, unlike {@code Closeable.close} which is
-     *         required to have no effect if called more than once.
-     *
-     *         <p>
-     *         However, implementers of this interface are strongly encouraged
-     *         to make their {@code close} methods idempotent.
-     * @implSpec Stops the worker threads and frees all finished preparations.
-     */
-    @Override
-    public void close() {
-        this.executor.shutdownNow();
-        this.clear();
     }
 }

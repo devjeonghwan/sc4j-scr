@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -135,9 +136,9 @@ final class GlueInterfaceTest {
                                                   layout.getRecentMapsFile());
             DirectGlueScreenSwitch screenSwitch = new DirectGlueScreenSwitch();
 
-            try (ScrInstallation installation = ScrInstallation.open(installationPath);
+            try (ScrInstallation installation = ScrInstallation.open(installationPath, TestWorkUtils.getCompute());
                  AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
-                 ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
+                 ClientContext client = ClientContext.open(platform, TestWorkUtils.getScope(), window.getGraphicsDevice(),
                                                            layout, installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
                                                            createAudio(mixer),

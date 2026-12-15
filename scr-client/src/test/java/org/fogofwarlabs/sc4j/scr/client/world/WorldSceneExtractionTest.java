@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
@@ -198,7 +199,7 @@ final class WorldSceneExtractionTest {
     @Test
     @RequiresInstallation
     void own_unit_leaving_a_cloaking_field_fades_in_seen_for_its_owner() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
             Game game = runtime.getGame();
             ScrUnitTypeView units = gameData.getUnitTypes();
@@ -232,7 +233,7 @@ final class WorldSceneExtractionTest {
     @Test
     @RequiresInstallation
     void own_siege_tank_leaving_a_cloaking_field_fades_in_seen_with_its_turret() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
             Game game = runtime.getGame();
             ScrUnitTypeView units = gameData.getUnitTypes();
@@ -274,7 +275,7 @@ final class WorldSceneExtractionTest {
     @Test
     @RequiresInstallation
     void forming_dark_archon_fades_in_seen_for_its_owner() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
             Game game = runtime.getGame();
             ScrUnitTypeView units = gameData.getUnitTypes();

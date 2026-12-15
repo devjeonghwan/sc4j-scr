@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -23,11 +24,12 @@ public final class ScrInstallation implements AutoCloseable {
      * the data cannot be loaded.
      *
      * @param directory the installation folder accepted by {@link CascStorage#open}
+     * @param compute   the compute lane that inflates the chunks of large storage files in parallel
      * @return the created {@link ScrInstallation} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
      */
-    public static @NotNull ScrInstallation open(@NotNull Path directory) throws IOException {
-        CascStorage storage = CascStorage.open(directory);
+    public static @NotNull ScrInstallation open(@NotNull Path directory, @NotNull ComputeLane compute) throws IOException {
+        CascStorage storage = CascStorage.open(directory, compute);
 
         try {
             return new ScrInstallation(directory, storage, GameData.load(storage));

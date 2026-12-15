@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.image;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -24,7 +25,7 @@ final class GrpFileTest {
 
     private static void openStorage() throws IOException {
         if (storage == null) {
-            storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+            storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
         }
     }
 

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -290,7 +291,7 @@ final class LiveDrawThrottleTest {
         Network network = new Network();
         Client[] clients = new Client[CLIENTS];
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (int index = 0; index < CLIENTS; index++) {
                 MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, "client" + index, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
 

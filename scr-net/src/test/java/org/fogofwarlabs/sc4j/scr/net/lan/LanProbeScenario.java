@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -150,7 +151,7 @@ public final class LanProbeScenario {
 
         new SecureRandom().nextBytes(guid);
 
-        try (LanDiscovery discovery = LanDiscovery.open()) {
+        try (LanDiscovery discovery = LanDiscovery.open(TestWorkUtils.getScope())) {
             System.out.println("LAN PROBE: " + mode + " as PNM:" + toon + " on host " + discovery.getHostName());
 
             discovery.setPresence(LanPresenceInformation.create(toon, advertise ? gameName : null, guid).toRecord(0));

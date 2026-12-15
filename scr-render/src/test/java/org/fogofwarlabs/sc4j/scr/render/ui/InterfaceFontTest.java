@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
@@ -62,7 +63,7 @@ final class InterfaceFontTest {
                                        .build();
 
         HiddenContextScenario.run(SIZE, SIZE, "Interface font as engine font", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
                  InterfaceRenderer renderer = new InterfaceRenderer(device)) {
                 ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
 

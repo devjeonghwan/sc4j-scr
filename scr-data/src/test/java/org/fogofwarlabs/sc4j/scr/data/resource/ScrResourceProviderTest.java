@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -113,7 +114,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void grp_sheets_match_the_decoded_frames_of_every_unit_grp() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             int grpFiles = 0;
 
@@ -133,7 +134,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void files_read_the_storage_and_assets_the_first_available_candidate_of_their_quality() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             RawFile images = provider.load(ResourceTypes.FILE, ScrResourceKeys.ofFile(IMAGES_DAT));
             RawFile cursor = provider.load(ResourceTypes.FILE, ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, ARROW_CURSOR));
@@ -152,7 +153,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void file_reads_and_checks_match_the_raw_files_without_reading_missing_ones() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             ResourceKey cursor = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, ARROW_CURSOR);
             ResourceKey localizedCursor = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, KOREAN_LOCALE, ARROW_CURSOR);
@@ -184,7 +185,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void contains_should_answer_from_the_index_for_the_keys_that_load_has() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             ResourceKey unknownSkinTexture = ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, UNKNOWN_SKIN, MARINE_IMAGE);
 
@@ -227,7 +228,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void tilesets_fonts_and_dialogs_import() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             int dialogs = 0;
 
@@ -280,7 +281,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void read_dialog_should_return_the_same_definition_as_the_format_reads_from_the_storage() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
 
             for (String name : CONSOLE_DIALOGS) {
@@ -299,7 +300,7 @@ final class ScrResourceProviderTest {
 
     @Test
     void texture_sheets_hold_the_compressed_layers_of_the_hd_anims_of_each_quality_and_skin() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             TextureSheet hd = provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, MARINE_IMAGE));
             TextureSheet half = provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD2, null, MARINE_IMAGE));

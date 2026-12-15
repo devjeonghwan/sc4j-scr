@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.test;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestResultUtils;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,7 +60,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
      */
     public @NotNull GameData getGameData() throws IOException {
         if (this.gameData == null) {
-            this.gameData = GameData.loadFrom(this.getGamePath());
+            this.gameData = GameData.loadFrom(this.getGamePath(), TestWorkUtils.getCompute());
         }
 
         return this.gameData;

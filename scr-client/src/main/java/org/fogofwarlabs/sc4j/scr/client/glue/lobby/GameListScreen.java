@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
@@ -251,9 +253,11 @@ public final class GameListScreen extends GlueScreen {
 
         if (glueContext.getRoomClient() == null) {
             String playerName = glueContext.getPlayerName();
+            WorkScope work = glueContext.getWork();
+            MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
             try {
-                glueContext.setRoomClient(ScrRoomClients.open(playerName, LocalNetworkProvider.open(), glueContext.getFolders().getLanMapFolders()));
+                glueContext.setRoomClient(ScrRoomClients.open(work, playerName, LocalNetworkProvider.open(work), mapFolders));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
                 this.showError(glueContext.getGluText().get("gameNETWORKERROR"));

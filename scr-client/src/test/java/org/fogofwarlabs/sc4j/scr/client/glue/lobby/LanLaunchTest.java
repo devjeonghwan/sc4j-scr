@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -209,7 +210,7 @@ final class LanLaunchTest {
         LanLaunch absent = new LanLaunch(melee.resolveSibling("absent.scm"), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
         LanLaunch taken = new LanLaunch(melee, false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
 
-        try (LanClient client = LanClient.open("host", new NoGamePortNetwork(), new MapFolders(List.of(), null))) {
+        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", new NoGamePortNetwork(), new MapFolders(List.of(), null))) {
             Assertions.assertEquals(CreateGameScreen.INVALID_MAP_KEY, absent.host(client, true));
             Assertions.assertEquals(CreateGameScreen.CREATE_ERROR_KEY, taken.host(client, true));
             Assertions.assertNull(client.getLobby(), "no game was created");

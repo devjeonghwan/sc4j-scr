@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
@@ -108,8 +109,9 @@ final class ObserverSessionTest {
         MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, HOST_NAME, createTable(), MELEE, GameTemplate.MELEE, GameSpeed.FASTEST, true);
         ObserverTransport transport = new ObserverTransport();
 
-        try (ScrInstallation installation = ScrInstallation.open(gameDirectory);
-             ClientSession session = ClientSession.startNetwork(gameDirectory, installation, mapPath, setup, GAME_SEED, OBSERVER_PLAYER,
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute());
+             ClientSession session = ClientSession.startNetwork(TestWorkUtils.getScope(), gameDirectory, installation, mapPath, setup, GAME_SEED,
+                                                                OBSERVER_PLAYER,
                                                                 transport, TURNS_IN_TRANSIT, false, null)) {
             LiveGame live = session.getLiveGame();
 

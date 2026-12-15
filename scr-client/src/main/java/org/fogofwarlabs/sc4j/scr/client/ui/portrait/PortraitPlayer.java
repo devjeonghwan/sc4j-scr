@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClip;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -18,12 +20,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Chooses and times portrait clips with the private portrait generator shared by static noise.
- * Clip reads and decoding run on a single background executor and are cached by path.
+ * Clip reads and decoding run one at a time on a serial view of the background lane of a work scope and are cached by path.
  * Changing the shown unit or portrait restarts its clip and static; talking clips continue until their deadline.
  * <p>
  * A portrait id after the native {@code portdata.dat} entries names an added portrait ({@link ScrAddedGraphics#addPortrait}) of the graphics set
@@ -41,7 +41,7 @@ public final class PortraitPlayer {
      */
     private static final @NotNull String PORTRAIT_FOLDER = "portrait/";
     private static final @NotNull String CLIP_EXTENSION = ".webm";
-    private static final @NotNull String LOADER_THREAD_NAME = "portrait-loader";
+    private static final @NotNull String LOADER_LANE_NAME = "portrait-loader";
 
 
     private static final class Loaded {
@@ -109,7 +109,7 @@ public final class PortraitPlayer {
     private final @NotNull VideoClipDecoder decoder;
 
     private final @NotNull Map<String, CompletableFuture<Loaded>> clips;
-    private final @NotNull ExecutorService loader;
+    private final @NotNull WorkLane loader;
 
     private final @NotNull PortraitGenerator generator;
     private final @NotNull PortraitStatic noise;
@@ -138,24 +138,20 @@ public final class PortraitPlayer {
     /**
      * Creates a {@link PortraitPlayer} instance.
      *
+     * @param work      the scope whose background lane reads and decodes the clips, such as the client's scope
      * @param resources the resource provider of the installation, for the clips
      * @param tables    the client's portrait tables
      * @param decoder   the clip decoder
      */
-    public PortraitPlayer(@NotNull ScrResourceProvider resources, @NotNull PortraitTables tables, @NotNull VideoClipDecoder decoder) {
+    public PortraitPlayer(@NotNull WorkScope work, @NotNull ScrResourceProvider resources, @NotNull PortraitTables tables,
+                          @NotNull VideoClipDecoder decoder) {
         this.resources = resources;
         this.portraits = tables.getPortraits();
         this.paths     = tables.getPaths();
         this.decoder   = decoder;
 
         this.clips  = new HashMap<>();
-        this.loader = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, LOADER_THREAD_NAME);
-
-            thread.setDaemon(true);
-
-            return thread;
-        });
+        this.loader = work.getBackground().createSerial(LOADER_LANE_NAME);
 
         this.generator = new PortraitGenerator();
         this.noise     = new PortraitStatic(this.generator);
@@ -486,7 +482,7 @@ public final class PortraitPlayer {
         CompletableFuture<Loaded> future = this.clips.get(key);
 
         if (future == null || future.isCompletedExceptionally()) {
-            future = CompletableFuture.supplyAsync(() -> this.loadClip(base, choice, added), this.loader);
+            future = this.loader.supply(LOADER_LANE_NAME, () -> this.loadClip(base, choice, added));
 
             this.clips.put(key, future);
         }
@@ -495,7 +491,7 @@ public final class PortraitPlayer {
     }
 
     /**
-     * Reads and decodes a clip on the loader thread, trying lower numbers when a file is missing.
+     * Reads and decodes a clip on the loader lane, trying lower numbers when a file is missing.
      *
      * @param base   the clip path prefix
      * @param choice the first clip number to try

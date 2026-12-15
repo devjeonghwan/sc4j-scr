@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
@@ -130,7 +131,7 @@ final class GameMenuTest {
 
     @Test
     void replay_menu_hides_game_buttons_and_exits_replay_through_confirmation() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.REPLAY, controls::get);
@@ -180,7 +181,7 @@ final class GameMenuTest {
 
     @Test
     void single_player_menu_shows_save_game_and_quit_mission() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GameMenu menu = new GameMenu(resources);
 
@@ -200,7 +201,7 @@ final class GameMenuTest {
 
     @Test
     void single_player_restart_page_restarts_the_mission_or_goes_back() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GameMenu menu = new GameMenu(resources);
 
@@ -225,7 +226,7 @@ final class GameMenuTest {
 
     @Test
     void game_page_follows_pause_state() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
@@ -264,7 +265,7 @@ final class GameMenuTest {
 
     @Test
     void end_mission_page_offers_surrender_or_victory() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
@@ -289,7 +290,7 @@ final class GameMenuTest {
 
     @Test
     void accelerator_pages_open_at_depth_one_and_cancel_closes_menu() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.SINGLE_PLAYER, controls::get);
@@ -312,7 +313,7 @@ final class GameMenuTest {
 
     @Test
     void message_history_opens_at_depth_one() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
@@ -335,7 +336,7 @@ final class GameMenuTest {
 
     @Test
     void help_pages_open_and_go_back() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             GameMenu menu = new GameMenu(resources, GameMenu.Mode.SINGLE_PLAYER, controls::get);

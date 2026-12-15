@@ -2,13 +2,12 @@ package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
 import org.fogofwarlabs.sc4j.base.binary.BigEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.stream.IntStream;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
@@ -57,26 +56,28 @@ public final class BlteUtils {
      * Decodes the given BLTE container.
      *
      * @param blteData the BLTE container including the {@code BLTE} magic
+     * @param compute  the compute lane that inflates the chunks of a large container in parallel
      * @return the decoded content
      * @throws IOException if the container is malformed or holds an unsupported chunk mode
      */
-    public static byte @NotNull [] decode(byte @NotNull [] blteData) throws IOException {
-        return decode(blteData, 0, blteData.length);
+    public static byte @NotNull [] decode(byte @NotNull [] blteData, @NotNull ComputeLane compute) throws IOException {
+        return decode(blteData, 0, blteData.length, compute);
     }
 
     /**
      * Decodes a BLTE container stored inside a larger array, such as a CASC data file record after its local header. A
      * container with a chunk table is decoded straight into one array of its declared total size, without intermediate
-     * chunk copies.
+     * chunk copies. The chunks of a large container inflate in parallel on the compute lane, each into its own range of the content.
      *
-     * @param data   the array holding the container
-     * @param offset the first byte of the {@code BLTE} magic
-     * @param length the container length in bytes
+     * @param data    the array holding the container
+     * @param offset  the first byte of the {@code BLTE} magic
+     * @param length  the container length in bytes
+     * @param compute the compute lane that inflates the chunks of a large container in parallel
      * @return the decoded content
      * @throws IOException               if the container is malformed or holds an unsupported chunk mode
      * @throws IndexOutOfBoundsException if {@code offset} and {@code length} do not describe a range inside {@code data}
      */
-    public static byte @NotNull [] decode(byte @NotNull [] data, int offset, int length) throws IOException {
+    public static byte @NotNull [] decode(byte @NotNull [] data, int offset, int length, @NotNull ComputeLane compute) throws IOException {
         if (length < MAGIC_SIZE + HEADER_SIZE_FIELD_SIZE + CHUNK_MODE_SIZE) {
             throw Exceptions.newIOException("The BLTE container is too small: {0}", length);
         }
@@ -139,22 +140,12 @@ public final class BlteUtils {
         }
 
         if (chunkCount >= PARALLEL_MINIMUM_CHUNKS && decodedSize >= PARALLEL_MINIMUM_SIZE) {
-            // The chunks are independent streams writing disjoint ranges; they inflate on the common pool.
-            try {
-                IntStream.range(0, chunkCount).parallel().forEach(chunkIndex -> {
-                    try {
-                        decodeChunkInto(null,
-                                        data,
-                                        chunkTableOffset, chunkIndex,
-                                        chunkDataOffsets[chunkIndex],
-                                        decodedContent, decodedOffsets[chunkIndex]);
-                    } catch (IOException exception) {
-                        throw Exceptions.newUncheckedIOException(exception);
-                    }
-                });
-            } catch (UncheckedIOException exception) {
-                throw exception.getCause();
-            }
+            // The chunks are independent streams writing disjoint ranges; they inflate on the compute lane.
+            compute.forEachIndex(chunkCount, chunkIndex -> decodeChunkInto(null,
+                                                                           data,
+                                                                           chunkTableOffset, chunkIndex,
+                                                                           chunkDataOffsets[chunkIndex],
+                                                                           decodedContent, decodedOffsets[chunkIndex]));
 
             return decodedContent;
         }

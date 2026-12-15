@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -641,7 +642,7 @@ final class ClientPresentationTest {
     private static @NotNull Recording playReplay(@NotNull Path replay, int steps, boolean sink) throws IOException {
         Recording recording = new Recording();
 
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), replay)) {
             prepare(session);
             session.setInteractiveReplay(true);
             session.startReplay();
@@ -674,7 +675,8 @@ final class ClientPresentationTest {
     private static @NotNull Recording playLiveGame(boolean sink) throws IOException {
         Recording recording = new Recording();
 
-        try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(), CAMPAIGN_MISSION, PLAYER_NAME, FASTEST_SPEED,
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), CAMPAIGN_MISSION,
+                                                                 PLAYER_NAME, FASTEST_SPEED,
                                                                  ClientSessionScenario.GAME_SEED, LOCALE)) {
             prepare(session);
             session.startReplay();

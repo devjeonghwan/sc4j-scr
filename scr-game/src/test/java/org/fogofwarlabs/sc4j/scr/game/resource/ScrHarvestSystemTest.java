@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -76,7 +77,7 @@ final class ScrHarvestSystemTest {
     @Test
     @RequiresInstallation
     void resource_queries_read_the_native_containers_and_search_with_the_unit_finder() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.RESOURCE_MINERAL_FIELD,
                                                        ScrUnitIds.RESOURCE_VESPENE_GEYSER);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -105,7 +106,7 @@ final class ScrHarvestSystemTest {
     @Test
     @RequiresInstallation
     void is_in_reach_should_use_the_mining_reach_for_minerals_and_the_trip_arrival_otherwise() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.RESOURCE_MINERAL_FIELD,
                                                        ScrUnitIds.RESOURCE_VESPENE_GEYSER);
             UnitPool pool = game.getUnitSystem().requireUnitPool();

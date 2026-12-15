@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -253,7 +254,8 @@ final class CommandCardTest {
 
     @Test
     void replaced_host_button_sets_drive_command_card_until_defaults_restore() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), GameTestResources.getPath(REPLAY))) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
+                                                        GameTestResources.getPath(REPLAY))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
 
@@ -319,7 +321,8 @@ final class CommandCardTest {
 
     @Test
     void selecting_same_unit_again_closes_chosen_button_set() throws IOException {
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), GameTestResources.getPath(REPLAY))) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
+                                                        GameTestResources.getPath(REPLAY))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
 
@@ -356,7 +359,7 @@ final class CommandCardTest {
 
     @Test
     void hold_position_button_is_highlighted_while_holding() throws IOException {
-        try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                                  "bw-terran-1", "Tester", FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
@@ -432,7 +435,7 @@ final class CommandCardTest {
      */
     @Test
     void drone_build_submenu_survives_colony_morph_until_reselected() throws IOException {
-        try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
                                                                  "zerg-2", "Tester", FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
@@ -510,7 +513,7 @@ final class CommandCardTest {
 
     @Test
     void train_button_of_an_added_unit_type_follows_the_producer_buttons_of_its_position() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
             Game game = RunningGameScenario.start(gameData).getGame();
             Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -542,7 +545,7 @@ final class CommandCardTest {
 
     @Test
     void train_button_of_an_added_unit_type_shows_its_own_command_icon() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             AddedGraphicsScenario added = AddedGraphicsScenario.registerWithInterfaceArt(gameData);
             Game game = RunningGameScenario.start(gameData).getGame();
             Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -570,7 +573,7 @@ final class CommandCardTest {
 
     @Test
     void morph_button_of_an_added_unit_type_issues_a_building_morph() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrAddedUnitType.TrainButton button = new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, MORPH_BUTTON_POSITION,
                                                                                    ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                                    MORPH_BUTTON_HOTKEY, MORPH_BUTTON_TEXT);
@@ -616,8 +619,8 @@ final class CommandCardTest {
 
     @Test
     void button_of_an_added_unit_type_shows_its_texts_in_the_client_language() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrAddedUnitType.TrainButton.Text open = new ScrAddedUnitType.TrainButton.Text(MORPH_BUTTON_TEXT, null);
             ScrAddedUnitType.TrainButton.Text locked = new ScrAddedUnitType.TrainButton.Text(LOCKED_BUTTON_TEXT, LOCKED_BUTTON_DISABLED_TEXT);
             ScrAddedUnitType.TrainButton.Text koreanLocked = new ScrAddedUnitType.TrainButton.Text(KOREAN_LOCKED_BUTTON_TEXT,

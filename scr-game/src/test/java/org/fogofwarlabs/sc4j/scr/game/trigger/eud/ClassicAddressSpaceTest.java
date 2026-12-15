@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
@@ -281,7 +282,7 @@ final class ClassicAddressSpaceTest {
     @RequiresInstallation
     @Test
     void attack_alert_marks_and_finder_stamps_are_served_by_classic_regions() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = UnitFinderScenario.start(gameData);
             UnitPool pool = game.getUnitSystem().getUnitPool();
             UnitSpatialIndex finder = game.getUnitSystem().getUnitSpatialIndex();
@@ -331,7 +332,7 @@ final class ClassicAddressSpaceTest {
     @RequiresInstallation
     @Test
     void type_7_records_are_emulation_storage_that_a_memory_source_may_replace() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = UnitFinderScenario.start(gameData);
             ClassicAddressSpace space = ClassicAddressSpace.create(game);
             ClassicRegion records = space.findRegion(CONSOLE_AREAS);

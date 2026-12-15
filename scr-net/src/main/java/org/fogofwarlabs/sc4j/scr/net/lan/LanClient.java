@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
@@ -27,6 +29,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -36,7 +39,8 @@ import java.util.Locale;
  * local network, open from the game list on, or Beacon.Link), and once a game is created or joined the game socket
  * ({@link GameProxySocket}), the provider session ({@link ProviderSession}) and the lobby ({@link LanLobby}), the same on every network.
  * The glue screens drive it with {@link #update()} once per frame; after the lobby's countdown the game takes the session's turn stream
- * over ({@link #createTurnTransport()}).
+ * over ({@link #createTurnTransport()}), and the network thread pumps the session in a game work scope opened in the client's scope from
+ * {@link #startNetworkThread()} until the game ends.
  */
 public final class LanClient implements ScrRoomClient {
     /**
@@ -80,40 +84,45 @@ public final class LanClient implements ScrRoomClient {
     /**
      * The pause of the network thread between two pumps.
      */
-    private static final int NETWORK_INTERVAL_MILLISECONDS = 5;
+    private static final @NotNull Duration NETWORK_INTERVAL = Duration.ofMillis(5);
     /**
      * The time without a turn exchange after which the network thread reports the game idle, and between two reports.
      */
     private static final int IDLE_REPORT_MILLISECONDS = 1000;
-    /**
-     * The longest wait for the network thread to end.
-     */
-    private static final int NETWORK_THREAD_JOIN_MILLISECONDS = 1000;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
+    /**
+     * The name of the game work scope of the network thread and the name of the thread.
+     */
+    private static final @NotNull String GAME_SCOPE_NAME = "lan-game";
+    private static final @NotNull String NETWORK_THREAD_NAME = "lan-network";
 
     /**
      * Creates a {@link LanClient} instance that opens the LAN protocol for a player: the discovery starts and publishes the player's presence.
      *
+     * @param work       the scope the discovery's and the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link LanClient} instance
      * @throws IOException if the multicast socket cannot be opened
      */
-    public static @NotNull LanClient open(@NotNull String playerName, @NotNull MapFolders mapFolders) throws IOException {
-        return open(playerName, LocalNetworkProvider.open(), mapFolders);
+    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull MapFolders mapFolders) throws IOException {
+        return open(work, playerName, LocalNetworkProvider.open(work), mapFolders);
     }
 
     /**
      * Creates a {@link LanClient} instance for a player on a network, which publishes the player's presence; the client owns the network and
      * closes it.
      *
+     * @param work       the scope the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link LanClient} instance
      */
-    public static @NotNull LanClient open(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
-        LanClient client = new LanClient(playerName, network, mapFolders);
+    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network,
+                                          @NotNull MapFolders mapFolders) {
+        LanClient client = new LanClient(work, playerName, network, mapFolders);
 
         client.network.setPresence(LanPresenceInformation.create(playerName, null, client.guid).toRecord(PRESENCE_REVISION_BROWSING));
 
@@ -255,14 +264,20 @@ public final class LanClient implements ScrRoomClient {
      */
     private boolean savedGameMissing;
 
-    private @Nullable Thread networkThread;
+    /**
+     * The scope the game work scopes are opened in, the game work scope of the running network thread or {@code null} while none runs, and the
+     * time of the network thread's last idle report.
+     */
+    private final @NotNull WorkScope work;
+    private @Nullable WorkScope gameWork;
+    private long lastIdleReport;
+
     private volatile @Nullable LanTurnTransport transport;
-    private volatile boolean networkRunning;
 
     private int packetsIn;
     private int packetsOut;
 
-    private LanClient(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
+    private LanClient(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
         this.playerName = playerName;
         this.network    = network;
         this.guid       = new byte[GUID_SIZE];
@@ -291,9 +306,11 @@ public final class LanClient implements ScrRoomClient {
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
         this.savedGameMissing = false;
 
-        this.networkThread  = null;
-        this.transport      = null;
-        this.networkRunning = false;
+        this.work           = work;
+        this.gameWork       = null;
+        this.lastIdleReport = 0;
+
+        this.transport = null;
 
         this.packetsIn  = 0;
         this.packetsOut = 0;
@@ -934,72 +951,57 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Keeps the network running on its own thread every {@value #NETWORK_INTERVAL_MILLISECONDS} milliseconds while the game loads and runs.
-     * The session is used under this client's lock, which the turn transport ({@link #createTurnTransport()}) also holds.
+     * Keeps the network running on its own thread every 5 milliseconds while the game loads and runs: opens the game work scope in the client's
+     * scope and starts the network loop in it ({@link #stepNetwork()}). The session is used under this client's lock, which the turn transport
+     * ({@link #createTurnTransport()}) also holds. The client owns the game work scope: the loop runs from the lobby's countdown, before the
+     * game's session exists, through the load and the ready room until the game ends ({@link #endGame}) or the client leaves or closes.
      */
     @Override
     public synchronized void startNetworkThread() {
-        if (this.networkThread != null) {
+        if (this.gameWork != null) {
             return;
         }
 
-        this.networkRunning = true;
+        this.gameWork       = this.work.openChild(GAME_SCOPE_NAME);
+        this.lastIdleReport = 0;
 
-        Thread thread = new Thread(() -> {
-            long lastIdleReport = 0;
-
-            while (this.networkRunning) {
-                try {
-                    this.pump();
-
-                    LanTurnTransport game = this.transport;
-                    long now = System.currentTimeMillis();
-
-                    if (game != null && !game.hasLeft() && game.getLastExchange() != 0 && now - game.getLastExchange() > IDLE_REPORT_MILLISECONDS &&
-                        now - lastIdleReport > IDLE_REPORT_MILLISECONDS) {
-                        // The game did not ask for turns for a second: no turns go out, the other players wait.
-                        LOGGER.info("LAN GAME IDLE: no turn exchange for " + (now - game.getLastExchange()) + " ms, packets in " +
-                                    this.getPacketsIn() + " out " + this.getPacketsOut());
-                        game.logPendingEvents();
-
-                        lastIdleReport = now;
-                    }
-
-                    Thread.sleep(NETWORK_INTERVAL_MILLISECONDS);
-                } catch (InterruptedException exception) {
-                    return;
-                } catch (RuntimeException exception) {
-                    LOGGER.warning("LAN NETWORK THREAD: " + exception);
-                }
-            }
-        }, "lan-network");
-
-        thread.setDaemon(true);
-        thread.start();
-
-        this.networkThread = thread;
+        this.gameWork.startLoop(ThreadSpec.named(NETWORK_THREAD_NAME), NETWORK_INTERVAL, this::stepNetwork);
     }
 
     /**
-     * Stops the network thread of {@link #startNetworkThread()}.
+     * Runs one step of the network thread: pumps the network and, when the game did not exchange turns for a second, reports it idle at most
+     * once a second.
+     */
+    private void stepNetwork() {
+        this.pump();
+
+        LanTurnTransport game = this.transport;
+        long now = System.currentTimeMillis();
+
+        if (game != null && !game.hasLeft() && game.getLastExchange() != 0 && now - game.getLastExchange() > IDLE_REPORT_MILLISECONDS &&
+            now - this.lastIdleReport > IDLE_REPORT_MILLISECONDS) {
+            // The game did not ask for turns for a second: no turns go out, the other players wait.
+            LOGGER.info("LAN GAME IDLE: no turn exchange for " + (now - game.getLastExchange()) + " ms, packets in " + this.getPacketsIn() +
+                        " out " + this.getPacketsOut());
+            game.logPendingEvents();
+
+            this.lastIdleReport = now;
+        }
+    }
+
+    /**
+     * Stops the network thread of {@link #startNetworkThread()}: closes the game work scope, which stops and joins the thread.
      */
     public void stopNetworkThread() {
-        Thread thread;
+        WorkScope current;
 
         synchronized (this) {
-            thread              = this.networkThread;
-            this.networkThread  = null;
-            this.networkRunning = false;
+            current       = this.gameWork;
+            this.gameWork = null;
         }
 
-        if (thread != null) {
-            thread.interrupt();
-
-            try {
-                thread.join(NETWORK_THREAD_JOIN_MILLISECONDS);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-            }
+        if (current != null) {
+            current.close();
         }
     }
 

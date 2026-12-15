@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -69,7 +70,8 @@ final class ScrGameViewTest {
     private static @NotNull ClientSession startMelee() throws IOException {
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
         MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", START_SLOT, GameSpeed.FASTEST);
-        ClientSession session = ClientSession.startMelee(ExternalInput.INSTALLATION.getPath(), map, setup, ClientSessionScenario.GAME_SEED, null);
+        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), map, setup,
+                                                         ClientSessionScenario.GAME_SEED, null);
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();
@@ -207,7 +209,7 @@ final class ScrGameViewTest {
     void create_tile_reader_should_read_the_tiles_of_a_replay_that_is_not_started() throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN);
 
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), replay)) {
             Game game = session.getGame();
 
             Assertions.assertNull(game.getEngineGame().findTerrain(), "the game of a replay that is not started has no map model");
@@ -240,7 +242,7 @@ final class ScrGameViewTest {
     void find_placement_rules_should_give_the_tile_grid_when_the_game_has_no_map_model() throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN);
 
-        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), replay)) {
             Game game = session.getGame();
             GridTopology grid = session.getView().findPlacementRules().findSiteGrid();
 

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -162,7 +163,7 @@ final class ConfirmedSessionOutputTest {
 
     @Test
     void history_and_replay_hold_the_confirmed_ticks_only() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData);
             LiveGame leading = scenario.getLiveGame(LEADING_PEER);
             List<ReplayCommand> seen = new ArrayList<>();
@@ -201,7 +202,7 @@ final class ConfirmedSessionOutputTest {
 
     @Test
     void save_game_holds_the_state_of_the_confirmed_run_of_its_tick() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData);
             List<SavedGames> saves = new ArrayList<>();
 
@@ -236,7 +237,7 @@ final class ConfirmedSessionOutputTest {
 
     @Test
     void latency_notice_of_a_corrected_run_is_presented_once() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData);
             RerunScenario.RecordingSink sink = new RerunScenario.RecordingSink();
             LiveGame moving = scenario.getLiveGame(MOVING_PEER);

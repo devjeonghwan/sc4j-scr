@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -130,11 +131,12 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * Closes the opened storage if loading fails. The returned instance owns the storage and closes it when closed.
      *
      * @param gameRoot the game installation directory accepted by {@link CascStorage#open}
+     * @param compute  the compute lane that inflates the chunks of large storage files in parallel
      * @return the created {@link GameData} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
      */
-    public static @NotNull GameData loadFrom(@NotNull Path gameRoot) throws IOException {
-        CascStorage storage = CascStorage.open(gameRoot);
+    public static @NotNull GameData loadFrom(@NotNull Path gameRoot, @NotNull ComputeLane compute) throws IOException {
+        CascStorage storage = CascStorage.open(gameRoot, compute);
 
         try {
             return load(storage);

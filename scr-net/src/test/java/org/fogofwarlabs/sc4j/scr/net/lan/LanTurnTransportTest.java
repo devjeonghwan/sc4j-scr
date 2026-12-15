@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
@@ -507,7 +508,7 @@ final class LanTurnTransportTest {
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             this.waitForSilentJoiners(transport, List.of(this.joiner));
@@ -532,7 +533,7 @@ final class LanTurnTransportTest {
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             network.connectionState = ConnectionState.CONNECTING;
@@ -550,7 +551,7 @@ final class LanTurnTransportTest {
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             network.connectionState = ConnectionState.CONNECTING;

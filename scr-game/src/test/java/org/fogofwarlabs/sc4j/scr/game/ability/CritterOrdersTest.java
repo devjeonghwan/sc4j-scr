@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -56,7 +57,7 @@ final class CritterOrdersTest {
 
     @Test
     void update_should_wander_critters_with_the_original_random_sources() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             for (int unitType : new int[]{ScrUnitIds.CRITTER_RHYNADON, ScrUnitIds.CRITTER_KAKARU}) {
                 Game game = Game.create(data, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), RANDOM_SEED);
                 LcgRandom random = game.getRandom();

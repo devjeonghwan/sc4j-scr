@@ -190,7 +190,7 @@ public final class ScrMod implements Mod {
         ScrInstallation opened;
 
         try {
-            opened = ScrInstallation.open(installation);
+            opened = ScrInstallation.open(installation, context.getWork().getCompute());
         } catch (IOException exception) {
             throw ModException.create(exception, "The StarCraft: Remastered installation {0} cannot be read: {1}",
                                       installation, exception.getMessage());

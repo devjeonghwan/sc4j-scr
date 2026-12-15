@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
 import org.junit.jupiter.api.Assertions;
@@ -35,7 +36,7 @@ final class HdFoliageTest {
 
     @Test
     void foliage_is_the_same_for_the_same_seed_and_keeps_its_invariants() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             HdRenderAssets assets = RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD);
             HdFoliage first = assets.loadFoliage();
             HdFoliage second = assets.loadFoliage();
