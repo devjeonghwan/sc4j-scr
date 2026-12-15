@@ -63,7 +63,8 @@ public final class ScrDrawList {
          */
         GROUND,
         /**
-         * The map in map pixels mapped onto the minimap, drawn above it. Positions and sizes are in map pixels; line thicknesses, point sizes and
+         * The map in map pixels mapped onto the minimap, drawn above it while the console draws the minimap, and so not while the placement
+         * hides or covers it ({@link ScrConsolePlacement#coverDialog}). Positions and sizes are in map pixels; line thicknesses, point sizes and
          * texts are in interface units.
          */
         MINIMAP

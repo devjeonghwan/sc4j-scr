@@ -432,6 +432,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             ScrConsoleArt.CONSOLE_LEFT, ScrConsoleArt.CONSOLE_CENTER, ScrConsoleArt.CONSOLE_RIGHT
     };
     /**
+     * The dialogs the console placement names.
+     */
+    private static final ScrConsolePlacement.@NotNull Dialog @NotNull [] PLACEMENT_DIALOGS = ScrConsolePlacement.Dialog.values();
+    /**
      * The chat label of the text-box dialog in single player ({@code ?textbox-1}, "Message:").
      */
     private static final int CHAT_LABEL_CONTROL = 1;
@@ -1379,7 +1383,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return null;
         }
 
-        DialogLayout layout = switch (dialog) {
+        DialogLayout layout = this.findPlacedLayout(console, dialog);
+
+        return layout != null && (!this.layoutReplay || this.isReplayPaneShown(console, layout)) ? layout : null;
+    }
+
+    /**
+     * Finds a dialog of the placed layout, shown or not.
+     *
+     * @param console the placed layout
+     * @param dialog  the dialog
+     * @return the placed dialog, or {@code null} for the text box before it is loaded
+     */
+    private @Nullable DialogLayout findPlacedLayout(@NotNull ConsoleLayout console, ScrConsolePlacement.@NotNull Dialog dialog) {
+        return switch (dialog) {
             case COMMAND_CARD -> console.getCommandButtons();
             case SELECTION -> console.getSelectionPanel();
             case RESOURCES -> console.getResources();
@@ -1388,8 +1405,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             case MENU -> console.getMenu();
             case TEXT_BOX -> this.textBox == null ? null : this.textBox.getLayout();
         };
-
-        return layout != null && this.isConsoleDialogShown(layout) ? layout : null;
     }
 
     /**
@@ -1479,10 +1494,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Sets how the game's plugins place the console: the dialogs and controls it moves, the text box included, are drawn and hit at their moved
-     * places, and with a mask the console art and the console dialogs are drawn, and the console art hit, only where the mask shows them; the
-     * leaderboard, the resource display and the countdown over the game screen are drawn whole. The readouts it hides are not drawn: the game
-     * timer and the APM of the race console and the message lines of both consoles. While it hides the art, the art files of the race console
-     * (the frame, the time and APM plates and the portrait overlay) are neither drawn nor hit.
+     * places, the dialogs it covers are hit but not drawn ({@link ScrConsolePlacement#coverDialog}), and with a mask the console art and the
+     * console dialogs are drawn, and the console art hit, only where the mask shows them; the leaderboard, the resource display and the countdown
+     * over the game screen are drawn whole. The readouts it hides are not drawn: the game timer and the APM of the race console and the message
+     * lines of both consoles. While it hides the art, the art files of the race console (the frame, the time and APM plates and the portrait
+     * overlay) are neither drawn nor hit.
      *
      * @param placement the placement, or {@code null} for the installed console
      */
@@ -2274,18 +2290,74 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Tests whether the corresponding replay pane permits its console dialog to participate in input routing.
+     * Tests whether a console dialog is shown: hit, its controls taking their hotkeys, and drawn unless its placement covers it
+     * ({@link #isConsoleDialogDrawn}). The race console does not show a dialog its placement hides ({@link ScrConsolePlacement#hideDialog}); the
+     * observer console does not show the dialog of a closed replay pane.
      *
-     * @param dialog one of the laid out console's dialogs
+     * @param dialog one of the laid out console's dialogs or the text box
      * @return {@code true} if the dialog is shown, {@code false} otherwise
      */
     public boolean isConsoleDialogShown(@NotNull DialogLayout dialog) {
         ConsoleLayout console = this.layout;
 
-        if (!this.layoutReplay || console == null) {
+        if (console == null) {
             return true;
         }
 
+        if (this.layoutReplay) {
+            return this.isReplayPaneShown(console, dialog);
+        }
+
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        if (shownPlacement == null) {
+            return true;
+        }
+
+        ScrConsolePlacement.Dialog placed = this.findPlacementDialog(console, dialog);
+
+        return placed == null || !shownPlacement.isDialogHidden(placed);
+    }
+
+    /**
+     * Tests whether the console draws a dialog: the dialog is shown ({@link #isConsoleDialogShown}) and not covered
+     * ({@link #isConsoleDialogCovered}).
+     *
+     * @param dialog one of the laid out console's dialogs or the text box
+     * @return {@code true} if the dialog is drawn, {@code false} otherwise
+     */
+    private boolean isConsoleDialogDrawn(@NotNull DialogLayout dialog) {
+        return this.isConsoleDialogShown(dialog) && !this.isConsoleDialogCovered(dialog);
+    }
+
+    /**
+     * Tests whether the race console's placement covers a dialog ({@link ScrConsolePlacement#coverDialog}): the console draws neither the dialog
+     * nor the tooltips of its controls, and the dialog is still hit and its controls still take their hotkeys while it is shown.
+     *
+     * @param dialog one of the laid out console's dialogs or the text box
+     * @return {@code true} if the dialog is covered, {@code false} otherwise
+     */
+    private boolean isConsoleDialogCovered(@NotNull DialogLayout dialog) {
+        ConsoleLayout console = this.layout;
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        if (console == null || this.layoutReplay || shownPlacement == null) {
+            return false;
+        }
+
+        ScrConsolePlacement.Dialog placed = this.findPlacementDialog(console, dialog);
+
+        return placed != null && shownPlacement.isDialogCovered(placed);
+    }
+
+    /**
+     * Tests whether the replay pane of a dialog of the observer console is shown; a dialog without a pane is shown.
+     *
+     * @param console the placed layout of the observer console
+     * @param dialog  one of the placed layout's dialogs or the text box
+     * @return {@code true} if the dialog has no replay pane or its pane is shown, {@code false} otherwise
+     */
+    private boolean isReplayPaneShown(@NotNull ConsoleLayout console, @NotNull DialogLayout dialog) {
         if (dialog == console.getMinimap()) {
             return this.sideBar.isShown(ReplaySideBar.Pane.MINIMAP);
         }
@@ -2299,6 +2371,23 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         return true;
+    }
+
+    /**
+     * Finds the placement's name of a dialog of the placed layout.
+     *
+     * @param console the placed layout
+     * @param dialog  one of the placed layout's dialogs or the text box
+     * @return the dialog's name in the placement, or {@code null} for a dialog the placement does not name
+     */
+    private ScrConsolePlacement.@Nullable Dialog findPlacementDialog(@NotNull ConsoleLayout console, @NotNull DialogLayout dialog) {
+        for (ScrConsolePlacement.Dialog placed : PLACEMENT_DIALOGS) {
+            if (this.findPlacedLayout(console, placed) == dialog) {
+                return placed;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -2699,12 +2788,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the trigger countdown at the top-anchored resource control while its display value is visible.
+     * Draws the trigger countdown at the top-anchored resource control while its display value is visible and the resource dialog is drawn.
      */
     private void drawCountdown(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull GameViewport viewport) {
         ScrTriggerContext context = model.getView().getTriggerContext();
 
-        if (context == null) {
+        if (context == null || !this.isConsoleDialogDrawn(console.getResources())) {
             return;
         }
 
@@ -2723,7 +2812,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Draws the resource counters of {@link ResourceBar} in their {@code statres} slots, laid out by {@link ResourceRowLayout}:
      * each counter keeps its slot while its text fits, a wider counter moves left with the counters on its left, and the
-     * text keeps its font size. The counters keep their offsets from the game view's top edge ({@link GameViewport}).
+     * text keeps its font size. The counters keep their offsets from the game view's top edge ({@link GameViewport}). The counters update also
+     * while the resource dialog is not drawn, which draws nothing.
      */
     private void drawResources(@NotNull ConsoleModel model,
                                @NotNull ConsoleLayout console, @NotNull GameViewport viewport,
@@ -2739,7 +2829,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         layout.reset();
 
-        for (ResourceBar.Counter counter : this.resourceBar.update(model.getView(), model.getPlayer(), model.getRace())) {
+        List<ResourceBar.Counter> counters = this.resourceBar.update(model.getView(), model.getPlayer(), model.getRace());
+
+        if (!this.isConsoleDialogDrawn(resources)) {
+            return;
+        }
+
+        for (ResourceBar.Counter counter : counters) {
             DialogLayout.Control control = resources.getControl(counter.getControlId());
             int icon = counter.getIcon();
             InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, RESOURCE_SHEET, icon);
@@ -2937,6 +3033,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.updateDialogState(model, console, replay);
 
         DialogLayout panel = console.getSelectionPanel();
+
+        if (!this.isConsoleDialogDrawn(panel)) {
+            return;
+        }
+
         ScrUnitTypeView units = model.getView().requireGameData().getUnitTypes();
         Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, model.getView().getUnitQueries()::getMaximumHitPoints);
 
@@ -3231,8 +3332,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     private void drawCommandCard(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        CommandCard card = model.getCommandCard();
         DialogLayout buttons = console.getCommandButtons();
+
+        if (!this.isConsoleDialogDrawn(buttons)) {
+            return;
+        }
+
+        CommandCard card = model.getCommandCard();
         float scale = console.getScale();
 
         for (int slot = 0; slot < CommandCard.SLOT_COUNT; slot++) {
@@ -3375,7 +3481,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         dialog.requireControl(MODE_PROMPT_CONTROL).setReplacedText(text);
         dialog.requireControl(MODE_PROMPT_CONTROL).setVisible(!text.isEmpty());
 
-        if (text.isEmpty()) {
+        if (text.isEmpty() || !this.isConsoleDialogDrawn(textBox.getLayout())) {
             return;
         }
 
@@ -3393,36 +3499,43 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws minimap and menu button frames with their existing quality-dependent shifts and pressed states, then the menu label.
+     * Draws minimap and menu button frames with their existing quality-dependent shifts and pressed states, then the menu label; the buttons of a
+     * dialog that is not drawn ({@link #isConsoleDialogDrawn}) are not drawn.
      */
     private void drawConsoleButtons(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
         String sheet = this.getDialogSheet();
         // Replay and terrain buttons share a rectangle; the normal state is base + 1, disabled base, pressed base + 2.
         boolean hd = !isStandardDefinition(loaded);
 
-        if (this.multiplayerButtons && !this.layoutReplay) {
-            // Network games place Diplomacy over the terrain button and Message at its right, with the HD button shift.
-            for (int[] button : new int[][]{{VISION_BUTTON, DIPLOMACY_BUTTON_BASE}, {MESSAGE_BUTTON, MESSAGE_BUTTON_BASE}}) {
-                DialogLayout.Control placed = console.getMinimap().getControl(button[0]);
-                boolean pressed = this.isControlPressed(console, console.getMinimap(), button[0]);
+        if (this.isConsoleDialogDrawn(console.getMinimap())) {
+            if (this.multiplayerButtons && !this.layoutReplay) {
+                // Network games place Diplomacy over the terrain button and Message at its right, with the HD button shift.
+                for (int[] button : new int[][]{{VISION_BUTTON, DIPLOMACY_BUTTON_BASE}, {MESSAGE_BUTTON, MESSAGE_BUTTON_BASE}}) {
+                    DialogLayout.Control placed = console.getMinimap().getControl(button[0]);
+                    boolean pressed = this.isControlPressed(console, console.getMinimap(), button[0]);
 
+                    this.drawSheetFrame(console,
+                                        loaded,
+                                        sheet, button[1] + (pressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET),
+                                        placed.getX() - (hd ? MINIMAP_BUTTON_HD_SHIFT_X : 0), placed.getY() + (hd ? MINIMAP_BUTTON_HD_SHIFT_Y : 0),
+                                        WHITE_RGBA);
+                }
+            } else {
+                DialogLayout.Control terrain = console.getMinimap().getControl(this.layoutReplay ? VISION_BUTTON : TERRAIN_BUTTON);
+                boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getId());
+
+                // In HD the frame of buttons 2/4 is drawn at (-1, +4); the text is not moved.
                 this.drawSheetFrame(console,
                                     loaded,
-                                    sheet, button[1] + (pressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET),
-                                    placed.getX() - (hd ? MINIMAP_BUTTON_HD_SHIFT_X : 0), placed.getY() + (hd ? MINIMAP_BUTTON_HD_SHIFT_Y : 0),
+                                    sheet, (this.layoutReplay ? REPLAY_TERRAIN_BUTTON_BASE : TERRAIN_BUTTON_BASE) +
+                                           (terrainPressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET),
+                                    terrain.getX() - (hd ? MINIMAP_BUTTON_HD_SHIFT_X : 0), terrain.getY() + (hd ? MINIMAP_BUTTON_HD_SHIFT_Y : 0),
                                     WHITE_RGBA);
             }
-        } else {
-            DialogLayout.Control terrain = console.getMinimap().getControl(this.layoutReplay ? VISION_BUTTON : TERRAIN_BUTTON);
-            boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getId());
+        }
 
-            // In HD the frame of buttons 2/4 is drawn at (-1, +4); the text is not moved.
-            this.drawSheetFrame(console,
-                                loaded,
-                                sheet, (this.layoutReplay ? REPLAY_TERRAIN_BUTTON_BASE : TERRAIN_BUTTON_BASE) +
-                                       (terrainPressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET),
-                                terrain.getX() - (hd ? MINIMAP_BUTTON_HD_SHIFT_X : 0), terrain.getY() + (hd ? MINIMAP_BUTTON_HD_SHIFT_Y : 0),
-                                WHITE_RGBA);
+        if (!this.isConsoleDialogDrawn(console.getMenu())) {
+            return;
         }
 
         // Menu button: style 2, normal frame 1; the control's left edge moves +2 on the Zerg console or in a replay (right edge
@@ -3465,7 +3578,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the selected chat label and edit text, attaching the shared caret timer when the edit model changes.
+     * Draws the selected chat label and edit text while the text box is drawn, attaching the shared caret timer when the edit model changes while
+     * the text box is shown.
      *
      * @param edit the chat edit text (the shared edit model of the edit control)
      * @param mode the scroll mode of the edit text
@@ -3489,7 +3603,22 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         ControlDefinition labelControl = ScrDialogControlUtils.findControl(dialog.getDefinition(), this.chatLabelControl);
 
-        if (labelControl == null) {
+        if (labelControl == null || !this.isConsoleDialogShown(textBox.getLayout())) {
+            return;
+        }
+
+        // The caret blinks on the edit timer of the shared timer list (timer 2).
+        if (this.chatEdit != edit) {
+            if (this.chatEdit != null) {
+                this.chatEdit.detach();
+            }
+
+            this.chatEdit = edit;
+
+            edit.attach(this.timers, time);
+        }
+
+        if (!this.isConsoleDialogDrawn(textBox.getLayout())) {
             return;
         }
 
@@ -3503,17 +3632,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                              DialogPainter.CODE_TEXT);
 
         float editLeft = editControl.getX() + (float) Math.ceil(font.measure(prompt, true) + font.measure(" ", true));
-
-        // The caret blinks on the edit timer of the shared timer list (timer 2).
-        if (this.chatEdit != edit) {
-            if (this.chatEdit != null) {
-                this.chatEdit.detach();
-            }
-
-            this.chatEdit = edit;
-
-            edit.attach(this.timers, time);
-        }
 
         // EDITTEXT through the shared edit draw; the pen is the control left, which moved past the label (pad 0).
         ControlDefinition editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
@@ -4520,6 +4638,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                             });
         }
 
+        if (!this.isConsoleDialogDrawn(console.getPortrait())) {
+            return;
+        }
+
         DialogLayout.Control control = console.getPortrait().getControl(PORTRAIT_CONTROL);
         boolean hd = this.hdScale != 0;
         float videoY = control.getY() + (hd ? PORTRAIT_HD_VIDEO_Y : 0);
@@ -4667,7 +4789,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Updates the shared tooltip from the control under the pointer: when the hovered control or its text changes, the area's text is shown or the
-     * tooltip is cleared. A tooltip shown by a key (Tab) stays until the hover changes.
+     * tooltip is cleared. A tooltip shown by a key (Tab) stays until the hover changes. The buttons of a covered command card
+     * ({@link #isConsoleDialogCovered}) have no tooltip.
      */
     private void updateTooltip(@NotNull ConsoleModel model, @NotNull ConsoleLayout console) {
         this.tooltip.setFont(this.smallFont);
@@ -4683,7 +4806,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String hover = null;
         Tooltip.Painter painter = null;
         CommandCard card = model.getCommandCard();
-        ButtonDefinition button = this.hoveredSlot >= 0 ? card.getButton(this.hoveredSlot) : null;
+        boolean commandsCovered = this.isConsoleDialogCovered(console.getCommandButtons());
+        ButtonDefinition button = this.hoveredSlot >= 0 && !commandsCovered ? card.getButton(this.hoveredSlot) : null;
 
         if (button != null) {
             int slot = this.hoveredSlot;
@@ -4736,7 +4860,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private void showTerrainTooltip() {
         ConsoleLayout console = this.layout;
 
-        if (console == null || this.layoutReplay) {
+        if (console == null || this.layoutReplay || this.isConsoleDialogCovered(console.getMinimap())) {
             return;
         }
 
@@ -4757,7 +4881,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Returns the console control under the pointer that has a tooltip area: the {@code statdata} queue slots, stat icons,
-     * research slot, egg / add-on slot, cargo slots and group grid, the minimap terrain button and the menu button.
+     * research slot, egg / add-on slot, cargo slots and group grid, the minimap terrain button and the menu button. A control of a covered dialog
+     * ({@link #isConsoleDialogCovered}) has no tooltip.
      */
     private @Nullable DialogLayout.Control findTooltipControl(@NotNull ConsoleLayout console) {
         // The hovered control of each console dialog (stored by the dialog list on pointer moves).
@@ -4765,20 +4890,21 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         boolean area = panel >= FIRST_QUEUE_SLOT && panel <= LAST_QUEUE_SLOT || panel >= FIRST_STAT_ICON && panel <= LAST_STAT_ICON ||
                        panel == RESEARCH_SLOT || panel == CHILD_SLOT || panel >= FIRST_CARGO_SLOT && panel <= LAST_GROUP_SLOT;
 
-        if (area && this.statusPanel.getControl(panel) != null) {
+        if (area && this.statusPanel.getControl(panel) != null && !this.isConsoleDialogCovered(console.getSelectionPanel())) {
             return console.getSelectionPanel().getControl(panel);
         }
 
         int minimap = console.getDialog(console.getMinimap()).getDialog().getHoveredId();
+        boolean minimapArea = minimap == TERRAIN_BUTTON ||
+                              this.multiplayerButtons && !this.layoutReplay && (minimap == MESSAGE_BUTTON || minimap == VISION_BUTTON);
 
-        if (minimap == TERRAIN_BUTTON ||
-            this.multiplayerButtons && !this.layoutReplay && (minimap == MESSAGE_BUTTON || minimap == VISION_BUTTON)) {
+        if (minimapArea && !this.isConsoleDialogCovered(console.getMinimap())) {
             return console.getMinimap().getControl(minimap);
         }
 
         DialogLayout.Control menu = console.getMenu().getControl(MENU_BUTTON);
 
-        return console.getMenuDialog().getHoveredId() == menu.getId() ? menu : null;
+        return console.getMenuDialog().getHoveredId() == menu.getId() && !this.isConsoleDialogCovered(console.getMenu()) ? menu : null;
     }
 
     /**
@@ -4905,6 +5031,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.minimapState   = view;
             this.minimapRefresh = false;
             this.minimapTurn    = view.getTurnCount();
+        }
+
+        if (!this.isConsoleDialogDrawn(console.getMinimap())) {
+            return;
         }
 
         MinimapImage image = this.minimapImage;
@@ -5191,13 +5321,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * ({@link #MINIMAP_SCREEN_TOP_INDEX}) and the screen pixels per map pixel ({@link #MINIMAP_SCREEN_SCALE_INDEX}).
      *
      * @param placement the {@link #MINIMAP_PLACEMENT_VALUES} values to fill
-     * @return {@code true} if the console shows a minimap, {@code false} otherwise, the placement then unchanged
+     * @return {@code true} if the console draws a minimap ({@link #isConsoleDialogDrawn}), {@code false} otherwise, the placement then unchanged
      */
     public boolean placeMinimap(float @NotNull [] placement) {
         ConsoleLayout console = this.layout;
         MinimapImage image = this.minimapImage;
 
-        if (console == null || image == null || !this.isConsoleDialogShown(console.getMinimap())) {
+        if (console == null || image == null || !this.isConsoleDialogDrawn(console.getMinimap())) {
             return false;
         }
 

@@ -10,18 +10,18 @@ import java.util.Map;
 
 /**
  * How a plugin places the console of a classic screen: the top-left corners of console dialogs and of their controls moved in the classic screen,
- * the dialogs and controls not shown, the console readouts not shown ({@link Readout}), whether the console art is shown ({@link #hideArt}), the
- * mask of the pixels where the console and its dialogs are shown, and the pictures the dialogs show over it ({@link #getSurfaces()}). A dialog or
- * control that is neither moved nor hidden keeps its place in its dialog; a control is named by its ID in the dialog's definition. Without a mask
- * the whole console is shown.
+ * the dialogs and controls not shown, the dialogs not drawn but still hit ({@link #coverDialog}), the console readouts not shown
+ * ({@link Readout}), whether the console art is shown ({@link #hideArt}), the mask of the pixels where the console and its dialogs are shown, and
+ * the pictures the dialogs show over it ({@link #getSurfaces()}). A dialog or control that is neither moved nor hidden keeps its place in its
+ * dialog; a control is named by its ID in the dialog's definition. Without a mask the whole console is shown.
  * <p>
  * The classic screen of a dialog's positions stands centered in an interface wider than {@value #CLASSIC_WIDTH} units, or at its left or right
  * edge ({@link #setDialogAnchor}); a layout at an edge follows the interface width, and the mask and the surfaces stay centered. The minimap
  * area, {@value #MINIMAP_SIZE} units on each side, may be drawn at another size from its top left ({@link #setMinimapSize}); the minimap dialog
  * grows or shrinks with it.
  * <p>
- * The change count grows with every move, every hidden or restored dialog, every hidden or restored control, every hidden or restored readout,
- * every hidden or restored art, every anchor and minimap size change and every mask change.
+ * The change count grows with every move, every hidden or restored dialog, every covered or uncovered dialog, every hidden or restored control,
+ * every hidden or restored readout, every hidden or restored art, every anchor and minimap size change and every mask change.
  */
 public final class ScrConsolePlacement {
     /**
@@ -153,6 +153,7 @@ public final class ScrConsolePlacement {
 
     private final boolean @NotNull [] moved;
     private final boolean @NotNull [] hidden;
+    private final boolean @NotNull [] covered;
     private final int @NotNull [] lefts;
     private final int @NotNull [] tops;
     private final @NotNull Anchor @NotNull [] anchors;
@@ -169,8 +170,8 @@ public final class ScrConsolePlacement {
     private long changeCount;
 
     /**
-     * Creates a {@link ScrConsolePlacement} instance with no moved dialog or control, no hidden readout, the art shown, no mask and no surface
-     * pixel.
+     * Creates a {@link ScrConsolePlacement} instance with no moved, hidden or covered dialog, no moved or hidden control, no hidden readout, the
+     * art shown, no mask and no surface pixel.
      *
      * @param width  the screen width in pixels
      * @param height the screen height in pixels
@@ -184,6 +185,7 @@ public final class ScrConsolePlacement {
 
         this.moved    = new boolean[Dialog.values().length];
         this.hidden   = new boolean[Dialog.values().length];
+        this.covered  = new boolean[Dialog.values().length];
         this.lefts    = new int[Dialog.values().length];
         this.tops     = new int[Dialog.values().length];
         this.anchors  = new Anchor[Dialog.values().length];
@@ -217,7 +219,7 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * @return the number of changes so far, each move, hidden or restored part or art, anchor, minimap size and mask change
+     * @return the number of changes so far, each move, hidden or restored part or art, covered or uncovered dialog, anchor, minimap size and mask change
      */
     public long getChangeCount() {
         return this.changeCount;
@@ -245,7 +247,8 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * Hides a dialog: it is neither drawn nor hit.
+     * Hides a dialog: it is neither drawn nor hit, and its controls take no hotkey. A dialog that stays in use under another picture is covered
+     * instead ({@link #coverDialog}).
      *
      * @param dialog the dialog
      */
@@ -274,6 +277,41 @@ public final class ScrConsolePlacement {
 
         this.moved[index]  = false;
         this.hidden[index] = false;
+        this.changeCount++;
+    }
+
+    /**
+     * Covers a dialog: the console draws neither it nor the tooltips of its controls, and for the minimap dialog not the minimap draw lists
+     * ({@link ScrDrawList.Space#MINIMAP}) either; it keeps its place, its hit tests and the hotkeys of its controls, so that a picture drawn over
+     * its place ({@link #getSurfaces()}) stands in for it. The cover is apart from the place: a move, a hide and a restore keep it, and a hidden
+     * dialog is neither drawn nor hit whether it is covered or not.
+     *
+     * @param dialog the dialog
+     */
+    public void coverDialog(@NotNull Dialog dialog) {
+        int index = dialog.ordinal();
+
+        if (this.covered[index]) {
+            return;
+        }
+
+        this.covered[index] = true;
+        this.changeCount++;
+    }
+
+    /**
+     * Uncovers a dialog: the console draws it again while it is not hidden.
+     *
+     * @param dialog the dialog
+     */
+    public void uncoverDialog(@NotNull Dialog dialog) {
+        int index = dialog.ordinal();
+
+        if (!this.covered[index]) {
+            return;
+        }
+
+        this.covered[index] = false;
         this.changeCount++;
     }
 
@@ -339,6 +377,14 @@ public final class ScrConsolePlacement {
      */
     public boolean isDialogHidden(@NotNull Dialog dialog) {
         return this.hidden[dialog.ordinal()];
+    }
+
+    /**
+     * @param dialog the dialog
+     * @return {@code true} if the dialog is covered, a hidden dialog included, {@code false} otherwise
+     */
+    public boolean isDialogCovered(@NotNull Dialog dialog) {
+        return this.covered[dialog.ordinal()];
     }
 
     /**

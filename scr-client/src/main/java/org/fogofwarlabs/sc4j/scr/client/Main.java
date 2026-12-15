@@ -6120,8 +6120,7 @@ public final class Main implements PresentationSink {
 
         float scale = renderer.getScale();
 
-        interfaceRenderer.begin(target, width, height);
-        interfaceRenderer.setClip(0, 0, renderer.getViewWidth(), renderer.getViewHeight());
+        interfaceRenderer.begin(target, width, height, 0, 0, renderer.getViewWidth(), renderer.getViewHeight());
         painter.setSpace(-renderer.getCameraX() * scale, -renderer.getCameraY() * scale, scale, scale);
 
         try {
@@ -6133,7 +6132,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Draws the minimap commands of the plugins' draw lists on the minimap placed in {@link #minimapPlacement}, limited to the minimap bitmap,
-     * then limits the drawing to the game screen again.
+     * then lifts that limit, back to the game screen clip of the console drawing ({@link #beginConsoleTarget}).
      *
      * @param gameView the game view
      * @param painter  the painter
@@ -6159,24 +6158,24 @@ public final class Main implements PresentationSink {
         try {
             gameView.paintDrawLists(ScrDrawList.Space.MINIMAP, painter);
         } finally {
-            interfaceRenderer.setClip(Math.round(this.gameViewport.getGameLeft()), 0, Math.round(this.gameViewport.getGameWidth()), this.viewHeight);
+            interfaceRenderer.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
         }
     }
 
     /**
-     * Begins the interface drawing of the console: into the SD interface layer while one is drawn, else over the window, limited to the game screen.
+     * Begins the interface drawing of the console: into the SD interface layer while one is drawn, else over the window, limited to the game screen
+     * for the whole drawing, so that a lifted clip returns to the game screen.
      */
     private void beginConsoleTarget() {
         RenderTarget sdTarget = this.sdInterfaceTarget;
+        int clipLeft = Math.round(this.gameViewport.getGameLeft());
+        int clipWidth = Math.round(this.gameViewport.getGameWidth());
 
         if (sdTarget != null) {
-            this.getInterfaceRenderer().begin(sdTarget, this.framebufferWidth, this.framebufferHeight);
+            this.getInterfaceRenderer().begin(sdTarget, this.framebufferWidth, this.framebufferHeight, clipLeft, 0, clipWidth, this.viewHeight);
         } else {
-            this.getInterfaceRenderer().begin(this.framebufferWidth, this.framebufferHeight);
+            this.getInterfaceRenderer().begin(this.framebufferWidth, this.framebufferHeight, clipLeft, 0, clipWidth, this.viewHeight);
         }
-
-        this.getInterfaceRenderer().setClip(Math.round(this.gameViewport.getGameLeft()), 0,
-                                            Math.round(this.gameViewport.getGameWidth()), this.viewHeight);
     }
 
     /**
