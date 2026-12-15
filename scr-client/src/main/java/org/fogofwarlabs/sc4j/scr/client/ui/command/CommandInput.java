@@ -41,6 +41,10 @@ public final class CommandInput {
      * stat_txt {@code 874} "Not enough life remaining."
      */
     public static final int NOT_ENOUGH_LIFE = 874;
+    /**
+     * The {@code stat_txt} id of feedback without a status line text.
+     */
+    public static final int NO_TEXT = 0;
 
     /**
      * Status panel controls {@code 2..6}: the production queue slots {@code 0..4}.
@@ -87,6 +91,10 @@ public final class CommandInput {
      * The placement error sound (key invalidBuildLocation, SND_Z_BUILD_INTERRUPTED) + race.
      */
     private static final @NotNull String BUILD_ERROR_SOUND = "SND_Z_BUILD_INTERRUPTED";
+    /**
+     * The sound of an accepted placement (SND_Z_THUNK) + the race of the placed type.
+     */
+    private static final @NotNull String PLACEMENT_SOUND = "SND_Z_THUNK";
 
     private static final int @NotNull [] @Nullable [] TECHNOLOGY_ORDERS = {
             null, {115, 115, 115}, {122, 122, 122}, {132, 132, 132}, {139, 139, 139}, null, {141, 141, 141}, {143, 143, 143},
@@ -96,17 +104,17 @@ public final class CommandInput {
     };
 
     /**
-     * Receives the error of a failed gate; called only for the local player's buttons.
+     * Receives the local player's command feedback: the error of a failed gate or click and the sound of an accepted placement.
      */
-    public interface ErrorOutput {
+    public interface FeedbackOutput {
         /**
-         * Shows an error: the status line text and the race sound (no unit, so no talking portrait and no alert).
+         * Shows a status line text and plays a race sound (no unit, so no talking portrait and no alert).
          *
-         * @param statTextId the one-based {@code stat_txt} id
+         * @param statTextId the one-based {@code stat_txt} id, or {@link CommandInput#NO_TEXT} for the sound alone
          * @param soundName  the sfx name of the Zerg sound
-         * @param race       the race added to the sfx id, {@code 0} Zerg through {@code 2} Protoss
+         * @param race       the race added to the sfx id, {@code 0} Zerg through {@code 2} Protoss, {@code 4} for a type without a playable race
          */
-        void showError(int statTextId, @NotNull String soundName, int race);
+        void show(int statTextId, @NotNull String soundName, int race);
     }
 
     /**
@@ -181,7 +189,7 @@ public final class CommandInput {
 
     private @Nullable ReplayControls replayControls;
     private @Nullable Runnable acknowledgement;
-    private @Nullable ErrorOutput errorOutput;
+    private @Nullable FeedbackOutput feedbackOutput;
     private @Nullable InterfaceActions interfaceActions;
 
     /**
@@ -202,7 +210,7 @@ public final class CommandInput {
 
         this.replayControls   = null;
         this.acknowledgement  = null;
-        this.errorOutput      = null;
+        this.feedbackOutput   = null;
         this.interfaceActions = null;
     }
 
@@ -216,12 +224,12 @@ public final class CommandInput {
     }
 
     /**
-     * Sets where gate errors are shown.
+     * Sets where command feedback is shown.
      *
-     * @param errorOutput the error output, or {@code null}
+     * @param feedbackOutput the feedback output, or {@code null}
      */
-    public void setErrorOutput(@Nullable ErrorOutput errorOutput) {
-        this.errorOutput = errorOutput;
+    public void setFeedbackOutput(@Nullable FeedbackOutput feedbackOutput) {
+        this.feedbackOutput = feedbackOutput;
     }
 
     /**
@@ -442,13 +450,14 @@ public final class CommandInput {
     }
 
     /**
-     * Submits the active placement order, tile coordinates and unit type, then clears placement.
-     * Unsupported placement actions are ignored.
+     * Plays the placement sound of the placed type's race ({@link UnitRacesUtils#getSupplyRace}), then submits the active placement order, tile
+     * coordinates and unit type and clears placement. Unsupported placement actions are ignored.
      *
      * @param issuer the issuer of the click
      * @param tileX  the left footprint tile
      * @param tileY  the top footprint tile
      * @return the effect of the click
+     * @throws NullPointerException if the world was built without game data and a feedback output is set
      */
     public @NotNull Result clickPlacement(@NotNull CommandIssuer issuer, int tileX, int tileY) {
         InterfaceMode mode = this.console.getMode();
@@ -457,6 +466,12 @@ public final class CommandInput {
 
         if (unitType < 0 || order < 0) {
             return Result.IGNORED;
+        }
+
+        if (this.feedbackOutput != null) {
+            int race = UnitRacesUtils.getSupplyRace(this.console.getView().requireGameData().getUnitTypes(), unitType);
+
+            this.feedbackOutput.show(NO_TEXT, PLACEMENT_SOUND, race);
         }
 
         issuer.submit(this.buildType, new ReplayBuildCommand(order, tileX, tileY, unitType));
@@ -662,17 +677,17 @@ public final class CommandInput {
                                                                         positionX, positionY);
         Unit active = this.console.getSelection().getActiveUnit();
 
-        if (click.getError() != CommandErrorEvents.NO_ERROR_TEXT && this.errorOutput != null && active != null &&
+        if (click.getError() != CommandErrorEvents.NO_ERROR_TEXT && this.feedbackOutput != null && active != null &&
             active.getOwnerIndex() == this.console.getPlayer()) {
-            this.errorOutput.showError(click.getError(), click.getSound(), click.getRace());
+            this.feedbackOutput.show(click.getError(), click.getSound(), click.getRace());
         }
 
         return click;
     }
 
     private void showTargetError(TargetValidation.@NotNull Outcome outcome) {
-        if (outcome.getError() != CommandErrorEvents.NO_ERROR_TEXT && this.errorOutput != null) {
-            this.errorOutput.showError(outcome.getError(), TargetValidation.CANT_ATTACK_SOUND, outcome.getRace());
+        if (outcome.getError() != CommandErrorEvents.NO_ERROR_TEXT && this.feedbackOutput != null) {
+            this.feedbackOutput.show(outcome.getError(), TargetValidation.CANT_ATTACK_SOUND, outcome.getRace());
         }
     }
 
@@ -721,13 +736,13 @@ public final class CommandInput {
 
         Unit active = selection.getActiveUnit();
 
-        if (this.errorOutput != null && active != null && active.getOwnerIndex() == this.console.getPlayer()) {
+        if (this.feedbackOutput != null && active != null && active.getOwnerIndex() == this.console.getPlayer()) {
             int race = UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), active.getUnitId());
 
             if (action == ButtonAction.STIM_PACKS) {
-                this.errorOutput.showError(NOT_ENOUGH_LIFE, TargetValidation.ERROR_SOUND, race);
+                this.feedbackOutput.show(NOT_ENOUGH_LIFE, TargetValidation.ERROR_SOUND, race);
             } else {
-                this.errorOutput.showError(TargetValidation.NOT_ENOUGH_ENERGY + race, TargetValidation.NEED_ENERGY_SOUND, race);
+                this.feedbackOutput.show(TargetValidation.NOT_ENOUGH_ENERGY + race, TargetValidation.NEED_ENERGY_SOUND, race);
             }
         }
 
@@ -745,13 +760,13 @@ public final class CommandInput {
     public boolean showPlacementError(int statTextId, boolean land) {
         Unit active = this.console.getSelection().getActiveUnit();
 
-        if (this.errorOutput == null || active == null || active.getOwnerIndex() != this.console.getPlayer()) {
+        if (this.feedbackOutput == null || active == null || active.getOwnerIndex() != this.console.getPlayer()) {
             return false;
         }
 
         int race = UnitRacesUtils.getDisplayRace(this.console.getView().requireGameData().getUnitTypes(), active.getUnitId());
 
-        this.errorOutput.showError(statTextId, land ? LAND_ERROR_SOUND : BUILD_ERROR_SOUND, race);
+        this.feedbackOutput.show(statTextId, land ? LAND_ERROR_SOUND : BUILD_ERROR_SOUND, race);
 
         return true;
     }
@@ -771,10 +786,10 @@ public final class CommandInput {
             return true;
         }
 
-        if (this.errorOutput != null && owner == this.console.getPlayer()) {
+        if (this.feedbackOutput != null && owner == this.console.getPlayer()) {
             int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType), this.console.getRace());
 
-            this.errorOutput.showError(failure.getTextId(race), failure.getSoundName(), race);
+            this.feedbackOutput.show(failure.getTextId(race), failure.getSoundName(), race);
         }
 
         return false;

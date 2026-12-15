@@ -320,7 +320,8 @@ public final class UnitConstruction {
      * <p>
      * A building morph reverts to its completed previous building with its hit points retained. A Drone-built building refunds {@code 3/4}, restores
      * the Drone with its hit points before construction, and removes the building's creep provider; a canceled Extractor instead creates a new Drone
-     * and dies.
+     * and dies. The building morph plays the Zerg building placement sound before its almost-built animation, the Drone-built building before its
+     * morph to the Drone.
      *
      * @param building         the incomplete Zerg building
      * @param instructionLimit the order, morph, creation, completion, animation, sprite and hit point budget
@@ -357,12 +358,12 @@ public final class UnitConstruction {
             this.game.getUnitCompletion().initializeBeforePlacement(context, building, instructionLimit);
             this.game.getUnitCompletion().completeAfterPlacement(context, building, player.getType(), instructionLimit);
             this.game.getUnitHealth().setHitPoints(building, hitPoints, instructionLimit);
+            this.game.getUnitSounds().play(SoundIds.ZERG_BUILDING_PLACEMENT, building);
             this.game.getIscriptExecutor().runSpriteAnimation(building.requireSprite(),
                                                               building,
                                                               IscriptExecutor.ANIMATION_ALMOST_BUILT,
                                                               1,
                                                               instructionLimit);
-            this.game.getUnitSounds().play(SoundIds.ZERG_BUILDING_PLACEMENT, building);
 
             return;
         }
@@ -416,6 +417,7 @@ public final class UnitConstruction {
             SpriteVisibility.updatePositionTile(spawnSprite, this.game.getMap(), this.game.getLocalVision().getComparisonMask());
         }
 
+        this.game.getUnitSounds().play(SoundIds.ZERG_BUILDING_PLACEMENT, building);
         this.game.getUnitMorphing().morph(building, ScrUnitIds.ZERG_DRONE, instructionLimit);
         this.game.getComputerUnits().notifyBuildingTransformed(building, instructionLimit);
         this.game.getUnitCompletion().initializeBeforePlacement(context, building, instructionLimit);
@@ -438,7 +440,6 @@ public final class UnitConstruction {
         }
 
         creep.removeProvider(this.game, unitType, positionX, positionY, false);
-        this.game.getUnitSounds().play(SoundIds.ZERG_BUILDING_PLACEMENT, building);
     }
 
 

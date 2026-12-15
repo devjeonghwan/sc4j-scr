@@ -5771,8 +5771,8 @@ public final class Main implements PresentationSink {
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
             this.installUnitSpeech(live);
-            this.worldInterface.getCommandInput().setErrorOutput((statTextId, soundName, race) ->
-                                                                         this.showCommandError(live, statTextId, soundName, race));
+            this.worldInterface.getCommandInput().setFeedbackOutput((statTextId, soundName, race) ->
+                                                                            this.showCommandFeedback(live, statTextId, soundName, race));
 
             try {
                 this.gameMenu          = new GameMenu(live.getResources(),
@@ -7069,7 +7069,7 @@ public final class Main implements PresentationSink {
                              event.getSound() != CommandErrorEvents.Sound.NONE;
 
         if (unit == null || !positioned) {
-            this.showCommandError(live, event.getTextId(), soundName, race);
+            this.showCommandFeedback(live, event.getTextId(), soundName, race);
 
             return;
         }
@@ -7212,8 +7212,8 @@ public final class Main implements PresentationSink {
         this.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
     }
 
-    private void showCommandError(@NotNull ClientSession live, int statTextId, @NotNull String soundName, int race) {
-        if (this.consoleView != null && statTextId != 0) {
+    private void showCommandFeedback(@NotNull ClientSession live, int statTextId, @NotNull String soundName, int race) {
+        if (this.consoleView != null && statTextId != CommandInput.NO_TEXT) {
             this.consoleView.showStatus(this.consoleView.getText().getString(statTextId));
         }
 
