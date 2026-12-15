@@ -1046,7 +1046,8 @@ public final class ProjectilePhase {
          * Sets whether the bullet is held. A held bullet runs neither its image script nor its order state (movement, remaining time, bounces,
          * hit, damage over time) from the next frame on; its sprite's tile visibility is still updated and it keeps its place in the active list.
          * The death of its target or source clears the reference as for every bullet, and the released bullet goes on without it. A created
-         * bullet starts released. A saved game does not keep the flag, so an extension that holds bullets refuses the saves that would release
+         * bullet starts released. The native parts of a saved game do not keep the flag: an extension that holds bullets keeps it in the parts its
+         * saved-game layout adds ({@link org.fogofwarlabs.sc4j.scr.game.save.SaveLayout#createModParts}) or refuses the saves that would release
          * them ({@link ScrSimulationPlugin#allowsSave()}).
          *
          * @param held {@code true} to hold the bullet, {@code false} to release it

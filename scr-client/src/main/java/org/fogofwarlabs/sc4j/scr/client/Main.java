@@ -8664,13 +8664,16 @@ public final class Main implements PresentationSink {
         score.setActionsPerMinute(this.computeScoreActionsPerMinute(seconds * MILLISECONDS_PER_SECOND));
         score.setMapForceNames(this.getMapForceNames());
 
-        score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits &&
-                                     (!this.requireSession().isLive() || this.requireSession().isReplayRecorded()));
+        boolean replayRecorded = !this.requireSession().isLive() || this.requireSession().isReplayRecorded();
+
+        score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits && replayRecorded);
         this.sessionClassicLimits = false;
         this.stopTriggerSounds();
         this.replayWriter.saveAtEnd(this.session);
 
-        Path written = this.requireSession().isLive() ? this.replayWriter.getLastWritten() : this.requireSession().getReplayPath();
+        // A live game whose replay is not recorded has no replay to watch or copy.
+        Path written = !replayRecorded ? null
+                                       : this.requireSession().isLive() ? this.replayWriter.getLastWritten() : this.requireSession().getReplayPath();
 
         if (multiplayer && !this.replayWriter.isCampaignGame() && written != null && Files.isRegularFile(written)) {
             score.setWatchedReplay(written);
