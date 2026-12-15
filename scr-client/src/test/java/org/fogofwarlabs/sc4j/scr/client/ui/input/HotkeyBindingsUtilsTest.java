@@ -204,7 +204,7 @@ final class HotkeyBindingsUtilsTest {
             input.select(commandCenter);
             stepFrames(session, COMMAND_FRAMES);
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            buttons.update(profile, null);
+            buttons.update(profile, slot -> true, null);
 
             Assertions.assertEquals(CommandCardButtons.NO_SLOT, buttons.findSlot(DEFAULT_SCV_HOTKEY), "the default key no longer trains an SCV");
             Assertions.assertNotEquals(CommandCardButtons.NO_SLOT, buttons.findSlot(BOUND_SCV_HOTKEY), "the bound key finds the SCV button");

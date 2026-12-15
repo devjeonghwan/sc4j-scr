@@ -693,7 +693,7 @@ final class CommandInputTest {
 
             CommandCardButtons buttons = new CommandCardButtons(model, issuer, input);
 
-            buttons.update(profile, null);
+            buttons.update(profile, slot -> true, null);
 
             Assertions.assertEquals(PLUGIN_SLOT, buttons.findSlot(Hotkey.of(Key.ofLetter(PLUGIN_HOTKEY))));
             Assertions.assertEquals(PLUGIN_TEXT,

@@ -440,7 +440,8 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * Hides a control of a dialog: it is neither drawn nor hit.
+     * Hides a control of a dialog: it is neither drawn nor hit, and it takes no hotkey. A hidden control keeps its place: a moved one its moved
+     * place, another one its place in its dialog.
      *
      * @param dialog  the dialog
      * @param control the control ID
@@ -478,6 +479,14 @@ public final class ScrConsolePlacement {
      */
     public int @NotNull [] getPlacedControls(@NotNull Dialog dialog) {
         return this.controls.getOrDefault(dialog, Map.of()).keySet().stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /**
+     * @param dialog the dialog
+     * @return {@code true} if a control of the dialog is moved or hidden, {@code false} otherwise
+     */
+    public boolean hasPlacedControls(@NotNull Dialog dialog) {
+        return !this.controls.getOrDefault(dialog, Map.of()).isEmpty();
     }
 
     /**

@@ -17,8 +17,9 @@ import java.util.Set;
 
 /**
  * Checks a placed dialog layout: the dialog moves with the controls that keep their place in it, a control placed on its own lies at its place,
- * the dialog's runtime state built from the placed definition hits the controls where the layout draws them, and the minimap dialog grown with
- * its area keeps its bottom-left corner at its installed place and keeps the area on screen when placed at a corner by its grown size.
+ * a hidden control keeps its place, the dialog's runtime state built from the placed definition hits the controls where the layout draws them,
+ * and the minimap dialog grown with its area keeps its bottom-left corner at its installed place and keeps the area on screen when placed at a
+ * corner by its grown size.
  */
 final class DialogLayoutTest {
     private static final int FIRST = 1;
@@ -112,6 +113,39 @@ final class DialogLayoutTest {
         Assertions.assertNotNull(second);
         Assertions.assertEquals(SECOND, second.getDefinition().getId());
         Assertions.assertNull(dialog.findControlAt(FIRST_LEFT + 1, CONTROL_TOP + 1), "the first control left its place in the dialog");
+    }
+
+    @Test
+    void a_hidden_control_keeps_its_place_inside_a_wide_interface() {
+        ScrConsolePlacement placement = new ScrConsolePlacement(SCREEN_WIDTH, SCREEN_HEIGHT);
+        int classicLeft = ScrConsolePlacement.Anchor.CENTER.computeClassicLeft(WIDE_INTERFACE);
+
+        placement.hideControl(ScrConsolePlacement.Dialog.COMMAND_CARD, FIRST);
+        placement.moveControl(ScrConsolePlacement.Dialog.COMMAND_CARD, SECOND, MOVED_LEFT, MOVED_TOP);
+        placement.hideControl(ScrConsolePlacement.Dialog.COMMAND_CARD, SECOND);
+
+        DialogLayout placed = ScrHudLayout.placeDialog(createLayout(), ScrConsolePlacement.Dialog.COMMAND_CARD, placement, WIDE_INTERFACE);
+
+        Assertions.assertEquals(DIALOG_LEFT + FIRST_LEFT, placed.getControl(FIRST).getX(), "a hidden control stays in its dialog");
+        Assertions.assertEquals(DIALOG_TOP + CONTROL_TOP, placed.getControl(FIRST).getY());
+        Assertions.assertEquals(MOVED_LEFT + classicLeft, placed.getControl(SECOND).getX(), "a hidden moved control stays at its moved place");
+        Assertions.assertEquals(MOVED_TOP, placed.getControl(SECOND).getY());
+    }
+
+    @Test
+    void a_hidden_control_keeps_a_moved_dialog_at_its_place() {
+        ScrConsolePlacement placement = new ScrConsolePlacement(SCREEN_WIDTH, SCREEN_HEIGHT);
+        DialogLayout popup = createLayout().createMovedLayout(MOVED_LEFT, -MOVED_TOP);
+
+        placement.hideControl(ScrConsolePlacement.Dialog.TEXT_BOX, FIRST);
+
+        DialogLayout placed = ScrHudLayout.placeDialog(popup, ScrConsolePlacement.Dialog.TEXT_BOX, placement, WIDE_INTERFACE);
+
+        Assertions.assertEquals(DIALOG_LEFT + MOVED_LEFT, placed.getX());
+        Assertions.assertEquals(DIALOG_TOP - MOVED_TOP, placed.getY());
+        Assertions.assertEquals(DIALOG_LEFT + MOVED_LEFT + FIRST_LEFT, placed.getControl(FIRST).getX());
+        Assertions.assertEquals(DIALOG_LEFT + MOVED_LEFT + SECOND_LEFT, placed.getControl(SECOND).getX());
+        Assertions.assertEquals(DIALOG_TOP - MOVED_TOP + CONTROL_TOP, placed.getControl(SECOND).getY());
     }
 
     @Test
