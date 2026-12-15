@@ -772,14 +772,20 @@ public final class ClientSession implements AutoCloseable {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(replayPath));
         ClientSession session = new ClientSession(work, installation, replay, replayPath.toAbsolutePath().normalize());
 
-        session.applyLocale(locale, gameDirectory);
+        try {
+            session.applyLocale(locale, gameDirectory);
 
-        int mission = replay.getHeader().getCampaignMission();
+            int mission = replay.getHeader().getCampaignMission();
 
-        if (mission != 0) {
-            String directory = CampaignMissions.load(installation.getResources()).getDirectory(mission);
+            if (mission != 0) {
+                String directory = CampaignMissions.load(installation.getResources()).getDirectory(mission);
 
-            session.campaignDirectory = directory.isEmpty() ? null : directory;
+                session.campaignDirectory = directory.isEmpty() ? null : directory;
+            }
+        } catch (IOException | RuntimeException | Error exception) {
+            session.close();
+
+            throw exception;
         }
 
         return session;
@@ -1201,7 +1207,14 @@ public final class ClientSession implements AutoCloseable {
                                                     @Nullable String locale) throws IOException {
         ClientSession session = new ClientSession(work, installation, liveGame.getReplay(), sessionPath.toAbsolutePath().normalize());
 
-        session.applyLocale(locale, gameDirectory);
+        try {
+            session.applyLocale(locale, gameDirectory);
+        } catch (RuntimeException | Error exception) {
+            session.close();
+
+            throw exception;
+        }
+
         session.liveGame = liveGame;
         liveGame.setSavedGameHandler(session.new SavedGameCommands());
 
@@ -1556,8 +1569,6 @@ public final class ClientSession implements AutoCloseable {
         this.gameData         = installation.getGameData();
         this.ownsInstallation = false;
 
-        this.work = work.openChild(WORK_SCOPE_NAME);
-
         this.replay                 = replay;
         this.replayPath             = replayPath;
         this.mapFile                = ChkFile.parseTolerant(mapData);
@@ -1663,6 +1674,9 @@ public final class ClientSession implements AutoCloseable {
         this.pendingCommandError  = null;
 
         this.refreshPendingCommand();
+
+        // Opens the session's work scope after every step that can fail.
+        this.work = work.openChild(WORK_SCOPE_NAME);
     }
 
     /**

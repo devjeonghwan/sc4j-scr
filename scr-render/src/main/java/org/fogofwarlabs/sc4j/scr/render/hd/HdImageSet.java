@@ -140,6 +140,10 @@ public final class HdImageSet implements AutoCloseable {
      * requested.
      */
     private volatile @Nullable ServiceThread uploadThread;
+    /**
+     * Whether the set requested the stop of the upload thread; cleared before a thread starts, so the thread reads it before it is set.
+     */
+    private volatile boolean uploadStopRequested;
 
     private long textureBytes;
     private long sheetTextureBytes;
@@ -209,12 +213,19 @@ public final class HdImageSet implements AutoCloseable {
         this.diffuseImages = new HdImageTextures[IMAGE_ID_COUNT];
         this.missingImages = new boolean[IMAGE_ID_COUNT];
 
-        this.loader = new HdImageLoader(animations, compressedTextures, this.work.getBackground());
+        try {
+            this.loader = new HdImageLoader(animations, compressedTextures, this.work.getBackground());
+        } catch (RuntimeException | Error exception) {
+            this.work.close();
+
+            throw exception;
+        }
 
         this.sheetImages  = new LinkedHashMap<>();
         this.failedSheets = new LinkedHashSet<>();
 
-        this.uploadThread = null;
+        this.uploadThread        = null;
+        this.uploadStopRequested = false;
 
         this.textureBytes      = 0L;
         this.sheetTextureBytes = 0L;
@@ -382,6 +393,11 @@ public final class HdImageSet implements AutoCloseable {
         this.loader.startSequence(Arrays.copyOf(sequence, count), this.lighting);
     }
 
+    /**
+     * Starts the upload thread of a load when the set has an upload context: a dedicated thread of the set's work scope to which the work
+     * service attaches the upload context, shared with the render thread's device, before {@link #runUploads} and detaches it after. The thread
+     * uploads until the load ends or its stop is requested by {@link #stopUploadThread()} or the close of the scope.
+     */
     private void startUploadThread() {
         SharedGraphicsContext context = this.uploadContext;
 
@@ -389,7 +405,8 @@ public final class HdImageSet implements AutoCloseable {
             return;
         }
 
-        this.uploadThread = this.work.startThread(ThreadSpec.named(UPLOAD_THREAD_NAME).withBinding(context), () -> this.runUploads(context));
+        this.uploadStopRequested = false;
+        this.uploadThread        = this.work.startThread(ThreadSpec.named(UPLOAD_THREAD_NAME).withBinding(context), () -> this.runUploads(context));
     }
 
     /**
@@ -426,12 +443,12 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if the stop of the running upload thread was requested, {@code false} otherwise or before the thread is set
+     * @return {@code true} if the set or the scope requested the stop of the running upload thread, {@code false} otherwise
      */
     private boolean isUploadStopRequested() {
         ServiceThread thread = this.uploadThread;
 
-        return thread != null && thread.isStopRequested();
+        return this.uploadStopRequested || thread != null && thread.isStopRequested();
     }
 
     /**
@@ -443,6 +460,8 @@ public final class HdImageSet implements AutoCloseable {
         if (thread == null) {
             return;
         }
+
+        this.uploadStopRequested = true;
 
         thread.requestStop();
         joinUploadThread(thread);

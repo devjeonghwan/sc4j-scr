@@ -1648,11 +1648,11 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         // In the lobby state the transfers' download percent goes out when it changed; a failed transfer ends the lobby
-        // with chatFDERROR.
+        // with the file error.
         if (this.state == State.LOBBY) {
             if (this.mapTransfer.hasFailed()) {
                 if (this.lobbyError == null) {
-                    LOGGER.warning("LAN LOBBY MAP TRANSFER FAILED: the lobby ends (chatFDERROR)");
+                    LOGGER.warning("LAN LOBBY MAP TRANSFER FAILED: the lobby ends");
                 }
 
                 this.lobbyError = LobbyError.FILE_ERROR;

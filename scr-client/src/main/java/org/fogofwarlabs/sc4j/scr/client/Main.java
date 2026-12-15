@@ -4066,8 +4066,10 @@ public final class Main implements PresentationSink {
      *
      * @param replayPath the replay or map to load, or the path that names the glue's game
      * @throws IOException if the load fails in a run with a frame limit
+     * @throws IllegalStateException if the client is not open yet
      */
     private void loadReplay(@NotNull Path replayPath) throws IOException {
+        SimulationWatchdog watchdog = this.requireSimulationWatchdog();
         ClientSession loadedSession = null;
         WorldRenderer loadedRenderer = null;
 
@@ -4244,7 +4246,7 @@ public final class Main implements PresentationSink {
             loadedSession.setResyncListener(this::redrawMessages);
 
             this.replayWriter.startSession();
-            loadedSession.setSimulationWatchdog(Objects.requireNonNull(this.simulationWatchdog));
+            loadedSession.setSimulationWatchdog(watchdog);
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -4906,6 +4908,20 @@ public final class Main implements PresentationSink {
      */
     long getSceneTime() {
         return this.requireSceneClient().getTime();
+    }
+
+    /**
+     * @return the watchdog of the sessions' simulation frames
+     * @throws IllegalStateException if the client is not open yet
+     */
+    private @NotNull SimulationWatchdog requireSimulationWatchdog() {
+        SimulationWatchdog current = this.simulationWatchdog;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The simulation watchdog does not exist before the client opens.");
+        }
+
+        return current;
     }
 
     /**
