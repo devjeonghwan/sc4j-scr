@@ -15,14 +15,20 @@ final class IconTextUtils {
     private static final int FULL_RENDER_SCALE = 4;
 
     /**
-     * The larger digit nudges of {@code "0 "}, {@code "3 "} and {@code "5 "}, and of every other number.
+     * The larger digit nudge of {@code "0 "}, {@code "3 "} and {@code "5 "}.
      */
     private static final int WIDE_DIGIT_NUDGE = 3;
+    /**
+     * The larger digit nudge of every other number.
+     */
     private static final int DEFAULT_DIGIT_NUDGE = 2;
     /**
-     * The smaller digit nudges of {@code "3 "}, {@code "4 "} and {@code "5 "}, and of every other number.
+     * The smaller digit nudge of {@code "3 "}, {@code "4 "} and {@code "5 "}.
      */
     private static final int RAISED_DIGIT_NUDGE = 1;
+    /**
+     * The smaller digit nudge of every other number.
+     */
     private static final int FLAT_DIGIT_NUDGE = 0;
 
     private static final float HALF = 0.5f;

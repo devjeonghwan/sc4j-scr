@@ -17,8 +17,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Checks fresh-map region construction against complete diagnostic storage, the index checks before mutation, the component test of positions
- * outside the tile grid, and the signed centers and unsigned IDs that captured region fields read back as.
+ * Checks fresh-map region construction against complete diagnostic storage, the index checks before mutation, the state hash of changed regions,
+ * the component test of positions outside the tile grid, and the signed centers and unsigned IDs that captured region fields read back as.
  */
 final class TerrainRegionsTest {
     private static final int MINIATURES_PER_TILE = 16;
@@ -46,6 +46,14 @@ final class TerrainRegionsTest {
     private static final int GRID_CORNER_PIXEL = GRID_PIXEL_EXTENT - 1;
     private static final int OFF_MAP_PIXEL = -TerrainTileset.TILE_SIZE;
     private static final int FAR_PIXEL = 50000;
+
+    private static @NotNull ByteBuffer saveRegions(@NotNull TerrainRegions regions) {
+        ByteBuffer saved = ByteBuffer.allocate(TerrainRegions.SAVED_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        regions.writeSaveData(saved);
+
+        return saved;
+    }
 
     @RequiresInstallation
     @Test
@@ -191,13 +199,5 @@ final class TerrainRegionsTest {
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> check.getRegions().getNeighborRegion(CASE_REGION, CASE_NEIGHBOR_COUNT));
 
         check.assertMatchesDomain();
-    }
-
-    private static @NotNull ByteBuffer saveRegions(@NotNull TerrainRegions regions) {
-        ByteBuffer saved = ByteBuffer.allocate(TerrainRegions.SAVED_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        regions.writeSaveData(saved);
-
-        return saved;
     }
 }

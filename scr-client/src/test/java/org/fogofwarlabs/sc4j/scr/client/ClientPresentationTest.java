@@ -675,9 +675,9 @@ final class ClientPresentationTest {
     private static @NotNull Recording playLiveGame(boolean sink) throws IOException {
         Recording recording = new Recording();
 
-        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), CAMPAIGN_MISSION,
-                                                                 PLAYER_NAME, FASTEST_SPEED,
-                                                                 ClientSessionScenario.GAME_SEED, LOCALE)) {
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
+                                                                 CAMPAIGN_MISSION, PLAYER_NAME, FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
+                                                                 LOCALE)) {
             prepare(session);
             session.startReplay();
 

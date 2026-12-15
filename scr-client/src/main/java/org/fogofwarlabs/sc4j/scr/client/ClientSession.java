@@ -372,6 +372,15 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
+         * @return the pacer of the network game's new ticks, or {@code null} before the network session exists
+         */
+        private @Nullable SimulationPacer findPacer() {
+            NetworkGame<A> current = this.game;
+
+            return current == null ? null : current.getPacer();
+        }
+
+        /**
          * @return the network session
          * @throws IllegalStateException if the network session does not exist yet
          */
@@ -426,21 +435,12 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * @return the pacer of the network game's new ticks, or {@code null} before the network session exists
-         */
-        private @Nullable SimulationPacer findPacer() {
-            NetworkGame<A> current = this.game;
-
-            return current == null ? null : current.getPacer();
-        }
-
-        /**
          * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}) once the network
          * session exists, unless the network game is closed: paced by the time, or unpaced as the pass asks.
          *
          * @param elapsedMilliseconds the client time since the previous pass in milliseconds
          * @param unpaced             whether the pacer runs ticks regardless of the time
-         * @param tick                runs one new tick through the driver with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
+         * @param tick                runs one new tick with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
          * @return the new ticks that ran
          * @throws UncheckedIOException if the network fails
          */
@@ -737,8 +737,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance
      * @throws IOException if the assets, replay, or embedded map cannot be loaded
      */
-    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull Path replayPath,
-                                              @Nullable String locale) throws IOException {
+    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull Path replayPath, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
 
         try {
@@ -1041,7 +1040,8 @@ public final class ClientSession implements AutoCloseable {
                                                                @NotNull String gameName, int turnRate,
                                                                int localPlayerId,
                                                                @NotNull LockstepTransport transport,
-                                                               int turnsInTransit, @Nullable String locale) throws IOException {
+                                                               int turnsInTransit,
+                                                               @Nullable String locale) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
         SaveGameSession savedSession = SaveGameSession.read(saved);
         MeleeGameSetup setup = savedSession.getSetup();
@@ -1116,7 +1116,8 @@ public final class ClientSession implements AutoCloseable {
                                                       @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
                                                       int localPlayerId,
                                                       @NotNull LockstepTransport transport,
-                                                      int turnsInTransit, @Nullable String locale) throws IOException {
+                                                      int turnsInTransit,
+                                                      @Nullable String locale) throws IOException {
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
         LiveGame liveGame = new LiveGame(setup, seed, localPlayerId);
@@ -1557,8 +1558,7 @@ public final class ClientSession implements AutoCloseable {
      * @param replayPath   the absolute session path
      * @throws IOException if the replay has no embedded map or it cannot be parsed
      */
-    private ClientSession(@NotNull WorkScope work, @NotNull ScrInstallation installation, @NotNull ReplayFile replay,
-                          @NotNull Path replayPath) throws IOException {
+    private ClientSession(@NotNull WorkScope work, @NotNull ScrInstallation installation, @NotNull ReplayFile replay, @NotNull Path replayPath) throws IOException {
         byte[] mapData = replay.getMapData();
 
         if (mapData == null || mapData.length == 0) {
@@ -2317,8 +2317,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the session's work scope, which closes with the session: the parent of the engine game session's scope and the scope of the live
-     *         game's desync dumps
+     * @return the session's work scope, which closes with the session: the parent of the engine game session's scope and the scope of the live game's desync dumps
      */
     public @NotNull WorkScope getWork() {
         return this.work;
@@ -2332,7 +2331,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the pacer of the started game's replay player, or {@code null} before a successful start and for a session game, whose network game paces its frames ({@link #getSessionPacer()})
+     * @return the pacer of the started game's replay player, or {@code null} before a successful start and for a session game ({@link #findSessionPacer()})
      */
     public @Nullable SimulationPacer getPacer() {
         ReplayPlayer player = this.getReplayPlayer();
@@ -2343,10 +2342,22 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the pacer of a session game's network game ({@link NetworkGame#getPacer()}), or {@code null} for any other game and before the network session exists
      */
-    public @Nullable SimulationPacer getSessionPacer() {
+    public @Nullable SimulationPacer findSessionPacer() {
         SessionNetwork<?> network = this.sessionNetwork;
 
         return network == null ? null : network.findPacer();
+    }
+
+    /**
+     * Finds the pacer that runs the game's frames: the pacer of a session game's network game once it exists ({@link #findSessionPacer()}), else
+     * the pacer of the replay player ({@link #getPacer()}).
+     *
+     * @return the pacer that runs the game's frames, or {@code null} without one
+     */
+    public @Nullable SimulationPacer findActivePacer() {
+        SimulationPacer sessionPacer = this.findSessionPacer();
+
+        return sessionPacer == null ? this.getPacer() : sessionPacer;
     }
 
     /**
@@ -3931,7 +3942,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: the loop's effects play
-     * ({@link TickEffects#play()}): its sounds when it was audible and its presentation through the presentation sink
+     * ({@link TickEffects#play()}), its sounds when it was audible and its presentation through the presentation sink
      * ({@link #setPresentationSink}). A failure, also one of an effect, is retained as the stopping reason.
      *
      * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
@@ -4743,7 +4754,7 @@ public final class ClientSession implements AutoCloseable {
      *
      * @param elapsedMilliseconds the client time since the previous pass in milliseconds
      * @param unpaced             whether the frames run regardless of the time
-     * @param frame               runs one frame by {@link #stepFrame} with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
+     * @param frame               runs one frame ({@link #stepFrame}): {@code true} if it ran, {@code false} if the pass stops
      * @return the frames that ran
      * @throws IllegalStateException if this session runs no session game
      * @throws UncheckedIOException  if the network fails

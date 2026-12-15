@@ -62,14 +62,9 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 
 /**
- * Plays SC:R games from the room to the end on the engine rooms and network games, as the client does when a network extension gives session
- * rules: {@link EngineRoomClient}s over an in-memory network with latency, jitter and loss, each machine's game a headless {@link ClientSession}
- * on the room's network game ({@link ClientSession#startSession}). Every machine runs the same commands at the same frames with the same shared
- * state hashes and no desync; a chat line reaches the other machines; a machine that leaves ends its game and answers the others until they
- * took its departure, which they record as Leave Game. The native LAN game
- * ({@link LanReferenceGame}) of the same setups, seed and commands, each submitted to run at the frame the session game ran it, records the same
- * commands with the same shared state hashes of every frame, and the session game's replay plays back at its game speed with the same shared
- * state hashes of every frame.
+ * Plays SC:R games from the room to the end as headless {@link ClientSession}s on {@link EngineRoomClient}s over a lossy in-memory network
+ * and checks that every machine, the native {@link LanReferenceGame} and the replay run the same commands with the same shared state hashes,
+ * that chat and a leaving machine reach the others, and that a session game paces its frames by its speed table, one untimed frame per pass.
  */
 @RequiresInstallation
 final class ScrSessionGameTest {
@@ -810,8 +805,8 @@ final class ScrSessionGameTest {
 
             setup.setMapArchive(mapArchive);
 
-            ClientSession session = ClientSession.startSession(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened, mapPath,
-                                                               setup, resolution.getSeed(),
+            ClientSession session = ClientSession.startSession(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened,
+                                                               mapPath, setup, resolution.getSeed(),
                                                                machine.client, peerIds, null);
 
             machine.session    = session;
@@ -975,7 +970,7 @@ final class ScrSessionGameTest {
         for (int index = 0; index < this.machines.size(); index++) {
             Machine machine = this.machines.get(index);
             ClientSession session = machine.requireSession();
-            SimulationPacer pacer = session.getSessionPacer();
+            SimulationPacer pacer = session.findSessionPacer();
             long ran = frames[index] - fastestFrames[index];
             long dueFrames = (PACING_PASSES * PACING_PASS_MILLIS - fastestFrames[index] * GameSpeed.FASTEST_DURATION) / duration;
             long owedFrames = (GameSpeed.getLagLimit(GameSpeed.FASTEST) + GameSpeed.FASTEST_DURATION) / duration;

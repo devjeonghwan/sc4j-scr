@@ -637,13 +637,13 @@ public final class Main implements PresentationSink {
         SavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
-            ClientSession started = ClientSession.startNetworkSavedGame(clientContext.getWork(), gameDirectory,
-                                                                        clientContext.getInstallation(),
+            ClientSession started = ClientSession.startNetworkSavedGame(clientContext.getWork(), gameDirectory, clientContext.getInstallation(),
                                                                         saved.getFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalId(),
                                                                         lanClient.createTurnTransport(),
-                                                                        DEFAULT_NETWORK_TURNS_IN_TRANSIT, locale);
+                                                                        DEFAULT_NETWORK_TURNS_IN_TRANSIT,
+                                                                        locale);
 
             attachChats(started, lanClient, request.getCommunityChat());
             started.setGameFlags(lanClient.getGameFlags());
@@ -665,7 +665,8 @@ public final class Main implements PresentationSink {
                                                            mapPath, setup, feed != null ? feed.getSeed() : lobby.getSeed(),
                                                            providerSession.getLocalId(),
                                                            lanClient.createTurnTransport(),
-                                                           DEFAULT_NETWORK_TURNS_IN_TRANSIT, locale);
+                                                           DEFAULT_NETWORK_TURNS_IN_TRANSIT,
+                                                           locale);
 
         attachChats(started, lanClient, request.getCommunityChat());
         started.setGameFlags(lanClient.getGameFlags());
@@ -1895,9 +1896,10 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return {@code true} if a game dialog is open over the game: a game popup ({@link #isGamePopupOpen}), the menus' popup
-     * ({@link #isGluePopupOverGame}), a console dialog ({@link ConsoleView#isDialogOpen}) or the network waiting dialog
-     * ({@link #isNetworkWaitDialogOpen}), {@code false} otherwise
+     * Returns whether a game dialog is open over the game: a game popup ({@link #isGamePopupOpen}), the menus' popup ({@link #isGluePopupOverGame}),
+     * a console dialog ({@link ConsoleView#isDialogOpen}) or the network waiting dialog ({@link #isNetworkWaitDialogOpen}).
+     *
+     * @return {@code true} if a game dialog is open over the game, {@code false} otherwise
      */
     boolean isGameDialogOpen() {
         return this.isGamePopupOpen() || this.isGluePopupOverGame() || this.consoleView != null && this.consoleView.isDialogOpen() ||
@@ -1984,7 +1986,10 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if a game dialog is open over the game ({@link Main#isGameDialogOpen}), {@code false} otherwise
+             * Tests whether a game dialog is open over the game: a menu page, a popup, a console dialog or the network waiting dialog
+             * ({@link Main#isGameDialogOpen}). An open dialog pauses the edge and key scroll but not a Center View scroll.
+             *
+             * @return {@code true} if a game dialog is open over the game, {@code false} otherwise
              */
             @Override
             public boolean isGameDialogOpen() {
@@ -2001,8 +2006,7 @@ public final class Main implements PresentationSink {
 
             /**
              * @param key a scroll key
-             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game, none the chat line holds),
-             * {@code false} otherwise
+             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game, none the chat line holds), {@code false} otherwise
              */
             @Override
             public boolean isScrollKeyDown(@NotNull Key key) {
@@ -2438,10 +2442,10 @@ public final class Main implements PresentationSink {
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
      * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer, the shared upload context and the SC:R
-     * sections of the frame profile ({@link ClientProfile}), binds the window's input method to the edit controls ({@link InputMethod#install})
-     * and adds the client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped
-     * files arrive as input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell
-     * presents them.
+     * sections of the frame profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}),
+     * binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the client-wide input handlers
+     * ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as input events. The client's
+     * scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2486,7 +2490,8 @@ public final class Main implements PresentationSink {
         client.addInputHandler(this.clientKeys);
         client.addInputHandler(this.leadingInput);
 
-        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " + (videoMemory >> 20) + " MiB");
+        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " +
+                     (videoMemory >> HdImageSet.MEBIBYTE_SHIFT) + " MiB");
 
         this.renderedFrames   = 0;
         this.previousPassTime = client.getTime();
@@ -2836,6 +2841,17 @@ public final class Main implements PresentationSink {
             client.removeInputHandler(this.inputRecorder);
             client.removeInputHandler(this.clientKeys);
             client.removeInputHandler(this.leadingInput);
+        }
+    }
+
+    /**
+     * Ends the profile session of the running game, if the client opened.
+     */
+    private void endProfile() {
+        ClientProfile current = this.clientProfile;
+
+        if (current != null) {
+            current.end();
         }
     }
 
@@ -3899,9 +3915,9 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Runs frames without host-clock pacing (the unlimited playback speed) through the pacer of the game's replay
-     * player ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the
-     * playback budget is spent (after at least one frame).
+     * Runs frames without host-clock pacing (the unlimited playback speed) through the pacer of the game's replay player
+     * ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the playback
+     * budget is spent (after at least one frame).
      *
      * @param audible  whether the frames' sound events are played
      * @param deadline the host time in nanoseconds when the playback budget is spent
@@ -4065,7 +4081,7 @@ public final class Main implements PresentationSink {
      * failed load closes what it created and shows the load error; it fails only a run with a frame limit.
      *
      * @param replayPath the replay or map to load, or the path that names the glue's game
-     * @throws IOException if the load fails in a run with a frame limit
+     * @throws IOException           if the load fails in a run with a frame limit
      * @throws IllegalStateException if the client is not open yet
      */
     private void loadReplay(@NotNull Path replayPath) throws IOException {
@@ -4624,13 +4640,17 @@ public final class Main implements PresentationSink {
             profile.getWorld().begin();
 
             try {
-                this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
-            } catch (IOException exception) {
-                this.setAssetWarning("World: " + exception.getMessage());
+                try {
+                    this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
+                } catch (IOException exception) {
+                    this.setAssetWarning("World: " + exception.getMessage());
+                }
+
+                this.renderer.finishWorld();
+            } finally {
+                profile.getWorld().end();
             }
 
-            this.renderer.finishWorld();
-            profile.getWorld().end();
             profile.getOverlay().begin();
 
             if (this.renderer.isSdPresentPending()) {
@@ -4862,7 +4882,7 @@ public final class Main implements PresentationSink {
 
     /**
      * @return the SC:R sections of the frame profile
-     * @throws IllegalStateException if the client is not open
+     * @throws IllegalStateException if the client is not open yet
      */
     private @NotNull ClientProfile requireClientProfile() {
         ClientProfile current = this.clientProfile;
@@ -4872,17 +4892,6 @@ public final class Main implements PresentationSink {
         }
 
         return current;
-    }
-
-    /**
-     * Ends the profile session of the running game, if the client opened.
-     */
-    private void endProfile() {
-        ClientProfile current = this.clientProfile;
-
-        if (current != null) {
-            current.end();
-        }
     }
 
     /**

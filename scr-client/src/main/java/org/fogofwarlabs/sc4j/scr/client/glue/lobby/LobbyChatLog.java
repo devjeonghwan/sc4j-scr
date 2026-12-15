@@ -212,10 +212,10 @@ final class LobbyChatLog {
      * A piece of the log as last drawn: a part of one line's copied text ({@link Line#getCopiedText}) drawn as one line, and where it stands. The
      * first row of a line with a prefix has two pieces at the same top, the prefix and the text after it.
      */
-    private static final class Row {
+    private static final class Piece {
         private final int line;
         /**
-         * The UTF-16 index of the row's first character in the line's copied text.
+         * The UTF-16 index of the piece's first character in the line's copied text.
          */
         private final int start;
         private final @NotNull String text;
@@ -223,7 +223,7 @@ final class LobbyChatLog {
         private final float left;
         private final float top;
 
-        private Row(int line, int start, @NotNull String text, float left, float top) {
+        private Piece(int line, int start, @NotNull String text, float left, float top) {
             this.line  = line;
             this.start = start;
             this.text  = text;
@@ -446,15 +446,15 @@ final class LobbyChatLog {
     }
 
     /**
-     * Finds the index of a row's text under an interface x ({@link ControlPainterUtils#findIndexAt}), measured as the row is drawn.
+     * Finds the index of a piece's text under an interface x ({@link ControlPainterUtils#findIndexAt}), measured as the piece is drawn.
      *
      * @param canvas the glue canvas
-     * @param row    the row
+     * @param piece  the piece
      * @param x      the interface x
-     * @return the UTF-16 index of the row's text
+     * @return the UTF-16 index of the piece's text
      */
-    private static int findIndexAt(@NotNull GlueCanvas canvas, @NotNull Row row, float x) {
-        return ControlPainterUtils.findIndexAt(row.text, x - row.left, (line, end) -> canvas.measure(TEXT, line, end));
+    private static int findIndexAt(@NotNull GlueCanvas canvas, @NotNull Piece piece, float x) {
+        return ControlPainterUtils.findIndexAt(piece.text, x - piece.left, (line, end) -> canvas.measure(TEXT, line, end));
     }
 
     private final int history;
@@ -470,9 +470,9 @@ final class LobbyChatLog {
 
     private final @NotNull LogSelectionModel selection;
     /**
-     * The rows of the last draw that show in the log, top first.
+     * The pieces of the last draw that show in the log, top first.
      */
-    private final @NotNull List<Row> rows;
+    private final @NotNull List<Piece> pieces;
     /**
      * The log's text area at the last draw, or {@code null} before the first draw.
      */
@@ -508,7 +508,7 @@ final class LobbyChatLog {
         this.listener = null;
 
         this.selection = new LogSelectionModel();
-        this.rows      = new ArrayList<>();
+        this.pieces    = new ArrayList<>();
         this.textArea  = null;
         this.pressed   = false;
     }
@@ -625,7 +625,7 @@ final class LobbyChatLog {
 
     /**
      * Draws wrapped sender/message paragraphs with a shared baseline, clip rectangle, the selection and the scroll bar in the log of a chat
-     * page, and keeps the drawn rows for the pointer ({@link #press}, {@link #drag}).
+     * page, and keeps the drawn pieces for the pointer ({@link #press}, {@link #drag}).
      * <p>
      * While the pointer rests on a line that shows a presented text ({@link ShownChatText#isPresented}) and the left button is not held on
      * the log, the screen's tooltip shows the line's original text in the log's font, wrapped at the log's text width, at the line's drawn
@@ -668,7 +668,7 @@ final class LobbyChatLog {
         bar.setContent(total, logHeight);
         canvas.setClip(logLeft, logTop, logRight - logLeft, logHeight);
 
-        this.rows.clear();
+        this.pieces.clear();
         this.textArea = new Bounds(logLeft, logTop, logLeft + textWidth, logBottom);
 
         float y = logTop - bar.getOffset();
@@ -693,12 +693,12 @@ final class LobbyChatLog {
 
                     if (row == 0) {
                         if (!line.prefix.isEmpty()) {
-                            this.rows.add(new Row(index, 0, line.prefix, logLeft, y));
+                            this.pieces.add(new Piece(index, 0, line.prefix, logLeft, y));
                         }
 
-                        this.rows.add(new Row(index, line.prefix.length() + span.start, part, logLeft + prefixWidth, y));
+                        this.pieces.add(new Piece(index, line.prefix.length() + span.start, part, logLeft + prefixWidth, y));
                     } else {
-                        this.rows.add(new Row(index, line.prefix.length() + span.start, part, logLeft, y + row * lineHeight));
+                        this.pieces.add(new Piece(index, line.prefix.length() + span.start, part, logLeft, y + row * lineHeight));
                         following.append(row > 1 ? "\n" : "").append(part);
                     }
                 }
@@ -749,17 +749,17 @@ final class LobbyChatLog {
         }
 
         // The selection is marked over the text as a text input's is (ControlPainterUtils.fillTextRange).
-        for (Row row : this.rows) {
-            if (this.selection.isSelected(row.line)) {
-                int length = this.lines.get(row.line).getCopiedText().length();
+        for (Piece piece : this.pieces) {
+            if (this.selection.isSelected(piece.line)) {
+                int length = this.lines.get(piece.line).getCopiedText().length();
 
                 ControlPainterUtils.fillTextRange(canvas,
                                                   TEXT,
-                                                  row.text,
-                                                  this.selection.getSelectionStart(row.line) - row.start,
-                                                  this.selection.getSelectionEnd(row.line, length) - row.start,
-                                                  row.left,
-                                                  row.top);
+                                                  piece.text,
+                                                  this.selection.getSelectionStart(piece.line) - piece.start,
+                                                  this.selection.getSelectionEnd(piece.line, length) - piece.start,
+                                                  piece.left,
+                                                  piece.top);
             }
         }
 
@@ -814,20 +814,20 @@ final class LobbyChatLog {
 
         this.pressed = true;
 
-        Row row = this.findRow(x, y);
+        Piece piece = this.findPiece(x, y);
 
-        if (row == null) {
+        if (piece == null) {
             this.selection.clear();
 
             return true;
         }
 
-        int index = row.start + findIndexAt(canvas, row, x);
+        int index = piece.start + findIndexAt(canvas, piece, x);
 
         if (doublePress) {
-            this.selection.selectWord(row.line, this.lines.get(row.line).getCopiedText(), index);
+            this.selection.selectWord(piece.line, this.lines.get(piece.line).getCopiedText(), index);
         } else {
-            this.selection.press(row.line, index, extend);
+            this.selection.press(piece.line, index, extend);
         }
 
         return true;
@@ -854,23 +854,23 @@ final class LobbyChatLog {
         boolean above = y < area.getTop();
         boolean below = y >= area.getBottom();
         // Above the log the top row's first piece, below it the bottom row's last piece.
-        Row row = this.findRow(above ? Float.NEGATIVE_INFINITY : below ? Float.POSITIVE_INFINITY : x, y);
+        Piece piece = this.findPiece(above ? Float.NEGATIVE_INFINITY : below ? Float.POSITIVE_INFINITY : x, y);
 
-        if (row == null) {
+        if (piece == null) {
             return;
         }
 
         int index;
 
         if (above) {
-            index = row.start;
+            index = piece.start;
         } else if (below) {
-            index = row.start + row.text.length();
+            index = piece.start + piece.text.length();
         } else {
-            index = row.start + findIndexAt(canvas, row, x);
+            index = piece.start + findIndexAt(canvas, piece, x);
         }
 
-        this.selection.drag(row.line, index);
+        this.selection.drag(piece.line, index);
     }
 
     /**
@@ -908,30 +908,30 @@ final class LobbyChatLog {
     }
 
     /**
-     * Finds the row of the last draw at an interface position: of the last rows that start at or above its y (a paragraph gap belongs to the
-     * row above), the top rows above the log and the bottom rows below it, the last piece that starts at or left of its x, else the first piece.
+     * Finds the piece of the last draw at an interface position: in the last row that starts at or above its y (a paragraph gap belongs to the
+     * row above; the top row above the log, the bottom row below it), the last piece that starts at or left of its x, else the row's first piece.
      *
      * @param x the interface x
      * @param y the interface y
-     * @return the row, or {@code null} if no row was drawn
+     * @return the piece, or {@code null} if no piece was drawn
      */
-    private @Nullable Row findRow(float x, float y) {
-        if (this.rows.isEmpty()) {
+    private @Nullable Piece findPiece(float x, float y) {
+        if (this.pieces.isEmpty()) {
             return null;
         }
 
         Bounds area = this.textArea;
         // The bottom edge itself belongs to the row above it.
         float clamped = area == null ? y : Math.clamp(y, area.getTop(), Math.max(area.getTop(), area.getBottom() - 1));
-        Row found = this.rows.getFirst();
+        Piece found = this.pieces.getFirst();
 
-        for (Row row : this.rows) {
-            if (row.top > clamped) {
+        for (Piece piece : this.pieces) {
+            if (piece.top > clamped) {
                 break;
             }
 
-            if (row.top > found.top || row.left <= x) {
-                found = row;
+            if (piece.top > found.top || piece.left <= x) {
+                found = piece;
             }
         }
 

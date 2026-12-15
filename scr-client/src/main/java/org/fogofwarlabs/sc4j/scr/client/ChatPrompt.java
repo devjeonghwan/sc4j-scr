@@ -226,12 +226,12 @@ public final class ChatPrompt {
     }
 
     /**
-     * @return the scroll mode of the drawn line: {@link EditText.ScrollMode#CARET} while the line takes the caret keys, else
-     * {@link EditText.ScrollMode#END}
+     * @return the scroll mode of the drawn line: {@link EditText.ScrollMode#CARET} while the line takes the caret keys, else {@link EditText.ScrollMode#END}
      */
     @NotNull EditText.ScrollMode getScrollMode() {
         return this.caretKeys ? EditText.ScrollMode.CARET : EditText.ScrollMode.END;
     }
+
 
     /**
      * Opens the prompt and enables text input. Live chat is limited to {@code 78} UTF-8 bytes; client commands and text outside
@@ -292,7 +292,7 @@ public final class ChatPrompt {
      * @param key                  the key
      * @param modifiers            the modifier mask ({@link KeyModifier#getMask()} bits)
      * @param hostTimeMilliseconds the interface clock in milliseconds
-     * @return {@code true} if the open line took the key, {@code false} while closed and for another key
+     * @return {@code true} if the open line took the key, {@code false} otherwise
      */
     boolean pressKey(@NotNull Key key, int modifiers, long hostTimeMilliseconds) {
         EditText line = this.text;

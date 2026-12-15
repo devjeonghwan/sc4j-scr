@@ -52,6 +52,10 @@ public final class SpriteImagePool {
      * The entity index of the first image: the native table index.
      */
     static final int INDEX_BASE = 0;
+    /**
+     * The state snapshot value of a reference to no image ({@link #writeImage}).
+     */
+    static final int NO_IMAGE = -1;
 
     /**
      * The visual columns of the image kind: one call stack entry, the return address, kept when a slot is allocated again.
@@ -65,10 +69,6 @@ public final class SpriteImagePool {
      * The visual types of the visual state: the {@code images.dat} entries in their native order, so the registry index of a type is its entry.
      */
     private static final @NotNull TypeRegistry<VisualType> VISUAL_TYPES = TypeRegistry.of(VISUAL_TYPE_REGISTRY_NAME, ScrImages.getTypes());
-    /**
-     * The state snapshot value of a reference to no image ({@link #writeImage}).
-     */
-    static final int NO_IMAGE = -1;
 
     /**
      * The slots of a pool on its engine allocator: the allocator, the read view of its pool and its free list.

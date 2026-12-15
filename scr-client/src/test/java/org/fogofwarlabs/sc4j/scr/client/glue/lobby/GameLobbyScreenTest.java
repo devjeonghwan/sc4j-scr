@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup.PlayerRecord;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -29,7 +28,7 @@ import java.util.Locale;
 
 /**
  * Verifies that the LAN lobby disables Start while an occupied slot has an unchosen race, that a lobby screen without a joined game shows the
- * join error, which notice a room that ended shows, and which room chat lines the text presenter shows.
+ * join error, and which room chat lines the text presenter shows.
  */
 final class GameLobbyScreenTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -96,15 +95,6 @@ final class GameLobbyScreenTest {
 
             Assertions.assertTrue(scenario.isPopupOpen(), "the lobby screen shows the join error");
         }
-    }
-
-    @Test
-    void a_room_that_ended_shows_the_notice_of_its_end() {
-        Assertions.assertNull(GameLobbyScreen.getRoomEndKey(false, null, false));
-        Assertions.assertEquals("chatHOSTLEFT", GameLobbyScreen.getRoomEndKey(true, ScrGameRoom.LobbyError.BOOTED, true));
-        Assertions.assertEquals("chatUNJOINABLE", GameLobbyScreen.getRoomEndKey(false, ScrGameRoom.LobbyError.UNJOINABLE, false));
-        Assertions.assertEquals("chatBOOTED", GameLobbyScreen.getRoomEndKey(false, ScrGameRoom.LobbyError.BOOTED, false));
-        Assertions.assertEquals("chatBOOTED", GameLobbyScreen.getRoomEndKey(false, null, true));
     }
 
     @Test

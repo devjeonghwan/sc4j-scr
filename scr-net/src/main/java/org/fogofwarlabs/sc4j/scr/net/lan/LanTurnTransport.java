@@ -60,6 +60,9 @@ import java.util.List;
 public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
+    /**
+     * The name of the transport in the frame profile's reports.
+     */
     private static final @NotNull String SOURCE_NAME = "lan";
 
     private static final int SILENCE_MILLISECONDS = 2000;
@@ -884,7 +887,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Describes the game's network state since the last description and starts the next counts.
+     * Describes the source's state for a report of the report interval: the game's network state since the last description. Starts the next
+     * counts.
      *
      * @return the description: a line such as {@code "local 1, sent 240 (next 1024), received 240 (expected 1024), ..."}, then a line per peer
      */

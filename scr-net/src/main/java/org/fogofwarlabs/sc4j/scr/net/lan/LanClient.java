@@ -120,7 +120,9 @@ public final class LanClient implements ScrRoomClient {
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link LanClient} instance
      */
-    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network,
+    public static @NotNull LanClient open(@NotNull WorkScope work,
+                                          @NotNull String playerName,
+                                          @NotNull NetworkProvider network,
                                           @NotNull MapFolders mapFolders) {
         LanClient client = new LanClient(work, playerName, network, mapFolders);
 

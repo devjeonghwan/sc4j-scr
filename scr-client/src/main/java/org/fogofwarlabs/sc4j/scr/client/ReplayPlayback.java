@@ -275,8 +275,7 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Runs frames without host-clock pacing through the pacer (the unlimited playback speed, a live game's fast forward), until a frame cannot
-     * run.
+     * Runs frames without host-clock pacing through the pacer (the unlimited playback speed), until a frame cannot run.
      *
      * @param frame runs one frame: {@code true} if it ran, {@code false} if the pass stops
      * @return the frames that ran
@@ -300,6 +299,10 @@ public final class ReplayPlayback {
         }
     }
 
+    /**
+     * @return the pacer of the running game's replay player
+     * @throws IllegalStateException if there is no pacer
+     */
     private @NotNull SimulationPacer requirePacer() {
         SimulationPacer current = this.pacer;
 

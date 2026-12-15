@@ -147,6 +147,14 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
+     * @return the recent time of a frame in milliseconds
+     */
+    double getRecentFrameMilliseconds() {
+        return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
+    }
+
+
+    /**
      * Follows the client's game at the start of a pass. A game that plays starts a profile session and measures its sound; the game's pacer, its
      * network session ({@link SessionProfileSource}, a rollback session's costs through {@link TimelineProfileSource}) and a turn stream that
      * describes itself ({@link ProfileSource}) join the session once they exist; a network session or turn stream that is replaced or goes away
@@ -177,8 +185,7 @@ final class ClientProfile implements ProfileSource {
             return;
         }
 
-        SimulationPacer sessionPacer = playing.getSessionPacer();
-        SimulationPacer currentPacer = sessionPacer == null ? playing.getPacer() : sessionPacer;
+        SimulationPacer currentPacer = playing.findActivePacer();
 
         if (currentPacer != this.pacer) {
             this.detachPacer();
@@ -260,13 +267,6 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
-     * @return the recent time of a frame in milliseconds
-     */
-    double getRecentFrameMilliseconds() {
-        return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
-    }
-
-    /**
      * @return the name of the source in the reports, {@value #SOURCE_NAME}
      */
     @Override
@@ -275,7 +275,8 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
-     * Counts the draw calls the HD scene made in the frame; the first frame of another scene counts none.
+     * Adds what changed since the last frame to the profile's sections and counters: the draw calls the HD scene made in the frame. The first
+     * frame of another scene counts none.
      *
      * @param profile the profile whose frame ends
      */
@@ -300,7 +301,9 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
-     * @return the resident texture memory of the HD scene, such as {@code "hd textures 512 MB"}, or {@code null} without an HD scene
+     * Describes the source's state for a report of the report interval: the resident texture memory of the HD scene.
+     *
+     * @return a short text such as {@code "hd textures 512 MB"}, or {@code null} without an HD scene
      */
     @Override
     public @Nullable String describe() {

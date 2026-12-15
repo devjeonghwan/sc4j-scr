@@ -38,6 +38,15 @@ final class RegionRecordPathsTest {
     private static final int RANDOM_SEED = 0x51CE84;
 
     /**
+     * The random death counts of a case, one per player from the first; the context sets those of the player slots.
+     */
+    private static final int DEATH_COUNT = 16;
+    /**
+     * The exclusive bound of the random string-section bytes and death counts of a case.
+     */
+    private static final int RANDOM_VALUE_BOUND = 4;
+
+    /**
      * The player operand of the fixed record that the context loads.
      */
     private static final int FIXED_RECORD_PLAYER_OPERAND = 1000;
@@ -94,7 +103,8 @@ final class RegionRecordPathsTest {
     }
 
     /**
-     * A trigger context in EUD mode whose address space holds a copy of the string section and the deaths.
+     * A trigger context in EUD mode whose address space holds a copy of the string section and the deaths, the string section as plain memory
+     * or through byte reads and writes only ({@link ByteStringRegion}).
      */
     private static final class Run {
         private final @NotNull UnitAccounting accounting;
@@ -301,13 +311,13 @@ final class RegionRecordPathsTest {
             byte[] strings = new byte[STRINGS_SIZE];
 
             for (int offset = RESULTS_OFFSET; offset < RESULTS_OFFSET + RESULTS_SIZE; offset++) {
-                strings[offset] = (byte) random.nextInt(4);
+                strings[offset] = (byte) random.nextInt(RANDOM_VALUE_BOUND);
             }
 
-            int[] deaths = new int[16];
+            int[] deaths = new int[DEATH_COUNT];
 
             for (int player = 0; player < deaths.length; player++) {
-                deaths[player] = random.nextInt(4);
+                deaths[player] = random.nextInt(RANDOM_VALUE_BOUND);
             }
 
             writeRecord(TriggerRecordScenario.createRecordAt(strings, RECORD_OFFSET), random);
@@ -353,13 +363,13 @@ final class RegionRecordPathsTest {
             byte[] strings = new byte[STRINGS_SIZE];
 
             for (int offset = RESULTS_OFFSET; offset < RESULTS_OFFSET + RESULTS_SIZE; offset++) {
-                strings[offset] = (byte) random.nextInt(4);
+                strings[offset] = (byte) random.nextInt(RANDOM_VALUE_BOUND);
             }
 
-            int[] deaths = new int[16];
+            int[] deaths = new int[DEATH_COUNT];
 
             for (int player = 0; player < deaths.length; player++) {
-                deaths[player] = random.nextInt(4);
+                deaths[player] = random.nextInt(RANDOM_VALUE_BOUND);
             }
 
             writeRecord(TriggerRecordScenario.createRecordAt(strings, RECORD_OFFSET), random);

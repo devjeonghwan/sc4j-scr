@@ -145,7 +145,11 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return the frame duration of the live game loop in milliseconds ({@link GameSpeed#getLiveDuration}): the duration of the live speed setting ({@link #getLiveSpeed()}) or its override, as the duration table holds it, which may be {@code 0} or less
+     * Returns the frame duration of the live game loop: the duration of the requested speed, or of the lobby speed while none is requested, the
+     * override duration when an override is selected ({@link GameSpeed#getLiveDuration}), as the duration table holds it, which may be {@code 0}
+     * or less.
+     *
+     * @return the frame duration in milliseconds
      */
     public int getLiveDuration() {
         return this.timing.getLiveDuration(this.game.getRequestedGameSpeed(), this.lobbySpeed);

@@ -10,8 +10,8 @@ import java.util.ServiceLoader;
 
 /**
  * Creates the text presenter, finds the texts and asks the slot and chat key rules of the {@link ScrClientExtension} implementations that the
- * jar of the running mod names. They are found once per class loader, with the class loader of {@link ScrClientExtension}; a mod jar in its own class
- * loader finds its own implementations.
+ * jar of the running mod names. They are found once per class loader, with the class loader of {@link ScrClientExtension}; a mod jar in its
+ * own class loader finds its own implementations.
  */
 public final class ScrClientExtensionUtils {
     private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,

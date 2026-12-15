@@ -29,15 +29,15 @@ import java.util.stream.Stream;
 
 /**
  * Verifies the desync dump of a rollback session game: the dumps of both peers hold the hash parts of the mismatched tick, which differ exactly
- * in the part that holds the changed value, and the equal hash parts of the check before it. The shared parts leave out the trigger context,
- * which the parts of the full state hash hold, with the EUD address space regions that follow the machine.
+ * in the part that holds the changed value, and the equal hash parts of the check before it, while the shared parts leave out the trigger
+ * context, which the parts of the full state hash hold with the EUD address space regions that follow the machine.
  */
 @RequiresInstallation
 final class SessionDesyncDumpTest {
     private static final @NotNull String MAP_NAME = "(4)Blood Bath.scm";
     private static final @NotNull String GAME_NAME = "desync";
     private static final int SEED = 0xC0F1;
-    private static final int[] PLAYER_IDS = {0, 1};
+    private static final int @NotNull [] PLAYER_IDS = {0, 1};
 
     /**
      * The peer whose simulation gets {@value #CHANGED_MINERALS} more minerals for its own player at tick {@value #CHANGE_TICK}.

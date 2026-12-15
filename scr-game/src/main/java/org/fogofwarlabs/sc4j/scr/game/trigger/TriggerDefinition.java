@@ -303,6 +303,10 @@ public final class TriggerDefinition implements TriggerRecords {
     private final @NotNull Action @NotNull [] actions;
     private final byte @NotNull [] ownerSelectors;
 
+    /**
+     * The factor and the constant of {@link #computeStateHash}, kept from its first hash; a factor of {@code 0} means none is kept, as the factor
+     * is a power of {@code 31}, odd and never {@code 0}.
+     */
     private int hashFactor;
     private int hashConstant;
 
@@ -412,8 +416,7 @@ public final class TriggerDefinition implements TriggerRecords {
     }
 
     /**
-     * Folds every hashed field into a preceding hash, one field at a time. The factor of the preceding hash is a power of {@code 31}, odd and
-     * never {@code 0}.
+     * Folds every hashed field into a preceding hash, one field at a time.
      *
      * @param hash the preceding hash
      * @return the hash including every hashed field

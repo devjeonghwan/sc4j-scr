@@ -351,6 +351,9 @@ public final class TerrainRegions implements RegionGraph {
     private final short @NotNull [] partialSecondRegions;
     private int partialTileCount;
 
+    /**
+     * The kept result of {@link #computeStateHash}: whether it is current, the preceding hash it was computed from and the result.
+     */
     private boolean stateHashKept;
     private long stateHashSeed;
     private long stateHash;
@@ -731,8 +734,8 @@ public final class TerrainRegions implements RegionGraph {
     }
 
     /**
-     * Mixes retained game values in a fixed field order, independently of the saved binary layout. The regions change only while they are built
-     * or read ({@link #readSaveData}), so the result for the last preceding hash is kept until then.
+     * Mixes retained game values in a fixed field order, independently of the saved binary layout. The result for the last preceding hash is kept
+     * until the regions change, which they do only while they are built or read ({@link #readSaveData}).
      *
      * @param hash the preceding semantic state hash
      * @return the hash including tile, region, partial-tile and reusable neighbor state
@@ -749,6 +752,9 @@ public final class TerrainRegions implements RegionGraph {
 
     /**
      * Mixes retained game values in the order of {@link #computeStateHash}.
+     *
+     * @param hash the preceding semantic state hash
+     * @return the hash including tile, region, partial-tile and reusable neighbor state
      */
     private long mixStateHash(long hash) {
         hash = mix(hash, this.regionCount);

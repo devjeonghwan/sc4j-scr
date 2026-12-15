@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,9 +29,9 @@ public enum GraphicsChoice {
     HD(HdRenderAssets.Quality.HD, "the remastered graphics at full resolution");
 
     /**
-     * The least dedicated video memory of a graphics device that takes the full resolution HD quality: 1500 MiB.
+     * The least video memory a graphics device reports to take the full resolution HD quality: 1500 MiB.
      */
-    public static final long HD_VIDEO_MEMORY = 1500L << 20;
+    public static final long HD_VIDEO_MEMORY = 1500L << HdImageSet.MEBIBYTE_SHIFT;
 
     /**
      * Returns the choice of an HD quality.
@@ -49,10 +50,10 @@ public enum GraphicsChoice {
     }
 
     /**
-     * Selects the HD quality of a graphics device: {@link HdRenderAssets.Quality#HD} with at least {@link #HD_VIDEO_MEMORY} of dedicated video
-     * memory, {@link HdRenderAssets.Quality#HD2} with less and when the device does not report its video memory.
+     * Selects the HD quality of a graphics device: {@link HdRenderAssets.Quality#HD} with at least {@link #HD_VIDEO_MEMORY} of reported video
+     * memory, {@link HdRenderAssets.Quality#HD2} with less and when the device reports none.
      *
-     * @param videoMemory the dedicated video memory of the device in bytes, {@code 0} if the device does not report it
+     * @param videoMemory the video memory the device reports in bytes, {@code 0} if it reports none
      * @return the HD quality the device takes
      */
     public static HdRenderAssets.@NotNull Quality selectHdQuality(long videoMemory) {

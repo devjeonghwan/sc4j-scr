@@ -548,13 +548,13 @@ public final class ReplaySessionScenario implements AutoCloseable {
     }
 
     /**
-     * Creates the start of a playback of a replay ({@link ScrReplayPlayback#createStart}) whose game has the local interface inputs of a
-     * client, which EUD triggers may read ({@link LiveMapGameScenario#prepareInterface}), and the unit finder search counter of a process of
-     * its own ({@link LiveMapGameScenario#separateSearchCounter}).
+     * Creates a {@link ReplayStart} instance of a playback of a replay ({@link ScrReplayPlayback#createStart}) whose game has the local interface
+     * inputs of a client, which EUD triggers may read ({@link LiveMapGameScenario#prepareInterface}), and the unit finder search counter of a process
+     * of its own ({@link LiveMapGameScenario#separateSearchCounter}).
      *
      * @param replay   the replay
      * @param gameData the installed game data
-     * @return the created start
+     * @return the created {@link ReplayStart} instance
      * @throws IOException if the replay holds no map or its start does not fit the game
      */
     private static @NotNull ReplayStart createStart(@NotNull ReplayFile replay, @NotNull GameData gameData) throws IOException {

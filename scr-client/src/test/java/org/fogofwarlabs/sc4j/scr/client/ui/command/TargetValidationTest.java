@@ -71,8 +71,9 @@ final class TargetValidationTest {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
         MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, PLAYER_RACE, COMPUTER_RACE, START_SLOT, GameSpeed.FASTEST);
-        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), installationDirectory, map, setup,
-                                                         ClientSessionScenario.GAME_SEED, null);
+        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), installationDirectory,
+                                                         map, setup, ClientSessionScenario.GAME_SEED,
+                                                         null);
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

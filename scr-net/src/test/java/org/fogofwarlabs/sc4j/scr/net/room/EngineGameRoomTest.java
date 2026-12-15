@@ -47,6 +47,11 @@ final class EngineGameRoomTest {
     private static final int SWAP_TARGET_SLOT = 3;
     private static final int OBSERVER_SLOT = 8;
 
+    /**
+     * The maximum map length of a guest that no map fits in.
+     */
+    private static final long TOO_SHORT_MAXIMUM_MAP_LENGTH = 1L;
+
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 20_000;
 
@@ -186,7 +191,7 @@ final class EngineGameRoomTest {
     @Test
     void a_guest_that_cannot_receive_the_map_leaves_with_the_file_error(@TempDir @NotNull Path folder) throws IOException {
         HostedRoom hosted = this.host(folder);
-        EngineGameRoom guest = this.join(folder, hosted, "guest", 1L);
+        EngineGameRoom guest = this.join(folder, hosted, "guest", TOO_SHORT_MAXIMUM_MAP_LENGTH);
 
         this.pollUntil(() -> guest.getLobbyError() != null);
 

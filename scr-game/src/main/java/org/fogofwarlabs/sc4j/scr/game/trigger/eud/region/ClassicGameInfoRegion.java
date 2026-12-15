@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
@@ -148,7 +149,7 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     @Override
     public int computeStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.computeBytesHash(false);
+        return HASH_MULTIPLIER * hash + this.computeBytesHash(StateScope.SHARED);
     }
 
     /**
@@ -162,20 +163,22 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     @Override
     public int computeMachineStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.computeBytesHash(true);
+        return HASH_MULTIPLIER * hash + this.computeBytesHash(StateScope.MACHINE);
     }
 
     /**
-     * Computes the hash of the block's bytes that follow the machine or of the others.
+     * Computes the hash of the block's bytes of a scope: the bytes that follow the machine ({@link #isMachineOffset}) are of the machine's
+     * scope, the others of the shared one.
      *
-     * @param machine whether to hash the bytes that follow the machine instead of the others
+     * @param scope the scope of the bytes, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      * @return the hash of the bytes
      */
-    private int computeBytesHash(boolean machine) {
+    private int computeBytesHash(@NotNull StateScope scope) {
+        boolean machineState = scope == StateScope.MACHINE;
         int state = 1;
 
         for (int offset = 0; offset < this.bytes.length; offset++) {
-            if (isMachineOffset(offset) == machine) {
+            if (isMachineOffset(offset) == machineState) {
                 state = HASH_MULTIPLIER * state + this.bytes[offset];
             }
         }

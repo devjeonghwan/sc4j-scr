@@ -59,8 +59,8 @@ public final class EngineGameRoom implements ScrGameRoom {
      * @param seedSource the source of the game seed at the start
      * @return the created {@link EngineGameRoom} instance
      */
-    public static @NotNull EngineGameRoom createHost(@NotNull LobbyHost<?> lobby, @NotNull NetworkClock clock, @NotNull ScrRoomRules rules,
-                                                     @NotNull IntSupplier seedSource) {
+    public static @NotNull EngineGameRoom createHost(@NotNull LobbyHost<?> lobby, @NotNull NetworkClock clock,
+                                                     @NotNull ScrRoomRules rules, @NotNull IntSupplier seedSource) {
         return new EngineGameRoom(lobby, clock, lobby, rules, null, seedSource, false, rules.getTable());
     }
 
@@ -73,8 +73,8 @@ public final class EngineGameRoom implements ScrGameRoom {
      * @param computersInHumanSlots {@code true} if the host may give computers the slots a Use Map Settings map leaves to humans, {@code false} otherwise
      * @return the created {@link EngineGameRoom} instance
      */
-    public static @NotNull EngineGameRoom createGuest(@NotNull LobbyGuest<?> lobby, @NotNull NetworkClock clock, @NotNull ScrLobbyMaps maps,
-                                                      boolean computersInHumanSlots) {
+    public static @NotNull EngineGameRoom createGuest(@NotNull LobbyGuest<?> lobby, @NotNull NetworkClock clock,
+                                                      @NotNull ScrLobbyMaps maps, boolean computersInHumanSlots) {
         return new EngineGameRoom(lobby, clock, null, null, maps, () -> 0, computersInHumanSlots, ScrRoomTable.createUnknown(RoomGameOptions.MELEE));
     }
 
@@ -621,11 +621,11 @@ public final class EngineGameRoom implements ScrGameRoom {
      * Runs the start countdown: it begins at the first update that takes the lobby's start and ends {@value #COUNTDOWN_MILLISECONDS} ms later.
      */
     private void countDown() {
-        long now = this.clock.getMillis();
-
         if (this.lobby.getStart() == null || this.countdownComplete) {
             return;
         }
+
+        long now = this.clock.getMillis();
 
         if (!this.countdownStarted) {
             this.countdownStarted     = true;

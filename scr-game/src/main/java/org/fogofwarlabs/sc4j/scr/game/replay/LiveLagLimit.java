@@ -36,7 +36,7 @@ public final class LiveLagLimit implements OwedTimePolicy {
      */
     @Override
     public long limitBeforeTicks(long owedMicroseconds, long tickMicroseconds) {
-        return this.findPolicy().limitBeforeTicks(owedMicroseconds, tickMicroseconds);
+        return this.getCurrentPolicy().limitBeforeTicks(owedMicroseconds, tickMicroseconds);
     }
 
     /**
@@ -49,13 +49,15 @@ public final class LiveLagLimit implements OwedTimePolicy {
      */
     @Override
     public long limitAfterTicks(long owedMicroseconds, long tickMicroseconds, boolean stopped) {
-        return this.findPolicy().limitAfterTicks(owedMicroseconds, tickMicroseconds, stopped);
+        return this.getCurrentPolicy().limitAfterTicks(owedMicroseconds, tickMicroseconds, stopped);
     }
 
     /**
      * Returns the engine policy of the current live speed setting's lag limit, created anew when the lag limit changed.
+     *
+     * @return the engine policy of the current lag limit
      */
-    private @NotNull OwedTimePolicy findPolicy() {
+    private @NotNull OwedTimePolicy getCurrentPolicy() {
         int current = GameSpeed.getLagLimit(this.frameRunner.getLiveSpeed());
 
         if (current != this.lagLimit) {

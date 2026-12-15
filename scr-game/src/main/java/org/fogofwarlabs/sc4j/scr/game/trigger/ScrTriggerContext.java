@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -263,7 +262,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The DWORD of the first leaderboard pair after the all-units type counts of the count cache: the mode and location BYTEs and the gap bytes
      * come first.
      */
-    static final int LEADERBOARD_PAIRS_DWORD = 4;
+    private static final int LEADERBOARD_PAIRS_DWORD = 4;
     /**
      * The DWORDs of one leaderboard pair: the player index and the value.
      */
@@ -3280,13 +3279,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Mixes the trigger state into a state hash ({@link #computeStateHash}).
+     * Adds the state of the EUD emulation that follows the machine to a diagnostic hash: the state of the classic address space's regions that
+     * each machine fills from its own local player or game information ({@link ClassicAddressSpace#computeMachineStateHash}), which
+     * {@link #computeStateHash} leaves out. A context without the classic address space adds nothing.
      *
-     * @param hash the hash being computed
-     * @throws NullPointerException if the bound trigger players have no record lists
+     * @param hash the preceding diagnostic hash
+     * @return the hash including the machine state of the EUD emulation
      */
-    public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mix(this.computeStateHash(0));
+    public int computeMachineStateHash(int hash) {
+        return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space.computeMachineStateHash(hash) : hash;
     }
 
     /**
@@ -3294,10 +3295,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
      * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
      * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}. In a full breakdown the parts of the address space
-     * also hold its state that follows the machine ({@link #computeMachineStateHash}).
+     * also hold its state that follows the machine ({@link #computeMachineStateHash}). Hashing the {@code players} part throws a
+     * {@link NullPointerException} if the bound trigger players have no record lists.
      *
      * @param parts the parts of the breakdown
-     * @throws NullPointerException if the bound trigger players have no record lists
      */
     public void contributeStateHashParts(@NotNull StateHashParts parts) {
         parts.add(SCHEDULING_HASH_PART, (hash, scope) -> hash.mix(this.computeSchedulingStateHash(0)));
@@ -3555,18 +3556,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + (this.eudFailed ? 1 : 0);
 
         return HASH_MULTIPLIER * hash + this.eudFailureAddress;
-    }
-
-    /**
-     * Adds the state of the EUD emulation that follows the machine to a diagnostic hash: the state of the classic address space's regions that
-     * each machine fills from its own local player or game information ({@link ClassicAddressSpace#computeMachineStateHash}), which
-     * {@link #computeStateHash} leaves out. A context without the classic address space adds nothing.
-     *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including the machine state of the EUD emulation
-     */
-    public int computeMachineStateHash(int hash) {
-        return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space.computeMachineStateHash(hash) : hash;
     }
 
     /**

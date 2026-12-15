@@ -34,7 +34,9 @@ public final class ScrRoomClients {
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link ScrRoomClient} instance
      */
-    public static @NotNull ScrRoomClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network,
+    public static @NotNull ScrRoomClient open(@NotNull WorkScope work,
+                                              @NotNull String playerName,
+                                              @NotNull NetworkProvider network,
                                               @NotNull MapFolders mapFolders) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
 

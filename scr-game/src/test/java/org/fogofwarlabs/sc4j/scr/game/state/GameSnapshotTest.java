@@ -68,6 +68,24 @@ final class GameSnapshotTest {
         private int batch;
         private int largest;
 
+        private LargestBatch() {
+            this.batch   = 0;
+            this.largest = 0;
+        }
+
+        private int getLargest() {
+            return this.largest;
+        }
+
+        /**
+         * Called for each part once every part is in the capture.
+         *
+         * @param index  the index of the part in the capture's part order
+         * @param part   the part
+         * @param bytes  the bytes the part took in the capture
+         * @param nanos  the time the part took to write its values or to be copied, in nanoseconds
+         * @param copied {@code true} if the part was copied from the reference capture, {@code false} if it wrote its values
+         */
         @Override
         public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, long nanos, boolean copied) {
             if (index == 0) {
@@ -156,11 +174,8 @@ final class GameSnapshotTest {
      * @throws IOException if the snapshot does not fit the game
      */
     private static boolean checkRerun(@NotNull ReplayRuntime runtime,
-                                      @NotNull StateSnapshotBuffer capture,
-                                      @NotNull StateSnapshotBuffer copy,
-                                      @NotNull StateSnapshotBuffer parallel,
-                                      @NotNull StateSnapshotBuffer parallelCopy,
-                                      @NotNull ComputeLane compute,
+                                      @NotNull StateSnapshotBuffer capture, @NotNull StateSnapshotBuffer copy,
+                                      @NotNull StateSnapshotBuffer parallel, @NotNull StateSnapshotBuffer parallelCopy, @NotNull ComputeLane compute,
                                       boolean skipFailedPlayback) throws IOException {
         Simulation simulation = runtime.getSimulation();
         org.fogofwarlabs.sc4j.engine.game.Game game = simulation.getGame();
@@ -170,7 +185,7 @@ final class GameSnapshotTest {
         capture.capture(game, true);
         parallel.capture(game, true, null, batches, compute);
 
-        Assertions.assertTrue(batches.largest >= 2, "the pooled capture at tick " + tick + " has a batch of two or more parts");
+        Assertions.assertTrue(batches.getLargest() >= 2, "the pooled capture at tick " + tick + " has a batch of two or more parts");
 
         byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
         byte[] single = SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game));
@@ -190,7 +205,7 @@ final class GameSnapshotTest {
 
         parallelCopy.capture(game, true, parallel, batches, compute);
 
-        Assertions.assertTrue(batches.largest >= 2, "the pooled capture that copies at tick " + tick + " has a batch of two or more parts");
+        Assertions.assertTrue(batches.getLargest() >= 2, "the pooled capture that copies at tick " + tick + " has a batch of two or more parts");
         Assertions.assertEquals(game.computeStateHash(), parallelCopy.getStateHash());
         assertSnapshotEquals(firstSnapshot, SystemSnapshotScenario.writeSnapshot(parallelCopy.toSnapshot()),
                              "the pooled capture that copies from the pooled capture at tick " + tick);

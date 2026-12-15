@@ -71,7 +71,7 @@ public final class EditText {
      * @param rejected      the refused characters
      */
     public EditText(@NotNull String text, int maximumLength, @NotNull String rejected) {
-        this.model    = new TextEditModel(text, maximumLength, rejected);
+        this.model     = new TextEditModel(text, maximumLength, rejected);
         this.scroll    = 0;
         this.textLeft  = 0;
         this.textWidth = 0;

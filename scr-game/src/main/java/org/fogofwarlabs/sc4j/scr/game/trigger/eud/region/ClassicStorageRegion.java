@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
 import org.jetbrains.annotations.NotNull;
@@ -120,6 +122,28 @@ public final class ClassicStorageRegion implements ClassicRegion {
             0x5193A0, 0xAB0, 0x597238, 0x4, 0x68C1E0, 0x4, 0x6D5E1C, 0x4, 0x19046134, 0x4, 0x190913D8, 0x4
     };
 
+    /**
+     * The kind of storage a region serves.
+     */
+    private enum StorageKind {
+        /**
+         * Storage the region owns, which state snapshots hold.
+         */
+        OWN,
+        /**
+         * A host buffer, which its owner holds.
+         */
+        HOST,
+        /**
+         * The emulation's own storage ({@link ClassicStorageRegion#isEmulatorStorage()}).
+         */
+        EMULATOR,
+        /**
+         * The emulation's own storage that follows the machine ({@link ClassicStorageRegion#isMachineState()}).
+         */
+        MACHINE_EMULATOR
+    }
+
 
     /**
      * Creates a {@link ClassicStorageRegion} instance over the retained host buffer. The region writes nothing to state snapshots; the owner of
@@ -143,7 +167,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createHostRegion(int base, byte @NotNull [] host, boolean writeIgnored) {
-        return new ClassicStorageRegion(base, host, writeIgnored, false, true, false);
+        return new ClassicStorageRegion(base, host, writeIgnored, StorageKind.HOST);
     }
 
     /**
@@ -200,7 +224,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
             int base = EMULATOR_STORAGE[index];
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
-            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false, false));
+            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, StorageKind.EMULATOR));
         }
 
         return regions;
@@ -214,7 +238,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true, false, false);
+        return new ClassicStorageRegion(base, storage, false, StorageKind.EMULATOR);
     }
 
     /**
@@ -226,7 +250,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createMachineEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true, false, true);
+        return new ClassicStorageRegion(base, storage, false, StorageKind.MACHINE_EMULATOR);
     }
 
     /**
@@ -250,11 +274,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
     private final byte @NotNull [] storage;
 
     private final boolean writeIgnored;
-    private final boolean emulatorStorage;
-    /**
-     * Whether the storage follows the machine ({@link #createMachineEmulatorStorageRegion}).
-     */
-    private final boolean machineState;
+    private final @NotNull StorageKind kind;
 
     /**
      * The snapshot side of the region's own storage, or {@code null} for a region over a host buffer.
@@ -281,19 +301,25 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @param storage the bytes the region serves and owns, retained
      */
     public ClassicStorageRegion(int base, byte @NotNull [] storage) {
-        this(base, storage, false, false, false, false);
+        this(base, storage, false, StorageKind.OWN);
     }
 
-    private ClassicStorageRegion(int base, byte @NotNull [] storage,
-                                 boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer, boolean machineState) {
+    /**
+     * Creates a {@link ClassicStorageRegion} instance over the given storage of a kind.
+     *
+     * @param base         the classic base
+     * @param storage      the bytes the region serves, retained
+     * @param writeIgnored whether writes to the region are ignored
+     * @param kind         the kind of the storage
+     */
+    private ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored, @NotNull StorageKind kind) {
         this.base    = base;
         this.storage = storage;
 
-        this.writeIgnored    = writeIgnored;
-        this.emulatorStorage = emulatorStorage;
-        this.machineState    = machineState;
+        this.writeIgnored = writeIgnored;
+        this.kind         = kind;
 
-        this.changes = hostBuffer ? null : new ClassicStorageChanges(storage);
+        this.changes = kind == StorageKind.HOST ? null : new ClassicStorageChanges(storage);
     }
 
 
@@ -314,7 +340,8 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the address space accepts writes without calling the region or changing its state.
+     * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+     * life of the region; the address space reads it when the region is added.
      *
      * @return {@code true} if writes are ignored, {@code false} otherwise
      */
@@ -324,23 +351,29 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the region is served from the emulation's own storage ({@link #createEmulatorStorageRegions()}).
+     * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
+     * own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
+     * <p>
+     * The regions of {@link #createEmulatorStorageRegions()}, {@link #createEmulatorStorageRegion} and {@link #createMachineEmulatorStorageRegion}
+     * are emulation storage.
      *
      * @return {@code true} if the region is emulation storage, {@code false} otherwise
      */
     @Override
     public boolean isEmulatorStorage() {
-        return this.emulatorStorage;
+        return this.kind == StorageKind.EMULATOR || this.kind == StorageKind.MACHINE_EMULATOR;
     }
 
     /**
-     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information.
+     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
+     * state hash of the address space leaves such a region out and its machine state hash holds it
+     * ({@link ClassicAddressSpace#computeMachineStateHash}).
      *
      * @return {@code true} if the region's storage follows the machine ({@link #createMachineEmulatorStorageRegion}), {@code false} otherwise
      */
     @Override
     public boolean isMachineState() {
-        return this.machineState;
+        return this.kind == StorageKind.MACHINE_EMULATOR;
     }
 
 

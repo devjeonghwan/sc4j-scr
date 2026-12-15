@@ -65,7 +65,7 @@ final class EudStaticRegionsTest {
     }
 
     @Test
-    void string_section_state_hash_should_follow_the_section_bytes() {
+    void string_section_state_hash_follows_the_section_bytes() {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.addAll(ClassicDynamicRegionsUtils.create(new MapStringSection(new byte[0x40], false)));

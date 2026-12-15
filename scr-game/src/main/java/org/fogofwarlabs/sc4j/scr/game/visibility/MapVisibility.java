@@ -152,7 +152,9 @@ public final class MapVisibility {
     }
 
     /**
-     * @return {@code true} if cheat commands are refused and the reveal cheats are cleared: the shared mode byte is set and cheats do not apply as in a single-player game, {@code false} otherwise
+     * Tests whether cheats are refused: cheat commands are refused and the reveal cheats are cleared.
+     *
+     * @return {@code true} if the shared mode byte is set and cheats do not apply as in a single-player game, {@code false} otherwise
      */
     public boolean areCheatsRefused() {
         return this.visibilityOverride != 0 && !this.singlePlayerCheats;

@@ -13,7 +13,7 @@ import java.util.Random;
 import java.util.zip.Deflater;
 
 /**
- * Checks chunk-table decoding, embedded containers, the same content on the compute pool and on the caller alone, and malformed decoded sizes.
+ * Checks chunk-table decoding, embedded containers, the same content on the compute lane and on the caller alone, and malformed decoded sizes.
  */
 final class BlteUtilsTest {
     private static final int CONTENT_PATTERN_PERIOD = 97;
@@ -129,8 +129,10 @@ final class BlteUtilsTest {
         byte[] content = createContent(LARGE_CONTENT_SIZE);
         byte[] container = createContainer(content, LARGE_CHUNK_SIZE);
 
-        Assertions.assertArrayEquals(BlteUtils.decode(container, TestWorkUtils.getCompute()),
-                                     BlteUtils.decode(container, WorkService.createDirect().getRoot().getCompute()));
+        try (WorkService direct = WorkService.createDirect()) {
+            Assertions.assertArrayEquals(BlteUtils.decode(container, TestWorkUtils.getCompute()),
+                                         BlteUtils.decode(container, direct.getRoot().getCompute()));
+        }
     }
 
     @Test

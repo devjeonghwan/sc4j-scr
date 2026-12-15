@@ -418,10 +418,7 @@ final class LiveGameReplayTest {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
-            MeleeGameSetup setup = new MeleeGameSetup(mapData,
-                                                      PLAYER_NAME, ScrRaceIds.TERRAN, 0,
-                                                      new int[]{ScrRaceIds.RANDOM},
-                                                      GameSpeed.FASTEST);
+            MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.RANDOM}, GameSpeed.FASTEST);
             LiveGame game = new LiveGame(setup, GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),

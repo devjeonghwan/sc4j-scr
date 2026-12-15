@@ -600,10 +600,11 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles a window key press, repeat or release; the game's plugins saw a play key before ({@link #handleLeadingInput}).
+     * Handles a window key press, repeat or release; the game's plugins saw a play key before ({@link #handleLeadingInput}). A release only ends
+     * the chat line's hold of the key and is never used.
      *
      * @param event the key event
-     * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface), {@code false} for a release and for a key without action
+     * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface), {@code false} otherwise
      */
     boolean onKeyEvent(@NotNull InputEvent event) {
         Key key = event.getKey();

@@ -143,8 +143,8 @@ public final class PortraitPlayer {
      * @param tables    the client's portrait tables
      * @param decoder   the clip decoder
      */
-    public PortraitPlayer(@NotNull WorkScope work, @NotNull ScrResourceProvider resources, @NotNull PortraitTables tables,
-                          @NotNull VideoClipDecoder decoder) {
+    public PortraitPlayer(@NotNull WorkScope work,
+                          @NotNull ScrResourceProvider resources, @NotNull PortraitTables tables, @NotNull VideoClipDecoder decoder) {
         this.resources = resources;
         this.portraits = tables.getPortraits();
         this.paths     = tables.getPaths();

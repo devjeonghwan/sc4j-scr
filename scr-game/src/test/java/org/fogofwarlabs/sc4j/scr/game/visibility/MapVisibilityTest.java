@@ -143,6 +143,10 @@ final class MapVisibilityTest {
      */
     private static final int DISPLAY_DIRTY_CONTROL = 99;
     /**
+     * The display byte of a displayed map visibility.
+     */
+    private static final int DISPLAY_CONTROL = 1;
+    /**
      * The number of controls of a map visibility.
      */
     private static final int CONTROL_COUNT = 5;
@@ -467,7 +471,7 @@ final class MapVisibilityTest {
         TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
         int[] displayControls = new int[CONTROL_COUNT];
 
-        displayControls[DISPLAY_INDEX] = 1;
+        displayControls[DISPLAY_INDEX] = DISPLAY_CONTROL;
 
         MapVisibility visibility = new MapVisibility(terrain, new int[CONTROL_COUNT]);
         MapVisibility displayed = new MapVisibility(terrain, displayControls);

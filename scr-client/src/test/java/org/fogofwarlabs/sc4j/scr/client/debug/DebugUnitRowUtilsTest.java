@@ -44,6 +44,43 @@ final class DebugUnitRowUtilsTest {
     private static final int MOVEMENT_DIRECTION = 128;
     private static final int PATH_INDEX = 3;
 
+    private static @NotNull Unit createUnit(@NotNull UnitPool pool) {
+        Unit unit = pool.getUnit(UNIT_INDEX);
+
+        unit.setUnitId(ScrUnitIds.ZERG_DRONE);
+        unit.setOwnerIndex(OWNER);
+        unit.setPositionX(POSITION_X);
+        unit.setPositionY(POSITION_Y);
+        unit.setHeading(HEADING);
+        unit.setHitPoints(RAW_HIT_POINTS);
+        unit.setShieldPoints(RAW_SHIELD_POINTS);
+        unit.setEnergy(RAW_ENERGY);
+        unit.setStatus(STATUS);
+        unit.setPrimaryOrder(PRIMARY_ORDER);
+        unit.setPrimaryOrderState(PRIMARY_ORDER_STATE);
+        unit.setSecondaryOrder(SECONDARY_ORDER);
+        unit.setOrderTargetX(TARGET_POSITION_X);
+        unit.setOrderTargetY(TARGET_POSITION_Y);
+        unit.setMovementFlags(MOVEMENT_FLAGS);
+        unit.setCurrentSpeed(CURRENT_SPEED);
+        unit.setTopSpeed(TOP_SPEED);
+        unit.setVelocityX(VELOCITY_X);
+        unit.setVelocityY(VELOCITY_Y);
+        unit.setMovementDirection(MOVEMENT_DIRECTION);
+
+        return unit;
+    }
+
+    private static @NotNull List<String> listRows(@NotNull DebugPanel.Section section) {
+        List<String> rows = new ArrayList<>();
+
+        for (int row = 0; row < section.getRowCount(); row++) {
+            rows.add(section.getLabel(row) + "=" + section.getValue(row));
+        }
+
+        return rows;
+    }
+
     @Test
     void add_selection_rows_should_list_identity_position_vitals_and_status() {
         Unit unit = createUnit(new UnitPool(POOL_CAPACITY));
@@ -98,42 +135,5 @@ final class DebugUnitRowUtilsTest {
         Assertions.assertEquals("Target unit=none", rows.get(2));
         Assertions.assertEquals("Move target=none", rows.get(3));
         Assertions.assertEquals("Path=none", rows.get(6));
-    }
-
-    private static @NotNull Unit createUnit(@NotNull UnitPool pool) {
-        Unit unit = pool.getUnit(UNIT_INDEX);
-
-        unit.setUnitId(ScrUnitIds.ZERG_DRONE);
-        unit.setOwnerIndex(OWNER);
-        unit.setPositionX(POSITION_X);
-        unit.setPositionY(POSITION_Y);
-        unit.setHeading(HEADING);
-        unit.setHitPoints(RAW_HIT_POINTS);
-        unit.setShieldPoints(RAW_SHIELD_POINTS);
-        unit.setEnergy(RAW_ENERGY);
-        unit.setStatus(STATUS);
-        unit.setPrimaryOrder(PRIMARY_ORDER);
-        unit.setPrimaryOrderState(PRIMARY_ORDER_STATE);
-        unit.setSecondaryOrder(SECONDARY_ORDER);
-        unit.setOrderTargetX(TARGET_POSITION_X);
-        unit.setOrderTargetY(TARGET_POSITION_Y);
-        unit.setMovementFlags(MOVEMENT_FLAGS);
-        unit.setCurrentSpeed(CURRENT_SPEED);
-        unit.setTopSpeed(TOP_SPEED);
-        unit.setVelocityX(VELOCITY_X);
-        unit.setVelocityY(VELOCITY_Y);
-        unit.setMovementDirection(MOVEMENT_DIRECTION);
-
-        return unit;
-    }
-
-    private static @NotNull List<String> listRows(@NotNull DebugPanel.Section section) {
-        List<String> rows = new ArrayList<>();
-
-        for (int row = 0; row < section.getRowCount(); row++) {
-            rows.add(section.getLabel(row) + "=" + section.getValue(row));
-        }
-
-        return rows;
     }
 }

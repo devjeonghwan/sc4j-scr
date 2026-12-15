@@ -37,17 +37,20 @@ final class MapStringSectionTest {
     private static final int FIRST_CHANGED_OFFSET = 7;
     private static final int SECOND_CHANGED_OFFSET = 9;
     /**
-     * The bytes of the large fixture section: 64 whole blocks of 64 bytes and a last block of 5 bytes.
-     */
-    private static final int LARGE_SECTION_SIZE = 64 * 64 + 5;
-    /**
      * The bytes of one change block of the section.
      */
     private static final int BLOCK_SIZE = 64;
     /**
+     * The bytes of the large fixture section: 64 whole blocks and a last block of 5 bytes.
+     */
+    private static final int LARGE_SECTION_SIZE = 64 * BLOCK_SIZE + 5;
+    /**
      * The offsets of bytes in four different blocks of the large fixture section, the last in its last block.
      */
     private static final int @NotNull [] LARGE_CHANGED_OFFSETS = {3, 5 * BLOCK_SIZE + 1, 30 * BLOCK_SIZE + 63, LARGE_SECTION_SIZE - 1};
+    /**
+     * The seed of the large fixture bytes and of the random writes.
+     */
     private static final long SEED = 0x57a7_2026L;
     /**
      * The number of DWORD writes compared with byte writes, and the masks of the bytes each write may change.

@@ -484,11 +484,11 @@ final class GameTest {
     }
 
     @Test
-    void shared_state_hash_should_leave_out_the_view_marks_and_the_state_hash_the_local_event_bytes() {
+    void state_hashes_leave_out_the_local_event_bytes_and_the_shared_one_the_view_marks() {
         Game game = createSmallGame();
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
         Sprite sprite = allocateSprite(game.getSpriteSystem().requireSpritePool());
-        Unit unit = game.getUnitSystem().requireUnitPool().getUnit(1);
+        Unit unit = getFirstUnit(game);
         long hash = engineGame.computeStateHash();
         long sharedHash = engineGame.computeSharedStateHash();
 
@@ -510,6 +510,7 @@ final class GameTest {
         Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The view marks are in the engine state hash.");
 
         hash = engineGame.computeStateHash();
+
         sprite.setFlags(sprite.getFlags() | Sprite.FLAG_HIDDEN);
 
         Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());

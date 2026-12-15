@@ -252,10 +252,10 @@ final class LanUseMapSettingsGameTest {
 
 
     /**
-     * Checks that the host creates the lobby of {@link GameTestResources#MAP_ZERGLING_BLOOD} (a map whose eight slots are human, one force, trigger-made
-     * zerglings), the joiner takes its slot, the countdown runs, both pass the ready room ({@link LanLobby#updateBriefing()}) and both games take the
-     * turn stream over ({@link LanTurnTransport}). Each player then moves its zerglings; every Sync command must match the receiver's own record and
-     * both simulations must hash alike every frame.
+     * Checks that the host creates the lobby of {@link GameTestResources#MAP_ZERGLING_BLOOD} (a map whose eight slots are human, one force,
+     * trigger-made zerglings), the joiner takes its slot, the countdown runs, both pass the ready room ({@link LanLobby#updateBriefing()}) and both
+     * games take the turn stream over ({@link LanTurnTransport}). Each player then moves its zerglings; every Sync command must match the receiver's
+     * own record and both simulations must hash alike every frame.
      */
     @Test
     void both_players_move_their_zerglings_and_every_sync_matches() throws Exception {

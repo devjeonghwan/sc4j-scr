@@ -2835,8 +2835,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out: the command dispatch marker count, the call counts of the random
-     * generator, the registered map strings, and the machine state of the frame and the selection ({@link #contributeStateHash}).
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * The machine state is the command dispatch marker count, the call counts of the random generator, the registered map strings, and the machine
+     * state of the frame and the selection ({@link #contributeStateHash}).
      *
      * @return {@code true}
      */
@@ -2859,8 +2862,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
-     * contributors answers for them too.
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes only state that no other part's
+     * {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread. It never
+     * runs while the game runs a tick or while the same part writes its state for another capture. A part made of other contributors answers for them
+     * too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after every part before it and
+     * before every part after it, as a single writer writes it.
      * <p>
      * The simulation plugins and the replay session, when present, must be ready; the other parts this part writes only read.
      *

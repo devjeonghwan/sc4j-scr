@@ -50,10 +50,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The pauses every player starts with ({@link #getContextPauses()}).
      */
     public static final int INITIAL_PAUSES = 3;
-    /**
-     * The game context offset of the local relation table: one byte per player ({@link #getLocalRelation}).
-     */
-    public static final int LOCAL_RELATIONS_OFFSET = 0x2C7A;
 
     /**
      * The lobby color byte that names no color ({@link #getContextLobbyColors()}).
@@ -64,11 +60,15 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private static final int MAP_PATH_OFFSET = 0xC4C;
     /**
+     * The game context offset of the local relation table: one byte per player ({@link #getLocalRelation}).
+     */
+    private static final int LOCAL_RELATIONS_OFFSET = 0x2C7A;
+    /**
      * The end of the local relation table in the game context.
      */
     private static final int LOCAL_RELATIONS_END = LOCAL_RELATIONS_OFFSET + PlayerTable.PLAYER_SLOTS;
     /**
-     * The zeros the shared state snapshot holds in place of the local relation table; never written.
+     * The zeros the shared state snapshot holds in place of the local relation table; never changed.
      */
     private static final byte @NotNull [] NO_LOCAL_RELATIONS = new byte[PlayerTable.PLAYER_SLOTS];
     /**
@@ -189,7 +189,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     private byte @Nullable [] lastErrorBytes;
 
     /**
-     * The local relation table while the snapshot writes or reads the context storage without it.
+     * The local relation table while a snapshot read replaces the context storage ({@link #readSnapshot}).
      */
     private final byte @NotNull [] localRelations;
 
@@ -639,7 +639,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out: the last error string ({@link #contributeStateHash}).
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * The machine state is the last error string ({@link #contributeStateHash}).
      *
      * @return {@code true}
      */
@@ -649,8 +652,12 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
-     * contributors answers for them too.
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
      * <p>
      * Writing reads only this part's own state.
      *
@@ -709,6 +716,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeByteRange(this.contextStorage, 0, LOCAL_RELATIONS_OFFSET);
         writer.writeByteRange(NO_LOCAL_RELATIONS, 0, NO_LOCAL_RELATIONS.length);
         writer.writeByteRange(this.contextStorage, LOCAL_RELATIONS_END, this.contextStorage.length - LOCAL_RELATIONS_END);
+
         writer.writeBoolean(this.contextSnapshotsTaken);
 
         if (writer.writePresence(this.statTextTable)) {
@@ -759,7 +767,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
 
-        reader.readBytes(this.contextStorage);
+        reader.readLength(this.contextStorage.length);
+        reader.readByteRange(this.contextStorage, 0, this.contextStorage.length);
 
         System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
 
@@ -797,9 +806,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readBytes(this.localRelations);
-
-        System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
+        reader.readLength(PlayerTable.PLAYER_SLOTS);
+        reader.readByteRange(this.contextStorage, LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS);
 
         this.visibleFogLevel = reader.readInt();
     }

@@ -10,15 +10,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Holds the records one player's trigger walk ran last, by their position in the walk: the link that named each, its
- * region, and for a node its execution and the condition rows of its definition.
+ * Holds the records one player's trigger walk ran last, by their position in the walk: the link that named each, its region, and for a node its
+ * execution and the condition rows of its definition.
  * <p>
- * A walk that meets the same link at a position runs the same record, so it needs no region lookup while the region
- * layout is the same. Only aligned links whose next-link DWORD lies in their region are held, at the first
- * {@link #POSITION_LIMIT} positions; the condition rows are held once per node, for at most as many nodes.
+ * A walk that meets the same link at a position runs the same record, so it needs no region lookup while the region layout is the same. Only
+ * aligned links whose next-link DWORD lies in their region are held, at the first {@link #POSITION_LIMIT} positions; the condition rows are held
+ * once per node, for at most as many nodes.
  * <p>
- * A position is read as an unsigned int, so a walk position at or past {@code 2^31} that wrapped to a negative int is
- * neither held nor stored. The cache never ends a walk: a walk of any length follows its links.
+ * A position is read as an unsigned int, so a walk position at or past {@code 2^31} that wrapped to a negative int is neither held nor stored.
+ * The cache never ends a walk: a walk of any length follows its links.
  */
 final class WalkCache {
     /**
@@ -27,8 +27,7 @@ final class WalkCache {
     private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     /**
-     * The walk positions held, compared as unsigned ints; a walk that runs more records (a looping chain) runs the rest
-     * without the cache.
+     * The walk positions held, compared as unsigned ints; a walk that runs more records (a looping chain) runs the rest without the cache.
      */
     private static final int POSITION_LIMIT = 1 << 16;
 
@@ -146,8 +145,7 @@ final class WalkCache {
     }
 
     /**
-     * Tests whether a walk position holds the record of a link; a position at or past {@link #POSITION_LIMIT} as an
-     * unsigned int holds none.
+     * Tests whether a walk position holds the record of a link; a position at or past {@link #POSITION_LIMIT} as an unsigned int holds none.
      *
      * @param position the walk position, an unsigned int
      * @param link     the link
@@ -206,8 +204,8 @@ final class WalkCache {
     }
 
     /**
-     * Holds the link and region of a walk position, growing the entries up to {@link #POSITION_LIMIT} positions; a
-     * position at or past the limit as an unsigned int is not held.
+     * Holds the link and region of a walk position, growing the entries up to {@link #POSITION_LIMIT} positions; a position at or past the limit as
+     * an unsigned int is not held.
      *
      * @param position the walk position, an unsigned int
      * @param link     the link that named the record

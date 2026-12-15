@@ -41,7 +41,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -654,12 +653,13 @@ final class EngineRoomClientTest {
             FailingRoomNetwork failing = openFailingNetwork(link, node);
             Path maps = Files.createDirectories(folder.resolve(GUEST_NAME));
             SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(failing.provider);
+            SessionIdentity identity = failing.provider.getSessionIdentity();
 
             Assertions.assertNotNull(rules);
+            Assertions.assertNotNull(identity);
 
             EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(TestWorkUtils.getScope(), GUEST_NAME, failing.provider, failing,
-                                                                             Objects.requireNonNull(failing.provider.getSessionIdentity()), rules,
-                                                                             ScrNetworkGameFactory.WAITING_TIMES,
+                                                                             identity, rules, ScrNetworkGameFactory.WAITING_TIMES,
                                                                              new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
                                                                                               FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
                                                                              () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> 0);

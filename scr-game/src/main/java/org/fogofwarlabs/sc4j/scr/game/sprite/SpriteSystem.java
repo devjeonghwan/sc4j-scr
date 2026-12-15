@@ -39,10 +39,10 @@ import java.io.IOException;
  * <p>
  * The SC:R game creates its sprite system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the sprite state through this system. The fog sprites of the local vision take sprites and images from the shared pools in local order,
- * so the image and sprite pools and this system are of the machine's scope ({@link StateScope#MACHINE}): the full
- * state hash and the snapshot hold them, the shared state hash leaves them out. The engine game snapshots the slots and columns of the pools;
- * this system's snapshot writes the rest of the sprite state, the startup sprite effect and the snapshot sides of the pools
- * ({@link #writeSnapshot}), and reads it after the pools.
+ * so the image and sprite pools and this system are of the machine's scope ({@link StateScope#MACHINE}): the full state hash and the snapshot
+ * hold them, the shared state hash leaves them out. The engine game snapshots the slots and columns of the pools; this system's snapshot writes
+ * the rest of the sprite state, the startup sprite effect and the snapshot sides of the pools ({@link #writeSnapshot}), and reads it after the
+ * pools.
  */
 public final class SpriteSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -387,8 +387,12 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     }
 
     /**
-     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
-     * contributors answers for them too.
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
      * <p>
      * Writing reads this part's state and the sprites and images, and changes only a scratch array of the sprite pool that nothing else reads.
      *

@@ -370,8 +370,7 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * @return the render scale {@code k} the TrueType glyphs are measured and drawn with: the mode's render scale in TrueType mode, otherwise
-     * {@code 1}
+     * @return the render scale {@code k} of the TrueType glyphs: the mode's render scale in TrueType mode, otherwise {@code 1}
      */
     public int getRenderScale() {
         return this.trueTypeMode ? this.renderScale : 1;

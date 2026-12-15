@@ -827,7 +827,7 @@ public final class ClientOptions {
      * @param cameraY               the initial camera y-coordinate
      * @param zoom                  the initial camera zoom
      * @param renderer              the graphics the run starts with
-     * @param rendererExact         whether {@code --renderer} named the graphics, whose HD quality then holds
+     * @param rendererExact         whether {@code --renderer} named the graphics, which then keep their HD quality
      * @param hdLighting            whether HD lighting is enabled
      * @param hdSkin                the HD skin, or {@code null} for the default animations
      * @param consolePlayer         the console player index
@@ -1116,7 +1116,7 @@ public final class ClientOptions {
      * Returns the HD scene asset quality the run starts with: the one {@code --renderer} names, else for the HD graphics of the options (the
      * default) the quality the graphics device takes ({@link GraphicsChoice#selectHdQuality}).
      *
-     * @param videoMemory the dedicated video memory of the graphics device in bytes, {@code 0} if the device does not report it
+     * @param videoMemory the video memory the graphics device reports in bytes, {@code 0} if it reports none
      * @return the HD quality, or {@code null} for the classic graphics
      */
     public HdRenderAssets.@Nullable Quality getSceneQuality(long videoMemory) {

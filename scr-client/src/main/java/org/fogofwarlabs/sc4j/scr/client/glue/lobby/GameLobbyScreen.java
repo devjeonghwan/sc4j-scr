@@ -193,8 +193,6 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull String OPEN_KEY = "lobbyScreen_open";
     private static final @NotNull String COMPUTER_KEY = "lobbyScreen_computer";
     private static final @NotNull String CLOSED_KEY = "lobbyScreen_closed";
-    private static final @NotNull String HOST_LEFT_KEY = "chatHOSTLEFT";
-    private static final @NotNull String BOOTED_KEY = "chatBOOTED";
     /**
      * The start refusal while a player has not completed the map transfer.
      */
@@ -284,51 +282,6 @@ public final class GameLobbyScreen extends GlueScreen {
         }
 
         return true;
-    }
-
-    /**
-     * Returns the notice of a room that ended for the local player, which the lobby and the ready room show before they return to the
-     * multiplayer home: the host left, the room's lobby error, or the room's timeout made the local player leave.
-     *
-     * @param glueContext the glue context, whose glue texts hold the notices
-     * @param room        the room
-     * @return the notice, or {@code null} while the room has not ended
-     */
-    public static @Nullable String getRoomEndText(@NotNull GlueContext glueContext, @NotNull ScrGameRoom room) {
-        String key = getRoomEndKey(room.hasHostLeft(), room.getLobbyError(), room.isTimedOut() && room.hasLeft());
-
-        return key == null ? null : glueContext.getGluText().get(key);
-    }
-
-    /**
-     * Returns the glue text key of the notice of a room that ended for the local player.
-     *
-     * @param hostLeft whether the host left or was dropped
-     * @param error    the room's lobby error, or {@code null} for none
-     * @param timedOut whether the room's timeout made the local player leave
-     * @return the key, or {@code null} while the room has not ended
-     */
-    static @Nullable String getRoomEndKey(boolean hostLeft, @Nullable ScrGameRoom.LobbyError error, boolean timedOut) {
-        if (hostLeft) {
-            return HOST_LEFT_KEY;
-        }
-
-        if (error != null) {
-            return switch (error) {
-                case BOOTED -> BOOTED_KEY;
-                case BANNED -> "chatBANNED";
-                case SLOT_CLOSED -> "chatSLOTCLOSED";
-                case HOST_LEFT -> HOST_LEFT_KEY;
-                case UNJOINABLE -> "chatUNJOINABLE";
-                case INVALID_SAVE -> "chatINVALIDSAVE";
-                case FILE_ERROR -> "chatFDERROR";
-                case VERSION_MISMATCH -> "chatVERSIONMISMATCH";
-                case INVALID_SPAWN -> "chatINVALIDSPAWN";
-                case INVALID_MAP -> "chatINVALIDMAP";
-            };
-        }
-
-        return timedOut ? BOOTED_KEY : null;
     }
 
     /**
@@ -849,7 +802,7 @@ public final class GameLobbyScreen extends GlueScreen {
             this.addNotice(notice);
         }
 
-        String endText = getRoomEndText(this.getContext(), lobby);
+        String endText = RoomEndTextUtils.findText(this.getContext(), lobby);
 
         if (endText != null) {
             this.fail(endText);

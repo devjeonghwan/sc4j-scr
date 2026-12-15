@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
@@ -387,10 +388,10 @@ public final class ChannelChatScreen extends GlueScreen {
 
         if (glueContext.getRoomClient() == null) {
             try {
+                WorkScope work = glueContext.getWork();
                 MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
-                glueContext.setRoomClient(ScrRoomClients.open(glueContext.getWork(), glueContext.getPlayerName(), glueContext.getBeaconLink().open(),
-                                                              mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(work, glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("BEACON.LINK UNAVAILABLE: " + exception.getMessage());
                 this.fail(text.get(NETWORK_ERROR_KEY));

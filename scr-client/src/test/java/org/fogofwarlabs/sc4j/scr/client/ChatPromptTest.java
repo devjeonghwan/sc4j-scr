@@ -61,10 +61,20 @@ final class ChatPromptTest {
     private static final class PromptSink implements InputMethod.Sink {
         private final @NotNull ChatPrompt prompt;
 
+        /**
+         * Creates a {@link PromptSink} instance for a chat line.
+         *
+         * @param prompt the chat line that takes the events
+         */
         private PromptSink(@NotNull ChatPrompt prompt) {
             this.prompt = prompt;
         }
 
+        /**
+         * Sends a keyboard event.
+         *
+         * @param event the key press or release
+         */
         @Override
         public void onKeyEvent(@NotNull InputEvent event) {
             if (event.getType() == InputEvent.Type.KEY_PRESSED) {
@@ -74,6 +84,11 @@ final class ChatPromptTest {
             }
         }
 
+        /**
+         * Sends a typed code point.
+         *
+         * @param codePoint the typed code point
+         */
         @Override
         public void onCharacterTyped(int codePoint) {
             this.prompt.type(codePoint, TIME);

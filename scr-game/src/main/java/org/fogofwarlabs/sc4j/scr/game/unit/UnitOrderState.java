@@ -57,8 +57,7 @@ public final class UnitOrderState {
     /**
      * The secondary-order position DWORD ({@link Unit#getSecondaryOrderPosition()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0,
-                                                                                                        ColumnReset.KEEP)
+    public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0, ColumnReset.KEEP)
                                                                                                  .withScope(StateScope.MACHINE);
     /**
      * The four classic event bytes as a DWORD ({@link Unit#getClassicEventBytes()}).

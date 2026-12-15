@@ -35,7 +35,13 @@ import java.nio.file.Files;
  * differ.
  */
 final class RequirementIndexStateHashTest {
+    /**
+     * The frames each game runs before the checks.
+     */
     private static final int FRAMES = 8;
+    /**
+     * The requirement index of a type whose index no test built yet.
+     */
     private static final int UNINDEXED = 0xFFFF;
 
     private static @NotNull ReplayRuntime start(@NotNull ReplayFile replay, @NotNull GameData gameData) throws IOException {
@@ -57,10 +63,7 @@ final class RequirementIndexStateHashTest {
     }
 
     private static @NotNull Unit findUnit(@NotNull Game game) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(pool);
-
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
         int index = pool.getFirstCreatedIndex(true);
 
         Assertions.assertNotEquals(0, index, "the game has a unit");

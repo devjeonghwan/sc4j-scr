@@ -124,6 +124,16 @@ final class InterfaceTextTest {
     }
 
     /**
+     * Finds the caret glyph pen of an edit line on the bitmap glyph path ({@link #findCaretPen(String, boolean)}).
+     *
+     * @param line the edit line with {@link #CARET}
+     * @return the caret glyph pen
+     */
+    private static float findCaretPen(@NotNull String line) {
+        return findCaretPen(line, false);
+    }
+
+    /**
      * Finds the caret glyph pen of an edit line as it is drawn from {@link #CARET_LINE_PEN}, its alignment code jumping {@link #CARET_LINE_SHIFT}.
      *
      * @param line     the edit line with {@link #CARET}
@@ -135,16 +145,6 @@ final class InterfaceTextTest {
         int[] shifts = {CARET_LINE_SHIFT};
 
         return InterfaceText.findCaretPen(drawn, drawn.indexOf(CARET.charAt(0)), CARET_LINE_PEN, shifts, KERNED_MEASURE, trueType);
-    }
-
-    /**
-     * Finds the caret glyph pen of an edit line on the bitmap glyph path ({@link #findCaretPen(String, boolean)}).
-     *
-     * @param line the edit line with {@link #CARET}
-     * @return the caret glyph pen
-     */
-    private static float findCaretPen(@NotNull String line) {
-        return findCaretPen(line, false);
     }
 
 

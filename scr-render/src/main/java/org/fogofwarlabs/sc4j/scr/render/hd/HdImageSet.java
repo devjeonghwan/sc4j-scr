@@ -140,10 +140,6 @@ public final class HdImageSet implements AutoCloseable {
      * requested.
      */
     private volatile @Nullable ServiceThread uploadThread;
-    /**
-     * Whether the set requested the stop of the upload thread; cleared before a thread starts, so the thread reads it before it is set.
-     */
-    private volatile boolean uploadStopRequested;
 
     private long textureBytes;
     private long sheetTextureBytes;
@@ -194,8 +190,9 @@ public final class HdImageSet implements AutoCloseable {
      * @param uploadContext the context of the upload thread of a load, or {@code null} to upload in {@link #continueLoad(long)}
      * @throws IllegalStateException if the scope is closed
      */
-    public HdImageSet(@NotNull WorkScope work, @NotNull HdAnimations animations, boolean lighting, @NotNull GraphicsDevice device,
-                      @Nullable SharedGraphicsContext uploadContext) {
+    public HdImageSet(@NotNull WorkScope work,
+                      @NotNull HdAnimations animations, boolean lighting,
+                      @NotNull GraphicsDevice device, @Nullable SharedGraphicsContext uploadContext) {
         boolean compressedTextures = device.getCapabilities().isSupported(TextureFormat.BC1);
 
         this.animations = animations;
@@ -224,8 +221,7 @@ public final class HdImageSet implements AutoCloseable {
         this.sheetImages  = new LinkedHashMap<>();
         this.failedSheets = new LinkedHashSet<>();
 
-        this.uploadThread        = null;
-        this.uploadStopRequested = false;
+        this.uploadThread = null;
 
         this.textureBytes      = 0L;
         this.sheetTextureBytes = 0L;
@@ -405,13 +401,12 @@ public final class HdImageSet implements AutoCloseable {
             return;
         }
 
-        this.uploadStopRequested = false;
-        this.uploadThread        = this.work.startThread(ThreadSpec.named(UPLOAD_THREAD_NAME).withBinding(context), () -> this.runUploads(context));
+        this.uploadThread = this.work.startThread(ThreadSpec.named(UPLOAD_THREAD_NAME).withBinding(context), () -> this.runUploads(context));
     }
 
     /**
-     * Runs the upload thread, on which the work service attached the shared context: uploads the images of the load in order until its stop is
-     * requested.
+     * Runs the upload thread, on which the work service attached the shared context: uploads the images of the load in order until the load ends
+     * or its stop is requested.
      *
      * @param context the shared context of the upload thread
      */
@@ -448,7 +443,7 @@ public final class HdImageSet implements AutoCloseable {
     private boolean isUploadStopRequested() {
         ServiceThread thread = this.uploadThread;
 
-        return this.uploadStopRequested || thread != null && thread.isStopRequested();
+        return thread != null && thread.isStopRequested();
     }
 
     /**
@@ -460,8 +455,6 @@ public final class HdImageSet implements AutoCloseable {
         if (thread == null) {
             return;
         }
-
-        this.uploadStopRequested = true;
 
         thread.requestStop();
         joinUploadThread(thread);
@@ -703,7 +696,7 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * Returns the textures of an override sheet, uploading it once the loader threads have prepared it. Past the override budget, the sheets used
+     * Returns the textures of an override sheet, uploading it once the loader has prepared it. Past the override budget, the sheets used
      * least recently release their textures, also in a resident set. A sheet whose preparation failed is logged once and gives no textures.
      *
      * @param sheet        the texture sheet of an override anim

@@ -154,6 +154,9 @@ public final class UnitRegistry {
          */
         private static final int BLOCK_HASH_FACTOR = computePower(HASH_MULTIPLIER, BLOCK_VALUES);
 
+        /**
+         * Big-endian {@code int} access to the values of a sealed block.
+         */
         private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
 
         /**
@@ -190,9 +193,15 @@ public final class UnitRegistry {
         }
 
 
+        /**
+         * The sealed blocks, {@link #BLOCK_BYTES} bytes of values each, and the hash of the values of each ({@link #computeBlockHash}).
+         */
         private final @NotNull List<byte @NotNull []> blocks;
         private int @NotNull [] blockHashes;
 
+        /**
+         * The values of the open block and the number of them in use.
+         */
         private final int @NotNull [] openValues;
         private int openLength;
 

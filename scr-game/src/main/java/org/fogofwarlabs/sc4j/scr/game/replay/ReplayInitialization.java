@@ -396,7 +396,10 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return {@code true} if cheats apply as in a single-player game: outside a multiplayer session, or in one with at most one human player ({@link #countHumanPlayers}), {@code false} otherwise
+     * Tests whether cheats apply as in a single-player game: outside a multiplayer session, or in one with at most one human player
+     * ({@link #countHumanPlayers}).
+     *
+     * @return {@code true} if cheats apply as in a single-player game, {@code false} otherwise
      */
     public boolean appliesCheatsAsSinglePlayer() {
         return this.multiplayerSession == 0 || countHumanPlayers(this.header) <= 1;

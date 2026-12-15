@@ -32,6 +32,9 @@ final class ClassicWriteObservers {
      */
     private static final int WORD_SHIFT = 6;
 
+    /**
+     * The observers in the order they were added, with the unsigned bases and ends of their ranges.
+     */
     private @NotNull ClassicWriteObserver @NotNull [] observers;
     private long @NotNull [] bases;
     private long @NotNull [] ends;
@@ -101,14 +104,14 @@ final class ClassicWriteObservers {
         }
 
         long target = address & DWORD_MASK;
-        long[] starts = this.spanStarts;
+        long[] spanStarts = this.spanStarts;
         int low = 0;
-        int high = starts.length - 1;
+        int high = spanStarts.length - 1;
 
         while (low <= high) {
             int middle = (low + high) >>> 1;
 
-            if (target < starts[middle]) {
+            if (target < spanStarts[middle]) {
                 high = middle - 1;
             } else if (target >= this.spanEnds[middle]) {
                 low = middle + 1;
@@ -145,8 +148,8 @@ final class ClassicWriteObservers {
      */
     private void buildSpans() {
         int count = this.observers.length;
-        long[] starts = new long[count];
-        long[] stops = new long[count];
+        long[] spanStarts = new long[count];
+        long[] spanEnds = new long[count];
         Integer[] order = new Integer[count];
 
         for (int index = 0; index < count; index++) {
@@ -155,29 +158,29 @@ final class ClassicWriteObservers {
 
         Arrays.sort(order, (left, right) -> Long.compare(this.bases[left], this.bases[right]));
 
-        int spans = 0;
+        int spanCount = 0;
 
         for (int index : order) {
             long start = Math.max(0L, this.bases[index] - (Integer.BYTES - 1));
             long end = this.ends[index];
 
-            if (spans > 0 && start <= stops[spans - 1]) {
-                stops[spans - 1] = Math.max(stops[spans - 1], end);
+            if (spanCount > 0 && start <= spanEnds[spanCount - 1]) {
+                spanEnds[spanCount - 1] = Math.max(spanEnds[spanCount - 1], end);
             } else {
-                starts[spans] = start;
-                stops[spans]  = end;
-                spans++;
+                spanStarts[spanCount] = start;
+                spanEnds[spanCount]   = end;
+                spanCount++;
             }
         }
 
-        this.spanStarts = Arrays.copyOf(starts, spans);
-        this.spanEnds   = Arrays.copyOf(stops, spans);
+        this.spanStarts = Arrays.copyOf(spanStarts, spanCount);
+        this.spanEnds   = Arrays.copyOf(spanEnds, spanCount);
 
-        for (int span = 0; span < spans; span++) {
+        for (int span = 0; span < spanCount; span++) {
             // A range may end past the 32-bit address space; its pages end with the last one.
-            int last = (int) Math.min((stops[span] - 1) >>> PAGE_SHIFT, PAGE_COUNT - 1);
+            int last = (int) Math.min((spanEnds[span] - 1) >>> PAGE_SHIFT, PAGE_COUNT - 1);
 
-            for (int page = (int) (starts[span] >>> PAGE_SHIFT); page <= last; page++) {
+            for (int page = (int) (spanStarts[span] >>> PAGE_SHIFT); page <= last; page++) {
                 this.pages[page >>> WORD_SHIFT] |= 1L << page;
             }
         }

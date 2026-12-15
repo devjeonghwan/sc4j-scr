@@ -88,12 +88,12 @@ final class TriggerDefinitionTest {
         byte[] record = createRandomRecord(new Random(SEED));
         TriggerDefinition definition = TriggerRecordCodec.decodeDefinition(record, 0);
         TriggerDefinition started = decodeWithFirstActionFlag(record, TriggerFlags.ACTION_STARTED);
-        TriggerDefinition moved = decodeWithFirstActionFlag(record, TriggerFlags.ACTION_DISABLED);
+        TriggerDefinition disabled = decodeWithFirstActionFlag(record, TriggerFlags.ACTION_DISABLED);
 
         for (int preceding : PRECEDING_HASHES) {
             Assertions.assertEquals(definition.computeStateHash(preceding), started.computeStateHash(preceding));
-            Assertions.assertEquals(foldFields(moved, preceding), moved.computeStateHash(preceding));
-            Assertions.assertNotEquals(definition.computeStateHash(preceding), moved.computeStateHash(preceding));
+            Assertions.assertEquals(foldFields(disabled, preceding), disabled.computeStateHash(preceding));
+            Assertions.assertNotEquals(definition.computeStateHash(preceding), disabled.computeStateHash(preceding));
         }
     }
 }

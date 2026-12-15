@@ -56,12 +56,12 @@ final class ControlPainterUtilsTest {
     }
 
     /**
-     * Types a text into an empty edit text, the caret at its end.
+     * Types the supplied characters into an empty edit text, the caret at its end.
      *
      * @param text the characters to type
      * @return the edit text
      */
-    private static @NotNull EditText createEditText(@NotNull String text) {
+    private static @NotNull EditText createTypedEditText(@NotNull String text) {
         EditText edit = new EditText("", MAXIMUM_LENGTH, "");
 
         for (char character : text.toCharArray()) {
@@ -130,7 +130,7 @@ final class ControlPainterUtilsTest {
 
     @Test
     void draw_edit_text_should_draw_a_page_input_caret_at_the_pen_of_the_character_after_it() {
-        EditText edit = createEditText("AVAV");
+        EditText edit = createTypedEditText("AVAV");
 
         edit.moveCaret(1, false, TIME);
 
@@ -151,7 +151,7 @@ final class ControlPainterUtilsTest {
 
     @Test
     void draw_edit_text_should_hide_a_page_input_caret_without_focus_or_with_a_selection() {
-        EditText edit = createEditText("AVAV");
+        EditText edit = createTypedEditText("AVAV");
 
         Assertions.assertTrue(drawEditText(edit, false, PAGE_TEXT_COLOR).getFills().isEmpty());
 
@@ -167,7 +167,7 @@ final class ControlPainterUtilsTest {
 
     @Test
     void draw_edit_text_should_draw_the_caret_glyph_within_a_dialog_edit_text() {
-        EditText edit = createEditText("AVAV");
+        EditText edit = createTypedEditText("AVAV");
 
         edit.moveCaret(1, false, TIME);
 

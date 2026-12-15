@@ -19,6 +19,11 @@ import java.util.stream.Stream;
  * saves of {@code scr-game} put its resource directory on their test runtime class path.
  */
 public final class TestResourceUtils {
+    /**
+     * The system property that names the root folder of the SC:R module sources, set by the build.
+     */
+    private static final @NotNull String SOURCE_ROOT_PROPERTY = "sc4j.sourceRoot";
+
     private static final @NotNull String FILE_PROTOCOL = "file";
     private static final char EXTENSION_SEPARATOR = '.';
 
@@ -94,6 +99,28 @@ public final class TestResourceUtils {
         }
 
         return files;
+    }
+
+    /**
+     * Returns the root folder of the SC:R module sources.
+     *
+     * @return the source root folder
+     * @throws IllegalStateException if the property is not set or names no directory
+     */
+    public static @NotNull Path getSourceRoot() {
+        String value = System.getProperty(SOURCE_ROOT_PROPERTY, "");
+
+        if (value.isBlank()) {
+            throw Exceptions.newIllegalStateException("The SC:R source root is required: run the test through Gradle, which sets {0}.", SOURCE_ROOT_PROPERTY);
+        }
+
+        Path root = Path.of(value);
+
+        if (!Files.isDirectory(root)) {
+            throw Exceptions.newIllegalStateException("The SC:R source root does not exist: {0}={1}", SOURCE_ROOT_PROPERTY, root);
+        }
+
+        return root;
     }
 
 

@@ -2418,8 +2418,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Writes the desync dump of the first Sync mismatch: the state is copied now, and the file is formatted and written on a
-     * background thread, which logs its path.
+     * Writes the desync dump of the first Sync mismatch: the state is copied now, and the file is formatted and written by a task of the game's
+     * work scope, which logs its path ({@link #startDumpWrite}).
      *
      * @param turn       the received turn, which starts with the Sync command
      * @param frame      the frame about to execute
@@ -2479,7 +2479,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * before the mismatched tick on, the parts of the current shared state hash with the parts the systems name
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedSharedStateHashBreakdown()}), the parts of the current full state hash
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the hashes are
-     * copied now, and the file is formatted and written on a background thread, which logs its path.
+     * copied now, and the file is formatted and written by a task of the game's work scope, which logs its path ({@link #startDumpWrite}).
      *
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run
@@ -2561,8 +2561,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Formats and writes a desync dump file as a durable task on the blocking lane of the game's work scope, which logs its path: the file name
-     * holds the date and time, the map and the local player.
+     * Formats and writes a desync dump file by a durable task on the blocking lane of the game's work scope; the task logs the file's path. The
+     * file name holds the date and time, the map and the local player.
      *
      * @param work   the game's work scope
      * @param folder the folder of the dump files

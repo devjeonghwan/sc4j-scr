@@ -65,13 +65,13 @@ final class ClassicAddressSpaceTest {
             0x5152A8, 0x54, 0x515300, 0x48, 0x515348, 0x3C, 0x515388, 0x60
     };
     private static final int CONSOLE_AREA_TABLE_ROW_SIZE = 2;
+    private static final int ZERG_CONSOLE_RACE = 0;
+    private static final int TERRAN_CONSOLE_RACE = 1;
     /**
      * The owner list pointer, whose value the filled console area table receives, and that value.
      */
     private static final int OWNER_POINTER = 0x68C234;
     private static final int OWNER_LIST = 0x82F280;
-    private static final int ZERG_CONSOLE_RACE = 0;
-    private static final int TERRAN_CONSOLE_RACE = 1;
 
     /**
      * The game information of the machine that created a network game and of a machine that joined it.

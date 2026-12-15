@@ -26,11 +26,11 @@ final class GlueStateGraphicsTest {
     private static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);
 
     /**
-     * The dedicated video memory of a device that takes the half resolution HD quality: 1 GiB.
+     * The reported video memory of a device that takes the half resolution HD quality: 1 GiB.
      */
     private static final long SMALL_VIDEO_MEMORY = 1L << 30;
     /**
-     * The dedicated video memory of a device that takes the full resolution HD quality: 4 GiB.
+     * The reported video memory of a device that takes the full resolution HD quality: 4 GiB.
      */
     private static final long LARGE_VIDEO_MEMORY = 4L << 30;
 

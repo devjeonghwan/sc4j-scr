@@ -125,7 +125,7 @@ public final class DebugPanel {
         }
 
         /**
-         * @param row the row below {@link #getRowCount()}
+         * @param row the row index, below {@link #getRowCount()}
          * @return the row label, empty for a continuation line
          */
         public @NotNull String getLabel(int row) {
@@ -133,7 +133,7 @@ public final class DebugPanel {
         }
 
         /**
-         * @param row the row below {@link #getRowCount()}
+         * @param row the row index, below {@link #getRowCount()}
          * @return the row value
          */
         public @NotNull String getValue(int row) {
@@ -141,7 +141,7 @@ public final class DebugPanel {
         }
 
         /**
-         * @param row the row below {@link #getRowCount()}
+         * @param row the row index, below {@link #getRowCount()}
          * @return the packed {@code 0xRRGGBBAA} value color
          */
         public int getColor(int row) {

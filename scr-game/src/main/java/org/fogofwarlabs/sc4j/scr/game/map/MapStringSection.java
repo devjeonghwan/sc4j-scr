@@ -72,7 +72,8 @@ public final class MapStringSection {
      */
     private static final int GROUP_BLOCK_SHIFT = CHANGE_GROUP_SHIFT - CHANGE_BLOCK_SHIFT;
     /**
-     * Returned by {@link #findStampedBlock} when no block from the given one on has a change stamp.
+     * The block index that stands for no block: the result of a block search that finds none ({@link #findStampedBlock},
+     * {@link #findChangedBlock}), and the block before the first one.
      */
     private static final int NO_BLOCK = -1;
     /**
@@ -347,7 +348,7 @@ public final class MapStringSection {
      * they derived from the bytes ({@link #findChangeSince}) see the change.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds the section of other bytes, more blocks than its bytes hold, blocks out of order or outside the section, more strings than the string indices allow or a string longer than a registered string can be
+     * @throws IOException if the snapshot ends early, holds a section created from other bytes, more blocks than its bytes hold, blocks out of order or outside the section, more strings than the string indices allow or a string longer than a registered string can be
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         byte[] digest = new byte[DigestUtils.SHA_256_LENGTH];
@@ -495,8 +496,7 @@ public final class MapStringSection {
             int changedBytes = ((changed & BYTE_LOW_BITS) + BYTE_LOW_BITS | changed) & BYTE_HIGH_BITS;
 
             this.changeCount += Integer.bitCount(changedBytes);
-
-            this.blockChangeCounts[block]                         = this.changeCount;
+            this.blockChangeCounts[block]                       = this.changeCount;
             this.groupChangeCounts[offset >>> CHANGE_GROUP_SHIFT] = this.changeCount;
 
             return;
@@ -515,6 +515,9 @@ public final class MapStringSection {
 
     /**
      * Gives every block of a range of blocks that has a change stamp the bytes the section was created with.
+     *
+     * @param firstBlock the first block of the range
+     * @param endBlock   the block after the range
      */
     private void restoreUnwrittenBlocks(int firstBlock, int endBlock) {
         byte[] initial = this.initialBytes;
@@ -527,7 +530,35 @@ public final class MapStringSection {
     }
 
     /**
+     * Writes each byte of a range that differs from the source bytes ({@link #writeByte}).
+     *
+     * @param source       the source bytes
+     * @param sourceOffset the offset of the range in the source bytes
+     * @param offset       the first byte offset of the range in the section
+     * @param length       the number of bytes
+     */
+    private void restoreRange(byte @NotNull [] source, int sourceOffset, int offset, int length) {
+        int end = offset + length;
+        int shift = sourceOffset - offset;
+
+        for (int index = offset; index < end; index++) {
+            int mismatch = Arrays.mismatch(this.bytes, index, end, source, index + shift, end + shift);
+
+            if (mismatch < 0) {
+                return;
+            }
+
+            index += mismatch;
+
+            this.writeByte(index, source[index + shift]);
+        }
+    }
+
+    /**
      * Reads the string index of the first registered string and the registered strings, replacing the current ones.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds more strings than the string indices allow or a string longer than a registered string can be
      */
     private void readRegisteredStrings(@NotNull StateSnapshotReader reader) throws IOException {
         this.firstRegisteredIndex = reader.readInt();
@@ -552,27 +583,10 @@ public final class MapStringSection {
     }
 
     /**
-     * Writes each byte of a range that differs from the source bytes ({@link #writeByte}).
-     */
-    private void restoreRange(byte @NotNull [] source, int sourceOffset, int offset, int length) {
-        int end = offset + length;
-        int shift = sourceOffset - offset;
-
-        for (int index = offset; index < end; index++) {
-            int mismatch = Arrays.mismatch(this.bytes, index, end, source, index + shift, end + shift);
-
-            if (mismatch < 0) {
-                return;
-            }
-
-            index += mismatch;
-
-            this.writeByte(index, source[index + shift]);
-        }
-    }
-
-    /**
-     * Returns the first block from a block on whose bytes differ from the bytes the section was created with, or {@link #NO_BLOCK}.
+     * Finds the first block from a block on whose bytes differ from the bytes the section was created with.
+     *
+     * @param block the first block searched
+     * @return the block, or {@link #NO_BLOCK} if no block from the given one on differs
      */
     private int findChangedBlock(int block) {
         byte[] initial = this.initialBytes;
@@ -591,7 +605,11 @@ public final class MapStringSection {
     }
 
     /**
-     * Returns the first block from a block on and before an end block that a change stamped, or {@link #NO_BLOCK}.
+     * Finds the first block from a block on and before an end block that a change stamped.
+     *
+     * @param block    the first block searched
+     * @param endBlock the block after the last one searched
+     * @return the block, or {@link #NO_BLOCK} if no block of the range has a change stamp
      */
     private int findStampedBlock(int block, int endBlock) {
         while (block < endBlock) {
@@ -610,7 +628,8 @@ public final class MapStringSection {
     }
 
     /**
-     * Returns the number of section bytes in a block, fewer than a whole block only for the last one.
+     * @param block the block
+     * @return the number of section bytes in the block, fewer than a whole block only for the last one
      */
     private int getBlockLength(int block) {
         return Math.min(CHANGE_BLOCK_SIZE, this.bytes.length - (block << CHANGE_BLOCK_SHIFT));

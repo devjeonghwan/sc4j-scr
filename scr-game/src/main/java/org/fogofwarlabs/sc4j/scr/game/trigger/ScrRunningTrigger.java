@@ -378,6 +378,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         return this.recordBytesWritten;
     }
 
+
     /**
      * Binds the execution to the trigger context of its game and the player it runs for: the owner of the trigger list that holds it when the
      * list is built, and the player whose trigger walk runs it each time a walk runs it. Bound to another player, it has a new engine trigger

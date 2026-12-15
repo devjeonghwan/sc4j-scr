@@ -224,9 +224,10 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * @param maps         the maps the rooms' maps come from and a missing map is received into
      * @return the created {@link EngineRoomClient} instance
      */
-    public static @NotNull EngineRoomClient<LinkParticipant> open(@NotNull WorkScope work, @NotNull String playerName,
-                                                                  @NotNull BeaconLinkProvider provider, @NotNull SessionIdentity identity,
-                                                                  @NotNull SessionRules rules, @NotNull WaitingTimes waitingTimes,
+    public static @NotNull EngineRoomClient<LinkParticipant> open(@NotNull WorkScope work,
+                                                                  @NotNull String playerName, @NotNull BeaconLinkProvider provider,
+                                                                  @NotNull SessionIdentity identity, @NotNull SessionRules rules,
+                                                                  @NotNull WaitingTimes waitingTimes,
                                                                   @NotNull ScrLobbyMaps maps) {
         SecureRandom random = new SecureRandom();
 
@@ -319,10 +320,10 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * @param clock        the clock of the lobbies and games
      * @param seedSource   the source of a hosted game's seed
      */
-    public EngineRoomClient(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider provider,
-                            @NotNull RoomNetwork<A> roomNetwork, @NotNull SessionIdentity identity, @NotNull SessionRules rules,
-                            @NotNull WaitingTimes waitingTimes, @NotNull ScrLobbyMaps maps, @NotNull NetworkClock clock,
-                            @NotNull IntSupplier seedSource) {
+    public EngineRoomClient(@NotNull WorkScope work,
+                            @NotNull String playerName, @NotNull NetworkProvider provider, @NotNull RoomNetwork<A> roomNetwork,
+                            @NotNull SessionIdentity identity, @NotNull SessionRules rules, @NotNull WaitingTimes waitingTimes,
+                            @NotNull ScrLobbyMaps maps, @NotNull NetworkClock clock, @NotNull IntSupplier seedSource) {
         this.playerName   = playerName;
         this.provider     = provider;
         this.roomNetwork  = roomNetwork;
@@ -398,7 +399,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * @return the room of the hosted or joined game, the room that a lobby failure ended until the client leaves it ({@link #leave()}), or {@code null} outside a room
+     * @return the room of the hosted or joined game, the room that a lobby or network failure ended until the client leaves it ({@link #leave()}), or {@code null} outside a room
      */
     @Override
     public synchronized @Nullable EngineGameRoom getRoom() {
@@ -506,11 +507,12 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             }
 
             long roundTrip = lobby.getRoundTripMillis(member.getPeer());
-            GameInformation game = this.getGameInformation();
 
             if (roundTrip == PeerReachability.UNKNOWN_ROUND_TRIP) {
                 return 1;
             }
+
+            GameInformation game = this.getGameInformation();
 
             return LanClient.getLatencyBars((int) Math.min(roundTrip, Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
         }
@@ -881,7 +883,6 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private void updateJoin(@NotNull GameLobby<A> lobby) {
         LobbyFailure failure = lobby.getFailure();
         RoomState room = lobby.getRoom();
-        ListedGame listed = this.joinedGame;
 
         if (failure != null) {
             LOGGER.info("ENGINE ROOM JOIN FAILED: {0}", failure);
@@ -891,6 +892,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             this.closeGame();
             this.state = State.FAILED;
         } else if (room != null) {
+            ListedGame listed = this.joinedGame;
+
             if (listed != null) {
                 this.joinedGame = new ListedGame(createJoinedInformation(listed.getInformation(), room), listed.getAddress(), listed.getRevision());
             }

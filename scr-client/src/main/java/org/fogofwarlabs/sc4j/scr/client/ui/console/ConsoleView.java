@@ -1706,7 +1706,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the windowed-mode input of the icon digit nudge ({@link IconTextUtils#getDigitNudge}).
+     * Sets whether the client runs in a window, which selects the icon digit nudge ({@link IconTextUtils#getDigitNudge}).
      *
      * @param windowed whether the window is not full screen
      */
@@ -3146,8 +3146,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Right-aligns the measured icon text on the control's inclusive right edge and bottom-aligns it on its inclusive bottom edge
-     * ({@link IconTextUtils#calculateTop}), with the HD digit nudge of the window mode, the asset set and the font's render scale and the caller
-     * shifts.
+     * ({@link IconTextUtils#calculateTop}), moved by the HD digit nudge of the window mode, the asset set and the font's render scale
+     * ({@link IconTextUtils#getDigitNudge}) and by the caller's shifts.
      */
     private void drawIconText(@NotNull ConsoleLayout console,
                               @NotNull DialogLayout.Control control,

@@ -891,7 +891,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * @return the draw calls of the scene since the renderer was created
+     * @return the number of draw calls the renderer issued since it was created
      */
     public long getDrawCalls() {
         return this.drawCalls;

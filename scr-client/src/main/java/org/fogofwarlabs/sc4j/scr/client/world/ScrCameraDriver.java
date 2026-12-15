@@ -65,20 +65,20 @@ public final class ScrCameraDriver implements CameraDriver {
         @NotNull ClientCamera getClientCamera();
 
         /**
-         * @return {@code true} if the scroll pauses and the edge direction clears, for example while the selection box confines the pointer,
-         * {@code false} otherwise
+         * @return {@code true} if the scroll pauses and the edge direction clears, for example while the selection box confines the pointer, {@code false} otherwise
          */
         boolean isScrollPaused();
 
         /**
-         * @return {@code true} if a game dialog is open over the game (a menu page, a popup, a console dialog or the network waiting dialog),
-         * which pauses the edge and key scroll but not a Center View scroll, {@code false} otherwise
+         * Tests whether a game dialog is open over the game: a menu page, a popup, a console dialog or the network waiting dialog. An open dialog
+         * pauses the edge and key scroll but not a Center View scroll.
+         *
+         * @return {@code true} if a game dialog is open over the game, {@code false} otherwise
          */
         boolean isGameDialogOpen();
 
         /**
-         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game,
-         * {@code false} otherwise
+         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game, {@code false} otherwise
          */
         boolean isCenterViewPaused();
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.core;
 
+import org.fogofwarlabs.sc4j.scr.core.test.TestResourceUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -19,10 +20,6 @@ import java.util.stream.Stream;
  * clients only through the engine's work service ({@code org.fogofwarlabs.sc4j.base.work}).
  */
 final class ThreadCreationTest {
-    /**
-     * The system property that names the root folder of the SC:R sources, set by the build.
-     */
-    private static final @NotNull String SOURCE_ROOT_PROPERTY = "sc4j.sourceRoot";
     private static final @NotNull String MAIN_SOURCES = "src/main/java";
     private static final @NotNull String JAVA_SUFFIX = ".java";
     /**
@@ -119,6 +116,10 @@ final class ThreadCreationTest {
 
     /**
      * Returns the index of the closing quote of the string or character literal that starts at an index, or the end of the code.
+     *
+     * @param code  the code without comments
+     * @param index the index of the opening quote
+     * @return the index of the closing quote, or the length of the code
      */
     private static int skipLiteral(@NotNull String code, int index) {
         char quote = code.charAt(index);
@@ -171,6 +172,10 @@ final class ThreadCreationTest {
     /**
      * Returns the index of the semicolon that ends the statement going on at an index, or of the parenthesis, bracket or brace that closes
      * around it, skipping nested ones and literals.
+     *
+     * @param code the code without comments
+     * @param from the index inside the statement
+     * @return the index of the end, or the length of the code
      */
     private static int findStatementEnd(@NotNull String code, int from) {
         int depth = 0;
@@ -212,6 +217,10 @@ final class ThreadCreationTest {
 
     /**
      * Adds the futures a pattern finds that are given fewer than two arguments, without an executor.
+     *
+     * @param found   the findings, as {@code line: text}
+     * @param code    the code without comments
+     * @param pattern the pattern of the future calls, ending at their opening parenthesis
      */
     private static void addAsyncFutures(@NotNull List<@NotNull String> found, @NotNull String code, @NotNull Pattern pattern) {
         Matcher matcher = pattern.matcher(code);
@@ -289,7 +298,7 @@ final class ThreadCreationTest {
 
     @Test
     void main_sources_create_threads_only_through_the_work_service() throws IOException {
-        Path root = Path.of(System.getProperty(SOURCE_ROOT_PROPERTY));
+        Path root = TestResourceUtils.getSourceRoot();
         List<String> found = new ArrayList<>();
         int checked = 0;
 

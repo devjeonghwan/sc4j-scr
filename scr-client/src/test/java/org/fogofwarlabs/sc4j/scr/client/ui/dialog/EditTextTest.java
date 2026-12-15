@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.util.function.ToDoubleBiFunction;
 
 /**
- * Verifies the first visible character of the caret-following and end-following scroll modes and the drawn caret.
+ * Verifies the first visible character of the caret-following and end-following scroll modes, the drawn line and caret, the pointer index
+ * within the drawn line, and pointer and key selection of an edit text.
  */
 final class EditTextTest {
     private static final int TYPED_MAXIMUM_LENGTH = 78;
@@ -212,7 +213,7 @@ final class EditTextTest {
     }
 
     @Test
-    void the_drawn_line_should_end_where_the_character_wrap_moves_a_character_below_the_box() {
+    void drawn_line_ends_where_the_character_wrap_moves_a_character_below_the_box() {
         // AVAV is 33 wide on the narrow path; AVAV with Hangul takes the wide path and is 53 wide, past the wrap width 39.
         EditText edit = createTypedEditText("AVAV한");
 

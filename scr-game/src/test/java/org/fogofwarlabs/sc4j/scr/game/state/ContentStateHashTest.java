@@ -63,17 +63,17 @@ final class ContentStateHashTest {
     private static void assertColumnScope(@NotNull String part, @NotNull Function<GameContent, IntColumn> column, boolean shared) {
         GameContent content = PlayerProgressTestUtils.createGameContent();
         long sharedHash = computeStateHash(content, StateScope.SHARED);
-        long hash = computeStateHash(content, StateScope.MACHINE);
+        long fullHash = computeStateHash(content, StateScope.MACHINE);
 
         column.apply(content).set(0, CHANGED_VALUE);
 
         Assertions.assertEquals(shared, sharedHash != computeStateHash(content, StateScope.SHARED), part + " in the shared state hash");
-        Assertions.assertNotEquals(hash, computeStateHash(content, StateScope.MACHINE), part + " in the full state hash");
+        Assertions.assertNotEquals(fullHash, computeStateHash(content, StateScope.MACHINE), part + " in the full state hash");
     }
 
 
     @Test
-    void the_dat_fields_only_the_display_the_sounds_the_scores_or_eud_read_are_machine_columns() {
+    void dat_fields_only_the_display_the_sounds_the_scores_or_eud_read_are_machine_columns() {
         Assertions.assertEquals(Set.of(UnitsDat.SUBLABEL, UnitsDat.READY_SOUND, UnitsDat.WHAT_SOUND_START, UnitsDat.WHAT_SOUND_END,
                                        UnitsDat.ANNOYED_SOUND_START, UnitsDat.ANNOYED_SOUND_END, UnitsDat.YES_SOUND_START, UnitsDat.YES_SOUND_END,
                                        UnitsDat.PORTRAIT, UnitsDat.REQUIREMENT_INDEX, UnitsDat.BUILD_SCORE, UnitsDat.DESTROY_SCORE,

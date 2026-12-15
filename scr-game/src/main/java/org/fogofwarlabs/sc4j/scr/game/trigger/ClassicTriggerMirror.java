@@ -460,8 +460,7 @@ final class ClassicTriggerMirror {
     /**
      * Adds the values {@link #writeSnapshot} writes to a diagnostic hash: the heads, the base of the next node and the node count, then for every
      * node its base, the player and position of its running trigger, whether the running triggers still hold the trigger there
-     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution
-     * ({@link ScrRunningTrigger#computeStateHash}), and its links.
+     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution ({@link ScrRunningTrigger#computeStateHash}), and its links.
      *
      * @param hash    the hash so far
      * @param context the trigger context whose running triggers the nodes show

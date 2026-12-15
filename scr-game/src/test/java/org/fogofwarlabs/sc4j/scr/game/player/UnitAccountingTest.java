@@ -542,8 +542,8 @@ final class UnitAccountingTest {
 
             accounting.writeContextDword(offset, 1);
 
-            Assertions.assertEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "Counter " + Integer.toHexString(offset));
-            Assertions.assertNotEquals(hash, computeStateHash(accounting, StateScope.MACHINE), "Counter " + Integer.toHexString(offset));
+            Assertions.assertEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "counter " + Integer.toHexString(offset));
+            Assertions.assertNotEquals(hash, computeStateHash(accounting, StateScope.MACHINE), "counter " + Integer.toHexString(offset));
         }
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
@@ -551,7 +551,7 @@ final class UnitAccountingTest {
 
         accounting.writeContextDword(ZERG_SUPPLY_PROVIDED_OFFSET, 1);
 
-        Assertions.assertNotEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "The supply counters are in the shared pass.");
+        Assertions.assertNotEquals(sharedHash, computeStateHash(accounting, StateScope.SHARED), "the supply counters are in the shared pass");
     }
 
     @Test

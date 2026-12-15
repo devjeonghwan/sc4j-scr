@@ -567,15 +567,15 @@ public final class InterfaceText {
      * Finds the pen the edit caret glyph of a drawn line is drawn at. The caret advances nothing and stands at the pen of the glyph after it: the
      * advance of the caret's segment up to its code {@code 0x04}, measured within the whole segment so the glyph before the caret keeps its
      * kerning with the glyph after it, plus the advances and alignment jumps of the segments before it. The caret glyph takes its own glyph
-     * path: on the TrueType path it is drawn 3.25 interface pixels left of that pen, between the glyphs around it; on the bitmap path at that
-     * pen truncated to a whole interface pixel, as bitmap glyph quads are placed.
+     * path: on the TrueType path it is drawn {@link #TRUE_TYPE_CARET_SHIFT} from that pen, between the glyphs around it; on the bitmap path at
+     * that pen truncated to a whole interface pixel, as bitmap glyph quads are placed.
      *
-     * @param line      the drawn line without the caret glyph ({@link #removeCaretGlyph})
-     * @param caret     the index of the caret's code {@code 0x04} in the line
-     * @param x         the pen x where the line starts
-     * @param shifts    the jumps of the line's alignment codes in order ({@link #computeAlignmentShifts})
-     * @param measure   the advance of a text's characters before an end index as the whole text draws them, in interface pixels
-     * @param trueType  whether the caret glyph takes the TrueType glyph path ({@link InterfaceFont#isTrueType})
+     * @param line     the drawn line without the caret glyph ({@link #removeCaretGlyph})
+     * @param caret    the index of the caret's code {@code 0x04} in the line
+     * @param x        the pen x where the line starts
+     * @param shifts   the jumps of the line's alignment codes in order ({@link #computeAlignmentShifts})
+     * @param measure  the advance of a text's characters before an end index as the whole text draws them, in interface pixels
+     * @param trueType whether the caret glyph takes the TrueType glyph path ({@link InterfaceFont#isTrueType})
      * @return the pen of the caret glyph in interface pixels
      */
     static float findCaretPen(@NotNull String line, int caret,
