@@ -102,7 +102,7 @@ final class HotkeyPressTest {
      */
     private static void refresh(@NotNull ConsoleModel console, @NotNull CommandCardButtons buttons, @NotNull HotkeyProfile profile, int player) {
         console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-        buttons.update(profile, null);
+        buttons.update(profile, slot -> true, null);
     }
 
     @Test

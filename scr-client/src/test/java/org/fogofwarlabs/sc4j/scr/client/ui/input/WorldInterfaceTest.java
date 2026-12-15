@@ -454,14 +454,14 @@ final class WorldInterfaceTest {
             CommandCardButtons buttons = world.getCommandButtons();
             CommandInput input = world.getCommandInput();
 
-            buttons.update(text, null);
+            buttons.update(text, slot -> true, null);
 
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ATTACK_HOTKEY), false, true),
                                     "A starts attack targeting");
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() >= 0);
 
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            buttons.update(text, null);
+            buttons.update(text, slot -> true, null);
 
             Assertions.assertEquals(TARGET_BUTTON_SET, console.getCommandCard().getDisplayedSet());
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ESCAPE_HOTKEY), false, true),

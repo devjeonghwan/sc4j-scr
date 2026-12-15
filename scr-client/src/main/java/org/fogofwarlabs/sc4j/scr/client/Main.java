@@ -5917,7 +5917,7 @@ public final class Main implements PresentationSink {
             GameScreen screen = this.getGameScreen();
             CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
 
-            this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), commands);
+            this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, commands);
 
             // Hide tooltips while the game menu is open.
             console.setSideBarTooltipsHidden(this.isGamePopupOpen());

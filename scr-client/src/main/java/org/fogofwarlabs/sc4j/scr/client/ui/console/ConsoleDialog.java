@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -38,5 +40,32 @@ public final class ConsoleDialog {
      */
     public @NotNull ScrDialog getDialog() {
         return this.dialog;
+    }
+
+
+    /**
+     * Hides in the runtime state the controls of this dialog that a placement hides ({@link ScrConsolePlacement#hideControl}): a hidden control
+     * is neither hit nor hovered and takes no hotkey ({@link ScrDialog#findControlAt}, {@link ScrDialog#findKeyControl}). It overrides the
+     * visibility the dialog procedures wrote before it.
+     *
+     * @param placement the placement
+     * @param placed    the dialog's name in the placement
+     */
+    public void hideControls(@NotNull ScrConsolePlacement placement, ScrConsolePlacement.@NotNull Dialog placed) {
+        if (!placement.hasPlacedControls(placed)) {
+            return;
+        }
+
+        for (DialogLayout.Control layoutControl : this.layout.getControls()) {
+            if (!placement.isControlHidden(placed, layoutControl.getId())) {
+                continue;
+            }
+
+            ScrControl control = this.dialog.findControl(layoutControl.getId());
+
+            if (control != null) {
+                control.setVisible(false);
+            }
+        }
     }
 }
