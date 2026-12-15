@@ -4126,8 +4126,9 @@ public final class Main implements PresentationSink {
                 if (!player.isEmpty()) {
                     GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
                     ClientPlayer clientPlayer = this.requireClientContext().getPlayer();
+                    Path saveDirectory = loadedSession.isNetworkGame() ? folders.getNetworkSaveDirectory() : folders.getSaveDirectory(clientPlayer);
 
-                    loadedSession.setSaveDirectory(folders.getSaveDirectory(clientPlayer, loadedSession.isNetworkGame()));
+                    loadedSession.setSaveDirectory(saveDirectory);
                 }
             }
 

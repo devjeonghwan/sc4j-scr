@@ -39,8 +39,7 @@ final class InstallLayoutTest {
         Assertions.assertEquals(root.resolve("data"), layout.getDefaultDataDirectory());
         Assertions.assertEquals(root.resolve("maps"), layout.getMapDirectory());
         Assertions.assertEquals(root.resolve("maps").resolve("Replays"), layout.getReplayDirectory());
-        Assertions.assertEquals(root.resolve("Save"), layout.getSaveDirectory());
-        Assertions.assertEquals(root.resolve("maps").resolve("Save"), layout.getNetworkSaveDirectory());
+        Assertions.assertEquals(root.resolve("maps").resolve("Save"), layout.getSaveDirectory());
         Assertions.assertEquals(root.resolve("desyncs"), layout.getDesyncDirectory());
         Assertions.assertEquals(root.resolve("characters"), layout.getCharacterDirectory());
         Assertions.assertEquals(root.resolve("recent-maps.txt"), layout.getRecentMapsFile());

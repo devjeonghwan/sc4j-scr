@@ -3,11 +3,13 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapTransfer;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Holds the install folders and files the glue screens read and write ({@link InstallLayout}): single player IDs, maps, replays, saved games
@@ -23,8 +25,7 @@ public final class GlueFolders {
      * @return the created {@link GlueFolders} instance
      */
     public static @NotNull GlueFolders of(@NotNull InstallLayout layout) {
-        return new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
-                               layout.getSaveDirectory(), layout.getNetworkSaveDirectory(),
+        return new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(), layout.getSaveDirectory(),
                                layout.getRecentMapsFile());
     }
 
@@ -33,28 +34,24 @@ public final class GlueFolders {
     private final @NotNull Path mapDirectory;
     private final @NotNull Path replayDirectory;
     private final @NotNull Path saveDirectory;
-    private final @NotNull Path networkSaveDirectory;
     private final @NotNull Path recentMapsFile;
 
     /**
      * Creates a {@link GlueFolders} instance.
      *
-     * @param characterDirectory   the single player ID folder
-     * @param mapDirectory         the map folder
-     * @param replayDirectory      the replay folder
-     * @param saveDirectory        the folder of the IDs' saved game folders
-     * @param networkSaveDirectory the folder of the saved games of network games
-     * @param recentMapsFile       the file of the recently hosted maps
+     * @param characterDirectory the single player ID folder
+     * @param mapDirectory       the map folder
+     * @param replayDirectory    the replay folder
+     * @param saveDirectory      the folder of the saved games of network games and of the IDs' saved game folders
+     * @param recentMapsFile     the file of the recently hosted maps
      */
-    private GlueFolders(@NotNull Path characterDirectory, @NotNull Path mapDirectory, @NotNull Path replayDirectory,
-                        @NotNull Path saveDirectory, @NotNull Path networkSaveDirectory,
+    private GlueFolders(@NotNull Path characterDirectory, @NotNull Path mapDirectory, @NotNull Path replayDirectory, @NotNull Path saveDirectory,
                         @NotNull Path recentMapsFile) {
-        this.characterDirectory   = characterDirectory;
-        this.mapDirectory         = mapDirectory;
-        this.replayDirectory      = replayDirectory;
-        this.saveDirectory        = saveDirectory;
-        this.networkSaveDirectory = networkSaveDirectory;
-        this.recentMapsFile       = recentMapsFile;
+        this.characterDirectory = characterDirectory;
+        this.mapDirectory       = mapDirectory;
+        this.replayDirectory    = replayDirectory;
+        this.saveDirectory      = saveDirectory;
+        this.recentMapsFile     = recentMapsFile;
     }
 
     /**
@@ -103,22 +100,13 @@ public final class GlueFolders {
     }
 
     /**
-     * Returns the saved game folder of a game: the folder of the saved games of network games for a network game, the player's folder
-     * ({@link #getSaveDirectory(ClientPlayer)}) for a single player game.
+     * Returns the folder of the saved games of network games: the save folder in the map folder, which also holds the players' folders of
+     * single player saved games ({@link #getSaveDirectory(ClientPlayer)}).
      *
-     * @param player      the player
-     * @param networkGame whether the game is a network game
-     * @return the folder the game's saved games are written into and listed from
-     */
-    public @NotNull Path getSaveDirectory(@NotNull ClientPlayer player, boolean networkGame) {
-        return networkGame ? this.networkSaveDirectory : this.getSaveDirectory(player);
-    }
-
-    /**
-     * @return the folder of the saved games of network games, in the map folder
+     * @return the save folder
      */
     public @NotNull Path getNetworkSaveDirectory() {
-        return this.networkSaveDirectory;
+        return this.saveDirectory;
     }
 
     /**
@@ -126,5 +114,30 @@ public final class GlueFolders {
      */
     public @NotNull Path getRecentMapsFile() {
         return this.recentMapsFile;
+    }
+
+
+    /**
+     * Checks whether a file is a saved game of network games: a file in the save folder itself with the multiplayer saved game extension of an
+     * edition, ignoring case.
+     *
+     * @param file      the file
+     * @param expansion whether the edition is the expansion
+     * @return {@code true} if the file is a network saved game of the edition in the save folder, {@code false} otherwise
+     */
+    public boolean isNetworkSavedGame(@NotNull Path file, boolean expansion) {
+        return this.saveDirectory.equals(file.getParent()) &&
+               String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(SaveGameKind.of(expansion, true).getExtension());
+    }
+
+    /**
+     * Checks whether a folder holds single player saved games: a folder in the save folder, which is a player's folder or the
+     * {@value ClientPlayer#LOCAL_ID_FOLDER} folder of the local IDs' folders.
+     *
+     * @param folder the folder
+     * @return {@code true} if the folder lies in the save folder itself, {@code false} otherwise
+     */
+    public boolean isSinglePlayerSaveDirectory(@NotNull Path folder) {
+        return this.saveDirectory.equals(folder.getParent());
     }
 }

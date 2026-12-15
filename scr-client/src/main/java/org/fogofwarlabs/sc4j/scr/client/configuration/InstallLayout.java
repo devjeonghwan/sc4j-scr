@@ -10,11 +10,11 @@ import java.util.List;
 
 /**
  * Resolves the client's folders in the mod's files ({@link ModFiles}): the map folder of the mod's storage folder with the replays and the
- * network games' saved games in it, the client's own folders and files in the storage folder (single player IDs, their saved games, desync
- * dumps, the recent maps), user paths relative to the storage folder, and the data directory used when none is given explicitly.
+ * saved games in it, the client's own folders and files in the storage folder (single player IDs, desync dumps, the recent maps), user paths
+ * relative to the storage folder, and the data directory used when none is given explicitly.
  * <p>
- * The replay and saved game folders follow the StarCraft user folder: {@code Maps/Replays}, {@code Maps/Save} for the saved games of network
- * games, and {@code Save} with one folder per single player ID.
+ * The replay and saved game folders lie in the map folder: {@code Replays}, and {@code Save} with the saved games of network games and one
+ * folder per single player ID for the saved games of single player games.
  */
 public final class InstallLayout {
     /**
@@ -34,7 +34,7 @@ public final class InstallLayout {
      */
     public static final @NotNull String REPLAY_FOLDER = "Replays";
     /**
-     * The saved game folder: in the storage folder it holds a folder per single player ID, in the map folder the saved games of network games.
+     * The saved game folder in the map folder: the saved games of network games and a folder per single player ID.
      */
     public static final @NotNull String SAVE_FOLDER = "Save";
     /**
@@ -174,8 +174,8 @@ public final class InstallLayout {
     }
 
     /**
-     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only map folder a LAN
-     * joiner searches.
+     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only map folder a network
+     * joiner searches, with all its subfolders, the replay and saved game folders among them.
      *
      * @return the mod's map folder
      */
@@ -198,16 +198,9 @@ public final class InstallLayout {
     }
 
     /**
-     * @return {@code <storage>/Save}, the folder of the single player IDs' saved game folders
+     * @return {@code <maps>/Save}, the folder of the saved games of network games and of the single player IDs' saved game folders
      */
     public @NotNull Path getSaveDirectory() {
-        return this.files.resolve(SAVE_FOLDER);
-    }
-
-    /**
-     * @return {@code <maps>/Save}, the folder of the saved games of network games
-     */
-    public @NotNull Path getNetworkSaveDirectory() {
         return this.getMapDirectory().resolve(SAVE_FOLDER);
     }
 

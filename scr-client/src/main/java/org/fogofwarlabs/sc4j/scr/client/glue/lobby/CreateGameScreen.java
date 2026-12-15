@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
@@ -1013,10 +1012,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Checks whether the list takes a file by its file name extension, ignoring case.
      * <p>
-     * The list takes the maps and the multiplayer saved games of the current edition in every folder of the map folder.
+     * The list takes the maps, and the saved games of network games of the current edition in the save folder
+     * ({@link GlueFolders#isNetworkSavedGame}).
      *
      * @param file the file
-     * @return {@code true} if the file is a map or a multiplayer saved game of the current edition, {@code false} otherwise
+     * @return {@code true} if the file is a map or a network saved game of the current edition in the save folder, {@code false} otherwise
      */
     @Override
     protected boolean isListed(@NotNull Path file) {
@@ -1024,13 +1024,13 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * @param file a listed file
-     * @return {@code true} if the file is a multiplayer save of the current edition, {@code false} otherwise
+     * @param file a file
+     * @return {@code true} if the file is a network saved game of the current edition in the save folder, {@code false} otherwise
      */
     private boolean isSavedGame(@NotNull Path file) {
-        return String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(
-                SaveGameKind.of(this.getContext().isExpansion(), true).getExtension()
-        );
+        GlueContext glueContext = this.getContext();
+
+        return glueContext.getFolders().isNetworkSavedGame(file, glueContext.isExpansion());
     }
 
     /**
