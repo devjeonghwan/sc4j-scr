@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
@@ -11,13 +13,13 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.Arrays;
 
 /**
  * A multiplayer saved game that a game room loads: the file, its identity ({@link SaveGameInformation}) and the lobby the saved game started
@@ -27,6 +29,16 @@ import java.util.Locale;
  * from its own file.
  */
 public final class SavedGame {
+    /**
+     * The bytes of a file name that the name stem of a searched saved game is cut from.
+     */
+    private static final int NAME_LIMIT = 31;
+    /**
+     * The bytes that the name stem of a found saved game stays below.
+     */
+    private static final int STEM_LIMIT = 28;
+    private static final byte EXTENSION_SEPARATOR = '.';
+
     private static final @NotNull Logger LOGGER = Logger.of(SavedGame.class);
 
     /**
@@ -52,60 +64,82 @@ public final class SavedGame {
     }
 
     /**
-     * Finds the saved game of a save ID among a folder's files of a save format ({@link #list}), in name order. Unreadable files are skipped.
+     * Finds the saved game of a save ID in map folders with two walks of the folders ({@link MapFolders#findFile}).
+     * <p>
+     * The first walk takes the first file whose name ends with the save format's extension, ignoring ASCII case, whose name stem is shorter
+     * than {@code 28} bytes and whose game information section holds the save ID ({@link SaveGameFile#readSaveGameId}). The stem is the first
+     * {@code 31} bytes of the UTF-8 file name up to their last dot. The second walk takes the first file named the stem and the extension,
+     * ignoring ASCII case, and reads it.
      *
-     * @param directory  the saved game folder
+     * @param folders    the map folders
      * @param format     the multiplayer save format of the client's product ({@code mlx} or {@code mlt} files)
      * @param saveGameId the save ID
-     * @return the saved game, or {@code null} when no readable file has the save ID
+     * @return the saved game, or {@code null} when no file holds the save ID or the file of its name is no readable multiplayer saved game
      */
-    public static @Nullable SavedGame find(@NotNull Path directory, @NotNull GameFileFormat<?> format, int saveGameId) {
-        for (Path candidate : list(directory, format)) {
-            try {
-                SaveGameInformation information = SaveGameInformation.read(Files.readAllBytes(candidate));
+    public static @Nullable SavedGame find(@NotNull MapFolders folders, @NotNull GameFileFormat<?> format, int saveGameId) {
+        byte[] extension = ("." + format.getFileExtension()).getBytes(StandardCharsets.UTF_8);
+        Path matched = folders.findFile(file -> hasSaveGameId(file, extension, saveGameId));
 
-                if (information.getSaveGameId() == saveGameId) {
-                    return read(candidate);
-                }
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.info("LAN SAVED GAME SKIPPED: " + candidate.getFileName() + ": " + exception.getMessage());
-            }
+        if (matched == null) {
+            return null;
         }
 
-        return null;
+        byte[] stem = getStem(matched);
+        byte[] fileName = Arrays.copyOf(stem, stem.length + extension.length);
+
+        System.arraycopy(extension, 0, fileName, stem.length, extension.length);
+
+        Path named = folders.findFile(file -> AsciiCaseUtils.equalsIgnoreCase(getFileName(file), fileName));
+
+        if (named == null) {
+            return null;
+        }
+
+        try {
+            return read(named);
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.info("LAN SAVED GAME UNREADABLE: " + named + ": " + exception.getMessage());
+
+            return null;
+        }
     }
 
     /**
-     * Lists a folder's saved games of a save format, the files of its file name extension, in name order, ignoring case.
-     *
-     * @param directory the saved game folder
-     * @param format    the save format
-     * @return the files, empty when the folder does not exist
+     * Checks whether a file ends with an extension, ignoring ASCII case, has a name stem shorter than {@value #STEM_LIMIT} bytes and holds a save
+     * ID. Only the file's banner, format mark and game information section are read.
      */
-    public static @NotNull List<Path> list(@NotNull Path directory, @NotNull GameFileFormat<?> format) {
-        List<Path> files = new ArrayList<>();
+    private static boolean hasSaveGameId(@NotNull Path file, byte @NotNull [] extension, int saveGameId) throws IOException {
+        byte[] name = getFileName(file);
+        byte[] ending = Arrays.copyOfRange(name, Math.max(0, name.length - extension.length), name.length);
 
-        if (!Files.isDirectory(directory)) {
-            return files;
+        if (!AsciiCaseUtils.equalsIgnoreCase(ending, extension) || getStem(file).length >= STEM_LIMIT) {
+            return false;
         }
 
-        String suffix = ("." + format.getFileExtension()).toLowerCase(Locale.ROOT);
+        try (InputStream input = new BufferedInputStream(Files.newInputStream(file))) {
+            return SaveGameFile.readSaveGameId(input) == saveGameId;
+        }
+    }
 
-        try (DirectoryStream<Path> children = Files.newDirectoryStream(directory)) {
-            for (Path child : children) {
-                Path name = child.getFileName();
+    /**
+     * Returns the name stem of a file: the first {@value #NAME_LIMIT} bytes of its UTF-8 name up to their last dot, or all of them without one.
+     */
+    private static byte @NotNull [] getStem(@NotNull Path file) {
+        byte[] name = getFileName(file);
+        int length = Math.min(name.length, NAME_LIMIT);
+        int end = length;
 
-                if (name != null && Files.isRegularFile(child) && name.toString().toLowerCase(Locale.ROOT).endsWith(suffix)) {
-                    files.add(child);
-                }
+        for (int index = 0; index < length; index++) {
+            if (name[index] == EXTENSION_SEPARATOR) {
+                end = index;
             }
-        } catch (IOException exception) {
-            LOGGER.warning("LAN SAVED GAMES UNREADABLE: " + directory + ": " + exception.getMessage());
         }
 
-        files.sort((first, second) -> String.valueOf(first.getFileName()).compareToIgnoreCase(String.valueOf(second.getFileName())));
+        return Arrays.copyOf(name, end);
+    }
 
-        return files;
+    private static byte @NotNull [] getFileName(@NotNull Path file) {
+        return String.valueOf(file.getFileName()).getBytes(StandardCharsets.UTF_8);
     }
 
 

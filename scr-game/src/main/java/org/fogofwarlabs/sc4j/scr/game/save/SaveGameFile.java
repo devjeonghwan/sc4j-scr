@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save;
 
+import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
@@ -12,7 +13,9 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
 
@@ -105,13 +108,7 @@ public final class SaveGameFile {
 
         try {
             SaveFileReader input = new SaveFileReader(data, bannerEnd + 1);
-            int mark = input.readDword();
-            SaveLayout layout = ScrSimulationExtensionUtils.findSaveLayout(mark);
-
-            if (layout == null) {
-                throw Exceptions.newIOException("The file is no saved game of a known layout (mark 0x{0}).", Integer.toHexString(mark));
-            }
-
+            SaveLayout layout = requireLayout(input.readDword());
             byte[] information = input.readSection(GameInformationSection.SIZE);
 
             GameInformationSection.requireVersion(information);
@@ -132,6 +129,75 @@ public final class SaveGameFile {
         }
     }
 
+    /**
+     * Reads the save ID of a saved-game file from its banner, format mark and game information section. The input is read up to the end of the
+     * section, the sections after it are not read.
+     *
+     * @param input the file contents
+     * @return the save ID, the Save command's time DWORD
+     * @throws IOException if the input cannot be read or ends early, or has no banner, no format mark of a known layout or no game information
+     *                     section of format 109 version 4
+     */
+    public static int readSaveGameId(@NotNull InputStream input) throws IOException {
+        ByteArrayOutputStream header = new ByteArrayOutputStream();
+        int value;
+
+        do {
+            value = input.read();
+
+            if (value < 0 || header.size() == MAXIMUM_BANNER_LENGTH) {
+                throw Exceptions.newIOException("The file has no saved game banner.");
+            }
+
+            header.write(value);
+        } while (value != SaveGameDescription.END_OF_BANNER);
+
+        byte[] mark = readExactly(input, Integer.BYTES);
+
+        requireLayout(LittleEndianUtils.readInt32(mark, 0));
+        header.writeBytes(mark);
+
+        // The section: CRC-32, block count, then each block's length and bytes.
+        int sectionStart = header.size();
+
+        header.writeBytes(readExactly(input, Integer.BYTES));
+
+        byte[] blockCount = readExactly(input, Integer.BYTES);
+        int blocks = LittleEndianUtils.readInt32(blockCount, 0);
+
+        header.writeBytes(blockCount);
+
+        for (int block = 0; block < blocks; block++) {
+            byte[] length = readExactly(input, Integer.BYTES);
+
+            header.writeBytes(length);
+            header.writeBytes(readExactly(input, LittleEndianUtils.readInt32(length, 0)));
+        }
+
+        try {
+            byte[] information = new SaveFileReader(header.toByteArray(), sectionStart).readSection(GameInformationSection.SIZE);
+
+            GameInformationSection.requireVersion(information);
+
+            return GameInformationSection.readSaveGameId(information);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    /**
+     * Returns the layout of a format mark: {@link #FORMAT_MARK} or the mark of a layout a simulation extension finds.
+     */
+    private static @NotNull SaveLayout requireLayout(int mark) throws IOException {
+        SaveLayout layout = ScrSimulationExtensionUtils.findSaveLayout(mark);
+
+        if (layout == null) {
+            throw Exceptions.newIOException("The file is no saved game of a known layout (mark 0x{0}).", Integer.toHexString(mark));
+        }
+
+        return layout;
+    }
+
     private static void skipCounted(@NotNull SaveFileReader input, int entrySize) {
         int count = input.readWord();
 
@@ -150,6 +216,20 @@ public final class SaveGameFile {
         }
 
         throw Exceptions.newIOException("The file has no saved game banner.");
+    }
+
+    private static byte @NotNull [] readExactly(@NotNull InputStream input, int count) throws IOException {
+        if (count < 0) {
+            throw Exceptions.newIOException("Invalid saved byte count: {0}", count);
+        }
+
+        byte[] bytes = input.readNBytes(count);
+
+        if (bytes.length != count) {
+            throw Exceptions.newIOException("The saved game ends {0} bytes early.", count - bytes.length);
+        }
+
+        return bytes;
     }
 
 

@@ -8,9 +8,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
-import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapTransfer;
-import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -119,7 +117,6 @@ final class GlueFoldersTest {
             Assertions.assertEquals(List.of(), GlueSavePopup.listNames(playerSaves, networkExtension));
             Assertions.assertEquals(List.of(NETWORK_SAVE_NAME), GlueSavePopup.listNames(saves, networkExtension));
             Assertions.assertEquals(List.of(), GlueSavePopup.listNames(saves, singlePlayerExtension));
-            Assertions.assertEquals(List.of(saves.resolve(NETWORK_SAVED_GAME)), SavedGame.list(saves, new ScrSaveFormat(SaveGameKind.MULTIPLAYER)));
 
             CharacterFile.createNamed(folders.getLocalIdDirectory(), LOCAL_ID_NAME.getBytes(StandardCharsets.UTF_8)).delete(playerSaves);
 

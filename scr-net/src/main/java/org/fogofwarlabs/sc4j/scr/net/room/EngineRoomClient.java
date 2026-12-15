@@ -557,14 +557,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Sets the folder a joiner searches for the saved game an advertisement names and the kind of its files. Ignored: engine rooms load no
+     * Sets the kind of the files a joiner searches its map folders for when an advertisement names a saved game. Ignored: engine rooms load no
      * saved games.
      *
-     * @param directory the multiplayer saved game folder, or {@code null} for none
-     * @param kind      the kind of the client's multiplayer saved games
+     * @param kind the kind of the client's multiplayer saved games
      */
     @Override
-    public void setSaveDirectory(@Nullable Path directory, @NotNull SaveGameKind kind) {
+    public void setSaveGameKind(@NotNull SaveGameKind kind) {
     }
 
     /**

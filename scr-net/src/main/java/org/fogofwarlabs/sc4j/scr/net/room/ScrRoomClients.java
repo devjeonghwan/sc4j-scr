@@ -31,7 +31,7 @@ public final class ScrRoomClients {
      * @param work       the scope the client's work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network
-     * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
+     * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
      * @return the created {@link ScrRoomClient} instance
      */
     public static @NotNull ScrRoomClient open(@NotNull WorkScope work,

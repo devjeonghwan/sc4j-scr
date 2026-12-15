@@ -467,7 +467,7 @@ public final class RoomListScreen extends GlueScreen {
             return;
         }
 
-        GameListScreen.setSaveDirectory(glueContext, client);
+        GameListScreen.setSaveGameKind(glueContext, client);
 
         ChannelChat opened = glueContext.getChannelChat();
 

@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -14,7 +15,8 @@ import java.nio.ByteOrder;
 import java.util.List;
 
 /**
- * Checks saved-file startup headers, the layout a file's format mark names and the layout reader's malformed-header boundary.
+ * Checks saved-file startup headers, the save ID read from the information section alone, the layout a file's format mark names and the layout
+ * reader's malformed-header boundary.
  */
 final class SaveGameFileTest {
     private static final int SAVING_PLAYER_SLOT = 3;
@@ -29,10 +31,19 @@ final class SaveGameFileTest {
     private static final int INFORMATION_FORMAT = 109;
     private static final int INFORMATION_VERSION = 4;
     /**
+     * The offset of the save ID in the game information part and the save ID of the test headers.
+     */
+    private static final int SAVE_GAME_ID_OFFSET = 0x28;
+    private static final int SAVE_GAME_ID = 0x6ABFE919;
+    /**
      * The sizes of the player records and of the game structure.
      */
     private static final int PLAYERS_SIZE = 432;
     private static final int GAME_STRUCTURE_SIZE = 0x17700;
+    /**
+     * The bytes after the game information section of a header whose save ID is read.
+     */
+    private static final int LATER_SECTIONS_SIZE = 64;
     /**
      * The format mark of the layout the test extension finds.
      */
@@ -62,19 +73,7 @@ final class SaveGameFileTest {
      * @return the encoded saved-game header
      */
     private static byte @NotNull [] createHeader(int formatMark, int version, int trailerOffsetAdjustment) {
-        SaveGameDescription description = SaveGameRoundTripScenario.createDescription(false, "header");
-        ByteBuffer information = ByteBuffer.allocate(GameInformationSection.SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        information.putShort(0, (short) GameInformationSection.FORMAT);
-        information.putShort(Short.BYTES, (short) version);
-
-        SaveFileWriter output = new SaveFileWriter();
-
-        output.writeBytes(description.toBannerBytes());
-        output.writeBytes(new byte[]{(byte) SaveGameDescription.END_OF_BANNER});
-        output.writeDword(formatMark);
-        output.writeSection(information.array());
-
+        SaveFileWriter output = createInformationHeader(formatMark, version);
         int trailerOffsetPosition = output.getPosition();
 
         output.writeDword(0);
@@ -84,6 +83,31 @@ final class SaveGameFileTest {
         output.patchDword(trailerOffsetPosition, output.getPosition() + trailerOffsetAdjustment);
 
         return output.toByteArray();
+    }
+
+    /**
+     * Creates the start of a header: the banner, the format mark and the game information section with {@link #SAVE_GAME_ID}.
+     *
+     * @param formatMark the plain format DWORD
+     * @param version    the information section version WORD
+     * @return the writer holding the start of the header
+     */
+    private static @NotNull SaveFileWriter createInformationHeader(int formatMark, int version) {
+        SaveGameDescription description = SaveGameRoundTripScenario.createDescription(false, "header");
+        ByteBuffer information = ByteBuffer.allocate(GameInformationSection.SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        information.putShort(0, (short) GameInformationSection.FORMAT);
+        information.putShort(Short.BYTES, (short) version);
+        information.putInt(SAVE_GAME_ID_OFFSET, SAVE_GAME_ID);
+
+        SaveFileWriter output = new SaveFileWriter();
+
+        output.writeBytes(description.toBannerBytes());
+        output.writeBytes(new byte[]{(byte) SaveGameDescription.END_OF_BANNER});
+        output.writeDword(formatMark);
+        output.writeSection(information.array());
+
+        return output;
     }
 
 
@@ -183,6 +207,29 @@ final class SaveGameFileTest {
         Assertions.assertEquals(contents.length, file.openBody().getPosition());
         Assertions.assertEquals(contents.length, file.openTrailer().getPosition());
         Assertions.assertArrayEquals(contents, file.toByteArray());
+        Assertions.assertEquals(SAVE_GAME_ID, file.getSaveGameId());
+    }
+
+    @Test
+    void read_save_game_id_should_read_the_information_section_without_the_later_sections() throws IOException {
+        SaveFileWriter output = createInformationHeader(SaveGameFile.FORMAT_MARK, GameInformationSection.VERSION);
+
+        output.writeBytes(new byte[LATER_SECTIONS_SIZE]);
+
+        ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray());
+
+        Assertions.assertEquals(SAVE_GAME_ID, SaveGameFile.readSaveGameId(input));
+        Assertions.assertEquals(LATER_SECTIONS_SIZE, input.available(), "the bytes after the information section are not read");
+    }
+
+    @Test
+    void read_save_game_id_should_reject_an_unknown_format_mark_and_an_unsupported_version() {
+        byte[] unknownMark = createInformationHeader(SaveGameFile.FORMAT_MARK ^ 1, GameInformationSection.VERSION).toByteArray();
+        byte[] unsupportedVersion = createInformationHeader(SaveGameFile.FORMAT_MARK, GameInformationSection.VERSION + 1).toByteArray();
+
+        Assertions.assertThrows(IOException.class, () -> SaveGameFile.readSaveGameId(new ByteArrayInputStream(unknownMark)));
+        Assertions.assertThrows(IOException.class, () -> SaveGameFile.readSaveGameId(new ByteArrayInputStream(unsupportedVersion)));
+        Assertions.assertThrows(IOException.class, () -> SaveGameFile.readSaveGameId(new ByteArrayInputStream(new byte[]{1, 2, 3})), "no banner");
     }
 
     @Test

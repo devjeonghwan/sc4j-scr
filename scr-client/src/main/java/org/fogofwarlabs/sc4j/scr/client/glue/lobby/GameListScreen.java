@@ -129,14 +129,13 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Sets the folder a join searches for the saved game of a saved-game lobby: the folder of the network games' saved games, of the product's
-     * kind.
+     * Sets the kind of the files a join searches the map folders for when it joins a saved-game lobby: the product's multiplayer saved games.
      *
      * @param glueContext the glue services
      * @param client      the client that joins
      */
-    static void setSaveDirectory(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
-        client.setSaveDirectory(glueContext.getFolders().getNetworkSaveDirectory(), SaveGameKind.of(glueContext.isExpansion(), true));
+    static void setSaveGameKind(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
+        client.setSaveGameKind(SaveGameKind.of(glueContext.isExpansion(), true));
     }
 
     /**
@@ -268,7 +267,7 @@ public final class GameListScreen extends GlueScreen {
         ScrRoomClient client = glueContext.getRoomClient();
 
         if (client != null) {
-            setSaveDirectory(glueContext, client);
+            setSaveGameKind(glueContext, client);
         }
 
         // Back from a game or a lobby: the game's session is left (subtype 11) and its network thread stops.
