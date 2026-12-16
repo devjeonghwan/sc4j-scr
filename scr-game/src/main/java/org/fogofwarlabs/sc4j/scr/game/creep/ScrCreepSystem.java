@@ -7,11 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

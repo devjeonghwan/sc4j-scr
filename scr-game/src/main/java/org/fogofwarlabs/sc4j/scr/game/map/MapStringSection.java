@@ -509,6 +509,7 @@ public final class MapStringSection {
             int changedBytes = ((changed & BYTE_LOW_BITS) + BYTE_LOW_BITS | changed) & BYTE_HIGH_BITS;
 
             this.changeCount += Integer.bitCount(changedBytes);
+
             this.blockChangeCounts[block]                         = this.changeCount;
             this.groupChangeCounts[offset >>> CHANGE_GROUP_SHIFT] = this.changeCount;
 
