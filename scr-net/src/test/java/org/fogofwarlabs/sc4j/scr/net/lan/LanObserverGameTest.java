@@ -261,8 +261,8 @@ final class LanObserverGameTest {
     }
 
     /**
-     * Checks that a player who moved from its slot to the observers keeps its player ID ({@code 1}) and that its departure, recorded as a Leave
-     * Game command whose issuer matches no player record, is not dispatched and the game goes on.
+     * Checks that a player who moved from its slot to the observers keeps its network player ID ({@code 1}) and that its departure, recorded as a
+     * Leave Game command whose issuer matches no player record, is not dispatched and the game goes on.
      */
     @Test
     void player_moved_to_the_observers_leaves_without_stopping_the_game() throws Exception {

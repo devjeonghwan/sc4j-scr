@@ -527,7 +527,7 @@ public final class PathPool {
     }
 
     /**
-     * Prepends a record to the free list, keeping the bytes after its links.
+     * Prepends a record to the free list: writes its free link and its one-based ID and keeps its other fields.
      *
      * @param recordIndex the zero-based record index in {@code 0..1023}
      * @throws IndexOutOfBoundsException if the index is outside this pool

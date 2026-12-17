@@ -585,7 +585,7 @@ final class TriggerRoutineTest {
 
             Assertions.assertEquals(PlayerRelations.ENEMY, relations.getAlliance(PLAYER, computer));
 
-            // The status WORD 2 makes allied victory, as the relation of the routine.
+            // The status WORD 2 makes allied victory, the alliance that the alliance status routine sets.
             runAction(runtime, TriggerActionIds.SET_ALLIANCE_STATUS, 0, 0, 0, 0, computer, 0, PlayerRelations.ALLIED_VICTORY, 0, 0);
 
             int allied = relations.getAlliance(PLAYER, computer);

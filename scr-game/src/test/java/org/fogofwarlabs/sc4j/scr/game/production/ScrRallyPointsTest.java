@@ -32,7 +32,7 @@ final class ScrRallyPointsTest {
     private static final int OUTSIDE_Y = 1200;
 
     /**
-     * An owner index past the player slots of the game.
+     * An owner past the player slots of the game.
      */
     private static final int OWNER_PAST_PLAYER_SLOTS = 12;
 

@@ -128,7 +128,7 @@ final class LanLobbyTest {
         byte[] payload = packet.getPayloadBytes();
 
         if (payload.length > 0 && payload[0] == LanLobby.MESSAGE_PLAYER_INFORMATION) {
-            // The BattleTag field (6..0x69) and the region are not compared: sc4j has no BattleTag.
+            // The BattleTag field (6..0x69) and the region are not compared: SC4J has no BattleTag.
             for (int index = BATTLE_TAG_OFFSET; index < LanLobby.PLAYER_INFORMATION_NAME_OFFSET; index++) {
                 payload[index] = 0;
             }
@@ -517,7 +517,7 @@ final class LanLobbyTest {
 
         Assertions.assertNotNull(game);
 
-        // Game 1's replay: the joiner (Terran) in slot 1 of force 2, the host (Zerg) in slot 0, colors [7,3,1,5,6,2,4,0].
+        // Game 1's replay: the joiner (Terran) in slot 1 of force 2, the host (Zerg) in slot 0, colours [7,3,1,5,6,2,4,0].
         ReplayHeader header = game.getReplay().getHeader();
 
         Assertions.assertEquals(JOINER_PLAYER, game.getLocalPlayer());

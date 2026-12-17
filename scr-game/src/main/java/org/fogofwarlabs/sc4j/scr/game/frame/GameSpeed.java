@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Retains the numeric speed configuration: the configured frame duration of every speed setting, the command interval and the per-speed turn timeouts
- * filled from them. Configuration persistence, host-clock scheduling and the final display callback remain caller responsibilities.
+ * Holds the speed configuration of a game: the configured frame duration of every speed setting, the command interval and the per-speed turn
+ * timeouts filled from them. The caller stores the configuration, schedules the frames on the host clock and draws.
  * <p>
  * It also keeps the turn-wait budget that schedules the turn steps: every game loop takes {@value #FRAME_BUDGET} from it and runs a turn step only
  * when that leaves at most {@code 0}; a completed turn step adds the timeout of the speed setting back. With a timeout of {@value #FRAME_BUDGET}
@@ -76,9 +76,8 @@ public final class GameSpeed implements SnapshotContributor {
      */
     public static final int PRISTINE_SPEED = 4;
     /**
-     * The milliseconds between two drawn frames of a live game whose override throttles drawing ({@link #isDrawThrottled()}). The game loop
-     * clamps a display query result to {@code 16..100}; the query result it divides into {@code 1} is never above {@code 1}, so the clamp
-     * always gives the lower bound.
+     * The milliseconds between two client frames of a live game whose override throttles drawing ({@link #isDrawThrottled()}): the lower bound of
+     * the native clamp {@code 16..100}, which the native game loop always takes.
      */
     public static final int THROTTLED_DRAW_INTERVAL = 16;
 
@@ -180,9 +179,9 @@ public final class GameSpeed implements SnapshotContributor {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Creates a {@link GameSpeed} instance with the default replay speed when no profile is supplied.
+     * Creates a {@link GameSpeed} instance for a replay without a speed profile: speed setting Fast, factor {@code 1} and no override.
      * <p>
-     * Uses no override and factor {@code 1}. This does not restore an existing original client profile or derive speed from a replay header.
+     * It reads no native speed profile and no replay header.
      *
      * @return the created {@link GameSpeed} instance at speed setting {@code 4} with its calculated durations
      */
@@ -191,9 +190,10 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * Creates a {@link GameSpeed} instance with the default replay speed when no profile is supplied and the override selector the recording keeps.
+     * Creates a {@link GameSpeed} instance for a replay without a speed profile: speed setting Fast, factor {@code 1} and the override selector of
+     * the recorded game.
      * <p>
-     * Uses factor {@code 1}. This does not restore an existing original client profile or derive speed from a replay header.
+     * It reads no native speed profile and no replay header.
      *
      * @param overrideIndex the override selector of the recorded game, from {@code 0} through {@code 5}
      * @return the created {@link GameSpeed} instance at speed setting {@code 4} with its calculated durations
@@ -251,7 +251,7 @@ public final class GameSpeed implements SnapshotContributor {
 
     /**
      * Returns how far a live game's frame schedule may fall behind the host clock before it restarts at the host clock: three static frame
-     * durations of the speed setting, whatever the override, so a game with a short override duration still catches up after a slow drawn frame.
+     * durations of the speed setting, whatever the override, so a game with a short override duration still catches up after a slow client frame.
      *
      * @param speedIndex the speed setting {@code 0} through {@code 6}
      * @return the lag limit in milliseconds
@@ -310,14 +310,14 @@ public final class GameSpeed implements SnapshotContributor {
     private int turnBudget;
 
     /**
-     * Creates a {@link GameSpeed} instance with unsigned duration scaling for explicit session inputs.
+     * Creates a {@link GameSpeed} instance with an override selector and a speed configuration ({@link #configure}).
      *
-     * @param speedIndex    the resolved speed setting, from {@code 0} through {@code 6}
-     * @param factor        the original unsigned DWORD factor
-     * @param mode          the original low-byte mode
-     * @param overrideIndex the resolved override selector, from {@code 0} through {@code 5}
-     * @throws IllegalArgumentException if an index lies outside the represented native tables
-     * @throws ArithmeticException      if the original unsigned division would divide by zero
+     * @param speedIndex    the speed setting, from {@code 0} through {@code 6}
+     * @param factor        the unsigned DWORD factor
+     * @param mode          the mode; only its low BYTE is kept
+     * @param overrideIndex the override selector, from {@code 0} through {@code 5}
+     * @throws IllegalArgumentException if the speed setting or the override selector lies outside its table
+     * @throws ArithmeticException      if the factor is {@code 0} at a speed setting other than Slowest
      */
     public GameSpeed(int speedIndex, int factor, int mode, int overrideIndex) {
         if (overrideIndex < 0 || overrideIndex >= OVERRIDE_DURATIONS.length) {
@@ -344,28 +344,28 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @return the explicit speed setting
+     * @return the speed setting, from {@code 0} through {@code 6}
      */
     public int getSpeedIndex() {
         return this.speedIndex;
     }
 
     /**
-     * @return the original DWORD scaling factor
+     * @return the DWORD scaling factor
      */
     public int getFactor() {
         return this.factor;
     }
 
     /**
-     * @return the zero-extended mode byte
+     * @return the mode BYTE, zero-extended
      */
     public int getMode() {
         return this.mode;
     }
 
     /**
-     * @return the explicit override selector
+     * @return the override selector, from {@code 0} through {@code 5}
      */
     public int getOverrideIndex() {
         return this.overrideIndex;
@@ -389,7 +389,7 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @return the selected duration, including the override table when enabled
+     * @return the frame duration of the speed setting in milliseconds; the override duration when an override is selected
      */
     public int getFrameDuration() {
         return this.getDuration(this.speedIndex);
@@ -403,8 +403,8 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @param speedIndex the represented native speed index
-     * @return the original DWORD timing lookup value, the override duration when an override is selected
+     * @param speedIndex the speed setting {@code 0} through {@code 6}
+     * @return the frame duration of the speed setting in milliseconds, a DWORD; the override duration when an override is selected
      */
     public int getDuration(int speedIndex) {
         if (this.overrideIndex != 0) {
@@ -426,7 +426,7 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @param speedIndex the speed index {@code 0} through {@code 6}
+     * @param speedIndex the speed setting {@code 0} through {@code 6}
      * @return the configured duration table entry, without the override
      */
     public int getTableDuration(int speedIndex) {
@@ -448,7 +448,7 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @return the live per-speed timeouts, one DWORD per speed
+     * @return the per-speed timeouts, one DWORD per speed setting; the array is the one this object holds, not a copy
      */
     public int @NotNull [] getTimeouts() {
         return this.timeouts;
@@ -471,8 +471,8 @@ public final class GameSpeed implements SnapshotContributor {
     /**
      * Sets a configured duration table entry without changing the active override selector.
      *
-     * @param speedIndex the speed index {@code 0} through {@code 6}
-     * @param duration   the new DWORD
+     * @param speedIndex the speed setting {@code 0} through {@code 6}
+     * @param duration   the duration in milliseconds, a DWORD
      */
     public void setTableDuration(int speedIndex, int duration) {
         this.durations[speedIndex] = duration;
@@ -482,14 +482,14 @@ public final class GameSpeed implements SnapshotContributor {
     /**
      * Applies a speed configuration, as the replay speed command and the speed option do: the speed option becomes {@code speedIndex}, then the whole
      * duration table is rebuilt from the static durations (multiplied by the factor at {@link #SLOWEST}, else divided unsigned), which discards
-     * earlier EUD writes to it, and the command interval becomes {@code 10} for a factor of {@code 8} or more (not at {@link #SLOWEST}). The table is
-     * then copied and the timeouts refilled ({@link #fillTimeouts()}).
+     * earlier EUD writes to it, and the command interval becomes {@code 10} for a factor of {@code 8} or more (not at {@link #SLOWEST}). The timeouts
+     * are then refilled ({@link #fillTimeouts()}).
      *
      * @param speedIndex the speed option, from {@code 0} through {@code 6}
      * @param factor     the DWORD factor
-     * @param mode       the mode byte
-     * @throws IllegalArgumentException if the speed index lies outside the table
-     * @throws ArithmeticException      if the original unsigned division would divide by zero
+     * @param mode       the mode; only its low BYTE is kept
+     * @throws IllegalArgumentException if the speed setting lies outside the table
+     * @throws ArithmeticException      if the factor is {@code 0} at a speed setting other than Slowest
      */
     public void configure(int speedIndex, int factor, int mode) {
         if (speedIndex < 0 || speedIndex >= BASE_DURATIONS.length) {
@@ -546,7 +546,7 @@ public final class GameSpeed implements SnapshotContributor {
      * Fills the per-speed timeouts: outside a multiplayer session every timeout is {@code 1000}; in one, the turns per second are the game's turn
      * rate when it is {@code 1} through {@code 24}, else the provider's default when it is below {@code 24} ({@code 24} when that is {@code 0}), else
      * {@code 24}, and the timeout of speed {@code s} is {@code 1000 / (duration(s) * turns per second) * 1000 + 0.5} truncated (doubles over the
-     * unsigned product), at least {@code 1000}; the duration is the timing lookup ({@link #getDuration}).
+     * unsigned product), at least {@code 1000}; the duration is the frame duration of speed {@code s} ({@link #getDuration}).
      */
     public void fillTimeouts() {
         int turnsPerSecond = MAXIMUM_TURNS_PER_SECOND;
@@ -668,10 +668,10 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * Mixes the retained numeric timing state into a state hash.
+     * Mixes the speed setting, the factor, the mode, the override selector, the command interval and the duration table into a state hash.
      *
      * @param hash the preceding state hash
-     * @return the hash including the complete retained numeric timing state
+     * @return the hash including these values
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.speedIndex;

@@ -368,7 +368,7 @@ public final class MovementCollision {
 
     /**
      * Checks whether the step to a position hits the terrain: an air unit leaves the map, a ground unit outside its terrain collision rectangle
-     * crosses a terrain boundary on the way. A ground unit refreshes its rectangle around its current position first.
+     * crosses a terrain boundary on the way. A ground unit outside its rectangle refreshes the rectangle around its current position first.
      *
      * @param unit      the moving unit
      * @param positionX the prospective horizontal position

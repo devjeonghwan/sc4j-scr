@@ -27,7 +27,7 @@ public final class Leaderboard {
     public static final int TICK_MILLISECONDS = 1000;
 
     /**
-     * The color boxes {@code -10..-17}.
+     * The colour boxes {@code -10..-17}.
      */
     public static final int FIRST_BOX = -10;
     /**
@@ -56,7 +56,7 @@ public final class Leaderboard {
     public static final int GAS_ICON = -49;
 
     /**
-     * The row player of a hidden row, and the trigger context's player index of an empty row.
+     * The row player of a hidden row, and the trigger context's player slot of an empty row.
      */
     private static final int NO_PLAYER = -1;
     /**
@@ -65,7 +65,7 @@ public final class Leaderboard {
     private static final int NO_LEADERBOARD = 0;
     private static final int GREED_TYPE = 40;
     /**
-     * Normal and goal leaderboard labels use their respective {@code stat_txt} ID bases.
+     * The leaderboard types {@code 0x11..0x15} and goal types {@code 0x21..0x25}, and the {@code stat_txt} id bases of their default labels.
      */
     private static final int FIRST_LEADERBOARD = 0x11;
     private static final int LAST_LEADERBOARD = 0x15;
@@ -99,10 +99,12 @@ public final class Leaderboard {
     }
 
     /**
-     * Tests whether the game configuration includes a leaderboard.
+     * Tests whether the game configuration includes a leaderboard. A replay, a game outside a multiplayer session and a game without game
+     * settings always include one. A multiplayer game includes one with the resources or slaughter victory condition, or with the map's default
+     * victory condition, no initial units and no tournament mode.
      *
      * @param view   the game view
-     * @param replay whether displaying a replay
+     * @param replay whether a replay is shown
      * @return {@code true} if the console creates a leaderboard dialog, {@code false} otherwise
      */
     public static boolean isCreated(@NotNull ScrGameView view, boolean replay) {
@@ -165,7 +167,7 @@ public final class Leaderboard {
 
     /**
      * @param row the row {@code 0..7}
-     * @return the player whose color box and texts the row shows, or {@code -1} when the row is hidden
+     * @return the player whose colour box and texts the row shows, or {@code -1} when the row is hidden
      */
     public int getRowPlayer(int row) {
         return this.rowPlayers[row];

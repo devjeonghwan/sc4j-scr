@@ -94,8 +94,9 @@ public final class DoodadOrders {
     }
 
     /**
-     * Applies {@link ScrOrderIds#ENABLE_DOODAD}: the doodad runs its {@link IscriptExecutor#ANIMATION_ENABLE} animation and restores its elevation; a
-     * door plays its closing sound ({@code units.dat} What Sound End) and queues {@link ScrOrderIds#CLOSE_DOOR} at the front.
+     * Applies {@link ScrOrderIds#ENABLE_DOODAD}: the doodad runs its {@link IscriptExecutor#ANIMATION_ENABLE} animation; the Floor Missile Trap, the
+     * doors and the Floor Gun Trap restore their {@code units.dat} elevation; a door plays its closing sound ({@code units.dat} What Sound End) and
+     * queues {@link ScrOrderIds#CLOSE_DOOR} at the front.
      * <p>
      * Disabled or frozen units follow the idle-order path; a nonbreaking script returns before the enable work.
      *
@@ -139,8 +140,8 @@ public final class DoodadOrders {
 
     /**
      * Disables a created doodad or trap that the map places disabled: unless the unit is already disabled or frozen, it becomes disabled, runs its
-     * {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} animation and stops colliding; the Floor Missile Trap and the doors drop to the lowered
-     * elevation; the Floor Missile Trap and the traps become cloaked, requiring detection, and undetected.
+     * {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} animation and stops colliding; the Floor Missile Trap, the doors and the Floor Gun Trap drop to
+     * the lowered elevation; the Floor Missile Trap and the traps become cloaked, requiring detection, and undetected.
      * <p>
      * Disabled or frozen units return before any change.
      *
@@ -175,9 +176,9 @@ public final class DoodadOrders {
     /**
      * Applies {@link ScrOrderIds#HIDDEN_GUN}, the idle order of the traps. The hiding state makes the trap stop colliding, lowers the Floor Missile
      * Trap and the Floor Gun Trap and cloaks it, requiring detection and undetected. The waiting state waits, unless the trap is disabled or frozen,
-     * for the main order timer; it then reloads and looks for a random target. With one the trap collides again, the floor traps return to their
-     * {@code units.dat} elevation, the cloak is removed, {@link ScrOrderIds#REVEAL_TRAP} is ordered and the {@code units.dat} Attack Unit order at the
-     * target and {@link ScrOrderIds#HIDE_TRAP} are queued.
+     * for the main order timer; it then restarts the timer and looks for a random target. With one the trap collides again, the floor traps return
+     * to their {@code units.dat} elevation, the cloak is removed, {@link ScrOrderIds#REVEAL_TRAP} is ordered and the {@code units.dat} Attack Unit
+     * order at the target and {@link ScrOrderIds#HIDE_TRAP} are queued.
      * <p>
      * Target selection can consume random values.
      *
@@ -331,9 +332,9 @@ public final class DoodadOrders {
     }
 
     /**
-     * Applies {@link ScrOrderIds#DISABLE_DOODAD}: the doodad runs its {@link IscriptExecutor#ANIMATION_DISABLE} animation and drops to the lowered
-     * elevation; a door plays its opening sound ({@code units.dat} What Sound Start) and queues {@link ScrOrderIds#OPEN_DOOR} at the front; another
-     * doodad becomes cloaked, requiring detection, undetected and disabled.
+     * Applies {@link ScrOrderIds#DISABLE_DOODAD}: the doodad runs its {@link IscriptExecutor#ANIMATION_DISABLE} animation; the Floor Missile Trap,
+     * the doors and the Floor Gun Trap drop to the lowered elevation; a door plays its opening sound ({@code units.dat} What Sound Start) and
+     * queues {@link ScrOrderIds#OPEN_DOOR} at the front; another doodad becomes cloaked, requiring detection, undetected and disabled.
      * <p>
      * Disabled or frozen units follow the idle-order path; a nonbreaking script returns before the disable work.
      *
@@ -378,8 +379,8 @@ public final class DoodadOrders {
     }
 
     /**
-     * Applies {@link ScrOrderIds#OPEN_DOOR}: after the action-done order signal the door stops colliding, drops to the lowered elevation, becomes
-     * disabled, completes its order and requests the computer unit-status refresh.
+     * Applies {@link ScrOrderIds#OPEN_DOOR}: after the action-done order signal the door stops colliding, drops to the lowered elevation, takes its
+     * {@code units.dat} Return to Idle order, becomes disabled, completes its order and requests the computer unit-status refresh.
      *
      * @param unit             the door
      * @param instructionLimit the order budget
@@ -513,7 +514,7 @@ public final class DoodadOrders {
 
         UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, ButtonSetIds.EMPTY);
 
-        // A selected beacon no longer offers its placement.
+        // A selected beacon ends the local building placement.
         if ((unit.requireSprite().getFlags() & Sprite.FLAG_SELECTED) != 0) {
             this.game.getInterfaceLink().getLocalInterfaceMode().leavePlacement();
         }

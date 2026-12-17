@@ -9,12 +9,12 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class NativeCommandScenario {
     /**
-     * Creates the request of a player's native command.
+     * Creates an {@link ActionRequest} instance for a player's native command.
      *
      * @param game      the SC:R game
-     * @param player    the player index
+     * @param player    the player slot
      * @param commandId the native command type byte
-     * @return the created request
+     * @return the created {@link ActionRequest} instance
      */
     public static @NotNull ActionRequest createRequest(@NotNull Game game, int player, int commandId) {
         return ActionRequest.ofCommand(game.getEngineGame().getPlayer(player), new ReplayCommandExecutor().getCommandTypes().get(commandId));

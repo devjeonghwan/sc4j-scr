@@ -50,6 +50,7 @@ public final class SaveReferences {
      * Creates a {@link SaveReferences} instance over a game's pools.
      *
      * @param game the game
+     * @throws IllegalStateException if the game has no unit, sprite, order or sprite effect pool
      */
     public SaveReferences(@NotNull Game game) {
         this.units     = SaveGameUtils.require(game.getUnitSystem().getUnitPool(), "unit pool");

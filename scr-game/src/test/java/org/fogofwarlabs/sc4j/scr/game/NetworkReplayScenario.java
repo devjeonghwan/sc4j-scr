@@ -71,14 +71,14 @@ public final class NetworkReplayScenario {
     private static final @NotNull String NUMBERED_TEXT_FILE = "locales/koKR/Assets/rez/stat_txt.json";
 
     /**
-     * Starts a recorded LAN game as the given human player's client ran it: a live network game with the native code constants of the installed
-     * executable, the map archive and the local inputs the client supplies.
+     * Starts a recorded LAN game as the machine of the given human player ran it: a live network game with the native code constants of the
+     * installed executable, the map file and the local inputs that machine supplies.
      *
      * @param data        the installed game resources
      * @param gamePath    the installed game
      * @param map         the map the game was played on
-     * @param replay      the recording
-     * @param localPlayer the recording client's player
+     * @param replay      the replay
+     * @param localPlayer the player slot of the machine that recorded the replay
      * @return the started runtime
      * @throws IOException if the map, a required installed resource or the installed localized text cannot be read
      */
@@ -96,8 +96,8 @@ public final class NetworkReplayScenario {
      * @param data        the installed game resources
      * @param gamePath    the installed game
      * @param map         the map the game was played on
-     * @param replay      the recording
-     * @param localPlayer the recording client's player
+     * @param replay      the replay
+     * @param localPlayer the player slot of the machine that recorded the replay
      * @param observer    the command observer, or {@code null}
      * @return the started runtime
      * @throws IOException if the map, a required installed resource or the installed localized text cannot be read
@@ -235,11 +235,11 @@ public final class NetworkReplayScenario {
      *
      * @param gamePath    the installed game
      * @param map         the map the game was played on
-     * @param resource    the recording, one of the {@link GameTestResources} replays
-     * @param localPlayer the recording client's player
+     * @param resource    the replay, one of the {@link GameTestResources} replays
+     * @param localPlayer the player slot of the machine that recorded the replay
      * @param lastFrame   the last frame to run
      * @return the collected kind-2 synchronization words keyed by frame
-     * @throws IOException if the recording, the installed resources, the map or the installed localized text cannot be read
+     * @throws IOException if the replay, the installed resources, the map or the installed localized text cannot be read
      */
     public static @NotNull Map<Long, Integer> collectResourceWords(@NotNull Path gamePath, @NotNull Path map,
                                                                    @NotNull String resource,

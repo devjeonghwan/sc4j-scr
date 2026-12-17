@@ -308,9 +308,11 @@ public final class InputMethod implements CompositionState {
     }
 
     /**
-     * Tells whether a composition is shown in the focused edit while an edit control or the chat prompt takes text. The window's input method
-     * then takes the caret keys that move within the composition; the key presses that a composition update sends through the input sink come
-     * while none is shown.
+     * Tells whether a composition is shown in the focused text input. The window's input method then takes the caret keys that move within the
+     * composition.
+     * <p>
+     * The focused text input is an edit control or the chat prompt. The key presses that a composition update sends through the input sink come
+     * while no composition is shown.
      *
      * @return {@code true} if a composition is shown, {@code false} otherwise
      */
@@ -357,7 +359,7 @@ public final class InputMethod implements CompositionState {
 
     /**
      * Removes the previous composition and types the new text through the input sink. A rejected insertion rolls back typed characters and cancels
-     * the composition; an active composition with clauses retains its target clause and moves the caret to its cursor.
+     * the composition; an active composition with clauses keeps its target clause and moves the caret to its cursor.
      *
      * @param text        the result or the composition text
      * @param composition the composition, or {@code null} for a result
@@ -405,7 +407,7 @@ public final class InputMethod implements CompositionState {
         this.clauseCursor = length;
 
         if (this.rejected) {
-            // Rejected typed characters are taken back and the composition is canceled.
+            // Rejected typed characters are taken back and the composition is cancelled.
             for (int step = 0; step < typed; step++) {
                 this.pressKey(Key.BACKSPACE);
             }

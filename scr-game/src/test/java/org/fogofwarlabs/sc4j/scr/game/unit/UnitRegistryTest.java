@@ -38,8 +38,8 @@ import java.util.List;
 /**
  * Checks unit registration, completion, the production record subscriber and the rejection of units of another pool.
  * <p>
- * The units.dat memory layout is the contract of the egg test: the game reads the build time of the empty type
- * {@code 228} from the word after the Build Time column, the Requirement Index of type {@code 0}, a value that replays
+ * The {@code units.dat} memory layout is the contract of the egg test: the game reads the build time of the empty type
+ * {@code 228} from the WORD after the Build Time column, the Requirement Index of type {@code 0}, a value that replays
  * reproduce only with the same layout. The captured cases write their units by unit record offset.
  */
 final class UnitRegistryTest {
@@ -98,7 +98,7 @@ final class UnitRegistryTest {
 
     private static final int REPLAY_BUS_NODE = 1;
     /**
-     * A bit above the low word of a record ID or type, which the binding ignores.
+     * A bit above the low WORD of a record ID or type, which the binding ignores.
      */
     private static final int RECORD_HIGH_WORD_BIT = 0x10000;
     private static final int RECORD_TYPE = 15;

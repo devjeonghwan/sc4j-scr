@@ -253,18 +253,18 @@ public final class Player {
     }
 
     /**
-     * @return the display color index selecting the player's {@code tunit.pcx} remapping row
+     * @return the display colour index selecting the player's {@code tunit.pcx} remapping row
      */
     public int getColor() {
         return this.color;
     }
 
     /**
-     * Sets the display color index.
+     * Sets the display colour index.
      * <p>
-     * The color affects presentation only and is not part of the simulation state hash.
+     * The colour affects presentation only and is not part of the simulation state hash.
      *
-     * @param color the color index
+     * @param color the colour index
      */
     public void setColor(int color) {
         this.color = color;
@@ -319,7 +319,7 @@ public final class Player {
     }
 
     /**
-     * Writes the player record, the victory state, the resources, the gathered resources and the color.
+     * Writes the player record, the victory state, the resources, the gathered resources and the colour.
      *
      * @param writer the writer of the snapshot
      */

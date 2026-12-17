@@ -23,7 +23,7 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Verifies the glue folders: the save folder in the map folder for network games and the player's folder in it for single player games, which
+ * Verifies the glue folders: the save folder in the map folder for network games and the player's folder in it for single-player games, which
  * saved games and folders belong to each kind, and the map folders a LAN client gets: only the install root's {@code maps} folder, with
  * downloads in its {@code Download} subfolder, and never the {@code Maps} folder of a StarCraft: Remastered installation.
  */

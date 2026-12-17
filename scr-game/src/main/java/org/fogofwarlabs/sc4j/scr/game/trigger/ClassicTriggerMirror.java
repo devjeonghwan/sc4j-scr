@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the classic trigger lists of Remastered's EUD emulation: the eight list heads and one trigger node region per running trigger, which the
+ * Holds the classic trigger lists of the native EUD emulation: the eight list heads and one trigger node region per running trigger, which the
  * trigger loop walks instead of its own lists while the map's triggers use EUD operands.
  * <p>
  * A head is a Storm list link of three DWORDs in the region's own storage: unused, the last node's link address and the first node's link address;

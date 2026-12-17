@@ -556,9 +556,9 @@ public final class CreepRecession {
     }
 
     /**
-     * Folds every retained counter and the receding tiles in list order into a diagnostic hash.
+     * Folds every retained counter and the receding tiles in list order into a state hash.
      *
-     * @param hash the preceding diagnostic hash
+     * @param hash the preceding state hash
      * @return the hash including every retained counter and the receding tiles in list order
      */
     public int computeStateHash(int hash) {

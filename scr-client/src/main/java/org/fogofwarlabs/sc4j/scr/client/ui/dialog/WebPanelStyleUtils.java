@@ -8,8 +8,8 @@ import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws web-style dialog controls in interface coordinates using shared fonts, colors and geometry. Text draws its shadow before the colored line.
- * Rounded shapes use quarter-pixel scan rows so their edges scale with the viewport.
+ * Draws web-style dialog controls in interface coordinates using shared fonts, colours and geometry. Text draws its shadow before the coloured line.
+ * Rounded shapes use scan rows a quarter interface unit tall so their edges scale with the viewport.
  */
 public final class WebPanelStyleUtils {
     /**
@@ -17,11 +17,11 @@ public final class WebPanelStyleUtils {
      */
     public static final @NotNull String FLAG = "SC4J_WEB_PANEL";
     /**
-     * The pages' text color {@code #a2b1f5} (headings and labels) in every graphics mode.
+     * The pages' text colour {@code #a2b1f5} (headings and labels) in every graphics mode.
      */
     public static final int TEXT = 0xA2B1F5FF;
     /**
-     * The pages' border color {@code #6c0000}.
+     * The pages' border colour {@code #6c0000}.
      */
     public static final int BORDER = 0x6C0000FF;
     /**
@@ -136,12 +136,12 @@ public final class WebPanelStyleUtils {
     private static final float SLIDER_TRACK_HEIGHT = 3;
 
     /**
-     * The row height of the shapes' scan lines in interface pixels.
+     * The row height of the shapes' scan lines in interface units.
      */
     private static final float ROW = 0.25f;
 
     /**
-     * The pages' text shadow color ({@code text-shadow: 1px 1px #000}).
+     * The pages' text shadow colour ({@code text-shadow: 1px 1px #000}).
      */
     private static final int SHADOW = 0x000000FF;
     /**
@@ -192,8 +192,8 @@ public final class WebPanelStyleUtils {
      * @param positionY   the top
      * @param width       the width
      * @param height      the height
-     * @param border      the packed border color
-     * @param fill        the packed fill color, or {@code 0} for none
+     * @param border      the packed border colour
+     * @param fill        the packed fill colour, or {@code 0} for none
      * @param roundTop    whether the top corners are rounded
      * @param roundBottom whether the bottom corners are rounded
      * @param topEdge     whether the top border is drawn
@@ -218,8 +218,8 @@ public final class WebPanelStyleUtils {
      * @param width        the width
      * @param height       the height
      * @param cornerRadius the radius of the rounded corners
-     * @param border       the packed border color
-     * @param fill         the packed fill color, or {@code 0} for none
+     * @param border       the packed border colour
+     * @param fill         the packed fill colour, or {@code 0} for none
      * @param roundTop     whether the top corners are rounded
      * @param roundBottom  whether the bottom corners are rounded
      * @param topEdge      whether the top border is drawn
@@ -272,8 +272,8 @@ public final class WebPanelStyleUtils {
      * @param distance  the row's distance from the corner arcs' center row, or a negative value for a straight edge
      * @param radius    the corner radius
      * @param edge      whether the row lies in the top or bottom border
-     * @param border    the packed border color
-     * @param fill      the packed fill color, or {@code 0} for none
+     * @param border    the packed border colour
+     * @param fill      the packed fill colour, or {@code 0} for none
      */
     private static void drawBoxRow(@NotNull DialogPainter painter,
                                    float positionX, float positionY,
@@ -305,7 +305,7 @@ public final class WebPanelStyleUtils {
 
     /**
      * Draws one line box of page text with the body's shadow: the shadow in black one pixel right and down, then the text. The line's top is the top
-     * of its CSS line box (the text is laid out top aligned in the slot's line box); color codes of the text color the text, not the shadow.
+     * of its CSS line box (the text is laid out top aligned in the slot's line box); colour codes of the text colour the text, not the shadow.
      * The edit caret ({@link EditText#CARET}) casts no shadow, so the shadow of the text after it stays under that text.
      *
      * @param painter the painter
@@ -316,7 +316,7 @@ public final class WebPanelStyleUtils {
      * @param width   the rectangle width
      * @param height  the rectangle height (the lines that fit are drawn)
      * @param format  the {@link InterfaceText} format: the horizontal alignment, with {@link InterfaceText#TOP} for a line box
-     * @param color   the packed {@code 0xRRGGBBAA} text color
+     * @param color   the packed {@code 0xRRGGBBAA} text colour
      */
     public static void drawText(@NotNull DialogPainter painter,
                                 int slot,
@@ -332,7 +332,7 @@ public final class WebPanelStyleUtils {
     }
 
     /**
-     * Draws the caret of a page's text input: a bar one screen pixel wide and one line box tall, in the text color, at the pen of the character
+     * Draws the caret of a page's text input: a bar one screen pixel wide and one line box tall, in the text colour, at the pen of the character
      * after the caret, measured within the drawn line ({@link DialogPainter#measure(int, String, int)}). The caret advances nothing and casts no
      * shadow.
      *
@@ -342,7 +342,7 @@ public final class WebPanelStyleUtils {
      * @param caret   the UTF-16 index of the caret in the line
      * @param left    the line's left edge
      * @param top     the line box top
-     * @param color   the packed {@code 0xRRGGBBAA} text color
+     * @param color   the packed {@code 0xRRGGBBAA} text colour
      */
     public static void drawCaret(@NotNull DialogPainter painter, int slot, @NotNull String line, int caret, float left, float top, int color) {
         float x = left + painter.measure(slot, line, caret);
@@ -385,7 +385,7 @@ public final class WebPanelStyleUtils {
      * @param width   the rectangle width
      * @param height  the rectangle height
      * @param format  the horizontal {@link InterfaceText} alignment
-     * @param color   the packed {@code 0xRRGGBBAA} text color
+     * @param color   the packed {@code 0xRRGGBBAA} text colour
      */
     public static void drawCenteredLine(@NotNull DialogPainter painter,
                                         int slot,
@@ -414,7 +414,7 @@ public final class WebPanelStyleUtils {
      * @param positionY the top
      * @param width     the width
      * @param height    the height
-     * @param color     the packed {@code 0xRRGGBBAA} border color, usually {@link #BORDER}
+     * @param color     the packed {@code 0xRRGGBBAA} border colour, usually {@link #BORDER}
      */
     public static void drawRoundedFrame(@NotNull DialogPainter painter, float positionX, float positionY, float width, float height, int color) {
         float radius = Math.min(CORNER_RADIUS, Math.min(width, height) / 2);
@@ -572,9 +572,8 @@ public final class WebPanelStyleUtils {
 
 
     /**
-     * Draws the shared page button ({@code .Button}): a {@code 1} px {@code #6c0000} frame with {@code 2} px corners, inside a {@code .Button-group}
-     * without its own fill ({@code rgba(0,0,0,.8)} otherwise), the label centered in {@code #4cc428}, {@code #b4fc74} while hovered and
-     * gray while disabled.
+     * Draws the shared page button ({@code .Button}): a {@code 1} px {@code #6c0000} frame with {@code 2} px corners, filled black outside a
+     * {@code .Button-group}, the label centered in {@code #4cc428}, {@code #b4fc74} while hovered and gray while disabled.
      *
      * @param painter   the painter
      * @param text      the label

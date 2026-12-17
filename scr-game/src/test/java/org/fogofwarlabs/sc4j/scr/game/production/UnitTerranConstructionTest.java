@@ -95,7 +95,7 @@ final class UnitTerranConstructionTest {
     private static final int CONSTRUCTION_FRAME_MARGIN = 10;
 
     /**
-     * The quarters of the mineral cost that a canceled building refunds.
+     * The quarters of the mineral cost that a cancelled building refunds.
      */
     private static final int REFUND_QUARTERS = 3;
     private static final int QUARTERS = 4;

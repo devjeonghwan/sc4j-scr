@@ -91,7 +91,7 @@ public final class ProviderSession {
      */
     public static final int STATE_FULL = 2;
     /**
-     * Game state bit set once the game is advertised.
+     * Game state bit: the game is advertised.
      */
     public static final int STATE_ADVERTISED = 4;
     /**
@@ -640,7 +640,7 @@ public final class ProviderSession {
      * Creates a {@link ProviderSession} instance with the provider's default latency.
      *
      * @param transport the packet sender
-     * @param clock     the millisecond tick
+     * @param clock     the 32-bit millisecond clock
      */
     public ProviderSession(@NotNull Transport transport, @NotNull IntSupplier clock) {
         this.transport = transport;
@@ -819,10 +819,10 @@ public final class ProviderSession {
     }
 
     /**
-     * Sets the game's lobby slot counts.
+     * Sets the slot counts of the game's room.
      * <p>
      * A player request holds as many of the highest free player IDs back as there are reserved player slots (the computer slots), so a
-     * player joining a lobby whose open slots are all taken gets an observer ID from {@code 0x80}. The closed slots reach the game
+     * player joining a room whose open slots are all taken gets an observer ID from {@code 0x80}. The closed slots reach the game
      * information through the game statistics.
      *
      * @param reserved      the reserved player slots
@@ -1138,8 +1138,8 @@ public final class ProviderSession {
     /**
      * Receives the next turn of every slot.
      * <p>
-     * Before the barrier it applies reached departures, lets players who joined late take part from the turn they joined
-     * at and maintains the turn history. Slot {@code index} maps to player {@code firstPlayer + index}; the last
+     * First it applies the departures whose turn is reached, lets players who joined late take part from the turn they joined
+     * at and prunes the turn history. Slot {@code index} maps to player {@code firstPlayer + index}; the last
      * {@code observerSlots} slots map to observer IDs from {@link PlayerTable#FIRST_OBSERVER_SLOT}. When a present
      * player's turn is missing nothing is consumed and the player is asked for it at most every request interval
      * ({@link ProviderPacket#FLAG_RESEND_REQUEST} to the player and, with the player's ID, to everyone else for a
@@ -1240,7 +1240,7 @@ public final class ProviderSession {
      * but the player itself. The request counts for the player ({@link ProviderPeer#takeTurnResendRequestsSent()}).
      *
      * @param owner the player whose turn is overdue
-     * @param now   the current tick
+     * @param now   the current time in milliseconds
      */
     private void requestOverdueTurn(@NotNull ProviderPeer owner, int now) {
         int stallTime = owner.getStallTime();
@@ -1352,7 +1352,7 @@ public final class ProviderSession {
 
     /**
      * Leaves the game: subtype {@code 11} with the local player's next turn and the reason goes to every player three times, then
-     * the local player's ID is cleared.
+     * the local player's ID and the game state are cleared.
      *
      * @param reason the departure reason
      */
@@ -1513,7 +1513,7 @@ public final class ProviderSession {
      *
      * @param source the requester's address
      * @param packet the join request
-     * @param now    the current tick
+     * @param now    the current time in milliseconds
      */
     private void receiveJoinRequest(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet, int now) {
         ProviderPeer existing = this.findOrCreatePeer(source);
@@ -1657,7 +1657,7 @@ public final class ProviderSession {
      * part in the turn being consumed. The acknowledgement never passes a turn that player has not sent yet.
      *
      * @param receiver the peer whose turn was queued
-     * @param now      the current tick
+     * @param now      the current time in milliseconds
      */
     private void updateTurnAcknowledgement(@NotNull ProviderPeer receiver, int now) {
         ProviderChannel[] channels = new ProviderChannel[this.peers.size()];
@@ -1796,7 +1796,7 @@ public final class ProviderSession {
                 }
             }
             default -> {
-                // Subtype 3 only sets its received flag; subtype 10 (refusal) is handled by a game callback.
+                // Subtypes 3 and 10 only set their received flag; pollJoin reads the refusal.
             }
         }
     }
@@ -1895,7 +1895,7 @@ public final class ProviderSession {
      * <p>
      * Assigns an ID and sends the game information ({@code 8}), the player information of the host and of every other player ({@code 6}),
      * subtype {@code 15} and the game data ({@code 9}), then announces the new player to the others and sends it the queued local turns.
-     * Without a free ID it refuses with subtype {@code 10}.
+     * It refuses with subtype {@code 10} when the game is full or started, the password differs or no ID is free.
      *
      * @param source  the requester's address
      * @param payload the request: name, statistics and password strings
@@ -2014,7 +2014,7 @@ public final class ProviderSession {
     }
 
     /**
-     * Handles subtype {@code 8} on the joiner: the local ID, the turn to start at, the game's limits, state, start
+     * Handles subtype {@code 8} on the joiner: the local ID, the turn to start at, the game's player limit, state, start
      * time, name, statistics and password.
      *
      * @param payload the game information
@@ -2164,7 +2164,7 @@ public final class ProviderSession {
      * Sends the keep-alive ping once the last ping was answered and the interval passed.
      *
      * @param peer the peer to ping
-     * @param now  the current tick
+     * @param now  the current time in milliseconds
      */
     private void sendKeepAlive(@NotNull ProviderPeer peer, int now) {
         if (peer.isJoining() || peer.getPongId() != peer.getPingId() || this.keepAliveInterval == 0 ||
@@ -2181,7 +2181,7 @@ public final class ProviderSession {
      *
      * @param peer        the peer whose packets are missing
      * @param packetClass the packet class
-     * @param now         the current tick
+     * @param now         the current time in milliseconds
      */
     private void requestMissing(@NotNull ProviderPeer peer, int packetClass, int now) {
         ProviderChannel channel = peer.getChannel(packetClass);
@@ -2217,8 +2217,8 @@ public final class ProviderSession {
     }
 
     /**
-     * Sends a new packet: the local record queues it directly; a remote packet is transmitted before it is retained until
-     * acknowledgement, except for class {@code 3}.
+     * Sends a packet with the next sequence: the local record queues it directly; a remote packet is transmitted and, except for
+     * class {@code 3}, kept until it is acknowledged.
      *
      * @param peer        the destination peer, the local record included
      * @param packetClass the packet class

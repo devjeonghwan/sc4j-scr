@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Executes the computer combat orders AtkMoveEP and GuardPost and the computer target acquisition.
+ * Executes the computer combat orders AtkMoveEP, HarassMove, ComputerReturn, GuardPost and PICKUP4 and the computer target acquisition.
  * <p>
  * The target tests use the common combat model: the attack test is {@link UnitTargeting#canAttackTarget}, the weapon range
  * test {@link UnitTargeting#isInWeaponMovementRange}, the maximum range test {@link UnitTargeting#isOutOfMaximumRange} and
@@ -967,11 +967,12 @@ public final class ComputerCombat {
 
     /**
      * Handles a sieged Siege Tank with a computer record whose new target is out of range: it keeps its siege when another
-     * enemy threatens it and chooses again; otherwise it unsieges and queues the Siege Tank's attack of the target.
+     * enemy threatens it and requests detection of the target or chooses a target again; otherwise it unsieges and queues the
+     * {@code units.dat} Attack Unit order of the Siege Tank (Tank Mode) at the target.
      *
      * @param unit             the attacking unit
      * @param target           the attacked target
-     * @param attackArgument   nonzero to request detection instead of choosing again
+     * @param attackArgument   nonzero to request detection of the target, {@code 0} to choose a target again
      * @param instructionLimit the iscript budget for issued orders
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if the target has no sprite

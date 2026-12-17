@@ -178,7 +178,7 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull MusicRotation musicRotation;
 
     /**
-     * The player color mode of this client process, which Shift+Tab cycles in every game.
+     * The player colour mode of this client process, which Shift+Tab cycles in every game.
      */
     private final @NotNull PlayerColorMode playerColorMode;
 
@@ -192,7 +192,8 @@ public final class ClientContext implements AutoCloseable {
     private @NotNull ClientPlayer player;
 
     /**
-     * Retains the final game state; lobby race resolution temporarily opens its gate.
+     * The global generator, which holds the random state of the last finished game. Its gate starts closed; the lobby's race resolution opens it
+     * while it draws.
      */
     private final @NotNull LcgRandom globalRandom;
     /**
@@ -429,7 +430,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the shared cache of classic dialog sheet frame offsets and metric sizes
+     * @return the shared cache of the dialog sheets' GRP frame offsets and sizes
      */
     public @NotNull SheetFrameRecords getSheetFrameRecords() {
         return this.sheetFrameRecords;
@@ -494,14 +495,14 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the player color mode of this client process, which Shift+Tab cycles in every game
+     * @return the player colour mode of this client process, which Shift+Tab cycles in every game
      */
     public @NotNull PlayerColorMode getPlayerColorMode() {
         return this.playerColorMode;
     }
 
     /**
-     * @return the generator that retains the last game state between games
+     * @return the global generator, which holds the random state of the last finished game
      */
     public @NotNull LcgRandom getGlobalRandom() {
         return this.globalRandom;
@@ -524,7 +525,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the HD image set of the selected graphics, or {@code null} with the classic graphics
+     * @return the HD image set of the selected graphics, or {@code null} with the SD graphics
      */
     public @Nullable HdImageSet getHdImages() {
         return this.hdImages;
@@ -533,7 +534,7 @@ public final class ClientContext implements AutoCloseable {
     /**
      * Sets the HD image set (a graphics change): the previous set and the tileset assets built on it are released.
      *
-     * @param images the new image set, or {@code null} for the classic graphics
+     * @param images the new image set, or {@code null} for the SD graphics
      */
     public void setHdImages(@Nullable HdImageSet images) {
         if (this.hdImages == images) {
@@ -730,7 +731,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Returns the interface data of a tileset for lookups that do not depend on the asset set (the tile groups and minimap colors of a map preview),
+     * Returns the interface data of a tileset for lookups that do not depend on the asset set (the tile groups and minimap colours of a map preview),
      * loaded once per run. Painters keep their own {@link InterfaceAssets}, whose asset set they select.
      *
      * @param tileset the tileset index

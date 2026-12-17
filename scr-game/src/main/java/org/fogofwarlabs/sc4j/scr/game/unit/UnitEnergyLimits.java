@@ -12,7 +12,7 @@ public interface UnitEnergyLimits {
      *
      * @param unit  the unit
      * @param units the unit type table
-     * @return {@code 0xFA00} for heroes and upgraded casters, otherwise {@code 0xC800}
+     * @return {@code 0xFA00} for heroes, otherwise {@code 0xC800} after the maximum energy modifiers, which give an upgraded caster {@code 0xFA00}
      * @throws IllegalStateException if the unit type has an energy upgrade and the player upgrade tables are not loaded
      */
     int getMaximumEnergy(@NotNull Unit unit, @NotNull ScrUnitTypeView units);

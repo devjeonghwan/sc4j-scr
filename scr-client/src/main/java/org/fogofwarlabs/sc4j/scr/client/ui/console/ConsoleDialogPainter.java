@@ -15,8 +15,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Draws console dialog frames and text through the active interface transform. Frame and decoded-image caches include the asset quality prefix;
- * release clears both after image-cache textures are released.
+ * Draws console dialog frames and text through the active interface transform. Frames and decoded frames are cached per asset quality prefix;
+ * {@link #release} clears both caches after the image cache releases its textures.
  */
 final class ConsoleDialogPainter implements Canvas, DialogPainter {
     private static final int WHITE = 0xFFFFFFFF;
@@ -28,7 +28,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     private static final @NotNull String TINT_SEPARATOR = ",";
 
     /**
-     * A frame of a console sheet: its texture, its size in interface pixels and its classic record.
+     * A frame of a console sheet: its texture, its size in interface units and its classic record.
      */
     static final class Frame implements DialogPainter.Frame {
         private final @NotNull Texture texture;
@@ -56,7 +56,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         /**
-         * @return the width in interface pixels
+         * @return the width in interface units
          */
         @Override
         public float getWidth() {
@@ -64,7 +64,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         /**
-         * @return the height in interface pixels
+         * @return the height in interface units
          */
         @Override
         public float getHeight() {
@@ -274,7 +274,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * @return {@link InterfaceTransform#INTERFACE_HEIGHT}
+     * @return the height of the drawing coordinates of the current drawing, always {@link InterfaceTransform#INTERFACE_HEIGHT}
      */
     @Override
     public int getHeight() {
@@ -282,7 +282,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * @return the screen pixels per interface pixel of the selected layout
+     * @return the screen pixels per interface unit of the selected layout
      * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
      */
     @Override
@@ -292,7 +292,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
     /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
-     * ({@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
+     * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)})
+     * the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -449,7 +450,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header.
+     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header, as the dialog frame draw does in
+     * every asset set.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -461,12 +463,12 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size at the position plus its classic offset in a color.
+     * Draws a frame at its size at the position plus its classic offset in a colour.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
      * @param positionY the interface top
-     * @param color     the packed color multiplied with the texture
+     * @param color     the packed colour multiplied with the texture
      */
     void drawFrame(DialogPainter.@NotNull Frame frame, float positionX, float positionY, int color) {
         Frame sheetFrame = (Frame) frame;
@@ -489,14 +491,14 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame into a rectangle, moved by its classic offset, in a color multiplied with the texture.
+     * Draws a frame into a rectangle, moved by its classic offset, in a colour multiplied with the texture.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
      * @param positionY the interface top
      * @param width     the interface width
      * @param height    the interface height
-     * @param color     the packed {@code 0xRRGGBBAA} color
+     * @param color     the packed {@code 0xRRGGBBAA} colour
      */
     @Override
     public void drawFrame(DialogPainter.@NotNull Frame frame, float positionX, float positionY, float width, float height, int color) {
@@ -506,7 +508,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size exactly at a position, without the classic frame offset.
+     * Draws a frame at its size exactly at a position, without the classic frame offset: the plain image draw that the list item painters use for
+     * their icons.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -518,12 +521,12 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size exactly at a position in a color.
+     * Draws a frame at its size exactly at a position in a colour.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
      * @param positionY the interface top
-     * @param color     the packed color multiplied with the texture
+     * @param color     the packed colour multiplied with the texture
      */
     void drawImageFrame(DialogPainter.@NotNull Frame frame, float positionX, float positionY, int color) {
         Frame sheetFrame = (Frame) frame;
@@ -532,14 +535,14 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame exactly at a position into a rectangle, in a color.
+     * Draws a frame exactly at a position into a rectangle, in a colour.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
      * @param positionY the interface top
      * @param width     the interface width
      * @param height    the interface height
-     * @param color     the packed color multiplied with the texture
+     * @param color     the packed colour multiplied with the texture
      */
     void drawImageFrame(DialogPainter.@NotNull Frame frame, float positionX, float positionY, float width, float height, int color) {
         this.draw((Frame) frame, positionX, positionY, width, height, color);
@@ -586,7 +589,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws text through the shared layout in a color code of the current palette.
+     * Draws text through the shared layout in a colour code of the current palette.
      *
      * @param slot   the font slot
      * @param text   the text
@@ -595,7 +598,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      * @param width  the rectangle width
      * @param height the rectangle height
      * @param format the {@link InterfaceText} format
-     * @param code   the color code, for example {@link #CODE_BUTTON}
+     * @param code   the colour code, for example {@link #CODE_BUTTON}
      * @throws IllegalStateException if no layout is selected ({@link #begin})
      */
     @Override
@@ -604,11 +607,11 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws text in a color of its own rather than a color code (the web panels' named colors, such as the lobby's color picker). Painters without
-     * free colors draw it in the button code.
+     * Draws text in a colour of its own rather than a colour code (the web panels' named colours, such as the lobby's colour picker). Painters without
+     * free colours draw it in the button code.
      * <p>
-     * The in-game painter starts the text in the color; its inline color codes switch to the game's code colors, as the message area draws a chat
-     * line from its player color.
+     * The in-game painter starts the text in the colour; its inline colour codes switch to the game's code colours, as the message area draws a chat
+     * line from its player colour.
      *
      * @param slot   the font slot
      * @param text   the text
@@ -616,8 +619,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      * @param top    the rectangle top
      * @param width  the rectangle width
      * @param height the rectangle height
-     * @param format the text format bits
-     * @param color  the packed {@code 0xRRGGBBAA} color
+     * @param format the {@link InterfaceText} format
+     * @param color  the packed {@code 0xRRGGBBAA} colour
      * @throws IllegalStateException if no layout is selected ({@link #begin})
      */
     @Override
@@ -659,7 +662,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      * @param slot the font slot
      * @param line one line
      * @param end  the UTF-16 index after the measured characters
-     * @return the advance of the characters in interface pixels
+     * @return the advance of the characters in interface units
      */
     @Override
     public float measure(int slot, @NotNull String line, int end) {

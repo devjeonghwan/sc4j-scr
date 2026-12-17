@@ -33,7 +33,7 @@ import java.util.concurrent.CompletionException;
 public final class PortraitPlayer {
     private static final int REPEATED_CHOICE_OFFSET = 2;
     /**
-     * The clip path prefix of the classic asset set, the prefix until {@link #setPrefix} selects another set.
+     * The clip path prefix of the SD asset set, the prefix until {@link #setPrefix} selects another set.
      */
     private static final @NotNull String CLASSIC_PREFIX = "SD/portrait/";
     /**
@@ -198,7 +198,7 @@ public final class PortraitPlayer {
     }
 
     /**
-     * Sets the path prefix of the asset set: {@code SD/portrait/} for classic graphics, {@code HD2/portrait/} or {@code portrait/} for HD.
+     * Sets the path prefix of the asset set: {@code SD/portrait/} for SD, {@code HD2/portrait/} for HD2 or {@code portrait/} for HD.
      * The asset set of the prefix chooses the clips of an added portrait.
      *
      * @param prefix the path prefix
@@ -248,10 +248,10 @@ public final class PortraitPlayer {
 
     /**
      * Changes the shown unit or portrait and restarts its clip and static.
-     * An invalid portrait hides it immediately; showing the same unit and portrait retains playback.
+     * An invalid portrait hides it immediately; showing the same unit and portrait keeps playback.
      *
      * @param unit     the unit object, or {@code null} for a transmission
-     * @param portrait the portdata.dat entry, or a negative value for none
+     * @param portrait the {@code portdata.dat} entry or added portrait id, or a negative value for none
      * @param now      a monotonic clock in milliseconds
      * @throws IOException if the clip cannot be read
      */
@@ -280,10 +280,10 @@ public final class PortraitPlayer {
     /**
      * Returns the frame to show for a portrait at a time, starting or changing clips as needed.
      *
-     * @param portrait the portdata.dat entry, or a negative value for none
+     * @param portrait the {@code portdata.dat} entry or added portrait id, or a negative value for none
      * @param now      a monotonic clock in milliseconds
-     * @return the frame to show, or {@code null} for no portrait or while no clip is loaded
-     * @throws IOException if the clip cannot be read or decoded
+     * @return the frame to show, or {@code null} for no portrait, while no clip is loaded or when no clip file of the choice can be read
+     * @throws IOException if the clip cannot be decoded
      */
     public @Nullable Frame update(int portrait, long now) throws IOException {
         if (!this.isPortrait(portrait)) {

@@ -33,7 +33,7 @@ final class ParticipantRowsUtils {
      */
     static final float ROW_HEIGHT = 24;
     /**
-     * The color of a member's name and status.
+     * The colour of a member's name and status.
      */
     static final int TEXT_COLOR = 0xE5E5E5FF;
     /**
@@ -42,7 +42,7 @@ final class ParticipantRowsUtils {
     static final float ROW_INSET = 5;
 
     /**
-     * The color of an offline member's name and status: the page's text at opacity {@code .7}.
+     * The colour of an offline member's name and status: the page's text at opacity {@code .7}.
      */
     private static final int OFFLINE_COLOR = 0xA0A0A0FF;
 
@@ -101,7 +101,7 @@ final class ParticipantRowsUtils {
     private static final @NotNull String OFFLINE_ICON = "icon_presence_offline.png";
 
     /**
-     * The context menu: its width, the name's and a button's height (border, padding, line, padding) and colors.
+     * The context menu: its width, the name's and a button's height (border, padding, line, padding) and colours.
      */
     private static final float MENU_WIDTH = 100;
     private static final float MENU_PADDING = 4;
@@ -183,7 +183,7 @@ final class ParticipantRowsUtils {
      * @param canvas    the glue canvas
      * @param name      the name
      * @param alias     the second name, or an empty string for none
-     * @param nameColor the packed color of the name
+     * @param nameColor the packed colour of the name
      * @param left      the line's left edge in interface pixels
      * @param top       the line's top edge in interface pixels
      * @param right     the line's right edge in interface pixels
@@ -221,7 +221,7 @@ final class ParticipantRowsUtils {
      * @param online     whether the member is online (an offline row is dimmed)
      * @param name       the member's name
      * @param alias      the second name shown in brackets after the name, or an empty string for none
-     * @param nameColor  the packed color of the name while the row is not selected
+     * @param nameColor  the packed colour of the name while the row is not selected
      * @param statusIcon the status icon's image name ({@link #getStatusIcon}), or {@code null} for a row without a status line
      * @param status     the status text of the status line
      * @param mod        the member's mod, or an empty string for none

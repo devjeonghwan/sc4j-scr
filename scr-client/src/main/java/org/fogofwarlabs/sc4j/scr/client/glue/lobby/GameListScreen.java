@@ -116,11 +116,11 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Returns whether a joining client's lobby can be shown: once the first slot record arrived ({@link ScrGameRoom.State#LOBBY}), which
+     * Returns whether a joining client's lobby can be shown: once the first room slot's record arrived ({@link ScrGameRoom.State#LOBBY}), which
      * the lobby screen's slot rows need.
      *
      * @param client the joining client
-     * @return {@code true} if the client is in a lobby whose first slot record arrived, {@code false} otherwise
+     * @return {@code true} if the client is in a lobby whose first room slot's record arrived, {@code false} otherwise
      */
     static boolean isLobbyReady(@NotNull ScrRoomClient client) {
         ScrGameRoom lobby = client.getRoom();
@@ -139,7 +139,7 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Returns the message of a failed join: a missing matching save first, then a timeout, then the general join error.
+     * Returns the message of a failed join: a missing matching saved game first, then a timeout, then the general join error.
      *
      * @param glueContext the glue services
      * @param client      the client whose join failed

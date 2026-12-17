@@ -18,7 +18,7 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 
 /**
- * Interprets {@code 100} script records in their intrusive active/free order.
+ * Runs the AI scripts of the computer players in a pool of {@code 100} script records, linked in an active list and a free list.
  * <p>
  * The instruction table ({@link FrozenSlotTable}) holds the instruction of every opcode BYTE {@code 0x00..0x70} (see
  * {@link ComputerScriptOpcodes}); the interpreter finds the opcode it reads there and executes it with its one {@link ScrComputerScriptContext}.
@@ -29,7 +29,8 @@ import java.nio.ByteBuffer;
  */
 final class ComputerScripts {
     /**
-     * The saved script record and the sections it fills.
+     * The size of a saved script record, of the saved record section (the records, then the free head DWORD) and of the saved head section
+     * (two DWORDs, the first active record in the second).
      */
     static final int SAVED_RECORD_SIZE = 0x34;
     static final int SAVED_RECORDS_SIZE = ComputerScripts.RECORD_COUNT * SAVED_RECORD_SIZE + Integer.BYTES;
@@ -464,7 +465,7 @@ final class ComputerScripts {
 
 
     /**
-     * Starts a script at a position: the rectangle reaches one pixel around it.
+     * Starts a script at a position: the rectangle reaches one map pixel around it.
      *
      * @param id        the four-character script ID
      * @param owner     the script owner
@@ -628,7 +629,7 @@ final class ComputerScripts {
             ComputerScriptInstruction instruction = this.instructions.find(opcode);
 
             if (instruction == null) {
-                // Opcodes above the last supported opcode are rejected.
+                // An opcode without an instruction is rejected at its own address.
                 this.addresses[index] = start;
 
                 throw Exceptions.newUnsupportedOperationException(
@@ -1690,7 +1691,7 @@ final class ComputerScripts {
     }
 
     /**
-     * Executes {@code guard_resources}: an empty guard at every free resource area without a guard within {@code 288} pixels.
+     * Executes {@code guard_resources}: an empty guard at every free resource area without a guard within {@code 288} map pixels.
      *
      * @throws UnsupportedOperationException if the resource areas are not initialized
      */
@@ -2930,6 +2931,7 @@ final class ComputerScripts {
      * @param records the record section, little-endian
      * @param head    the list head section, little-endian
      * @param towns   the town pool
+     * @throws UncheckedIOException if a saved link names no record or no town
      */
     void readSaveRecords(@NotNull ByteBuffer records, @NotNull ByteBuffer head, @NotNull ComputerTown @NotNull [] towns) {
         for (int index = 0; index < RECORD_COUNT; index++) {

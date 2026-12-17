@@ -117,7 +117,7 @@ abstract class GlueFramedPopup extends GluePopup {
     /**
      * Loads the palette whose color codes the screen's controls draw their text in: the screen's palette folder.
      * <p>
-     * Over a game, the palette takes the game's text colors.
+     * Over a game, the palette takes the game's text colours.
      *
      * @param glueContext the shared services
      * @return the palette

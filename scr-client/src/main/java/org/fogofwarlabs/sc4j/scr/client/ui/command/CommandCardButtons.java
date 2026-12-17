@@ -64,7 +64,9 @@ public final class CommandCardButtons {
         }
 
         /**
-         * @return {@code false}
+         * A slot action needs no target.
+         *
+         * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
          */
         @Override
         public boolean isTargeted() {
@@ -74,11 +76,13 @@ public final class CommandCardButtons {
         /**
          * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; if it
          * refuses the target, it keeps waiting for another.
+         * <p>
+         * A slot action presses its slot through the command input and always returns {@code true}.
          *
          * @param issuer the issuer with the local player, the selection and the command sink
          * @param target the target the player pointed at, or {@code null} for an action without a target
          * @param queued whether the commands queue after the units' current orders
-         * @return {@code true}
+         * @return {@code true} if the action took the target or ran without one, {@code false} if it refused the target
          */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {

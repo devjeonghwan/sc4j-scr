@@ -22,15 +22,15 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Creates maps whose tiles and miniatures are all walkable, their terrain contours and a stacked-unit world of a Drone and an Egg at one position.
+ * Creates maps whose tiles and minitiles are all walkable, their terrain contours and a stacked-unit world of a Drone and an Egg at one position.
  */
 public final class WalkableTerrainScenario {
     /**
-     * The pool index of the stacked Drone in the stacked-unit world.
+     * The pool slot of the stacked Drone in the stacked-unit world.
      */
     public static final int UNIT_POOL_INDEX = 1;
     /**
-     * The pool index of the Egg that blocks the Drone in the stacked-unit world.
+     * The pool slot of the Egg that blocks the Drone in the stacked-unit world.
      */
     public static final int BLOCKER_POOL_INDEX = 2;
 
@@ -39,7 +39,7 @@ public final class WalkableTerrainScenario {
      */
     static final int TILESET_GROUP_COUNT = 3;
     /**
-     * The bytes of the miniature flag WORDs of one megatile.
+     * The bytes of the minitile flag WORDs of one megatile.
      */
     static final int MEGATILE_FLAGS_SIZE = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW * Short.BYTES;
 
@@ -71,7 +71,7 @@ public final class WalkableTerrainScenario {
     }
 
     /**
-     * Creates a {@link TerrainContours} instance for a map whose megatiles have only walkable miniatures.
+     * Creates a {@link TerrainContours} instance for a map whose megatiles have only walkable minitiles.
      *
      * @param map the map
      * @return the created {@link TerrainContours} instance

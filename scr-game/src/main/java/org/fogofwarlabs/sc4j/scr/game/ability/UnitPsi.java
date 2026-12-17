@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Retains pylon membership and the power mask sampled from the original psi-field graphics.
+ * Keeps the psi provider list of the Pylons and the power mask sampled from the installed psi field graphics.
  * <p>
  * The mask holds a cell per tile of the psi field: the graphics frame gives a quadrant, mirrored into the other quadrants, and each cell is sampled
  * at its tile center.
@@ -83,12 +83,12 @@ public final class UnitPsi implements SnapshotContributor {
     }
 
     /**
-     * Tests whether a retained pylon of the owner powers a building center.
+     * Tests whether a Pylon of the owner in the provider list powers a building center.
      *
      * @param owner     the player requiring power
      * @param positionX the building center horizontal coordinate
      * @param positionY the building center vertical coordinate
-     * @return {@code true} if a retained same-owner pylon covers the point, {@code false} otherwise
+     * @return {@code true} if a Pylon of the owner in the provider list covers the point, {@code false} otherwise
      * @throws IllegalStateException if the provider has no sprite
      */
     public boolean isPowered(int owner, int positionX, int positionY) {
@@ -118,11 +118,12 @@ public final class UnitPsi implements SnapshotContributor {
 
 
     /**
-     * Initializes the provider once, then completes its initialization order.
+     * Adds a Pylon to the provider list unless it is already in it, then issues its {@code units.dat} Return to Idle order and completes its
+     * order.
      *
-     * @param unit             the completed pylon
+     * @param unit             the completed Pylon
      * @param instructionLimit the image and order instruction budget
-     * @throws IllegalStateException if the unit is not a Pylon
+     * @throws IllegalStateException if the unit is not a Pylon, has no sprite or the psi field graphics cannot be read
      * @throws NullPointerException  if the world was built without game data
      */
     public void initializeProvider(@NotNull Unit unit, int instructionLimit) {
@@ -284,9 +285,9 @@ public final class UnitPsi implements SnapshotContributor {
     }
 
     /**
-     * Removes power membership and its separate pooled field sprite during pylon destruction.
+     * Takes a dying Pylon out of the provider list, requests the building power refresh and deletes its psi field sprite.
      *
-     * @param unit the destroyed pylon
+     * @param unit the dying Pylon
      */
     public void removeProvider(@NotNull Unit unit) {
         Unit previous = unit.getPreviousPsiProvider();

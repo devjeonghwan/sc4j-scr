@@ -45,7 +45,7 @@ public final class OrderPool {
     public static final int SAVE_RECORD_SIZE = 0x14;
 
     /**
-     * The entity index of the first order: the native table index.
+     * The entity index of the first order: {@code 0}, as in the native order table.
      */
     static final int INDEX_BASE = 0;
 

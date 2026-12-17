@@ -34,12 +34,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Runs the iscript interpreter of sprite images: the per-frame image scripts, animation requests, image and sprite creation, the sprite effect
- * updates and the image replacements of units.
+ * Runs the iscript interpreter of sprite images: the iscript of every image each frame, animation requests, image and sprite creation, the sprite
+ * effect updates and the image replacements of units.
  * <p>
- * An image script is the game's iscript program ({@link GameData#getIscriptProgram}) of SC:R instructions on the engine animation contracts,
- * run by the game's {@link IscriptRunner} on the visual state of the image's pool. A nonzero wait decrements and returns on that invocation,
- * also when it becomes zero. Animation requests use the image request gate. The bounded image preview accepts only the checked operations.
+ * An image runs the game's iscript program ({@link GameData#getIscriptProgram}) of SC:R instructions on the engine animation contracts, run by
+ * the game's {@link IscriptRunner} on the visual state of the image's pool. A nonzero wait counts down by one and ends that invocation, also when
+ * it becomes zero. Animation requests pass the animation request gate. The bounded image preview runs only the checked operations.
  */
 public final class IscriptExecutor {
     /**
@@ -411,9 +411,9 @@ public final class IscriptExecutor {
     private int executionDepth;
 
     /**
-     * Creates a {@link IscriptExecutor} instance for one game.
+     * Creates an {@link IscriptExecutor} instance for one game.
      *
-     * @param game the game this system belongs to
+     * @param game the game whose images the executor runs
      */
     public IscriptExecutor(@NotNull Game game) {
         this.game   = game;
@@ -585,10 +585,9 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Invokes the checked image-only instruction subset for manual inspection.
+     * Runs one bounded invocation of an image's iscript without a unit context, for inspection outside the frame loop.
      * <p>
-     * This does not schedule a game frame. Unsupported operations and instruction-limit exhaustion stop at the offending offset; changes from
-     * preceding instructions remain available for inspection.
+     * An unsupported operation or a used-up limit stops at the failing offset; the changes of the instructions before it stay.
      *
      * @param image            the inspected image
      * @param sprite           the image's sprite
@@ -611,11 +610,10 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Invokes an isolated sprite's image list in forward list order.
+     * Runs the images of a sprite in list order without a unit context, for inspection outside the frame loop.
      * <p>
-     * The next existing image is taken before each invocation. Newly created images run Init immediately but are not revisited during that traversal.
-     * This is a manual invocation boundary, not a world frame scheduler. The cloak and warp-in flash draw functions are updated before the script of
-     * their image runs.
+     * The next image is taken before each image runs. An image created during the pass runs its Init script at once and is not visited again in that
+     * pass. The cloak and warp-in flash draw functions are updated before the script of their image runs.
      *
      * @param sprite           the inspected sprite
      * @param instructionLimit the shared instruction limit, including nested image Init
@@ -629,10 +627,9 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Invokes the image updates and scripts of a sprite's images in list order.
+     * Runs the image updates and scripts of a sprite's images in list order, with the unit context the caller gives.
      * <p>
-     * The caller supplies the scheduling boundary and the current unit context. The next image is taken before each invocation, also when the current
-     * image ends.
+     * The next image is taken before each image runs, also when the current image ends.
      *
      * @param sprite           the allocated sprite
      * @param unit             the active unit context, or {@code null}
@@ -683,7 +680,7 @@ public final class IscriptExecutor {
             int imageIndex = sprite.getImages().indexOf(image);
             SpriteImage nextImage = imageIndex + 1 < sprite.getImages().size() ? sprite.getImages().get(imageIndex + 1) : null;
 
-            // Update the cloak and warp-in draw functions here.
+            // Updates the cloak and warp-in flash draw functions before the image's script runs.
             if (image.getModifier() >= SpriteImage.MODIFIER_FIRST_CLOAK && image.getModifier() <= SpriteImage.MODIFIER_LAST_CLOAK) {
                 UnitCloaking.updateImageCloak(image, unit);
             }
@@ -736,8 +733,8 @@ public final class IscriptExecutor {
     /**
      * Requests an animation on every image of a sprite, reading the next image after each call.
      * <p>
-     * After a call ends and recycles an image, dispatch continues over the free image list. Entries whose request gate ignores the animation are
-     * passed over; a request that would execute freed storage fails explicitly.
+     * After a call ends and recycles an image, the dispatch goes on over the free image list. Free images whose request gate ignores the animation
+     * are passed over; a request that would run on a free image throws.
      *
      * @param sprite           the allocated sprite
      * @param unit             the current unit context, or {@code null}
@@ -862,10 +859,10 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Runs the primary active sprite effect loop.
+     * Runs the active sprite effects of the sprite effect pool: updates the explored flags or the placement box of each sprite that is not
+     * hidden, runs the sprite's images and frees a sprite effect whose sprite has no image left.
      * <p>
-     * The next sprite effect and image are taken before each invocation. The caller supplies the scheduling boundary. The later timestamp and
-     * execution-scope paths and the secondary pool are excluded.
+     * The next sprite effect and image are taken before each one runs. The secondary sprite effects are left out ({@link #updateSpriteEffects}).
      *
      * @param instructionLimit the shared instruction bound for each sprite invocation
      * @throws IllegalArgumentException if the limit is not positive
@@ -982,13 +979,14 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Allocates a standalone sprite effect with its sprite, preserving the failure-list insertion.
+     * Allocates a sprite effect and creates its sprite ({@link #createSprite}). When the sprite cannot be created, the sprite effect goes back to
+     * the free list ({@link SpriteEffectPool#finishInitialization}).
      *
      * @param spriteType       the {@code sprites.dat} index
-     * @param positionX        the requested X coordinate, truncated by the sprite constructor
-     * @param positionY        the requested Y coordinate, truncated by the sprite constructor
+     * @param positionX        the X coordinate, truncated to an unsigned WORD
+     * @param positionY        the Y coordinate, truncated to an unsigned WORD
      * @param owner            the owner byte
-     * @param instructionLimit the limit for the actual sprite Init invocation
+     * @param instructionLimit the instruction limit of the sprite's Init
      * @return the initialized sprite effect, or {@code null} on allocation or bounds failure
      * @throws IllegalArgumentException if the limit is not positive
      * @throws IllegalStateException    if the sprite effect pool is missing
@@ -1016,12 +1014,13 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Creates the hidden startup sprite effect ({@link SpriteIds#CURSOR_MARKER}) after pool linking.
+     * Creates the hidden startup sprite effect ({@link SpriteIds#CURSOR_MARKER}) at {@code (0, 0)} and keeps it in the sprite system
+     * ({@link org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem#setStartupSpriteEffect}).
      * <p>
-     * The caller must establish fresh pools first. Failed startup allocation stops before publication instead of being treated as optional.
+     * Called once, after the sprite effect pool is established and before any sprite effect is allocated.
      *
-     * @param instructionLimit the limit for the actual sprite Init invocation
-     * @throws IllegalStateException if the storage is not fresh or the allocation fails
+     * @param instructionLimit the instruction limit of the sprite's Init
+     * @throws IllegalStateException if the sprite effect pool is missing or not empty, a startup sprite effect exists or the allocation fails
      */
     public void initializeSpriteEffects(int instructionLimit) {
         SpriteEffectPool pool = this.game.getSpriteSystem().getSpriteEffectPool();
@@ -1047,12 +1046,12 @@ public final class IscriptExecutor {
     /**
      * Allocates and initializes a sprite.
      * <p>
-     * Coordinates are stored decoded. Registration retains the storage key and DWORD value. Image Init executes before dimensions, registration and
-     * row insertion; unsupported Init effects remain explicit.
+     * A position outside the map or no free slot for the main image frees the slot again and returns {@code null}. The main image runs its Init
+     * script before the sprite takes the dimensions of its GRP, registers with the value {@code 0} and joins the row list of its position.
      *
      * @param spriteType       the {@code sprites.dat} index
-     * @param positionX        the unsigned WORD horizontal coordinate
-     * @param positionY        the unsigned WORD vertical coordinate
+     * @param positionX        the horizontal coordinate, truncated to an unsigned WORD
+     * @param positionY        the vertical coordinate, truncated to an unsigned WORD
      * @param owner            the owner byte
      * @param unit             the active unit context, or {@code null}
      * @param instructionLimit the shared limit for image Init
@@ -1349,17 +1348,18 @@ public final class IscriptExecutor {
     /**
      * Creates an image, links it into the sprite before its Init script and runs the script within a bounded invocation.
      * <p>
-     * The sprite and the unit context must already exist. An image that its Init script ends is returned recycled.
+     * Without a reference image or in an empty sprite, the image becomes the main image at the head of the list; otherwise it goes above the
+     * reference image. After Init, an image with directional frames takes the direction. An image that its Init script ends is returned recycled.
      *
      * @param sprite           the owning sprite
      * @param referenceImage   the insertion reference, required when the sprite list is not empty
      * @param imageType        the {@code images.dat} index
      * @param offsetX          the initial horizontal position byte
      * @param offsetY          the initial vertical position byte
-     * @param direction        the post-Init direction byte
+     * @param direction        the direction byte applied after Init
      * @param unit             the unit context, or {@code null}
-     * @param instructionLimit the shared diagnostic instruction limit for Init and child images
-     * @return the allocated image storage, including if Init recycled it, or {@code null} on exhaustion
+     * @param instructionLimit the shared instruction limit for Init and child images
+     * @return the allocated image, also when its Init script recycled it, or {@code null} when no image slot is free
      * @throws IllegalArgumentException if the instruction limit is not positive
      * @throws IllegalStateException    if the image pool is missing or a nonempty sprite lacks an attached reference image
      */
@@ -1726,7 +1726,7 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Creates the mineral carry image of a worker and its Init overlays from the image pool.
+     * Creates the mineral carry image above the worker's main image at its special overlay offset and runs its Init script.
      *
      * @param worker           the carrying worker
      * @param small            whether the final partial resource chunk uses {@link ImageIds#MINERAL_CHUNK_TYPE2}
@@ -1739,7 +1739,7 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Creates the refinery-specific gas carry image from the shared image pool.
+     * Creates the gas carry image of a refinery type above the worker's main image at its special overlay offset and runs its Init script.
      *
      * @param worker           the carrying worker
      * @param refineryType     the refinery unit type

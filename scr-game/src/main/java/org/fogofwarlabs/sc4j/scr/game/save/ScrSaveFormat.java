@@ -41,7 +41,7 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return {@value #NAME}
+     * @return the name of the format for people, {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -49,7 +49,7 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the file name extension of the format's files, without the dot, such as {@code sc4r}
+     * @return the file name extension of the format's files, without the dot, such as {@code snx}
      */
     @Override
     public @NotNull String getFileExtension() {

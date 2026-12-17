@@ -20,7 +20,7 @@ import java.nio.ByteOrder;
 import java.util.*;
 
 /**
- * Holds the lobby table of an SC:R game room: the twelve records (eight players and four observers), the game settings message
+ * Holds the lobby table of an SC:R room: the records of the twelve room slots (eight player slots and four observer slots), the game settings message
  * {@code 0x4a} with the map's template, and the lobby data {@code 0x69} with the slot colors and locks.
  * <p>
  * It derives both messages from a map and game options ({@link #create}), checks the slot requests (races, colors, computers, forces,
@@ -29,16 +29,16 @@ import java.util.*;
  */
 public final class LobbyTable {
     /**
-     * The number of lobby records: eight players and four observers.
+     * The number of room slots: eight player slots and four observer slots.
      */
     public static final int RECORDS = PlayerTable.PLAYABLE_PLAYER_SLOTS + PlayerTable.OBSERVER_SLOTS;
     /**
-     * The per-slot byte without a saved slot, its reset value. The byte names the saved record slot a lobby slot's player
-     * plays in a saved game; {@code 0x48} carries the eight player bytes to every client.
+     * The per-slot byte without a saved slot, its reset value. The byte names the saved record slot a room slot's player
+     * plays in a saved game; {@code 0x48} carries the eight player bytes to every machine.
      */
     public static final int NO_SAVED_SLOT = 8;
     /**
-     * The player id of the room's host.
+     * The network player ID of the room's host.
      */
     public static final int HOST_PLAYER_ID = 0;
 
@@ -468,15 +468,15 @@ public final class LobbyTable {
     }
 
     /**
-     * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings message, the lobby
-     * records and the lobby data. Every record keeps its player id, also an open record that names the player who released it. The observer
-     * records keep the ids and names of their observers. The template forces a reset restores are a team game's team forces
-     * ({@link RoomGameOptions#getTeamForce}), else the map forces of {@code 0x4a}. The table is a new game's: a saved game's start gives an
-     * id only to a human.
+     * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings message, the records
+     * of the room slots and the lobby data. Every record keeps its network player ID, also an open record that names the player who released
+     * it. The observer slots' records keep the network player IDs and names of their observers. The template forces a reset restores are a
+     * team game's team forces ({@link RoomGameOptions#getTeamForce}), else the map forces of {@code 0x4a}. The table is a new game's: a saved
+     * game's start gives a network player ID only to a human.
      *
      * @param options      the game options
      * @param gameSettings the game settings message {@code 0x4a}
-     * @param records      the twelve lobby records
+     * @param records      the records of the twelve room slots
      * @param lobbyData    the lobby data of {@code 0x69} after its id
      * @return the created {@link LobbyResolution.Table} instance
      */
@@ -588,7 +588,7 @@ public final class LobbyTable {
     }
 
     /**
-     * Reads the slot ID of a lobby record: a player record keeps its index and the observer records follow
+     * Returns the slot ID of a room slot: a player slot keeps its index and the observer slots follow
      * {@link PlayerTable#FIRST_OBSERVER_SLOT}.
      *
      * @param index the record index
@@ -668,7 +668,7 @@ public final class LobbyTable {
      * Creates a {@link LobbyTable} instance from copies of its parts; the template types are the game settings' while they are known.
      *
      * @param tileset      the map tileset, whose hidden colors no slot may take
-     * @param records      the twelve lobby records
+     * @param records      the records of the twelve room slots
      * @param gameSettings the game settings message {@code 0x4a}, or an empty array while it is not known
      * @param lobbyData    the lobby data of {@code 0x69} after its id: the custom color flag, eight bytes that keep the map colors, the eight color locks, the eight slot colors, {@code 128} more bytes
      */
@@ -692,14 +692,14 @@ public final class LobbyTable {
 
     /**
      * @param index the record index, {@code 0..11} ({@code 8..11} are the observer slots {@code 0x80..0x83})
-     * @return the lobby record
+     * @return the room slot's record
      */
     public @NotNull MeleeGameSetup.PlayerRecord getRecord(int index) {
         return this.records[index];
     }
 
     /**
-     * Sets a lobby record.
+     * Sets the record of a room slot.
      *
      * @param index  the record index, {@code 0..11}
      * @param record the record
@@ -709,7 +709,7 @@ public final class LobbyTable {
     }
 
     /**
-     * @return a copy of the twelve lobby records
+     * @return a copy of the records of the twelve room slots
      */
     public @NotNull MeleeGameSetup.PlayerRecord @NotNull [] getRecords() {
         return this.records.clone();
@@ -836,7 +836,7 @@ public final class LobbyTable {
      * Creates a {@link LobbyTable} instance with this table's map (the tileset, size, forces and selectable races of {@code 0x4a}) and other
      * records, whose types and races become the template types and races and the saved types.
      *
-     * @param records   the twelve lobby records
+     * @param records   the records of the twelve room slots
      * @param lobbyData the lobby data of {@code 0x69} after its id
      * @return the created {@link LobbyTable} instance
      * @throws IllegalStateException if the game settings are not known
@@ -859,7 +859,7 @@ public final class LobbyTable {
 
     /**
      * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves ({@link LobbyResolution}),
-     * from what every client holds alike: the live records, the game settings message {@code 0x4a} (template types and
+     * from what every machine holds alike: the live records, the game settings message {@code 0x4a} (template types and
      * races, saved types, the map forces and flags, the selectable-race bytes, the tileset) and the lobby data
      * {@code 0x69} (colors, locks, kept bytes), and the game options.
      *
@@ -1053,7 +1053,7 @@ public final class LobbyTable {
      * <li>the slot choice: in Use Map Settings outside a saved game the first open slot of the force with the most open slots, in a saved
      * game that keeps its slots in place the player's saved lobby slot, otherwise the first open slot of the game type;</li>
      * <li>every record the player already holds becomes an open slot of its kind ({@link #TYPE_OPEN}, an observer slot
-     * {@link #TYPE_OBSERVER_OPEN}) and gives up its saved slot; it keeps the player's id and name, its race and force;</li>
+     * {@link #TYPE_OBSERVER_OPEN}) and gives up its saved slot; it keeps the player's network player ID and name, its race and force;</li>
      * <li>a choice that is not an open player slot falls back to the first open observer slot that is not pending
      * ({@link #reserveObserverSlot}), so a player slot the player released takes the player again;</li>
      * <li>in a saved game the chosen slot takes the player's record slot as its saved slot ({@link #assignSavedSlot}); a
@@ -1068,7 +1068,7 @@ public final class LobbyTable {
      * @param pendingSlots the twelve pending slot flags, updated in place
      * @param savedSlots   the twelve per-slot saved slots of a saved game, updated in place, or {@code null} for a new game
      * @param savedRaces   the saved game's lobby races by saved lobby slot, or {@code null} for a new game
-     * @param playerId     the player's id
+     * @param playerId     the player's network player ID
      * @param name         the player's name
      * @param lobbySlot    the player's saved lobby slot {@code 0..7}, unused in a new game
      * @param recordSlot   the player's saved record slot {@code 0..7}, unused in a new game

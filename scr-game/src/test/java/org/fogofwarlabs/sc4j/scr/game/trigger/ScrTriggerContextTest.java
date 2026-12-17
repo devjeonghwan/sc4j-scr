@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  * is the contract: the count-cache state packs the preparation flag and the prepared location ({@code flag | location << 8}), and the list
  * heads hold link DWORDs.
  * <p>
- * The state hash and its breakdown are compared with fixed values: peers and replays compare these diagnostic hashes, so the fold order and the
+ * The state hash and its breakdown are compared with fixed values: machines and replays compare these diagnostic hashes, so the fold order and the
  * value of every part are the contract.
  */
 final class ScrTriggerContextTest {
@@ -115,7 +115,7 @@ final class ScrTriggerContextTest {
     /*
      * The state hash fixtures: a player of the upper mission objectives, a map string, gap bytes of the count cache, a classic address, the
      * classic address of the storage region of the hashed address space, the player whose pending result byte in the trigger globals is the
-     * initially active byte of player 0 and the local player of another peer.
+     * initially active byte of player 0 and the local player of another machine.
      */
     private static final int UPPER_OBJECTIVES_PLAYER = 9;
     private static final int MAP_STRING = 7;

@@ -122,14 +122,14 @@ public final class UnitHallucination {
     }
 
     /**
-     * Converts a unit, its subunit and a Reaver's stored Scarabs into hallucinations.
+     * Converts a unit, its subunit and a Reaver's stored Scarabs into hallucinations. A Carrier releases its Interceptors.
      *
      * @param unit                       the unit to convert
      * @param preserveNegativeTypeCounts the accounting compatibility flag
      * @param replayObservation          whether the game is observed as a replay (every player is seen)
-     * @param localPlayer                the local player
+     * @param localPlayer                the player slot of the local player
      * @param instructionLimit           the order budget of killed Interceptors
-     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE}, required state is absent or a Reaver has fewer stored Scarabs than its hangar count
+     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} and is no added type, required state is absent or a Reaver has fewer stored Scarabs than its hangar count
      * @throws NullPointerException          if the world was built without game data
      */
     public void convertToHallucination(@NotNull Unit unit,

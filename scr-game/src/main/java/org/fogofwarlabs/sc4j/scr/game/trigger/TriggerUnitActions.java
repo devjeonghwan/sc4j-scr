@@ -326,7 +326,7 @@ public final class TriggerUnitActions {
         }
 
         if (providesSpace && remove) {
-            // A transport is not hidden now: its Die order hides it, then it is killed.
+            // A transport is not hidden here: its Die order hides it, then it is killed.
             unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_HIDE_ON_DEATH);
             this.game.getUnitLifecycle().kill(unit, Integer.MAX_VALUE);
 
@@ -522,7 +522,7 @@ public final class TriggerUnitActions {
      * <p>
      * The creep of a creep building ({@link CreepField#addBuilding}) is added before the placement, so an unplaceable unit
      * leaves it. A placed unit of any type is then finished in this order: a creep spreader provides creep again as a
-     * completed unit, an add-on becomes neutral, a grounded Terran building connects an add-on, the computer AI adopts the
+     * completed unit, an add-on becomes neutral, a grounded Terran building connects an add-on, the computer player adopts the
      * unit, the building power refresh is requested, and resource types receive their resources.
      *
      * @param unitType         the {@code units.dat} type
@@ -705,7 +705,7 @@ public final class TriggerUnitActions {
 
     /**
      * Finishes a placed created unit of any type: a creep spreader provides creep again as a completed unit, an add-on becomes
-     * neutral, a grounded Terran building connects an add-on, the computer AI adopts the unit, the building power refresh is
+     * neutral, a grounded Terran building connects an add-on, the computer player adopts the unit, the building power refresh is
      * requested, and a geyser or a completed refinery receives its gas and a mineral field its minerals.
      *
      * @param units            the unit type table
@@ -838,7 +838,7 @@ public final class TriggerUnitActions {
 
     /**
      * Applies Modify Unit Hit Points to one unit: the hit points become the unsigned {@code 32}-bit percentage of the
-     * maximum (at least one eighth-bit unit); hallucinations and Broodlings then receive their default removal timer.
+     * maximum, at least {@code 1/256} of a hit point; hallucinations and Broodlings then receive their default removal timer.
      *
      * @param unit             the unit
      * @param percent          the percentage
@@ -931,7 +931,7 @@ public final class TriggerUnitActions {
 
     /**
      * Applies Modify Unit Hanger Count to a Carrier or Reaver: up to {@code count} subordinates (Interceptors or Scarabs)
-     * are added while the requirement test accepts another one (represented by {@link UnitHangar#canBuildFighter}); each
+     * are added while the requirement test ({@link UnitHangar#canBuildFighter}) accepts another one; each
      * is constructed at the parent, completed, linked to its parent and hidden in the inside hangar list.
      *
      * @param unit             the unit
@@ -987,8 +987,8 @@ public final class TriggerUnitActions {
     }
 
     /**
-     * Drops the targets of every unit of a player whose weapon-targeting order targets a unit of a player it is now
-     * allied with, unless the target is still an enemy.
+     * Drops the order target of every unit of a player whose weapon-targeting order targets a unit of a player that the
+     * owner does not treat as an enemy, unless the unit still treats the target as an enemy.
      *
      * @param owner the player whose units drop their targets
      * @throws NullPointerException          if the world was built without game data

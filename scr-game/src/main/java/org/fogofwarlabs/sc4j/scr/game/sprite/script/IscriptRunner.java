@@ -42,9 +42,9 @@ import org.jetbrains.annotations.Nullable;
  * failing instruction; a used-up budget fails with an {@link InstructionBudgetExhaustedException} before the instruction runs. An update without
  * a budget gives its instructions an unlimited budget that it never takes from and stores the offset only when the program waits or ends.
  * <p>
- * Determinism contract: instructions run in program order, each draws from the game generator, and the runner itself draws nothing. An update
- * that runs more instructions than the instruction limit without pausing, or runs past the end of its program, fails with an
- * {@link IllegalStateException}.
+ * Determinism contract: instructions run in program order and draw random values only from the game's random generator; the runner itself draws
+ * nothing. An update that runs more instructions than the instruction limit without pausing, or runs past the end of its program, fails with
+ * an {@link IllegalStateException}.
  */
 public final class IscriptRunner implements AnimationInterpreter {
     /**

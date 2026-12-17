@@ -222,10 +222,10 @@ public final class UnitSounds implements SoundEffects {
     /**
      * Returns the values the game took in the tick that raised a held sound ({@link SoundEffect#findValues}).
      * <p>
-     * The values hold the sound ID and the voice.
+     * The values hold the sound id and the voice.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the values, or {@code null} for a sound without values
+     * @return the values
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -258,8 +258,8 @@ public final class UnitSounds implements SoundEffects {
      *
      * @param soundId   the sound id
      * @param source    the sprite that raised the sound
-     * @param positionX the horizontal position WORD in pixels
-     * @param positionY the vertical position WORD in pixels
+     * @param positionX the horizontal position WORD in map pixels
+     * @param positionY the vertical position WORD in map pixels
      */
     public void playAt(int soundId, @NotNull Sprite source, int positionX, int positionY) {
         GameMap map = this.game.getMap();
@@ -282,8 +282,8 @@ public final class UnitSounds implements SoundEffects {
      * the map included. The sound has no voice.
      *
      * @param soundId   the sound id
-     * @param positionX the horizontal position in pixels
-     * @param positionY the vertical position in pixels
+     * @param positionX the horizontal position in map pixels
+     * @param positionY the vertical position in map pixels
      */
     public void playAtPosition(int soundId, int positionX, int positionY) {
         this.add(soundId, null, positionX, positionY);

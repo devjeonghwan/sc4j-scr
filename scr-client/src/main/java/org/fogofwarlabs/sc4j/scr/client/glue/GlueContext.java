@@ -85,7 +85,7 @@ public final class GlueContext {
      * @param missionNames the campaign episode entry names ({@code gluHist.json})
      * @param navigator    the glue flow
      * @param flicLayout   the high definition video placements ({@code rez/flc.json})
-     * @param folders      the install folders of IDs, maps and replays
+     * @param folders      the folders of IDs, maps and replays
      * @param settings     the menu choices kept across starts
      */
     public GlueContext(@NotNull ClientContext client,
@@ -200,7 +200,7 @@ public final class GlueContext {
 
     /**
      * @param tileset a tileset index
-     * @return the client's interface data of the tileset (tile groups, minimap colors), loaded once per run
+     * @return the client's interface data of the tileset (tile groups, minimap colours), loaded once per run
      * @throws IOException if the tileset cannot be read
      */
     public @NotNull InterfaceAssets getTilesetAssets(int tileset) throws IOException {
@@ -314,7 +314,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the install folders of IDs, maps and replays
+     * @return the folders of IDs, maps and replays
      */
     public @NotNull GlueFolders getFolders() {
         return this.folders;
@@ -351,7 +351,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return {@code true} if Brood War was chosen instead of the original game, {@code false} otherwise
+     * @return {@code true} if Brood War is chosen, {@code false} for StarCraft
      */
     public boolean isExpansion() {
         return this.expansion;
@@ -360,7 +360,7 @@ public final class GlueContext {
     /**
      * Sets the selected game edition.
      *
-     * @param expansion {@code true} for Brood War, {@code false} for the original game
+     * @param expansion {@code true} for Brood War, {@code false} for StarCraft
      */
     public void setExpansion(boolean expansion) {
         this.expansion = expansion;
@@ -491,7 +491,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the screen the multiplayer screens return to after a lobby or a canceled game creation: the channel chat over Beacon.Link, the game list on the local network
+     * @return the screen the multiplayer screens return to after a lobby or a cancelled game creation: the channel chat over Beacon.Link, the game list on the local network
      */
     public GlueNavigator.@NotNull Destination getMultiplayerHome() {
         return this.beaconLinkSelected ? GlueNavigator.Destination.CHANNEL_CHAT : GlueNavigator.Destination.GAME_LIST;
@@ -614,7 +614,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the folder of the run player's single player saved games
+     * @return the folder of the run player's single-player saved games
      */
     public @NotNull Path getSaveDirectory() {
         return this.folders.getSaveDirectory(this.client.getPlayer());

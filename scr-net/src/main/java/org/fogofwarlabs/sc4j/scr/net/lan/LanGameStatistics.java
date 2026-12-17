@@ -8,15 +8,15 @@ import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The game statistics of a LAN game: the game description that the provider session gives every joiner with the game
+ * Holds the game statistics of a LAN game: the game description that the provider session gives every joiner with the game
  * information, and that the game advertisement is built from ({@link LanGameAdvertisement}).
  * <p>
  * The statistics string holds lower case hexadecimal fields, each ended by a comma and left empty when it holds its
  * default: the saved game ID, the map size (the width and the height in units of {@code 32} tiles, one digit each), the human
  * players with the maximum players (one digit each), the game speed, the map status, the game type, a zero byte, the
- * subtype, the network turn rate, the tileset and the replay flag. The host name and the map name follow, each ended by
+ * subtype, the turns per second, the tileset and the replay flag. The host name and the map name follow, each ended by
  * a carriage return. A further carriage return starts the slot count tail: the marker {@code feedda7a}, the observers
- * present with the observer limit (one digit each), the closed slots and the network turn rate.
+ * present with the observer limit (one digit each), the closed slots and the turns per second.
  */
 public final class LanGameStatistics {
     /**
@@ -301,7 +301,7 @@ public final class LanGameStatistics {
      * @param mapStatus      the map status
      * @param gameType       the game type ID
      * @param subtype        the game type's subtype
-     * @param turnRate       the network turns per second
+     * @param turnRate       the turns per second
      * @param tileset        the map's tileset
      * @param replay         {@code true} if the game is a replay
      * @param hostName       the host's name
@@ -408,7 +408,8 @@ public final class LanGameStatistics {
     }
 
     /**
-     * @return the network turns per second
+     * @return the turns per second
+
      */
     public int getTurnRate() {
         return this.turnRate;

@@ -33,8 +33,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One LAN multiplayer client: the network it lists, hosts and joins games on ({@link NetworkProvider}: the LAN discovery and UDP on the
- * local network, open from the game list on, or Beacon.Link), and once a game is created or joined the game socket
+ * Holds the parts of one LAN multiplayer client: the network it lists, hosts and joins games on ({@link NetworkProvider}: the LAN discovery
+ * and UDP on the local network, open from the game list on, or Beacon.Link), and once a game is created or joined the game socket
  * ({@link GameProxySocket}), the provider session ({@link ProviderSession}) and the lobby ({@link LanLobby}), the same on every network.
  * The glue screens drive it with {@link #update()} once per frame; after the lobby's countdown the game takes the session's turn stream
  * over ({@link #createTurnTransport()}), and the network thread ({@link RoomNetworkLoop}) pumps the session in a game work scope opened in the
@@ -152,7 +152,7 @@ public final class LanClient implements ScrRoomClient {
      */
     private int gameFlags;
     /**
-     * The network turn rate a hosted game is created with ({@link #setTurnRate}).
+     * The turns per second a hosted game is created with ({@link #setTurnRate}).
      */
     private int turnRate;
 
@@ -169,7 +169,7 @@ public final class LanClient implements ScrRoomClient {
      */
     private @NotNull ScrSaveFormat saveFormat;
     /**
-     * Whether the last join failed because no saved game of the advertised save id was found.
+     * Whether the last join failed because no saved game of the advertised save ID was found.
      */
     private boolean savedGameMissing;
 
@@ -305,12 +305,12 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Sets the network turn rate of the next hosted game ({@code net_turn_rate}): its advertisement and its lobby carry it, every player's game
-     * takes it for its lockstep turns. {@link #DYNAMIC_TURN_RATE} hosts the provider's default turns per second
+     * Sets the turns per second of the next hosted game ({@code net_turn_rate}): its advertisement and its room carry them, and every
+     * machine's game runs its lockstep turns at them. {@link #DYNAMIC_TURN_RATE} hosts the provider's default turns per second
      * ({@link ProviderSession#DEFAULT_TURNS_PER_SECOND}) and adds {@link #DYNAMIC_TURN_RATE_FLAG} to the advertised game flags.
      *
      * @param turnRate the turns per second, one of {@link #TURN_RATES}, or {@link #DYNAMIC_TURN_RATE}
-     * @throws IllegalArgumentException if the turn rate is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
+     * @throws IllegalArgumentException if the value is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
      */
     @Override
     public void setTurnRate(int turnRate) {
@@ -322,17 +322,17 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * @return the turns per second a hosted game advertises: the chosen turn rate, or the provider's default for {@link #DYNAMIC_TURN_RATE}
+     * @return the turns per second a hosted game advertises: the chosen value, or the provider's default for {@link #DYNAMIC_TURN_RATE}
      */
     private int getHostedTurnRate() {
         return this.turnRate == DYNAMIC_TURN_RATE ? ProviderSession.DEFAULT_TURNS_PER_SECOND : this.turnRate;
     }
 
     /**
-     * Adds {@link #DYNAMIC_TURN_RATE_FLAG} to the game flags of a hosted game when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}.
+     * Adds {@link #DYNAMIC_TURN_RATE_FLAG} to the game flags of a hosted game when the chosen turns per second are {@link #DYNAMIC_TURN_RATE}.
      *
      * @param flags the game flags of a hosted game
-     * @return the flags with {@link #DYNAMIC_TURN_RATE_FLAG} when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}
+     * @return the flags with {@link #DYNAMIC_TURN_RATE_FLAG} when the chosen turns per second are {@link #DYNAMIC_TURN_RATE}
      */
     private int addTurnRateFlag(int flags) {
         return this.turnRate == DYNAMIC_TURN_RATE ? flags | DYNAMIC_TURN_RATE_FLAG : flags;
@@ -347,7 +347,7 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Returns the latency bars of a lobby slot's player in this client's game ({@link NetworkTimingUtils#getLatencyBars(ProviderSession, int, int)}).
+     * Returns the latency bars of a room slot's player in this client's game ({@link NetworkTimingUtils#getLatencyBars(ProviderSession, int, int)}).
      *
      * @param player the player id, or {@code -1} for a slot without a player
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
@@ -445,7 +445,7 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * @return {@code true} if the last join failed because no saved game of the advertised save id was found, {@code false} otherwise
+     * @return {@code true} if the last join failed because no saved game of the advertised save ID was found, {@code false} otherwise
      */
     @Override
     public boolean isSavedGameMissing() {
@@ -565,7 +565,7 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own
+     * Hosts a multiplayer saved game using its saved lobby and advertised save ID. Each machine uses the map in its own
      * saved file; the host does not start a map transfer.
      *
      * @param gameName the advertised game name
@@ -717,7 +717,8 @@ public final class LanClient implements ScrRoomClient {
             ProviderSession.JoinState joinState = current.pollJoin();
 
             if (joinState == ProviderSession.JoinState.JOINED) {
-                // A saved game requires a local file with the advertised id in the map folders.
+                // A saved game requires a local file with the advertised save ID in the map folders.
+
                 GameInformation listed = this.getGameInformation();
                 SavedGame saved = null;
 

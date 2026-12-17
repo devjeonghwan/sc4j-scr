@@ -145,7 +145,7 @@ final class GameCheatsTest {
     /**
      * Starts a network game of human players on {@value #NETWORK_MAP} and runs its first frames.
      *
-     * @param humans the human players, one peer each
+     * @param humans the human players, one machine each
      * @return the started game
      * @throws IOException if the map cannot be read or a game cannot start
      */

@@ -108,7 +108,7 @@ public final class UnitNuclear {
      */
     private static final int LAUNCH_ALERT_TIMER = 45;
     /**
-     * The height above the target at which the Missile reappears.
+     * The height in map pixels above the target at which the Missile reappears.
      */
     private static final int DESCENT_HEIGHT = 320;
     /**
@@ -116,7 +116,7 @@ public final class UnitNuclear {
      */
     private static final int DESCENT_DIRECTION = FlingyMotionUtils.DIRECTION_HALF_TURN;
     /**
-     * The distance to the target at which the Missile detonates.
+     * The distance in map pixels to the target at which the Missile detonates.
      */
     private static final int DETONATION_DISTANCE = 10;
 
@@ -133,7 +133,7 @@ public final class UnitNuclear {
      * Cancels a Nuclear Missile: the Ghost loses its dot reference and the connected unit restarts its order.
      *
      * @param units   the unit type table
-     * @param missile the canceled Missile
+     * @param missile the cancelled Missile
      */
     public static void cancel(@NotNull ScrUnitTypeView units, @NotNull Unit missile) {
         Unit connected = missile.getParentUnit();
@@ -350,8 +350,8 @@ public final class UnitNuclear {
     }
 
     /**
-     * Rises off the map, waits, reappears above the target and detonates. The arrival frame already tests the detonation signal unless the game is a
-     * legacy replay ({@link GameRulesVersion#detonatesOnArrival}).
+     * Rises off the map, waits, reappears above the target and detonates. The arrival frame already tests the detonation signal unless the rules
+     * version of the game tests it on the next frame ({@link GameRulesVersion#detonatesOnArrival}).
      *
      * @param missile          the Nuclear Missile
      * @param instructionLimit the order and script budget

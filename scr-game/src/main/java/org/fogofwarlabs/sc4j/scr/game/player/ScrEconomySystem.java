@@ -307,10 +307,10 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Returns the SC:R unit type id of a unit type: its content index for a native type, the added type id for an added one.
+     * Returns the SC:R unit type ID of a unit type: its content index for a native type, the added type ID for an added one.
      *
      * @param type the unit type
-     * @return the SC:R unit type id
+     * @return the SC:R unit type ID
      */
     private int toUnitType(@NotNull UnitType type) {
         return UnitTypeIdUtils.toUnitTypeId(this.requireGame().getEngineGame().getContent().getDefinition(), type);

@@ -32,9 +32,9 @@ public final class ScrMove extends ScrInstruction implements ScrModeOneStep {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      * @throws IllegalStateException         if the context has no unit
      * @throws UnsupportedOperationException if a bounded update meets the instruction and does not run it
@@ -62,7 +62,7 @@ public final class ScrMove extends ScrInstruction implements ScrModeOneStep {
      * @param interpreter  the mode-one interpreter
      * @param game         the game, whose random generator the instruction may draw
      * @param unit         the unit whose speed modifiers the instruction may apply
-     * @param nextPosition the offset after the instruction
+     * @param nextPosition the program position after the instruction
      */
     @Override
     public void stepModeOne(@NotNull IscriptModeOneInterpreter interpreter, @NotNull Game game, @NotNull Unit unit, int nextPosition) {

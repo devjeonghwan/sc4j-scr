@@ -15,7 +15,7 @@ import java.util.List;
  */
 final class FrameTextureCacheTest {
     /**
-     * The positions of the frame, the relation and the flip in a frame key, as the classic scene renderer packs them.
+     * The positions of the frame, the relation and the flip in a frame key, as {@link ClassicSceneRenderer} packs them.
      */
     private static final int KEY_FRAME_SHIFT = 16;
     private static final int KEY_RELATION_SHIFT = 32;

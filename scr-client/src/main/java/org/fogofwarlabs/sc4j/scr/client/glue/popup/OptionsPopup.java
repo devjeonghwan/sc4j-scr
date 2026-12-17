@@ -132,7 +132,7 @@ public final class OptionsPopup extends GluePopup {
      */
     private static final float NUMBER_RADIUS = 2;
     /**
-     * The number box's fill color: none.
+     * The number box's fill colour: none.
      */
     private static final int NO_FILL = 0;
     /**
@@ -844,7 +844,7 @@ public final class OptionsPopup extends GluePopup {
                                1,
                                Integer.toString(MINIMUM_FRAME_RATE_LIMIT), Integer.toString(MAXIMUM_FRAME_RATE_LIMIT));
         video.addSliderControl(PREFIX + "video_label_gamma", ScrOptions.GAMMA, 1, NO_CONTROL, MINIMUM, MAXIMUM);
-        // The classic graphics filter selects one of its modes, from sharp to filtered.
+        // The SD graphics filter selects one of its modes, from sharp to filtered.
         video.addSliderControl("optionsPanel_video_Filtering_label",
                                ScrOptions.SD_FILTER_MODE,
                                1,
@@ -879,7 +879,7 @@ public final class OptionsPopup extends GluePopup {
         Column game = new Column(Tab.GAME, CONTENT_LEFT, HALF_WIDTH);
         Column gameRight = new Column(Tab.GAME, CONTENT_LEFT + HALF_WIDTH + COLUMN_GAP, HALF_WIDTH);
 
-        // The gameplay column contains timer, color, portrait and console-position settings.
+        // The gameplay column contains timer, colour, portrait and console-position settings.
         game.addCheckBox(PREFIX + "game_label_gameTimer", ScrOptions.GAME_TIMER);
         game.addCheckBox(PREFIX + "game_label_colorCycling", ScrOptions.COLOR_CYCLING);
         game.addRadioGroup(PREFIX + "game_label_portraits",
@@ -1112,7 +1112,8 @@ public final class OptionsPopup extends GluePopup {
     }
 
     /**
-     * Keeps a changed value under the option's key: the HD graphics box keeps classic or HD graphics.
+     * Keeps a changed value under the option's key. The check boxes keep their option's form: the vertical sync box on or off, the HD graphics box
+     * SD or HD graphics and the remastered audio box the remastered or the classic audio set.
      *
      * @param option the option
      * @param value  the value in the page's form
@@ -1180,7 +1181,8 @@ public final class OptionsPopup extends GluePopup {
      * divider under the controls.
      *
      * @param canvas the glue canvas
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControls(@NotNull GlueCanvas canvas) throws IOException {

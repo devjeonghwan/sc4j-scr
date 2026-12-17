@@ -14,8 +14,8 @@ import java.io.IOException;
 import java.util.Set;
 
 /**
- * Draws shared push buttons, check boxes, radio buttons, text and edit controls through a {@link DialogPainter}. Controls with their own runtime
- * objects remain with their owners. Focus outlines are drawn for push buttons and fields.
+ * Draws shared push buttons, check boxes, radio buttons, text and edit controls through a {@link DialogPainter}. Controls with a widget of their
+ * own, such as {@link ComboBox} and {@link ListBox}, draw themselves. Focus outlines are drawn for push buttons and fields.
  */
 public final class ControlPainterUtils {
     /**
@@ -61,7 +61,7 @@ public final class ControlPainterUtils {
      */
     public static final int BORDER_INNER = 0x000000FF;
     /**
-     * The focus color (palette byte, nearest RGB({@code 0, 75, 227}): the HD palette's {@code 12}, {@code 72}, {@code 204}).
+     * The focus colour (palette byte, nearest RGB({@code 0, 75, 227}): the HD palette's {@code 12}, {@code 72}, {@code 204}).
      */
     public static final int FOCUS = 0x0C48CCFF;
 
@@ -137,7 +137,7 @@ public final class ControlPainterUtils {
 
     /**
      * Draws the enabled, pressed or disabled button frame, followed by centered text. Three-slice buttons use a tiled bar; single-frame pressed
-     * buttons shift their text by two pixels.
+     * buttons shift their text by {@code 2} interface units.
      *
      * @param painter    the painter
      * @param sheet      the dialog sheet
@@ -183,7 +183,7 @@ public final class ControlPainterUtils {
 
         int code = !enabled ? DialogPainter.CODE_DISABLED : hovered ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON;
         int fontSlot = painter.getControlFontSlot(control);
-        // A disabled button drops the inline colors of its text, the hotkey letter's too.
+        // A disabled button drops the inline colours of its text, the hotkey letter's too.
         String shownText = enabled ? text : StatText.stripColors(text);
 
         painter.drawCodeText(fontSlot, shownText, left + shift, top + shift, control.getWidth(), control.getHeight(), BUTTON_FORMAT, code);
@@ -191,7 +191,7 @@ public final class ControlPainterUtils {
 
     /**
      * Draws a text control as its type procedure: format {@code 0x91} ({@code LTEXT}), {@code 0x92} ({@code CTEXT}) or {@code 0x94} ({@code RTEXT})
-     * over the control rectangle, only for a nonempty text; color code {@code 5} when disabled, else the given code.
+     * over the control rectangle, only for a nonempty text; colour code {@code 5} when disabled, else the given code.
      *
      * @param painter the painter
      * @param control the control
@@ -199,7 +199,7 @@ public final class ControlPainterUtils {
      * @param top     the control's interface top
      * @param text    the drawn string
      * @param enabled whether the control is enabled
-     * @param code    the color code of an enabled control ({@code 2} by default)
+     * @param code    the colour code of an enabled control ({@code 2} by default)
      */
     public static void drawText(@NotNull DialogPainter painter,
                                 @NotNull ControlDefinition control,
@@ -220,7 +220,7 @@ public final class ControlPainterUtils {
      * @param top     the control's interface top
      * @param text    the drawn string
      * @param enabled whether the control is enabled
-     * @param code    the color code of an enabled control
+     * @param code    the colour code of an enabled control
      * @param format  the {@link InterfaceText} format
      */
     public static void drawText(@NotNull DialogPainter painter,
@@ -432,7 +432,7 @@ public final class ControlPainterUtils {
 
     /**
      * Draws an animated-button label in its {@code TEXTBOX} child rectangle, or the control rectangle when no child exists. Disabled labels discard
-     * inline colors; enabled labels blend the button and highlight codes by the clamped hover level.
+     * inline colours; enabled labels blend the button and highlight codes by the clamped hover level.
      *
      * @param painter the painter
      * @param control the control
@@ -460,7 +460,7 @@ public final class ControlPainterUtils {
         int slot = painter.getControlFontSlot(control);
         int format = getButtonFormat(control);
 
-        // A disabled label drops its inline color codes, the hotkey character's too.
+        // A disabled label drops its inline colour codes, the hotkey character's too.
         if (!enabled) {
             painter.drawCodeText(slot, StatText.stripColors(text), textLeft, textTop, width, height, format, DialogPainter.CODE_DISABLED);
         } else {
@@ -475,7 +475,7 @@ public final class ControlPainterUtils {
     }
 
     /**
-     * Draws a one-pixel outer border, followed by the inner black border. The focused outer border uses the focus color.
+     * Draws an outer border one interface unit wide, followed by the inner black border. The focused outer border uses the focus colour.
      *
      * @param painter the painter
      * @param left    the control's interface left
@@ -510,7 +510,7 @@ public final class ControlPainterUtils {
      * @param hovered    the hovered control id, or {@link ScrDialog#NONE}
      * @param buttonBase the push button style base frame
      * @param threeSlice whether push buttons use the 3-slice style
-     * @return {@code true} if the type is drawn here, {@code false} otherwise (the other types are left to the caller)
+     * @return {@code true} if the control is hidden or its type is drawn here, {@code false} otherwise (the caller draws the other types)
      * @throws IOException if the sheet cannot be read
      */
     public static boolean draw(@NotNull DialogPainter painter,
@@ -534,7 +534,7 @@ public final class ControlPainterUtils {
             case PUSHBUTTON, DEFPUSHBUTTON -> {
                 drawPushButton(painter, sheet, control, left, top, text, buttonBase, threeSlice, enabled, pressed, over);
 
-                // Outlines the focused button from one pixel left of and above its rectangle to its inclusive right and bottom edges.
+                // Outlines the focused button from one interface unit left of and above its rectangle to its inclusive right and bottom edges.
                 if (dialog.isButtonFocused(control)) {
                     drawRing(painter, left - 1, top - 1, control.getWidth() + 1, control.getHeight() + 1, FOCUS);
                 }

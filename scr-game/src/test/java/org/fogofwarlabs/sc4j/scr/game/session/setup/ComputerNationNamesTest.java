@@ -53,7 +53,7 @@ final class ComputerNationNamesTest {
 
         Assertions.assertEquals(2, named);
 
-        // The same seed names the same computers on every client.
+        // The same seed names the same computers on every machine.
         int[] again = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         MeleeGameSetup.PlayerRecord[] second = setup.resolve(SEED, again);
 

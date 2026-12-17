@@ -52,8 +52,8 @@ final class GameProxyCaptureTest {
 
     /**
      * Takes the sender's key as field {@code 5} XOR the payload hash of one datagram; every other datagram of the same
-     * sender must then reproduce its field {@code 5}. The probe's public address (field {@code 11.3}) is replaced by
-     * {@code 203.0.113.200} (documentation range), keeping the variable integer length.
+     * sender must then reproduce its field {@code 5}. The public address of the probe (field {@code 11.3}) is {@code 203.0.113.200}
+     * (a documentation range), of the same variable integer length as the recorded address.
      */
     @Test
     void probe_and_ordinary_datagrams_reencode_with_the_sender_key() throws Exception {

@@ -21,9 +21,9 @@ import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Holds the displayed message lines, their expiry ticks, styles and local text inputs.
+ * Holds the displayed message lines, their deadlines, styles and local text inputs.
  * <p>
- * The lines, which map memory reads see, are local state of this machine in the local section of the game's state snapshot
+ * The lines, which EUD reads see, are local state of this machine in the local section of the game's state snapshot
  * ({@link #writeLocalSnapshot}): a restored game shows and reads the lines the captured game had. Every write runs through the game's local action
  * journal ({@link #setLocalActions}): a write between ticks is kept and applied again after a restore that undid it, a write inside a run of a
  * tick is applied only.
@@ -60,15 +60,15 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      */
     public static final int STYLE_GAME_MESSAGE = 3;
     /**
-     * The color code of chat text.
+     * The colour code of chat text.
      */
     public static final int STYLE_CHAT_TEXT = 2;
     /**
-     * The color code of the local player's own chat text.
+     * The colour code of the local player's own chat text.
      */
     public static final int STYLE_OWN_CHAT_TEXT = 7;
     /**
-     * The color code of a whisper line (yellow).
+     * The colour code of a whisper line (yellow).
      */
     public static final int STYLE_WHISPER = 3;
     /**
@@ -167,35 +167,35 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     private static final int BYTE_MASK = 0xFF;
 
     /**
-     * The first color code of the first color code range.
+     * The first colour code of the first colour code range.
      */
     private static final int FIRST_COLOR_RANGE_START = 0x01;
     /**
-     * The last color code of the first color code range.
+     * The last colour code of the first colour code range.
      */
     private static final int FIRST_COLOR_RANGE_END = 0x08;
     /**
-     * The first color code of the second color code range.
+     * The first colour code of the second colour code range.
      */
     private static final int SECOND_COLOR_RANGE_START = 0x0E;
     /**
-     * The last color code of the second color code range.
+     * The last colour code of the second colour code range.
      */
     private static final int SECOND_COLOR_RANGE_END = 0x11;
     /**
-     * The first color code of the third color code range.
+     * The first colour code of the third colour code range.
      */
     private static final int THIRD_COLOR_RANGE_START = 0x15;
     /**
-     * The last color code of the third color code range.
+     * The last colour code of the third colour code range.
      */
     private static final int THIRD_COLOR_RANGE_END = 0x19;
     /**
-     * The first color code of the fourth color code range.
+     * The first colour code of the fourth colour code range.
      */
     private static final int FOURTH_COLOR_RANGE_START = 0x1B;
     /**
-     * The last color code of the fourth color code range.
+     * The last colour code of the fourth colour code range.
      */
     private static final int FOURTH_COLOR_RANGE_END = 0x1F;
 
@@ -234,8 +234,8 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
          * Called when a formatted chat or whisper line is written.
          *
          * @param line      the formatted line bytes, the same array the {@link TextListener} receives next
-         * @param style     the line's color code ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
-         * @param color     the packed {@code 0xRRGGBBAA} starting color (the sender's player color), or {@code 0}
+         * @param style     the line's colour code ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
+         * @param color     the packed {@code 0xRRGGBBAA} starting colour (the sender's player colour), or {@code 0}
          * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a whisper of a player outside the game
          * @param textStart the index of the text in the line, after the sender prefix
          * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a line it does not receive
@@ -263,7 +263,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
     /**
      * Receives the writes to the rotating lines and the system line: every line that shows a text of another player or of the map as it is
-     * written, with the rotating lines its pieces took, every piece written through this class, and every byte a memory write changes.
+     * written, with the rotating lines its pieces took, every piece written through this class, and every byte an EUD write changes.
      */
     public interface TextListener {
         /**
@@ -287,7 +287,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
         void onLineWritten(int line);
 
         /**
-         * Called when a memory write ({@link #writeByte}) changes a byte of a rotating line or of the system line.
+         * Called when an EUD write ({@link #writeByte}) changes a byte of a rotating line or of the system line.
          *
          * @param line the rotating line or {@link #SYSTEM_LINE}
          */
@@ -334,7 +334,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Returns the display duration of trigger text: a duration per character, at least the trigger text minimum and the supplied minimum.
+     * Returns the display duration of trigger text: a duration per byte, at least the trigger text minimum and the supplied minimum.
      *
      * @param text                the text bytes
      * @param minimumMilliseconds the least duration, or {@code 0}
@@ -345,8 +345,8 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Returns the style code the piece after a written piece starts with: the last color code in the piece, or the piece's own style when it
-     * has none. A piece whose next style differs from its own also drops its starting color.
+     * Returns the style code the piece after a written piece starts with: the last colour code in the piece, or the piece's own style when it
+     * has none. A piece whose next style differs from its own also drops its starting colour.
      *
      * @param text  the message bytes
      * @param start the index of the piece's first byte
@@ -516,7 +516,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
     /**
      * @param line the line index
-     * @return the packed {@code 0xRRGGBBAA} starting color of the line, or {@code 0} when it starts with its style code
+     * @return the packed {@code 0xRRGGBBAA} starting colour of the line, or {@code 0} when it starts with its style code
      */
     public int getColor(int line) {
         return this.colors[line];
@@ -680,7 +680,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     /**
      * Sets whether cheat messages include the sender name.
      *
-     * @param multiplayerSession whether the session is a multiplayer one
+     * @param multiplayerSession whether the game is a multiplayer game
      */
     public void setMultiplayerSession(boolean multiplayerSession) {
         this.multiplayerSession = multiplayerSession;
@@ -705,9 +705,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Sets the source of player colors for chat names.
+     * Sets the source of player colours for chat names.
      *
-     * @param nameColors the packed {@code 0xRRGGBBAA} color of a slot, or {@code null}
+     * @param nameColors the packed {@code 0xRRGGBBAA} colour of a slot, or {@code null}
      */
     public void setNameColors(@Nullable IntUnaryOperator nameColors) {
         this.nameColors = nameColors;
@@ -972,7 +972,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes the localized placement warning with the unit name and pixel position.
+     * Writes the localized placement warning with the unit name and map pixel position.
      *
      * @param mapName   the map's name of the type ({@link Game#getUnitDisplayName}), or {@code null} for its default {@code stat_txt} name
      * @param unitType  the unit type
@@ -1025,7 +1025,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes a chat line with the sender prefix, local text style and player color. The prefix copies the sender's name without its control bytes: in
+     * Writes a chat line with the sender prefix, local text style and player colour. The prefix copies the sender's name without its control bytes: in
      * a replay's playback every byte below {@code 0x20} goes and at most {@code 0x50} bytes stay ({@link TerminatedStringUtils#copyPrintableText});
      * in a live game tab, line feed and carriage return stay and the name is cut to a {@code 0x50}-byte buffer
      * ({@link TerminatedStringUtils#cutTextWithoutControlBytes}).
@@ -1122,7 +1122,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes the localized cheat change message to the system line.
+     * Writes the localized cheat change message to the system line, after the sender's name in a multiplayer game.
      *
      * @param sender  the sender's player slot
      * @param enabled whether the stored flags are not below the previous ones
@@ -1156,8 +1156,8 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * Writes a formatted chat or whisper line and reports its transmission sound and listener events.
      *
      * @param line      the line bytes
-     * @param style     the color code of the line ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
-     * @param color     the packed {@code 0xRRGGBBAA} starting color, or {@code 0}
+     * @param style     the colour code of the line ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
+     * @param color     the packed {@code 0xRRGGBBAA} starting colour, or {@code 0}
      * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a player outside the game
      * @param textStart the index of the sender's text in the line
      * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a text it does not receive
@@ -1205,7 +1205,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
     /**
      * Takes the text reports that the writes inside runs of ticks held since the last call ({@link #setReporting}): every notification in writing
-     * order, then one report of each line that a memory write changed.
+     * order, then one report of each line that an EUD write changed.
      *
      * @return the reports
      */
@@ -1360,7 +1360,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Stores one message byte as a memory write does, without changing its deadline or style. A changed byte of a rotating line or of the
+     * Stores one message byte as an EUD write does, without changing its deadline or style. A changed byte of a rotating line or of the
      * system line is reported to the {@link TextListener}.
      *
      * @param offset the byte offset from the first line, below {@link #LINE_COUNT} times {@link #LINE_SIZE}
@@ -1404,9 +1404,10 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Sets the host clock that the run of the tick that runs next reads, after its per-tick machine inputs were applied and before the tick runs:
-     * the clock they wrote or read ({@link #writeMachineInputs}, {@link #readMachineInputs}), or the live host clock as it is now when they hold
-     * none, such as a run again of a tick whose record was confirmed away.
+     * Sets the host clock that the next run of a tick reads. Called after the tick's machine inputs were applied and before the tick runs.
+     * <p>
+     * The clock is the one the inputs wrote or read ({@link #writeMachineInputs}, {@link #readMachineInputs}), or the live host clock when they
+     * hold none, as for a rerun of a tick whose record was dropped after confirmation.
      */
     public void prepareTickClock() {
         if (!this.tickClockRecorded) {
@@ -1422,7 +1423,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the bytes, deadlines, styles, colors and trigger flags of every line and the next rotating line.
+     * Writes the bytes, deadlines, styles, colours and trigger flags of every line and the next rotating line.
      *
      * @param writer the writer of the snapshot
      */
@@ -1737,13 +1738,13 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Places an ordinary message with an optional starting color, retaining it until a color code changes it, and reports the placed lines.
+     * Places an ordinary message with an optional starting colour, retaining it until a colour code changes it, and reports the placed lines.
      *
      * @param text        the message bytes without a terminator
      * @param deadline    the host tick at which the lines expire
      * @param style       the style code of the first piece
      * @param triggerFlag the trigger flag of every written line
-     * @param color       the packed {@code 0xRRGGBBAA} starting color, or {@code 0}
+     * @param color       the packed {@code 0xRRGGBBAA} starting colour, or {@code 0}
      * @return the number of pieces written, {@code 0} without the local text layout
      */
     private int putMessage(byte @NotNull [] text, int deadline, int style, int triggerFlag, int color) {

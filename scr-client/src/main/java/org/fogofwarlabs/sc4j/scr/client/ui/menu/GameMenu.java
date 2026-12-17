@@ -138,7 +138,7 @@ public final class GameMenu {
         boolean isLocalPlayerObserver();
 
         /**
-         * @return {@code true} if the local player has won (game of the local player is {@code 3}), {@code false} otherwise
+         * @return {@code true} if the local player's outcome is victory ({@code 3}), {@code false} otherwise
          */
         boolean isLocalPlayerVictorious();
 

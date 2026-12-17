@@ -89,6 +89,9 @@ final class OrderSlotPolicy implements SlotPolicy {
 
     /**
      * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
+     * <p>
+     * Makes the slot's next link the head, takes the tail back to the slot's previous link when the slot was the tail, and clears the slot's
+     * links.
      *
      * @param freeSlots the free list
      * @param index     the first free slot

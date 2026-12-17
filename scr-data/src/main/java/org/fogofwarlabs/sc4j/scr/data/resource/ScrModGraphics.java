@@ -12,11 +12,11 @@ import java.io.IOException;
 
 /**
  * Names the frame files of an image a mod ships in its jar ({@link ScrModFiles}): the SD frames as a GRP file, and optionally the HD and HD2
- * frames as single-entry ANIM files. The files use the installed data formats: the GRP gives the frame count, frame rectangles, palette indices
- * and team color indices {@code 8..15}; the ANIM files give block-compressed {@code diffuse} and {@code teamcolor} layers.
+ * frames as single-entry anim files. The files use the installed data formats: the GRP gives the frame count, frame rectangles, palette indices
+ * and team color indices {@code 8..15}; the anim files give block-compressed {@code diffuse} and {@code teamcolor} layers.
  * <p>
  * An image with turns holds {@code 17} directions per frame set, north through south clockwise; the renderer mirrors directions {@code 17..31}
- * as for an installed image. A shadow is a separate image with the shadow draw function, created by the script of the main image.
+ * as for an installed image. A shadow is a separate image with the shadow draw function, created by the iscript of the main image.
  * <p>
  * The SD frames are read and decoded by the first call and kept ({@link #loadFrames()}, {@link #loadSheet()}); every game shares them.
  */
@@ -46,9 +46,9 @@ public final class ScrModGraphics {
         }
 
         /**
-         * Sets the ANIM file of the HD frames (scale {@code 4}).
+         * Sets the anim file of the HD frames (scale {@code 4}).
          *
-         * @param path the path of the ANIM file, or {@code null} for none
+         * @param path the path of the anim file, or {@code null} for none
          * @return this instance for chaining
          */
         public @NotNull Builder setHdAnimation(@Nullable String path) {
@@ -58,9 +58,9 @@ public final class ScrModGraphics {
         }
 
         /**
-         * Sets the ANIM file of the HD2 frames (scale {@code 2}).
+         * Sets the anim file of the HD2 frames (scale {@code 2}).
          *
-         * @param path the path of the ANIM file, or {@code null} for none
+         * @param path the path of the anim file, or {@code null} for none
          * @return this instance for chaining
          */
         public @NotNull Builder setHd2Animation(@Nullable String path) {
@@ -107,10 +107,10 @@ public final class ScrModGraphics {
     }
 
     /**
-     * Returns the path of the ANIM file of a quality.
+     * Returns the path of the anim file of a graphics mode.
      *
-     * @param quality the asset quality
-     * @return the path, or {@code null} if the mod gives no frames of the quality (always for {@link AssetResolver.AssetSet#SD})
+     * @param quality the graphics mode
+     * @return the path, or {@code null} if the mod gives no frames of the graphics mode (always for {@link AssetResolver.AssetSet#SD})
      */
     public @Nullable String getAnimationPath(AssetResolver.@NotNull AssetSet quality) {
         return switch (quality) {
@@ -156,10 +156,10 @@ public final class ScrModGraphics {
     }
 
     /**
-     * Reads the ANIM file of a quality.
+     * Reads the anim file of a graphics mode.
      *
-     * @param quality the asset quality
-     * @return the parsed ANIM file, or {@code null} if the mod gives no frames of the quality
+     * @param quality the graphics mode
+     * @return the parsed anim file, or {@code null} if the mod gives no frames of the graphics mode
      * @throws IOException if the file cannot be read or decoded
      */
     public @Nullable AnimFile readAnimation(AssetResolver.@NotNull AssetSet quality) throws IOException {

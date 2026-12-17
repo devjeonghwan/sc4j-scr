@@ -82,14 +82,15 @@ public final class NativePauseRule implements PauseRule {
      * Called when the game resumed, before the view clears the pausing slot; the native rule keeps nothing.
      *
      * @param state the game's pause view
-     * @param slot  the command slot of the player whose Resume command resumed the game, {@code -1} for an observer
+     * @param slot  the command slot of the player whose Resume command resumed the game, {@code -1} for an observer or a resume by the rule ({@link #shouldResume})
      */
     @Override
     public void onResumed(@NotNull PauseState state, int slot) {
     }
 
     /**
-     * Tells whether the game resumes by itself.
+     * Tells whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
+     * commands.
      *
      * @param state the game's pause view, counting the step
      * @return {@code false} always: only a Resume command resumes

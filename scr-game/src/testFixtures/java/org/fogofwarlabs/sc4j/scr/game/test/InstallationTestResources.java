@@ -17,7 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Loads the installed SC:R resources of {@link ExternalInput#INSTALLATION} once and shares them, together with the shared replay runs
+ * Loads the installed data of {@link ExternalInput#INSTALLATION} once and shares it, together with the shared replay runs
  * ({@link SharedReplayRunScenario}), between the tests of one test JVM.
  * <p>
  * {@link GameResourcesExtension} injects one instance per test JVM and closes it when the test run ends.
@@ -43,7 +43,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
     }
 
     /**
-     * @return the SC:R installation
+     * @return the StarCraft: Remastered installation
      * @throws IllegalStateException if the installation is not configured or names no directory
      */
     public @NotNull Path getGamePath() {
@@ -55,7 +55,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
     }
 
     /**
-     * @return the loaded game resources
+     * @return the loaded installed data
      * @throws IOException if the installation cannot be read
      */
     public @NotNull GameData getGameData() throws IOException {
@@ -121,7 +121,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
      *         {@code Closeable.close} which is required to have no effect if called more than once.
      *         <p>
      *         However, implementers of this interface are strongly encouraged to make their {@code close} methods idempotent.
-     * @implSpec Releases the shared replay runs, then closes the loaded game data and clears its cache.
+     * @implSpec Releases the shared replay runs and writes their start counts to the test results, then closes the loaded game data.
      */
     @Override
     public void close() {

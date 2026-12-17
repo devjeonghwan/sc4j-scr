@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
  * Measures the headless replay simulation in milliseconds per {@value #FRAMES_PER_OPERATION} frames.
  * <p>
  * One operation steps {@value #FRAMES_PER_OPERATION} frames. Replay parsing and game creation run in the setup and are not measured.
- * The setup restarts the replay when fewer than {@value #FRAMES_PER_OPERATION} frames remain.
+ * The setup restarts the replay when it has finished or fewer than {@value #FRAMES_PER_OPERATION} frames remain.
  * The installation comes from the system property {@value #DATA_PROPERTY}; the {@code replay} parameter names the replay files.
  */
 @State(Scope.Benchmark)
@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 @Fork(1)
 public class ReplayPlaybackBenchmark {
     /**
-     * The system property naming the SC:R installation.
+     * The system property naming the StarCraft: Remastered installation.
      */
     public static final @NotNull String DATA_PROPERTY = "sc4j.data";
 
@@ -80,7 +80,7 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Creates the work service of the trial, loads the installed game data and parses the replay.
+     * Creates the work service of the trial, loads the installed data and parses the replay.
      *
      * @throws IOException           if the installation or the replay cannot be read
      * @throws IllegalStateException if the installation property or the replay parameter is not set, or the replay holds no map
@@ -113,8 +113,8 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Starts the replay from its first frame when fewer than {@value #FRAMES_PER_OPERATION} frames remain.
-     * The previously started replay is closed with {@link ReplayRuntime#close()}.
+     * Starts the replay from its first frame when none runs, the running replay has finished or fewer than
+     * {@value #FRAMES_PER_OPERATION} frames remain. The running replay is closed first with {@link ReplayRuntime#close()}.
      *
      * @throws IOException           if a required installed resource cannot be loaded
      * @throws IllegalStateException if the inputs are not loaded or the replay starts no replay session
@@ -214,7 +214,7 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Closes the started replay ({@link ReplayRuntime#close()}), the installed game data and the work service.
+     * Closes the started replay ({@link ReplayRuntime#close()}), the installed data and the work service.
      */
     @TearDown(Level.Trial)
     public void closeInputs() {

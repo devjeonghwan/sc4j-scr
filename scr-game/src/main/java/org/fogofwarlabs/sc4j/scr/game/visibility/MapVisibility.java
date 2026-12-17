@@ -108,7 +108,7 @@ public final class MapVisibility {
     private int displayDirty;
 
     /**
-     * Creates a {@link MapVisibility} instance with the retained rendering and visibility controls.
+     * Creates a {@link MapVisibility} instance with the given visibility and refresh controls.
      *
      * @param terrain  the installed CV5 records
      * @param controls the shared mode BYTE, the cheat DWORD, the display BYTE, the graphics refresh BYTE and the display refresh DWORD, in that order
@@ -130,7 +130,7 @@ public final class MapVisibility {
     }
 
     /**
-     * @return the shared mode byte, nonzero in a multiplayer session
+     * @return the shared mode byte, nonzero in a multiplayer game
      */
     public int getVisibilityOverride() {
         return this.visibilityOverride;
@@ -146,7 +146,7 @@ public final class MapVisibility {
     /**
      * Sets the shared cheat flags consumed by gameplay and map visibility.
      *
-     * @param cheatFlags the retained cheat bit field
+     * @param cheatFlags the cheat bit field
      */
     public void setCheatFlags(int cheatFlags) {
         this.cheatFlags = cheatFlags;
@@ -273,7 +273,7 @@ public final class MapVisibility {
     }
 
     /**
-     * Refreshes the display: sets the refresh bit of the display byte when it is clear.
+     * Refreshes the display: sets the refresh bit of the display byte.
      */
     public void refreshDisplay() {
         if ((this.visibilityFlags & DISPLAY_REFRESH_FLAG) == 0) {
@@ -282,8 +282,8 @@ public final class MapVisibility {
     }
 
     /**
-     * Writes the cheat flags and the visibility flags. The visibility override is the game's setting; the graphics and display dirty values
-     * follow the local creep graphics and stay as they are.
+     * Writes the cheat flags and the display byte. The shared mode byte is a setting of the game, and the graphics and display refresh controls
+     * follow the local creep graphics; a restore keeps their values.
      *
      * @param writer the writer of the snapshot
      */
@@ -304,13 +304,13 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes the synchronized controls into a diagnostic hash, as the pass of a scope holds it: the cheat flags, then in the full pass the display
-     * byte, which only this map visibility reads. The visibility override, the session mode that a network game sets and its replay playback
-     * clears, stays out, and so do the graphics and display dirty bytes, which follow the local creep graphics.
+     * Mixes the controls into a diagnostic hash, as the pass of a scope holds it: the cheat flags, then in the full pass the display
+     * byte, which only this map visibility reads. The shared mode byte, which a multiplayer game sets and its replay playback clears, stays out,
+     * and so do the graphics and display refresh controls, which follow the local creep graphics.
      *
      * @param hash  the preceding diagnostic hash
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the hash including the synchronized controls
+     * @return the hash including the controls
      */
     public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + this.cheatFlags;

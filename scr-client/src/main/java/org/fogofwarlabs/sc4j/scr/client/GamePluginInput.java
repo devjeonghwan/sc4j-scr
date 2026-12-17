@@ -115,8 +115,8 @@ final class GamePluginInput {
      * @param plugins   the game's plugins in extension order
      * @param button    the button
      * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
-     * @param mapX      the map X under the pointer in pixels
-     * @param mapY      the map Y under the pointer in pixels
+     * @param mapX      the map X under the pointer in map pixels
+     * @param mapY      the map Y under the pointer in map pixels
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
     boolean pressButton(@NotNull ScrGamePlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
@@ -141,8 +141,8 @@ final class GamePluginInput {
      * @param plugins   the game's plugins in extension order
      * @param button    the button
      * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
-     * @param mapX      the map X under the pointer in pixels
-     * @param mapY      the map Y under the pointer in pixels
+     * @param mapX      the map X under the pointer in map pixels
+     * @param mapY      the map Y under the pointer in map pixels
      * @return {@code true} if a plugin consumed the button's press, so the game does not see the release, {@code false} otherwise
      */
     boolean releaseButton(@NotNull ScrGamePlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {

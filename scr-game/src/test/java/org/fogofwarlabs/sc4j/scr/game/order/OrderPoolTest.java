@@ -114,7 +114,7 @@ final class OrderPoolTest {
      */
     private static final int ENQUEUED_HIGHLIGHTED_ORDER_COUNT = 3;
     /**
-     * The pool indices of the free list of the target field test after its three orders are removed.
+     * The pool slots of the free list of the target field test after its three orders are removed.
      */
     private static final int @NotNull [] RECYCLED_FREE_ORDER = {1, 3, 0, 2};
 
@@ -139,7 +139,7 @@ final class OrderPoolTest {
     private static final byte @NotNull [] HIGHLIGHT_CASE_COLUMN = {0, 0, -1, -1};
 
     /**
-     * The pool indices of the ordered unit and of the target unit.
+     * The pool slots of the ordered unit and of the target unit.
      */
     private static final int UNIT_POOL_INDEX = 1;
     private static final int TARGET_POOL_INDEX = 2;

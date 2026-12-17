@@ -112,7 +112,7 @@ public final class ClassicButtonSets {
     };
 
     /**
-     * The emulation's button function records: {classic 1.16 function address, Remastered function address} rows.
+     * The button function records of the emulation: {classic function address, native function address} rows.
      */
     private static final long @NotNull [] FUNCTIONS = {
             0x00423180, 0x14014ED40L, 0x004231D0, 0x1403A9AA0L, 0x004231F0, 0x1403AA110L, 0x00423210, 0x1403AA100L,
@@ -152,7 +152,7 @@ public final class ClassicButtonSets {
     private static final @NotNull Map<Integer, Long> FUNCTION_MAP = new HashMap<>();
 
     /**
-     * The table region: its 1.16 bytes, a write marks it modified.
+     * The table region: its classic bytes, a write marks it modified.
      */
     private static final class Table implements ClassicRegion {
         private final byte @NotNull [] bytes;
@@ -251,7 +251,7 @@ public final class ClassicButtonSets {
     }
 
     /**
-     * A button array region: its 1.16 bytes, a write marks the table modified.
+     * A button array region: its classic bytes, a write marks the table modified.
      */
     private final class ButtonArray implements ClassicRegion {
         private final int base;
@@ -352,12 +352,12 @@ public final class ClassicButtonSets {
     }
 
     /**
-     * Creates a {@link ClassicButtonSets} instance with the table and button array regions from their 1.16 records.
+     * Creates a {@link ClassicButtonSets} instance with the table and button array regions from their classic records.
      *
      * @param constants the loaded code constants
      * @param host      the game's button set table the commit rebuilds
-     * @return the created {@link ClassicButtonSets} instance, or {@code null} when a record is missing
-     * @throws UnsupportedOperationException if the executable was not loaded
+     * @return the created {@link ClassicButtonSets} instance, or {@code null} if a record is missing
+     * @throws UnsupportedOperationException if the code constants retain no snapshot
      */
     public static @Nullable ClassicButtonSets create(@NotNull NativeCodeConstants constants, @NotNull HostButtonSets host) {
         byte[] tableBytes = constants.getSnapshot(TABLE_BASE, HostButtonSets.SET_COUNT * ENTRY_SIZE);
@@ -414,7 +414,7 @@ public final class ClassicButtonSets {
      * Translates a classic function address through the function records.
      *
      * @param classic the classic function address
-     * @return the Remastered function of a classic function address, {@code 0} for {@code 0}, {@code -1} without a record
+     * @return the native function address of the classic function address, {@code 0} for {@code 0}, {@code -1} without a record
      */
     private static long translate(int classic) {
         if (classic == 0) {

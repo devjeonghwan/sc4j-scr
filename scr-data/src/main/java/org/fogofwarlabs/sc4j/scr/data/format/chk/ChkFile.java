@@ -21,7 +21,7 @@ import java.util.*;
  */
 public final class ChkFile {
     /**
-     * The {@code VER } value of original maps.
+     * The {@code VER } value of StarCraft maps without Brood War.
      */
     public static final int VERSION_ORIGINAL = 59;
     /**
@@ -29,7 +29,7 @@ public final class ChkFile {
      */
     public static final int VERSION_HYBRID = 63;
     /**
-     * The {@code VER } value of remastered original maps.
+     * The {@code VER } value of StarCraft: Remastered maps without Brood War.
      */
     public static final int VERSION_REMASTERED_ORIGINAL = 64;
     /**
@@ -37,12 +37,12 @@ public final class ChkFile {
      */
     public static final int VERSION_BROOD_WAR = 205;
     /**
-     * The {@code VER } value of remastered Brood War maps.
+     * The {@code VER } value of StarCraft: Remastered Brood War maps.
      */
     public static final int VERSION_REMASTERED_BROOD_WAR = 206;
 
     /**
-     * The archive entry of the CHK file in a map archive: {@code staredit\scenario.chk}.
+     * The archive entry of the CHK file in a map file: {@code staredit\scenario.chk}.
      */
     public static final @NotNull String ARCHIVE_ENTRY = "staredit\\scenario.chk";
 
@@ -87,11 +87,11 @@ public final class ChkFile {
      */
     public static final @NotNull String BRIEFING_SECTION = "MBRF";
     /**
-     * The {@code CRGB} section tag: the remastered player colors.
+     * The {@code CRGB} section tag: the StarCraft: Remastered player colours.
      */
     public static final @NotNull String PLAYER_COLORS_SECTION = "CRGB";
     /**
-     * The {@code COLR} section tag: the player colors of expansion maps.
+     * The {@code COLR} section tag: the player colours of Brood War maps.
      */
     public static final @NotNull String COLORS_SECTION = "COLR";
     /**
@@ -196,7 +196,7 @@ public final class ChkFile {
      */
     static final int TILESET_MASK = 0x7;
     /**
-     * The size of the original terrain buffer, the largest accepted {@code MTXM} payload.
+     * The size of the native terrain buffer, the largest accepted {@code MTXM} payload.
      */
     static final int MAXIMUM_TERRAIN_SIZE = 0x20000;
 
@@ -248,16 +248,16 @@ public final class ChkFile {
     private static final int THINGY_FLAGS_OFFSET = 8;
 
     /**
-     * Creates a {@link ChkFile} instance from a replay-embedded CHK buffer with bounded signed navigation.
+     * Creates a {@link ChkFile} instance from the CHK buffer of a replay, following the signed section lengths inside the buffer.
      * <p>
-     * A header is indexed before the bounds of the next header are tested; duplicate tags keep discovery order. Negative lengths
-     * move backward. Traversal stops at a revisited header or at a header before the buffer start. Repeated terrain payloads
-     * overwrite prefixes, the {@code UNIT} and {@code THG2} accessors visit every occurrence, and the other typed accessors select
-     * the final occurrence.
+     * Section names may hold any bytes. A header is indexed before the bounds of the next header are tested; duplicate tags keep
+     * discovery order. Negative lengths move backward. Traversal stops at a revisited header, at a header before the buffer start
+     * and at a next header that does not fit in the buffer. Repeated terrain payloads overwrite prefixes, the {@code UNIT} and
+     * {@code THG2} accessors visit every occurrence, and the other typed accessors select the final occurrence.
      *
      * @param data the CHK chunk buffer
      * @return the created {@link ChkFile} instance
-     * @throws IOException if an {@code MTXM} payload exceeds the supported terrain bounds
+     * @throws IOException if an {@code MTXM} payload exceeds the native terrain buffer or the supplied buffer
      */
     public static @NotNull ChkFile parseTolerant(byte @NotNull [] data) throws IOException {
         return parse(data, true);
@@ -268,7 +268,7 @@ public final class ChkFile {
      *
      * @param data the CHK content
      * @return the created {@link ChkFile} instance
-     * @throws IOException if the content is not a valid CHK file
+     * @throws IOException if a section name is not printable ASCII, a section exceeds the content, bytes follow the last section or an {@code MTXM} payload exceeds the native terrain buffer
      */
     public static @NotNull ChkFile parse(byte @NotNull [] data) throws IOException {
         return parse(data, false);
@@ -392,7 +392,7 @@ public final class ChkFile {
 
     /**
      * @param version the {@code VER } value
-     * @return {@code true} if the version is a Remastered map version ({@link #VERSION_REMASTERED_ORIGINAL} or {@link #VERSION_REMASTERED_BROOD_WAR}), {@code false} otherwise
+     * @return {@code true} if the version is a StarCraft: Remastered map version ({@link #VERSION_REMASTERED_ORIGINAL} or {@link #VERSION_REMASTERED_BROOD_WAR}), {@code false} otherwise
      */
     static boolean isRemasteredVersion(int version) {
         return version == VERSION_REMASTERED_ORIGINAL || version == VERSION_REMASTERED_BROOD_WAR;

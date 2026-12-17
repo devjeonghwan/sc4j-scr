@@ -76,7 +76,7 @@ public final class UnitTargetMovement {
 
 
     /**
-     * Assigns a target without changing the facing waypoint, retaining a destination on its contact border.
+     * Assigns a movement target without changing the direction target, keeping a movement destination that lies on the target's contact border.
      * <p>
      * A pickup request keeps its own order and queue changes even when it returns {@code false}.
      *
@@ -153,9 +153,8 @@ public final class UnitTargetMovement {
     }
 
     /**
-     * Assigns a target and updates the facing waypoint even when a computer pickup starts.
-     * <p>
-     * A {@code false} core result still updates facing and is returned unchanged.
+     * Assigns a movement target ({@link #moveToTarget}) and points the direction target at the target's position, also when a computer transport
+     * pickup starts instead.
      *
      * @param unit   the moving unit
      * @param target the movement target

@@ -22,7 +22,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks the Shift+Tab cycle of the player color mode and that the mode carries from one game into the next.
+ * Checks the Shift+Tab cycle of the player colour mode and that the mode carries from one game into the next.
  */
 final class PlayerColorModeTest {
     private static final @NotNull String MELEE_MAP_FILE = "(2)Bottleneck.scm";
@@ -111,7 +111,7 @@ final class PlayerColorModeTest {
                                         "game " + game + ": the computer");
                 Assertions.assertNotEquals(localColor, computerColor, "game " + game + ": own teal and enemy red");
 
-                // The classic graphics take the rows whose first byte gives the shown colors.
+                // SD graphics take the rows whose first byte gives the shown colours.
                 byte[] rows = new byte[PlayerColorRows.UNIT_ROW * PlayerTable.PLAYER_SLOTS];
 
                 session.copyShownRows(rows);

@@ -17,7 +17,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Resolves recorded Top vs Bottom lobbies and compares their players and colors with the replays of the captured games.
+ * Resolves recorded Top vs Bottom lobbies and compares their players and colours with the replays of the captured games.
  */
 final class LanGameResolutionTest {
     private static final int HOST_SLOT = 0;

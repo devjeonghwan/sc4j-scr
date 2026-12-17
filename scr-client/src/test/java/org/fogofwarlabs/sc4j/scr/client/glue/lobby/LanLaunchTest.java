@@ -31,7 +31,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Verifies that a launched LAN game asks a hosted melee lobby for the local race and the computer slots, answers the create game errors of a
+ * Verifies that a launched LAN game asks a hosted melee room for the local race and the computer slots, answers the create game errors of a
  * failed host, and hosts the game type of its map on its own port.
  */
 final class LanLaunchTest {
@@ -52,8 +52,8 @@ final class LanLaunchTest {
     private static final int FORCE_FLAGS_SIZE = 8;
     private static final @NotNull String TEMPLATE = "060606060000000000000000";
     /**
-     * The native lobby data of command {@code 0x69} after its id: the custom color flag, eight map color bytes, eight color locks, then the eight
-     * slot colors.
+     * The native lobby data of message {@code 0x69} after its id: the custom colour flag, eight map colour bytes, eight colour locks, then the eight
+     * slot colours.
      */
     private static final int LOBBY_DATA_SIZE = 153;
     private static final int LOBBY_DATA_COLORS = 17;

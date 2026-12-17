@@ -60,7 +60,7 @@ final class DebugCommandsTest {
     }
 
     /**
-     * {@code /debug page} replaces Ctrl+F12 and shows the view.
+     * {@code /debug page} turns the debug view on and shows the next page of the debug panel.
      */
     @Test
     void debug_page_command_shows_next_panel_page() {
@@ -72,7 +72,7 @@ final class DebugCommandsTest {
     }
 
     /**
-     * {@code /debug lighting} replaces F7: no view or next cycles, a name selects, lights is an alias.
+     * {@code /debug lighting} selects a lighting view: no view or next cycles, a name selects, lights is an alias.
      */
     @Test
     void debug_lighting_command_selects_and_cycles_lighting_views() {
@@ -104,7 +104,7 @@ final class DebugCommandsTest {
     }
 
     /**
-     * The relative seeks replace the period, comma and Home keys.
+     * {@code /seek} with a relative target seeks from the current frame and clamps the target to the replay.
      */
     @Test
     void seek_command_seeks_relative_to_current_frame_and_clamps_to_replay() {
@@ -122,7 +122,7 @@ final class DebugCommandsTest {
     }
 
     /**
-     * In single player the frame tools run; in a network game they are refused locally and move nothing.
+     * In a single-player game the frame tools run; in a network game they are refused locally and move nothing.
      */
     @Test
     void frame_tools_run_in_single_player_and_are_refused_in_network_game() {

@@ -9,7 +9,7 @@ import java.util.function.Function;
  * <p>
  * Each accessor reads one value of a column ({@link DatColumn}) that a loader supplies. A game's columns are its own DAT memory, held by its engine
  * content: values keep the width and sign of the column, and EUD writes to the columns are visible. An id outside a column goes to the loader's
- * {@link ColumnOverrunReader}; {@code sfxdata.dat} has no verified overrun layout, so that read throws {@link ArrayIndexOutOfBoundsException}. Reads
+ * {@link ColumnOverrunReader}; the {@code sfxdata.dat} schema has no memory layout, so that read throws {@link ArrayIndexOutOfBoundsException}. Reads
  * allocate nothing.
  */
 public final class ScrSoundTypeView {

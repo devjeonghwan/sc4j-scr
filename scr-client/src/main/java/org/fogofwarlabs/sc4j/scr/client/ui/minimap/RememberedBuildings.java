@@ -47,10 +47,10 @@ public final class RememberedBuildings {
          * Creates a {@link Ghost} instance with the remembered identity, owner and position.
          *
          * @param unit      the displayed unit
-         * @param type      the unit type ID
-         * @param owner     the owning player
-         * @param positionX the horizontal position
-         * @param positionY the vertical position
+         * @param type      the unit type id
+         * @param owner     the owning player slot
+         * @param positionX the horizontal position in map pixels
+         * @param positionY the vertical position in map pixels
          */
         Ghost(@NotNull Unit unit, int type, int owner, int positionX, int positionY) {
             this.unit  = unit;
@@ -64,28 +64,28 @@ public final class RememberedBuildings {
         }
 
         /**
-         * @return the unit type
+         * @return the unit type id
          */
         public int getType() {
             return this.type;
         }
 
         /**
-         * @return the owner
+         * @return the owning player slot
          */
         public int getOwner() {
             return this.owner;
         }
 
         /**
-         * @return the last seen horizontal coordinate
+         * @return the last seen horizontal position in map pixels
          */
         public int getX() {
             return this.positionX;
         }
 
         /**
-         * @return the last seen vertical coordinate
+         * @return the last seen vertical position in map pixels
          */
         public int getY() {
             return this.positionY;
@@ -93,7 +93,7 @@ public final class RememberedBuildings {
     }
 
     /**
-     * Tests whether some tile of a ghost's placement box is unexplored by the mask; such ghosts are not drawn on the replay minimap.
+     * Tests whether some tile of a ghost's placement box is unexplored by every player of the mask; a replay or observer minimap skips such ghosts.
      *
      * @param map   the map with tile flags
      * @param units the unit type table

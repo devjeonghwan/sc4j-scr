@@ -29,12 +29,12 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Lists maps and multiplayer saves with game-type, subtype and speed choices, then hosts the selected game.
+ * Lists maps and network saved games with game type, subtype and speed choices, then hosts the selected game.
  * <p>
- * On the local network the screen is the install's create dialog ({@code gluCreat}): the map list with the type, subtype and speed under it,
+ * On the local network the screen is the installed create dialog ({@code gluCreat}): the map list with the type, subtype and speed under it,
  * and under the speed the turn rate, a copy of the speed's row (label with the value, {@code -}, slider, {@code +}); the four rows share the
  * band of the dialog's three.
- * Over Beacon.Link it is the install's Battle.net create dialog ({@code gluBattlenetCreateGameScreen}), drawn as its pages draw them: the
+ * Over Beacon.Link it is the installed Battle.net create dialog ({@code gluBattlenetCreateGameScreen}), drawn as its pages draw them: the
  * create game page (title, then a label column and a control column: the game name, public or private as radio buttons, the password of a
  * private game, the map drop-down of the recently hosted maps with the folder button, the game type, the subtype when the type has one, the
  * speed slider and the turn rate slider with their values under them, the custom hotkeys and the unit limits as radio buttons), the
@@ -201,7 +201,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final int LAN_ROW_PITCH = 20;
 
     /**
-     * The game name and the password take at most as many characters as the install's create game page.
+     * The game name and the password take at most as many characters as the installed create game page.
      */
     private static final int GAME_NAME_LENGTH = 31;
     private static final int PASSWORD_LENGTH = 32;
@@ -1113,7 +1113,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Called when a pressable control that is not a button (a list box) is pressed.
+     * Called when a control other than a flic button, list box, combo box or slider is pressed.
      * <p>
      * Stores and shows the speed or the turn rate after its control was pressed.
      *
@@ -1349,7 +1349,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Called when Ok is chosen on a file.
      * <p>
-     * In the map browser takes the file back to the create page. Otherwise hosts a chosen multiplayer save, or checks the chosen map and
+     * In the map browser takes the file back to the create page. Otherwise hosts a chosen multiplayer saved game, or checks the chosen map and
      * template and hosts the map with the chosen turn rate (over Beacon.Link also with the chosen privacy), which then leads the recently hosted
      * maps.
      *
@@ -1422,7 +1422,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Hosts a multiplayer saved game with its saved speed and game type.
      *
-     * @param file the multiplayer save file
+     * @param file the saved game file
      */
     private void hostSavedGame(@NotNull Path file) {
         GlueContext glueContext = this.getContext();
@@ -1487,7 +1487,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Drags the chat log's scroll bar or its selection.
      *
@@ -1637,7 +1637,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * Shows the magnifier in the map search field; other fields have none.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the image the text field shows left of its text, or an empty string for none
+     * @return the image of the pages' images ({@link GlueCanvas#getWebImage}) the text field shows left of its text, or an empty string for none
      */
     @Override
     protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
@@ -1648,7 +1648,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * Shows the chat's channel or whisper target before the chat input's text; other fields have none.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the text the field shows before its text, or an empty string for none
+     * @return the text the field shows before its text (the chat's channel or whisper target), or an empty string for none
      */
     @Override
     protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
@@ -1656,10 +1656,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Selects the chat's prefix color for the chat input's prefix.
+     * Selects the chat's prefix colour for the chat input's prefix.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the packed color of the field's prefix
+     * @return the packed color of the field's prefix ({@link #getEditPrefix})
      */
     @Override
     protected int getEditPrefixColor(@NotNull ControlDefinition control) {
@@ -1688,7 +1688,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

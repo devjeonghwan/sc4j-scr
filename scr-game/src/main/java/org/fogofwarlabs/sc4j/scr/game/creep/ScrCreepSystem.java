@@ -17,7 +17,7 @@ import java.io.IOException;
  * Holds the Zerg creep of one SC:R game: the creep field and the creep recession, which world initialization installs once the map is attached.
  * <p>
  * The SC:R game creates its creep system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the synchronized creep state through this system and its snapshot holds that state. The creep graphics of the creep field follow the local
+ * mixes the shared creep state through this system and its snapshot holds that state. The creep graphics of the creep field follow the local
  * view; the local section of the snapshot holds them. The creep tiles themselves are map state.
  */
 public final class ScrCreepSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
@@ -94,7 +94,7 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the creep field is installed and its synchronized state ({@link CreepField#computeStateHash}), then whether the creep recession
+     * Mixes whether the creep field is installed and its shared state ({@link CreepField#computeStateHash}), then whether the creep recession
      * is installed and its state ({@link CreepRecession#computeStateHash}).
      *
      * @param hash  the hash being computed
@@ -138,7 +138,7 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes whether the creep field is installed and its synchronized state ({@link CreepField#writeSnapshot}), then whether the creep recession
+     * Writes whether the creep field is installed and its shared state ({@link CreepField#writeSnapshot}), then whether the creep recession
      * is installed and its state ({@link CreepRecession#writeSnapshot}).
      *
      * @param writer the writer of the snapshot

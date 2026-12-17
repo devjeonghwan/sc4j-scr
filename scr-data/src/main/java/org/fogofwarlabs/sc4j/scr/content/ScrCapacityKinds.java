@@ -15,7 +15,7 @@ public final class ScrCapacityKinds {
     public static final @NotNull CapacityKind SUPPLY = new CapacityKind(ScrContentIds.of("supply"));
 
     /**
-     * @return the definition of {@link #SUPPLY}: counted per faction
+     * @return the definition of {@link #SUPPLY}: counted per race
      */
     public static @NotNull TypeDefinition<CapacityKind> getSupplyDefinition() {
         return new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build();

@@ -118,7 +118,7 @@ public final class UnitHangar {
     private static final int CARRIER_LAUNCH_DELAY = 7;
     private static final int REAVER_LAUNCH_DELAY = 60;
     /**
-     * The distance in pixels in front of a Reaver at which its Scarab appears.
+     * The distance in map pixels in front of a Reaver at which its Scarab appears.
      */
     private static final int SCARAB_LAUNCH_DISTANCE = 25;
     /**
@@ -152,7 +152,7 @@ public final class UnitHangar {
     private static final int INTERCEPTOR_LAUNCH_DELAY = 15;
     private static final int INTERCEPTOR_CLIMB = 2;
     /**
-     * The distance in pixels at which an Interceptor passes its target and at which it reaches a waypoint.
+     * The distance in map pixels at which an Interceptor passes its target and at which it reaches a waypoint.
      */
     private static final int INTERCEPTOR_ATTACK_RUN_RANGE = 50;
     /**
@@ -174,12 +174,12 @@ public final class UnitHangar {
     private static final int RETURN_STATE_START = 0;
     private static final int RETURN_STATE_DOCKING = 1;
     /**
-     * The distance in pixels at which a returning Interceptor drops below its parent, and the levels it drops.
+     * The distance in map pixels at which a returning Interceptor drops below its parent, and the levels it drops.
      */
     private static final int DOCK_APPROACH_DISTANCE = 60;
     private static final int DOCK_ELEVATION_DROP = 2;
     /**
-     * The distance in pixels at which a returning fighter enters its parent.
+     * The distance in map pixels at which a returning fighter enters its parent.
      */
     private static final int DOCK_DISTANCE = 10;
 
@@ -196,7 +196,7 @@ public final class UnitHangar {
     private static final int SCARAB_LIFETIME = 90;
     private static final int SCARAB_COLLISION_DELAY = 7;
     /**
-     * The range within which a Scarab aims ahead of an accelerating target.
+     * The range in map pixels within which a Scarab aims ahead of an accelerating target.
      */
     private static final int SCARAB_PREDICTION_RANGE = 256;
 
@@ -1185,7 +1185,7 @@ public final class UnitHangar {
      * A target out of reach is followed; a move that starts a computer transport pickup ends the update.
      *
      * @param unit                  the Carrier or Reaver
-     * @param acquireRange          the target acquisition range in pixels
+     * @param acquireRange          the target acquisition range in map pixels
      * @param maximumGroundDistance the largest ground distance to the target, or {@code 0} for no limit
      * @param instructionLimit      the order activation budget
      * @return {@code true} if the parent can attack its target now, {@code false} otherwise
@@ -1311,7 +1311,7 @@ public final class UnitHangar {
     /**
      * @param unit                  the Carrier or Reaver
      * @param target                the order target
-     * @param acquireRange          the target acquisition range in pixels
+     * @param acquireRange          the target acquisition range in map pixels
      * @param maximumGroundDistance the largest ground distance to the order position, or {@code 0} for no limit
      * @return {@code true} if the parent sees the target within range and, with a limit, within the ground distance, {@code false} otherwise
      */
@@ -1359,6 +1359,8 @@ public final class UnitHangar {
 
     /**
      * Moves a completed stored fighter to the outside list and shows it at the parent (a Scarab in front of the Reaver).
+     * <p>
+     * A chosen Interceptor below half of its maximum hit points stays inside, and no fighter is launched.
      *
      * @param unit the Carrier or Reaver
      * @return the launched fighter, or {@code null} if none is ready

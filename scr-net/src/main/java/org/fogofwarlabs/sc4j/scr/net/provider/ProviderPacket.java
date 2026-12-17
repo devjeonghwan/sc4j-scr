@@ -19,7 +19,7 @@ public final class ProviderPacket {
      */
     public static final int CONTROL = 0;
     /**
-     * The class of game messages (the lobby's messages).
+     * The class of messages, such as the lobby messages.
      */
     public static final int MESSAGE = 1;
     /**
@@ -87,15 +87,15 @@ public final class ProviderPacket {
     /**
      * Creates a {@link ProviderPacket} instance with class {@link #TURN}, subtype {@code 0} and flags {@code 0}.
      * <p>
-     * The caller supplies the sequence and raw acknowledgement field. This method does not advance participant state.
-     * Payloads must be nonempty and fit the 16-bit encoded length.
+     * The caller supplies the sequence and the raw acknowledgement field. The method changes no peer state. The payload must not be empty
+     * and must fit the 16-bit encoded length.
      *
      * @param sequence        the unsigned 16-bit sequence
      * @param acknowledgement the unsigned 16-bit acknowledgement field
      * @param senderId        the unsigned 8-bit sender ID
      * @param payload         the complete turn payload
      * @return the created {@link ProviderPacket} instance
-     * @throws IllegalArgumentException if a field or payload length is outside the supported range
+     * @throws IllegalArgumentException if the payload is empty, or a field or the payload length is outside the supported range
      */
     public static @NotNull ProviderPacket createTurn(int sequence, int acknowledgement, int senderId, byte @NotNull [] payload) {
         if (payload.length == 0) {
@@ -154,7 +154,7 @@ public final class ProviderPacket {
      *
      * @param encoded the provider bytes beginning with the envelope
      * @return the created {@link ProviderPacket} instance
-     * @throws IOException if length, packet type or checksum validation fails
+     * @throws IOException if the length, the class or the checksum is invalid
      */
     public static @NotNull ProviderPacket parse(byte @NotNull [] encoded) throws IOException {
         byte[] retainedBytes = encoded.clone();
@@ -240,7 +240,7 @@ public final class ProviderPacket {
     }
 
     /**
-     * @return the unsigned packet type (the packet class)
+     * @return the unsigned packet class
      */
     public int getType() {
         return this.encoded[CLASS_OFFSET] & BYTE_MASK;

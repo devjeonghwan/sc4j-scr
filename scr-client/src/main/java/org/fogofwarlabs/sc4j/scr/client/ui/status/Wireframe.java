@@ -25,7 +25,7 @@ import java.util.function.ToIntFunction;
  */
 public final class Wireframe {
     /**
-     * The color of cells {@code 4} and {@code 5} of a unit without shields in SD, opaque black. HD does not draw those cells without shields.
+     * The colour of cells {@code 4} and {@code 5} of a unit without shields in SD, opaque black. HD does not draw those cells without shields.
      */
     public static final int NO_SHIELD_COLOR = 0x000000FF;
     /**

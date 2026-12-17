@@ -265,7 +265,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private static final int LEADERBOARD_PAIRS_DWORD = 4;
     /**
-     * The DWORDs of one leaderboard pair: the player index and the value.
+     * The DWORDs of one leaderboard pair: the player slot and the value.
      */
     private static final int LEADERBOARD_PAIR_SIZE = 2;
     /**
@@ -281,7 +281,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Serves the game-context DWORDs after the all-units type counts of the trigger count cache, which an index past those counts addresses: the
      * count-cache mode and location BYTEs and two gap bytes in the first DWORD, gap DWORDs up to {@link #LEADERBOARD_PAIRS_DWORD}, then the
-     * leaderboard pairs of player index and value.
+     * leaderboard pairs of player slot and value.
      */
     private final class CountCacheTail implements ContextDwordTable {
         /**
@@ -375,7 +375,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         /**
          * Creates a {@link PlayerWait} instance.
          *
-         * @param player the player index, {@code 0} up to {@code 7}
+         * @param player the player slot, {@code 0} up to {@code 7}
          */
         private PlayerWait(int player) {
             this.player = player;
@@ -752,7 +752,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Checks that a player owns triggers, as the players the trigger walk visits.
      *
-     * @param player the player index
+     * @param player the player slot
      * @throws IllegalArgumentException if the player is not {@code 0} through {@code 7}
      */
     private static void requireTriggerPlayer(int player) {
@@ -790,10 +790,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns the trigger-globals offset of a player's element in a per-player array, with the player index read unsigned.
+     * Returns the trigger-globals offset of a player's element in a per-player array, with the player slot read unsigned.
      *
      * @param base   the offset of the array
-     * @param player the player index, any value
+     * @param player the player slot, any value
      * @param size   the element size
      * @return the unsigned byte offset
      */
@@ -861,7 +861,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     boolean replayObservation;
     /**
-     * The order and animation script budget of the trigger actions; outside the hash, as the caller of each trigger update supplies it.
+     * The order and iscript budget of the trigger actions; outside the hash, as the caller of each trigger update supplies it.
      */
     int instructionLimit;
 
@@ -872,7 +872,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     @Nullable PlayerRelations relations;
     @Nullable ComputerPlayerPhase computerPhase;
     /**
-     * The local player DWORD, whose triggers present text, sounds, transmissions and view changes; outside the hash, as it differs between peers
+     * The local player DWORD, whose triggers present text, sounds, transmissions and view changes; outside the hash, as it differs between machines
      * and between a live game and its replay.
      */
     int localPlayer;
@@ -1352,7 +1352,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * @param position the leaderboard cache position in {@code 0..7}
-     * @return the cached player index, or {@code -1} for an unused position
+     * @return the cached player slot, or {@code -1} for an unused position
      */
     public int getLeaderboardPlayerIndex(int position) {
         return this.leaderboardPlayerIndices[position];
@@ -1367,9 +1367,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Sets the address space that extended Deaths and SetDeaths operands of an EUD-mode map act on.
+     * Sets the address space that extended Deaths and Set Deaths operands of an EUD-mode map act on.
      * <p>
-     * While {@link #getExtendedDeathsMode()} is nonzero, Deaths and SetDeaths operands that are not player groups or unit groups go through this
+     * While {@link #getExtendedDeathsMode()} is nonzero, Deaths and Set Deaths operands that are not player groups or unit groups go through this
      * address space. The caller must bind the provider to the same world's state. A {@code null} provider selects
      * {@link ClassicAddressSpace#create(ScrTriggerContext, Game)} over the world's counters and message lines.
      *
@@ -1381,7 +1381,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Returns the EUD mode bits the {@code TRIG} scan sets: {@link #EXTENDED_DEATHS_CONDITION_MODE} for an extended Deaths condition,
-     * {@link #EXTENDED_SET_DEATHS_MODE} for an extended SetDeaths action.
+     * {@link #EXTENDED_SET_DEATHS_MODE} for an extended Set Deaths action.
      *
      * @return the EUD mode bits of the map triggers
      */
@@ -1438,7 +1438,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Sets the shared script pool that Run AI Script starts records in.
      *
-     * @param computerPhase the world's computer-player phase, or {@code null} to keep the unsupported boundary
+     * @param computerPhase the world's computer-player phase, or {@code null} without one, so Run AI Script throws an {@link UnsupportedOperationException}
      */
     public void setComputerPhase(@Nullable ComputerPlayerPhase computerPhase) {
         this.computerPhase = computerPhase;
@@ -1519,7 +1519,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Returns a player's wait DWORD from the trigger globals ({@link #readGlobalByte}).
      *
-     * @param player the player index, any value
+     * @param player the player slot, any value
      * @return the retained wait DWORD
      * @throws UnsupportedOperationException if the DWORD lies outside the represented trigger globals
      */
@@ -1537,7 +1537,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Tests a player's waiting byte in the trigger globals ({@link #readGlobalByte}).
      *
-     * @param player the player index, any value
+     * @param player the player slot, any value
      * @return {@code true} if the player's wait BYTE is nonzero, {@code false} otherwise
      * @throws UnsupportedOperationException if the byte lies outside the represented trigger globals
      */
@@ -1549,9 +1549,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Returns the wait of a player's triggers: the player's waiting byte and wait DWORD in the trigger globals, which every running trigger of
      * the player shares.
      *
-     * @param player the player index, {@code 0} up to {@code 7}
+     * @param player the player slot, {@code 0} up to {@code 7}
      * @return the wait, the same object for the player in every call
-     * @throws ArrayIndexOutOfBoundsException if the player index is out of range
+     * @throws ArrayIndexOutOfBoundsException if the player slot is out of range
      */
     public @NotNull TriggerWait getWait(int player) {
         return this.playerWaits[player];
@@ -1804,7 +1804,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * ({@link #getExtendedDeathsMode()}) the DWORD of the EUD address space the player and unit type address (the loss counters for the unit
      * groups).
      *
-     * @param player   the player index, any value in EUD mode, below {@code 12} otherwise
+     * @param player   the player slot, any value in EUD mode, below {@code 12} otherwise
      * @param unitType the unit type or unit group (its low WORD is used)
      * @return the deaths, {@code 0} for a unit operand above the unit groups outside EUD mode
      * @throws UnsupportedOperationException if the evaluation controls are missing, or the EUD address space does not represent the DWORD
@@ -1817,7 +1817,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Sets the deaths of a unit type for a player as Set Deaths sets them for one player: outside EUD mode the loss counter of a player below
      * {@code 8}, in EUD mode ({@link #getExtendedDeathsMode()}) the loss counter for the unit groups and else the DWORD of the EUD address space.
      *
-     * @param player   the player index
+     * @param player   the player slot
      * @param unitType the unit type or unit group (its low WORD is used)
      * @param modifier {@link TriggerModifiers#SET_TO}, {@link TriggerModifiers#ADD} or {@link TriggerModifiers#SUBTRACT}
      * @param amount   the amount; a subtraction clamps at zero
@@ -1903,10 +1903,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Sets the mission objectives of a player as Set Mission Objectives does: the string index is stored for players {@code 0} through
-     * {@code 11}; for a later player index it is written to the player's mission objectives DWORD of the game data through the EUD address
+     * {@code 11}; for a later player it is written to the player's mission objectives DWORD of the game data through the EUD address
      * space. The objectives show the map string, which may be a registered string ({@link MapStringSection#registerString}).
      *
-     * @param player      the player index
+     * @param player      the player slot
      * @param stringIndex the map string index
      * @throws UnsupportedOperationException if the address space does not represent the DWORD of a player past {@code 11}
      */
@@ -2158,7 +2158,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Returns a score of a player as the Score and Highest Score conditions read it. The score types {@code 0} through {@code 7} are total,
      * units, buildings, units and buildings, kills, razings, kills and razings and custom; a later type reads {@code 0}.
      *
-     * @param player    the player index
+     * @param player    the player slot
      * @param scoreType the score type
      * @return the score
      * @throws UnsupportedOperationException if the evaluation controls are missing
@@ -2188,7 +2188,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Returns the kills of a unit type by a player as the Kill and Most Kills conditions read them.
      *
-     * @param player   the player index
+     * @param player   the player slot
      * @param unitType the unit type or unit group (its low WORD is used)
      * @return the kills, {@code 0} for a unit operand above the unit groups
      * @throws UnsupportedOperationException if the evaluation controls are missing
@@ -2204,7 +2204,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * conditions; outside the walk the cache is reset first, so the count is the current one. Every reset copies all counts again, and the
      * cache is part of the full state hash, not of the shared one.
      *
-     * @param player    the player index; {@code 12} and above count {@code 0}
+     * @param player    the player slot; {@code 12} and above count {@code 0}
      * @param unitType  the unit type or unit group (its low WORD is used); above the unit groups counts {@code 0}
      * @param completed {@code true} to count completed units only (every comparison but At Most), {@code false} to count all units
      * @return the unit count
@@ -2226,7 +2226,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The counts come from the count cache under the rule of {@link #countCommandedUnits}; the cache holds one location at a time, so a count at
      * another location fills it again.
      *
-     * @param player    the player index; {@code 12} and above count {@code 0}
+     * @param player    the player slot; {@code 12} and above count {@code 0}
      * @param unitType  the unit type or unit group (its low WORD is used); above the unit groups counts {@code 0}
      * @param location  the zero-based location index
      * @param completed {@code true} to count completed units only (every comparison but At Most), {@code false} to count all units
@@ -2249,7 +2249,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * rescuable and neutral players; otherwise every active player that is not rescuable or neutral and lacks mutual allied victory with the
      * player or one of its mutual allies.
      *
-     * @param player the player index
+     * @param player the player slot
      * @return the number of opponents
      */
     public int countOpponents(int player) {
@@ -2283,7 +2283,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * @param player the trigger-owner index
-     * @return the actual number of retained executable records
+     * @return the number of running records of the player
      * @throws IllegalStateException if players have not been bound
      */
     public int getPlayerRecordCount(int player) {
@@ -2418,7 +2418,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * @param player the player index
+     * @param player the player slot
      * @param index  the record index in evaluation order
      * @return a copy of the retained trigger record
      * @throws IllegalStateException if record storage has not been loaded
@@ -2454,7 +2454,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Applies the Pause command: when the game-paused DWORD is clear it becomes {@code 1}, so the next loop iteration runs commands and triggers but
      * no frame. The trigger pause BYTE is left to the Pause Game action.
      *
-     * @return {@code true} if the game was running and is now paused, {@code false} otherwise
+     * @return {@code true} if the game was running and the call paused it, {@code false} otherwise
      */
     public boolean pauseGame() {
         if (this.phaseGate != 0) {
@@ -2469,7 +2469,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Applies the Resume command by clearing the game-paused DWORD.
      *
-     * @return {@code true} if the game was paused and now runs, {@code false} otherwise
+     * @return {@code true} if the game was paused and the call resumed it, {@code false} otherwise
      */
     public boolean resumeGame() {
         if (this.phaseGate == 0) {
@@ -2503,7 +2503,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Reports that the local Transmission portrait was hidden when its timer expired: outside a multiplayer session it continues into the arrival
      * callback, which ends the local player's trigger wait and sets the trigger cycle WORD to {@code 1}. The portrait timer runs on wall-clock
-     * milliseconds, so the consumer of {@link TriggerEvents#TRANSMISSION} reports it between simulation frames; it is not recorded in replays.
+     * milliseconds, so the consumer of {@link TriggerEvents#TRANSMISSION} reports it between frames; it is not recorded in replays.
      */
     public void completeTransmission() {
         if (this.localPlayer >= 0 && this.localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
@@ -2776,7 +2776,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}).
      *
-     * @param player   the player index, any value
+     * @param player   the player slot, any value
      * @param duration the unsigned wait DWORD
      * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
      */
@@ -2787,7 +2787,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Writes a player's waiting byte and wait DWORD to the trigger globals ({@link #writeGlobalByte}), the byte first.
      *
-     * @param player   the player index, any value
+     * @param player   the player slot, any value
      * @param waiting  whether the player waits: waiting byte {@code 1}, else {@code 0}
      * @param duration the unsigned wait DWORD
      * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
@@ -2815,8 +2815,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Binds the first eight authoritative players and establishes empty classic trigger lists. The reference array is copied; changes to each
-     * player's state remain visible to evaluation. The players {@link #getActivePlayers} walks now are the initially active players, so a team
-     * network game sets its leaders ({@link #setTeamLeaders}) first.
+     * player's state remain visible to evaluation. The players {@link #getActivePlayers} walks at this call become the initially active players,
+     * so a team network game sets its leaders ({@link #setTeamLeaders}) first.
      *
      * @param players the world's players in trigger-owner order
      * @throws IllegalArgumentException if fewer than eight players are supplied or one of the first eight is {@code null}
@@ -2847,7 +2847,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Discards a player's running triggers. Players without records are unaffected.
      *
-     * @param player the leaving player index
+     * @param player the leaving player slot
      */
     public void clearPlayerRecords(int player) {
         if (this.playerRecords != null && player >= 0 && player < this.playerRecords.length) {
@@ -2879,7 +2879,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Replaces the classic trigger lists with the records of a trigger resource. Complete records share an immutable definition and retain
      * independent player execution state.
      *
-     * @param resource the actual installed trigger resource bytes
+     * @param resource the trigger resource bytes
      * @throws UnsupportedOperationException if player state is absent
      */
     public void loadAllPlayersResource(byte @NotNull [] resource) {
@@ -3526,7 +3526,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Adds the retained scheduling, evaluation, map trigger and EUD state, the state of the EUD emulation and the fallback record of the classic
      * trigger walk to a diagnostic hash, one part after the other in the order of the parts of {@link #contributeStateHashParts}.
      * <p>
-     * The hash leaves out the state that follows the local player or the playback, so peers and a replay of the game hash equal games: the local
+     * The hash leaves out the state that follows the local player or the playback, so every machine and a replay of the game hash equal games: the local
      * player, the replay observation, the multiplayer session flag, which a network game sets and its replay playback clears, the victory countdown,
      * the outcome display, the pending Center View and the state of the address space that follows the machine ({@link #computeMachineStateHash}). It
      * also leaves out the wait frame duration and the instruction limit, which the caller of an update supplies, the pass flag, which is

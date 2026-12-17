@@ -376,8 +376,8 @@ public final class FlingyMotionUtils {
     }
 
     /**
-     * Turns the desired direction toward the waypoint, or toward the direction target when the object stands on its waypoint, and applies the turn of
-     * one frame.
+     * Sets the desired movement direction toward the waypoint, or toward the direction target when the object stands on its waypoint, and applies the
+     * turn of one frame ({@link #setDesiredDirection}).
      *
      * @param object the moving object
      */
@@ -418,8 +418,8 @@ public final class FlingyMotionUtils {
     }
 
     /**
-     * Sets the desired movement direction and turns the movement direction toward it by the turn rate (half the turn rate for an object that is not
-     * animation-controlled), refreshing the velocity when it changes.
+     * Sets the desired movement direction, then sets the movement direction to the target heading turned toward it by at most the turn rate (half
+     * the turn rate for an object that is not animation-controlled), refreshing the velocity when the movement direction changes.
      *
      * @param object    the moving object
      * @param direction the desired direction
@@ -449,7 +449,8 @@ public final class FlingyMotionUtils {
 
     /**
      * Turns the heading toward the desired movement direction by the turn rate; the turn rate of a motion profile with an accelerating turn
-     * grows by one each frame, and the ordered flag clears once the object faces its direction.
+     * grows by one each frame, and the ordered flag clears once the heading and the target heading face the desired direction. An accelerating
+     * object without the ordered flag keeps its heading.
      *
      * @param <E>        the object class
      * @param object     the turning object

@@ -537,8 +537,8 @@ public final class UnitTerranConstruction {
      * Applies the facing test of the {@link ScrOrderIds#CONSTRUCTING_BUILDING} and {@link ScrOrderIds#REPAIR} facing states: the unit stands on its
      * direction target, or its heading is within the ground weapon's attack angle of it.
      * <p>
-     * A unit without a ground weapon ({@code 130}) reads the {@code weapons.dat} memory past the attack angle column, a {@code 0} alignment gap, and
-     * must face the target exactly unless it already stands at its direction target.
+     * A unit without a ground weapon ({@code 130}) has the attack angle {@code 0} and must face the target exactly unless it already stands at its
+     * direction target.
      *
      * @param unit the facing unit
      * @return {@code true} if the unit faces its direction target, {@code false} otherwise
@@ -661,12 +661,12 @@ public final class UnitTerranConstruction {
      * an incomplete target instead ({@link ScrOrderIds#CONSTRUCTING_BUILDING}), and the local building placement is checked again
      * ({@link LocalInterfaceMode#recheckPlacement}).
      * <p>
-     * Startup checks resources without charging and ignores the availability result before storing its deciding state and a timer of {@code 0}.
-     * Repair decrements the unsigned WORD timer before testing its old value. An old value of {@code 0} that cannot afford the charge remains
-     * {@code 65535} before the order ends. The selected nonzero price determines the cost rate. The SCV follows the target, faces it and plays its
-     * construction animation within {@code 5} pixels.
+     * At the start the SCV checks the repair cost without charging it, ignores the result, and sets the deciding state and a repair timer of
+     * {@code 0}. Each repair step decrements the unsigned WORD timer and tests its old value: at {@code 0} it charges the next repair price, and a
+     * price the owner cannot pay ends the order with the timer left at {@code 65535}. The lower nonzero cost of the target type sets the price and
+     * the repair time. The SCV follows the target, faces it and plays its construction animation within {@code 5} pixels.
      * <p>
-     * Pickup requests keep their order/queue changes and prevent the ordinary following-state stores.
+     * When a computer transport pickup starts instead of the move to the target, the SCV keeps the order state the pickup set.
      *
      * @param worker           the repairing SCV
      * @param instructionLimit the order, animation and hit point image budget

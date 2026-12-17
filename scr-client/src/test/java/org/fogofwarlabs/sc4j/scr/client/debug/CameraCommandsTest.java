@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the {@code /zoom} and {@code /pan} commands that replace the client's wheel zoom and drag panning bindings.
+ * Tests the {@code /zoom} and {@code /pan} commands that set the zoom and switch the wheel zoom and the drag panning.
  */
 final class CameraCommandsTest {
     /**
@@ -18,7 +18,7 @@ final class CameraCommandsTest {
     private static final int LOCKED_ZOOM_PERCENT = 200;
 
     /**
-     * {@code /zoom} replaces the wheel zoom binding: off by default, on enables it, off disables it and resets.
+     * {@code /zoom} sets the zoom and switches the wheel zoom: off by default, on enables it, off disables it and resets the zoom.
      */
     @Test
     void zoom_command_zooms_and_switches_wheel_zoom() {
@@ -71,7 +71,7 @@ final class CameraCommandsTest {
     }
 
     /**
-     * {@code /pan} replaces the middle and right drag binding.
+     * {@code /pan} switches the camera panning by a middle or right drag, also in a live game.
      */
     @Test
     void pan_command_switches_drag_panning() {

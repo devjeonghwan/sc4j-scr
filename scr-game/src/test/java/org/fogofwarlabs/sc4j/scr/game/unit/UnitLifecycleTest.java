@@ -49,11 +49,11 @@ final class UnitLifecycleTest {
      */
     private static final int CURRENT_QUEUE_INDEX = 2;
     /**
-     * The build queue index whose word is the energy, the first word after the five queue slots.
+     * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
      */
     private static final int ENERGY_QUEUE_INDEX = 5;
     /**
-     * The build queue index whose word is the queue index and the slot's generation.
+     * The build queue index whose WORD is the queue index and the slot's generation.
      */
     private static final int GENERATION_QUEUE_INDEX = 6;
     /**
@@ -63,7 +63,7 @@ final class UnitLifecycleTest {
     private static final int ENERGY = 0x1234;
     private static final int GENERATION = 7;
     /**
-     * The unit type ID {@code None} that an emptied queue word holds.
+     * The unit type id {@code None} that an emptied queue WORD holds.
      */
     private static final int NO_UNIT_TYPE = 228;
 

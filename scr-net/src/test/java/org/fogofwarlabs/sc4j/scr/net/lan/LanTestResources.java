@@ -17,7 +17,7 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Names the test resources of the captured LAN session: the native SC:R replays of its games, its map with a stand-in file of
+ * Names the test resources of the captured LAN session: the native replays of its games, its map with a stand-in file of
  * the map's size and checksum, and its lobby before the join.
  */
 final class LanTestResources {

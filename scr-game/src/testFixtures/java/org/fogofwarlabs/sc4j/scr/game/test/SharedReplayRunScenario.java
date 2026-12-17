@@ -177,7 +177,7 @@ public final class SharedReplayRunScenario {
 
     /**
      * Returns the command validity counts of the run that recorded the end values, advancing the run to the replay's last frame first. A replay whose
-     * runtime cannot be constructed yields no counts.
+     * runtime cannot be constructed yields empty counts.
      *
      * @return the command validity counts, which must only be read
      * @throws IOException           if the installed resources of the run cannot be read

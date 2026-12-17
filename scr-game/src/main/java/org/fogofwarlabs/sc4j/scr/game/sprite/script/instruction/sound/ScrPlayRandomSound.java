@@ -66,11 +66,11 @@ public final class ScrPlayRandomSound extends ScrInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Plays the sound {@link #playRandomSound} selects.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

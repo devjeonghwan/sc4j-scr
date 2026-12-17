@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 
 /**
- * Covers enemy-worker Flag pickup on the {@link ScrOrderIds#POWERUP_IDLE} tick and drop when the carrier dies.
+ * Checks that an enemy worker picks up a Flag in the Flag's {@link ScrOrderIds#POWERUP_IDLE} order and drops it when the worker dies.
  */
 @RequiresInstallation
 final class PowerupCarryTest {

@@ -22,7 +22,7 @@ import java.util.Locale;
 /**
  * Builds command-button labels and costs from the button type and active game tables.
  * Enabled labels omit their key and type prefix; repeatable upgrades append the next level.
- * Disabled labels have no costs. Cost items retain mineral, gas, energy and supply drawing order. A button a mod adds shows its texts in the
+ * Disabled labels have no costs. Cost items keep the mineral, gas, energy and supply drawing order. A button a mod adds shows its texts in the
  * language of the {@code stat_txt} strings ({@link ScrAddedUnitType.TrainButton#getText(String)}), and a button of a changed table its own
  * texts ({@link ButtonDefinition#getEnabledText()}, {@link ButtonDefinition#getDisabledText()}).
  */
@@ -93,7 +93,7 @@ public final class ButtonTooltip {
      * @param active      the active unit, or {@code null}
      * @param owner       the player whose costs and levels apply
      * @param consoleRace the console race, which selects the gas icon
-     * @return the created {@link ButtonTooltip} instance, or {@code null} when the tooltip is empty
+     * @return the created {@link ButtonTooltip} instance, or {@code null} when a disabled button has no disabled text
      * @throws NullPointerException if the world was built without game data
      */
     public static @Nullable ButtonTooltip build(@NotNull ScrGameView view,
@@ -223,7 +223,7 @@ public final class ButtonTooltip {
     }
 
     /**
-     * @return the text with color codes and line breaks
+     * @return the text with colour codes and line breaks
      */
     public @NotNull String getText() {
         return this.text;

@@ -132,7 +132,9 @@ public final class GameLocaleUtils {
     }
 
     /**
-     * Resolves the locale to use.
+     * Selects the locale of the installed interface text: the requested locale if its text is installed, otherwise the installed text locale
+     * other than {@value #FALLBACK} ({@link #readInstalledLocale}) if its text is installed, otherwise {@value #FALLBACK}. Logs a warning when
+     * the requested locale is not installed.
      *
      * @param requested     the requested locale such as {@code koKR} (any letter case), or {@code null} for the default
      * @param gameDirectory the installation directory holding {@code .build.info}

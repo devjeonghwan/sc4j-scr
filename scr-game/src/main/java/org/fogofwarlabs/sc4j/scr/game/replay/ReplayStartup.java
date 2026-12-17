@@ -36,7 +36,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Assembles replay storage before the ordered startup phase and display calls. Construction alone does not publish world readiness.
+ * Prepares the game of a replay or live start for its startup phases: creates or takes its world, keeps the map's trigger data, and creates
+ * its frame contexts ({@link #createFrame}) and trigger context ({@link #createTriggers}). Creating it runs no startup phase.
  */
 public final class ReplayStartup {
     private static final int INITIAL_PLAYER_UPDATE_COUNTDOWN = 60;
@@ -53,7 +54,7 @@ public final class ReplayStartup {
      * Checks whether the replay header settings start the Melee computer scripts.
      *
      * @param settings the replay header settings
-     * @return {@code true} if eligible players and victory, initial units or tournament options start Melee scripts, {@code false} otherwise
+     * @return {@code true} if the players option is {@code 1} or {@code 3} and the victory condition, initial units or tournament option is set, {@code false} otherwise
      */
     static boolean startsMeleeScripts(@NotNull ReplaySettings settings) {
         int players = settings.getRestrictionFlags();
@@ -131,15 +132,15 @@ public final class ReplayStartup {
     private final ProjectilePhase.@NotNull Context projectiles;
 
     /**
-     * Creates a {@link ReplayStartup} instance using installed resources and actual map creation.
+     * Creates a {@link ReplayStartup} instance and creates the game's world with its map objects from the installed data.
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map in original section order
-     * @param gameData         the installed resources
-     * @param initialization   the established fresh offline lifecycle
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param initialization   the start inputs
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the interpreter and movement budget
+     * @param instructionLimit the script and movement instruction budget
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the game type, the map triggers or the start locations are not supported, or required state is not initialized
      */
@@ -155,15 +156,15 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link ReplayStartup} instance over the world of the replay created from the session's setup
-     * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}).
+     * Creates a {@link ReplayStartup} instance over the game of the replay created from the start's setup
+     * ({@link ReplayLoaderUtils#createReplaySetup}) with the start's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}).
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map in original section order
-     * @param gameData         the installed resources
-     * @param initialization   the established fresh offline lifecycle the setup was created with
-     * @param game             the world created from the session's setup, before its startup
-     * @param instructionLimit the interpreter and movement budget
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param initialization   the start inputs the setup was created with
+     * @param game             the game created from the start's setup, before its startup
+     * @param instructionLimit the script and movement instruction budget
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the game type, the map triggers or the start locations are not supported, or required state is not initialized
      */
@@ -312,7 +313,7 @@ public final class ReplayStartup {
     }
 
     /**
-     * @return the constructed world, still awaiting startup completion
+     * @return the game, before its startup phases complete
      */
     public @NotNull Game getGame() {
         return this.game;
@@ -320,8 +321,8 @@ public final class ReplayStartup {
 
 
     /**
-     * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it; the secondary sprite
-     * effects are the game's local pool, which the replay's limits established. The game starts with the initialization's start cheat flags
+     * Creates a {@link GameFrame} instance with the phase contexts and attaches it to the game; the secondary sprite effects use the game's
+     * local pool, which the replay's limits set up. The game starts with the start cheat flags of the start inputs
      * ({@link ReplayInitialization#getStartCheatFlags}).
      *
      * @param units the startup unit and panel context
@@ -347,11 +348,11 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the established player outcomes,
-     * map records and victory resources.
+     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the player outcomes, the map's triggers,
+     * locations and unit properties, and the victory condition's triggers.
      *
-     * @param playerOutcomes      the eight retained main-context outcome bytes
-     * @param decodedSessionState the established decoded session state
+     * @param playerOutcomes      the outcome bytes of the eight players
+     * @param decodedSessionState the decoded session state
      * @return the created {@link ScrTriggerContext} instance
      * @throws IOException                   if the installed trigger resource cannot be read
      * @throws IllegalArgumentException      if the outcomes are not eight bytes
@@ -372,7 +373,7 @@ public final class ReplayStartup {
             triggerPlayers[player].setVictoryState(playerOutcomes[player]);
         }
 
-        // The active-player walk visits the team leaders only in a network game; it decides the initially active players.
+        // The active-player walk visits the team leaders only in a multiplayer game; it decides the initially active players.
         triggers.setTeamLeaders(this.initialization.isMultiplayerSession() ? this.teamLeaders : null);
         triggers.initializeClassicPlayerRecords(triggerPlayers);
 

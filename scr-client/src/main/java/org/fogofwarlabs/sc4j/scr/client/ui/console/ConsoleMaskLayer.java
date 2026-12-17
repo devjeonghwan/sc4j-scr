@@ -22,7 +22,7 @@ final class ConsoleMaskLayer {
     private static final int RUN_END = 2;
 
     /**
-     * The packed color that draws a texture unchanged.
+     * The packed colour that draws a texture unchanged.
      */
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
 
@@ -97,7 +97,7 @@ final class ConsoleMaskLayer {
 
         this.updateRuns(placement);
 
-        // The layer holds premultiplied color.
+        // The layer holds premultiplied colour.
         renderer.setBlendMode(BlendMode.PREMULTIPLIED);
 
         int center = InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth());
@@ -134,7 +134,7 @@ final class ConsoleMaskLayer {
     }
 
     /**
-     * Collects the runs of shown pixels of the placement's mask, again only after it changed.
+     * Collects the runs of shown pixels of the placement's mask. The runs are kept while the placement and its change count stay the same.
      *
      * @param placement the masked placement
      */

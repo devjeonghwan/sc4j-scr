@@ -37,7 +37,7 @@ import java.io.IOException;
 
 /**
  * Checks the unit creation of the trigger actions, the trigger building sites of campaign missions, the creation position search and the
- * building-flight exclusion of Move Unit for types past units.dat.
+ * building-flight exclusion of Move Unit for types past {@code units.dat}.
  */
 @RequiresInstallation
 final class TriggerUnitActionsTest {

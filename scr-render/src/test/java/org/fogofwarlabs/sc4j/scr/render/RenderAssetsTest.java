@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.stream.IntStream;
 
 /**
- * Checks the terrain tile decoding, the player palette remapping, the installed image, creep edge and lighting table loading and the classic frame
+ * Checks the terrain tile decoding, the player palette remapping, the installed image, creep edge and lighting table loading and the SD frame
  * placement of {@link RenderAssets}.
  */
 final class RenderAssetsTest {

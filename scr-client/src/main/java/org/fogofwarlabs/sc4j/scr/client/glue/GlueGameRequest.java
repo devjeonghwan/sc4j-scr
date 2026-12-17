@@ -47,7 +47,7 @@ public final class GlueGameRequest {
     /**
      * Creates a {@link GlueGameRequest} instance for a campaign mission.
      *
-     * @param playerName the single player ID
+     * @param playerName the name of the single-player ID
      * @param expansion  whether the game is Brood War
      * @param mission    the mission index of {@code arr\mapdata.dat}
      * @return the created {@link GlueGameRequest} instance
@@ -60,7 +60,7 @@ public final class GlueGameRequest {
      * Creates a {@link GlueGameRequest} instance for a replay.
      *
      * @param replay     the replay file
-     * @param playerName the single player ID
+     * @param playerName the name of the single-player ID
      * @param expansion  whether Brood War was chosen
      * @return the created {@link GlueGameRequest} instance
      */
@@ -72,7 +72,7 @@ public final class GlueGameRequest {
      * Creates a {@link GlueGameRequest} instance to watch the completed game's replay and then continue at the score screen's return destination.
      *
      * @param replay            the game's replay file
-     * @param playerName        the single player ID
+     * @param playerName        the name of the single-player ID
      * @param expansion         whether Brood War was chosen
      * @param returnDestination the screen to continue at after the replay
      * @return the created {@link GlueGameRequest} instance
@@ -92,7 +92,7 @@ public final class GlueGameRequest {
      * Creates a {@link GlueGameRequest} instance for a custom game.
      *
      * @param map           the map file
-     * @param playerName    the single player ID
+     * @param playerName    the name of the single-player ID
      * @param expansion     whether Brood War was chosen
      * @param template      the game type template of the create screen
      * @param race          the player's race byte
@@ -149,7 +149,7 @@ public final class GlueGameRequest {
      * Creates a {@link GlueGameRequest} instance to restore a saved game's setup and state, keeping its campaign mission for the later campaign walk.
      *
      * @param file            the saved game file
-     * @param playerName      the single player ID
+     * @param playerName      the name of the single-player ID
      * @param expansion       whether the saved game is Brood War
      * @param campaignMission the saved game's campaign mission index, {@code 0} for none
      * @return the created {@link GlueGameRequest} instance
@@ -229,7 +229,7 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return {@code true} if the game is Brood War instead of the original game, {@code false} otherwise
+     * @return {@code true} if the game is Brood War, {@code false} for StarCraft
      */
     public boolean isExpansion() {
         return this.expansion;

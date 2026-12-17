@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reads the bounds of an SC:R unit for the unit finder's sorted-edge index: the sprite position as signed WORDs and the {@code units.dat}
  * dimensions of the unit type, read as signed WORDs, from the type table the finder last received. A unit with a hidden sprite is not placed.
- * Every read requires the unit sprite.
+ * Every position read requires the unit sprite.
  */
 final class ScrUnitBounds {
     private @Nullable ScrUnitTypeView units;

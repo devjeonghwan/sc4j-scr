@@ -55,7 +55,7 @@ public final class CampaignMissionScenario {
      * <p>
      * The live game uses the viewport and instruction limit of {@link RunningGameScenario}. The installed data stay open until the body returns.
      *
-     * @param gamePath  the installed game
+     * @param gamePath  the StarCraft: Remastered installation
      * @param mission   the campaign mission name, for example {@code bw-protoss-1}
      * @param expansion whether the mission is played as Brood War rather than StarCraft
      * @param body      the test body
@@ -69,7 +69,7 @@ public final class CampaignMissionScenario {
      * Starts a campaign mission after a previous game of the process and runs a test body on it, as
      * {@link #run(Path, String, boolean, MissionBody)} does.
      *
-     * @param gamePath           the installed game
+     * @param gamePath           the StarCraft: Remastered installation
      * @param mission            the campaign mission name, for example {@code bw-protoss-1}
      * @param expansion          whether the mission is played as Brood War rather than StarCraft
      * @param previousCheatFlags the cheat flags at the end of the previous game ({@link ReplayInitialization#setPreviousCheatFlags})

@@ -133,7 +133,7 @@ final class ReplayLoaderUtilsTest {
     private static final int FIRST_SELECTION_FRAME = 6;
 
     /**
-     * The slots of {@link GameTestResources#REPLAY_TEAM_MELEE}: the first team's Protoss leader (its lowest player id) and its Terran
+     * The slots of {@link GameTestResources#REPLAY_TEAM_MELEE}: the first team's Protoss leader (its lowest network player ID) and its Terran
      * teammate, and the computers of the second, third and fourth teams.
      */
     private static final int TEAM_LEADER_SLOT = 3;
@@ -147,7 +147,7 @@ final class ReplayLoaderUtilsTest {
     private static final int TEAM_WORKERS = 4;
     private static final int TEAM_WORKERS_PER_RACE = 2;
     /**
-     * The lobby slot races the playback of {@link GameTestResources#REPLAY_TEAM_MELEE} is given instead of the ones of the game: the first
+     * The room slot races the playback of {@link GameTestResources#REPLAY_TEAM_MELEE} is given instead of the ones of the game: the first
      * team's Terran player in the first slot.
      */
     private static final int @NotNull [] SWAPPED_TEAM_SLOT_RACES = {

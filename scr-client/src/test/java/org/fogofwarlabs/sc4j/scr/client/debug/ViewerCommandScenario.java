@@ -120,7 +120,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     }
 
     /**
-     * @return {@code true} if the game locks the zoom, {@code false} otherwise
+     * @return {@code true} if the game blocks the client's zoom, {@code false} otherwise
      */
     @Override
     public boolean isZoomLocked() {
@@ -238,7 +238,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     }
 
     /**
-     * Zooms and centers the camera so that the whole map shows; the camera stays without a session.
+     * Zooms and centers the camera to show the whole map; the camera stays without a session.
      *
      * @return {@code true} if the camera moved, {@code false} otherwise
      */
@@ -262,7 +262,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     }
 
     /**
-     * Starts the image script preview of the selected placement and pauses the session; nothing starts without a selected placement.
+     * Starts the iscript preview of the selected placement and pauses the session; nothing starts without a selected placement.
      *
      * @return {@code true} if a preview started, {@code false} otherwise
      */
@@ -327,7 +327,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     }
 
     /**
-     * Runs the open preview's image script once.
+     * Runs one step of the open preview's iscript.
      */
     @Override
     public void stepPreview() {

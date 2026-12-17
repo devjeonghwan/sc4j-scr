@@ -184,8 +184,9 @@ public final class UnitPositioning {
     }
 
     /**
-     * Returns the straight distance for a unit without the ground-elevation path flag, otherwise the straight distance inside one region or for a
-     * short route, or the sum of consecutive region-center distances along a longer route. The unit's position and orders do not change.
+     * Calculates the ground path distance from a unit to a destination: the straight distance for a unit without the ground-elevation path flag,
+     * otherwise the straight distance inside one region or for a short route, or the sum of consecutive region-center distances along a longer
+     * route. The unit's position and orders do not change.
      *
      * @param unit      the moving unit
      * @param positionX the destination horizontal WORD
@@ -328,12 +329,12 @@ public final class UnitPositioning {
      * <p>
      * A unit already heading for the position is left alone; a unit with a computer record that the computer controller picks up by transport
      * keeps its destination. Otherwise the destination, waypoint and movement flags are updated, the destination countdown restarts, the unit
-     * becomes movable and the lifted flag follows the first order.
+     * becomes movable, and the passing-through movement flag is set when the type of the first order cannot be lifted and cleared otherwise.
      *
      * @param unit      the unit
      * @param positionX the signed DWORD destination coordinate
      * @param positionY the signed DWORD destination coordinate
-     * @return {@code true} if the destination was processed, {@code false} otherwise
+     * @return {@code false} if the computer controller picks the unit up by transport, {@code true} otherwise
      * @throws UnsupportedOperationException if required path storage is unavailable
      * @throws NullPointerException          if the world was built without game data
      */
@@ -429,7 +430,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Finds a free position for a unit being placed within the default rectangle of {@code 128} pixels around the requested position.
+     * Finds a free position for a unit being placed within the default rectangle, from {@code 128} pixels before to {@code 127} pixels after the
+     * requested position on each axis.
      *
      * @param unit      the unit being placed
      * @param positionX the requested horizontal WORD coordinate
@@ -486,9 +488,10 @@ public final class UnitPositioning {
     }
 
     /**
-     * Finds a free position for a ground unit that the terrain under it no longer carries, within the default rectangle of {@code 128} pixels
-     * around the requested position: the search of {@link #find(Unit, int, int, int, int, int, int, boolean, int[])} with terrain blockage
-     * starting the surrounding search, without the condition that the position share the terrain component of the unit's position.
+     * Finds a free position for a ground unit whose terrain does not carry it, within the default rectangle, from {@code 128} pixels before to
+     * {@code 127} pixels after the requested position on each axis: the search of {@link #find(Unit, int, int, int, int, int, int, boolean, int[])}
+     * with terrain blockage starting the surrounding search, without the condition that the position share the terrain component of the unit's
+     * position.
      *
      * @param unit      the unit
      * @param positionX the requested horizontal WORD coordinate
@@ -508,7 +511,7 @@ public final class UnitPositioning {
     }
 
     /**
-     * Finds a free position for a ground unit that the terrain under it no longer carries within a supplied placement rectangle: the search of
+     * Finds a free position for a ground unit whose terrain does not carry it, within a supplied placement rectangle: the search of
      * {@link #find(Unit, int, int, int, int, int, int, boolean, int[])} with terrain blockage starting the surrounding search, without the condition
      * that the position share the terrain component of the unit's position. The search walks growing rectangles around the requested position
      * until it finds a position or covers the placement rectangle, clipped to the map.
@@ -715,7 +718,7 @@ public final class UnitPositioning {
      * @param unit      the unit being moved
      * @param positionX the horizontal WORD coordinate
      * @param positionY the vertical WORD coordinate
-     * @throws UnsupportedOperationException if required retained movement state is unavailable
+     * @throws UnsupportedOperationException if the unit has no sprite, the sprite pool or required path storage is missing or the unit finder is not initialized
      * @throws NullPointerException          if the world was built without game data
      */
     public void move(@NotNull Unit unit, int positionX, int positionY) {

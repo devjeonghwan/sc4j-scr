@@ -23,13 +23,13 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tracks persistent sprite storage, free order, row membership and registration values.
+ * Holds the sprites of one sprite pool with their native free-list order, row lists and registrations.
  * <p>
  * Positions are unsigned WORD coordinates. Each map row holds a doubly linked sprite list, up to {@link GameMap#MAXIMUM_DIMENSION} tile rows.
  * <p>
  * The sprites are the slots of an engine sprite pool ({@link Sprite#KIND}, {@link SpritePoolLayout}): the game's pool, or a pool of its own outside
  * an engine game. Its slot policy keeps the native free list in the pool's links and clears the row links a commit clears ({@link SpriteSlotPolicy});
- * the row links, rows, registrations and fog metadata are the pool's columns, and the view marks of the sprites its local columns
+ * the row links, rows, registrations and fog metadata are the pool's columns, and the view marks of the sprites its machine columns
  * ({@link #getColumns()}, {@link SpriteViewMarks}). An allocation commits the free head, a recycled sprite is freed through the allocator, and the
  * EUD emulation's free-list commit grows the pool ({@link #expandFreeList}). A sprite names no pool, so the storage is created over the allocator of
  * a pool that already exists.
@@ -37,8 +37,8 @@ import java.util.stream.Stream;
  * Every allocation advances the generation of its slot ({@link #getGeneration(int)}), which tells apart the sprites that reuse a slot. No
  * simulation rule reads the generations; the SC:R state hash and saved games leave them out, the engine pool hashes and snapshots them.
  * <p>
- * The engine pool snapshots the slots with their columns; the row heads and tails and the image lists of the sprites are the pool's snapshot side
- * ({@link #writeSnapshot}), which the sprite system writes after every pool.
+ * The engine pool snapshots the slots with their columns; the pool writes the row heads and tails and the image lists of the sprites
+ * itself ({@link #writeSnapshot}); the sprite system calls it after every pool.
  */
 public final class SpritePool {
     /**
@@ -85,7 +85,7 @@ public final class SpritePool {
     private static final @NotNull ColumnKey<IntColumn> FOG_METADATA_COLUMN = ColumnKey.ofInt("spriteFogMetadata", 0, ColumnReset.KEEP);
     /**
      * The sprite columns, in declaration order: the row links the slot policy clears, then the row, the registration and the fog metadata, then
-     * the local columns of the view marks.
+     * the machine columns of the view marks.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             List.of(SpriteSlotPolicy.PREVIOUS_ROW_COLUMN, SpriteSlotPolicy.NEXT_ROW_COLUMN,
@@ -96,7 +96,7 @@ public final class SpritePool {
 
     /**
      * Returns the columns of the sprite pool, which a game declares for its sprite kind: the row links, the row, the registration and the fog
-     * metadata of every sprite, and the local columns of its view marks ({@link SpriteViewMarks#COLUMNS}).
+     * metadata of every sprite, and the machine columns of its view marks ({@link SpriteViewMarks#COLUMNS}).
      *
      * @return the column keys, in declaration order
      */
@@ -200,7 +200,7 @@ public final class SpritePool {
      * Creates a {@link SpritePool} instance outside an engine game, over a pool of its own with the factory, policy, growth and columns of
      * {@link SpritePoolLayout}, whose sprites name the view marks of the pool.
      *
-     * @param capacity the established positive runtime capacity
+     * @param capacity the capacity, positive
      * @throws IllegalArgumentException if the capacity is not positive
      */
     public SpritePool(int capacity) {
@@ -214,13 +214,13 @@ public final class SpritePool {
     }
 
     /**
-     * Creates a {@link SpritePool} instance over an empty sprite pool of {@link SpritePoolLayout}, which grows to the capacity in the retained
+     * Creates a {@link SpritePool} instance over an empty sprite pool of {@link SpritePoolLayout}, which grows to the capacity in the native
      * free-list order: entry {@code 0} becomes head and tail of the free list, then every further entry is inserted right after the head, so the
      * traversal is {@code 0, capacity - 1, ..., 1}, each entry's previous link is the entry inserted after it (the head for the last one) and the
      * tail stays entry {@code 1}. Each entry stores its own index in its reserved WORD.
      *
      * @param allocator the allocator of the empty pool, for example the game's ({@link SpritePoolLayout})
-     * @param capacity  the established positive runtime capacity
+     * @param capacity  the capacity, positive
      * @throws IllegalArgumentException if the capacity is not positive or the pool lacks a sprite column ({@link #getColumns()})
      * @throws IllegalStateException    if the pool is not empty or its policy is not the native sprite policy
      */
@@ -302,7 +302,7 @@ public final class SpritePool {
 
     /**
      * @param poolIndex the storage index
-     * @return the persistent storage object
+     * @return the sprite of the slot, free or allocated; a freed sprite keeps its fields
      */
     public @NotNull Sprite getSprite(int poolIndex) {
         return this.pool.get(poolIndex);
@@ -510,14 +510,14 @@ public final class SpritePool {
     }
 
     /**
-     * Removes the free head before initialization, relinks the neighbors through both links and clears the entry's links
-     * ({@link SpriteSlotPolicy#unlink}).
+     * Allocates the free head: unlinks it from the free list and clears its links ({@link SpriteSlotPolicy#unlink}). The caller initializes the
+     * sprite.
      * <p>
-     * A map's memory write can link an allocated sprite into the free list ({@link #setLink}); when it becomes the head, the pool hands it out
+     * A map's EUD write can link an allocated sprite into the free list ({@link #setLink}); when it becomes the head, the pool hands it out
      * again, as its slot policy's rule says ({@link SpriteSlotPolicy#getAllocatedSlotRule()}): it leaves the free list as a free head does, stays
      * allocated with the next generation and is returned, while the allocated count stays.
      *
-     * @return the retained sprite storage, or {@code null} when exhausted
+     * @return the sprite of the slot, with the fields of its last use, or {@code null} when no slot is free
      */
     public @Nullable Sprite allocate() {
         return this.allocator.allocate();
@@ -630,7 +630,7 @@ public final class SpritePool {
     }
 
     /**
-     * Inserts a successfully initialized sprite after the existing row head.
+     * Links an initialized sprite into a row list: right after the row head, or as head and tail of an empty row.
      *
      * @param sprite   the allocated sprite
      * @param rowIndex the established row from {@code 0} through {@code 255}
@@ -670,7 +670,8 @@ public final class SpritePool {
     }
 
     /**
-     * Updates the decoded position, row links and image redraw flags.
+     * Moves a sprite: sets its position, moves it to the row list of the new row when the row changes and requests a redraw of its images. A
+     * position equal to the current one changes nothing.
      *
      * @param sprite    the allocated sprite
      * @param positionX the new x coordinate in pixels, truncated to an unsigned WORD
@@ -678,7 +679,7 @@ public final class SpritePool {
      * @param mapHeight the map height in tiles, from {@code 1} through {@link GameMap#MAXIMUM_DIMENSION}
      * @throws IllegalStateException         if the sprite is not allocated storage of this pool
      * @throws IllegalArgumentException      if the map height is not positive or exceeds the row lists
-     * @throws UnsupportedOperationException if retained links disagree with the decoded old row
+     * @throws UnsupportedOperationException if the row changes and the sprite is not in the row list of its old position
      */
     public void relocate(@NotNull Sprite sprite, int positionX, int positionY, int mapHeight) {
         int poolIndex = this.requireAllocated(sprite);
@@ -715,12 +716,12 @@ public final class SpritePool {
     }
 
     /**
-     * Reinserts storage after the free head following an initializer failure: the entry becomes head and tail of an empty list (its links unchanged),
-     * otherwise puts it right after the head, the entry becoming the tail when the head was the tail ({@link SpriteSlotPolicy#release}).
+     * Frees a sprite that is in no row list, such as one whose initialization failed: its slot goes right after the free head, or becomes head and
+     * tail of an empty free list ({@link SpriteSlotPolicy#release}).
      * <p>
      * The scalar fields, the image references and the registration values keep their values.
      *
-     * @param sprite the allocated sprite whose initializer returned failure
+     * @param sprite the allocated sprite, in no row list
      * @throws IllegalStateException if the sprite is not allocated storage of this pool or already belongs to a row
      */
     public void recycleFailedInitialization(@NotNull Sprite sprite) {
@@ -734,11 +735,12 @@ public final class SpritePool {
     }
 
     /**
-     * Returns an emptied sprite from its row to the free list after image execution.
+     * Frees a sprite whose last image ended: unlinks it from the row list of its position, clears its row links and frees its slot
+     * ({@link #recycleFailedInitialization}).
      *
-     * @param sprite    the sprite whose final image just ended
-     * @param mapHeight the established height in tiles
-     * @return {@code true} if the row was valid and storage was returned, {@code false} otherwise
+     * @param sprite    the sprite whose last image ended
+     * @param mapHeight the map height in tiles
+     * @return {@code true} if the sprite was freed, {@code false} if the row of its position is outside the row lists
      * @throws IllegalStateException if the sprite is not allocated storage of this pool, still has images or is not linked in its decoded row, or the map height is not positive
      */
     public boolean recycleEmptySprite(@NotNull Sprite sprite, int mapHeight) {
@@ -882,7 +884,7 @@ public final class SpritePool {
 
     /**
      * Detaches an allocated sprite from the row list it is linked in: the row head and tail move past it, its neighbors are linked to each other and
-     * it no longer belongs to a row. Its own row links keep their values.
+     * its row becomes {@code -1}. Its own row links keep their values.
      *
      * @param poolIndex the storage index of the sprite
      * @param rowIndex  the row the sprite is linked in

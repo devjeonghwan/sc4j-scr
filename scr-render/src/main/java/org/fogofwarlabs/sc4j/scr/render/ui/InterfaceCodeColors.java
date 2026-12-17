@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds a table of interface text code colors as an engine {@link TextColorHook}: the codes {@link InterfaceFont#isColorCode} accepts switch to
- * the table's color of the code (a code past the table takes the game's {@code tfontgam} color, {@link InterfaceFont#getCodeColor}) and code
- * {@code 1} switches back to the color before the last code.
+ * Holds a table of interface text code colours as an engine {@link TextColorHook}: the codes {@link InterfaceFont#isColorCode} accepts switch to
+ * the table's colour of the code (a code past the table takes the game's {@code tfontgam} colour, {@link InterfaceFont#getCodeColor}) and code
+ * {@code 1} switches back to the colour before the last code.
  * <p>
  * The table is read where it is, not copied: the game table {@link InterfaceText#GAME_CODE_COLORS} or the {@code tfont.pcx} table of a glue
  * palette.
@@ -15,9 +15,9 @@ public final class InterfaceCodeColors implements TextColorHook {
     private final int @NotNull [] codeColors;
 
     /**
-     * Creates an {@link InterfaceCodeColors} instance over a code color table.
+     * Creates an {@link InterfaceCodeColors} instance over a code colour table.
      *
-     * @param codeColors the packed {@code 0xRRGGBBAA} colors by code, usually {@code 32} entries
+     * @param codeColors the packed {@code 0xRRGGBBAA} colours by code, usually {@code 32} entries
      */
     public InterfaceCodeColors(int @NotNull [] codeColors) {
         this.codeColors = codeColors;

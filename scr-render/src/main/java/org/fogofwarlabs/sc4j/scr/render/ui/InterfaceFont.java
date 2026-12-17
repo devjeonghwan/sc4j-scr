@@ -19,22 +19,22 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Draws bitmap game-font records from an atlas texture or through a configured TrueType fallback chain. Text color codes select the glyph tint;
+ * Draws bitmap game-font records from an atlas texture or through a configured TrueType fallback chain. Text colour codes select the glyph tint;
  * bitmap glyphs get a drop shadow above render scale {@code 1}.
  * <p>
  * The font is the engine {@link Font} of the SC:R interface, used by engine text users such as
  * {@link org.fogofwarlabs.sc4j.engine.client.text.TextLayout}. Its default {@link TextStyle} has the kerning and the game's {@code tfontgam}
- * code colors. {@link InterfaceText} draws every line through the engine form with the caller's style: the screen's code table
+ * code colours. {@link InterfaceText} draws every line through the engine form with the caller's style: the screen's code table
  * ({@link InterfaceCodeColors}), the kerning switch and the screen pixels per interface pixel as the scale, with the pen in screen pixels.
  * The glyphs live in the atlas of the {@link InterfaceRenderer} the font was loaded with.
  */
 public final class InterfaceFont implements Font {
     /**
-     * The control codes {@code 0x00..0x1F}: color, alignment and layout codes, which are not glyphs.
+     * The control codes {@code 0x00..0x1F}: colour, alignment and layout codes, which are not glyphs.
      */
     static final int CONTROL_CODE_COUNT = 0x20;
     /**
-     * The color code that restores the previous color.
+     * The colour code that restores the previous colour.
      */
     static final int RESTORE_COLOR_CODE = 0x01;
     /**
@@ -43,15 +43,15 @@ public final class InterfaceFont implements Font {
     static final int MAXIMUM_HEIGHT_OFFSET = 11;
 
     /**
-     * The color code whose color unlisted codes use.
+     * The colour code whose colour unlisted codes use.
      */
     private static final int DEFAULT_COLOR_CODE = 2;
     /**
-     * The packed color of {@link #DEFAULT_COLOR_CODE}.
+     * The packed colour of {@link #DEFAULT_COLOR_CODE}.
      */
     private static final int DEFAULT_CODE_COLOR = 0xB8B8E8FF;
     /**
-     * The colors of the text codes: the palette entry of byte {@code 1} of each {@code tfontgam} entry.
+     * The colours of the text codes: the palette entry of byte {@code 1} of each {@code tfontgam} entry.
      */
     private static final int @NotNull [] CODE_COLORS = new int[CONTROL_CODE_COUNT];
     /**
@@ -75,11 +75,11 @@ public final class InterfaceFont implements Font {
     private static final char SPACE = ' ';
 
     /**
-     * The packed color of the bitmap glyphs' drop shadow: black at alpha {@code 0xBF}.
+     * The packed colour of the bitmap glyphs' drop shadow: black at alpha {@code 0xBF}.
      */
     private static final int BITMAP_SHADOW_COLOR = 0x000000BF;
     /**
-     * The {@code tfontgam} code colors: code and packed RGB.
+     * The {@code tfontgam} code colours: code and packed RGB.
      */
     private static final int @NotNull [][] TFONTGAM_COLORS = {
             {2, 0xB8B8E8}, {3, 0xDCDC3C}, {4, 0xFFFFFF}, {5, 0x847474}, {6, 0xC81818}, {7, 0x10FC18}, {8, 0xF40404},
@@ -88,7 +88,7 @@ public final class InterfaceFont implements Font {
             {0x1E, 0x9090B8}, {0x1F, 0x00E4FC}
     };
     /**
-     * The color value of a glyph drawn in the code color (no fixed color).
+     * The colour value of a glyph drawn in the code colour (no fixed colour).
      */
     private static final int NO_FIXED_COLOR = 0;
 
@@ -98,11 +98,11 @@ public final class InterfaceFont implements Font {
     private static final int NO_FALLBACK_SLOT = -1;
 
     /**
-     * The game's {@code tfontgam} code colors as an engine color hook.
+     * The game's {@code tfontgam} code colours as an engine colour hook.
      */
     static final @NotNull InterfaceCodeColors GAME_COLORS;
     /**
-     * The style of the engine forms without one: the game's code colors and the kerning at one screen pixel per font pixel.
+     * The style of the engine forms without one: the game's code colours and the kerning at one screen pixel per font pixel.
      */
     private static final @NotNull TextStyle DEFAULT_STYLE;
 
@@ -121,21 +121,21 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Returns the color of a text color code; unlisted codes use the color of code {@code 2}.
+     * Returns the colour of a text colour code; unlisted codes use the colour of code {@code 2}.
      *
      * @param code the code byte
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @return the packed {@code 0xRRGGBBAA} colour
      */
     public static int getCodeColor(int code) {
         return code >= 0 && code < CODE_COLORS.length ? CODE_COLORS[code] : CODE_COLORS[DEFAULT_COLOR_CODE];
     }
 
     /**
-     * Tests whether a byte is a text color code that switches the tint: {@code 0x01..0x08}, {@code 0x0E..0x11}, {@code 0x15..0x19} and
+     * Tests whether a byte is a text colour code that switches the tint: {@code 0x01..0x08}, {@code 0x0E..0x11}, {@code 0x15..0x19} and
      * {@code 0x1B..0x1F}. Tab, the line breaks, carriage return, the alignment codes {@code 0x12} / {@code 0x13} and {@code 0x1A} are not.
      *
      * @param code the code byte
-     * @return {@code true} if the byte is a color code, including code {@code 1} (restore the previous color), {@code false} otherwise
+     * @return {@code true} if the byte is a colour code, including code {@code 1} (restore the previous colour), {@code false} otherwise
      */
     public static boolean isColorCode(int code) {
         return code >= 0 && code < CONTROL_CODE_COUNT && COLOR_CODES[code];
@@ -312,7 +312,7 @@ public final class InterfaceFont implements Font {
 
     /**
      * Returns the measured height of a one-line layout relative to the line top: TrueType {@code trunc(max(yoff + h / k))}, the glyph quad bottom
-     * with the SDF padding; bitmap {@code max(yoff + h) - 1}, the last ink row of the lowest glyph. Spaces and color codes are not glyphs.
+     * with the SDF padding; bitmap {@code max(yoff + h) - 1}, the last ink row of the lowest glyph. Spaces and colour codes are not glyphs.
      *
      * @param text the text
      * @return the height in interface pixels
@@ -404,8 +404,10 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Sets the text path: TrueType in HD when {@code k > 1}, and in SD for locales whose text is not mapped onto the {@code .fnt} (Korean and CJK);
-     * otherwise the {@code .fnt} bitmap glyphs.
+     * Sets the text path: TrueType glyphs or the {@code .fnt} bitmap glyphs. A font without bitmap glyphs always draws TrueType; a font without a
+     * TrueType chain always draws bitmap glyphs.
+     * <p>
+     * {@link InterfaceFonts} selects TrueType in HD when {@code k > 1} and in SD for the Korean, Chinese and Japanese locales.
      *
      * @param trueTypeMode whether TrueType glyphs are drawn
      * @param renderScale  {@code k = clamp(ceil(outputHeight / 480), 1, 4)}
@@ -490,10 +492,10 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Removes the characters a color hook takes as codes that are not interface control codes, which the interface measures as glyphs.
+     * Removes the characters a colour hook takes as codes that are not interface control codes, which the interface measures as glyphs.
      *
      * @param text   the line
-     * @param colors the color hook
+     * @param colors the colour hook
      * @return the line without those characters, the same text when there are none
      */
     private static @NotNull String removeForeignCodes(@NotNull CharSequence text, @NotNull TextColorHook colors) {
@@ -546,14 +548,14 @@ public final class InterfaceFont implements Font {
 
 
     /**
-     * Draws one line with its top at {@code y}; color codes switch the tint and code {@code 1} restores the previous one.
+     * Draws one line with its top at {@code y}; colour codes switch the tint and code {@code 1} restores the previous one.
      *
      * @param renderer     the interface renderer between {@code begin} and {@code end}
      * @param text         the text
      * @param x            the left screen coordinate
      * @param y            the top screen coordinate
      * @param scale        the screen pixels per font pixel
-     * @param defaultColor the starting color code
+     * @param defaultColor the starting colour code
      * @param kerning      whether the one-pixel kerning is added
      * @return the advance in screen pixels
      */

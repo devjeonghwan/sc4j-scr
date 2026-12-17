@@ -20,7 +20,7 @@ import java.util.Map;
  * Verifies the queue, hit point, life, rank and cloaking technology queries of {@link UnitQueries}.
  * <p>
  * The queue index tests pin the {@code 488}-byte unit layout, which EUD maps read and is therefore a contract: a queue index past the last
- * queue slot reads the word that follows the queue, the energy at index {@code 5} and the queue index with the slot's generation at index
+ * queue slot reads the WORD that follows the queue, the energy at index {@code 5} and the queue index with the slot's generation at index
  * {@code 6}.
  */
 final class UnitQueriesTest {
@@ -29,15 +29,15 @@ final class UnitQueriesTest {
     private static final int POINT_FRACTION_BITS = 8;
 
     /**
-     * The build queue index whose word is the energy, the first word after the five queue slots.
+     * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
      */
     private static final int ENERGY_QUEUE_INDEX = 5;
     /**
-     * The build queue index whose word is the queue index itself and the slot's generation.
+     * The build queue index whose WORD is the queue index itself and the slot's generation.
      */
     private static final int GENERATION_QUEUE_INDEX = 6;
     /**
-     * A build queue index whose word lies past the {@code 488}-byte unit layout.
+     * A build queue index whose WORD lies past the {@code 488}-byte unit layout.
      */
     private static final int OUTSIDE_QUEUE_INDEX = 200;
     private static final int GENERATION = 0x13;
@@ -69,11 +69,11 @@ final class UnitQueriesTest {
     private static final int ZEALOT_CURRENT_SHIELDS = 30;
 
     /**
-     * The largest unit type word, far past the units.dat types.
+     * The largest unit type WORD, far past the {@code units.dat} types.
      */
     private static final int LAST_TYPE_WORD = 0xFFFF;
     /**
-     * The first unit type word past the units.dat types.
+     * The first unit type WORD past the {@code units.dat} types.
      */
     private static final int FIRST_UNSUPPORTED_TYPE_WORD = ScrUnitIds.NONE + 1;
 
@@ -93,7 +93,7 @@ final class UnitQueriesTest {
     private static final int WRAPPING_RANK_INCREASE = 10;
 
     /**
-     * The expected unit types: a Marine, a Firebat, a Hatchery, a Lair, a Sunken Colony and the type ID {@code None}.
+     * The expected unit types: a Marine, a Firebat, a Hatchery, a Lair, a Sunken Colony and the type id {@code None}.
      */
     private static final int MARINE_TYPE = 0;
     private static final int FIREBAT_TYPE = 32;
@@ -103,7 +103,7 @@ final class UnitQueriesTest {
     private static final int NO_UNIT_TYPE = 228;
 
     /**
-     * The expected cloaking technologies: Cloaking Field, Personnel Cloaking and the technology ID {@code None}.
+     * The expected cloaking technologies: Cloaking Field, Personnel Cloaking and the technology id {@code None}.
      */
     private static final int CLOAKING_FIELD_TECHNOLOGY = 9;
     private static final int PERSONNEL_CLOAKING_TECHNOLOGY = 10;

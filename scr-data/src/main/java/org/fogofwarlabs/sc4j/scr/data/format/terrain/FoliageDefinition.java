@@ -7,7 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * One record of {@code tileset/foliage.bin}: the placement, scale and animation of a foliage definition.
+ * Represents one record of {@code tileset/foliage.bin}: the placement, scale and animation of a foliage definition.
  */
 public final class FoliageDefinition {
     /**

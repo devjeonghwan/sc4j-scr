@@ -17,7 +17,7 @@ final class TimerTextUtilsTest {
      */
     private static final int ONE_HOUR_FRAMES = 85715;
     /**
-     * Frames of {@code 42} ms past one day and one hour ({@code 90000006} ms).
+     * Frames of {@code 42} ms past one day and one hour ({@code 90000036} ms).
      */
     private static final int DAY_AND_HOUR_FRAMES = 2142858;
 

@@ -47,7 +47,7 @@ final class CommandErrorEventsTest {
     private static final int NO_UNIT_INDEX = 0;
 
     /**
-     * The EUD address of the game data.
+     * The classic address of the game data.
      */
     private static final int GAME_DATA_ADDRESS = 0x57F0F0;
     /**

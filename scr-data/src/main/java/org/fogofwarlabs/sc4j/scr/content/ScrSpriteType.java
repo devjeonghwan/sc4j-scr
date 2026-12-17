@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Identifies one sprite type of the SC:R content: a sprites.dat entry, the overlay group of images that one SC:R sprite draws. The engine has
- * no sprite kind; SC:R registers this kind ({@link #KIND}) with its properties ({@link ScrSprites}).
+ * no sprite kind. The SC:R mod registers this kind ({@link #KIND}) and the sprite types of {@link ScrSprites}.
  */
 public final class ScrSpriteType extends ContentType {
     /**
@@ -26,7 +26,7 @@ public final class ScrSpriteType extends ContentType {
 
 
     /**
-     * @return {@link #KIND}
+     * @return the kind of the SC:R sprite types, {@link #KIND}
      */
     @Override
     public @NotNull ContentKind<ScrSpriteType> getKind() {

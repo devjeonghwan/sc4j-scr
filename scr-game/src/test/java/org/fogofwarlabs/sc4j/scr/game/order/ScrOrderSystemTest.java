@@ -102,7 +102,7 @@ final class ScrOrderSystemTest {
      */
     private static final int QUEUE_ORDER_CAPACITY = 16;
     /**
-     * The instruction budget of each animation script invocation in the games without a running scenario.
+     * The instruction budget of each iscript invocation in the games without a running scenario.
      */
     private static final int FIXTURE_INSTRUCTION_LIMIT = 512;
 
@@ -201,11 +201,11 @@ final class ScrOrderSystemTest {
     private static final int PREVIEW_TARGET_COORDINATE = 500;
 
     /**
-     * The pool index of the ordered unit and of a capture's unit.
+     * The pool slot of the ordered unit and of a capture's unit.
      */
     private static final int FIRST_UNIT_INDEX = 1;
     /**
-     * The pool index of the target unit and of a capture's subunit.
+     * The pool slot of the target unit and of a capture's subunit.
      */
     private static final int SECOND_UNIT_INDEX = 2;
 

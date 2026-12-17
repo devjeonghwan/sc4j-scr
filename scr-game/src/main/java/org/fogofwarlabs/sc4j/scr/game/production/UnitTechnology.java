@@ -66,7 +66,7 @@ public final class UnitTechnology {
     /**
      * Releases the Nuclear Missiles of selected Ghosts.
      *
-     * @param owner the command player
+     * @param owner the commanding player
      * @return {@code true} if any Ghost released a missile, {@code false} otherwise
      * @throws UnsupportedOperationException if selection storage is absent
      */
@@ -105,7 +105,7 @@ public final class UnitTechnology {
      * Starts the {@link ScrOrderIds#CLOAK} secondary order of eligible selected units after paying their cloaking technology energy cost, or starts
      * the {@link ScrOrderIds#DECLOAK} secondary order.
      *
-     * @param owner the command player
+     * @param owner the commanding player
      * @param cloak {@code true} to cloak, {@code false} to decloak
      * @throws UnsupportedOperationException if selection storage is absent
      */
@@ -178,7 +178,7 @@ public final class UnitTechnology {
      * <p>
      * On the current unit, random draws and sound precede damage.
      *
-     * @param owner            the command player
+     * @param owner            the commanding player
      * @param instructionLimit the damage and speed recalculation budget
      * @return {@code true} if any selected unit used the stim pack, {@code false} otherwise
      * @throws UnsupportedOperationException if selection storage is absent
@@ -249,7 +249,7 @@ public final class UnitTechnology {
      * position, when the game has them.
      *
      * @param unit       the unit
-     * @param technology the techdata.dat entry
+     * @param technology the {@code techdata.dat} entry
      */
     private void reportSelfCast(@NotNull Unit unit, int technology) {
         ScrSimulationPlugins simulation = this.game.getSimulationPlugins();

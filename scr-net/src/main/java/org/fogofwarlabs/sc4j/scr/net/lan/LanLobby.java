@@ -43,25 +43,25 @@ import java.util.*;
 import java.util.function.IntSupplier;
 
 /**
- * Maintains a LAN game's lobby table, messages, pending commands and turn steps over a {@link ProviderSession}.
- * The twelve records contain eight players and four observers. Hosts derive new or saved lobby setups,
- * assign slots, and distribute settings; joiners receive those settings before entering the lobby.
+ * Runs the lobby of a LAN room over a {@link ProviderSession}: the lobby table, the lobby messages, the pending commands and the turn steps.
+ * The lobby table holds the records of the twelve room slots: eight player slots and four observer slots. The host builds the lobby of a new
+ * or saved game, places the players and sends the settings; a joiner receives the settings before it enters the lobby.
  * <p>
- * Completed turn steps flush pending commands, advance the start countdown, send the next turn and
- * execute received commands. Map transfers, slot requests, chat and briefing readiness share this stream.
+ * A completed turn step flushes the pending commands, advances the start countdown, sends the next turn and executes the received commands.
+ * Slot requests and the ready room's ready command travel as commands in the turns; chat and map transfers travel as lobby messages.
  */
 public final class LanLobby implements ScrGameRoom {
     /**
-     * The minimum time between two lobby turn steps.
+     * The minimum time between two lobby turn steps, in milliseconds.
      */
     public static final int STEP_INTERVAL = 50;
     /**
-     * The time without a completed lobby turn after which the lobby times out.
+     * The time without a completed lobby turn after which the lobby times out, in milliseconds.
      */
     public static final int TIMEOUT = 20000;
     /**
      * The lobby protocol version the host requires in the joined-game command, a 16-bit number read from the resource
-     * {@code lan-lobby.properties} next to this class ({@code 5} in the SC:R mod, as native SC:R). A host refuses a joiner with another
+     * {@code lan-lobby.properties} next to this class ({@code 5} in the SC:R mod, as in StarCraft: Remastered). A host refuses a joiner with another
      * version. A mod built from the SC:R mod's sources may set its own version there; a mod whose game extensions provide memory
      * ({@link ScrGameExtensionUtils#providesMemory()}) or that has simulation extensions ({@link ScrSimulationExtensionUtils#hasExtensions()})
      * must set a version other than {@code 5}.
@@ -102,7 +102,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     static final int PLAYER_BLOCK_SIZE = 350;
     /**
-     * The number of provider player ID values in one byte.
+     * The number of network player ID values in one byte.
      */
     static final int PLAYER_ID_COUNT = 0x100;
 
@@ -125,7 +125,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     private static final @NotNull String JOIN_VERSION_KEY = "joinVersion";
     /**
-     * The lobby protocol version of the SC:R mod and native SC:R.
+     * The lobby protocol version of the SC:R mod and StarCraft: Remastered.
      */
     private static final int SCR_JOIN_VERSION = 5;
 
@@ -196,7 +196,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     private static final int SECOND_ARGUMENT_OFFSET = 2;
     /**
-     * The new net player command layout: player id, then three version WORDs.
+     * The new net player command layout: network player ID, then three version WORDs.
      */
     private static final int NEW_NET_PLAYER_VERSIONS_OFFSET = 2;
     private static final int PLAYER_VERSION_WORDS = 3;
@@ -207,7 +207,7 @@ public final class LanLobby implements ScrGameRoom {
     private static final int VERSIONS_PRESENT = 1;
     private static final int VERSIONS_LEFT = 2;
     /**
-     * The slot change command layout: slot, player id, type, race, force.
+     * The slot change command layout: slot, network player ID, type, race, force.
      */
     private static final int SLOT_COMMAND_PLAYER_OFFSET = 2;
     private static final int SLOT_COMMAND_TYPE_OFFSET = 3;
@@ -269,7 +269,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     private static final int LOGGED_TRANSFER_BYTES = 16;
     /**
-     * The slot table message {@code 0x5e}: the player id and its block, padded to {@code 352} bytes.
+     * The slot table message {@code 0x5e}: the network player ID and its block, padded to {@code 352} bytes.
      */
     private static final int SLOT_TABLE_SIZE = 0x160;
     private static final int SLOT_TABLE_BLOCK_OFFSET = 2;
@@ -299,7 +299,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     private static final int BOOT_DROP_REASON = 3;
     /**
-     * The request's slot byte for "any" ({@code 0x38} byte {@code 1} of {@code RequestObserver}).
+     * The force byte of a move request {@code 0x38} to the observers, which names no force.
      */
     private static final int NO_FORCE = 0xFF;
     /**
@@ -373,8 +373,8 @@ public final class LanLobby implements ScrGameRoom {
          * open slot closed) and races; team forces from the team layout, Use Map Settings forces from the map; the
          * occupied slots keep their own saved slot.</li>
          * </ul>
-         * Every record has no player id; the template is the table ({@link LobbyTable#createWithTemplate}); the observer slots are closed. The
-         * host then takes its slot like every joining player of the saved game ({@link LobbyTable#placePlayer}).
+         * Every record has no network player ID; the template is the table ({@link LobbyTable#createWithTemplate}); the observer slots are
+         * closed. The host then takes its slot like every joining player of the saved game ({@link LobbyTable#placePlayer}).
          *
          * @param savedGame   the host's saved game
          * @param hostName    the host's name
@@ -514,7 +514,7 @@ public final class LanLobby implements ScrGameRoom {
          * @param forces         the twelve force bytes of the map (eight force bytes and four more)
          * @param settings       the eight settings bytes (the selectable races)
          * @param lobbyData      the {@code 0x69} command's {@code 153} bytes after its id: the custom color flag, eight bytes that keep the map colors, the eight color locks, the eight slot colors, {@code 128} more bytes
-         * @param records        the host's twelve lobby records, the host in its slot
+         * @param records        the records of the twelve room slots, the host in its slot
          * @param mapFileName    the map file name
          * @param mapFileSize    the map file size
          * @param mapChecksum    the map checksum ({@code map_crc})
@@ -575,7 +575,7 @@ public final class LanLobby implements ScrGameRoom {
 
         /**
          * @param index the record index, {@code 0..11} ({@code 8..11} are the observer slots)
-         * @return the initial lobby record
+         * @return the room slot's initial record
          */
         public MeleeGameSetup.@NotNull PlayerRecord getRecord(int index) {
             return this.table.getRecord(index);
@@ -631,7 +631,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Creates the slot change command {@code 0x3e}: slot, player id byte, type, race, force.
+     * Creates the slot change command {@code 0x3e}: slot, network player ID byte, type, race, force.
      *
      * @param index  the record index
      * @param record the record
@@ -831,7 +831,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     private final byte @NotNull [] startBytes;
     /**
-     * The saved game this client brings to the lobby: the host's from its setup, a joiner's from {@link #setSavedGame};
+     * The saved game this machine brings to the lobby: the host's from its setup, a joiner's from {@link #setSavedGame};
      * {@code null} for a new game.
      */
     private @Nullable SaveGameInformation savedGame;
@@ -859,7 +859,7 @@ public final class LanLobby implements ScrGameRoom {
      * Creates a {@link LanLobby} instance for a joined or created session.
      *
      * @param session the provider session, already joined or created
-     * @param clock   the millisecond tick of the session
+     * @param clock   the session clock in milliseconds
      * @param setup   the host's setup, or {@code null} on a joiner (the host's messages fill the table)
      * @param name    the local player's name
      * @param block   the local player's opaque {@code 350}-byte block in the joined-game command
@@ -974,7 +974,7 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * @param index the record index, {@code 0..11} ({@code 8..11} are the observer slots {@code 0x80..0x83})
-     * @return the lobby record
+     * @return the room slot's record
      */
     @Override
     public @NotNull MeleeGameSetup.PlayerRecord getRecord(int index) {
@@ -982,7 +982,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @param player the provider player id
+     * @param player the network player ID
      * @return the record index of the slot the player holds, {@code -1} when it holds none
      */
     @Override
@@ -999,7 +999,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @param playerId the provider player id
+     * @param playerId the network player ID
      * @return {@code true} if the player is this machine's player, {@code false} otherwise
      */
     @Override
@@ -1081,7 +1081,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the saved game this client brings to the lobby, or {@code null} for a new game
+     * @return the saved game this client brings to the room, or {@code null} for a new game
      */
     @Override
     public @Nullable SaveGameInformation getSavedGame() {
@@ -1099,8 +1099,8 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Returns the saved slot of a record's player. After the game start the host's saved data {@code 0x48} set the eight player bytes on
-     * every client.
+     * Returns the saved slot of a record's player. After the game start the host's saved data {@code 0x48} sets the eight player bytes on
+     * every machine.
      *
      * @param index the record index, {@code 0..11}
      * @return the saved slot of the record's player, {@link LobbyTable#NO_SAVED_SLOT} for none
@@ -1174,7 +1174,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return {@code true} if the lobby timeout made the local player leave the game, {@code false} otherwise
+     * @return {@code true} if the room's timeout made the local player leave the game, {@code false} otherwise
      */
     @Override
     public boolean hasLeft() {
@@ -1185,7 +1185,7 @@ public final class LanLobby implements ScrGameRoom {
      * Returns a player's map download percent from its {@code 0x3d} commands, kept by player index: the host's command precedes the slot
      * changes that name it.
      *
-     * @param player the player ID
+     * @param player the network player ID
      * @return the player's map download percent, {@code -1} if none arrived
      */
     @Override
@@ -1243,7 +1243,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @param player the player id, or {@code 0x80..0x83} for an observer
+     * @param player the network player ID, {@code 0x80..0x83} for an observer
      * @return {@code true} if the player's ready command ({@code 0x54}) executed in the ready room, {@code false} otherwise
      */
     public boolean isBriefingReady(int player) {
@@ -1308,8 +1308,10 @@ public final class LanLobby implements ScrGameRoom {
 
 
     /**
-     * Sets the started bit to refuse subsequent joins and queues the host's start command.
-     * Clients then count down and receive the host's saved data and seed.
+     * Starts the game as the host: the room refuses later joins and counts down.
+     * <p>
+     * Sets the session's started state bit and queues the start command. Every machine then counts down and takes the host's saved data and
+     * seed.
      *
      * @return {@code true} if the host queued the start command in the lobby state, {@code false} otherwise
      */
@@ -1327,7 +1329,7 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Creates a {@link SavedGamePlayers} instance of who plays each saved slot once a saved game starts: every human of the
-     * player slots {@code 0..7} moves, with its id and name, to the saved slot its per-slot byte names.
+     * player slots {@code 0..7} moves, with its network player ID and name, to the saved slot its per-slot byte names.
      *
      * @return the created {@link SavedGamePlayers} instance
      * @throws IllegalStateException if the lobby does not load a saved game
@@ -1353,7 +1355,7 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves ({@link LobbyResolution}),
-     * from what every client holds alike: the live records, the game settings message {@code 0x4a} (template types and
+     * from what every machine holds alike: the live records, the game settings message {@code 0x4a} (template types and
      * races, saved types, the map forces and flags, the selectable-race bytes, the tileset) and the lobby data
      * {@code 0x69} (colors, locks, kept bytes), and the game options.
      *
@@ -1412,7 +1414,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Asks for another race for a slot, as the lobby screen's {@code RequestRaceChange} {@code {slot, race}} does: command
+     * Asks for another race for a slot, as the lobby screen's race choice does: command
      * {@code 0x41} {@code {slot, race}} in the next turn, the slot {@link #OWN_SLOT} when it is the local player's own. The
      * host checks and applies the request ({@link #requestRace}) and answers with the slot's {@code 0x3e}; it may change a
      * computer slot's race this way.
@@ -1429,10 +1431,11 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Asks to move the local player into a force, as the lobby screen's {@code RequestPlayer} {@code {team}} handler (a
-     * press on a force's header): in Use Map Settings, when the force has no computer, command {@code 0x43}
-     * {@code {force}}; otherwise, unless the player already is in that force outside the observers, the move request
-     * {@code 0x38} {@code {force, 0, own slot}}.
+     * Asks to move the local player into a force or team.
+     * <p>
+     * Sends what a press on a force's header in the lobby screen sends. In Use Map Settings, when the force has no computer, it queues
+     * command {@code 0x43} {@code {force}}. Otherwise, unless the player already is in that force outside the observers, it queues the move
+     * request {@code 0x38} {@code {force, 0, own slot}}. A player without a slot sends nothing.
      *
      * @param force the force or team, {@code 1..4}
      */
@@ -1458,7 +1461,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Asks to move the local player to the observers, as the lobby screen's {@code RequestObserver} handler: a player
+     * Asks to move the local player to the observers, as the lobby screen's observer request does: a player
      * outside the observer slots sends the move request {@code 0x38} {@code {0xFF, 1, own slot}}.
      */
     @Override
@@ -1474,8 +1477,7 @@ public final class LanLobby implements ScrGameRoom {
 
 
     /**
-     * Sets a slot open, closed or to a computer, as the host's {@code HostRequest} actions {@code "open"},
-     * {@code "closed"} and {@code "computer"} do: nothing for the host's own slot or a slot already in that state; a
+     * Sets a slot open, closed or to a computer, as the host's slot menu does: nothing for the host's own slot or a slot already in that state; a
      * player in the slot is booted first ({@link #boot}); then the slot command {@code 0x44} {@code {slot, state}}, which the host
      * applies in its turn.
      *
@@ -1510,7 +1512,7 @@ public final class LanLobby implements ScrGameRoom {
 
 
     /**
-     * Boots or bans the player of a slot ({@code HostRequest} {@code "boot"} / {@code "ban"}): the refusal {@code 0x4e}
+     * Boots or bans the player of a slot, as the host's slot menu does: the refusal {@code 0x4e}
      * ({@code 0} booted or {@code 1} banned) three times to the player, then the provider drops it with reason {@code 3}.
      * Not the host's own slot.
      *
@@ -1539,7 +1541,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Swaps two slots, as the host's {@code SwapPlayers} {@code {fromSlot, toSlot}} ("Switch with" / "Move to"): the swap
+     * Swaps two slots, as the host's slot menu entries "Switch with" and "Move to" do: the swap
      * command {@code 0x45} {@code {slot, slot}}, which marks both slots pending.
      *
      * @param from the first record index
@@ -1569,7 +1571,7 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Runs the lobby: session events, lobby messages, and a turn step at most every {@link #STEP_INTERVAL} milliseconds.
-     * Call it after {@link ProviderSession#update()}.
+     * The caller runs it after {@link ProviderSession#update()}.
      */
     public void update() {
         LanMapDownloader downloader = this.mapTransfer.getDownloader();
@@ -1582,7 +1584,7 @@ public final class LanLobby implements ScrGameRoom {
             if (event.getType() == ProviderSession.EVENT_PLAYER_JOINED && this.host) {
                 this.sendGameSettings(event.getPlayerId());
             } else if (event.getType() == ProviderSession.EVENT_PLAYER_LEFT) {
-                // Adds the chat panel's line of a player that left or was dropped, named by its slot record before the removal.
+                // Adds the chat panel's line of a player that left or was dropped, named by its slot's record before the removal.
                 int player = event.getPlayerId();
                 byte[] reason = event.getData();
                 boolean dropped = reason.length >= Integer.BYTES && LittleEndianUtils.readInt32(reason, 0) == LiveGame.DROP_REASON.getCode();
@@ -1703,7 +1705,7 @@ public final class LanLobby implements ScrGameRoom {
      * Runs one turn step of the ready room: at most every {@link #STEP_INTERVAL} milliseconds after the last completed step, the next turn
      * of every player; once it arrived, the own turns are topped up (the queued ready command in the first) and every player's turn runs
      * through the lobby dispatcher. After the local Start, the room ends when every present player (turn status {@code 0x10000}) is ready:
-     * briefing state {@link #BRIEFING_NONE}, and the game's first frame takes the next turn on every client alike.
+     * briefing state {@link #BRIEFING_NONE}, and the game's first frame takes the next turn on every machine alike.
      *
      * @return {@code true} if every player is ready and the game starts, {@code false} otherwise
      */
@@ -1795,9 +1797,9 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Returns the next lobby notice.
+     * Returns the next room notice.
      *
-     * @return the next lobby notice, or {@code null}
+     * @return the next room notice, or {@code null}
      */
     @Override
     public @Nullable Notice pollNotice() {
@@ -1825,7 +1827,7 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * Checks whether a slot may take a color: not the reserved color, not a color the map's tileset hides, neither the
      * color of another slot of type {@code 1}, {@code 2}, {@code 5} or {@code 6} nor one similar to it. The lobby screen's
-     * color picker grays out the colors that are not ({@code SetUnavailablePlayerColors}).
+     * color picker grays out the colors that are not.
      *
      * @param color the color, {@code 0..}{@link LobbyTable#COLOR_DEFAULT}
      * @param slot  the slot, {@code 0..7}
@@ -1877,7 +1879,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Ends the map transfer when the local player leaves: the hosted game's shared map is canceled for its players ({@link LanMapTransfer#close}).
+     * Ends the map transfer when the local player leaves: the hosted game's shared map is cancelled for its players ({@link LanMapTransfer#close}).
      */
     public void closeMapTransfer() {
         this.mapTransfer.close(this.sharedMap);
@@ -1893,9 +1895,9 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Updates the provider session with the host's slot counts ({@link ProviderSession#setSlotCounts}) after lobby creation, player
-     * changes, slot state changes or swaps. Over the player records the computers (types {@code 1} and {@code 5}) are the reserved slots,
-     * the humans ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer records the
-     * observers present ({@code 9}), and the observer limit is four less the observer records that are closed ({@code 8}) or none
+     * changes, slot state changes or swaps. Over the eight player slots the computers (types {@code 1} and {@code 5}) are the reserved slots,
+     * the humans ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer slots the
+     * observers present ({@code 9}), and the observer limit is four less the observer slots that are closed ({@code 8}) or none
      * ({@code 0}), or {@code 0} for a replay or a saved game.
      * <p>
      * The session's game statistics take the human players, the observers present, the observer limit and the closed slots
@@ -1997,12 +1999,12 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * Handles a player that left or was dropped: the host leaving ends the lobby; any other player's slot
      * returns to its template record (the table the game settings {@code 0x4a} set up) keeping the race and force it had,
-     * and its type when that was closed or computer; the player no longer has a slot ({@link #getPlayerSlot}) or a block,
+     * and its type when that was closed or computer; the player loses its slot ({@link #getPlayerSlot}) and its block,
      * and its version state becomes {@link #VERSIONS_LEFT}, held slot or not: a record that still names the player queues
      * zero versions and sends no slot table ({@link #joinPlayer}). No command is sent. The map transfer forgets the player
      * ({@link LanMapTransfer#removePlayer}), and its deferred slot changes are dropped.
      *
-     * @param player the provider player ID of the player
+     * @param player the player's network player ID
      */
     private void removePlayer(int player) {
         if (player == LobbyTable.HOST_PLAYER_ID) {
@@ -2085,15 +2087,15 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Collects the pending commands into the next turn: download percent ({@code 0x3d}), slot changes ({@code 0x3e}) of
-     * slots {@code 7..0} and observers {@code 0x80..0x83}, new net players ({@code 0x3f}) of player ids in the same order,
+     * slots {@code 7..0} and observers {@code 0x80..0x83}, new net players ({@code 0x3f}) of network player IDs in the same order,
      * race ({@code 0x41}), force ({@code 0x43}), slot state ({@code 0x44}), swap ({@code 0x45}), move request
      * ({@code 0x38}), the saved data ({@code 0x48}), color ({@code 0x67}/{@code 0x68}), lobby data ({@code 0x69}) and last
-     * the joined game ({@code 0x40}), with the start ({@code 0x3c}) first. An empty turn is {@code 05}.
+     * the joined game ({@code 0x40}), with the start ({@code 0x3c}) first. An empty turn is the Keep Alive command {@code 0x05}.
      *
      * @return the turn
      */
     private byte @NotNull [] flushCommands() {
-        // State 7 (the host queued 0x48) becomes 8; from state 8 on nothing is flushed any more.
+        // SAVED_DATA_QUEUED (the host queued 0x48) flushes once more and becomes WAITING_FOR_SAVED_DATA; later turns are Keep Alive only.
         if (this.state == State.SAVED_DATA_QUEUED) {
             this.state = State.WAITING_FOR_SAVED_DATA;
         } else if (this.state.compareTo(State.SAVED_DATA_QUEUED) > 0) {
@@ -2244,7 +2246,7 @@ public final class LanLobby implements ScrGameRoom {
         this.table.setGameSettings(message);
         this.joinCommand = this.createJoinCommand();
 
-        // The joined-game command queued, state 3 (a repeated 0x4a goes back to 3 too).
+        // The joined-game command is queued: JOINED (a repeated 0x4a returns to JOINED too).
         this.state = State.JOINED;
         LOGGER.info("LAN LOBBY STATE: joined-game command queued (state 3)");
     }
@@ -2293,7 +2295,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Sends player information with the local id, unknown region and LAN name, the name bytes cut as the name buffer holds
+     * Sends player information with the local network player ID, unknown region and LAN name, the name bytes cut as the name buffer holds
      * them ({@link TerminatedStringUtils#putText}), leaving the opaque BattleTag and trailing fields zero-filled.
      */
     private void sendPlayerInformation() {
@@ -2339,7 +2341,7 @@ public final class LanLobby implements ScrGameRoom {
      * Executes one player's turn in the lobby: the lobby command dispatcher with its lengths; an unknown or truncated
      * command ends the turn.
      *
-     * @param slotPlayer the player ID of the turn's slot
+     * @param slotPlayer the network player ID of the turn's slot
      * @param turn       the turn's commands
      */
     private void executeTurn(int slotPlayer, byte @NotNull [] turn) {
@@ -2446,7 +2448,7 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             case ReplayCommandIds.SAVED_DATA -> {
-                // While waiting, every client takes the host's seed and saved-slot bytes.
+                // While waiting, every machine takes the host's seed and saved-slot bytes.
                 if (player == LobbyTable.HOST_PLAYER_ID && this.state == State.WAITING_FOR_SAVED_DATA) {
                     this.seed = LittleEndianUtils.readInt32(command, 1);
                     System.arraycopy(command, SAVED_DATA_SLOTS_OFFSET, this.startBytes, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
@@ -2458,32 +2460,33 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             case COLOR_COMMAND -> {
-                // Applies the host's color on the other clients; the host set it when it queued the command. The slot's type and
+                // Applies the host's color on the other machines; the host set it when it queued the command. The slot's type and
                 // player name are not checked.
                 if (player == LobbyTable.HOST_PLAYER_ID && !this.host && (command[1] & BYTE_MASK) < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     this.table.setColor(command[1] & BYTE_MASK, command[SECOND_ARGUMENT_OFFSET]);
                 }
             }
             case LOBBY_DATA_COMMAND -> {
-                // From the host, on the other clients.
+                // From the host, on the other machines.
                 if (player == LobbyTable.HOST_PLAYER_ID && !this.host) {
                     this.table.setLobbyData(command, 1);
                 }
             }
             default -> {
-                // 05 (no command) and lobby commands this lobby does not issue.
+                // Keep Alive (0x05) and the lobby commands this lobby does not handle.
             }
         }
     }
 
     /**
-     * Executes the host's slot change command {@code 0x3e}: the whole command is ignored unless its slot is a player or
-     * observer slot ID and its player id one too or {@link ProviderPeer#UNKNOWN_ID}
-     * ({@link PlayerSlots#isPlayerId}). It clears the slot's pending flag and the player's request flag; a joiner
-     * then takes the record (the host's records are already its own). A human record of a provider player the session does not
-     * know yet, unless the id is an observer's, waits until the player is known ({@link #executeDeferredSlotCommands}); a joiner
-     * takes records from its first one after its joined-game command (state {@code 3 -> 4}) and none before. The record keeps the
-     * player id of the command, an open slot's too; it takes the player's name only as a human or in an observer slot. The players'
+     * Executes the host's slot change command {@code 0x3e}.
+     * <p>
+     * The whole command is ignored unless its slot is a player or observer slot ID and its network player ID is one too or
+     * {@link ProviderPeer#UNKNOWN_ID} ({@link PlayerSlots#isPlayerId}). It clears the slot's pending flag and the player's request flag. A
+     * joiner then takes the record; the host's records are already its own. A human record of a player the session does not know yet,
+     * unless the ID is an observer's, waits until the player is known ({@link #executeDeferredSlotCommands}). A joiner takes records from
+     * its first one after its joined-game command ({@link State#JOINED} to {@link State#LOBBY}) and none before. The record keeps the
+     * network player ID of the command, an open slot's too. It takes the player's name only as a human or in an observer slot. The players'
      * slots follow ({@link PlayerSlots#update}).
      *
      * @param command the slot change command
@@ -2538,7 +2541,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Executes the deferred slot changes {@code 0x3e} whose players the session knows by now.
+     * Executes the deferred slot changes {@code 0x3e} whose players the session knows.
      */
     private void executeDeferredSlotCommands() {
         for (int index = 0; index < LobbyTable.RECORDS; index++) {
@@ -2551,8 +2554,8 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Executes a new net player command {@code 0x3f} {@code {player id, flags WORD, WORD, version WORD}} on a joiner from
-     * its first slot record on (state {@code 4}): the player's versions are set ({@link #setPlayerVersions}, nothing for a
+     * Executes a new net player command {@code 0x3f} {@code {network player ID, flags WORD, WORD, version WORD}} on a joiner from
+     * its first slot change on ({@link State#LOBBY}): the player's versions are set ({@link #setPlayerVersions}, nothing for a
      * player that is not in the session), the flags WORD keeping the bits of the versions the player already has. The host
      * keeps the versions of the joined-game commands.
      *
@@ -2610,10 +2613,10 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * Handles the host's color request after the request check: a color that is not available
      * ({@link #isColorAvailable}) sets the slot to {@link LobbyTable#COLOR_DEFAULT}, otherwise the slot takes it; the host sets the
-     * color and queues {@code 0x68} for the other clients.
+     * color and queues {@code 0x68} for the other machines.
      * <p>
      * In a team game the check compares forces instead of slots, and a force with a computer takes the color on every
-     * slot; the pending buffer holds one {@code 0x68}, so other clients learn only the last slot's color.
+     * slot; the pending buffer holds one {@code 0x68}, so other machines learn only the last slot's color.
      * Requests are refused when a saved game is open.
      *
      * @param player the requesting player
@@ -2694,7 +2697,7 @@ public final class LanLobby implements ScrGameRoom {
      * ({@link LobbyTable#reserveMoveSlot}); the request flag is set and the swap {@code 0x45} {@code {sender slot, slot}} queued;</li>
      * <li>to the observers (observer byte nonzero): the observer slot the table reserves ({@link LobbyTable#reserveObserverMoveSlot}) by
      * the swap {@code 0x45} {@code {slot of the request, observer slot}}; the request's slot byte goes into the swap as it came, so a
-     * byte that names no slot makes a swap that no client executes ({@link #applySwap}).</li>
+     * byte that names no slot makes a swap that no machine executes ({@link #applySwap}).</li>
      * </ul>
      *
      * @param player  the requesting player
@@ -2837,7 +2840,7 @@ public final class LanLobby implements ScrGameRoom {
 
 
     /**
-     * @param playerId the provider player ID, {@code -1} for none
+     * @param playerId the network player ID, {@code -1} for none
      * @return {@code true} if the player is the local player or a remote peer of the session, {@code false} otherwise
      */
     private boolean isSessionPlayer(int playerId) {
@@ -2853,7 +2856,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @param playerId the provider player ID, {@code -1} for none
+     * @param playerId the network player ID, {@code -1} for none
      * @return the name of the local player or a remote peer of the session, empty for any other player
      */
     private @NotNull String getPlayerName(int playerId) {
@@ -2871,7 +2874,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @param player the provider player id, {@code -1} for none
+     * @param player the network player ID, {@code -1} for none
      * @return {@code true} if the player's version state is {@link #VERSIONS_PRESENT}, {@code false} otherwise
      */
     private boolean hasPlayerVersions(int player) {
@@ -2884,7 +2887,7 @@ public final class LanLobby implements ScrGameRoom {
      * Sets a player's version WORDs when the player is in the session ({@link #isSessionPlayer}); its version state becomes
      * {@link #VERSIONS_PRESENT}. Nothing changes for any other player.
      *
-     * @param player     the provider player id
+     * @param player     the network player ID
      * @param flags      the flags WORD
      * @param secondWord the second WORD
      * @param version    the lobby protocol version WORD
@@ -2906,7 +2909,7 @@ public final class LanLobby implements ScrGameRoom {
      * ({@link LobbyError#UNJOINABLE}), the version check (refusal {@code 7}), with a saved game the saved game check (refusal
      * {@code 5}), then the player's placement ({@link LobbyTable#placePlayer}, refusal {@code 2}), the player's block, the players'
      * slots ({@link PlayerSlots#update}) and the player's version WORDs ({@link #setPlayerVersions}), then slot changes for
-     * every slot, a new net player {@code 0x3f} {@code {player id, versions}} for every player a record names (zero
+     * every slot, a new net player {@code 0x3f} {@code {network player ID, versions}} for every player a record names (zero
      * versions for a player without versions, one that left), {@code 0x49} to everyone, the slot tables
      * ({@link #sendSlotTable}) of every record's player to the new one (a player named by two records gets two) and the new
      * one's to the others, the lobby data command, the download percent again and the map information.
@@ -3021,11 +3024,11 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Sends message {@code 0x5e}, the player id and its {@code 350}-byte block padded to {@code 352} bytes, when the player has versions
+     * Sends message {@code 0x5e}, the network player ID and its {@code 350}-byte block padded to {@code 352} bytes, when the player has versions
      * ({@link #hasPlayerVersions}) and the target is every player, every other player or a player with versions.
      *
-     * @param target the target player id, {@link #ALL_PLAYERS} or {@link #OTHER_PLAYERS}
-     * @param player the provider player id whose block is sent, {@code -1} for none
+     * @param target the target's network player ID, {@link #ALL_PLAYERS} or {@link #OTHER_PLAYERS}
+     * @param player the network player ID whose block is sent, {@code -1} for none
      */
     private void sendSlotTable(int target, int player) {
         if (!this.hasPlayerVersions(player) || (target != ALL_PLAYERS && target != OTHER_PLAYERS && !this.hasPlayerVersions(target))) {

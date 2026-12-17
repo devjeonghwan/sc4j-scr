@@ -46,7 +46,7 @@ final class UnitCreationTest {
     private static final int OWNER = 3;
     private static final int CREATION_TAG = 0x12345678;
     /**
-     * The creation tag word that the slot keeps from {@link #CREATION_TAG}.
+     * The creation tag WORD that the slot keeps from {@link #CREATION_TAG}.
      */
     private static final int STORED_CREATION_TAG = 0x5678;
     private static final int MARINE_CREATION_TAG = 123;
@@ -90,7 +90,7 @@ final class UnitCreationTest {
     private static final int TURRET_FAILURE_X = 3600;
     private static final int TURRET_FAILURE_Y = 2400;
     /**
-     * The creation tag of the human player's units: the player index in both bytes.
+     * The creation tag of the human player's units: the player slot in both bytes.
      */
     private static final int HUMAN_CREATION_TAG = RunningGameScenario.HUMAN | RunningGameScenario.HUMAN << Byte.SIZE;
 

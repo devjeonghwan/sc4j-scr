@@ -40,7 +40,7 @@ public final class ClientDataLoadTask implements LoadingTask {
     }
 
     /**
-     * @return {@code true} if the task is complete or canceled, {@code false} otherwise
+     * @return {@code true} if the task is complete or cancelled, {@code false} otherwise
      */
     @Override
     public boolean isFinished() {

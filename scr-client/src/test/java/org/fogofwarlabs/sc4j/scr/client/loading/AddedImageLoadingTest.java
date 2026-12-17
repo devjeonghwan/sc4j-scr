@@ -55,7 +55,7 @@ import java.util.List;
 /**
  * Checks that the loading screen's tasks prepare the images a mod adds before a game, as they prepare the installed images: the client data
  * loads their SD frames and the HD image set uploads them and counts them in its progress; the game then creates and first draws an added unit
- * with no frame file read and no texture upload, in the HD and the classic graphics.
+ * with no frame file read and no texture upload, in HD and SD graphics.
  */
 @RequiresInstallation
 final class AddedImageLoadingTest {

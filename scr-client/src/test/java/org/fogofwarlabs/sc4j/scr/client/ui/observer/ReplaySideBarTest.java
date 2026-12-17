@@ -59,7 +59,7 @@ final class ReplaySideBarTest {
     private static final int LINE_COUNT = 2;
     private static final int PRODUCTION_TOOLTIP_PARTS = 2;
     /**
-     * The packed {@code 0xRRGGBBAA} color of a tooltip hotkey: opaque white.
+     * The packed {@code 0xRRGGBBAA} colour of a tooltip hotkey: opaque white.
      */
     private static final int HOTKEY_COLOR = 0xFFFFFFFF;
 
@@ -98,7 +98,7 @@ final class ReplaySideBarTest {
     }
 
     /**
-     * A pane icon shows its pane with its color image and toggles it on a click released over the same icon.
+     * A pane icon shows its pane with its colour image and toggles it on a click released over the same icon.
      */
     @Test
     void release_over_pressed_icon_toggles_pane_or_opens_its_dialog() {

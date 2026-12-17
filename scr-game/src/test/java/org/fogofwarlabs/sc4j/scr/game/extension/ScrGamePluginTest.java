@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the defaults of a game plugin: the play view of the whole game screen height exactly while the plugin hides the console or the console
- * art, and no blocked camera input.
+ * Checks the defaults of a game plugin: the play view takes the whole game screen height exactly while the plugin hides the console or the
+ * console art, and no camera input is blocked.
  */
 final class ScrGamePluginTest {
     private static final int SCREEN_WIDTH = 640;

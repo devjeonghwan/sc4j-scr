@@ -591,7 +591,7 @@ public final class UnitAccounting {
     private boolean supplyProvidedIgnored;
 
     /**
-     * Creates a {@link UnitAccounting} instance over the unit type player table with zeroed per-player state; game initialization establishes
+     * Creates a {@link UnitAccounting} instance over the unit type player table with zeroed per-player state; game initialization sets
      * the supply caps.
      *
      * @param units the unit type player table: type counts, completed type counts and the death and kill tables ({@link PlayerProgressColumns})
@@ -630,7 +630,7 @@ public final class UnitAccounting {
     }
 
     /**
-     * @return the death, kill and score counters outside the state hash
+     * @return the death, kill and score counters, machine state that only the full state hash mixes
      */
     public @NotNull PlayerScores getScores() {
         return this.scores;
@@ -855,11 +855,11 @@ public final class UnitAccounting {
     }
 
     /**
-     * Mixes the represented counters into the hash, each as an unsigned {@code 32}-bit value, as the pass of a scope holds them.
+     * Mixes the counters into the hash, as the pass of a scope holds them.
      * <p>
      * The unit, building and factory counts with their completed counts, the produced counts and the production scores are machine state, which
      * only triggers, EUD and the score screen read: the full pass mixes them first, each array after its length, and the shared pass leaves them
-     * out. Every pass then mixes the supply counters and the type counts.
+     * out. Every pass then mixes the supply counters, the type counts and the completed type counts.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -1018,7 +1018,7 @@ public final class UnitAccounting {
     }
 
     /**
-     * Removes one produced non-building and its build score from a player's totals when a canceled Zerg building restores its Drone.
+     * Removes one produced non-building and its build score from a player's totals when a cancelled Zerg building restores its Drone.
      *
      * @param owner the player index
      * @param score the build score to subtract
@@ -1035,7 +1035,7 @@ public final class UnitAccounting {
      * @param units           the unit type table
      * @param change          the signed DWORD increment
      * @param countProduction whether the production counters and scores of a non-neutral owner change as well
-     * @param statistics      the established sample context, required only when a produced unit is recorded
+     * @param statistics      the production statistics, required only when a produced unit is recorded
      * @throws UnsupportedOperationException if the unit type or the owner is out of range, or a produced unit is recorded without statistics
      */
     public void updateCompleted(@NotNull Unit unit,
@@ -1127,7 +1127,9 @@ public final class UnitAccounting {
     }
 
     /**
-     * Applies creation or removal accounting while preserving DWORD overflow and BYTE doubling.
+     * Applies the creation or removal accounting of a unit: its type count, used supply, factory count and men or building count change by the
+     * increment, with DWORD overflow. A Zerg type with two units in one egg uses its supply doubled and truncated to a BYTE while it is queued in
+     * an egg or incomplete.
      *
      * @param unit                       the created or removed unit
      * @param units                      the unit type table

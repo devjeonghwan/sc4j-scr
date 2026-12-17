@@ -104,7 +104,7 @@ final class UnitCompletionTest {
     private static final int SPRITE_HIDDEN_FLAG = 0x20;
     private static final int NEUTRAL_OWNER = 11;
     /**
-     * The button set of a unit without buttons, the type ID {@code None}.
+     * The button set of a unit without buttons, the type id {@code None}.
      */
     private static final int NO_BUTTON_SET = 228;
 

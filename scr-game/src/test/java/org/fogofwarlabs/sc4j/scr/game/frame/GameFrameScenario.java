@@ -18,7 +18,7 @@ public final class GameFrameScenario {
     private static final int VISIBILITY_CONTROL_COUNT = 5;
 
     /**
-     * Creates a {@link GameFrame} instance of a game with the initial redistribution timers, a cleared movement context, empty projectile lists, the
+     * Creates a {@link GameFrame} instance of a game with the initial redistribution timers, a cleared movement context, empty bullet lists, the
      * game's secondary sprite effect pool, which it initializes with one entry, and cleared map visibility controls on the first tileset.
      *
      * @param game     the game, whose secondary sprite effect pool is not initialized yet

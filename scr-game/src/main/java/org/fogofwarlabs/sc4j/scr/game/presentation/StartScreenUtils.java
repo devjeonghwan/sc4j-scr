@@ -21,11 +21,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class StartScreenUtils {
     /**
-     * The default game screen width in pixels, which sessions without a display place their start screen with.
+     * The default game screen width in map pixels, which sessions without a display place their start screen with.
      */
     public static final int DEFAULT_SCREEN_WIDTH = 640;
     /**
-     * The default game screen height in pixels.
+     * The default game screen height in map pixels.
      */
     public static final int DEFAULT_SCREEN_HEIGHT = 480;
 

@@ -38,14 +38,14 @@ import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
- * Lists the Beacon.Link rooms of the SC:R mod on the install's Battle.net join dialog ({@code gluJoinMultiBattlenet}), drawn as its pages
+ * Lists the Beacon.Link rooms of the SC:R mod on the installed Battle.net join dialog ({@code gluJoinMultiBattlenet}), drawn as its pages
  * draw them: the custom games page (title, search input, Filter, Create and Refresh, a header and one row per room with its players, name,
  * game type, map and latency bars; a lock before the name of a private room), the selected room's details (the map preview's place, the
  * name, map and type, then the facts) and the channel chat under them. The closed rooms (full, started or of another version of the mod)
  * follow the joinable ones apart and in grey; they cannot be joined. Filter turns the list page into the filter settings (game type, closed
  * games, the worst latency and the largest player count on sliders), which the network keeps until it closes. Join or a double press joins
  * the selected room, a private one after the shared edit popup took its password, and follows the join into the lobby; a wrong password
- * shows the install's refusal. Cancel returns to the channel chat.
+ * shows the installed refusal text. Cancel returns to the channel chat.
  */
 public final class RoomListScreen extends GlueScreen {
     private static final @NotNull Logger LOGGER = Logger.of(RoomListScreen.class);
@@ -201,7 +201,7 @@ public final class RoomListScreen extends GlueScreen {
     private static final int VALUE_COLOR = 0xFFFFFFFF;
 
     /**
-     * The map preview's place ({@code .mapImage}: {@code 105} px square, centered, the install's default map picture and its note while
+     * The map preview's place ({@code .mapImage}: {@code 105} px square, centered, the installed default map picture and its note while
      * the room's map is not local), {@code 4} above the labels.
      */
     private static final float PREVIEW_SIZE = 105;
@@ -228,7 +228,7 @@ public final class RoomListScreen extends GlueScreen {
     private static final int PASSWORD_LENGTH = 32;
 
     /**
-     * A private room's lock before its name ({@code lock_32.png} of the install's page images), as high as the row's text and {@code 2} before
+     * A private room's lock before its name ({@code lock_32.png} of the installed page images), as high as the row's text and {@code 2} before
      * the name.
      */
     private static final @NotNull String LOCK_ICON = "lock_32.png";
@@ -896,7 +896,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Drags the scroll bars or the chat selection.
      *
@@ -1058,7 +1058,7 @@ public final class RoomListScreen extends GlueScreen {
      *
      * @param canvas the glue canvas
      * @param cells  the cell texts, one per column
-     * @param color  the packed color of the texts
+     * @param color  the packed colour of the texts
      * @param left   the row's left edge in interface pixels
      * @param top    the row's top edge in interface pixels
      * @param width  the row's width
@@ -1194,7 +1194,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Draws the selected room: the map preview's place (the room's map is not local: the install's default picture and its note), the name,
+     * Draws the selected room: the map preview's place (the room's map is not local: the installed default picture and its note), the name,
      * the map and the game type centered under their labels, then the players, the host, the map size, the speed and the mod.
      *
      * @param canvas the glue canvas
@@ -1290,7 +1290,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Shows the install's search hint in the empty search field; other fields have none.
+     * Shows the installed search hint in the empty search field; other fields have none.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
      * @return the hint the text field shows in gray while it is empty, or an empty string for none
@@ -1304,7 +1304,7 @@ public final class RoomListScreen extends GlueScreen {
      * Shows the magnifier in the search field; other fields have none.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the image the text field shows left of its text, or an empty string for none
+     * @return the image of the pages' images ({@link GlueCanvas#getWebImage}) the text field shows left of its text, or an empty string for none
      */
     @Override
     protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
@@ -1315,7 +1315,7 @@ public final class RoomListScreen extends GlueScreen {
      * Shows the chat's channel or whisper target before the chat input's text; other fields have none.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the text the field shows before its text, or an empty string for none
+     * @return the text the field shows before its text (the chat's channel or whisper target), or an empty string for none
      */
     @Override
     protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
@@ -1323,10 +1323,10 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Selects the chat's prefix color for the chat input's prefix.
+     * Selects the chat's prefix colour for the chat input's prefix.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the packed color of the field's prefix
+     * @return the packed color of the field's prefix ({@link #getEditPrefix})
      */
     @Override
     protected int getEditPrefixColor(@NotNull ControlDefinition control) {
@@ -1345,7 +1345,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

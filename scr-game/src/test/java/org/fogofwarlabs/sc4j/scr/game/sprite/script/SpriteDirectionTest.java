@@ -21,11 +21,11 @@ final class SpriteDirectionTest {
     private static final int IMAGE_TYPE = 0;
 
     /**
-     * The largest unsigned word.
+     * The largest unsigned WORD.
      */
     private static final int UNSIGNED_WORD_MAXIMUM = 65535;
     /**
-     * The mask of a word.
+     * The mask of a WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
 
@@ -60,7 +60,7 @@ final class SpriteDirectionTest {
      */
     private static final int WARP_FLASH_DATA = 0xA5A5A5A5;
     /**
-     * The warp flash data after a heading: the high word kept and the low word restarted.
+     * The warp flash data after a heading: the high WORD kept and the low WORD restarted.
      */
     private static final int RESTARTED_WARP_FLASH_DATA = 0xA5A50230;
 

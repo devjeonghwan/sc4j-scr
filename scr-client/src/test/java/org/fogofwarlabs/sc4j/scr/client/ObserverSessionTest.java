@@ -142,7 +142,7 @@ final class ObserverSessionTest {
 
     /**
      * Creates a {@link LobbyResolution.Table} instance of a melee game of the host in slot {@code 0}, a computer in slot {@code 1} and an
-     * observer in the first observer record; the other slots are closed.
+     * observer in the first observer slot; the other slots are closed.
      *
      * @return the created {@link LobbyResolution.Table} instance
      */

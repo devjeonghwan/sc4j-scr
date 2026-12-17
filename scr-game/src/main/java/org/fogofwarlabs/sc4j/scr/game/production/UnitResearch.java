@@ -210,7 +210,7 @@ public final class UnitResearch {
      * unit of the request's player with a full refund.
      *
      * @param request the request of the command
-     * @return {@code true} if the research or upgrade was canceled, {@code false} otherwise
+     * @return {@code true} if the research or upgrade was cancelled, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if selection storage is absent or no frame runs
      */
@@ -223,7 +223,8 @@ public final class UnitResearch {
     }
 
     /**
-     * Advances a building's research each frame and records the technology when the time elapses. Operation Cwal completes research immediately.
+     * Advances a building's research each frame and records the technology when the time elapses. A technology the owner has already researched
+     * and Operation Cwal complete the research at once.
      *
      * @param unit             the researching building
      * @param instructionLimit the animation and order activation budget
@@ -265,8 +266,8 @@ public final class UnitResearch {
     }
 
     /**
-     * Advances a building's upgrade each frame and raises the player's level when the time elapses. A level reached elsewhere or Operation Cwal
-     * completes the order immediately.
+     * Advances a building's upgrade each frame and raises the player's level when the time elapses. A level the owner already has and Operation Cwal
+     * complete the upgrade at once.
      *
      * @param unit             the upgrading building
      * @param instructionLimit the animation, speed refresh and order activation budget

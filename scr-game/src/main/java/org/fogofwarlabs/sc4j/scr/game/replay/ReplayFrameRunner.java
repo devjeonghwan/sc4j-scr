@@ -68,19 +68,21 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     private int displaySeconds;
 
     /**
-     * Creates a {@link ReplayFrameRunner} instance for established unpaused offline replay state.
+     * Creates a {@link ReplayFrameRunner} instance for a game.
+     * <p>
+     * Sets the runner and the trigger context on the game, and the frame timing on the trigger context.
      *
-     * @param game                      the initialized world after both startup phases and following calls
-     * @param frame                     the retained phase contexts
-     * @param triggerContext            the initialized trigger scheduler
-     * @param timing                    the established profile speed calculation
-     * @param recordedSpeed             the recorded replay header speed
-     * @param foliageEnabled            the established ShowFoliage setting
-     * @param viewport                  the tile coordinates and pixel dimensions
-     * @param instructionLimit          the movement and script invocation budget
-     * @param triggerPhaseGate          the established trigger phase gate
-     * @param triggersEnabledWhileGated the retained trigger enable BYTE
-     * @param initialDisplaySeconds     the established display clock in seconds
+     * @param game                      the initialized game
+     * @param frame                     the phase contexts of the game's frames
+     * @param triggerContext            the initialized trigger context
+     * @param timing                    the game's speed configuration
+     * @param recordedSpeed             the game speed the replay header records, from {@code 0} through {@code 6}
+     * @param foliageEnabled            whether foliage is shown
+     * @param viewport                  the viewport's tile coordinates and pixel dimensions, four values
+     * @param instructionLimit          the positive movement and script instruction budget
+     * @param triggerPhaseGate          the trigger phase gate bits each frame ORs into the context's gate
+     * @param triggersEnabledWhileGated the trigger enable BYTE each frame ORs into the context's value
+     * @param initialDisplaySeconds     the display clock in seconds
      * @throws IllegalArgumentException if the recorded speed, the viewport length or the instruction budget is out of range
      */
     public ReplayFrameRunner(@NotNull Game game,
@@ -128,7 +130,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return the world owned by this caller
+     * @return the game this runner runs
      */
     public @NotNull Game getGame() {
         return this.game;
@@ -175,7 +177,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return {@code true} if commands and triggers run without advancing a simulation frame, {@code false} otherwise
+     * @return {@code true} if commands and triggers run without advancing a frame, {@code false} otherwise
      */
     public boolean isPaused() {
         return this.triggerContext.getPhaseGate() != 0;
@@ -215,11 +217,11 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
 
     /**
-     * Checks the established contexts before any pending command is consumed, then sets the host clock that the message lines read during the
+     * Checks the game's contexts before any pending command is consumed, then sets the host clock that the message lines read during the
      * tick ({@link MessageLines#prepareTickClock}).
      *
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
-     * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
+     * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not initialized
      */
     public void prepareCommands() {
         if (this.game.getEngineGame().getTickRunner().isFailed()) {
@@ -237,14 +239,14 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
-     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. The engine clock takes the tick rate of
+     * Prepares the frame of the current tick at its command point, after the commands: the frame runs its steps in order, the engine tick
+     * paused while the trigger phase gate is set, with this runner's controls. The engine clock takes the tick rate of
      * the live game loop ({@link #updateTickRate}), the same in a live game and its replay. A failed partial frame fails the engine tick runner
      * and cannot be retried as though it had completed: no frame runs until a restore of a snapshot at or before the failed tick
      * ({@link Simulation#restore}) ends the failure. The restore brings back the partial frame's game state that the snapshot holds (the frame
-     * phases, the execution scope, the random generator); the frame state of this caller is set again at the next tick's command point.
+     * phases, the execution scope, the random generator); the frame state of this runner is set again at the next tick's command point.
      *
-     * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
+     * @param elapsedHostTicks the measured host tick difference, a DWORD, passed to the unit phase
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
      * @throws UnsupportedOperationException if the production statistics, the foliage or the execution scope is not initialized
      */

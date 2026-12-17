@@ -73,11 +73,11 @@ public final class DesyncReport {
     }
 
     /**
-     * Appends the lines of the kept local state hashes to a desync dump, then the hash of every part of each hash from the last one before the
-     * mismatched tick on, or of the last hash for a mismatch without tick.
+     * Appends the lines of this machine's kept state hashes to a desync dump, then the hash of every part of each hash from the last one before
+     * the mismatched tick on, or of the last hash for a mismatch without tick.
      *
      * @param text         the dump text
-     * @param checks       the kept local state hashes, oldest first
+     * @param checks       this machine's kept state hashes, oldest first
      * @param mismatchTick the mismatched tick, or {@link SyncMismatch#NO_TICK}
      */
     private static void appendHashChecks(@NotNull StringBuilder text, @NotNull List<StateHashHistory.@NotNull Entry> checks, int mismatchTick) {
@@ -131,9 +131,9 @@ public final class DesyncReport {
     /**
      * Creates a {@link DesyncReport} instance without a target.
      *
-     * @param records       the game's player records by lobby slot
-     * @param commandSlots  the command slot of each lobby slot
-     * @param localPlayerId the local player's network id
+     * @param records       the game's player records by room slot
+     * @param commandSlots  the command slot of each room slot
+     * @param localPlayerId the local player's network player ID
      * @param localPlayer   the local player's command slot
      * @param localName     the local player's name
      */
@@ -175,7 +175,7 @@ public final class DesyncReport {
      *
      * @param ring       the game's Sync records
      * @param state      the game state
-     * @param mismatch   the mismatch, the received payload the sent turn, which starts with the Sync command
+     * @param mismatch   the mismatch, whose received payload is the sent turn that starts with the Sync command
      * @param frame      the frame about to execute
      * @param senderSlot the sender's command slot
      * @param failure    the description of the mismatch
@@ -202,7 +202,7 @@ public final class DesyncReport {
     }
 
     /**
-     * Writes the desync dump of a session game's desync: the kept local state hashes, the hash of every part of each from the last one before
+     * Writes the desync dump of a session game's desync: this machine's kept state hashes, the hash of every part of each from the last one before
      * the mismatched tick on, the parts of the current shared state hash with the parts the systems name
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedSharedStateHashBreakdown()}), the parts of the current full state hash
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedStateHashBreakdown()}), then the current state. The state and the hashes are
@@ -210,10 +210,10 @@ public final class DesyncReport {
      * copied or written.
      *
      * @param state       the game state
-     * @param hashes      the kept local state hashes of the session
+     * @param hashes      this machine's kept state hashes of the session
      * @param mismatch    the detected mismatch
      * @param currentTick the tick about to run
-     * @param playerId    the network id of the participant whose state differs
+     * @param playerId    the network player ID of the peer whose state differs
      */
     void writeSessionDesync(@NotNull Game state, @NotNull StateHashHistory hashes, @NotNull SyncMismatch mismatch, int currentTick, int playerId) {
         WorkScope currentWork = this.work;

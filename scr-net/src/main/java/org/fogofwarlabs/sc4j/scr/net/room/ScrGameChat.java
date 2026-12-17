@@ -6,13 +6,13 @@ import java.util.List;
 
 /**
  * The game messages of a running network game: the chat and whisper packets the players and observers send each other, addressed by their
- * native network ids. The local participant never receives its own packets.
+ * network player IDs. The local participant never receives its own packets.
  * <p>
  * The game thread calls it.
  */
 public interface ScrGameChat {
     /**
-     * A received game message: the sender's native network id and the packet.
+     * A received game message: the sender's network player ID and the packet.
      */
     final class Message {
         private final int sender;
@@ -21,7 +21,7 @@ public interface ScrGameChat {
         /**
          * Creates a {@link Message} instance.
          *
-         * @param sender the sender's native network id
+         * @param sender the sender's network player ID
          * @param data   the packet
          */
         public Message(int sender, byte @NotNull [] data) {
@@ -30,7 +30,7 @@ public interface ScrGameChat {
         }
 
         /**
-         * @return the sender's native network id
+         * @return the sender's network player ID
          */
         public int getSender() {
             return this.sender;
@@ -53,10 +53,10 @@ public interface ScrGameChat {
     boolean sendToAll(byte @NotNull [] packet);
 
     /**
-     * Sends a packet to chosen participants; the local participant and an id no participant holds are skipped.
+     * Sends a packet to chosen participants; the local participant and an ID no participant holds are skipped.
      *
      * @param packet    the packet
-     * @param playerIds the recipients' native network ids
+     * @param playerIds the recipients' network player IDs
      * @return {@code true} if the packet was sent, {@code false} if the game's network is gone
      */
     boolean send(byte @NotNull [] packet, int @NotNull [] playerIds);
@@ -69,7 +69,7 @@ public interface ScrGameChat {
     @NotNull List<@NotNull Message> receive();
 
     /**
-     * @return the participants with a known native network id, the local one included, or {@code 0} once the game's network is gone
+     * @return the participants with a known network player ID, the local one included, or {@code 0} once the game's network is gone
      */
     int getPlayerCount();
 }

@@ -23,7 +23,7 @@ public final class UnitPoolScenario {
      * Commits the first available slot using the construction lifecycle.
      *
      * @param pool the unit pool
-     * @return the committed pool index, or {@code 0} if the pool is full
+     * @return the committed pool slot, or {@code 0} if the pool is full
      */
     public static int allocate(@NotNull UnitPool pool) {
         int poolIndex = pool.getFirstFreeIndex();
@@ -44,7 +44,7 @@ public final class UnitPoolScenario {
      * Commits the initialized units of the pool slots {@code 1} through a last slot in slot order.
      *
      * @param pool          the unit pool
-     * @param lastPoolIndex the last committed pool index
+     * @param lastPoolIndex the last committed pool slot
      */
     public static void commitInitializedUnits(@NotNull UnitPool pool, int lastPoolIndex) {
         for (int poolIndex = 1; poolIndex <= lastPoolIndex; poolIndex++) {
@@ -56,7 +56,7 @@ public final class UnitPoolScenario {
      * Sets a free slot's generation through the pool lifecycle used by construction.
      *
      * @param pool       the unit pool
-     * @param poolIndex  the free slot index
+     * @param poolIndex  the free pool slot
      * @param generation the five-bit generation
      * @throws IllegalArgumentException if the generation is not a five-bit value or the slot is allocated
      * @throws IllegalStateException    if the slot is absent from the free list
@@ -102,7 +102,7 @@ public final class UnitPoolScenario {
      * Creates a {@link Unit} instance, as {@link UnitTestUtils#createUnit(int)} does, in the last slot of a pool from {@link #createPool}.
      *
      * @param game  the game whose sprites, sprite effects and orders the unit names
-     * @param index the positive slot index of the unit
+     * @param index the positive pool slot of the unit
      * @return the created {@link Unit} instance
      * @throws IllegalArgumentException if the index is less than {@code 1} or past the largest unit pool capacity
      */

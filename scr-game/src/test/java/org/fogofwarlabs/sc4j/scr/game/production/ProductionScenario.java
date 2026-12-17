@@ -52,7 +52,7 @@ public final class ProductionScenario {
     public static final int STARTING_GAS = 1000;
 
     /**
-     * The player IDs of {@link #PLAYER} and {@link #ENEMY_PLAYER}, and the team of every player.
+     * The network player IDs of {@link #PLAYER} and {@link #ENEMY_PLAYER}, and the team of every player.
      */
     private static final int PLAYER_ID = 0;
     private static final int ENEMY_PLAYER_ID = 1;
@@ -80,7 +80,7 @@ public final class ProductionScenario {
     private static final int IMAGE_POOL_CAPACITY = 256;
     private static final int ORDER_POOL_CAPACITY = 100;
     /**
-     * The pool index of the completed prerequisite that {@link #registerCompletedPrerequisite} counts.
+     * The pool slot of the completed prerequisite that {@link #registerCompletedPrerequisite} counts.
      */
     private static final int PREREQUISITE_POOL_INDEX = 3;
 

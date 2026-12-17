@@ -49,7 +49,8 @@ public final class UnitNydus {
     }
 
     /**
-     * Tests same-owner, non-flying Zerg travel through completed paired canals.
+     * Tests whether a unit may travel through a Nydus Canal: a non-flying Zerg unit of the canal's owner, and a completed canal with a completed
+     * exit.
      *
      * @param unit   the entering unit
      * @param target the candidate Nydus Canal

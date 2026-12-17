@@ -63,7 +63,7 @@ final class CampaignMissionsTest {
     private static final @NotNull String BROOD_WAR_TERRAN_ONE = "bw-terran-1";
     private static final @NotNull String ORIGINAL_TERRAN_ONE = "terran-1";
     /**
-     * The mission indexes of Brood War Terran 1 and of the original Terran 1.
+     * The mission indexes of Brood War Terran 1 and of StarCraft Terran 1.
      */
     private static final int BROOD_WAR_TERRAN_ONE_MISSION = 40;
     private static final int ORIGINAL_TERRAN_ONE_MISSION = 2;
@@ -76,7 +76,7 @@ final class CampaignMissionsTest {
     private static final int GAME_SEED = 1790573170;
 
     /**
-     * Selects the available nonworker army and submits a right-click on the opposing command center.
+     * Selects the available nonworker army and submits a right-click on the opponent's Command Center.
      *
      * @param game  the live command target
      * @param state the unit state to scan
@@ -305,7 +305,7 @@ final class CampaignMissionsTest {
     }
 
     /**
-     * Plays the original Terran 1 as StarCraft: header engine 0, expansion technologies and upgrades disabled, and a replay that reproduces the
+     * Plays StarCraft Terran 1 without the expansion: header engine 0, expansion technologies and upgrades disabled, and a replay that reproduces the
      * live game.
      */
     @Test

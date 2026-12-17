@@ -11,7 +11,7 @@ import java.util.Objects;
  * and a button set the local command card shows next, as the Change Buttons action shows one.
  * <p>
  * The states are the values of the native button conditions: {@link #ENABLED}, {@link #HIDDEN} and {@link #DISABLED}. Every state starts
- * {@link #HIDDEN}, the native zero value. The state differs from peer to peer and is no simulation state.
+ * {@link #HIDDEN}, the native zero value. The state is local to each machine and is no simulation state.
  */
 public final class ScrButtonStates {
     /**

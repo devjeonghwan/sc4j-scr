@@ -93,11 +93,11 @@ public final class ScrRaces {
 
     /**
      * Returns the definition of a race: worker, town hall, supply provider, minerals and gas, and the start units (the town hall, four
-     * workers and, for Zerg, an Overlord). The importer registers these definitions; they are game-invariant.
+     * workers and, for Zerg, an Overlord). The content importer registers these definitions. They are the same in every game.
      *
-     * @param nativeId the race value, from {@code 0} to {@code COUNT - 1}
+     * @param nativeId the native race number, from {@code 0} to {@code COUNT - 1}
      * @return the definition
-     * @throws IllegalArgumentException if the value is not a race
+     * @throws IllegalArgumentException if the number is not a race
      */
     public static @NotNull TypeDefinition<Faction> getDefinition(int nativeId) {
         get(nativeId);
@@ -106,27 +106,27 @@ public final class ScrRaces {
     }
 
     /**
-     * @param nativeId the race value, from {@code 0} to {@code COUNT - 1}
+     * @param nativeId the native race number, from {@code 0} to {@code COUNT - 1}
      * @return the units.dat entry of the race's worker
-     * @throws IllegalArgumentException if the value is not a race
+     * @throws IllegalArgumentException if the number is not a race
      */
     public static int getWorkerId(int nativeId) {
         return ScrUnits.getNativeId(getDefinition(nativeId).get(FactionProperties.WORKER));
     }
 
     /**
-     * @param nativeId the race value, from {@code 0} to {@code COUNT - 1}
+     * @param nativeId the native race number, from {@code 0} to {@code COUNT - 1}
      * @return the units.dat entry of the race's town hall, its first resource depot
-     * @throws IllegalArgumentException if the value is not a race
+     * @throws IllegalArgumentException if the number is not a race
      */
     public static int getTownHallId(int nativeId) {
         return ScrUnits.getNativeId(getDefinition(nativeId).get(FactionProperties.TOWN_HALL));
     }
 
     /**
-     * @param nativeId the race value, from {@code 0} to {@code COUNT - 1}
+     * @param nativeId the native race number, from {@code 0} to {@code COUNT - 1}
      * @return the units.dat entry of the race's refinery
-     * @throws IllegalArgumentException if the value is not a race
+     * @throws IllegalArgumentException if the number is not a race
      */
     public static int getRefineryId(int nativeId) {
         get(nativeId);

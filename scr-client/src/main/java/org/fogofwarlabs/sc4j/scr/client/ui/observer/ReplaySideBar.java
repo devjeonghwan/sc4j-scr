@@ -68,11 +68,11 @@ public final class ReplaySideBar {
      */
     public static final float TOOLTIP_HEADER_GAP = 2;
     /**
-     * The header and connective color: the tooltip's text color ({@link WebTooltip#TEXT}).
+     * The header and connective colour: the tooltip's text colour ({@link WebTooltip#TEXT}).
      */
     public static final int TOOLTIP_TEXT = WebTooltip.TEXT;
     /**
-     * The hotkey color ({@code .tooltip_hotkey} {@code color: #fff}).
+     * The hotkey colour ({@code .tooltip_hotkey} {@code color: #fff}).
      */
     public static final int TOOLTIP_HOTKEY = 0xFFFFFFFF;
 
@@ -111,7 +111,7 @@ public final class ReplaySideBar {
      */
     public enum Action {
         /**
-         * Nothing more: no button, or the bar changed a pane.
+         * Nothing: no icon, the help icon, a release away from the pressed icon, or a key that is not the bar's.
          */
         NONE,
         /**
@@ -133,35 +133,35 @@ public final class ReplaySideBar {
      */
     public enum Button {
         /**
-         * {@code .icon.factory}.
+         * The production pane icon ({@code .icon.factory}).
          */
         PRODUCTION(Pane.PRODUCTION, Action.TOGGLED, "production64_grey.png", "production64.png", "factory"),
         /**
-         * {@code .icon.replay}.
+         * The replay panel icon ({@code .icon.replay}).
          */
         REPLAY(Pane.REPLAY, Action.TOGGLED, "replay_disabled_64.png", "replay_hovergreen_64.png", "replay"),
         /**
-         * {@code .icon.diplomacy}.
+         * The replay vision icon ({@code .icon.diplomacy}).
          */
         DIPLOMACY(null, Action.OPEN_DIPLOMACY, "diplomacy64.png", "diplomacy64.png", "diplomacy"),
         /**
-         * {@code .icon.map}.
+         * The minimap icon ({@code .icon.map}).
          */
         MAP(Pane.MINIMAP, Action.TOGGLED, "minimap64_grey.png", "minimap64.png", "map"),
         /**
-         * {@code .icon.unit}.
+         * The selection panel icon ({@code .icon.unit}).
          */
         UNIT(Pane.UNIT, Action.TOGGLED, "selecteduinit64_grey.png", "selecteduinit64.png", "unit"),
         /**
-         * {@code .icon.stats}.
+         * The statistics pane icon ({@code .icon.stats}).
          */
         STATISTICS(Pane.STATISTICS, Action.TOGGLED, "playerstats64_grey.png", "playerstats64.png", "stats"),
         /**
-         * {@code .icon.menu}.
+         * The game menu icon ({@code .icon.menu}).
          */
         MENU(null, Action.OPEN_MENU, "menu64.png", "menu64.png", "menu"),
         /**
-         * {@code .icon.help}: no click handler, only its tooltip.
+         * The help icon ({@code .icon.help}), which only shows its tooltip.
          */
         HELP(null, Action.NONE, "question64_grey.png", "question64_grey.png", "help");
 
@@ -199,7 +199,7 @@ public final class ReplaySideBar {
 
         /**
          * @param shown whether the icon's pane is shown
-         * @return the icon image ({@code webui/dist/lib/images}): the color image of a shown pane, else the gray image
+         * @return the icon image ({@code webui/dist/lib/images}): the colour image of a shown pane, else the gray image
          */
         public @NotNull String getImage(boolean shown) {
             return shown ? this.shownImage : this.hiddenImage;
@@ -218,7 +218,7 @@ public final class ReplaySideBar {
          * Creates a {@link TooltipPart} instance.
          *
          * @param text   the text
-         * @param color  the packed {@code 0xRRGGBBAA} color
+         * @param color  the packed {@code 0xRRGGBBAA} colour
          * @param header whether the part is the header, followed by its {@link #TOOLTIP_HEADER_GAP}
          */
         public TooltipPart(@NotNull String text, int color, boolean header) {
@@ -235,7 +235,7 @@ public final class ReplaySideBar {
         }
 
         /**
-         * @return the packed {@code 0xRRGGBBAA} color
+         * @return the packed {@code 0xRRGGBBAA} colour
          */
         public int getColor() {
             return this.color;

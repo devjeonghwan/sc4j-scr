@@ -37,7 +37,7 @@ public final class InMemorySavedGameStart implements SavedGameStart {
     /**
      * Reads a part a saved-game layout added to the file. Each call decodes the part anew.
      *
-     * @param tag the part's tag: four printable ASCII characters other than the tags of SC:R's own sections and trailer parts
+     * @param tag the part's tag: four printable ASCII characters other than the reserved replay section tags and the tags of the trailer's own parts
      * @return the part's data, or {@code null} if the file has no part of the tag
      * @throws IllegalArgumentException if the text cannot tag a part of a saved game
      */

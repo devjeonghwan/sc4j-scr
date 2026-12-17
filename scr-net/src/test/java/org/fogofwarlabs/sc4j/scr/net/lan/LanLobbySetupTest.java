@@ -20,7 +20,7 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Verifies the lobby setup of an installed map against the recorded settings and the slot, force and color tables of the game types.
+ * Verifies the lobby setup of an installed map against the recorded settings and the slot, force and colour tables of the game types.
  */
 @RequiresInstallation
 final class LanLobbySetupTest {
@@ -37,7 +37,7 @@ final class LanLobbySetupTest {
     private static final int SELECTABLE_RACE = 7;
 
     /**
-     * The {@code CRGB} section: eight RGB triples, then eight color modes.
+     * The {@code CRGB} section: eight RGB triples, then eight colour modes.
      */
     private static final int CRGB_SIZE = 32;
     private static final int CRGB_MODES = 24;
@@ -48,7 +48,7 @@ final class LanLobbySetupTest {
     private static final int CRGB_COLOR_INDEX = 3;
 
     /**
-     * The slots of the generated {@code CRGB} section: the map's own color, a color index, a random color and the player's choice.
+     * The slots of the generated {@code CRGB} section: the map's own colour, a colour index, a random colour and the player's choice.
      */
     private static final int MAP_COLOR_SLOT = 0;
     private static final int COLOR_INDEX_SLOT = 1;

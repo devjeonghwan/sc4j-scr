@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  */
 final class HdFrameGeometry {
     /**
-     * The frame units per game pixel: anim frame rectangles are in scale-{@code 4} pixels whatever the texture scale.
+     * The frame units per map pixel: anim frame rectangles are in scale-{@code 4} pixels whatever the texture scale.
      */
     static final int UNIT_SCALE = 4;
 

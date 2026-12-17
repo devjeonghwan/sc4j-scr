@@ -35,7 +35,7 @@ import java.util.List;
  * Lifts Terran buildings off and lands them.
  * <p>
  * Lifting off vacates the footprint, abandons the add-on and turns the building into a flying, movable, turnable unit at the air elevation level.
- * Landing reserves the target footprint first, descends at {@link #LIFT_SPEED} ({@code 1} pixel per frame), then restores the grounded building
+ * Landing reserves the target footprint first, descends at {@link #LIFT_SPEED} ({@code 1} map pixel per frame), then restores the grounded building
  * state, kills units that cannot survive under it, and reconnects a neutral add-on at the landed position.
  * <p>
  * The landing byte of the native unit union is registered as a unit pool column ({@link #LANDING_COLUMNS}). The column
@@ -57,7 +57,7 @@ public final class UnitBuildingFlight {
     private static final int OVERLAY_VERTICAL_SHIFT = Short.SIZE;
 
     /**
-     * The height in pixels at which a lifted building flies above its ground position, and its shadow offset.
+     * The height in map pixels at which a lifted building flies above its ground position, and its shadow offset.
      */
     private static final int FLIGHT_HEIGHT = 42;
     /**
@@ -69,7 +69,7 @@ public final class UnitBuildingFlight {
      */
     private static final int LANDED_ELEVATION = 4;
     /**
-     * The top speed and speed of a lifting or landing building: {@code 1} pixel per frame ({@code 8} fraction bits).
+     * The top speed and speed of a lifting or landing building: {@code 1} map pixel per frame ({@code 8} fraction bits).
      */
     private static final int LIFT_SPEED = 256;
 
@@ -505,7 +505,7 @@ public final class UnitBuildingFlight {
         this.game.getOrders().completeOrder(building, instructionLimit);
         this.game.getUnitAddons().findAndConnect(building, instructionLimit);
 
-        // A landed building no longer takes the local player's landing placement.
+        // A landed building cannot take the order of a local landing placement, so the placement is checked again.
         this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
     }
 

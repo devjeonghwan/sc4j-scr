@@ -54,7 +54,7 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
      */
     private static final int IMAGE_TYPE_SHIFT = 16;
     /**
-     * The pixels the pointer's candidate query reaches before the point, and past it beyond the minimum query dimensions.
+     * The map pixels the pointer's candidate query reaches before the point, and past it beyond the minimum query dimensions.
      */
     private static final int PICK_MARGIN = 0x20;
     /**

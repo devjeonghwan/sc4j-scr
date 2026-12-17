@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Provides the unit queries shared by the simulation, the computer players and the interface.
+ * Provides the unit queries that the simulation, the computer players and the interface use.
  * <p>
  * The interface uses the same predicates as the simulation. Status bits come from {@link Unit#getStatus()}; {@code units.dat} fields come from the
  * game data.
@@ -53,11 +53,11 @@ public final class UnitQueries {
 
     /**
      * Returns the rank of a unit: the {@code units.dat} Sublabel plus the unit's rank increase ({@link Unit#getRankIncrease()}),
-     * summed as a byte. The selection's active unit, the speaker of a new selection and the Terran rank text read it.
+     * summed as a BYTE. The selection's active unit, the speaker of a new selection and the Terran rank text read it.
      *
      * @param units the unit type table
      * @param unit  the unit
-     * @return the unsigned rank byte
+     * @return the unsigned rank BYTE
      */
     public static int getRank(@NotNull ScrUnitTypeView units, @NotNull Unit unit) {
         return units.getSublabel(unit.getUnitId()) + unit.getRankIncrease() & BYTE_MASK;

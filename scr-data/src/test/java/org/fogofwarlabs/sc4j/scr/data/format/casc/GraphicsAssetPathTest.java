@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Inspects CASC paths for graphics table and GRP asset discovery.
+ * Prints the CASC paths of the {@code .tbl} files and of the Marine GRP files of the installation.
  */
 @RequiresInstallation
 final class GraphicsAssetPathTest {

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the image script preview runs a placement's image script in an isolated world and leaves the source game unchanged.
+ * Checks that {@link ImageScriptPreview} runs a placement's iscript in an isolated world and leaves the source game unchanged.
  */
 @RequiresInstallation
 final class ImageScriptPreviewTest {

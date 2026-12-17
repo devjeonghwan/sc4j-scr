@@ -16,10 +16,12 @@ import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 
 /**
- * Writes a modern {@code 1.21+} replay container with checksummed, chunked sections and tagged extensions.
+ * Writes a replay in the {@code 1.21} and later container format ({@link ReplayContainerFormat#MODERN_121}) with checksummed, chunked
+ * sections and tagged extensions.
  * Each chunk uses zlib compression when it produces fewer bytes than the raw payload.
  * <p>
- * Mod sections ({@link #addModSection}) follow SC:R's own tagged sections. A written file holds less than {@code 2} GiB.
+ * Mod sections ({@link #addModSection}) follow the tagged sections with reserved tags ({@link ReplayFile#isModSectionTag}).
+ * A written file holds less than {@code 2} GiB.
  */
 public final class ReplayWriter {
     /**
@@ -40,7 +42,7 @@ public final class ReplayWriter {
      */
     public static final int CUSTOM_COLORS_SIZE = 0xC0;
     /**
-     * The size of the {@code XTSR} extension payload: one race byte per lobby slot.
+     * The size of the {@code XTSR} extension payload: one race byte per room slot.
      */
     public static final int TEAM_SLOT_RACES_SIZE = 8;
 
@@ -49,7 +51,7 @@ public final class ReplayWriter {
      */
     public static final int @NotNull [] CURRENT_LIMITS = ReplayLimits.MAXIMUM_VALUES.clone();
     /**
-     * The classic limits: a game whose lobby selects them has a unit capacity of {@code 1700}.
+     * The classic limits: a game started with them has a unit capacity of {@code 1700}.
      */
     public static final int @NotNull [] CLASSIC_LIMITS = ReplayLimits.MINIMUM_VALUES.clone();
 
@@ -129,7 +131,8 @@ public final class ReplayWriter {
     /**
      * Checks whether a command type and payload length are recorded.
      * <p>
-     * Ten command types are excluded; commands of {@code 256} bytes or more are not recorded.
+     * The Sync, Keep Alive, Save Game, Load Game, Restart Game, Pause, Resume, Latency, Turn Rate and Dynamic Turn Rate commands are not
+     * recorded, nor is a command of {@code 256} bytes or more, type byte included.
      *
      * @param typeId        the command type byte
      * @param payloadLength the payload length after the type byte
@@ -272,9 +275,9 @@ public final class ReplayWriter {
     }
 
     /**
-     * Encodes the lobby slot races of a team game as the {@code XTSR} payload.
+     * Encodes the room slot races of a team game as the {@code XTSR} payload.
      *
-     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in lobby slot order
+     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in room slot order
      * @return the race bytes
      * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
      */
@@ -401,7 +404,7 @@ public final class ReplayWriter {
     private final byte @NotNull [] versionBlock;
     private final int speedOverrideIndex;
     /**
-     * A team game's lobby slot races ({@link #setTeamSlotRaces}), or {@code null} for none.
+     * A team game's room slot races ({@link #setTeamSlotRaces}), or {@code null} for none.
      */
     private byte @Nullable [] teamSlotRaces;
 
@@ -488,9 +491,9 @@ public final class ReplayWriter {
     }
 
     /**
-     * Sets the lobby slot races of a team game, written as the {@code XTSR} section.
+     * Sets the room slot races of a team game, written as the {@code XTSR} section.
      *
-     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in lobby slot order
+     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in room slot order
      * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
      */
     public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
@@ -498,10 +501,10 @@ public final class ReplayWriter {
     }
 
     /**
-     * Adds a mod section, which the file holds after SC:R's own tagged sections, in the order the sections are added.
+     * Adds a mod section, which the file holds after the tagged sections with reserved tags, in the order the sections are added.
      * {@link ReplayFile#readModSection} reads it back.
      *
-     * @param tag  the section tag: four printable ASCII characters other than SC:R's own tags
+     * @param tag  the section tag: four printable ASCII characters other than the reserved tags ({@link ReplayFile#isModSectionTag})
      * @param data the section data, retained, not copied, until the file is written
      * @throws IllegalArgumentException if the tag is not a mod section tag or this writer already has a section of the tag
      */

@@ -26,7 +26,7 @@ final class PathRequestTest {
     private static final int MAP_SIDE_TILES = 8;
     private static final int TILE_COUNT = MAP_SIDE_TILES * MAP_SIDE_TILES;
     /**
-     * The number of terrain tile groups and miniature flag bytes of the parsed tileset.
+     * The number of terrain tile groups and minitile flag bytes of the parsed tileset.
      */
     private static final int TILE_GROUP_COUNT = 3;
     private static final int MINIATURE_FLAG_BYTES = 32;

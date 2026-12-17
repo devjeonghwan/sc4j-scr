@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * Owns the per-player tables of one game: the player slots, the start locations, relations, upgrades, technology, unit availability, production
- * statistics, unit accounting and the player color rows.
+ * statistics, unit accounting and the player colour rows.
  * <p>
  * The tables other than the slots and start locations are installed by world initialization and stay {@code null} until then. The class also owns the
  * player slot numbers every game package uses.
@@ -148,27 +148,27 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     private @Nullable UnitAccounting unitAccounting;
 
     /**
-     * The player color rows of the game context, filled on first use ({@link #getPlayerColorRows()}).
+     * The player colour rows of the game context, filled on first use ({@link #getPlayerColorRows()}).
      */
     private @Nullable PlayerColorRows playerColorRows;
     /**
-     * Whether the first use filled {@link #playerColorRows}, which stays {@code null} if a player's color lies outside the {@code tunit.pcx} rows.
+     * Whether the first use filled {@link #playerColorRows}, which stays {@code null} if a player's colour lies outside the {@code tunit.pcx} rows.
      */
     private boolean playerColorRowsCreated;
 
     /**
-     * The map's {@code COLR} sections that remap the player color rows when they are filled.
+     * The map's {@code COLR} sections that remap the player colour rows when they are filled.
      */
     private @NotNull List<byte[]> mapColorSections;
     /**
-     * The custom color table the player color rows take when they are filled, or {@code null} for none.
+     * The custom colour table the player colour rows take when they are filled, or {@code null} for none.
      */
     private byte @Nullable [] customColorTable;
 
     /**
      * Creates a {@link PlayerTable} instance with empty slots.
      *
-     * @param gameData the player color tables, or {@code null} for a world built without game data
+     * @param gameData the player colour tables, or {@code null} for a world built without game data
      */
     public PlayerTable(@Nullable GameData gameData) {
         this.gameData = gameData;
@@ -333,7 +333,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the upgrade storage whose fresh context and game mode have been established.
+     * Sets the upgrade storage, initialized for the game mode.
      *
      * @param upgrades the initialized storage
      * @throws IllegalStateException if upgrade storage is already installed
@@ -370,7 +370,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the player technology storage for the established game mode; with the accounting installed, the death table is linked to the technology
+     * Sets the player technology storage, initialized for the game mode; with the accounting installed, the death table is linked to the technology
      * bytes that follow it in the game context.
      *
      * @param technology the initialized storage
@@ -431,7 +431,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the production statistics established by world initialization.
+     * Sets the production statistics that world initialization created.
      *
      * @param statistics the sample and accumulator storage
      * @throws IllegalStateException if statistics storage is already installed
@@ -468,7 +468,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the accounting storage after its game-context initialization is established; with the technology storage installed, the death table is
+     * Sets the accounting storage with its initialized counters; with the technology storage installed, the death table is
      * linked to the technology bytes that follow it in the game context.
      *
      * @param accounting the initialized counters
@@ -485,11 +485,11 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the game start inputs of the player color rows: the map's {@code COLR} sections, which remap the rows in order once the players' colors
-     * filled them ({@link PlayerColorRows#applyMapColors}), and the game's custom colors ({@link PlayerColorRows#setCustomColors}).
+     * Sets the game start inputs of the player colour rows: the map's {@code COLR} sections, which remap the rows in order once the players' colours
+     * filled them ({@link PlayerColorRows#applyMapColors}), and the game's custom colours ({@link PlayerColorRows#setCustomColors}).
      *
      * @param mapColorSections the {@code COLR} sections in map order
-     * @param customColors     the custom color table, or {@code null} for none
+     * @param customColors     the custom colour table, or {@code null} for none
      * @throws IllegalStateException if the rows are already filled
      */
     public synchronized void setStartColors(@NotNull List<byte[]> mapColorSections, byte @Nullable [] customColors) {
@@ -502,10 +502,10 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Returns the player color rows of the game context, filled on first use from the players' colors and the start inputs
+     * Returns the player colour rows of the game context, filled on first use from the players' colours and the start inputs
      * ({@link #setStartColors}); EUD writes change them and every draw reads them.
      *
-     * @return the rows, or {@code null} if a player's color lies outside the {@code tunit.pcx} rows
+     * @return the rows, or {@code null} if a player's colour lies outside the {@code tunit.pcx} rows
      * @throws NullPointerException if the rows are not created yet and the table was built without game data
      */
     public synchronized @Nullable PlayerColorRows getPlayerColorRows() {
@@ -656,7 +656,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * <p>
      * Writes every player slot ({@link Player#writeSnapshot}) after whether it is occupied, the start locations, then for the relations, the
      * upgrades (with the expansion BYTE they share with the technology), the technology, the unit availability, the production statistics, the
-     * unit accounting and the player color rows whether each is installed and its state. The upgrade, technology, availability, type count, death
+     * unit accounting and the player colour rows whether each is installed and its state. The upgrade, technology, availability, type count, death
      * and kill columns of the content tables are the engine snapshot's own part.
      *
      * @param writer the writer of the snapshot
@@ -704,7 +704,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * Color rows the snapshot does not hold are created again from the start colors at their next use.
+     * Colour rows the snapshot does not hold are created again from the start colours at their next use.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or its values do not fit this part
@@ -792,7 +792,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Writes whether the player color rows are filled, then the rows.
+     * Writes whether the player colour rows are filled, then the rows.
      *
      * @param writer the writer of the snapshot
      */
@@ -805,7 +805,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Reads the player color rows written by {@link #writeColorRows}: into the rows, created from the start colors if they are not yet, or the
+     * Reads the player colour rows written by {@link #writeColorRows}: into the rows, created from the start colours if they are not yet, or the
      * rows are dropped to be created again at their next use.
      *
      * @param reader the reader of the snapshot

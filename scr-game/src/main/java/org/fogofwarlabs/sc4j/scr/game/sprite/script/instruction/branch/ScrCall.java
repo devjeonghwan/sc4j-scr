@@ -24,7 +24,7 @@ public final class ScrCall extends ScrInstruction implements BranchInstruction, 
      *
      * @param decoded        the decoded {@code call} instruction
      * @param targetPosition the program position of the branch target
-     * @param returnPosition the program position of the offset after the instruction, as a WORD
+     * @param returnPosition the program position of the offset after the instruction, the offset truncated to a WORD
      */
     public ScrCall(@NotNull IscriptInstruction decoded, int targetPosition, int returnPosition) {
         super(decoded);
@@ -43,11 +43,11 @@ public final class ScrCall extends ScrInstruction implements BranchInstruction, 
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Replaces the one return position of the image on its call stack.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override
@@ -71,7 +71,7 @@ public final class ScrCall extends ScrInstruction implements BranchInstruction, 
      * @param interpreter  the mode-one interpreter
      * @param game         the game, whose random generator the instruction may draw
      * @param unit         the unit whose speed modifiers the instruction may apply
-     * @param nextPosition the offset after the instruction
+     * @param nextPosition the program position after the instruction
      */
     @Override
     public void stepModeOne(@NotNull IscriptModeOneInterpreter interpreter, @NotNull Game game, @NotNull Unit unit, int nextPosition) {

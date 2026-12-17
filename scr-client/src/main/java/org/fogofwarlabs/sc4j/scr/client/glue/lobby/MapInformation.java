@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads scenario metadata, slot counts and preview units from a validated map archive.
+ * Reads scenario metadata, slot counts and preview units from a validated map file.
  */
 public final class MapInformation {
     private static final int PROPERTIES_SIZE = 4;
@@ -37,10 +37,10 @@ public final class MapInformation {
     /**
      * Creates a {@link MapInformation} instance from a map file's scenario.
      *
-     * @param file             the map archive
+     * @param file             the map file
      * @param mapCompatibility whether the relaxed {@code 1.16}-era map rules apply
      * @return the created {@link MapInformation} instance
-     * @throws IOException if the archive cannot be read or the map list rejects the map
+     * @throws IOException if the map file cannot be read or the map list rejects the map
      */
     public static @NotNull MapInformation read(@NotNull Path file, boolean mapCompatibility) throws IOException {
         ChkFile map = ChkFile.parseTolerant(MpqArchive.open(file, mapCompatibility).readFile(ChkFile.ARCHIVE_ENTRY));
@@ -157,7 +157,7 @@ public final class MapInformation {
     }
 
     /**
-     * @return the scenario name ({@code SPRP} name string), with its color codes
+     * @return the scenario name ({@code SPRP} name string), with its colour codes
      */
     public @NotNull String getName() {
         return this.name;
@@ -192,14 +192,14 @@ public final class MapInformation {
     }
 
     /**
-     * @return the playable owner slots counted from the map
+     * @return the number of players {@code 0..7} whose {@code OWNR} type is {@code 3..7} (rescuable, computer, human or neutral)
      */
     public int getPlayableSlots() {
         return this.playableSlots;
     }
 
     /**
-     * @return the start slots: players {@code 0..7} whose {@code OWNR} type is human ({@code 6}) or computer ({@code 5})
+     * @return the number of start slots: players {@code 0..7} whose {@code OWNR} type is human ({@code 6}) or computer ({@code 5})
      */
     public int getStartSlots() {
         return this.startSlots;

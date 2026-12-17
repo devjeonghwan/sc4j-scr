@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the pauses and resumes that the commands of the game's ticks made, in execution order, until the local interface takes them. They are
+ * Holds the pauses and resumes that the commands of the game's frames made, in execution order, until the local interface takes them. They are
  * presentation only: neither the state hash nor the state snapshot covers them.
  */
 public final class PauseNotices {

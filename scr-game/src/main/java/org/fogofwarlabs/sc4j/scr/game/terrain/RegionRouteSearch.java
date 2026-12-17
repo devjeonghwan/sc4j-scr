@@ -146,7 +146,7 @@ public final class RegionRouteSearch {
     }
 
     /**
-     * @return {@code true} if exhausting the heap required the closest discovered region, {@code false} otherwise
+     * @return {@code true} if the last search emptied its heap before the goal and routed to the discovered region nearest to it, {@code false} otherwise
      */
     public boolean isIncomplete() {
         return this.incomplete;

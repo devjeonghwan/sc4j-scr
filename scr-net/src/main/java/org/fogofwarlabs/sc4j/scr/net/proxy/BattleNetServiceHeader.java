@@ -10,9 +10,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Encodes request routing fields and reads scalar fields from service headers.
- * Parsing retains exact header bytes, including duplicates, unknown fields and opaque nested messages.
- * Unsupported wire groups and malformed outer fields are rejected; no transport framing is consumed.
+ * Holds a Battle.net service header, the protobuf header of a service request or response.
+ * <p>
+ * {@link #createRequest} encodes the request fields. {@link #parse} reads the scalar fields and keeps the header bytes as given, with
+ * duplicate, unknown and nested message fields. Group wire types and malformed fields are rejected. The header bytes hold no transport framing.
  */
 public final class BattleNetServiceHeader {
     /**
@@ -101,11 +102,11 @@ public final class BattleNetServiceHeader {
      * <p>
      * Known scalar duplicates use their last correctly typed value. Unsigned 32-bit fields retain their low {@code 32} bits;
      * unsigned 64-bit fields retain all bits in a Java {@code long}. Unknown or differently typed fields remain in the encoded
-     * copy. No transport framing is consumed.
+     * copy. The bytes hold no transport framing.
      *
      * @param encoded the complete protobuf header bytes
      * @return the created {@link BattleNetServiceHeader} instance
-     * @throws IOException if required scalar fields are missing or outer encoding is malformed or unsupported
+     * @throws IOException if the service ID or the token is missing, or the encoding is malformed or uses an unsupported wire type
      */
     public static @NotNull BattleNetServiceHeader parse(byte @NotNull [] encoded) throws IOException {
         byte[] retainedBytes = encoded.clone();

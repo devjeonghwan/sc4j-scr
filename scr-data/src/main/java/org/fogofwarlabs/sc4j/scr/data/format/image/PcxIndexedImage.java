@@ -38,7 +38,7 @@ public final class PcxIndexedImage {
      *
      * @param data the PCX file content
      * @return the created {@link PcxIndexedImage} instance
-     * @throws IOException if the file is not an 8-bit single-plane PCX image or its data ends early
+     * @throws IOException if the file is not an 8-bit single-plane RLE PCX image, its extent is invalid or its data ends early
      */
     public static @NotNull PcxIndexedImage decode(byte @NotNull [] data) throws IOException {
         if (data.length < HEADER_SIZE || data[0] != MANUFACTURER || data[ENCODING_OFFSET] != RUN_LENGTH_ENCODING ||

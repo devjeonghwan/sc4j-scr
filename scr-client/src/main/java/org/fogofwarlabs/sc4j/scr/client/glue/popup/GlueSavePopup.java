@@ -70,7 +70,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
     private static final @NotNull String TYPED_SPACE = " ";
 
     /**
-     * The maximum number of new game saves in one folder.
+     * The number of listed saved games at which a new saved game is refused.
      */
     private static final int MAXIMUM_SAVED_GAMES = 0x80;
     /**
@@ -462,7 +462,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Text input ends after the inherited resources are released.
      */

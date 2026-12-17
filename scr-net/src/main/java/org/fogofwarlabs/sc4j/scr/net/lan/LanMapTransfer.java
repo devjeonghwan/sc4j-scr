@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.zip.CRC32;
 
 /**
- * Transfers LAN lobby map files through message {@code 0x4f}.
+ * Transfers the map files of a LAN room through message {@code 0x4f}.
  * <p>
  * Owners pair idle players missing bytes with idle holders. Transfers retain newest-first player and file order, resume from reported byte counts,
  * and verify the complete checksum before writing. Mismatched chunks stop the sender and report progress; checksum mismatches restart from zero.
@@ -293,7 +293,7 @@ public final class LanMapTransfer {
         }
 
         /**
-         * @return the owner's player id
+         * @return the owner's network player ID
          */
         public int getOwner() {
             return this.owner;
@@ -426,7 +426,7 @@ public final class LanMapTransfer {
     /**
      * Creates a {@link LanMapTransfer} instance.
      *
-     * @param localPlayer the local player id
+     * @param localPlayer the local network player ID
      * @param sender      the send callback
      * @param messageSize the provider's largest message less {@code 4}; the chunk size is {@code 9} less
      */
@@ -551,7 +551,7 @@ public final class LanMapTransfer {
      * Adds a player to a shared file and sends it the information; a player already added is left as it is.
      *
      * @param shared the shared file
-     * @param player the player id
+     * @param player the network player ID
      */
     public void addPlayer(@NotNull SharedFile shared, int player) {
         for (PlayerState state : shared.players) {
@@ -582,7 +582,7 @@ public final class LanMapTransfer {
      * Removes its record from every shared file, deletes the first transfer it owned and stops the transfers it fed or that fed it.
      * Every transfer then reports its status, except one a downloader took over.
      *
-     * @param player the player id
+     * @param player the network player ID
      */
     public void removePlayer(int player) {
         for (SharedFile shared : this.sharedFiles) {
@@ -772,7 +772,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        // Checks the name against the English bad characters.
+        // Refuses a name that holds a character of the English bad file characters text.
         if (!FileNameUtils.isValidFileName(data, INFORMATION_NAME_OFFSET, nameLength, FileNameUtils.BAD_CHARACTERS)) {
             return;
         }

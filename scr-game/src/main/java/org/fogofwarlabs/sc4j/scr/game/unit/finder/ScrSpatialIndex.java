@@ -81,8 +81,7 @@ public final class ScrSpatialIndex implements SpatialIndex {
     }
 
     /**
-     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in
-     * index order up to its capacity.
+     * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units up to its capacity.
      * <p>
      * The units are collected in the query order of {@link UnitSpatialIndex#findAllInRectangle}; the rectangle is taken as signed WORDs.
      *

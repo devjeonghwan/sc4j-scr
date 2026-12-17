@@ -143,8 +143,8 @@ public final class ClientCamera {
     /**
      * Creates a {@link ClientCamera} instance at the top-left map corner.
      *
-     * @param mapWidth  the map width in pixels
-     * @param mapHeight the map height in pixels
+     * @param mapWidth  the map width in map pixels
+     * @param mapHeight the map height in map pixels
      * @throws IllegalArgumentException if either map dimension is negative
      */
     public ClientCamera(int mapWidth, int mapHeight) {
@@ -187,35 +187,35 @@ public final class ClientCamera {
     }
 
     /**
-     * @return the map width in pixels
+     * @return the map width in map pixels
      */
     public int getMapWidth() {
         return this.mapWidth;
     }
 
     /**
-     * @return the map height in pixels
+     * @return the map height in map pixels
      */
     public int getMapHeight() {
         return this.mapHeight;
     }
 
     /**
-     * @return the world coordinate at the left viewport edge
+     * @return the map position at the left viewport edge in map pixels
      */
     public float getX() {
         return this.placed ? this.camera.getX() : this.horizontalPosition;
     }
 
     /**
-     * @return the world coordinate at the top viewport edge
+     * @return the map position at the top viewport edge in map pixels
      */
     public float getY() {
         return this.placed ? this.camera.getY() : this.verticalPosition;
     }
 
     /**
-     * @return the number of screen pixels per world pixel
+     * @return the number of screen pixels per map pixel
      */
     public float getZoom() {
         return this.placed ? this.camera.getZoom() : this.zoom;
@@ -387,7 +387,7 @@ public final class ClientCamera {
      * running animated zoom; an immediate zoom ({@link #zoomAt}) and an animated zoom ({@link #zoomToward}, {@link #approachZoom}) stop the eased
      * zoom.
      *
-     * @param zoom            the number of screen pixels per world pixel
+     * @param zoom            the number of screen pixels per map pixel
      * @param horizontal      the anchor position from the left viewport edge in screen pixels
      * @param vertical        the anchor position from the top viewport edge in screen pixels
      * @param durationSeconds the duration in seconds, {@code 0} for at once
@@ -443,7 +443,7 @@ public final class ClientCamera {
      * animates like the wheel zoom ({@link #zoomToward}) and stops a running eased zoom ({@link #zoomTo}). The map position under the screen
      * position at this moment stays under it for the rest of the animation when boundaries permit.
      *
-     * @param zoom       the number of screen pixels per world pixel
+     * @param zoom       the number of screen pixels per map pixel
      * @param horizontal the anchor position from the left viewport edge in screen pixels
      * @param vertical   the anchor position from the top viewport edge in screen pixels
      * @throws IllegalArgumentException if the zoom is not positive or any argument is not finite
@@ -576,7 +576,7 @@ public final class ClientCamera {
      * Clamps a zoom to the camera's zoom limits: the smallest zoom at which the game view still shows only the map, and
      * {@link GameViewport#MAXIMUM_ZOOM}.
      *
-     * @param zoom the number of screen pixels per world pixel
+     * @param zoom the number of screen pixels per map pixel
      * @return the clamped zoom
      */
     private float clampZoom(float zoom) {
@@ -586,7 +586,7 @@ public final class ClientCamera {
     /**
      * Starts the exponential approach of the animated zoom ({@link #advanceZoom}) toward a zoom, anchored at a screen position.
      *
-     * @param zoom       the number of screen pixels per world pixel, within the zoom limits
+     * @param zoom       the number of screen pixels per map pixel, within the zoom limits
      * @param horizontal the anchor position from the left viewport edge in screen pixels
      * @param vertical   the anchor position from the top viewport edge in screen pixels
      */
@@ -602,7 +602,7 @@ public final class ClientCamera {
     /**
      * Changes the zoom at once, stopping a running animated zoom, and keeps the map position under a screen position when boundaries permit.
      *
-     * @param zoom       the number of screen pixels per world pixel, within the zoom limits
+     * @param zoom       the number of screen pixels per map pixel, within the zoom limits
      * @param horizontal the screen position from the left viewport edge in screen pixels
      * @param vertical   the screen position from the top viewport edge in screen pixels
      */
@@ -621,7 +621,7 @@ public final class ClientCamera {
      *
      * @param x    the map x at the window's left edge
      * @param y    the map y at the window's top edge
-     * @param zoom the number of screen pixels per world pixel
+     * @param zoom the number of screen pixels per map pixel
      */
     private void place(float x, float y, float zoom) {
         int width = this.viewport.getWindowWidth();

@@ -17,7 +17,7 @@ import java.nio.file.Path;
  */
 public enum ExternalInput {
     /**
-     * The SC:R installation: CASC data and {@code x86_64/StarCraft.exe}.
+     * The StarCraft: Remastered installation: CASC data and {@code x86_64/StarCraft.exe}.
      */
     INSTALLATION("sc4j.data", "The SC:R installation"),
     /**

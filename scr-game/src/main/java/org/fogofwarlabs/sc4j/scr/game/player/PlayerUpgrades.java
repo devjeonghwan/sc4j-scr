@@ -27,7 +27,8 @@ import java.util.function.Supplier;
  * wrote) or an upgrade past the upgrade table addresses another game-context byte by the same layout, which this storage or its game-context view
  * serves; a write there stores that byte.
  * <p>
- * The constructor clears the tables as the fresh context clear does. The caller supplies the context expansion BYTE and selects the CHK handler.
+ * The constructor clears the tables. The caller supplies the expansion BYTE of the game context and selects the map section to apply
+ * ({@link #applySection}).
  */
 public final class PlayerUpgrades implements GameContextBytes {
     /**
@@ -55,7 +56,7 @@ public final class PlayerUpgrades implements GameContextBytes {
      */
     public static final int UPGRADING_OFFSET = 0x102F0;
     /**
-     * The number of original (classic) upgrades, the upgrades a map's {@code UPGR} section covers.
+     * The number of classic upgrades, the upgrades a map's {@code UPGR} section covers.
      */
     public static final int CLASSIC_UPGRADE_COUNT = 46;
 
@@ -168,7 +169,7 @@ public final class PlayerUpgrades implements GameContextBytes {
 
     /**
      * Creates a {@link PlayerUpgrades} instance over the upgrade player table, a shared expansion BYTE and the view of the other game-context
-     * bytes, and clears the levels, maximum levels and upgrading bits of the table, as the fresh context clear does.
+     * bytes, and clears the levels, maximum levels and upgrading bits of the table.
      *
      * @param upgrades  the upgrade player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      * @param expansion the expansion BYTE of the game context, read live
@@ -216,8 +217,8 @@ public final class PlayerUpgrades implements GameContextBytes {
      * Returns an upgrade level. A player outside the player slots or an upgrade WORD outside the upgrade table reads the game-context byte the level
      * layout addresses, from this storage or through the game-context view.
      *
-     * @param playerIndex the original player DWORD, without truncation
-     * @param upgradeId   the original upgrade WORD
+     * @param playerIndex the player DWORD, without truncation
+     * @param upgradeId   the upgrade WORD
      * @return the unsigned current level byte
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the upgrade tables without a game context
      */
@@ -235,8 +236,8 @@ public final class PlayerUpgrades implements GameContextBytes {
      * Sets an upgrade level, applying its expansion-only write gate. A player outside the player slots or an upgrade WORD outside the upgrade table
      * writes the game-context byte the level layout addresses, in this storage or through the game-context view.
      *
-     * @param playerIndex the original player DWORD, without truncation
-     * @param upgradeId   the original upgrade WORD
+     * @param playerIndex the player DWORD, without truncation
+     * @param upgradeId   the upgrade WORD
      * @param level       the new level, truncated to a byte without clamping
      * @throws UnsupportedOperationException if a kept write addresses a byte past the game context, or outside the tables without a game context
      */
@@ -258,8 +259,8 @@ public final class PlayerUpgrades implements GameContextBytes {
      * Returns a maximum upgrade level. A player outside the player slots or an upgrade WORD outside the upgrade table reads the game-context byte the
      * maximum level layout addresses, from this storage or through the game-context view.
      *
-     * @param playerIndex the original player DWORD, without truncation
-     * @param upgradeId   the original upgrade WORD
+     * @param playerIndex the player DWORD, without truncation
+     * @param upgradeId   the upgrade WORD
      * @return the unsigned maximum level byte
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the upgrade tables without a game context
      */
@@ -278,8 +279,8 @@ public final class PlayerUpgrades implements GameContextBytes {
      * an upgrade WORD outside the upgrade table writes the game-context byte the maximum level layout addresses, in this storage or through the
      * game-context view.
      *
-     * @param playerIndex the original player DWORD, without truncation
-     * @param upgradeId   the original upgrade WORD
+     * @param playerIndex the player DWORD, without truncation
+     * @param upgradeId   the upgrade WORD
      * @param level       the new maximum level, truncated to a byte without clamping
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the upgrade tables without a game context
      */
@@ -297,7 +298,7 @@ public final class PlayerUpgrades implements GameContextBytes {
      * Tells whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
      * table tests the bit of the game-context byte the upgrading bit layout addresses.
      *
-     * @param playerIndex the original player DWORD, without truncation
+     * @param playerIndex the player DWORD, without truncation
      * @param upgradeId   the upgrade ID, truncated to its BYTE
      * @return {@code true} if the upgrading bit is set, {@code false} otherwise
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the upgrade tables without a game context
@@ -317,7 +318,7 @@ public final class PlayerUpgrades implements GameContextBytes {
      * Sets whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
      * table sets or clears the bit of the game-context byte the upgrading bit layout addresses.
      *
-     * @param playerIndex the original player DWORD, without truncation
+     * @param playerIndex the player DWORD, without truncation
      * @param upgradeId   the upgrade ID, truncated to its BYTE
      * @param upgrading   whether the upgrade is in progress
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the upgrade tables without a game context
@@ -342,8 +343,8 @@ public final class PlayerUpgrades implements GameContextBytes {
 
 
     /**
-     * Applies the upgrade-storage effects of the fresh default branch: the levels and upgrading bits are cleared and every player's maximum levels
-     * come from {@code upgrades.dat}.
+     * Sets the default upgrade state: the levels and upgrading bits are cleared and every player's maximum levels come from
+     * {@code upgrades.dat}.
      *
      * @param upgrades the loaded upgrade type table, before map-specific cost overrides
      */
@@ -361,12 +362,13 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Applies the supplied {@code UPGR} or {@code PUPx} payload in descending player and upgrade order; a rejected payload changes nothing.
+     * Applies a {@code UPGR} or {@code PUPx} payload in descending player and upgrade order: per player and upgrade, the use-default byte selects
+     * the global or player bytes; the level goes through the expansion write gate of {@link #setLevel}. A rejected payload changes nothing.
      *
      * @param payload          the complete section payload
-     * @param expansionSection whether the selected handler is {@code PUPx} rather than {@code UPGR}
-     * @param loadingAllowed   the established result of the native map-settings test
-     * @return {@code true} if the handler accepts the supplied payload, {@code false} otherwise
+     * @param expansionSection whether the section is {@code PUPx} rather than {@code UPGR}
+     * @param loadingAllowed   whether the game loads the map's upgrade settings
+     * @return {@code true} if the payload was applied, {@code false} if loading is not allowed or the payload does not have the section size
      */
     public boolean applySection(byte @NotNull [] payload, boolean expansionSection, boolean loadingAllowed) {
         int upgradeCount = expansionSection ? UpgradesDat.UPGRADE_COUNT : CLASSIC_UPGRADE_COUNT;

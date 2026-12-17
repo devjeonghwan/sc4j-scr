@@ -932,18 +932,18 @@ public final class ScrUnitIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is a unit type ID, {@code false} otherwise
+     * @return {@code true} if the value is a unit type ID or {@link #NONE}, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is a unit type ID.
+     * Checks that a value is a unit type ID or {@link #NONE}.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not a unit type ID
+     * @throws IllegalArgumentException if the value is neither a unit type ID nor {@link #NONE}
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {
@@ -954,12 +954,12 @@ public final class ScrUnitIds {
     }
 
     /**
-     * Checks that a value is a unit type ID or an ID of the added unit type range ({@link ScrAddedUnitTypes}); an added ID maps to
-     * {@link #NONE}.
+     * Checks that a value is a unit type ID, {@link #NONE} or an ID of the added unit type range ({@link ScrAddedUnitTypes}). An added ID
+     * maps to {@link #NONE}.
      *
      * @param id the value to check
-     * @return the value if it is a unit type ID, {@link #NONE} for an ID of the added range
-     * @throws IllegalArgumentException if the value is neither a unit type ID nor an ID of the added range
+     * @return the value if it is a unit type ID or {@link #NONE}, {@link #NONE} for an ID of the added range
+     * @throws IllegalArgumentException if the value is neither a unit type ID, {@link #NONE} nor an ID of the added range
      */
     public static int requireValidOrAdded(int id) {
         if (id >= ScrAddedUnitTypes.FIRST_ID && id <= ScrAddedUnitTypes.LAST_ID) {

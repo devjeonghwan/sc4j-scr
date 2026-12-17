@@ -459,9 +459,9 @@ public final class ScrAddedGraphics {
     }
 
     /**
-     * Creates the iscript of the games: the installed file with the added scripts after it. The own code blocks and the headers of the added
-     * scripts follow the installed bytes, then a new id table with the installed entries and the added ones; the installed code keeps its offsets.
-     * Without added scripts the installed file itself is returned.
+     * Creates the iscript of the games: the installed file with the added scripts after it. The code blocks and headers of the added scripts
+     * follow the installed bytes, then an id table with the installed entries and the added ones, ended by {@code 0xFFFF}; the first DWORD of the
+     * file holds the offset of that table. The installed code keeps its offsets. Without added scripts the installed file itself is returned.
      *
      * @param installed the installed iscript
      * @return the iscript with the added scripts

@@ -47,17 +47,17 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Translates replay headers and embedded maps into inspection state or initialized game worlds.
- * Owns replay acceptance and setup ordering; common map object creation remains in {@link GameLoader}.
- * Construction does not complete the subsequent startup phases or publish world readiness.
+ * Creates the game of a replay or live start from its header and map: an inspection game without map objects, or an initialized game world.
+ * It checks that the replay is accepted and orders the setup; {@link GameLoader} creates the map objects. A created game still runs its
+ * startup phases afterwards.
  */
 public final class ReplayLoaderUtils {
     /**
-     * The FORC section: eight player forces, four name string WORDs and four flag BYTEs.
+     * The size of a FORC section: eight player force BYTEs, four name string WORDs and four flag BYTEs.
      */
     private static final int FORCE_SECTION_SIZE = 20;
     /**
-     * The four force flag BYTEs of a FORC section.
+     * The offset of the four force flag BYTEs in a FORC section.
      */
     private static final int FORCE_FLAGS = 16;
 
@@ -78,7 +78,7 @@ public final class ReplayLoaderUtils {
      * @param replay   the replay
      * @param gameData the game data tables
      * @return the created {@link Game} instance
-     * @throws IOException if the replay has no valid embedded map data
+     * @throws IOException if the replay has no map data or the terrain files cannot be loaded
      */
     public static @NotNull Game createReplayInspectionState(@NotNull ReplayFile replay, @NotNull GameData gameData) throws IOException {
         byte[] mapData = replay.getMapData();
@@ -117,23 +117,23 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Creates normal-game units using explicit initialization inputs established by the caller.
+     * Creates a {@link Game} instance with its world and map objects from start inputs the caller supplies.
      * <p>
      * The game's random generator starts from the given seed, not from the replay header, and draws the world start inside the game's
-     * creation ({@link WorldStart}). Startup frame phases and subscriber initialization remain separate.
+     * creation ({@link WorldStart}). The startup phases and the interface subscribers are not run.
      *
-     * @param context          the established constructor and completion inputs
+     * @param context          the unit creation context
      * @param replay           the accepted expansion replay
-     * @param mapFile          the ordered embedded map sections
-     * @param gameData         the installed tables and assets
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
      * @param randomSeed       the initial state of the game's random generator
-     * @param runtimeRandom    the C runtime generator in its established state before map construction, which the game shares
-     * @param sharedVision     the twelve established shared-vision masks
+     * @param runtimeRandom    the C runtime generator in its state before the map objects are created, which the game shares
+     * @param sharedVision     the twelve shared-vision masks
      * @param comparisonMask   the local comparison mask while the map objects are created; the replay's vision starts after them ({@link LocalVision#startReplayOrObserver})
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the checked script execution bound
-     * @return the created {@link Game} instance with assigned identities and retained creation outcomes
+     * @param instructionLimit the script instruction budget
+     * @return the created {@link Game} instance
      * @throws IOException if the installed terrain or foliage cannot be read
      */
     public static @NotNull Game createInitializedReplayWorld(@NotNull UnitCreationContext context,
@@ -157,18 +157,18 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Creates a {@link Game} instance with the map storage for a fresh offline replay session, using the supplied
-     * initialization state: the game of the session's setup ({@link #createReplaySetup}) with the session's player relations and settings
-     * ({@link #finishReplayWorld}). The returned world still requires the ordered startup phases and interface subscriber initialization.
+     * Creates a {@link Game} instance for a replay or live start from its start inputs: the game of the start's setup
+     * ({@link #createReplaySetup}) with the start's player relations and settings ({@link #finishReplayWorld}). The returned game still runs
+     * its startup phases and initializes its interface subscribers.
      *
-     * @param initialization   the fresh session input producers
+     * @param initialization   the start inputs
      * @param replay           the accepted normal expansion replay
-     * @param mapFile          the embedded map with retained section order
-     * @param gameData         the installed game resources
-     * @param viewportWidth    the caller's viewport width
-     * @param viewportHeight   the caller's viewport height
-     * @param instructionLimit the script and movement execution bound
-     * @return the created {@link Game} instance, before startup phase completion
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param viewportWidth    the viewport width in pixels
+     * @param viewportHeight   the viewport height in pixels
+     * @param instructionLimit the script and movement instruction budget
+     * @return the created {@link Game} instance, before its startup phases
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the replay's game mode is not represented
      */
@@ -185,17 +185,17 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Creates the setup of the game of a fresh offline replay session, using the supplied initialization state: the replay's setup with the
-     * world start of the session ({@link WorldStart}), whose shared vision is the one of the session's player relations. The game created from
-     * it ({@link Game#create(GameSetup)}) gets the session's player relations and settings with {@link #finishReplayWorld}.
+     * Creates the setup of the game of a replay or live start from its start inputs: the replay's setup with the world start
+     * ({@link WorldStart}), whose shared vision is the one of the start's player relations. The game created from it
+     * ({@link Game#create(GameSetup)}) gets the start's player relations and settings with {@link #finishReplayWorld}.
      *
-     * @param initialization   the fresh session input producers
+     * @param initialization   the start inputs
      * @param replay           the accepted normal expansion replay
-     * @param mapFile          the embedded map with retained section order
-     * @param gameData         the installed game resources
-     * @param viewportWidth    the caller's viewport width
-     * @param viewportHeight   the caller's viewport height
-     * @param instructionLimit the script and movement execution bound
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param viewportWidth    the viewport width in pixels
+     * @param viewportHeight   the viewport height in pixels
+     * @param instructionLimit the script and movement instruction budget
      * @return the created {@link GameSetup} instance
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the replay's game mode is not represented
@@ -226,13 +226,13 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Gives the game created from the setup of a fresh offline replay session ({@link #createReplaySetup}) the session's player relations with
-     * their shared vision, the replay's settings, the map's force snapshot and, for a live game, the rules of a new game.
+     * Gives the game created from the setup of a replay or live start ({@link #createReplaySetup}) the start's player relations with their
+     * shared vision, the replay's settings, the map's force snapshot and, for a live game, the rules of a new game.
      *
-     * @param game           the game created from the session's setup
-     * @param initialization the fresh session input producers the setup was created with
+     * @param game           the game created from the start's setup
+     * @param initialization the start inputs the setup was created with
      * @param replay         the accepted normal expansion replay
-     * @param mapFile        the embedded map with retained section order
+     * @param mapFile        the replay's map, with its sections in order
      * @throws UnsupportedOperationException if the game has no sight coverage
      */
     public static void finishReplayWorld(@NotNull Game game,
@@ -445,7 +445,7 @@ public final class ReplayLoaderUtils {
 
     /**
      * Creates the map objects of a created game from its world start, after its world initialization ({@link WorldStart#POPULATOR}), with the
-     * session replay flag selecting their local visibility rules. The simulated tile state is identical in replay and live modes. A replay or
+     * replay flag selecting their local visibility rules. The simulated tile state is the same in replay playback and a live game. A replay or
      * observer start starts its vision ({@link LocalVision#startReplayOrObserver}) after them.
      *
      * @param game  the created game, whose world the world start initialized
@@ -573,8 +573,8 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Establishes default player upgrade and technology storage for accepted map versions. A map-settings game establishes it only after the
-     * map settings are loaded; inspection leaves it unavailable.
+     * Creates the player upgrades and technology with their defaults for accepted map versions. A map-settings game creates them only after
+     * the map settings are loaded, so its inspection game has none.
      *
      * @throws NullPointerException if the world was built without game data
      */
@@ -615,7 +615,8 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Reads player forces plus one for used slots and the last force flags into the game snapshot.
+     * Reads the force snapshot of a map: each player slot's force plus one, {@code 0} for a slot without an owner, then the four force flags of
+     * the last FORC section.
      */
     private static byte @NotNull [] readForceSnapshot(@NotNull ChkFile mapFile) {
         byte[] forces = new byte[FORCE_SECTION_SIZE];

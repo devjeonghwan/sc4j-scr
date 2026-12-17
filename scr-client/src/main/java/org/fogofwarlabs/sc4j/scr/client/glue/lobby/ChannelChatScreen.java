@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Shows the Beacon.Link channel chat on the install's chat dialog ({@code gluBattlenetChat}): the channel's log with the input field under
+ * Shows the Beacon.Link channel chat on the installed chat dialog ({@code gluBattlenetChat}): the channel's log with the input field under
  * it (the pages' chat log), and the participants page at the right: this player's name and status (online or away), the Friends and Channel
  * tabs, the tab's list (the friends grouped online and offline, or the channel's members; each group folds open or shut at its label) with
  * each player's status, mod and latency, and the tab's button (Add Friend, Join Channel). The play menu holds Create, Join and the disabled
@@ -143,7 +143,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int OUTSIDE_LIST = -2;
 
     /**
-     * The install's texts: the tabs, the groups, the tabs' buttons and the away status.
+     * The installed texts: the tabs, the groups, the tabs' buttons and the away status.
      */
     private static final @NotNull String FRIENDS_TAB_KEY = "bnet_participantsPanel_friends";
     private static final @NotNull String CHANNEL_TAB_KEY = "bnet_participantsPanel_channel";
@@ -155,7 +155,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
 
     /**
-     * The install's labels of the context menu's actions.
+     * The installed labels of the context menu's actions.
      */
     private static final @NotNull String WHISPER_ACTION_KEY = "bnet119_chatPanel_contextMenu_whisper";
     private static final @NotNull String ADD_FRIEND_ACTION_KEY = "bnet118_addFriendPopup_title";
@@ -919,7 +919,7 @@ public final class ChannelChatScreen extends GlueScreen {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Drags the scroll bars or the chat selection and follows the hovered action of an open context menu.
      *
@@ -1238,7 +1238,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * Shows the chat's channel or whisper target before the input's text.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the text the field shows before its text, or an empty string for none
+     * @return the text the field shows before its text (the chat's channel or whisper target), or an empty string for none
      */
     @Override
     protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
@@ -1249,7 +1249,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * Selects the chat's prefix color for the input's prefix.
      *
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
-     * @return the packed color of the field's prefix
+     * @return the packed color of the field's prefix ({@link #getEditPrefix})
      */
     @Override
     protected int getEditPrefixColor(@NotNull ControlDefinition control) {
@@ -1257,7 +1257,7 @@ public final class ChannelChatScreen extends GlueScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

@@ -35,8 +35,8 @@ import java.util.function.LongSupplier;
  * of a LAN game do.
  * <p>
  * Each run of a tick runs the session's {@link TickInputs#prepare} and the replay session's preparation. At the tick's command point the session
- * hands its commands of the tick to a collecting sink: each command is held as a command of its issuer's network id, the id of the record whose
- * slot the issuer's engine player is. When the loop's turn step is due ({@link GameSpeed#isTurnStepDue()}), the held commands are recorded in
+ * hands its commands of the tick to a collecting sink: each command is held as a command of its issuer's network player ID, the ID of the record
+ * whose slot the issuer's engine player is. When the loop's turn step is due ({@link GameSpeed#isTurnStepDue()}), the held commands are recorded in
  * native order at the frame about to execute: a Leave Game command for each player that departed since the last turn step first, with the
  * reason's low byte ({@link LiveGame#DROP_REASON} for a drop), then the turns of the present players {@code 7} down to {@code 0}, a turn without
  * commands included. Then the replay session runs the loop's turn step from the history ({@link ReplaySession#submitInputs}). Commands that run
@@ -46,12 +46,12 @@ import java.util.function.LongSupplier;
  * from the session's status ({@link LiveGame#attachSession}). An observer issues no command of the session and records no Leave Game command, as
  * a native observer's turns execute nowhere.
  * <p>
- * The loop keeps a run of a tick again in line with its first run. Its state is part of the game's state snapshot
- * ({@link ReplaySession#setSessionState}): the held commands, the present players, the number of departures recorded at a turn step and the live
- * game's session state ({@link LiveGame}: its history length, pause state, pause rule, latency and turn rate). The departures stay in a log by the
- * tick the session took them, since the session tells each departure once. The live game's outgoing turn is a machine input of the game
- * ({@link OutgoingTurnBuffer#writeMachineInputs}), so a run again reads the turn of the first run and queues into a scratch turn; a run again sends
- * no turn ({@link #isRerunning()}).
+ * The loop keeps a repeated run of a tick in line with its first run. Its state is part of the game's state snapshot
+ * ({@link ReplaySession#setSessionState}): the held commands, the present players, the number of departures recorded at a turn step, the number
+ * of held saved games and the live game's session state ({@link LiveGame}: its history length, pause state, pause rule, latency and turns per
+ * second). The departures stay in a log by the tick the session took them, since the session tells each departure once. The live game's
+ * outgoing turn is a machine input of the game ({@link OutgoingTurnBuffer#writeMachineInputs}), so a repeated run reads the turn of the first run
+ * and queues into a scratch turn; a repeated run sends no turn ({@link #isRerunning()}).
  * <p>
  * The loop is the recorder of the session's simulation ({@link TickRecorder}): each confirmed tick hands the live game's commands recorded up to
  * the tick and the frames completed after it to the live game's replay ({@link LiveGame#writeReplay}) and its history
@@ -132,7 +132,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Holds each command of the session as a command of its issuer's network id: the type byte and the payload.
+     * Holds each command of the session as a command of its issuer's network player ID: the type byte and the payload.
      */
     private final class CommandCollector implements CommandSink {
         /**
@@ -142,7 +142,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
          * @param player  the issuing player
          * @param type    the command type
          * @param command the command
-         * @throws IllegalStateException if the player's slot holds no record of a player in the network ids {@code 0} to {@code 7}
+         * @throws IllegalStateException if the player's slot holds no record of a player in the network player IDs {@code 0} to {@code 7}
          */
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
@@ -209,11 +209,11 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
 
     private final @NotNull CommandCollector collector;
     /**
-     * The held commands of the players {@code 0} to {@code 7} by network id, each command its type byte and payload.
+     * The held commands of the players {@code 0} to {@code 7} by network player ID, each command its type byte and payload.
      */
     private final @NotNull CommandOutput @NotNull [] heldCommands;
     /**
-     * Whether the players {@code 0} to {@code 7} by network id are present: in the session and not departed at a recorded turn step.
+     * Whether the players {@code 0} to {@code 7} by network player ID are present: in the session and not departed at a recorded turn step.
      */
     private final boolean @NotNull [] present;
     /**
@@ -265,7 +265,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      *
      * @param liveGame the live game, attached to the session ({@link LiveGame#attachSession}) and started
      * @param runtime  the runtime of the live game, started in session mode ({@link ReplayRuntime#setSimulationDriver}) without a regular tick
-     * @param peerIds  the native network ids of the session's participants
+     * @param peerIds  the native network player IDs of the session's participants
      * @throws IllegalStateException if the runtime's startup is incomplete, or a regular tick ran
      */
     public ScrSessionLoop(@NotNull LiveGame liveGame, @NotNull ReplayRuntime runtime, @NotNull NativePeerIds peerIds) {
@@ -428,6 +428,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
      * change once the game's systems are attached.
+     * <p>
+     * Answers as the live game's pause rule does ({@link PauseRule#canSnapshot()}).
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -444,7 +446,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * another capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
      * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
      * <p>
-     * The live game's pause rule must be ready.
+     * Answers as the live game's pause rule does ({@link PauseRule#canCaptureConcurrently()}).
      *
      * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
      */
@@ -456,8 +458,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the held commands of each network id, the present players, the number of recorded departures, the number of held saved games and
-     * the live game's session state ({@link LiveGame#writeSessionSnapshot}).
+     * Writes the held commands of each network player ID, the present players, the number of recorded departures, the number of held saved
+     * games and the live game's session state ({@link LiveGame#writeSessionSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -508,7 +510,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * Tests whether a tick runs again: the tick that runs now ran before on the current course ({@link Simulation#isRerun()}). The live game
      * sends no turn then.
      *
-     * @return {@code true} inside a run again of a tick, {@code false} inside a first run and between ticks
+     * @return {@code true} inside a repeated run of a tick, {@code false} inside a first run and between ticks
      */
     boolean isRerunning() {
         return this.simulation.isRerun() && this.game.getEngineGame().getLocalActions().isRunning();

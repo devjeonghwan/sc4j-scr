@@ -47,7 +47,7 @@ final class SoundPathResolverTest {
             Assertions.assertEquals(resolver.resolveAsset("sound\\Zerg\\Drone\\ZDrErr00.WAV"), resolver.resolveAsset(asciiPath));
             Assertions.assertNotNull(resolver.readAsset(asciiPath, null));
 
-            // CP949 bytes are not UTF-8: no storage name matches, and without a map archive nothing is read.
+            // CP949 bytes are not UTF-8: no storage name matches, and without a map file nothing is read.
             byte[] koreanPath = "staredit\\wav\\한.wav".getBytes(Charset.forName("x-windows-949"));
 
             Assertions.assertNull(resolver.resolveAsset(koreanPath));

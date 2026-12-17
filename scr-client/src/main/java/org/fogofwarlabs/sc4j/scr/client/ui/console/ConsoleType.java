@@ -28,7 +28,7 @@ public enum ConsoleType {
     private static final int PROTOSS_RACE = 2;
 
     /**
-     * Retains the text-rectangle shift and normal and pressed pen offsets.
+     * Holds the menu button text shift of a console type: the move of the text rectangle and the pen offsets of the normal and pressed button.
      */
     public static final class MenuTextShift {
         /**
@@ -88,9 +88,9 @@ public enum ConsoleType {
     /**
      * Selects an observer console or the console for the supplied race.
      *
-     * @param race     zero for Zerg, one for Terran, or two for Protoss
-     * @param observer whether using an observer or replay view
-     * @return the console type, with Zerg as the default race
+     * @param race     the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss; other values select Zerg
+     * @param observer whether the view is an observer or replay view
+     * @return the console type
      */
     public static @NotNull ConsoleType of(int race, boolean observer) {
         if (observer) {

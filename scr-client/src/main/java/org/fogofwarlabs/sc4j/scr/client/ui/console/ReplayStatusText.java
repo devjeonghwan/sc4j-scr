@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Owns the four visible replay labels and their localized formats.
+ * Holds the texts of the four replay labels and the localized texts they are formatted from.
  */
 public final class ReplayStatusText {
     /**
@@ -85,7 +85,7 @@ public final class ReplayStatusText {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The multiplier that combines each retained value into the state hash.
+     * The multiplier that combines each value into the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -93,7 +93,7 @@ public final class ReplayStatusText {
     private final @NotNull String @NotNull [] localizedText;
 
     /**
-     * Creates a {@link ReplayStatusText} instance with established localization results.
+     * Creates a {@link ReplayStatusText} instance from the initial label texts and the localized texts.
      *
      * @param labels        the four visible byte strings in label order ({@code -45}, {@code -46}, {@code -47}, {@code -48})
      * @param localizedText the byte strings of {@code 609}, {@code scoreTIME_s}, {@code 60C}, {@code gameSPEED}, {@code gameSLOWEST} through {@code gameFASTEST} and {@code 60A}
@@ -129,16 +129,17 @@ public final class ReplayStatusText {
 
 
     /**
-     * Applies replay text writes with unsigned, wrapping frame arithmetic.
+     * Writes the label texts for the replay state: the title, the elapsed time, and the seek target time while seeking or else the game speed
+     * with the replay speed multiplier. The pause label changes only while the replay is paused. Frames compare unsigned.
      *
      * @param frame        the current replay frame
      * @param targetFrame  the target replay frame
-     * @param framePeriod  the selected frame duration
-     * @param paused       the pause state
-     * @param pauseMessage the pause message state
-     * @param speedSetting the signed speed setting
+     * @param framePeriod  the frame duration in milliseconds
+     * @param paused       non-zero while the replay is paused
+     * @param pauseMessage non-zero to show the pause message
+     * @param speedSetting the game speed setting
      * @param replaySpeed  the replay speed multiplier
-     * @throws UnsupportedOperationException if {@code targetFrame} is not after {@code frame} (unsigned) and {@code speedSetting} lies outside {@code 0} through {@link GameSpeed#FASTEST}
+     * @throws UnsupportedOperationException if {@code targetFrame} is not after {@code frame} and {@code speedSetting} lies outside {@code 0} through {@link GameSpeed#FASTEST}
      */
     public void update(int frame, int targetFrame, int framePeriod, int paused, int pauseMessage, int speedSetting, int replaySpeed) {
         this.writeLabelText(REPLAY_LABEL, "\u0003" + this.localizedText[REPLAY_TEXT]);
@@ -166,10 +167,10 @@ public final class ReplayStatusText {
     }
 
     /**
-     * Computes a hash of the visible labels and localization inputs.
+     * Combines the label texts and the localized texts into a state hash.
      *
-     * @param hash the preceding deterministic state hash
-     * @return the hash including visible labels and localization inputs
+     * @param hash the state hash so far
+     * @return the hash including the label texts and the localized texts
      */
     public int computeStateHash(int hash) {
         for (byte[] label : this.labels) {
@@ -192,7 +193,7 @@ public final class ReplayStatusText {
      *
      * @param format      the localized format
      * @param frame       the frame
-     * @param framePeriod the frame duration
+     * @param framePeriod the frame duration in milliseconds
      * @return the formatted label
      * @throws UnsupportedOperationException if the format ends inside a conversion or has another conversion
      */

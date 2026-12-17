@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the latency bars of a known round trip against the thresholds of each turn rate.
+ * Checks the latency bars of round trips against the native thresholds of each turns-per-second rate.
  */
 final class NetworkTimingUtilsTest {
     private static final int TURN_RATE = 24;
@@ -13,14 +13,14 @@ final class NetworkTimingUtilsTest {
     private static final int THRESHOLDS = MAXIMUM_LATENCY_BARS - 1;
 
     /**
-     * A turn rate without a threshold table, the rate of the first table, and a round trip to compare them at.
+     * A turns-per-second rate without a threshold table, the rate of the first table, and a round trip to compare them at.
      */
     private static final int UNTABLED_TURN_RATE = 18;
     private static final int FIRST_TABLE_TURN_RATE = 0;
     private static final int ROUND_TRIP = 300;
 
     /**
-     * Checks the latency thresholds for each turn rate.
+     * Checks the latency thresholds of each turns-per-second rate.
      */
     @Test
     void get_latency_bars_should_follow_the_native_thresholds() {

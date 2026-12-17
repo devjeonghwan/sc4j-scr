@@ -27,7 +27,7 @@ final class ReplayCommandIssuerTest {
      */
     private static final int ISSUER = 7;
     /**
-     * A recorded id whose low byte is the issuer but whose high bits differ.
+     * A recorded network player ID whose low byte is the issuer but whose high bits differ.
      */
     private static final int ALIASED_ISSUER_ID = 0x1000007;
     /**

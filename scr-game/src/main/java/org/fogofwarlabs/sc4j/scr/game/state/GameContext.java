@@ -28,7 +28,7 @@ import java.util.Arrays;
  * the game started from, the map file, the committed {@code stat_txt} table, the pool limits, the elapsed-time base, and the host tables that
  * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
  * <p>
- * The engine game registers this system under {@link #KEY}. The state hash mixes the context values the later ticks read, and the state
+ * The engine game registers this system under {@link #KEY}. The state hash mixes the context values the later frames read, and the state
  * snapshot holds every value of the context: the values that follow the local player (the local relation table and the visible fog level) in
  * its local section ({@link #writeLocalSnapshot}), the others in its shared part.
  */
@@ -127,7 +127,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private int contextTileset;
     /**
-     * The game seed DWORD written by aiscript {@code set_randomseed}; the simulation does not read it.
+     * The game seed DWORD, set at the game start and by the AI script {@code set_randomseed}; the simulation does not read it.
      */
     private int gameSeed;
 
@@ -276,7 +276,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the game seed DWORD, as aiscript {@code set_randomseed} does.
+     * Sets the game seed DWORD, as the game start and the AI script {@code set_randomseed} do.
      *
      * @param seed the seed
      */
@@ -574,16 +574,16 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * @return the last established error payload, or {@code null} when its value is unknown
+     * @return a copy of the bytes of the last error string, or {@code null} while its value is unknown
      */
     public byte @Nullable [] getLastErrorBytes() {
         return this.lastErrorBytes == null ? null : this.lastErrorBytes.clone();
     }
 
     /**
-     * Sets the error string payload, copied.
+     * Sets the bytes of the last error string.
      *
-     * @param error the bytes preceding the terminating NUL
+     * @param error the bytes before the terminating zero, copied
      */
     public void setLastErrorBytes(byte @NotNull [] error) {
         this.lastErrorBytes = error.clone();

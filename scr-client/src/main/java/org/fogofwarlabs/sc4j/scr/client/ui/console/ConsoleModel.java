@@ -23,12 +23,12 @@ import java.util.Arrays;
 /**
  * Retains resources, supply, selection status, command-card state and interface modes for the shown player.
  * Local and pending selections can replace the synchronized selection; every change of the shown selection moves the
- * health bars and selection circles of the game's selection images. Refresh publishes the selected pool indices
- * and updates statuses and the command card in their existing order.
+ * health bars and selection circles of the game's selection images. Each refresh publishes the selected pool slots to the
+ * local interface state, then reads the unit statuses and updates the command card.
  */
 public final class ConsoleModel {
     /**
-     * The own local player that disables the own local selection.
+     * The {@link #ownLocalPlayer} value that turns off the own local selection.
      */
     private static final int NO_OWN_LOCAL_PLAYER = -1;
 
@@ -183,7 +183,7 @@ public final class ConsoleModel {
      * Reads one slot of the local selection array.
      *
      * @param position the slot from {@code 0} through {@code 11}
-     * @return the pool index of the unit in the slot, or {@code 0} for an empty slot
+     * @return the pool slot of the unit in the slot, or {@code 0} for an empty slot
      */
     public int getSelectedPoolIndex(int position) {
         Unit unit = this.selection.getUnit(position);
@@ -193,10 +193,10 @@ public final class ConsoleModel {
 
     /**
      * Sets one local selection slot without issuing a command or playing a sound.
-     * The local selection is shown on the next refresh; an unallocated pool index leaves the slot empty.
+     * The local selection is shown on the next refresh; an unallocated pool slot leaves the slot empty.
      *
      * @param position  the slot from {@code 0} through {@code 11}
-     * @param poolIndex the pool index to store, or {@code 0}
+     * @param poolIndex the pool slot to store, or {@code 0}
      */
     public void setSelectedPoolIndexRaw(int position, int poolIndex) {
         UnitPool pool = this.view.getUnitSystem().getUnitPool();
@@ -232,8 +232,8 @@ public final class ConsoleModel {
     }
 
     /**
-     * Shows an own selection command immediately and waits for synchronized selection or the queued frame to pass. The selection is a local
-     * action of the game ({@link #selectLocally}).
+     * Shows an own selection command at once. The model returns to the synchronized selection when that matches it, or when more than one frame
+     * has passed since the command. The selection is a local action of the game ({@link #selectLocally}).
      *
      * @param units the units the command selects, at most twelve
      */
@@ -260,9 +260,9 @@ public final class ConsoleModel {
     }
 
     /**
-     * Removes a unit from the shown selection, as the lifecycle removal of a retired or hidden unit, or of a selected unit the
-     * local player stops seeing, clears it from the local selection array too ({@link LocalSelection#removePoolIndex}): the units
-     * before the first empty slot are selected again without it, and the units after that slot keep their slots. The selection is a local
+     * Removes a unit from the shown selection in the way the lifecycle removal of a retired or hidden unit, or of a selected unit the
+     * local player stops seeing, removes it from the local selection array ({@link LocalSelection#removePoolIndex}). The units
+     * before the first empty slot are selected again without it; the units after that slot keep their slots. The selection is a local
      * action of the game ({@link #selectLocally}).
      *
      * @param unit the unit
@@ -407,7 +407,7 @@ public final class ConsoleModel {
 
     /**
      * Selects units in the local selection array as a selection the player makes ({@link InterfaceSelection#select}), as a local action of the
-     * game ({@link InterfaceLink#runLocalAction}), applied again when the game's ticks run again after a restore. The health bars and
+     * game ({@link InterfaceLink#runLocalAction}), applied again when the game's frames run again after a restore. The health bars and
      * selection circles always move from the units before the first empty slot to the selected units, even when the units are the same.
      *
      * @param player the local player
@@ -441,7 +441,7 @@ public final class ConsoleModel {
     }
 
     /**
-     * Publishes selected pool indices to the local interface state, using zero for an empty slot.
+     * Publishes the selected pool slots to the local interface state, {@code 0} for an empty slot.
      */
     private void publishInterfaceSelection() {
         int[] indices = new int[InterfaceSelection.CAPACITY];

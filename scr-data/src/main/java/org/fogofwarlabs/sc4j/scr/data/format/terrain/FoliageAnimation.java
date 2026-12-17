@@ -7,7 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * The frame extents of the SD foliage animation ({@code tileset/foliage.anim}), the only part foliage population reads.
+ * Represents the frame extents of the SD foliage anim ({@code tileset/foliage.anim}), the only part foliage population reads.
  * <p>
  * The header is {@code ANIM}, version {@code 0x104}, one layer named {@code diffuse} and the animation count WORD;
  * the entry offsets start at {@code 0x14C}. An entry holds its frame count WORD, a {@code -1} reference WORD and the

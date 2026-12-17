@@ -1,23 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.client.ui;
 
 /**
- * Holds the player color mode of one client process, which Shift+Tab cycles: player colors, ally colors on the minimap, or ally colors on the
- * minimap and in every player color ({@link PlayerColorUtils#getShownColor}).
+ * Holds the player colour mode of one client process, which Shift+Tab cycles: player colours, ally colours on the minimap, or ally colours on the
+ * minimap and in every player colour ({@link PlayerColorUtils#getShownColor}).
  * <p>
  * The mode starts at {@link #PLAYER_COLORS}, stays when a game ends and a new one starts, and is never saved. The client keeps one instance for its
  * whole run.
  */
 public final class PlayerColorMode {
     /**
-     * Every player in its player color.
+     * Every player in its player colour.
      */
     public static final int PLAYER_COLORS = 0;
     /**
-     * The minimap dots in ally colors (allies yellow, enemies red); every other player color unchanged.
+     * The minimap dots in ally colours (allies yellow, enemies red); every other player colour unchanged.
      */
     public static final int MINIMAP_ALLY_COLORS = 1;
     /**
-     * The minimap dots and every player color in ally colors (own teal, allies yellow, enemies red), or in team colors in a replay or for an
+     * The minimap dots and every player colour in ally colours (own teal, allies yellow, enemies red), or in team colours in a replay or for an
      * observer.
      */
     public static final int ALLY_COLORS = 2;

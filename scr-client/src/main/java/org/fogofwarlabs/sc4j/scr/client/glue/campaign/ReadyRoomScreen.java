@@ -127,12 +127,12 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final @NotNull String KEY_SEPARATOR = "#";
 
     /**
-     * The OWNR slot types ({@code chk}): {@code 5} computer, {@code 6} human.
+     * The slot types of the CHK section {@code OWNR}: {@code 5} computer, {@code 6} human.
      */
     private static final int OWNER_COMPUTER = 5;
     private static final int OWNER_HUMAN = 6;
     /**
-     * The SIDE race of a slot whose player chooses the race.
+     * The race of the CHK section {@code SIDE} for a slot whose player chooses the race.
      */
     private static final int SELECTABLE_RACE = 5;
     private static final @NotNull String SCENARIO_EXTENSION = ".chk";
@@ -145,10 +145,11 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final @NotNull String CUSTOM_MAP_DIRECTORY = "";
 
     /**
-     * Creates a {@link ReadyRoomScreen} instance from the custom map and the local human or network lobby race.
+     * Creates a {@link ReadyRoomScreen} instance from the custom map and the local player's race: the race of the local player's room slot
+     * in a network game, else the race of the map's local slot, or the request's race where that slot's player chooses the race.
      *
      * @param request          the custom game the room's Start button starts
-     * @param mapCompatibility whether the map opens with the relaxed {@code 1.16}-era rules
+     * @param mapCompatibility whether a map whose {@code (attributes)} file fails validation still opens ({@link MpqArchive#open(Path, boolean)})
      * @return the created {@link ReadyRoomScreen} instance
      * @throws IOException if the request has no map or the map cannot be read
      */
@@ -182,7 +183,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         ScrGameRoom lobby = roomClient == null ? null : roomClient.getRoom();
 
         if (lobby != null) {
-            // A network game takes the race of the local player's lobby record.
+            // A network game takes the race of the local player's room slot.
             int localSlot = lobby.getLocalPlayerSlot();
 
             if (localSlot >= 0 && localSlot < PLAYER_SLOTS) {
@@ -196,10 +197,10 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     /**
-     * Builds the eight players of the map's slots (OWNR types, SIDE races, FORC forces) for the briefing's force owners.
+     * Builds the eight players of the map's slots ({@code OWNR} types, {@code SIDE} races, {@code FORC} forces) for the briefing's force owners.
      *
      * @param map     the parsed scenario
-     * @param players the initially nullable player slots, all populated on normal completion
+     * @param players the array that takes the player of each slot
      * @return the local player: the first human slot, or slot {@code 0} when none is human
      */
     static int readPlayers(@NotNull ChkFile map, @Nullable Player @NotNull [] players) {
@@ -305,7 +306,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param entry      the mission entry of the campaign walk, or {@code null} for a custom game
      * @param customGame the custom game the Start button starts, or {@code null} for a campaign entry
      * @param customMap  the parsed custom map, or {@code null} for a campaign entry
-     * @param mapArchive the open custom map archive, or {@code null} for a campaign entry or a bare scenario
+     * @param mapArchive the custom map's open MPQ archive, or {@code null} for a campaign entry or a bare scenario
      */
     private ReadyRoomScreen(int race, CampaignEpisodes.@Nullable Entry entry,
                             @Nullable GlueGameRequest customGame, @Nullable ChkFile customMap, @Nullable MpqArchive mapArchive) {
@@ -587,7 +588,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     /**
-     * Reads a briefing sound using its raw path bytes, with the open custom map archive as fallback.
+     * Reads a briefing sound using its raw path bytes, with the custom map's open MPQ archive as fallback.
      *
      * @param path  the raw sound path bytes
      * @param shown the sound path shown in warnings
@@ -647,7 +648,8 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
@@ -955,7 +957,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Also releases the briefing and the portrait textures before the inherited screen resources.
      */

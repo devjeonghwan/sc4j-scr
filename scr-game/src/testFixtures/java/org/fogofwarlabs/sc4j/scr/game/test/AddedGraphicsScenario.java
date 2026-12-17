@@ -33,11 +33,11 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Registers a test unit with generated added graphics: a copy of the Terran Marine whose flingy entry, sprite, image, shadow image and script are
+ * Registers a test unit with generated added graphics: a copy of the Terran Marine whose flingy entry, sprite, image, shadow image and iscript are
  * added entries ({@link ScrAddedGraphics}), with synthetic SD frames (a GRP of {@link #SET_COUNT} frame sets of {@link #DIRECTIONS} directions,
- * team color indices in every frame) and synthetic HD and HD2 frames (ANIM files of DXT5 layers) in in-memory mod files.
+ * team colour indices in every frame) and synthetic HD and HD2 frames (anim files of DXT5 layers) in in-memory mod files.
  * <p>
- * The unit's script plays the idle, walk, attack and death frame sets, and the Command Center shows its train button. The scenario also writes a
+ * The unit's iscript plays the idle, walk, attack and death frame sets, and the Command Center shows its train button. The scenario also writes a
  * replay that trains the unit and plays it back.
  */
 public final class AddedGraphicsScenario {
@@ -87,11 +87,11 @@ public final class AddedGraphicsScenario {
      */
     public static final int MARKER_INDEX = 0xA5;
     /**
-     * The first palette index of the team color stripe, which uses the indices {@code 8..15}.
+     * The first palette index of the team colour stripe, which uses the indices {@code 8..15}.
      */
     public static final int FIRST_TEAM_INDEX = 8;
     /**
-     * The number of palette indices of the team color stripe.
+     * The number of palette indices of the team colour stripe.
      */
     public static final int TEAM_INDEX_COUNT = 8;
     /**
@@ -211,12 +211,12 @@ public final class AddedGraphicsScenario {
     private static final int UNIT_OFFSET_Y = 96;
 
     /**
-     * Registers the test unit and its graphics into an installed data, before its game definition is built. The unit shows the interface art of
+     * Registers the test unit and its graphics into installed data, before its game definition is built. The unit shows the interface art of
      * its wireframe type and the portrait of its base type.
      *
      * @param gameData the installed data
      * @return the created {@link AddedGraphicsScenario} instance
-     * @throws IOException if the installed script of the base image cannot be read
+     * @throws IOException if the installed iscript of the base image cannot be read
      */
     public static @NotNull AddedGraphicsScenario register(@NotNull GameData gameData) throws IOException {
         return register(gameData, false);
@@ -327,12 +327,12 @@ public final class AddedGraphicsScenario {
     }
 
     /**
-     * Registers the test unit and its graphics into an installed data as {@link #register} does, and gives the unit generated interface art of
+     * Registers the test unit and its graphics into installed data as {@link #register} does, and gives the unit generated interface art of
      * its own: an added portrait (SD and HD clips), command icon (SD, HD2 and HD) and wireframe (SD views and HD; HD2 takes the SD strip).
      *
      * @param gameData the installed data
      * @return the created {@link AddedGraphicsScenario} instance
-     * @throws IOException if the installed script of the base image cannot be read
+     * @throws IOException if the installed iscript of the base image cannot be read
      */
     public static @NotNull AddedGraphicsScenario registerWithInterfaceArt(@NotNull GameData gameData) throws IOException {
         return register(gameData, true);
@@ -399,7 +399,7 @@ public final class AddedGraphicsScenario {
     }
 
     /**
-     * Finds the shadow image the installed script of the base image creates in its {@code Init} animation ({@code imgul}).
+     * Finds the shadow image the installed iscript of the base image creates in its {@code Init} animation ({@code imgul}).
      */
     private static int findShadowImage(@NotNull GameData gameData, int baseScript) {
         IscriptHeader header = gameData.getIscript().findHeader(baseScript);
@@ -470,7 +470,7 @@ public final class AddedGraphicsScenario {
     }
 
     /**
-     * Creates the SD canvas of one main frame: a body whose height shrinks in the death set and that leans by the frame set, a team color stripe
+     * Creates the SD canvas of one main frame: a body whose height shrinks in the death set and that leans by the frame set, a team colour stripe
      * and a marker at the edge the direction faces.
      */
     private static byte @NotNull [] createMainFrame(int set, int direction) {
@@ -514,8 +514,8 @@ public final class AddedGraphicsScenario {
     }
 
     /**
-     * Creates an ANIM file of the SD frames scaled up: one atlas row per frame set, a {@code diffuse} layer with fixed colors per palette index
-     * group and a {@code teamcolor} layer over the team color indices; each frame covers the whole canvas, placed by its canvas offset.
+     * Creates an anim file of the SD frames scaled up: one atlas row per frame set, a {@code diffuse} layer with fixed colours per palette index
+     * group and a {@code teamcolor} layer over the team colour indices; each frame covers the whole canvas, placed by its canvas offset.
      */
     private static byte @NotNull [] createAnimation(@NotNull List<byte @NotNull []> canvases, int scale, boolean shadow) {
         int cell = CANVAS_SIZE * scale;

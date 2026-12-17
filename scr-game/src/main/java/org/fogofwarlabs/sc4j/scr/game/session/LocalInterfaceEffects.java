@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class LocalInterfaceEffects {
     /**
-     * The sprite created where the critter died ({@code 0x10b}).
+     * The sprite type created where the critter died.
      */
     private static final int CRITTER_EFFECT_SPRITE = 0x10B;
     private static final int CRITTER_EFFECT_OWNER = 0;
@@ -33,7 +33,7 @@ public final class LocalInterfaceEffects {
     /**
      * Creates a {@link LocalInterfaceEffects} instance for one game.
      *
-     * @param game the game this system belongs to
+     * @param game the game
      */
     public LocalInterfaceEffects(@NotNull Game game) {
         this.game = game;

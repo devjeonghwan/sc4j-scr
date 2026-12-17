@@ -25,7 +25,8 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Owns resource-cluster positions, counts, totals and occupancy flags for bounded area identities.
+ * Holds the resource areas of a game: the position, the resource counts and totals, the start location marker and the occupancy flags of each
+ * area, for area identities {@code 1} through {@link #LAST_AREA}.
  */
 public final class ResourceAreas {
     /**
@@ -174,7 +175,7 @@ public final class ResourceAreas {
     private int updateCountdown;
 
     /**
-     * Creates a {@link ResourceAreas} instance for an established terrain and unit context.
+     * Creates a {@link ResourceAreas} instance for a game and its terrain.
      *
      * @param game    the game holding the unit lists, map and data
      * @param terrain the installed terrain height data
@@ -277,7 +278,8 @@ public final class ResourceAreas {
 
 
     /**
-     * Applies start-location registration, resource assignment and clustering using area identities {@code 1} through {@code 249}.
+     * Registers the start locations as areas, then assigns the resources to areas and clusters the rest, with area identities {@code 1} through
+     * {@code 249}.
      *
      * @param startPositions the start-location coordinate WORDs, two per playable slot
      * @param playerTypes    the player type BYTEs of the playable slots
@@ -612,7 +614,7 @@ public final class ResourceAreas {
     }
 
     /**
-     * Scores and assigns one resource class to bounded area identities.
+     * Scores the resources of one class and assigns them to areas.
      *
      * @param units           the collected unit pool indices
      * @param unitCount       the collected unit count
@@ -791,7 +793,7 @@ public final class ResourceAreas {
     }
 
     /**
-     * Calculates a component route distance in tiles using retained search storage.
+     * Calculates the route distance in tiles between two positions with the route search storage this instance keeps.
      *
      * @param firstHorizontal  the source horizontal coordinate
      * @param firstVertical    the source vertical coordinate

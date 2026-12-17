@@ -60,7 +60,7 @@ public final class Music implements AutoCloseable {
     private static final float DUCKED_LEVEL = 0.75f;
 
     /**
-     * The music folder and the extension of the table names (the loader tries {@code .ogg} first for remastered).
+     * The music folder and the extension of the table names; the remastered audio set resolves the {@code .ogg} file first.
      */
     private static final @NotNull String TRACK_FOLDER = "music/";
     private static final @NotNull String TRACK_EXTENSION = ".wav";
@@ -70,7 +70,7 @@ public final class Music implements AutoCloseable {
      */
     private static final int NO_CAMPAIGN_MISSION = 0;
     /**
-     * The last original campaign mission; its game tracks skip the fourth track.
+     * The last StarCraft campaign mission; the game tracks of StarCraft missions skip the fourth track.
      */
     private static final int LAST_ORIGINAL_MISSION = 0x1f;
 
@@ -84,11 +84,11 @@ public final class Music implements AutoCloseable {
      */
     private static final int @NotNull [] RACE_TRACKS = {1, 5, 9};
     /**
-     * The first original campaign mission of each race: Zerg, Terran and Protoss.
+     * The first StarCraft campaign mission of each race: Zerg, Terran and Protoss.
      */
     private static final int @NotNull [] ORIGINAL_CAMPAIGN_STARTS = {12, 1, 22};
     /**
-     * The first expansion campaign mission of each race: Zerg, Terran and Protoss.
+     * The first Brood War campaign mission of each race: Zerg, Terran and Protoss.
      */
     private static final int @NotNull [] EXPANSION_CAMPAIGN_STARTS = {49, 40, 32};
 
@@ -97,7 +97,7 @@ public final class Music implements AutoCloseable {
      */
     private static final int CAMPAIGN_TRACK_CYCLE = 3;
     /**
-     * The offset selecting the fourth expansion track at cycle position {@code 0}.
+     * The offset that selects the fourth track of a Brood War mission at cycle position {@code 0}.
      */
     private static final int EXPANSION_FOURTH_TRACK_OFFSET = 3;
 
@@ -177,7 +177,7 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Returns the next game track, skipping a race's fourth track in the original campaign.
+     * Returns the next game track, skipping a race's fourth track in StarCraft campaign missions.
      *
      * @param track           the track that ended
      * @param campaignMission the campaign mission, {@code 0} outside campaigns
@@ -199,9 +199,10 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Selects the race track plus rotation outside campaigns or the unsigned mission cycle position in campaigns.
+     * Selects the game track of a race: outside campaigns the race's first track plus the rotation, in campaigns the track of the mission's
+     * position in the race's three-track cycle; a Brood War mission at cycle position {@code 0} takes the race's fourth track.
      *
-     * @param race            the race index: Zerg, Terran or Protoss
+     * @param race            the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
      * @param campaignMission the campaign mission, {@code 0} outside campaigns
      * @param rotation        the rotation from {@code 0} to {@code 3}
      * @return the track ID

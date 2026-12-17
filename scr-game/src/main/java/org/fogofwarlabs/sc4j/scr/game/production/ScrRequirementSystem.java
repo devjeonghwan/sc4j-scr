@@ -404,7 +404,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
 
     /**
      * @param result a test result
-     * @return the failure code after the test: the failure code, or {@code 0} when accepted or failed without a code
+     * @return the failure code of the result without the {@link #DISABLED} bit, or {@code 0} when accepted or failed without a code
      */
     public static int getFailureCode(int result) {
         int code = result & ~DISABLED;

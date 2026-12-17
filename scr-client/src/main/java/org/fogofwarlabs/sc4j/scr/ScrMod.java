@@ -31,7 +31,7 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Represents the StarCraft: Remastered mod over the user's StarCraft: Remastered installation, the folder of its setting
+ * Represents the SC:R mod over the player's StarCraft: Remastered installation, the folder of its setting
  * {@value #GAME_FOLDER_SETTING}.
  * <p>
  * The mod refuses every build other than {@value #SUPPORTED_BUILD}, opens the installation ({@link ScrInstallation}) and registers the SC:R

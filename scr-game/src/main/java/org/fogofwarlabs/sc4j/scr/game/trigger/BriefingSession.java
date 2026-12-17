@@ -185,12 +185,12 @@ public final class BriefingSession {
     }
 
     /**
-     * Receives the portrait video ticks: the 50 ms timer {@code 1} of each portrait control, whose callback advances the
+     * Receives the portrait video frames: the 50 ms timer {@code 1} of each portrait control, whose callback advances the
      * video and picks the next clip; it fires in the order of the shared timer list.
      */
     public interface PortraitVideo {
         /**
-         * Receives one video tick of a portrait slot.
+         * Receives one video frame of a portrait slot.
          *
          * @param slot       the portrait slot
          * @param portrait   the slot's portrait index, or {@code -1} before any Show Portrait
@@ -295,14 +295,14 @@ public final class BriefingSession {
      * @param map                the scenario
      * @param units              the unit type table whose portrait column resolves Show Portrait
      * @param players            the first eight players, whose type and force decide Force owners
-     * @param localPlayer        the local player DWORD
+     * @param localPlayer        the player slot of the local player
      * @param campaignMission    the campaign mission WORD, {@code 0} outside campaigns
      * @param campaignDirectory  the mission directory for the campaign mission, used by sound paths when the mission is not {@code 0}
-     * @param multiplayerSession the multiplayer session BYTE
-     * @param textLayout         the transmission text geometry, or {@code null} to leave text scrolling unmodeled
+     * @param multiplayerSession {@code true} in a multiplayer game
+     * @param textLayout         the transmission text geometry, or {@code null} for no text scrolling
      * @param hostMillis         the host millisecond DWORD at the dialog initialization
      * @return the created {@link BriefingSession} instance
-     * @throws UnsupportedOperationException if an {@code MBRF} section is rejected or incomplete, whose load failure path is not established
+     * @throws UnsupportedOperationException if an {@code MBRF} section is not a whole number of records or extends past the CHK data
      * @throws IllegalArgumentException      if fewer than eight players are supplied
      */
     public static @NotNull BriefingSession create(@NotNull ChkFile map,
@@ -323,15 +323,15 @@ public final class BriefingSession {
      * @param map                the scenario
      * @param units              the unit type table
      * @param players            the first eight players
-     * @param localPlayer        the local player DWORD
+     * @param localPlayer        the player slot of the local player
      * @param campaignMission    the campaign mission WORD, {@code 0} outside campaigns
      * @param campaignDirectory  the mission directory for campaign sound paths
-     * @param multiplayerSession the multiplayer session BYTE
+     * @param multiplayerSession {@code true} in a multiplayer game
      * @param textLayout         the transmission text geometry, or {@code null}
      * @param hostMillis         the host millisecond DWORD at the dialog initialization
      * @param timers             the client's interface timer list, or {@code null} for a list of the session's own
      * @return the created {@link BriefingSession} instance
-     * @throws UnsupportedOperationException if an {@code MBRF} section is rejected or incomplete, whose load failure path is not established
+     * @throws UnsupportedOperationException if an {@code MBRF} section is not a whole number of records or extends past the CHK data
      * @throws IllegalArgumentException      if fewer than eight players are supplied
      */
     public static @NotNull BriefingSession create(@NotNull ChkFile map,
@@ -397,7 +397,7 @@ public final class BriefingSession {
      * @param offset      the record offset in the payload
      * @param records     the registered records
      * @param players     the first eight players
-     * @param localPlayer the local player
+     * @param localPlayer the player slot of the local player
      */
     private static void registerRecord(byte @NotNull [] payload, int offset,
                                        @NotNull List<ScrRunningTrigger> records,
@@ -414,7 +414,7 @@ public final class BriefingSession {
             if (selector == localPlayer || selector == TriggerPlayerSelectors.ALL_PLAYERS) {
                 selected = true;
             } else if (selector >= TriggerPlayerSelectors.FORCE_1 && selector <= TriggerPlayerSelectors.FORCE_4) {
-                // The active-player walk, which has no team leaders in a map-settings game: only the local player of the force
+                // The active-player walk, which has no team leaders in a Use Map Settings game: only the local player of the force
                 // registers, when active.
                 selected = localPlayer >= 0 && localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS && players[localPlayer].isActive() &&
                            (players[localPlayer].getTeam() & BYTE_MASK) == selector - TriggerPlayersUtils.FORCE_BASE;
@@ -701,9 +701,9 @@ public final class BriefingSession {
     }
 
     /**
-     * Sets the receiver of the portrait video ticks.
+     * Sets the receiver of the portrait video frames.
      *
-     * @param portraitVideo the receiver, or {@code null} to ignore the ticks
+     * @param portraitVideo the receiver, or {@code null} to ignore the frames
      */
     public void setPortraitVideo(@Nullable PortraitVideo portraitVideo) {
         this.portraitVideo = portraitVideo;
@@ -1028,7 +1028,7 @@ public final class BriefingSession {
     }
 
     /**
-     * Executes a briefing Skip Tutorial Enabled: only outside a multiplayer session and in a campaign mission.
+     * Executes a briefing Skip Tutorial Enabled: only outside a multiplayer game and in a campaign mission.
      */
     private boolean executeSkipTutorialEnabled(@NotNull ScrRunningTrigger record, TriggerDefinition.@NotNull Action action, int now) {
         if (!this.multiplayerSession && this.campaignMission != 0) {
@@ -1164,7 +1164,7 @@ public final class BriefingSession {
      *
      * @param unitType the unit type
      * @return the portrait index
-     * @throws UnsupportedOperationException if the portrait of the unit type lies outside the units.dat memory
+     * @throws UnsupportedOperationException if the unit type table cannot read the portrait of the unit type
      */
     private int resolvePortrait(int unitType) {
         int portrait = this.units.getPortrait(unitType);

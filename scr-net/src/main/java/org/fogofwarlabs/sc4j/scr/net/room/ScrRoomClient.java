@@ -27,7 +27,7 @@ import java.util.List;
  */
 public interface ScrRoomClient extends AutoCloseable {
     /**
-     * The most latency bars of a lobby slot.
+     * The most latency bars of a room slot.
      */
     int MAXIMUM_LATENCY_BARS = 5;
     /**
@@ -35,15 +35,15 @@ public interface ScrRoomClient extends AutoCloseable {
      */
     int ORIGINAL_LIMITS_FLAG = 4;
     /**
-     * The network turn rates a host chooses from ({@code net_turn_rate}, turns per second), in the order the create game page lists them.
+     * The turns per second a host chooses from ({@code net_turn_rate}), in the order the create game page lists them.
      */
     @NotNull List<@NotNull Integer> TURN_RATES = List.of(8, 10, 12, 14, 16, 20, 24);
     /**
-     * The network turn rate of a hosted game unless the host chooses another ({@link #setTurnRate}).
+     * The turns per second of a hosted game while the host chooses none ({@link #setTurnRate}).
      */
     int DEFAULT_TURN_RATE = 24;
     /**
-     * The turn rate choice of the dynamic turn rate ({@link #setTurnRate}), which the create game page lists first.
+     * The {@link #setTurnRate} value that chooses the dynamic turn rate, which the create game page lists first.
      */
     int DYNAMIC_TURN_RATE = 0;
     /**
@@ -223,19 +223,19 @@ public interface ScrRoomClient extends AutoCloseable {
     void setGameFlags(int gameFlags);
 
     /**
-     * Sets the network turn rate of the next hosted game ({@code net_turn_rate}): its advertisement and its room carry it, every player's game
-     * takes it for its lockstep turns. {@link #DYNAMIC_TURN_RATE} hosts the provider's default turns per second
+     * Sets the turns per second of the next hosted game ({@code net_turn_rate}): its advertisement and its room carry them, and every
+     * machine's game runs its lockstep turns at them. {@link #DYNAMIC_TURN_RATE} hosts the provider's default turns per second
      * ({@link ProviderSession#DEFAULT_TURNS_PER_SECOND}) and adds {@link #DYNAMIC_TURN_RATE_FLAG} to the advertised game flags.
      *
      * @param turnRate the turns per second, one of {@link #TURN_RATES}, or {@link #DYNAMIC_TURN_RATE}
-     * @throws IllegalArgumentException if the turn rate is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
+     * @throws IllegalArgumentException if the value is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
      */
     void setTurnRate(int turnRate);
 
     /**
-     * Tells whether the host chooses the network turn rate of its games ({@link #setTurnRate}).
+     * Tells whether the host chooses the turns per second of its games ({@link #setTurnRate}).
      *
-     * @return {@code true} if the turn rate is chosen, {@code false} if the games run at a turn rate of their own
+     * @return {@code true} if the host chooses them, {@code false} if the games run at a rate of their own
      */
     default boolean isTurnRateChosen() {
         return true;
@@ -280,7 +280,7 @@ public interface ScrRoomClient extends AutoCloseable {
     @Nullable SavedGame getSavedGame();
 
     /**
-     * @return {@code true} if the last join failed because no saved game of the advertised save id was found, {@code false} otherwise
+     * @return {@code true} if the last join failed because no saved game of the advertised save ID was found, {@code false} otherwise
      */
     boolean isSavedGameMissing();
 
@@ -314,7 +314,7 @@ public interface ScrRoomClient extends AutoCloseable {
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 
     /**
-     * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own saved file; the host
+     * Hosts a multiplayer saved game using its saved lobby and advertised save ID. Each machine uses the map in its own saved file; the host
      * does not start a map transfer.
      *
      * @param gameName the advertised game name

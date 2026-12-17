@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Verifies that list navigation pages by the rows the painter shows and the initial color of each row, message history rows included.
+ * Verifies that list navigation pages by the rows the painter shows and the initial colour of each row, message history rows included.
  */
 final class ListBoxTest {
     private static final int LIST_ID = 1;

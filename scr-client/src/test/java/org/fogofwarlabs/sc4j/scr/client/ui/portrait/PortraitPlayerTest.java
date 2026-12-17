@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * Tests that the portrait player plays an added portrait from the mod's files: its idle and talking clips of the asset set (the SD clips where
- * the mod gives none), while an installed portrait still plays from the installation and an id past the added portraits shows none.
+ * the mod gives none), while an installed portrait plays from the installation and an id past the added portraits shows none.
  */
 @RequiresInstallation
 final class PortraitPlayerTest {

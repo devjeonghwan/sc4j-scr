@@ -21,7 +21,8 @@ import java.io.IOException;
  */
 public final class FrameRunnerTestUtils {
     /**
-     * The fixture world and frame runner: a one-tile map, three CV5 records and one VF4 record of terrain, and the runner's controls.
+     * The seed of the fixture world. The constants below size its one-tile map, its three CV5 records and one VF4 record of terrain and the
+     * runner's controls.
      */
     private static final int FIXTURE_SEED = 123;
     private static final int TERRAIN_GROUPS_SIZE = 3 * TerrainTileset.CV5_RECORD_SIZE;

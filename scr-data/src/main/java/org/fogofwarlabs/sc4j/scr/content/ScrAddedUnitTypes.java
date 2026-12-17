@@ -21,7 +21,7 @@ import java.util.*;
  * The {@code weapons.dat} id of the {@code n}-th added weapon is {@link #FIRST_WEAPON_ID}{@code  + n}: above the native entries {@code 0..129}
  * and the none id {@code 130}, within the BYTE weapon fields of {@code units.dat} and of the bullet records. The engine content registers the
  * added weapons right after the native ones, so the engine index of an added weapon is its id minus {@link #WEAPON_CONTENT_INDEX_SHIFT}. A
- * game's weapon view reads an added weapon's values from its own columns ({@code WeaponsDat}); the native ids keep their DAT memory.
+ * game's weapon view reads an added weapon's values from its own columns ({@link WeaponsDat}); the native ids keep their DAT memory.
  * <p>
  * The registration is open until the content of the games is built from it ({@link #freeze()}); with no added type every table, replay and
  * hash is the native one. A replay holds the ids only: it plays back with the same registration.
@@ -184,7 +184,7 @@ public final class ScrAddedUnitTypes {
     /**
      * Tests whether an id names an added unit type.
      *
-     * @param unitTypeId a SC:R unit type id or any other value
+     * @param unitTypeId an SC:R unit type id or any other value
      * @return {@code true} if the id names an added type, {@code false} otherwise
      */
     public boolean contains(int unitTypeId) {

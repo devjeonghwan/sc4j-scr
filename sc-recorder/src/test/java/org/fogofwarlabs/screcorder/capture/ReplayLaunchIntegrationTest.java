@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Checks that the {@code record} command launches the paired replay in the real game, captures its frames and closes the game.
+ * Checks that the {@code record} command launches the paired replay in StarCraft: Remastered, captures its frames and closes the game.
  */
 @EnabledOnOs(OS.WINDOWS)
 final class ReplayLaunchIntegrationTest {

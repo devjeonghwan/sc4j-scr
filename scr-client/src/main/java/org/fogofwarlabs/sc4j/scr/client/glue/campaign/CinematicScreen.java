@@ -28,7 +28,7 @@ public final class CinematicScreen extends GlueScreen {
      */
     public static final int BLIZZARD = 0;
     /**
-     * {@code starintr}: the original game's intro.
+     * {@code starintr}: the StarCraft intro.
      */
     public static final int INTRO = 1;
     /**
@@ -71,7 +71,7 @@ public final class CinematicScreen extends GlueScreen {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int CENTER_DIVISOR = 2;
     /**
-     * The picture aspect of the classic clips: the original {@code 640x480} screen.
+     * The smallest picture aspect a clip shows at: the aspect of a {@code 640x480} screen.
      */
     private static final float CLASSIC_DISPLAY_ASPECT = 4f / 3f;
     private static final int SUBTITLE_TOP = 400;
@@ -366,7 +366,8 @@ public final class CinematicScreen extends GlueScreen {
     }
 
     /**
-     * Draws the screen and its popup.
+     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue draws an
+     * open popup over it.
      * <p>
      * This screen has no dialog: it draws the fitted cinematic frame and the active subtitle cues on a black background.
      *
@@ -487,7 +488,7 @@ public final class CinematicScreen extends GlueScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Closes the active cinematic audio, decoder and texture before releasing the inherited screen resources.
      */

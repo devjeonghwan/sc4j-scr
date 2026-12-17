@@ -57,7 +57,7 @@ final class LatencyBarsUtils {
     }
 
     /**
-     * Draws bars from the left of a row, centered in its height, in the color of their count; no bars draw nothing.
+     * Draws bars from the left of a row, centered in its height, in the colour of their count; no bars draw nothing.
      *
      * @param canvas    the glue canvas
      * @param bars      the bar count, {@code 0..5}

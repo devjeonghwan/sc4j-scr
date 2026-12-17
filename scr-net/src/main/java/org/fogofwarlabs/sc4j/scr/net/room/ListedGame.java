@@ -33,7 +33,7 @@ public final class ListedGame {
     }
 
     /**
-     * @return the host's game protocol address
+     * @return the host's game socket address
      */
     public @NotNull InetSocketAddress getAddress() {
         return this.address;

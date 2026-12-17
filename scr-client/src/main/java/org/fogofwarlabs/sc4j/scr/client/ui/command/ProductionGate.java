@@ -8,9 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Runs the shared unit cost test before interface commands.
+ * Runs the game's unit cost test before an interface command is sent.
  * Supply is checked before minerals and gas, and the test updates the player's stored costs.
- * The interface removes the raised error event and shows it itself.
+ * The gate removes the error event the test raises; the interface shows the error itself.
  */
 public final class ProductionGate {
     /**
@@ -79,8 +79,9 @@ public final class ProductionGate {
      * @param view         the game view
      * @param presentation the presentation state of the game, whose interface link counts the command errors
      * @param player       the player (the active unit's owner)
-     * @param unitType     the units.dat type to produce
+     * @param unitType     the {@code units.dat} type to produce
      * @return the failure, or {@code null} when the type can be produced
+     * @throws IllegalStateException if the cost test fails without an error event or raises an error other than supply, minerals or gas
      */
     public static @Nullable Failure check(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, int player, int unitType) {
         CommandErrorEvents events = presentation.getInterfaceLink().getCommandErrorEvents();

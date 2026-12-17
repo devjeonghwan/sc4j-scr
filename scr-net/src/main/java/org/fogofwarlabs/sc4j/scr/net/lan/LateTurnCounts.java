@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Counts per participant the turns that arrived after the turn step that takes them was due: a turn counts once, at the first receive that
+ * Counts per peer the turns that arrived after the turn step that takes them was due: a turn counts once, at the first receive that
  * misses it, however many receives wait for it.
  */
 final class LateTurnCounts {
@@ -15,18 +15,18 @@ final class LateTurnCounts {
     private static final int NO_TURN = -1;
 
     /**
-     * Per participant ID, the late turns since the last {@link #take(int)}.
+     * Per network player ID, the late turns since the last {@link #take(int)}.
      */
     private final int @NotNull [] counts;
     /**
-     * Per participant ID, the last turn counted late, or {@link #NO_TURN}.
+     * Per network player ID, the last turn counted late, or {@link #NO_TURN}.
      */
     private final int @NotNull [] lastTurns;
 
     /**
      * Creates a {@link LateTurnCounts} instance without late turns.
      *
-     * @param idCount the number of participant IDs
+     * @param idCount the number of network player IDs
      */
     LateTurnCounts(int idCount) {
         this.counts    = new int[idCount];
@@ -36,9 +36,9 @@ final class LateTurnCounts {
     }
 
     /**
-     * Records a receive that missed a participant's turn, counting the turn late unless an earlier receive already missed it.
+     * Records a receive that missed a peer's turn, counting the turn late unless an earlier receive already missed it.
      *
-     * @param id   the participant ID
+     * @param id   the network player ID
      * @param turn the missed turn
      */
     void recordMissing(int id, int turn) {
@@ -51,9 +51,9 @@ final class LateTurnCounts {
     }
 
     /**
-     * Takes a participant's late turns since the previous call.
+     * Takes a peer's late turns since the previous call.
      *
-     * @param id the participant ID
+     * @param id the network player ID
      * @return the number of late turns
      */
     int take(int id) {

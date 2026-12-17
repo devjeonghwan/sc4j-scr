@@ -27,7 +27,7 @@ import java.util.Arrays;
  */
 final class UnitAccountingTest {
     /**
-     * The DWORD count of an original accounting snapshot.
+     * The DWORD count of a captured accounting snapshot.
      */
     private static final int CONTEXT_WORD_COUNT = UnitAccountingAssert.CONTEXT_BYTE_COUNT / Integer.BYTES;
     /**
@@ -120,7 +120,7 @@ final class UnitAccountingTest {
     private static final int BUILD_SCORE_COLUMN_OFFSET = 17824;
 
     /**
-     * The pool index of the accounted unit.
+     * The pool slot of the accounted unit.
      */
     private static final int UNIT_POOL_INDEX = 1;
     /**

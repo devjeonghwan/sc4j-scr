@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.UnitCloaking;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Advances Protoss construction through its retained animation signals and completion phases.
+ * Advances the warp-in of incomplete Protoss buildings and of warping units through their animation signals and completion.
  */
 public final class UnitWarping {
     /**
@@ -50,7 +50,7 @@ public final class UnitWarping {
     /**
      * Executes {@link ScrOrderIds#INCOMPLETE_WARPING} before disabled-state and order-countdown processing: the countdown state plays the warp end
      * sound when the build time has elapsed, the texture and warp-in states wait for the order signal, and the completion state completes the
-     * building.
+     * building once the signal arrives. The countdown state and the completing update also advance the build time and add hit points and shields.
      *
      * @param unit             the incomplete building
      * @param instructionLimit the animation, completion and hit point budget
@@ -125,7 +125,7 @@ public final class UnitWarping {
     /**
      * Executes {@link ScrOrderIds#WARP_IN} before the disabled test and the order timer. Each state waits for and clears the order signal: the
      * first rebuilds the sprite from its {@code sprites.dat} image in the unit's heading and runs {@link IscriptExecutor#ANIMATION_WARP_IN}, the
-     * second cloaks a unit with the {@code units.dat} initially-cloaked flag ({@link UnitCloaking#cloakUnit}) and finishes the order.
+     * second cloaks a unit with the {@code units.dat} permanent cloak flag ({@link UnitCloaking#cloakUnit}) and finishes the order.
      *
      * @param unit             the warping unit
      * @param instructionLimit the animation and order budget

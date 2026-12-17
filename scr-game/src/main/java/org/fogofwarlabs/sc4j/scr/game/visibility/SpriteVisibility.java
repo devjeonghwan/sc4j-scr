@@ -150,7 +150,7 @@ public final class SpriteVisibility {
      * @param sprite         the sprite of a sprite effect
      * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
-     * @param fullVisibility whether both replay/full-visibility flags are nonzero
+     * @param fullVisibility whether a replay reveals the entire map, which shows the sprite to every player
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, {@code false} otherwise
      * @throws UnsupportedOperationException if the map dimensions or the tile storage are not established
      */
@@ -223,7 +223,7 @@ public final class SpriteVisibility {
     }
 
     /**
-     * Stores sprite visibility and marks images when the masked visible value changes to nonzero.
+     * Stores the visibility of a sprite and marks its images for redraw when the visibility under the comparison mask changes to a nonzero value.
      *
      * @param sprite         the sprite
      * @param visibility     the new unsigned visibility BYTE
@@ -292,12 +292,15 @@ public final class SpriteVisibility {
     }
 
     /**
-     * Updates the visibility of a unit's sprite like {@link #update(Unit, GameMap, int, int)} without an instruction budget, so a fog sprite cannot
-     * be created.
+     * Updates the visibility of a unit's sprite like {@link #update(Unit, GameMap, int, int)} with an instruction limit of {@code 0}, for a unit
+     * that leaves no fog sprite.
      *
      * @param unit           the unit
      * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
+     * @throws UnsupportedOperationException if a unit with a subunit or the subunit has no sprite, or the unit loses visibility and would leave a fog sprite
+     * @throws IllegalStateException         if a unit without a sprite loses visibility
+     * @throws NullPointerException          if the world was built without game data
      */
     public void update(@NotNull Unit unit, @NotNull GameMap map, int comparisonMask) {
         this.update(unit, map, comparisonMask, 0);
@@ -306,13 +309,13 @@ public final class SpriteVisibility {
     /**
      * Updates the placement-box visibility of a unit's sprite ({@link #updatePlacementBox}) and gives a subunit sprite that is not hidden the same
      * visibility. A unit the comparison mask loses leaves the local selection and hides its selection circle and team marks; a grounded building or a
-     * trap that is not destroyed while dying also leaves a fog sprite in a free secondary sprite effect.
+     * unit of a type with building visibility that is not destroyed also leaves a fog sprite in a free secondary sprite effect.
      *
      * @param unit             the unit
      * @param map              the map with the tile flags
      * @param comparisonMask   the local comparison mask
-     * @param instructionLimit the instruction budget of the initial image script of a created fog sprite
-     * @throws UnsupportedOperationException if visibility inheritance lacks a retained sprite or fog registration lacks its inputs
+     * @param instructionLimit the instruction limit of the initial iscript run of a created fog sprite
+     * @throws UnsupportedOperationException if a unit with a subunit or the subunit has no sprite, or fog registration lacks its inputs
      * @throws IllegalStateException         if a unit without a sprite loses visibility
      * @throws NullPointerException          if the world was built without game data
      */
@@ -390,7 +393,7 @@ public final class SpriteVisibility {
      * Updates every unit of the active unit list, in list order, with the local comparison mask ({@link #update(Unit, GameMap, int, int)}). A game
      * without a unit pool has no unit to update.
      *
-     * @param instructionLimit the instruction budget of the initial image script of a created fog sprite
+     * @param instructionLimit the instruction limit of the initial iscript run of a created fog sprite
      */
     public void updateUnits(int instructionLimit) {
         UnitPool pool = this.game.getUnitSystem().getUnitPool();

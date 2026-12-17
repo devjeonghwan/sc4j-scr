@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The game room the lobby screens show and drive: the twelve slot records of a {@link LobbyTable}, the room state, the slot requests of the
- * local player and the host's slot actions, the chat and the player notices.
+ * The game room the lobby screens show and drive: the twelve room slots of a {@link LobbyTable} and their records, the room state, the
+ * slot requests of the local player and the host's slot actions, the chat and the player notices.
  * <p>
  * The lobby screens call it on their thread. Once the room client ran its network thread ({@link ScrRoomClient#startNetworkThread()}), a caller
  * holds the room client's monitor.
@@ -24,11 +24,11 @@ public interface ScrGameRoom {
      */
     enum State {
         /**
-         * A joiner from the game creation until it sent its joined-game command: slot records are ignored.
+         * A joiner from the game creation until it sent its joined-game command: the records of the room slots are ignored.
          */
         JOINING,
         /**
-         * A joiner sent its joined-game command and waits for its first slot record.
+         * A joiner sent its joined-game command and waits for its first record of a room slot.
          */
         JOINED,
         /**
@@ -219,7 +219,7 @@ public interface ScrGameRoom {
 
     /**
      * @param index the record index, {@code 0..11} ({@code 8..11} are the observer slots {@code 0x80..0x83})
-     * @return the lobby record
+     * @return the room slot's record
      */
     @NotNull MeleeGameSetup.PlayerRecord getRecord(int index);
 

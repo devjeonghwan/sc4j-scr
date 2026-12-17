@@ -119,7 +119,7 @@ public interface FlingyEntity {
     }
 
     /**
-     * @return the turn rate in direction steps per tick
+     * @return the turn rate in direction steps per frame
      */
     default int getTurnRate() {
         return this.getFlingyMotion().getTurnRate(this.getIndex());
@@ -215,14 +215,14 @@ public interface FlingyEntity {
     }
 
     /**
-     * @return the acceleration per tick, fixed-point with eight fraction bits
+     * @return the acceleration per frame, fixed-point with eight fraction bits
      */
     default int getAcceleration() {
         return this.getFlingyMotion().getAcceleration(this.getIndex());
     }
 
     /**
-     * Sets the acceleration per tick.
+     * Sets the acceleration per frame.
      *
      * @param acceleration the acceleration, fixed-point with eight fraction bits
      */

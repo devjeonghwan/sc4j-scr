@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Resolves locally available assets by quality prefix, HD skin and locale.
+ * Resolves locally available assets by graphics mode, HD skin and locale.
  * <p>
- * Candidates try the quality prefix with its HD skin, the prefix alone, then the unprefixed path.
- * Localized resolution tries the requested locale, English, then unlocalized candidates.
+ * Candidates try the path prefix of the graphics mode with its HD skin, the prefix alone, then the unprefixed path.
+ * Localized resolution tries the requested locale, {@code enUS}, then unlocalized candidates.
  */
 public final class AssetResolver {
     private static final @NotNull String ENGLISH = "enUS";
@@ -21,19 +21,19 @@ public final class AssetResolver {
     private static final int MAXIMUM_CANDIDATES = 3;
 
     /**
-     * The installed asset qualities.
+     * The graphics modes of the installation.
      */
     public enum AssetSet {
         /**
-         * Classic assets below {@code SD/}: one texture pixel per game pixel.
+         * The SD graphics below {@code SD/}: one texture pixel per map pixel.
          */
         SD("SD/", 1),
         /**
-         * Half-resolution remastered assets below {@code HD2/}: two texture pixels per game pixel.
+         * The HD2 graphics below {@code HD2/}: two texture pixels per map pixel.
          */
         HD2("HD2/", 2),
         /**
-         * Full-resolution remastered assets at the storage root: four texture pixels per game pixel.
+         * The HD graphics at the storage root: four texture pixels per map pixel.
          */
         HD("", 4);
 
@@ -71,14 +71,14 @@ public final class AssetResolver {
         }
 
         /**
-         * @return the texture pixels per game pixel
+         * @return the texture pixels per map pixel
          */
         public int getScale() {
             return this.scale;
         }
 
         /**
-         * @return {@code true} if this is a remastered set ({@link #HD2} or {@link #HD}), {@code false} otherwise
+         * @return {@code true} if this is {@link #HD2} or {@link #HD}, {@code false} otherwise
          */
         public boolean isHd() {
             return this != SD;
@@ -96,7 +96,7 @@ public final class AssetResolver {
      * Creates an {@link AssetResolver} instance.
      *
      * @param storage    the installed storage
-     * @param set        the asset quality
+     * @param set        the graphics mode
      * @param skinFolder the HD skin folder with a trailing slash, such as {@code "carbot/"}, or empty; ignored for {@code SD}
      * @param locale     the locale, such as {@code koKR}
      */
@@ -109,7 +109,7 @@ public final class AssetResolver {
     }
 
     /**
-     * @return the asset quality
+     * @return the graphics mode
      */
     public @NotNull AssetSet getSet() {
         return this.set;
@@ -119,7 +119,7 @@ public final class AssetResolver {
     /**
      * Resolves an asset path to its first locally available candidate.
      *
-     * @param path the asset path below the quality prefix; both slash directions are accepted
+     * @param path the asset path below the path prefix; both slash directions are accepted
      * @return the first locally available candidate, or {@code null}
      */
     public @Nullable String resolve(@NotNull String path) {
@@ -137,7 +137,7 @@ public final class AssetResolver {
     /**
      * Reads the content of {@link #resolve(String)}.
      *
-     * @param path the asset path below the quality prefix
+     * @param path the asset path below the path prefix
      * @return the content of {@link #resolve(String)}
      * @throws IOException if no candidate exists or it cannot be read
      */
@@ -154,7 +154,7 @@ public final class AssetResolver {
     /**
      * Resolves a localized asset path to its first locally available candidate.
      *
-     * @param path the asset path below the quality prefix; both slash directions are accepted
+     * @param path the asset path below the path prefix; both slash directions are accepted
      * @return the first locally available candidate of the locale, of {@code enUS}, then unlocalized, or {@code null}
      */
     public @Nullable String resolveLocalized(@NotNull String path) {
@@ -179,7 +179,7 @@ public final class AssetResolver {
     /**
      * Reads the content of {@link #resolveLocalized(String)}.
      *
-     * @param path the asset path below the quality prefix
+     * @param path the asset path below the path prefix
      * @return the content of {@link #resolveLocalized(String)}
      * @throws IOException if no candidate exists or it cannot be read
      */

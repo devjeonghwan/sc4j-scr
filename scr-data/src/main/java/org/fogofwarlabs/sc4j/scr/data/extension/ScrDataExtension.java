@@ -22,7 +22,7 @@ public interface ScrDataExtension {
     }
 
     /**
-     * Returns the file name extensions of map archives besides the native {@code .scm} and {@code .scx}: a file with one of them is listed,
+     * Returns the file name extensions of map files besides the native {@code .scm} and {@code .scx}: a file with one of them is listed,
      * opened, hosted and transferred as a map, in the same MPQ format.
      *
      * @return the extensions, each a dot followed by letters or digits, empty by default

@@ -42,7 +42,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Verifies a Use Map Settings LAN game between two sc4j clients in memory, from the lobby to the played game, in which every
+ * Verifies a Use Map Settings LAN game between two SC4J clients in memory, from the lobby to the played game, in which every
  * Sync command matches the receiver's own record and both simulations hash alike every frame.
  */
 @RequiresInstallation

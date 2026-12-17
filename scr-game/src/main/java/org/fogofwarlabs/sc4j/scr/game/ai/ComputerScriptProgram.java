@@ -12,7 +12,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Resolves original strategy IDs using the 16-byte and 8-byte program directories.
+ * Holds the main and the expansion AI script buffers and finds a script by its ID in their directories (16-byte entries in the main
+ * program, 8-byte entries in the expansion program).
  * <p>
  * The state snapshot holds the two script buffers ({@link #writeSnapshot}), with a mark in place of a buffer that no write changed.
  */
@@ -161,9 +162,9 @@ final class ComputerScriptProgram implements SnapshotContributor {
 
 
     /**
-     * Finds a strategy ID in the main directory, then in the expansion directory.
+     * Finds an AI script ID in the main directory, then in the expansion directory.
      *
-     * @param id the strategy ID
+     * @param id the AI script ID
      * @return the program index in the upper 32 bits and the script address in the lower 32 bits, or {@code -1} if no directory entry with a nonzero address has the ID
      * @throws IllegalArgumentException if the entry's address is outside its resource
      */

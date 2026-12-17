@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Validates saved-file startup headers and splits the remaining independent body layout.
  * <p>
- * The sizes below are recorded independently of the production sections, because the layout itself is the save-file contract that the comparisons
+ * The sizes below are recorded independently of the production sections, because the layout itself is the saved game format that the comparisons
  * check.
  */
 public final class SaveGameLayoutCheck {

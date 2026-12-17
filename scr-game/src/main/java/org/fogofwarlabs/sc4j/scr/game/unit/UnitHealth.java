@@ -14,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Applies shared hit-point writes, strength refresh and pooled damage overlays, and reads the maximum hit points of a unit
- * ({@link #getMaximumHitPoints}), which every read of a unit's maximum goes through.
+ * Reads the maximum hit points of a unit and writes its hit points with the health bar, damage overlay and strength updates. Every read of a
+ * unit's maximum hit points goes through {@link #getMaximumHitPoints}.
  */
 public final class UnitHealth {
     /**
@@ -81,11 +81,12 @@ public final class UnitHealth {
     }
 
     /**
-     * Sets the hit points of a unit, capped at its maximum, and refreshes its health bar, damage overlays and strength.
+     * Sets the hit points of a unit, capped at its maximum. A selected sprite that the local player sees marks its health bar for redrawing; a
+     * completed unit also updates its damage overlays ({@link #updateDamageOverlays}) and its strength.
      *
      * @param unit             the receiving unit
-     * @param hitPoints        the requested health with eight fractional bits
-     * @param instructionLimit the image creation instruction budget
+     * @param hitPoints        the requested hit points with eight fractional bits
+     * @param instructionLimit the iscript instruction limit of the created images
      * @throws IllegalStateException         if the unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the strength tables are not initialized
@@ -120,10 +121,15 @@ public final class UnitHealth {
 
 
     /**
-     * Updates the small and large flame image states using the damage-overlay table.
+     * Updates the flame images of a unit to the damage state of its hit points. The upper two thirds of the maximum hit points split into one step
+     * more than the main image has damage overlays; the damage state counts the whole steps above one third of the maximum, and the overlay count
+     * follows it. A main image without damage overlays leaves the unit unchanged.
+     * <p>
+     * Each step of damage turns a small flame into a large one at its overlay position, or adds a small flame at a random free position. Each step
+     * of repair turns a large flame into a small one, or removes a small flame.
      *
      * @param unit             the damaged or repaired unit
-     * @param instructionLimit the image creation instruction budget
+     * @param instructionLimit the iscript instruction limit of the created images, which also bounds the position search
      * @throws IllegalStateException         if the main image is absent, overlay data cannot be loaded, or the position search finds no usable position or exceeds its instruction limit
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the image pool is not initialized

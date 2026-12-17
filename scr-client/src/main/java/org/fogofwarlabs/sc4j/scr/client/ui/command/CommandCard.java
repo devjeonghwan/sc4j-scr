@@ -23,9 +23,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Models the nine command-card slots from the local selection and game state.
- * Replay or interface sets take priority over mixed-selection and active-unit sets. Conditions are walked in table order to fill each position;
- * icon changes cancel held slot presses. The model changes interface state only.
+ * Models the nine command card slots from the local selection and the game state.
+ * <p>
+ * A replay set or an interface set comes before a mixed-selection set and the active unit's set. The refresh tests the conditions in table order
+ * to fill each position, and an icon change cancels a held slot press. The model changes only local interface state.
  */
 public final class CommandCard {
     /**
@@ -54,7 +55,8 @@ public final class CommandCard {
      */
     public static final int DISABLED = 2;
     /**
-     * The slot state of a button whose condition reached state without an established domain meaning.
+     * The slot state of a button whose condition cannot be evaluated: {@link ButtonConditionEvaluator#evaluate} threw
+     * {@link UnsupportedOperationException}.
      */
     public static final int UNRESOLVED = 3;
 
@@ -218,7 +220,7 @@ public final class CommandCard {
     }
 
     /**
-     * Returns how often an icon change canceled a held slot press.
+     * Returns how often an icon change cancelled a held slot press.
      * A hotkey press remains active only while its slot keeps the same icon.
      *
      * @param slot the slot from {@code 0} through {@code 8}
@@ -285,7 +287,7 @@ public final class CommandCard {
             return this.addTrainButtons(set, NO_BUTTONS);
         }
 
-        // A changed table drops the conversions of the arrays it no longer holds.
+        // A changed table drops the conversions of the arrays it does not hold.
         if (host.getRevision() != this.hostRevision) {
             this.hostRevision = host.getRevision();
             this.hostSets.keySet().removeIf(array -> !isHeld(host, array));
@@ -416,7 +418,7 @@ public final class CommandCard {
      * @param speedSetting  the game speed setting index for the replay conditions
      * @param replaySpeed   the replay speed multiplier for the replay conditions
      * @param placementMode whether building placement is active
-     * @param targetingMode whether a targeting mode is active (byte)
+     * @param targetingMode whether a targeting mode is active
      */
     public void update(@NotNull InterfaceSelection selection,
                        @NotNull Perspective perspective,
@@ -604,8 +606,8 @@ public final class CommandCard {
     }
 
     /**
-     * Walks conditions in table order and fills each matching button position.
-     * Unresolved conditions mark the slot unresolved; negative conditions select the disabled string.
+     * Tests the conditions in table order and fills each matching button position.
+     * A condition that cannot be evaluated marks the slot {@link #UNRESOLVED}; a disabled result selects the disabled string.
      *
      * @param selection the local selection
      * @param replay    whether the replay perspective is shown

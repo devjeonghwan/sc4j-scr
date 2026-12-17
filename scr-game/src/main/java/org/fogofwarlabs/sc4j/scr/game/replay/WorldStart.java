@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Holds the inputs of the ordered world initialization of a replay or live game that are not part of the rest of its setup: the unit creation
+ * Holds the inputs of the world initialization of a replay or live game that are not part of the rest of its setup: the unit creation
  * context, the replay and its embedded map, the shared vision and the local comparison mask, the replay flags, the team slot races, the viewport
  * and the script budget. A setup that has one ({@link GameSetup#getWorldStart()}) starts its world inside the game's creation: the initializer of
  * the SC:R definition ({@link #INITIALIZER}) builds the world and its terrain and attaches the map to the engine game, and the definition's map
@@ -91,17 +91,17 @@ public final class WorldStart {
     /**
      * Creates a {@link WorldStart} instance.
      *
-     * @param context          the established constructor and completion inputs
+     * @param context          the unit creation context
      * @param replay           the accepted replay
-     * @param mapFile          the ordered embedded map sections
-     * @param sharedVision     the twelve established shared-vision masks
+     * @param mapFile          the replay's map, with its sections in order
+     * @param sharedVision     the twelve shared-vision masks
      * @param comparisonMask   the local comparison mask while the map objects are created
      * @param replayFlag       whether the session plays a replay
      * @param replayOrObserver whether the session starts a replay or observer view
      * @param teamSlotRaces    the eight slot races in lobby order, or {@code null} outside team games
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the checked script execution bound
+     * @param instructionLimit the script instruction budget
      */
     WorldStart(@NotNull UnitCreationContext context, @NotNull ReplayFile replay, @NotNull ChkFile mapFile,
                int @NotNull [] sharedVision, int comparisonMask, boolean replayFlag, boolean replayOrObserver, int @Nullable [] teamSlotRaces,
@@ -124,7 +124,7 @@ public final class WorldStart {
     }
 
     /**
-     * @return the established constructor and completion inputs
+     * @return the unit creation context
      */
     @NotNull UnitCreationContext getContext() {
         return this.context;
@@ -138,14 +138,14 @@ public final class WorldStart {
     }
 
     /**
-     * @return the ordered embedded map sections
+     * @return the replay's map, with its sections in order
      */
     @NotNull ChkFile getMapFile() {
         return this.mapFile;
     }
 
     /**
-     * @return the twelve established shared-vision masks
+     * @return the twelve shared-vision masks
      */
     int @NotNull [] getSharedVision() {
         return this.sharedVision;
@@ -194,7 +194,7 @@ public final class WorldStart {
     }
 
     /**
-     * @return the checked script execution bound
+     * @return the script instruction budget
      */
     int getInstructionLimit() {
         return this.instructionLimit;

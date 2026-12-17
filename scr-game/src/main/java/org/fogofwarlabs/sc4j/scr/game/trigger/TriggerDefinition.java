@@ -347,7 +347,7 @@ public final class TriggerDefinition implements TriggerRecords {
      * <p>
      * Serves each of the {@code 16} conditions of the record, also those from the count on.
      *
-     * @param index the condition index, {@code 0} up to the count minus one
+     * @param index the condition index, {@code 0} up to {@code 15}
      * @return the condition
      * @throws IndexOutOfBoundsException if the index is out of range
      */
@@ -377,7 +377,7 @@ public final class TriggerDefinition implements TriggerRecords {
      * <p>
      * Serves each of the {@code 64} actions of the record, also those from the count on.
      *
-     * @param index the action index, {@code 0} up to the count minus one
+     * @param index the action index, {@code 0} up to {@code 63}
      * @return the action
      * @throws IndexOutOfBoundsException if the index is out of range
      */

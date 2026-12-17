@@ -40,7 +40,7 @@ public final class ScrWorldPass {
     public static final @NotNull String FINISH_SECTION = "scene finish";
 
     /**
-     * What the SC:R world layers read from the client for a frame, the colors the players are shown with included.
+     * What the SC:R world layers read from the client for a frame, the colours the players are shown with included.
      */
     public interface Context extends WorldSceneExtraction.ShownColors {
         /**

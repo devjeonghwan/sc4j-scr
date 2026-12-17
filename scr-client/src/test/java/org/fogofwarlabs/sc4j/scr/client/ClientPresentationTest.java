@@ -122,14 +122,14 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Called when a chat or whisper line is written.
+         * Called when a formatted chat or whisper line is written.
          *
-         * @param line      the formatted line bytes
-         * @param style     the color code of the line
-         * @param color     the packed starting color, or {@code 0}
-         * @param sender    the sender slot
-         * @param textStart the index of the sender's text in the line
-         * @param source    the kind of the text, or {@code null}
+         * @param line      the formatted line bytes, the same array the {@link MessageLines.TextListener} receives next
+         * @param style     the line's colour code ({@link MessageLines#STYLE_CHAT_TEXT} or {@link MessageLines#STYLE_WHISPER})
+         * @param color     the packed {@code 0xRRGGBBAA} starting colour (the sender's player colour), or {@code 0}
+         * @param sender    the sender slot, or {@link MessageLines#NO_SENDER_SLOT} for a whisper of a player outside the game
+         * @param textStart the index of the text in the line, after the sender prefix
+         * @param source    the kind of the text the {@link MessageLines.TextListener} receives, or {@code null} for a line it does not receive
          */
         @Override
         public void onChatWritten(byte @NotNull [] line, int style, int color, int sender, int textStart, MessageLines.@Nullable TextSource source) {
@@ -140,10 +140,10 @@ final class ClientPresentationTest {
          * Called when a line with the text of another player or of the map is written.
          *
          * @param source    the kind of the text
-         * @param sender    the sender slot
+         * @param sender    the sender slot, or {@link MessageLines#NO_SENDER_SLOT} for a whisper from a player outside the game and for trigger text
          * @param line      the formatted line bytes
-         * @param textStart the index of the text in the line
-         * @param firstLine the rotating line of the first piece
+         * @param textStart the index of the text in the line, after the sender prefix
+         * @param firstLine the rotating line of the first piece; each next piece is on the next rotating line
          * @param lineCount the number of pieces
          */
         @Override
@@ -154,9 +154,10 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Called when a piece of a message is written to a rotating line or a text to the system line.
+         * Called when a piece of any message is written to a rotating line, before {@link #onTextWritten} reports the message, and when a
+         * text is written to the system line.
          *
-         * @param line the line
+         * @param line the rotating line or {@link MessageLines#SYSTEM_LINE}
          */
         @Override
         public void onLineWritten(int line) {
@@ -164,9 +165,11 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Called when a memory write changes a byte of a line; a line counts once per frame step.
+         * Called when an EUD write ({@link MessageLines#writeByte}) changes a byte of a rotating line or of the system line.
+         * <p>
+         * Records a line once per frame step.
          *
-         * @param line the line
+         * @param line the rotating line or {@link MessageLines#SYSTEM_LINE}
          */
         @Override
         public void onLineMemoryWritten(int line) {
@@ -225,10 +228,12 @@ final class ClientPresentationTest {
         }
 
         /**
+         * Called after a tick ran, for the first time or again after a restore.
+         * <p>
          * Alerts and destroys the SCV in an armed tick.
          *
-         * @param engineGame the game after the tick
-         * @param tick       the tick
+         * @param engineGame the game in its state after the tick
+         * @param tick       the tick, {@code 0} for the first
          */
         @Override
         public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame, int tick) {
@@ -278,7 +283,7 @@ final class ClientPresentationTest {
 
         /**
          * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
-         * building type.
+         * building type ({@link LocalInterfaceMode#recheckPlacement}).
          */
         @Override
         public void recheckPlacement() {
@@ -286,7 +291,7 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Leaves building placement.
+         * Leaves building placement ({@link LocalInterfaceMode#leavePlacement}).
          */
         @Override
         public void leavePlacement() {
@@ -294,7 +299,7 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Leaves building placement and targeting.
+         * Leaves building placement and targeting ({@link LocalInterfaceMode#leaveModes}).
          */
         @Override
         public void leaveModes() {
@@ -338,9 +343,9 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Presents a trigger event other than a sound or a transmission.
+         * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
          *
-         * @param kind   the event kind
+         * @param kind   the event kind ({@link TriggerEvents})
          * @param first  the first value
          * @param second the second value
          * @param third  the third value
@@ -352,7 +357,7 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Plays the sound of a trigger.
+         * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
          *
          * @param path the sound file path
          * @return {@link Handle#NONE}
@@ -365,11 +370,11 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Shows the talking portrait of a transmission.
+         * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
          *
          * @param unitType             the unit type of the portrait
-         * @param positionX            the horizontal position of the speaking unit
-         * @param positionY            the vertical position of the speaking unit
+         * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
+         * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
          * @param durationMilliseconds the duration of the transmission
          * @return {@link Handle#NONE}
          */
@@ -396,7 +401,7 @@ final class ClientPresentationTest {
          * Presents a command error.
          *
          * @param event the error
-         * @param unit  the unit of the error, or {@code null}
+         * @param unit  the unit of the error, or {@code null} for an error without an allocated unit or without a unit pool
          */
         @Override
         public void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
@@ -408,7 +413,7 @@ final class ClientPresentationTest {
          *
          * @param owner     the owner of the damaged unit
          * @param poolIndex the pool slot of the damaged unit
-         * @param unit      the damaged unit, or {@code null}
+         * @param unit      the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
          * @param positionX the horizontal map position of the alert
          * @param positionY the vertical map position of the alert
          */
@@ -424,7 +429,7 @@ final class ClientPresentationTest {
          * Presents a unit notification.
          *
          * @param event the notification
-         * @param unit  the unit of the notification, or {@code null}
+         * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
          */
         @Override
         public void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
@@ -452,9 +457,11 @@ final class ClientPresentationTest {
         }
 
         /**
-         * Presents the outcome screen of the local player; the live game retains the first one.
+         * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
+         * <p>
+         * Records the outcome that the live game retains as its first one.
          *
-         * @param outcome the outcome screen
+         * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
          */
         @Override
         public void presentOutcome(int outcome) {
@@ -727,6 +734,9 @@ final class ClientPresentationTest {
         link.getMessageLines().setTextListener(recording);
         session.setLocalInterfaceMode(new LocalInterfaceMode() {
             /**
+             * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for
+             * its building type. Nothing happens outside placement.
+             * <p>
              * Records the request.
              */
             @Override
@@ -735,6 +745,8 @@ final class ClientPresentationTest {
             }
 
             /**
+             * Leaves building placement. Nothing happens outside placement.
+             * <p>
              * Records the request.
              */
             @Override
@@ -743,6 +755,8 @@ final class ClientPresentationTest {
             }
 
             /**
+             * Leaves building placement and targeting.
+             * <p>
              * Records the request.
              */
             @Override

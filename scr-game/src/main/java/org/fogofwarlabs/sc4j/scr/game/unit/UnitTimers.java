@@ -42,7 +42,7 @@ public final class UnitTimers {
      */
     private static final int ARCHON_SUMMON_MAXIMUM_ENERGY = 50 << FIXED_POINT_FRACTION_BITS;
     /**
-     * The damage a heavily damaged Terran building ({@link UnitQueries#isHeavilyDamaged}) takes per frame.
+     * The damage a heavily damaged Terran building ({@link UnitQueries#isHeavilyDamaged}) takes per frame, with eight fraction bits.
      */
     private static final int BURN_DAMAGE = 20;
     /**
@@ -82,8 +82,8 @@ public final class UnitTimers {
     }
 
     /**
-     * Advances the byte cooldowns, then the shield regeneration, the periodic status checks and the completed-unit maintenance. Shield and
-     * energy values keep eight fractional bits. Byte and WORD counters wrap at their stored widths.
+     * Advances the BYTE cooldowns, then the shield regeneration, the periodic status checks and the completed-unit maintenance, without an
+     * iscript instruction limit. Shield, hit point and energy values keep eight fraction bits. BYTE and WORD counters wrap at their stored widths.
      *
      * @param unit the unit to update
      * @throws NullPointerException          if the world was built without game data
@@ -94,10 +94,10 @@ public final class UnitTimers {
     }
 
     /**
-     * Advances unit timers with an explicit budget for health-regeneration images.
+     * Advances the timers of a unit as {@link #update(Unit)} does, with an iscript instruction limit.
      *
      * @param unit             the unit to update
-     * @param instructionLimit the image creation instruction budget
+     * @param instructionLimit the iscript instruction limit
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit has no sprite
      */

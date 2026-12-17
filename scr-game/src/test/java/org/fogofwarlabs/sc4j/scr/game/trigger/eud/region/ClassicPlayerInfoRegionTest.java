@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the slot index of a classic player record whose commands act for the force leader's slot.
+ * Checks the player slot of a classic player record whose commands act for the force leader's slot.
  */
 final class ClassicPlayerInfoRegionTest {
     private static final int TEAMMATE_SLOT = 0;

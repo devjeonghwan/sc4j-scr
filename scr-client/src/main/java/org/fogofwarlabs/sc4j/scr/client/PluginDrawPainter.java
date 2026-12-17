@@ -195,7 +195,8 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
     }
 
     /**
-     * Measures a text in the game's interface fonts.
+     * Measures a text: the width of its widest line, the lines broken at line feeds; colour codes do not advance. The text is measured in the
+     * game's interface fonts.
      *
      * @param text the text
      * @param font the font

@@ -161,7 +161,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
          * @param game    the game
          * @param player  the issuing player
          * @param command the command
-         * @throws UnsupportedOperationException always
+         * @throws UnsupportedOperationException if called
          */
         @Override
         public void execute(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, @NotNull Player player, @NotNull CommandGroup command) {

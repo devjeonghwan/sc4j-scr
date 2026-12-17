@@ -140,7 +140,7 @@ final class FogCellGrid {
 
 
     /**
-     * Reads the tile levels from the tile flags and rebuilds the cells of the tiles whose filtered level may have changed; a new map size or
+     * Reads the tile levels from the tile flags and rebuilds the cells of the tiles whose filtered level may have changed; a changed map size or
      * table rebuilds every cell.
      *
      * @param tileFlags     the current tile flag DWORD for each row-major tile index

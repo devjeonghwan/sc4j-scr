@@ -14,15 +14,15 @@ public final class TriggerPlayerSelectors {
      */
     public static final int CURRENT_PLAYER = 13;
     /**
-     * The current player's enemies.
+     * The players other than the current player that the current player treats as enemies.
      */
     public static final int FOES = 14;
     /**
-     * The current player's allies.
+     * The players other than the current player that the current player is allied with, with allied victory.
      */
     public static final int ALLIES = 15;
     /**
-     * The neutral players of the current player.
+     * The players other than the current player that the current player is allied with, without allied victory.
      */
     public static final int NEUTRAL_PLAYERS = 16;
     /**
@@ -46,7 +46,7 @@ public final class TriggerPlayerSelectors {
      */
     public static final int FORCE_4 = 21;
     /**
-     * The players without allied victory.
+     * The players other than the current player without mutual allied victory with the current player.
      */
     public static final int NON_ALLIED_VICTORY_PLAYERS = 26;
     /**

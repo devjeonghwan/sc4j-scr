@@ -126,8 +126,9 @@ public final class PathObstacleCollector {
     /**
      * Checks whether a candidate unit blocks the local path of a moving unit.
      * <p>
-     * A moving candidate blocks only when it is the selected unit or when moving units are included; the four door types never block; otherwise the
-     * movement blocking rules of {@link UnitCollisionRules#isBlockingMovement(Unit, Unit)} decide.
+     * A moving candidate blocks only when it is the selected unit or when moving units are included; a type that never blocks a local path
+     * ({@link ScrUnitTypeView#isPathTransparent}) never blocks; otherwise the movement blocking rules of
+     * {@link UnitCollisionRules#isBlockingMovement(Unit, Unit)} decide.
      *
      * @param rules             the collision rules of the game
      * @param units             the unit type table

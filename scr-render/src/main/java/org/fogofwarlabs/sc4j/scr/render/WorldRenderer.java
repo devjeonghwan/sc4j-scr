@@ -23,7 +23,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Draws classic terrain, explicit image frames, image effects and overlays through the render passes of a graphics device. The caller owns
+ * Draws SD terrain, image frames, image effects and overlays through the render passes of a graphics device. The caller owns
  * the device and borrowed storage and uses this renderer on the device's thread. Each flush draws in a pass of its own, so the device is free
  * for other passes and canvases between this renderer's calls.
  */
@@ -63,7 +63,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private static final @NotNull String SHADER_PROGRAM_NAME = "Renderer";
     /**
-     * The components of the vertex attributes of the classic world programs: position, texture coordinates, color and palette row.
+     * The components of the vertex attributes of the world programs: position, texture coordinates, color and palette row.
      */
     private static final int POSITION_COMPONENTS = 2;
     private static final int COORDINATES_COMPONENTS = 2;
@@ -73,7 +73,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int COLOR_OFFSET = COORDINATES_OFFSET + COORDINATES_COMPONENTS;
     private static final int PALETTE_ROW_OFFSET = COLOR_OFFSET + COLOR_COMPONENTS;
     /**
-     * The floats of one vertex of the classic world programs.
+     * The floats of one vertex of the world programs.
      */
     static final int VERTEX_FLOATS = PALETTE_ROW_OFFSET + PALETTE_ROW_COMPONENTS;
     /**
@@ -81,7 +81,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     static final int QUAD_FLOATS = GraphicsDevice.QUAD_VERTICES * VERTEX_FLOATS;
     /**
-     * The vertex layout of the classic world programs: position, texture coordinates, color and palette row.
+     * The vertex layout of the world programs: position, texture coordinates, color and palette row.
      */
     static final @NotNull VertexLayout VERTEX_LAYOUT = VertexLayout.of(POSITION_COMPONENTS, COORDINATES_COMPONENTS, COLOR_COMPONENTS,
                                                                        PALETTE_ROW_COMPONENTS);
@@ -253,7 +253,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int REFRACTION_READ_EXTENSION = 9;
 
     /**
-     * The classic graphics' render scale limit: one target pixel per game pixel.
+     * The SD graphics' render scale limit: one target pixel per map pixel.
      */
     private static final int CLASSIC_SCALE_LIMIT = 1;
     /**
@@ -589,8 +589,8 @@ public final class WorldRenderer implements AutoCloseable {
      *
      * @param windowWidth  the window view width
      * @param windowHeight the window view height
-     * @param gameWidth    the game view width in game pixels
-     * @param gameHeight   the game view height in game pixels
+     * @param gameWidth    the game view width in map pixels
+     * @param gameHeight   the game view height in map pixels
      * @param limit        the asset-scale limit, or {@code 0} for none
      * @return the integer render scale
      */
@@ -681,7 +681,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Creates a vertex buffer of the classic world programs' layout ({@link #VERTEX_LAYOUT}) with room for some vertices.
+     * Creates a vertex buffer of the world programs' layout ({@link #VERTEX_LAYOUT}) with room for some vertices.
      *
      * @param device   the graphics device
      * @param vertices the vertex count
@@ -696,7 +696,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Allocates native memory for some vertices of the classic world programs' layout.
+     * Allocates native memory for some vertices of the world programs' layout.
      *
      * @param vertices the vertex count
      * @return the empty buffer
@@ -902,7 +902,7 @@ public final class WorldRenderer implements AutoCloseable {
     private int worldTargetHeight;
 
     /**
-     * The largest world render scale: {@code 1} for classic graphics, {@code 2} for HD2 and {@code 4} for HD.
+     * The largest world render scale: {@code 1} for SD, {@code 2} for HD2 and {@code 4} for HD.
      */
     private int renderScaleLimit;
     /**
@@ -926,7 +926,7 @@ public final class WorldRenderer implements AutoCloseable {
     private boolean sdInterfaceDeferred;
 
     /**
-     * The SD target at one pixel per game pixel, holding the world and the interface.
+     * The SD target at one pixel per map pixel, holding the world and the interface.
      */
     private @Nullable RenderTarget sdSourceTarget;
     private @Nullable Texture sdSourceTexture;
@@ -948,7 +948,7 @@ public final class WorldRenderer implements AutoCloseable {
     private boolean shadowStacking;
 
     /**
-     * The vertex color of classic frame quads: opaque white, or a translucency for the placement ghost.
+     * The vertex color of SD frame quads: opaque white, or a translucency for the placement ghost.
      */
     private int entryColor;
     /**
@@ -1155,10 +1155,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns a unit's base image index from the loaded graphics tables.
+     * Returns the base image of a unit type from the loaded graphics tables.
      *
-     * @param unitType the DAT unit type
-     * @return the DAT image index
+     * @param unitType the unit type ID
+     * @return the image index, {@code -1} if the type has no image
      * @throws IllegalStateException if no map is loaded
      */
     public int getUnitImageIndex(int unitType) {
@@ -1166,11 +1166,11 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Reads the installed GRP frame count of an image without decoding its pixel data.
+     * Returns the frame count of an image's sprite sheet ({@link RenderAssets#getImageFrameCount}).
      *
      * @param imageIndex the image type index
-     * @return the number of explicit GRP frames
-     * @throws IOException           if the image cannot be loaded
+     * @return the number of frames of the image's sprite sheet
+     * @throws IOException           if the image index is outside the image types or its sprite sheet cannot be loaded
      * @throws IllegalStateException if no map is loaded
      */
     public int getImageFrameCount(int imageIndex) throws IOException {
@@ -1178,11 +1178,11 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Reads a unit's base image frame count without decoding its pixel data.
+     * Returns the frame count of the sprite sheet of a unit type's base image.
      *
-     * @param unitType the DAT unit type
-     * @return the number of explicit GRP frames
-     * @throws IOException           if the sprite cannot be loaded
+     * @param unitType the unit type ID
+     * @return the number of frames of the base image's sprite sheet
+     * @throws IOException           if the unit type has no base image or its sprite sheet cannot be loaded
      * @throws IllegalStateException if no map is loaded
      */
     public int getUnitFrameCount(int unitType) throws IOException {
@@ -1206,7 +1206,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns the packed offset from the image canvas center to its classic frame rectangle's top-left corner.
+     * Returns the packed offset from the image canvas center to its SD frame rectangle's top-left corner.
      *
      * @param imageIndex the image ID
      * @param frameIndex the current frame
@@ -1326,14 +1326,14 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @return the screen pixels per world pixel of the current frame
+     * @return the screen pixels per map pixel of the current frame
      */
     public float getScale() {
         return this.scale;
     }
 
     /**
-     * Sets the largest world render scale, with classic graphics normally using one target pixel per game pixel.
+     * Sets the largest world render scale: {@code 1} (one target pixel per map pixel) for the SD graphics, {@code 2} for HD2 and {@code 4} for HD.
      *
      * @param limit the largest scale, {@code 1}, {@code 2} or {@code 4}
      * @throws IllegalArgumentException if the limit is below {@code 1}
@@ -1392,12 +1392,12 @@ public final class WorldRenderer implements AutoCloseable {
 
 
     /**
-     * Tests whether the nonnegative frame index lies within the image's unsigned GRP frame count.
+     * Checks whether a frame index is a frame of the image's sprite sheet.
      *
      * @param imageIndex the image type index
      * @param frameIndex the image's frame index
-     * @return {@code true} if the frame is within the image's GRP, {@code false} otherwise
-     * @throws IOException           if the image does not resolve to an available GRP
+     * @return {@code true} if the frame index is from {@code 0} to below the frame count, {@code false} otherwise
+     * @throws IOException           if the image index is outside the image types or its sprite sheet cannot be loaded
      * @throws IllegalStateException if no map is loaded
      */
     public boolean isDrawnFrame(int imageIndex, int frameIndex) throws IOException {
@@ -1405,7 +1405,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns whether an image's classic GRP frame repeats the frame before it (same line data).
+     * Checks whether an image's GRP frame repeats the frame before it (same line data).
      *
      * @param imageIndex the image ID
      * @param frameIndex the current frame
@@ -1418,11 +1418,11 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Decodes a classic image frame on its full canvas.
+     * Decodes an SD image frame on its full canvas, from the override sheet ({@link #setImageSheet}) while one is set.
      *
      * @param imageIndex the image ID
      * @param frameIndex the GRP frame
-     * @return the decoded classic frame (full canvas), or {@code null} before the map's assets are loaded
+     * @return the decoded SD frame (full canvas), or {@code null} before the map's assets are loaded
      * @throws IOException if the image or frame is unavailable
      */
     public @Nullable ClassicFrame decodeImageFrame(int imageIndex, int frameIndex) throws IOException {
@@ -1445,10 +1445,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Tests whether the loaded image's SD texture carries a baked remap.
+     * Checks whether an image draws the baked remap of its SD texture ({@link RenderAssets#hasBakedRemap}).
      *
      * @param imageIndex the image ID
-     * @return {@code true} if the image has a baked remap, {@code false} otherwise or before the map's assets are loaded
+     * @return {@code true} if the image draws a baked remap and no override sheet is set, {@code false} otherwise or before the map's assets are loaded
      */
     boolean hasBakedRemap(int imageIndex) {
         return this.imageSheet == null && this.assets != null && this.assets.hasBakedRemap(imageIndex);
@@ -1478,7 +1478,7 @@ public final class WorldRenderer implements AutoCloseable {
 
 
     /**
-     * Loads terrain and graphics tables, replacing any previously loaded map.
+     * Loads the terrain and graphics tables of a map, replacing the loaded map.
      * <p>
      * A failed asset decode leaves no partially rendered map. The caller retains ownership of the provider.
      *
@@ -1540,10 +1540,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Uploads the palette rows of a newly loaded map: rows {@code 1..16} remap by color index; rows {@code 17..28} by player, from the game context's
-     * live rows ({@link #setPlayerColorRows}), which start as the rows of colors {@code 0..11}.
+     * Uploads the palette rows of the map being loaded: rows {@code 1..16} remap by color index; rows {@code 17..28} by player, from the game
+     * context's live rows ({@link #setPlayerColorRows}), which start as the rows of colors {@code 0..11}.
      *
-     * @param loadedAssets the assets of the new map
+     * @param loadedAssets the assets of the map being loaded
      */
     private void uploadPalette(@NotNull RenderAssets loadedAssets) {
         byte[] colorRows = loadedAssets.copyIndexedPalette();
@@ -1576,9 +1576,9 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Uploads the tileset lighting tables of a newly loaded map as one texture of consecutive rows.
+     * Uploads the tileset lighting tables of the map being loaded as one texture of consecutive rows.
      *
-     * @param loadedAssets the assets of the new map
+     * @param loadedAssets the assets of the map being loaded
      * @throws IOException if a lighting table is missing, malformed or not {@code 256} columns wide
      */
     private void uploadLightingTables(@NotNull RenderAssets loadedAssets) throws IOException {
@@ -1617,7 +1617,7 @@ public final class WorldRenderer implements AutoCloseable {
      * @param viewHeight        the world viewport height
      * @param cameraX           the world coordinate at the viewport's left edge
      * @param cameraY           the world coordinate at the viewport's top edge
-     * @param scale             the screen pixels per world pixel
+     * @param scale             the screen pixels per map pixel
      * @throws IllegalStateException if the renderer is closed or the frame dimensions are invalid
      */
     public void beginFrame(int framebufferWidth, int framebufferHeight, int viewWidth, int viewHeight, float cameraX, float cameraY, float scale) {
@@ -1649,7 +1649,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.maximumTargetSize = Math.max(1, Math.min(capabilities.getMaximumTextureSize(), viewportLimit));
         }
 
-        // Classic graphics present through a target of twice the world target's size (presentSd).
+        // SD graphics present through a target of twice the world target's size (presentSd).
         int targetLimit = this.renderScaleLimit == CLASSIC_SCALE_LIMIT ? this.maximumTargetSize / SD_COMPOSE_SCALE : this.maximumTargetSize;
 
         renderScale = Math.min(renderScale, targetLimit * scale / Math.max(framebufferWidth, framebufferHeight));
@@ -1662,12 +1662,12 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.bindWorldTarget(targetWidth, targetHeight);
 
-        // Uses linear window filtering for a scaled HD target; classic graphics use the selected SD filter mode.
+        // Uses linear window filtering for a scaled HD target; SD graphics use the selected SD filter mode.
         TextureSampling filter = this.renderScaleLimit > CLASSIC_SCALE_LIMIT && targetWidth != framebufferWidth
                                  ? TextureSampling.LINEAR
                                  : TextureSampling.NEAREST;
 
-        // Classic graphics sample the world into the 2x target with the SD filter table's first byte.
+        // SD graphics sample the world into the 2x target with the SD filter table's first byte.
         if (this.renderScaleLimit == CLASSIC_SCALE_LIMIT) {
             filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? TextureSampling.LINEAR : TextureSampling.NEAREST;
         }
@@ -1943,9 +1943,9 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Draws a unit's base image at frame {@code 0}; this is a static preview, not an animation decision.
+     * Draws a unit type's base image at frame {@code 0}; this is a static preview, not an animation decision.
      *
-     * @param unitType    the DAT unit type
+     * @param unitType    the unit type ID
      * @param playerColor the player color index from {@code 0} through {@code 15}
      * @param worldX      the canvas center world coordinate
      * @param worldY      the canvas center world coordinate
@@ -1956,10 +1956,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Draws an explicit frame of a unit's base image without advancing animation or simulation.
+     * Draws one frame of a unit type's base image without advancing animation or simulation.
      *
-     * @param unitType    the DAT unit type
-     * @param frameIndex  the explicit GRP frame index
+     * @param unitType    the unit type ID
+     * @param frameIndex  the GRP frame index
      * @param playerColor the player color index from {@code 0} through {@code 15}
      * @param worldX      the canvas center world coordinate
      * @param worldY      the canvas center world coordinate
@@ -1973,9 +1973,9 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Draws an explicit image frame centered at the given world position.
+     * Draws an image frame centered at a world position.
      *
-     * @param imageIndex  the DAT image index
+     * @param imageIndex  the image type index
      * @param frameIndex  the GRP frame index
      * @param playerColor the player color index from {@code 0} through {@code 15}
      * @param worldX      the canvas center world coordinate
@@ -2204,8 +2204,8 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Sets whether the paused game's gray applies: the screen palette and the player rows are gray while retaining remapping indices, so every
      * drawing from the palette is gray; with a render scale limit above {@code 1} (the HD graphics) the world frame is also composed gray, so the
-     * terrain, units, effects and fog drawn in direct colors are gray too. The interface art drawn in direct colors keeps its colors. A newly
-     * loaded map clears it.
+     * terrain, units, effects and fog drawn in direct colors are gray too. The interface art drawn in direct colors keeps its colors. Loading a
+     * map clears it.
      *
      * @param grayscale whether the gray applies
      */
@@ -2300,7 +2300,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a coverage-scaled shadow, using stacked blending or the composite shadow mask.
      *
-     * @param imageIndex the DAT shadow image index
+     * @param imageIndex the shadow image ID
      * @param frameIndex the GRP frame index
      * @param worldX     the canvas center world coordinate
      * @param worldY     the canvas center world coordinate
@@ -2316,7 +2316,7 @@ public final class WorldRenderer implements AutoCloseable {
      * Draws a shadow as {@link #drawShadowImage(int, int, float, float, boolean)} with a multiply alpha that applies without Shadow Stacking
      * ({@link SceneRenderer#getShadowWarpAlpha}): the shadow channel takes the coverage times it.
      *
-     * @param imageIndex    the DAT shadow image index
+     * @param imageIndex    the shadow image ID
      * @param frameIndex    the GRP frame index
      * @param worldX        the canvas center world coordinate
      * @param worldY        the canvas center world coordinate
@@ -2340,7 +2340,8 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Draws an image mask filled with the actual warp texture frame.
+     * Draws an image frame's mask filled with a Warp Texture frame (draw function {@code 12}). While an override sheet is set
+     * ({@link #setImageSheet}), it draws the sheet's frame as a palette image.
      *
      * @param imageIndex   the image ID
      * @param frameIndex   the image frame
@@ -2684,9 +2685,11 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Resolves the world shadow mask before screen-space overlays and selection markers.
+     * Ends the world frame before screen-space overlays: restores the window viewport without the world clipping and resolves the world with its
+     * shadow composite. The HD graphics compose the world into the window. The SD graphics resolve it into the SD target, compose it and present it
+     * unless the present waits for the interface ({@link #setSdInterfaceDeferred}).
      * <p>
-     * Repeated calls have no effect. Callers draw all world images before this boundary.
+     * Repeated calls have no effect. Callers draw all world images before this call.
      */
     public void finishWorld() {
         if (this.worldFinished) {
@@ -2819,7 +2822,8 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Resolves unfinished world rendering, submits overlays and releases the clipping rectangle.
+     * Finishes the world if it is not finished ({@link #finishWorld}), presents a pending SD frame ({@link #presentSd}) and submits the pending
+     * quads.
      */
     public void endFrame() {
         this.finishWorld();
@@ -3210,7 +3214,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Resolves the classic world into the SD target: the world color with the shadow composite, one pixel per target pixel, for the interface to draw
+     * Resolves the SD world into the SD target: the world color with the shadow composite, one pixel per target pixel, for the interface to draw
      * over before {@link #presentSd}.
      */
     private void resolveClassicWorld() {

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
  */
 final class ClassicGameInfoRegionTest {
     /**
-     * The offsets of the game type WORD, the subtype WORD and the turn rate DWORD in the block.
+     * The offsets of the game type WORD, the subtype WORD and the turns-per-second DWORD in the block.
      */
     private static final int GAME_TYPE = 0x28;
     private static final int SUBTYPE = 0x2A;

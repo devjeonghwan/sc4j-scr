@@ -47,7 +47,7 @@ final class ScrGameExtensionTest {
     private static final int MAXIMUM_SEEK_LOOPS = 1000;
 
     /**
-     * The tick a forward-only playback seeks back from and to.
+     * The ticks a forward-only playback seeks back from and to.
      */
     private static final int SEEK_FROM_TICK = 600;
     private static final int SEEK_TO_TICK = 300;

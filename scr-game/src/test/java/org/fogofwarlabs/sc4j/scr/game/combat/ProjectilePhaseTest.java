@@ -143,7 +143,7 @@ final class ProjectilePhaseTest {
     private static final int RELEASED_FRAMES = 60;
 
     /**
-     * The sprite effects the image scripts of the aimed bullets may create.
+     * The sprite effects that the iscripts of the aimed bullets may create.
      */
     private static final int SPRITE_EFFECT_CAPACITY = 16;
 

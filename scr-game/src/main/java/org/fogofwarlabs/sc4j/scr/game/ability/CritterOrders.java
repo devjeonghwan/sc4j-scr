@@ -17,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Executes the wandering order of map critters.
  * <p>
- * Choosing a destination uses the game RNG and movable bounds. After arrival, other critters pause and the Kakaru wanders again immediately; paused
- * critters restart when the order timer expires.
+ * A critter picks a destination in a random direction from the game's random sources, clamped to the map bounds. After arrival, the Kakaru
+ * wanders again at once and other critters pause; a paused critter wanders again when its order timer reaches {@code 0}.
  */
 public final class CritterOrders {
     /**
@@ -41,11 +41,11 @@ public final class CritterOrders {
      */
     private static final int LAST_DIRECTION = 255;
     /**
-     * The wandering distance of every critter but the Kakaru, in pixels.
+     * The wandering distance of every critter but the Kakaru, in map pixels.
      */
     private static final int WANDER_DISTANCE = 32;
     /**
-     * The random wandering distance range of the Kakaru, in pixels.
+     * The random wandering distance range of the Kakaru, in map pixels.
      */
     private static final int KAKARU_MINIMUM_DISTANCE = 160;
     private static final int KAKARU_MAXIMUM_DISTANCE = 640;

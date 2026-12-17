@@ -12,9 +12,9 @@ import java.util.Arrays;
 
 /**
  * Keeps crowded flyers apart: the flyer repulsion. A square grid of cells counts the repulsion flyers in each cell (up to {@code 255}); a flyer
- * in a cell with another flyer turns its repulsion direction now and then, toward its destination and away from the map edges, and its
- * prospective movement step is displaced along that direction. The rules decide which units take part and supply their shown positions and
- * edges ({@link FlyerRepulsionRules}).
+ * in a cell with another flyer turns its repulsion direction each time its countdown runs out, toward its destination and away from the map
+ * edges, and its prospective movement step is displaced along that direction. The rules decide which units take part and supply their shown
+ * positions and edges ({@link FlyerRepulsionRules}).
  * <p>
  * The per-unit state is the repulsion state of the {@link Unit}: the flags (a three-bit countdown to the next turn, bit {@code 3} and a
  * four-bit adjustment index), the eight-bit direction and the cell. A flyer without an adjustment index draws one random value from the game's
@@ -397,7 +397,8 @@ final class FlyerRepulsion {
     }
 
     /**
-     * Enlarges a displacement component by the adjustment when it is small, and reduces it by the adjustment when it is beyond four times it.
+     * Moves a nonzero displacement component away from zero by the adjustment, or toward zero when its magnitude is beyond four times the
+     * adjustment; a zero component stays.
      */
     private static int adjust(int component, int adjustment) {
         if (component > adjustment * ADJUSTMENT_FACTOR) {

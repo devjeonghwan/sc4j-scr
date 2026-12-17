@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains building placement validity and per-tile preview colors.
+ * Retains building placement validity and per-tile preview colours.
  * The hovered footprint starts at the view tile plus the camera tile, advanced when its leading tile lies before the camera.
  * The validity is the native placement test of the view's placement rules for the placing player ({@link ScrPlacementRules#evaluateSite}), which
  * judge fogged tiles from remembered state with the remembered resources of the view ({@link RememberedResources}).

@@ -19,8 +19,8 @@ import java.util.*;
  * Holds the interface selection, its count and active unit.
  * The replay viewer reads the recorded command selection; a local game reads the selection produced by its commands.
  * <p>
- * It is the engine {@link Selection} of the SC:R input: the selection is synchronized game state changed by selection commands, so the engine
- * translator and readers see it through the read-only interface; the slots keep their native holes, and the engine view lists the units in
+ * It is the engine {@link Selection} of the SC:R input. The selection is shared game state that selection commands change, so the engine
+ * translator and other readers see it read-only. The slots keep their native holes; the engine view ({@link #getUnits()}) lists the units in
  * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}).
  */
 public final class InterfaceSelection implements Selection {
@@ -93,7 +93,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return {@link #CAPACITY}
+     * @return the most units the selection holds, {@link #CAPACITY}
      */
     @Override
     public int getCapacity() {
@@ -271,7 +271,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * Reads the synchronized selection of a player from the game state.
+     * Reads the shared selection of a player from the game state. A change of the units or of the shown player counts as a change.
      *
      * @param view   the game view
      * @param player the player slot from {@code 0} through {@code 7}
@@ -306,7 +306,8 @@ public final class InterfaceSelection implements Selection {
     /**
      * Selects explicit units as a local selection change does before its command is sent ({@link LocalSelection#replaceSlots}): the slots before
      * the first empty slot become empty and the units fill the first slots, while the slots after the first empty slot that the units do not reach
-     * keep their units. Increments the refresh count, even when the selected units did not change.
+     * keep their units. Increments the selection count ({@link #getSelectionCount}) and the change count, even when the selected units did not
+     * change.
      *
      * @param player the local player
      * @param units  up to twelve selected units

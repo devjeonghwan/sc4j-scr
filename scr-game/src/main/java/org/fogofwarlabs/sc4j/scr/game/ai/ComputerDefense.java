@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ComputerDefense {
     /**
-     * An incomplete building hit below this fraction (one divided by it) of its life is canceled.
+     * An incomplete building hit below this fraction (one divided by it) of its life is cancelled.
      */
     private static final int CANCEL_LIFE_DIVISOR = 4;
     /**
@@ -162,7 +162,7 @@ public final class ComputerDefense {
      * Applies the computer reaction to a hit of a computer-owned unit.
      * <p>
      * A hit building with a record stores the owner's building hit clock and marks its town; an incomplete building below
-     * a quarter of its life hit directly by a non-worker is canceled, which ends the reaction. An Interceptor attacker is
+     * a quarter of its life hit directly by a non-worker is cancelled, which ends the reaction. An Interceptor attacker is
      * resolved to its Carrier, a loaded attacker to its Bunker, and an attacker cloaked by an Arbiter to the nearest enemy
      * Arbiter. A unit hit directly cloaks when it can, a Lurker burrows, and a transport unloads or returns. Then the unit
      * calls for help, the regions escalate, the attacker region's strength is recorded and the unit responds.
@@ -514,10 +514,9 @@ public final class ComputerDefense {
 
     /**
      * Exposes a unit when its order timer restarts: a unit carrying four or more acid spores exposes itself to the
-     * computer units around it; otherwise the first Interceptor processed in the frame (the flag is cleared at the start
-     * of the unit phase) exposes its Carrier.
+     * computer units around it; otherwise the first Interceptor processed in the frame exposes its Carrier.
      * <p>
-     * The Interceptor alert flag is set only after both Carrier passes return.
+     * The Interceptor alert mark holds the current frame and is set only after both Carrier passes return.
      *
      * @param unit the unit whose order timer restarted
      */

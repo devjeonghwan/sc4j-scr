@@ -7,15 +7,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Places the spaces of the native dialogs on the client's layer stack ({@link ScaledUiSpace}): a screen shows its dialogs in interface pixels
+ * Places the spaces of the native dialogs on the client's layer stack ({@link ScaledUiSpace}): a screen shows its dialogs in interface units
  * that its {@link InterfaceTransform} maps to framebuffer pixels, the client's input works in framebuffer pixels, and the stack routes the pointer
  * in the logical units of the client's surface.
  */
 public final class DialogSpaceUtils {
     /**
-     * Places a space of dialogs where an interface transform shows its interface pixels: the space's origin is the transform's origin and one
+     * Places a space of dialogs where an interface transform shows its interface units: the space's origin is the transform's origin and one
      * unit of the space covers the transform's scale, both converted from framebuffer pixels to the surface's logical units. A point of the
-     * surface then maps to the interface pixel that the transform gives its framebuffer pixel.
+     * surface then maps to the interface unit that the transform gives its framebuffer pixel.
      *
      * @param space     the space of the dialogs
      * @param transform the transform of the screen that shows the dialogs

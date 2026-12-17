@@ -251,7 +251,7 @@ final class StatusButtonPanelTest {
     private static final int HOVER_IDENTITY_CONTROL = 6;
 
     /**
-     * Reads fixture QWORDs and narrows them to the original signed integer fields.
+     * Reads fixture QWORDs and narrows them to the signed integer fields of the capture.
      *
      * @param records the recorded values
      * @param count   the number of fields to read

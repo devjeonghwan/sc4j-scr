@@ -27,9 +27,9 @@ public final class ScrWeaponCooldownModifier extends ScrStatModifier {
     /**
      * Applies this modifier to a value, on the native values. The Devouring One reads no upgrade storage.
      *
-     * @param player          the player slot index of the owner
-     * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
+     * @param player          the player DWORD of the owner, its slot index or any value EUD wrote
+     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
+     * @param weaponTypeIndex unused
      * @param value           the cooldown upgrade steps before this modifier
      * @return the steps, one more if the cooldown upgrade applies
      * @throws UnsupportedOperationException if a Zergling's upgrade applies and the upgrade storage is missing

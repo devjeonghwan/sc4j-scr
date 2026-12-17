@@ -249,7 +249,7 @@ final class IscriptOverlayTest {
      */
     private static final int RANDOM_SEED = 0;
     /**
-     * The sprite type of the owning sprites, which the image scripts do not depend on.
+     * The sprite type of the owning sprites, which the iscripts of the images do not depend on.
      */
     private static final int SPRITE_TYPE = 0;
 

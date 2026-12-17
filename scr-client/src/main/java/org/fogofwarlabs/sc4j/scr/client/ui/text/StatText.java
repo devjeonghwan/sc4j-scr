@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * Holds localized interface strings loaded from {@code stat_txt.json}.
  * String IDs are one-based file positions. Escape sequences are decoded when the table is parsed;
- * button strings retain their hotkey, type and text color control characters.
+ * button strings retain their hotkey, type and text colour control characters.
  */
 public final class StatText {
     /**
@@ -158,7 +158,7 @@ public final class StatText {
     }
 
     /**
-     * Removes the control bytes (text color codes) from a string.
+     * Removes the control bytes (text colour codes) from a string.
      *
      * @param value the string
      * @return the visible characters; line breaks are kept
@@ -250,7 +250,8 @@ public final class StatText {
     /**
      * Reads a string a plugin of the game overrides ({@link ScrGameView#findStatTextOverride}), else from the game's committed table, else the
      * installed string. {@link GameContext#getStatTextBytes} supplies the committed bytes, decoded through {@link LegacyTextUtils}.
-     * A one-byte hotkey prefix is joined to text read at offset two with an intervening NUL character.
+     * A committed string of one byte (a button's hotkey) is joined with a NUL character to the text read from offset
+     * {@link ButtonDefinition#TEXT_START}.
      * <p>
      * While the view's text presenter changes map texts ({@link ScrGameView#presentsMapTexts}), a string the map changed is a map text: an
      * override that differs from the installed string, or a committed string that differs from the installed table
@@ -291,7 +292,7 @@ public final class StatText {
     /**
      * Reads the name of a unit type before the first NUL character.
      *
-     * @param unitType the units.dat type
+     * @param unitType the unit type id
      * @return the unit name
      */
     public @NotNull String getUnitName(int unitType) {
@@ -302,7 +303,7 @@ public final class StatText {
      * Reads the map's unit-type name when present, otherwise the committed or installed unit-name string.
      *
      * @param view     the game view
-     * @param unitType the units.dat type
+     * @param unitType the unit type id
      * @return the unit name
      */
     public @NotNull String getUnitName(@NotNull ScrGameView view, int unitType) {
@@ -318,7 +319,7 @@ public final class StatText {
     /**
      * Reads the rank string of a units.dat sublabel.
      *
-     * @param sublabel the units.dat sublabel
+     * @param sublabel the {@code units.dat} sublabel
      * @return the rank string, or an empty string for sublabel {@code 0}
      */
     public @NotNull String getRank(int sublabel) {

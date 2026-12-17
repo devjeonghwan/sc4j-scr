@@ -46,32 +46,33 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Checks that ticks run again after a restore read and write the same local state as in the first run.
+ * Checks that frames run again after a restore read and write the same local state as in the first run.
  * <p>
- * A tick listener stands in for tick code that writes local state, such as an EUD trigger or a plugin; it runs after the tick's systems.
+ * A tick listener stands in for code that writes local state during a frame, such as an EUD trigger or a plugin; it runs after the frame's
+ * systems.
  */
 @RequiresInstallation
 final class LocalStateRerunTest {
     /**
-     * The campaign mission, played as StarCraft, whose first transmission at tick 156 writes its text.
+     * The campaign mission, played as StarCraft, whose first transmission at frame 156 writes its text.
      */
     private static final @NotNull String MISSION = "terran-1";
     /**
-     * The tick of the capture, a few ticks before the mission's first transmission.
+     * The frame of the capture, a few frames before the mission's first transmission.
      */
     private static final int CAPTURE_TICK = 150;
     /**
-     * The ticks that run after the capture: past the transmission.
+     * The frames that run after the capture: past the transmission.
      */
     private static final int RERUN_TICKS = 48;
     /**
-     * The ticks after the capture before the client writes, and before the tick that writes.
+     * The frames after the capture before the client writes, and before the tick listener writes.
      */
     private static final int CLIENT_WRITE_TICKS = 4;
     private static final int TICK_WRITE_TICKS = 8;
 
     /**
-     * The client's values before each tick of the first run, and the client's live values before the restore.
+     * The client's values before each frame of the first run, and the client's live values before the restore.
      */
     private static final int SCREEN_STEP = 32;
     private static final int KEY = 0x31;
@@ -84,7 +85,7 @@ final class LocalStateRerunTest {
     private static final int LIVE_KEY_STATE = 0x80;
 
     /**
-     * The status panel cache entry the tick code counts up in every tick, and the entry and value the client writes.
+     * The status panel cache entry the tick listener counts up in every frame, and the entry and value the client writes.
      */
     private static final int TICK_CACHE_ENTRY = 0;
     private static final int CLIENT_CACHE_ENTRY = 1;
@@ -97,7 +98,7 @@ final class LocalStateRerunTest {
     private static final byte @NotNull [] CHAT_TEXT = "client line".getBytes(StandardCharsets.US_ASCII);
 
     /**
-     * The alert mark at the capture, the alert mark and the sprite selection index the tick code writes, and the radius of the attack alert's
+     * The alert mark at the capture, the alert mark and the sprite selection index the tick listener writes, and the radius of the attack alert's
      * finder query.
      */
     private static final int CAPTURED_ALERT_MARK = 5;
@@ -106,15 +107,15 @@ final class LocalStateRerunTest {
     private static final int FINDER_QUERY_RADIUS = 352;
 
     /**
-     * The stat text string the overrides change, and the texts at the capture and of the tick code.
+     * The stat text string the overrides change, and the texts at the capture and of the tick listener.
      */
     private static final int STAT_TEXT_ID = 1;
     private static final @NotNull String CAPTURED_STAT_TEXT = "Captured";
     private static final @NotNull String TICK_STAT_TEXT = "Written";
 
     /**
-     * The melee replay whose Zerg players grow creep, the ticks before the game's start creep is laid, the most ticks between two spreads of
-     * growing creep, the most ticks the replay runs before its creep grows, and the ticks that run after the capture.
+     * The melee replay whose Zerg players grow creep, the frames before the game's start creep is laid, the most frames between two spreads of
+     * growing creep, the most frames the replay runs before its creep grows, and the frames that run after the capture.
      */
     private static final @NotNull String CREEP_REPLAY = GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE;
     private static final int CREEP_START_TICKS = 100;
@@ -243,11 +244,11 @@ final class LocalStateRerunTest {
     }
 
     /**
-     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each tick.
+     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each frame.
      *
      * @param game the live game of the mission
      * @param live the started runtime of the mission
-     * @return the scenario at the capture tick
+     * @return the scenario at the capture frame
      */
     private static @NotNull RerunScenario startAtCapture(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
         RerunScenario.prepareMessageLines(live.getGame());
@@ -263,11 +264,11 @@ final class LocalStateRerunTest {
     }
 
     /**
-     * Runs {@link #RERUN_TICKS} ticks without confirming them, with a write of the client after {@link #CLIENT_WRITE_TICKS} of them.
+     * Runs {@link #RERUN_TICKS} frames without confirming them, with a write of the client after {@link #CLIENT_WRITE_TICKS} of them.
      *
      * @param scenario the scenario
      * @param write    the write of the client
-     * @return the state hash after each tick
+     * @return the state hash after each frame
      */
     private static long @NotNull [] runWithClientWrite(@NotNull RerunScenario scenario, @NotNull Runnable write) {
         long[] before = scenario.runTicks(CLIENT_WRITE_TICKS);
@@ -309,8 +310,8 @@ final class LocalStateRerunTest {
     }
 
     /**
-     * Plays the creep replay until its creep grows, captures the game, runs ticks with a draw of the client from the runtime random generator
-     * before each tick, restores the capture and runs the ticks again without the draws. The read values equal those of the capture after the
+     * Plays the creep replay until its creep grows, captures the game, runs frames with a draw of the client from the runtime random generator
+     * before each frame, restores the capture and runs the frames again without the draws. The read values equal those of the capture after the
      * restore and those of the first run after the run again.
      *
      * @param reader reads the checked values of the game
@@ -405,7 +406,7 @@ final class LocalStateRerunTest {
 
     /**
      * @param link the interface link of the game
-     * @return the screen and mouse positions, the key state and the mouse buttons the tick reads
+     * @return the screen and mouse positions, the key state and the mouse buttons the frame reads
      */
     private static @NotNull String readLocalValues(@NotNull InterfaceLink link) {
         LocalView view = link.getLocalView();
@@ -554,7 +555,7 @@ final class LocalStateRerunTest {
             List<String> read = new ArrayList<>();
 
             state.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
-            // As an EUD trigger does, the tick reads the cache and counts an entry up in place.
+            // As an EUD trigger does, the tick listener reads the cache and counts an entry up in place.
             live.getSimulation().addTickListener((engineGame, tick) -> {
                 int[] cache = state.getStatusPanelCache();
 
@@ -625,7 +626,7 @@ final class LocalStateRerunTest {
 
             link.setLocalSelection(selection);
             link.runLocalAction(() -> selection.showSelection(new Unit[]{dying}));
-            // The tick kills the first selected unit, whose death removes it from the local selection.
+            // The tick listener kills the first selected unit, whose death removes it from the local selection.
             live.getSimulation().addTickListener((engineGame, tick) -> {
                 if (tick == CAPTURE_TICK + TICK_WRITE_TICKS) {
                     live.getGame().getUnitLifecycle().kill(dying, RunningGameScenario.INSTRUCTION_LIMIT);
@@ -708,7 +709,7 @@ final class LocalStateRerunTest {
             Assertions.assertNotNull(sprite);
 
             unit.setAlertMark(CAPTURED_ALERT_MARK);
-            // As an EUD trigger does, the tick writes the alert mark and the sprite's selection index.
+            // As an EUD trigger does, the tick listener writes the alert mark and the sprite's selection index.
             live.getSimulation().addTickListener((engineGame, tick) -> {
                 if (tick == CAPTURE_TICK + TICK_WRITE_TICKS) {
                     unit.setAlertMark(TICK_ALERT_MARK);
@@ -771,7 +772,7 @@ final class LocalStateRerunTest {
             List<String> read = new ArrayList<>();
 
             overrides.set(STAT_TEXT_ID, CAPTURED_STAT_TEXT);
-            // As a plugin does, the tick replaces the text.
+            // As a plugin does, the tick listener replaces the text.
             live.getSimulation().addTickListener((engineGame, tick) -> {
                 if (tick == CAPTURE_TICK + TICK_WRITE_TICKS) {
                     overrides.set(STAT_TEXT_ID, TICK_STAT_TEXT);

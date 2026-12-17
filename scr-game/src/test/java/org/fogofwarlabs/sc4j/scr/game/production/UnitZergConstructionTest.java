@@ -52,7 +52,7 @@ import java.util.Arrays;
 
 /**
  * Checks the Zerg building morph lifecycle, the Drone build of an emptied queue slot, the messages of a failed Drone build, the refund and the
- * order capacity test of a canceled Egg, the queue slot clear of a canceled Cocoon, and the exit test and the placement sound of a canceled Nydus
+ * order capacity test of a cancelled Egg, the queue slot clear of a cancelled Cocoon, and the exit test and the placement sound of a cancelled Nydus
  * Canal.
  * <p>
  * The units.dat memory layout is the contract of the Drone build test, because replays reproduce the value it gives: the construction image of the
@@ -81,11 +81,11 @@ final class UnitZergConstructionTest {
     private static final int NYDUS_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
 
     /**
-     * The pool index of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
+     * The pool slot of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
      */
     private static final int NYDUS_EXIT_POOL_INDEX = 2;
     /**
-     * The pool index of the tested unit: the Egg, Cocoon, Hatchery or Drone.
+     * The pool slot of the tested unit: the Egg, Cocoon, Hatchery or Drone.
      */
     private static final int UNIT_POOL_INDEX = 1;
 
@@ -125,7 +125,7 @@ final class UnitZergConstructionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player ID of the test player.
+     * The network player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -159,7 +159,7 @@ final class UnitZergConstructionTest {
     private static final int INSUFFICIENT_MINERALS = 10;
 
     /**
-     * A canceled Drone-built building refunds these quarters of its cost.
+     * A cancelled Drone-built building refunds these quarters of its cost.
      */
     private static final int REFUND_QUARTERS = 3;
     /**
@@ -347,7 +347,7 @@ final class UnitZergConstructionTest {
         Assertions.assertNotNull(pool);
 
         game.getPathSystem().setTerrainContours(TerrainContours.create(game.getMap(), gameData.getTerrainTileset(TILESET)));
-        // A canceled Drone-built building leaves its spawn effect, counts its restored Drone as completed and recedes its creep.
+        // A cancelled Drone-built building leaves its spawn effect, counts its restored Drone as completed and recedes its creep.
         game.getSpriteSystem().initializeSpriteEffectPool(SPRITE_EFFECT_POOL_CAPACITY);
         game.getPlayerTable().setProductionStatistics(new ProductionStatistics(false,
                                                                                new int[ProductionStatistics.VALUE_COUNT],

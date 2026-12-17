@@ -36,7 +36,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks multiplayer turn exchange over in-memory {@link LockstepTransport} instances: frame waits, turns in transit, sender ids, turn step
+ * Checks the turn exchange of network games over in-memory {@link LockstepTransport} instances: frame waits, turns in transit, sender ids, turn step
  * frames, Sync record drawing values, the end after a local departure and a game of several human peers in one process.
  */
 @RequiresInstallation
@@ -135,7 +135,7 @@ final class LiveGameNetworkTest {
         }
 
         /**
-         * @return the turn rate of the session and of the network it runs on, {@link TurnRate#UNSPECIFIED} for a transport that names none
+         * @return the turns per second of the session: the value the room chose and the network's defaults
          */
         @Override
         public @NotNull TurnRate getTurnRate() {
@@ -190,7 +190,7 @@ final class LiveGameNetworkTest {
         /**
          * Creates a {@link LockstepTransport} instance for the requested player.
          *
-         * @param player the transport player index
+         * @param player the network player ID of the transport's player: {@code 0} for the host, {@code 1} for the joiner
          * @return the created {@link LockstepTransport} instance for the requested player
          */
         private @NotNull LockstepTransport createTransport(int player) {

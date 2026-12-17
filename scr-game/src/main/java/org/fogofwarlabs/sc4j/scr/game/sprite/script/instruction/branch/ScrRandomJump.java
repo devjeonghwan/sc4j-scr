@@ -52,11 +52,11 @@ public final class ScrRandomJump extends ScrInstruction implements BranchInstruc
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Draws one value from the random source of {@code randcondjmp} and jumps to the target if its low byte is at most the chance.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override
@@ -79,7 +79,7 @@ public final class ScrRandomJump extends ScrInstruction implements BranchInstruc
      * @param interpreter  the mode-one interpreter
      * @param game         the game, whose random generator the instruction may draw
      * @param unit         the unit whose speed modifiers the instruction may apply
-     * @param nextPosition the offset after the instruction
+     * @param nextPosition the program position after the instruction
      */
     @Override
     public void stepModeOne(@NotNull IscriptModeOneInterpreter interpreter, @NotNull Game game, @NotNull Unit unit, int nextPosition) {

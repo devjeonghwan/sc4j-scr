@@ -20,8 +20,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Draws the map placements of a preview (no playback) over the SC:R world: the selected placement with its inspected frame or image preview,
- * the others in their first frame. A unit type whose images cannot load is skipped from then on with an asset warning.
+ * Draws the map placements of a preview (no playback) over the SC:R world: the selected placement with its inspected image frame or iscript
+ * preview, the others in their first image frame. A unit type whose images cannot load is skipped from then on with an asset warning.
  */
 final class PlacementPreviewLayer implements WorldLayer {
     private static final @NotNull Logger LOGGER = Logger.of(PlacementPreviewLayer.class);

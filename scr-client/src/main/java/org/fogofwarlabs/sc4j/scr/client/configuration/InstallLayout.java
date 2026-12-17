@@ -22,7 +22,7 @@ public final class InstallLayout {
      */
     public static final @NotNull String DATA_FOLDER = "data";
     /**
-     * The folder of the desync dumps a network game writes at its first sync mismatch.
+     * The folder of the desync dumps a network game writes at its first desync.
      */
     public static final @NotNull String DESYNC_FOLDER = "desyncs";
     /**
@@ -90,16 +90,16 @@ public final class InstallLayout {
         }
 
         /**
-         * @return {@code true} if the directory holds a data pack ({@link InstallLayout#isDataDirectory(Path)}), {@code false} otherwise
+         * @return {@code true} if the directory holds a StarCraft: Remastered installation ({@link InstallLayout#isDataDirectory(Path)}), {@code false} otherwise
          */
         public boolean isPresent() {
             return isDataDirectory(this.path);
         }
 
         /**
-         * Describes the missing data pack and how to configure its directory.
+         * Describes the missing installation and how to set its directory.
          *
-         * @return the message shown when the data pack is missing: the path tried, its source and how to set it
+         * @return the message shown when the installation is missing: the path tried, its source and how to set it
          */
         public @NotNull String describeMissing() {
             return "StarCraft: Remastered data not found at " + this.path.toAbsolutePath() + " (" + this.source + "). " +
@@ -110,10 +110,10 @@ public final class InstallLayout {
     }
 
     /**
-     * Checks whether a directory holds a StarCraft: Remastered data pack.
+     * Checks whether a directory holds a StarCraft: Remastered installation.
      *
      * @param directory a candidate data directory
-     * @return {@code true} if {@code .build.info} is in it (with its {@code Data} folder) or it is the {@code Data} folder of a data pack, {@code false} otherwise
+     * @return {@code true} if {@code .build.info} is in it (with its {@code Data} folder) or it is the {@code Data} folder of an installation, {@code false} otherwise
      */
     public static boolean isDataDirectory(@NotNull Path directory) {
         Path parent = directory.toAbsolutePath().getParent();
@@ -160,7 +160,7 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the permitted machine-wide font directories in search order, or an empty list when none is configured
+     * @return the font folder of Windows ({@code %WINDIR%\Fonts}), or an empty list without {@code WINDIR}
      */
     public @NotNull List<Path> getFontDirectories() {
         return this.fontDirectories;

@@ -40,7 +40,19 @@ public final class SnapshotlessSimulationExtension implements ScrSimulationExten
     }
 
     /**
-     * Creates a plugin while the current thread runs with the extension.
+     * Creates the extension's simulation plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so
+     * every new game, live, replay or loaded save, starts with a new plugin.
+     * <p>
+     * At this point the game offers its creation inputs ({@link Game#getSetup()}): the game data, the map, the players, the game options and the
+     * scenario the map was built from ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getScenario()}; for a loaded save, the scenario
+     * built from the save; {@code null} for a game without one), so an extension can return {@code null} for maps it does not handle. A live game
+     * started from a map file also offers the map's MPQ archive ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getMapArchive()}), a
+     * replay played back offers the mod sections a game of the mod stored in it
+     * ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#readReplaySection}, {@link Game#setReplaySection}), and a game loaded from a saved
+     * game offers the saved game ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getSavedGameStart()}). The map objects and units are not
+     * created, the trigger locations are not loaded and the map model is not set yet.
+     * <p>
+     * Creates a plugin only while the current thread runs with the extension ({@link #run}).
      *
      * @param game the game, attached and not yet initialized
      * @return the created plugin, or {@code null} while the thread does not run with the extension

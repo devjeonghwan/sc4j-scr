@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The text a message line shows in place of its bytes ({@link MessageAreaTexts#findSubstitute}), with the style and color it starts with.
+ * The text a message line shows in place of its bytes ({@link MessageAreaTexts#findSubstitute}), with the style and colour it starts with.
  */
 final class MessageSubstitute {
     private final @NotNull String text;
@@ -15,7 +15,7 @@ final class MessageSubstitute {
      *
      * @param text  the text, empty for a line that shows nothing
      * @param style the style code the text starts with
-     * @param color the packed {@code 0xRRGGBBAA} starting color, or {@code 0} when the text starts with its style code
+     * @param color the packed {@code 0xRRGGBBAA} starting colour, or {@code 0} when the text starts with its style code
      */
     MessageSubstitute(@NotNull String text, int style, int color) {
         this.text  = text;
@@ -38,7 +38,7 @@ final class MessageSubstitute {
     }
 
     /**
-     * @return the packed {@code 0xRRGGBBAA} starting color, or {@code 0} when the text starts with its style code
+     * @return the packed {@code 0xRRGGBBAA} starting colour, or {@code 0} when the text starts with its style code
      */
     int getColor() {
         return this.color;

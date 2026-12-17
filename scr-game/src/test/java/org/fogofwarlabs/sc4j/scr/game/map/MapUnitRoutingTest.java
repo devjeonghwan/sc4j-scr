@@ -26,7 +26,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 
 /**
- * Checks map unit routing through the public DAT memory layout contract, including gap/column aliases, input widths and setup gates.
+ * Checks which {@code UNIT} records {@link MapUnitLoader#requestsCreation} accepts: the group flags it reads through the {@code units.dat} memory
+ * layout, which is the contract (the alignment gap after the unit types, and the type past it whose group flags are the first byte of the next
+ * column), the type WORD and owner BYTE it masks, and the setup and owner tests that run before the group read.
  */
 @RequiresInstallation
 final class MapUnitRoutingTest {

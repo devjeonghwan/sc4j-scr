@@ -198,7 +198,7 @@ final class PlayerColorStartTest {
 
     @Test
     void an_original_map_keeps_its_rows_whatever_its_map_color_section() throws IOException {
-        // The map loaders of the original versions read no COLR section.
+        // Only the map loaders of Brood War maps read the COLR section.
         byte[] mapData = readMapData(GameTestResources.MAP_ARCHIVE_NEW_AVALON, ChkFile.COLORS_SECTION, MAP_COLORS);
         MeleeGameSetup setup = new MeleeGameSetup(mapData, HOST_NAME, ScrRaceIds.TERRAN, HOST_SLOT, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);

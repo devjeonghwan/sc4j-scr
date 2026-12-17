@@ -420,7 +420,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(List.of(JOINER_PLAYER, HOST_PLAYER), turns.stream().map(turn -> turn.getPeer().getNumber()).toList());
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
 
-        // Without a client the game names no turn rate; the network's are the provider's caps.
+        // Without a client the game names no turns per second; the network's values are the provider's caps.
         Assertions.assertEquals(0, transport.getTurnRate().getTurnsPerSecond());
         Assertions.assertEquals(ProviderSession.DEFAULT_TURNS_PER_SECOND, transport.getTurnRate().getNetworkTurnsPerSecond());
         Assertions.assertEquals(ProviderSession.DEFAULT_TURNS_IN_TRANSIT, transport.getTurnRate().getNetworkTurnsInTransit());

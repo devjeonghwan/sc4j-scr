@@ -104,7 +104,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * compared.
      *
      * @param map the map reference
-     * @return {@code true} if this machine has the map of the reference's size and digest, {@code false} otherwise
+     * @return {@code true} if this machine has the reference's map, {@code false} otherwise
      */
     @Override
     public boolean hasMap(@NotNull MapReference map) {
@@ -117,7 +117,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * fails.
      *
      * @param map the map reference
-     * @return the source of the contents of the map of the reference's size and digest, or {@code null} if this machine cannot send it
+     * @return the source of the contents of the reference's map, or {@code null} if this machine cannot send it
      * @throws IOException if the map cannot be opened
      */
     @Override
@@ -126,7 +126,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a joiner receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
+     * Creates the receiver a guest receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
      * bytes received so far, and keeps the map once its download is complete and matches the reference's size and digest.
      *
      * @param map the map reference

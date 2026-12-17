@@ -262,8 +262,7 @@ public final class TrailerSection implements SaveSection {
     }
 
     /**
-     * Collects the units the skin map holds: every allocated unit, in key order (the map's entry is erased by the
-     * release).
+     * Collects the units the skin map holds: every allocated unit, in key order. A released unit has no entry.
      *
      * @param units the unit pool
      * @return the units with a skin entry

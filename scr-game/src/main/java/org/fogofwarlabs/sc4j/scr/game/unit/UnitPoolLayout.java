@@ -67,7 +67,7 @@ public final class UnitPoolLayout implements PoolLayout<org.fogofwarlabs.sc4j.en
      * Called when the pool of one game is created, before any system is attached. The layout may hand the allocator to the part of its game that
      * restores or writes the slot state; the owner of the kind claims the same allocator ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}).
      * <p>
-     * The default does nothing.
+     * Binds the allocator to the unit pool of the game ({@link UnitPool#bind}).
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool

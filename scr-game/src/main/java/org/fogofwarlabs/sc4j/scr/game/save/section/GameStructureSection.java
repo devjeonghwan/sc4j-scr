@@ -22,7 +22,7 @@ import java.nio.ByteOrder;
  */
 public final class GameStructureSection implements SaveSection {
     /**
-     * The elapsed seconds DWORD.
+     * The offset of the elapsed seconds DWORD in the game structure.
      */
     private static final int ELAPSED_SECONDS = 0x150;
     private static final int MILLISECONDS_PER_SECOND = 1000;

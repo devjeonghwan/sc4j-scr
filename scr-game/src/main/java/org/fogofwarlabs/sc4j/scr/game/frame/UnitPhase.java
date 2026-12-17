@@ -98,7 +98,7 @@ public final class UnitPhase {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Retains unit scheduling and recent lurker hit history.
+     * Holds the order redistribution timers, the interceptor status and the Lurker hit history of the unit phase.
      */
     public static final class Context {
         private int primaryRedistributionTimer;
@@ -112,7 +112,7 @@ public final class UnitPhase {
         private int lurkerHitCount;
 
         /**
-         * Creates a {@link Context} instance with the retained order-redistribution timers. The pool initializer supplies
+         * Creates a {@link Context} instance with the order redistribution timers. The pool initializer supplies
          * {@link UnitPhase#INITIAL_PRIMARY_REDISTRIBUTION_TIMER} and {@link UnitPhase#INITIAL_SECONDARY_REDISTRIBUTION_TIMER}.
          *
          * @param primaryRedistributionTimer   the primary order redistribution DWORD
@@ -131,14 +131,14 @@ public final class UnitPhase {
         }
 
         /**
-         * @return the retained primary-order redistribution DWORD
+         * @return the primary order redistribution DWORD
          */
         public int getPrimaryRedistributionTimer() {
             return this.primaryRedistributionTimer;
         }
 
         /**
-         * @return the retained secondary-order redistribution DWORD
+         * @return the secondary order redistribution DWORD
          */
         public int getSecondaryRedistributionTimer() {
             return this.secondaryRedistributionTimer;
@@ -152,7 +152,7 @@ public final class UnitPhase {
         }
 
         /**
-         * @return the number of entries retained in the current window, at most {@code 16}
+         * @return the number of pairs in the current window, at most {@code 16}
          */
         public int getLurkerHitCount() {
             return this.lurkerHitCount;
@@ -160,8 +160,8 @@ public final class UnitPhase {
 
 
         /**
-         * Initializes {@code 32} windows of {@code 16} source/target pairs. A pair compares units by reference, which keeps the pool slot across
-         * reuse.
+         * Initializes {@code 32} windows of {@code 16} source/target pairs. A pair compares units by reference, so it still matches when a later
+         * unit takes the pool slot.
          */
         public void initializeLurkerHitHistory() {
             this.lurkerHitSources     = new Unit[LURKER_HIT_WINDOWS * LURKER_HIT_WINDOW_SIZE];
@@ -171,11 +171,11 @@ public final class UnitPhase {
         }
 
         /**
-         * Checks whether any retained window holds a source/target pair.
+         * Checks whether any window holds a source/target pair.
          *
          * @param source the Lurker
          * @param target the candidate
-         * @return {@code true} if any retained window holds the pair, {@code false} otherwise
+         * @return {@code true} if any window holds the pair, {@code false} otherwise
          * @throws UnsupportedOperationException if the hit history is not initialized
          */
         public boolean hasLurkerHit(@NotNull Unit source, @NotNull Unit target) {
@@ -276,10 +276,11 @@ public final class UnitPhase {
         }
 
         /**
-         * Mixes the scheduling and retained source/target identities into a diagnostic hash.
+         * Mixes the redistribution timers, the interceptor status, the Lurker hit window and count, whether the Lurker hit history exists and the
+         * pool slots of its pairs into a diagnostic hash.
          *
          * @param hash the preceding diagnostic hash
-         * @return the hash including scheduling and retained source/target identities
+         * @return the hash including these values
          */
         public int computeStateHash(int hash) {
             hash = HASH_MULTIPLIER * hash + this.primaryRedistributionTimer;
@@ -307,7 +308,7 @@ public final class UnitPhase {
      * Advances the Lurker hit history to its next window and clears that window: the window index wraps around after the last window and the window's
      * count restarts.
      *
-     * @param context the owner of the {@code 32} retained hit windows
+     * @param context the unit phase context, which holds the {@code 32} hit windows
      * @throws UnsupportedOperationException if the hit history is not initialized
      */
     public static void advanceLurkerHitHistory(@NotNull Context context) {
@@ -355,12 +356,12 @@ public final class UnitPhase {
      * Updates the unit lists, visibility, orders, building power and hit history in phase order. First the local interface's cursor modes end
      * when no unit of the local selection is enabled.
      *
-     * @param context              the initialized auxiliary lists, lurker hit history and retained timers
-     * @param movementContext      the shared movement control fields supplied by the outer frame
-     * @param ownerPlayerTypes     the original normalized player-type BYTE values
+     * @param context              the unit phase context, with the Lurker hit history initialized
+     * @param movementContext      the movement context of the frame
+     * @param ownerPlayerTypes     the player-type BYTEs of every player slot
      * @param buildingPowerRefresh whether the building power refresh gate of the frame is nonzero
-     * @param elapsedHostTicks     the exact DWORD host tick difference of the frame
-     * @param instructionLimit     the per-invocation script and movement transition bound
+     * @param elapsedHostTicks     the host tick difference of the frame, a DWORD
+     * @param instructionLimit     the instruction limit of each animation program run
      * @throws UnsupportedOperationException if required state is missing or the host tick difference lies in the host-timing diagnostic range
      */
     public void update(@NotNull Context context,
@@ -486,7 +487,7 @@ public final class UnitPhase {
     /**
      * Refreshes the building power ({@link #refreshBuildingPower(int[], int)}) with an unlimited instruction budget.
      *
-     * @param ownerPlayerTypes the normalized player-type BYTE values
+     * @param ownerPlayerTypes the player-type BYTEs of every player slot
      * @throws UnsupportedOperationException if required state is missing or the local interface refuses the display refresh
      */
     public void refreshBuildingPower(int @NotNull [] ownerPlayerTypes) {
@@ -494,13 +495,13 @@ public final class UnitPhase {
     }
 
     /**
-     * Refreshes provider coverage and associated power animations within the phase instruction budget: a grounded Protoss building of an owner that
+     * Refreshes the psionic power of the Protoss buildings while the building power refresh gate is set: a grounded Protoss building of an owner that
      * is not rescue-passive is enabled when it requires no psionic power or is powered, and disabled otherwise; a completed building whose state
      * changes plays its enable or disable animation. Then the gate is cleared and the local interface's display state is refreshed
      * ({@link InterfaceLink#requestDisplayRefresh}).
      *
-     * @param ownerPlayerTypes the normalized owner types
-     * @param instructionLimit the animation instruction budget
+     * @param ownerPlayerTypes the player-type BYTEs of every player slot
+     * @param instructionLimit the instruction limit of each animation program run
      * @throws UnsupportedOperationException if required state is missing or the local interface refuses the display refresh
      * @throws IllegalStateException         if a completed building enabled again has no sprite
      * @throws NullPointerException          if the world was built without game data
@@ -596,7 +597,7 @@ public final class UnitPhase {
      * primary order countdowns {@code 0..7} in turn, and every {@link #SECONDARY_REDISTRIBUTION_INTERVAL} frames the visibility update countdowns
      * {@code 0..29}.
      *
-     * @param context the retained redistribution timers
+     * @param context the unit phase context, which holds the redistribution timers
      * @throws UnsupportedOperationException if the active unit list is missing
      */
     public void redistributeOrders(@NotNull Context context) {

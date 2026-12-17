@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 
 /**
  * Collects units in production and current research and upgrades for a player.
- * Unit entries merge by type and retain the smallest remaining frame count; research and upgrade entries retain unit-pool order.
+ * Unit entries merge by type and keep the smallest remaining frame count; research and upgrade entries keep unit pool order.
  * Icon names are resolved from the installed observer page action tables.
  */
 public final class ObserverProduction {
@@ -61,7 +61,7 @@ public final class ObserverProduction {
          * @param kind      {@code 0} unit, {@code 1} research, {@code 2} upgrade
          * @param type      the unit, research or upgrade type
          * @param count     the merged unit count
-         * @param progress  the progress fraction {@code (total - floor(remaining)) / total}
+         * @param progress  the progress fraction {@code (total - remaining) / total}, from {@code 0} to {@code 1}
          * @param remaining the remaining frames, for sorting
          */
         public Item(@Nullable String icon, int kind, int type, int count, float progress, int remaining) {
@@ -122,7 +122,7 @@ public final class ObserverProduction {
      *
      * @param resources the installation's resources
      * @return the created {@link ObserverProduction} instance
-     * @throws IOException if the page script cannot be read
+     * @throws IOException if the page script cannot be read or lacks an icon table
      */
     public static @NotNull ObserverProduction load(@NotNull ScrResourceProvider resources) throws IOException {
         String script = new String(resources.readFile("webui/dist/ObserverPanel2/ObserverPanel2.js"), StandardCharsets.UTF_8);
@@ -197,7 +197,7 @@ public final class ObserverProduction {
      *
      * @param view   the game view
      * @param player the player slot
-     * @return the items in page order: units by type then time remaining, then research and upgrades
+     * @return the items in page order: units by type then time remaining, then research and upgrades in unit pool order
      * @throws NullPointerException if the world was built without game data
      */
     public @NotNull List<Item> collect(@NotNull ScrGameView view, int player) {

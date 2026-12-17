@@ -9,10 +9,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 
 /**
- * Retains the sequence words, acknowledgement timing and packet queues of one peer and packet class.
+ * Holds the sequences, the acknowledgement timing and the packet queues of one peer and one packet class.
  * <p>
- * Consumed turn history is kept separately from the received and outgoing queues. Tick arithmetic uses wrapping 32-bit values and unsigned
- * comparisons; access requires one owning thread.
+ * Consumed turns stay in a turn history apart from the received and outgoing queues. Times are wrapping 32-bit values of the session clock
+ * in milliseconds and compare unsigned. One thread owns a channel.
  */
 public final class ProviderChannel {
     /**
@@ -20,7 +20,7 @@ public final class ProviderChannel {
      */
     static final int SEQUENCE_HALF_RANGE = 0x7FFF;
     /**
-     * The largest unsigned tick distance that still counts as "in the past" (half the 32-bit range).
+     * The largest unsigned time distance that still counts as "in the past" (half the 32-bit range).
      */
     static final int TICK_HALF_RANGE = 0x7FFFFFFF;
 
@@ -54,7 +54,7 @@ public final class ProviderChannel {
          */
         STALE,
         /**
-         * The packet only acknowledged packets.
+         * The packet only acknowledges packets.
          */
         ACKNOWLEDGEMENT_ONLY
     }
@@ -127,14 +127,15 @@ public final class ProviderChannel {
     /**
      * Calculates a shared turn acknowledgement without consuming packets or storing state.
      * <p>
-     * The acknowledgement advances while every included participant contains the candidate and at least one is included. {@code null} channels
+     * The candidate starts at the receiving channel's expected sequence, or at the previous acknowledgement when that sequence lies behind it.
+     * The acknowledgement advances while every included participant holds the candidate and at least one is included. {@code null} channels
      * are excluded; late participants are skipped while the candidate is numerically below their expected sequence. Channels require exclusive
      * access during the calculation.
      *
      * @param receivingChannel        the participant channel whose new turn triggered the calculation
      * @param previousAcknowledgement the unsigned 16-bit acknowledgement before this calculation
      * @param participantChannels     all participant channels, with excluded IDs set to {@code null}
-     * @param participantFlags        the participant state flags corresponding to each slot
+     * @param participantFlags        the peer flags of each channel ({@link ProviderPeer#getFlags()})
      * @return the calculated unsigned 16-bit shared acknowledgement
      * @throws IllegalArgumentException if the previous acknowledgement is out of range or the arrays differ in size
      */
@@ -327,7 +328,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * @return the consumed turns kept for resend requests (class {@code 2} only)
+     * @return the consumed turns kept for resend requests (class {@link ProviderPacket#TURN} only)
      */
     @NotNull ArrayDeque<ProviderPacket> getHistoryPackets() {
         return this.historyPackets;
@@ -366,7 +367,7 @@ public final class ProviderChannel {
      * are not updated.
      *
      * @param packet the immutable envelope already checked by {@link ProviderPacket#parse(byte[])}
-     * @return the resulting receive disposition
+     * @return the receive result
      * @throws UnsupportedOperationException if the packet requests retransmission
      */
     public @NotNull ReceiveResult receive(@NotNull ProviderPacket packet) {
@@ -390,9 +391,9 @@ public final class ProviderChannel {
     /**
      * Consumes the first queued packet only when it has the expected sequence.
      * <p>
-     * The caller must first check the complete required-participant barrier for turns. A missing packet leaves this
-     * channel unchanged. A consumed packet advances the expected sequence modulo {@code 65536}. Returned packet storage
-     * remains immutable; this method does not add it to the separate retry history.
+     * For turns, the caller first checks that the turn of every required participant arrived. A missing packet leaves this
+     * channel unchanged. A consumed packet advances the expected sequence modulo {@code 65536}. The consumed packet does not go to
+     * the turn history.
      *
      * @return the consumed packet, or {@code null} if the expected packet is unavailable
      */
@@ -409,7 +410,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Maintains the turn history of one record: queued turns before {@code expected} move to the history, and history
+     * Maintains the turn history of the channel: queued turns before {@code expected} move to the history, and history
      * turns before {@code oldestNeeded} are released.
      *
      * @param expected     the local player's next turn to consume
@@ -438,7 +439,8 @@ public final class ProviderChannel {
     }
 
     /**
-     * Resets every sequence word of the class to {@code sequence} and empties the outgoing and received queues.
+     * Resets every sequence of the channel to {@code sequence}, clears the due acknowledgement and empties the outgoing and received
+     * queues; the turn history stays.
      *
      * @param sequence the unsigned 16-bit sequence
      */
@@ -472,7 +474,7 @@ public final class ProviderChannel {
     /**
      * Marks an acknowledgement due at {@code now} unless one is already due.
      *
-     * @param now the current tick
+     * @param now the current time
      */
     void markAcknowledgementDue(int now) {
         if (this.acknowledgementDueTime == 0) {
@@ -484,7 +486,7 @@ public final class ProviderChannel {
      * Forces the acknowledgement to be sent again by setting the last sent value to the acknowledgement minus one and the due time
      * to {@code now}.
      *
-     * @param now the current tick
+     * @param now the current time
      */
     void requestAcknowledgementRepeat(int now) {
         this.sentAcknowledgement    = (this.acknowledgement - 1) & ProviderPacket.WORD_MASK;
@@ -525,7 +527,7 @@ public final class ProviderChannel {
      * Keeps a sent packet until it is acknowledged.
      *
      * @param packet     the sent packet
-     * @param resendTime the tick the retransmission timer counts from
+     * @param resendTime the time the retransmission timer counts from
      */
     void addOutgoing(@NotNull ProviderPacket packet, int resendTime) {
         this.outgoingPackets.addLast(new Outgoing(packet, resendTime));
@@ -537,7 +539,7 @@ public final class ProviderChannel {
      * When anything was removed, the new head's resend time restarts at {@code now} unless it lies in the future.
      *
      * @param acknowledgement the received unsigned 16-bit acknowledgement
-     * @param now             the current tick
+     * @param now             the current time
      */
     void removeAcknowledged(int acknowledgement, int now) {
         boolean removed = false;
@@ -564,8 +566,8 @@ public final class ProviderChannel {
      * Queues a received packet in sequence order.
      *
      * @param packet      the packet
-     * @param arrivalTime the arrival tick
-     * @param requestTime the initial gap-request tick of the node
+     * @param arrivalTime the arrival time
+     * @param requestTime the initial time of the last resend request for the gap before the packet
      * @return {@link ReceiveResult#STALE}, {@link ReceiveResult#DUPLICATE} or {@link ReceiveResult#QUEUED}
      */
     @NotNull ReceiveResult insertReceived(@NotNull ProviderPacket packet, int arrivalTime, int requestTime) {
@@ -600,7 +602,7 @@ public final class ProviderChannel {
      * Appends a packet the local player sent to itself to the received list, without ordering or acknowledgement.
      *
      * @param packet      the packet
-     * @param arrivalTime the current tick
+     * @param arrivalTime the current time
      */
     void appendReceived(@NotNull ProviderPacket packet, int arrivalTime) {
         this.receivedPackets.add(new Received(packet, arrivalTime, 0));

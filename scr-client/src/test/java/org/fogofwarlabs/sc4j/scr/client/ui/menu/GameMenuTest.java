@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the game menu pages of replays, single player and multiplayer games on installed dialogs and texts: the shown
+ * Checks the game menu pages of replays, single-player and multiplayer games on installed dialogs and texts: the shown
  * buttons, the pause state, the mission outcome, the restart and exit confirmations, the help pages and direct page opening.
  */
 @RequiresInstallation
@@ -64,7 +64,7 @@ final class GameMenuTest {
         }
 
         /**
-         * @return {@code true} if the local player may pause (a human with pauses left), {@code false} otherwise
+         * @return {@code true} if the game's pause rule lets the local player pause, {@code false} otherwise
          */
         @Override
         public boolean canLocalPlayerPause() {
@@ -99,7 +99,7 @@ final class GameMenuTest {
         }
 
         /**
-         * @return {@code true} if the local player has won (game of the local player is {@code 3}), {@code false} otherwise
+         * @return {@code true} if the local player's outcome is victory ({@code 3}), {@code false} otherwise
          */
         @Override
         public boolean isLocalPlayerVictorious() {

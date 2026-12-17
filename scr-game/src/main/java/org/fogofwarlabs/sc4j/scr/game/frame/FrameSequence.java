@@ -58,7 +58,7 @@ public final class FrameSequence {
          */
         BULLETS(ScrFramePhase.BULLETS),
         /**
-         * Moves the flingies ({@link ScrFramePhase#FLINGIES}).
+         * Runs the step of the independent flingy objects ({@link ScrFramePhase#FLINGIES}).
          */
         FLINGIES(ScrFramePhase.FLINGIES),
         /**

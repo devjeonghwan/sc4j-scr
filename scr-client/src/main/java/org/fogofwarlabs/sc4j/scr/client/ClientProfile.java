@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 
 /**
  * Measures the SC:R client's frames in the engine client's profile: the world layers, overlay, HUD and console sections under the engine's
- * draw section, the sound section under its update section, and the draw calls of the HD scene. Each pass follows the client's game
+ * draw section, the sound section under its update section, and the draw calls of the HD scene. Each client frame follows the client's game
  * ({@link #follow}): while a game plays, the profile runs a session with the game's pacer, its network session and its turn stream as
  * sources.
  */
@@ -146,7 +146,7 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
-     * @return the recent time of a frame in milliseconds
+     * @return the recent time of a client frame in milliseconds
      */
     double getRecentFrameMilliseconds() {
         return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
@@ -154,10 +154,10 @@ final class ClientProfile implements ProfileSource {
 
 
     /**
-     * Follows the client's game at the start of a pass. A game that plays starts a profile session and measures its sound; the game's pacer, its
-     * network session ({@link SessionProfileSource}, its timeline's costs through {@link TimelineProfileSource}) and a turn stream that
-     * describes itself ({@link ProfileSource}) join the session once they exist; a network session or turn stream that is replaced or goes away
-     * takes its sources out. Another game or none ends the session ({@link #end()}).
+     * Follows the client's game at the start of a client frame. A game that plays starts a profile session and measures its sound; the game's
+     * pacer, its network session ({@link SessionProfileSource}, its timeline's costs through {@link TimelineProfileSource}) and a turn stream
+     * that describes itself ({@link ProfileSource}) join the session once they exist; a network session or turn stream that is replaced or goes
+     * away takes its sources out. Another game or none ends the session ({@link #end()}).
      *
      * @param current the client's game, or {@code null} without one
      */
@@ -241,7 +241,7 @@ final class ClientProfile implements ProfileSource {
     }
 
     /**
-     * Describes the recent time per frame of the top sections, such as {@code "events 0.1, update 1.2, draw 3.4, present 0.5, pace 10.8"}.
+     * Describes the recent time per client frame of the top sections, such as {@code "events 0.1, update 1.2, draw 3.4, present 0.5, pace 10.8"}.
      *
      * @return the description in milliseconds
      */

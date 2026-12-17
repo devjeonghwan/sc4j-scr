@@ -68,7 +68,7 @@ final class GameClientState implements ClientState {
      */
     private static final int MINIMAP_DIPLOMACY_BUTTON = 4;
     /**
-     * The minimap Message button of a network game (control {@code 3}).
+     * The minimap Message button of a network game (minimap control {@code 3}).
      */
     private static final int MINIMAP_MESSAGE_BUTTON = 3;
 
@@ -395,14 +395,15 @@ final class GameClientState implements ClientState {
 
 
     /**
-     * Runs the steps the native order puts before the dialogs: a pointer move gives the game and the console the pointer and refreshes the
-     * dialogs ({@link #followPointer}); a button notes the double press and the console's pointer, ends a press a plugin consumed, refreshes the
-     * dialogs while a drag runs (a modal dialog cancels it), and while the console is shown seeks on the replay seek bar and presses the open list
-     * of the Messaging dialog ({@link #handleLeadingButton}); a key press goes to the game's plugins ({@link #pressPluginKey}) and a key release
-     * ends a key they hold.
+     * Runs the steps the native order puts before the dialogs, after the client's hotkeys.
+     * <p>
+     * A pointer move gives the game and the console the pointer and refreshes the dialogs ({@link #followPointer}); a button notes the double press
+     * and the console's pointer, ends a press a plugin consumed, refreshes the dialogs while a drag runs (a modal dialog cancels it), and while the
+     * console is shown seeks on the replay seek bar and presses the open list of the Messaging dialog ({@link #handleLeadingButton}); a key press
+     * goes to the game's plugins ({@link #pressPluginKey}) and a key release ends a key they hold.
      *
      * @param event the event, pointer positions in framebuffer pixels
-     * @return {@code true} if a step took the event, {@code false} otherwise
+     * @return {@code true} if a step took the event, so neither the layers nor the state's other steps see it, {@code false} otherwise
      */
     @Override
     public boolean handleLeadingInput(@NotNull InputEvent event) {
@@ -683,7 +684,7 @@ final class GameClientState implements ClientState {
         }
 
         if (key == Key.TAB) {
-            // Tab toggles terrain; Shift+Tab cycles the player color mode.
+            // Tab toggles terrain; Shift+Tab cycles the player colour mode.
             if (this.main.consoleView != null && !KeyModifier.SHIFT.isIn(modifiers)) {
                 this.main.consoleView.toggleMinimapTerrain();
             } else if (this.main.consoleView != null && this.main.session != null) {
@@ -1544,7 +1545,7 @@ final class GameClientState implements ClientState {
     /**
      * Runs a left button on the dialog the layer stack hands it while the console takes input. A press inside the game view, or anywhere under a
      * modal dialog, presses the dialog's control under the pointer ({@link ScrDialog#pressControl}); a command button marks its press, a status
-     * control, a cargo slot or a unit of the selection panel acts at once, and the portrait centres the view on the active unit. A release goes
+     * control, a cargo slot or a unit of the selection panel acts at once, and the portrait centers the view on the active unit. A release goes
      * to the press the dialog holds ({@link ScrDialog#releaseControl}): a command button acts while its press is kept, and the released controls
      * of the menu and minimap buttons, the alliance, Messaging and replay vision dialogs, the network wait dialog, the outcome box and the game
      * menu act. A release on a dialog without a press is taken only under a modal dialog.

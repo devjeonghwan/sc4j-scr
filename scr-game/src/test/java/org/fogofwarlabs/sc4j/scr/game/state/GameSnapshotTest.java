@@ -32,7 +32,7 @@ import java.util.*;
 import java.util.stream.Stream;
 
 /**
- * Checks that a restored state snapshot of a game reruns the ticks of a replay with the state hashes and snapshot bytes of the first run, and
+ * Checks that a restored state snapshot of a game reruns the frames of a replay with the state hashes and snapshot bytes of the first run, and
  * that a buffer capture holds the bytes of a capture by a single writer: also one that copies unchanged parts from an earlier capture, and
  * either of them with its batches of parts through a pooled compute lane.
  */
@@ -49,7 +49,7 @@ final class GameSnapshotTest {
     private static final long EUD_FRAMES = 2000;
 
     /**
-     * The ticks a check runs after its capture, and again after the restore.
+     * The frames a check runs after its capture, and again after the restore.
      */
     private static final int RERUN_TICKS = 96;
 
@@ -99,7 +99,7 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Plays a replay as a client plays it back, forward only, and checks the snapshot at {@link #CHECK_COUNT} ticks spread over the replay
+     * Plays a replay as a client plays it back, forward only, and checks the snapshot at {@link #CHECK_COUNT} frames spread over the replay
      * ({@link #checkRerun}) until the replay ends.
      *
      * @param gameData           the installed game data, which must stay open while the runtime is used
@@ -112,7 +112,7 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Plays a replay as a client plays it back, forward only, and checks the snapshot at ticks spread over its first frames ({@link #checkRerun})
+     * Plays a replay as a client plays it back, forward only, and checks the snapshot at frames spread over its first frames ({@link #checkRerun})
      * until the replay ends or reaches the last of these frames.
      *
      * @param gameData           the installed game data, which must stay open while the runtime is used
@@ -156,12 +156,12 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Captures the game of a runtime, runs up to {@link #RERUN_TICKS} ticks, restores the capture through the runtime's simulation and runs the
-     * same ticks again. The capture holds the snapshot bytes of a single writer, and so does a capture whose batches of parts run through a
+     * Captures the game of a runtime, runs up to {@link #RERUN_TICKS} frames, restores the capture through the runtime's simulation and runs the
+     * same frames again. The capture holds the snapshot bytes of a single writer, and so does a capture whose batches of parts run through a
      * pooled compute lane, each with a batch of two or more parts. After the first run, a capture that copies the unchanged parts from the first
      * capture holds the snapshot bytes of a single writer, also through the lane. The restored game has the captured state hash and snapshot
-     * bytes, each tick of the second run has the tick and the state hash of the first run, and both runs end with equal snapshot bytes of every
-     * snapshot-contributing system and of the whole game.
+     * bytes, each frame of the second run has the frame number and the state hash of the first run, and both runs end with equal snapshot
+     * bytes of every snapshot-contributing system and of the whole game.
      *
      * @param runtime            the runtime of a running replay
      * @param capture            the buffer of the capture
@@ -170,7 +170,7 @@ final class GameSnapshotTest {
      * @param parallelCopy       the buffer of the capture after the first run through the compute lane
      * @param compute            the pooled compute lane
      * @param skipFailedPlayback whether a playback failure of the first run skips the test instead of failing it
-     * @return {@code true} if the replay goes on after the checked ticks, {@code false} if it ended
+     * @return {@code true} if the replay goes on after the checked frames, {@code false} if it ended
      * @throws IOException if the snapshot does not fit the game
      */
     private static boolean checkRerun(@NotNull ReplayRuntime runtime,
@@ -237,12 +237,12 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Runs up to {@link #RERUN_TICKS} ticks of a replay and notes after each of them the tick, the engine state hash and the hash each system of
-     * the game contributes.
+     * Runs up to {@link #RERUN_TICKS} frames of a replay and notes after each of them the frame number, the engine state hash and the hash each
+     * system of the game contributes.
      *
      * @param runtime            the runtime of a running replay
      * @param skipFailedPlayback whether a playback failure skips the test instead of failing it
-     * @return the noted values of each tick that ran before the replay ended
+     * @return the noted values of each frame that ran before the replay ended
      */
     private static @NotNull List<long[]> runTicks(@NotNull ReplayRuntime runtime, boolean skipFailedPlayback) {
         org.fogofwarlabs.sc4j.engine.game.Game game = runtime.getSimulation().getGame();
@@ -274,11 +274,11 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Finds the systems whose state hash differs between two runs of a tick.
+     * Finds the systems whose state hash differs between two runs of a frame.
      *
      * @param game   the game
-     * @param first  the values a tick noted ({@link #runTicks})
-     * @param second the values the same tick noted in another run
+     * @param first  the values a frame noted ({@link #runTicks})
+     * @param second the values the same frame noted in another run
      * @return the systems whose hash differs, or the engine's own state if no system hash differs
      */
     private static @NotNull List<String> findDifferentSystems(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game,
@@ -299,7 +299,7 @@ final class GameSnapshotTest {
     }
 
     /**
-     * Runs the next tick of a replay ({@link ReplayRuntime#runTick()}).
+     * Runs the next frame of a replay ({@link ReplayRuntime#runTick()}).
      *
      * @param runtime            the runtime of a running replay
      * @param skipFailedPlayback whether a playback failure skips the test instead of failing it

@@ -27,11 +27,11 @@ public final class NativeGlueScreensUtils {
     private static final @NotNull String ENDING_MUSIC = "protoss3";
 
     /**
-     * The epilogue script of the original ending.
+     * The epilogue script of the StarCraft ending.
      */
     private static final @NotNull String EPILOGUE = "epilog";
     /**
-     * The epilogue script of the expansion ending.
+     * The epilogue script of the Brood War ending.
      */
     private static final @NotNull String EXPANSION_EPILOGUE = "epilogX";
 

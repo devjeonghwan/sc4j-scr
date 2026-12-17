@@ -776,18 +776,18 @@ public final class ScrOrderIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is an order ID, {@code false} otherwise
+     * @return {@code true} if the value is an order ID or {@link #NONE}, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is an order ID.
+     * Checks that a value is an order ID or {@link #NONE}.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not an order ID
+     * @throws IllegalArgumentException if the value is neither an order ID nor {@link #NONE}
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {

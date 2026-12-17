@@ -71,7 +71,7 @@ final class UnitSelectionTest {
     private static final int CONTROL_GROUP = 1;
 
     /**
-     * The pool indices of the created units.
+     * The pool slots of the created units.
      */
     private static final int FIRST_POOL_INDEX = 1;
     private static final int SECOND_POOL_INDEX = 2;
@@ -135,7 +135,7 @@ final class UnitSelectionTest {
      * Creates a {@link Game} instance with a unit pool whose first units are owned by {@link #PLAYER} and have the given types.
      *
      * @param gameData  the game data
-     * @param unitTypes the types of the units from pool index {@code 1}
+     * @param unitTypes the types of the units from pool slot {@code 1}
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame(@NotNull GameData gameData, int @NotNull ... unitTypes) {

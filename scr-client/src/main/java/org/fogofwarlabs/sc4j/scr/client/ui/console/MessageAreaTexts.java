@@ -19,14 +19,14 @@ import java.util.Locale;
  * texts of other players' chat and of the map's texts ({@link ScrTextPresenter}).
  * <p>
  * A chat or whisper line of another player shows the shown text of its line ({@link GameChatTexts#takeLine}), which the chat history shares,
- * as one unit: once the shown text comes, the message's rotating lines show the sender prefix and the shown text, wrapped and colored as the
- * message area wraps and colors a written message. Trigger text is presented by paragraph ({@link ScrTextPresenter#presentLineMapText}): its
- * text up to and including a line feed, so a text laid out in lines keeps its rows, its blank lines and the alignment and color codes each
+ * as one unit: once the shown text comes, the message's rotating lines show the sender prefix and the shown text, wrapped and coloured as the
+ * message area wraps and colours a written message. Trigger text is presented by paragraph ({@link ScrTextPresenter#presentLineMapText}): its
+ * text up to and including a line feed, so a text laid out in lines keeps its rows, its blank lines and the alignment and colour codes each
  * line starts with. A rotating line shows its own bytes until the shown text of its unit comes; pieces beyond the unit's rotating lines are
  * not shown, and a rotating line of the unit without a piece shows nothing. Of a message that takes more pieces than the rotating lines,
  * the pieces still shown are presented.
  * <p>
- * While the presenter presents map texts ({@link ScrTextPresenter#presentsMapTexts}), a rotating line or the system line whose bytes a memory
+ * While the presenter presents map texts ({@link ScrTextPresenter#presentsMapTexts}), a rotating line or the system line whose bytes an EUD
  * write changed is presented by itself once its bytes stayed the same for {@value #SETTLED_LINE_MILLISECONDS} milliseconds, and shows its
  * shown text only while its bytes stay the same; changed bytes whose shown text the presenter already has
  * ({@link ScrTextPresenter#findPresentedMapText}) show it at once. A text the game writes to the system line shows its bytes, and the system
@@ -42,7 +42,7 @@ import java.util.Locale;
  */
 final class MessageAreaTexts implements MessageLines.TextListener {
     /**
-     * The time in milliseconds that the bytes of a line changed by a memory write stay the same before the line is presented.
+     * The time in milliseconds that the bytes of a line changed by an EUD write stay the same before the line is presented.
      */
     static final int SETTLED_LINE_MILLISECONDS = 250;
 
@@ -55,7 +55,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
 
     /**
      * One presented unit of a message, a chat message or a paragraph of trigger text: the part of the sender prefix in it, the shown text
-     * of its text and the style and color of its first shown piece.
+     * of its text and the style and colour of its first shown piece.
      */
     private static final class Unit {
         private final @NotNull String prefix;
@@ -146,7 +146,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     }
 
     /**
-     * A rotating line or the system line whose bytes a memory write changed: its bytes as last drawn, the time they were first drawn, the
+     * A rotating line or the system line whose bytes an EUD write changed: its bytes as last drawn, the time they were first drawn, the
      * shown text for them once they settled and the substitute once the shown text came.
      */
     private static final class MemoryLine {
@@ -232,12 +232,12 @@ final class MessageAreaTexts implements MessageLines.TextListener {
 
     /**
      * Finds the text a rotating line or the system line shows in place of its bytes. A line whose bytes or deadline changed since its message
-     * was written shows its bytes from then on; a line changed by a memory write shows its shown text only while its bytes stay the same.
+     * was written shows its bytes from then on; a line changed by an EUD write shows its shown text only while its bytes stay the same.
      * Every line shows its bytes while the presenter shows the original texts.
      *
      * @param line     the rotating line or {@link MessageLines#SYSTEM_LINE}
      * @param bytes    the line's bytes up to the first zero ({@link MessageLines#getLine}), not empty
-     * @param hostTime the host clock of the drawn frame in milliseconds
+     * @param hostTime the host clock of the client frame in milliseconds
      * @return the substitute, or {@code null} when the line shows its bytes
      */
     @Nullable MessageSubstitute findSubstitute(int line, byte @NotNull [] bytes, int hostTime) {
@@ -448,7 +448,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     }
 
     /**
-     * Called when a memory write ({@link MessageLines#writeByte}) changes a byte of a rotating line or of the system line.
+     * Called when an EUD write ({@link MessageLines#writeByte}) changes a byte of a rotating line or of the system line.
      *
      * @param line the rotating line or {@link MessageLines#SYSTEM_LINE}
      * @implSpec Forgets the message the line showed and, while the presenter presents map texts, watches the line's bytes from then on.

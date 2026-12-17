@@ -23,12 +23,12 @@ import java.util.HexFormat;
  *     <li>{@value #FONT_PREFIX}{@code <name>}: the game font {@code font/<name>.fnt};</li>
  *     <li>{@value #DIALOG_PREFIX}{@code <name>}: the interface file {@code SD/rez/<name>.ui.json};</li>
  *     <li>{@value #FILE_PREFIX}{@code <path>}: the contents of a file of the storage;</li>
- *     <li>{@value #ASSET_PREFIX}{@code <quality>/<skin>/<locale>/<path>}: the contents of an asset of a quality ({@code SD}, {@code HD} or
+ *     <li>{@value #ASSET_PREFIX}{@code <quality>/<skin>/<locale>/<path>}: the contents of an asset of a graphics mode ({@code SD}, {@code HD} or
  *     {@code HD2}), skin ({@value #STANDARD_SKIN} for the default assets) and locale ({@value #UNLOCALIZED} for the unlocalized candidates
  *     only), its first locally available candidate;</li>
- *     <li>{@value #TEXTURE_PREFIX}{@code <quality>/<skin>/<imageId>}: the HD texture sheet of an image in a quality
+ *     <li>{@value #TEXTURE_PREFIX}{@code <quality>/<skin>/<imageId>}: the HD texture sheet of an image in a graphics mode
  *     ({@code HD} or {@code HD2}) and skin ({@value #STANDARD_SKIN} for the default anims);</li>
- *     <li>{@value #SKIN_PREFIX}{@code <quality>/<skin>}: the HD skin of a quality ({@code HD} or {@code HD2}), {@value #STANDARD_SKIN} for
+ *     <li>{@value #SKIN_PREFIX}{@code <quality>/<skin>}: the HD skin of a graphics mode ({@code HD} or {@code HD2}), {@value #STANDARD_SKIN} for
  *     the default anims.</li>
  * </ul>
  * A file or asset path that is not a valid key, such as one with parentheses, is held as the hexadecimal digits of its UTF-8 bytes after
@@ -121,7 +121,7 @@ public final class ScrResourceKeys {
     /**
      * Creates the key of an added image.
      *
-     * @param imageId the added image id
+     * @param imageId the {@code images.dat} entry of the added image
      * @return the key
      */
     public static @NotNull ResourceKey ofImage(int imageId) {
@@ -221,11 +221,11 @@ public final class ScrResourceKeys {
     }
 
     /**
-     * Creates the key of an unlocalized asset of a quality and skin ({@value #UNLOCALIZED}).
+     * Creates the key of an unlocalized asset of a graphics mode and skin ({@value #UNLOCALIZED}).
      *
-     * @param quality the asset quality
+     * @param quality the graphics mode
      * @param skin    the skin folder name, or {@code null} for the default assets; ignored for {@link AssetResolver.AssetSet#SD}
-     * @param path    the asset path below the quality prefix, such as {@code cursor/arrow.dds.grp}
+     * @param path    the asset path below the graphics mode folder, such as {@code cursor/arrow.dds.grp}
      * @return the key
      * @throws IllegalArgumentException if the path is empty
      */
@@ -234,13 +234,13 @@ public final class ScrResourceKeys {
     }
 
     /**
-     * Creates the key of an asset of a quality, skin and locale; a path that is not a valid key is held as hexadecimal digits
+     * Creates the key of an asset of a graphics mode, skin and locale; a path that is not a valid key is held as hexadecimal digits
      * ({@value #ENCODED_ASSET_PREFIX}).
      *
-     * @param quality the asset quality
+     * @param quality the graphics mode
      * @param skin    the skin folder name, or {@code null} for the default assets; ignored for {@link AssetResolver.AssetSet#SD}
      * @param locale  the locale whose candidates come first ({@link AssetResolver#resolveLocalized}), such as {@code koKR}, or {@code null} for the unlocalized candidates only
-     * @param path    the asset path below the quality prefix, such as {@code cursor/arrow.dds.grp}
+     * @param path    the asset path below the graphics mode folder, such as {@code cursor/arrow.dds.grp}
      * @return the key
      * @throws IllegalArgumentException if the skin or the locale is not a valid key segment or the path is empty
      */
@@ -256,7 +256,7 @@ public final class ScrResourceKeys {
     /**
      * Creates the key of the HD texture sheet of an image.
      *
-     * @param quality the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
+     * @param quality the graphics mode, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
      * @param skin    the skin folder name, or {@code null} for the default anims
      * @param imageId the {@code images.dat} entry
      * @return the key
@@ -269,7 +269,7 @@ public final class ScrResourceKeys {
     /**
      * Creates the key of an HD skin.
      *
-     * @param quality the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
+     * @param quality the graphics mode, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
      * @param skin    the skin folder name, or {@code null} for the default anims
      * @return the key
      */

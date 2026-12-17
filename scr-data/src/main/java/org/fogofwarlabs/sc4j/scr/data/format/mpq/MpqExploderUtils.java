@@ -207,7 +207,7 @@ public final class MpqExploderUtils {
     /**
      * Decompresses a PKWare DCL stream into a caller buffer, discarding output beyond its capacity.
      * Partial output is stored before a stream failure is thrown. Repeating input restarts from its first byte;
-     * a stream exceeding the capacity by 16 MiB fails as endless.
+     * a repeating stream that produces 16 MiB past the capacity fails as endless.
      *
      * @param compressedData the compressed data, starting at the literal flag byte
      * @param output         the destination buffer

@@ -19,7 +19,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Checks saved resource and powerup union bytes beyond units.dat; their classic layout is the save-file contract.
+ * Checks saved resource and powerup union bytes beyond units.dat; their classic layout is part of the saved game format.
  */
 final class UnitSaveRecordUtilsTest {
     private static final int RESOURCE_AMOUNT_OFFSET = 0xD0;

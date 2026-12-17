@@ -153,8 +153,8 @@ final class TargetValidationTest {
     /**
      * Moves a coordinate by an offset toward the center of the map.
      *
-     * @param position  the coordinate in pixels
-     * @param offset    the offset in pixels
+     * @param position  the coordinate in map pixels
+     * @param offset    the offset in map pixels
      * @param tileCount the map size in tiles along the axis
      * @return the moved coordinate
      */

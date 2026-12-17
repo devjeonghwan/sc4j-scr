@@ -24,8 +24,8 @@ import java.util.Arrays;
  * Plays the sound events of the game ({@link #playEvent}, which {@link ScrSoundPlayer} calls at the client's play step) through the client's
  * engine mixer with the SC:R channel rules: eight prioritized sound effect channels (one sound of a single-instance definition and one speech line
  * per unit type at a time, no restart of a definition within {@code 80} ms, nothing at a volume of {@code 10} or below) and the 128 channels of map
- * sound files, on which a map sound without a free channel does not start. Unavailable-file and device-failure state is retained: missing or
- * undecodable sounds are skipped, and repeated device failures disable output without stopping simulation.
+ * sound files, on which a map sound without a free channel does not start. A sound whose file is missing or cannot be decoded is skipped until
+ * {@link #invalidate}; repeated device failures close the output while the game goes on.
  */
 public final class ClientSoundPlayback implements AutoCloseable {
     /**
@@ -289,7 +289,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     private final long @NotNull [] lastPlayed;
 
     /**
-     * Creates a {@link ClientSoundPlayback} instance that plays through the client audio; its sound effect channels are created now.
+     * Creates a {@link ClientSoundPlayback} instance that plays through the client audio and creates its sound effect channels.
      *
      * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
      * @param files   the installed sound files of the sound types

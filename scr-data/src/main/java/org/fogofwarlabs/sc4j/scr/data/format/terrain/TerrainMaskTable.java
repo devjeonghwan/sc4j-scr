@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Reads a tileset water-mask table mapping megatiles to mask frames.
+ * Represents a tileset's water mask table ({@code .tmsk}): the mask frame of each megatile.
  */
 public final class TerrainMaskTable {
     private static final int MAGIC = 0x4B534D54;

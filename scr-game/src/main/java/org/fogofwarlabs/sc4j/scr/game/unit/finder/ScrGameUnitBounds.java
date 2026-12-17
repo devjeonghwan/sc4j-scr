@@ -15,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Reads the bounds of SC:R units for the engine parts of an SC:R game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}): the
  * sprite position as signed WORDs and the collision shape of the unit's type in the game's content, which holds the {@code units.dat}
- * dimensions of the game; a unit whose type WORD lies outside the content has no extent. A unit with a hidden sprite is not placed. Every read
- * requires the unit sprite.
+ * dimensions of the game; a unit whose type WORD lies outside the content has no extent. A unit with a hidden sprite is not placed. Every position
+ * read requires the unit sprite.
  * <p>
  * The SC:R unit finder measures with its own bounds over the game's {@code units.dat} view, which reads the DAT memory around the table for a
  * type outside it.

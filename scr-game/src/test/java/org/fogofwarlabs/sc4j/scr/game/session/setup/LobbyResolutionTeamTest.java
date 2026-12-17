@@ -18,8 +18,8 @@ final class LobbyResolutionTeamTest {
     private static final int SEED = 12345;
 
     /**
-     * Creates a lobby with four open start slots: two humans (ids 0 and 1) in slots 0 and 1 form team 1, a computer in slot 4 forms team 2,
-     * and the other slots are open.
+     * Creates a lobby with four open start slots: two humans (network player IDs 0 and 1) in slots 0 and 1 form team 1, a computer in slot 4
+     * forms team 2, and the other slots are open.
      *
      * @return the lobby table
      */

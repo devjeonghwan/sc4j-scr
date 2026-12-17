@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
- * Reads and writes the protobuf wire encoding of the small SDK messages carried by the LAN protocol ({@link LanRecord},
+ * Reads and writes the protobuf wire encoding of the small messages of the LAN protocol ({@link LanRecord},
  * the presence record's nested values) and of the game proxy's envelope ({@link org.fogofwarlabs.sc4j.scr.net.proxy.GameProxyDatagram},
  * {@link org.fogofwarlabs.sc4j.scr.net.proxy.BattleNetServiceHeader}). Groups are not supported.
  */

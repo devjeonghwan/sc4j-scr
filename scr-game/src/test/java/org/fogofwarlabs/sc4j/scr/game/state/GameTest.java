@@ -121,8 +121,8 @@ final class GameTest {
     private static final int GROUP_TWO_TILE = 0x22;
 
     /**
-     * The ticks the whole-game round trip runs before the newest snapshot it restores, past a snapshot of the replay player's timeline, and the
-     * ticks it runs after them.
+     * The frames the whole-game round trip runs before the newest snapshot it restores, past a snapshot of the replay player's timeline, and the
+     * frames it runs after them.
      */
     private static final int ROUND_TRIP_START_TICKS = 1500;
     private static final int ROUND_TRIP_TICKS = 240;
@@ -277,7 +277,7 @@ final class GameTest {
     /**
      * Describes the local state of a game that a restore brings back: the psi providers and the selection images
      * ({@link #describeProvidersAndSelectionImages}), the sprite and life of every active secondary sprite effect ordered by sprite, the masks
-     * and the reveal of the local vision, and the next line and the bytes, style, color, trigger flag and deadline of every message line.
+     * and the reveal of the local vision, and the next line and the bytes, style, colour, trigger flag and deadline of every message line.
      *
      * @param game the game
      * @return the description, compared with {@link Object#equals}
@@ -318,8 +318,9 @@ final class GameTest {
     }
 
     /**
-     * Plays a replay with a player that seeks back, restores the newest timeline snapshot before the played ticks and checks that the restored
-     * game has the captured tick, state hash and local state ({@link #describeLocalState}) and reruns the played ticks with the same state hashes.
+     * Plays a replay with a player that seeks back, restores the newest timeline snapshot before the played frames and checks that the restored
+     * game has the captured frame, state hash and local state ({@link #describeLocalState}) and reruns the played frames with the same state
+     * hashes.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used
      * @param replay   the replay resource
@@ -342,7 +343,7 @@ final class GameTest {
         hashes[0] = engineGame.computeStateHash();
 
         for (int index = 1; index < hashes.length; index++) {
-            // The timeline captures the game between ticks at every snapshot interval.
+            // The timeline captures the game between frames at every snapshot interval.
             if (engineGame.getTick() % timeline.getSnapshotInterval() == 0) {
                 localStates.put(engineGame.getTick(), describeLocalState(runtime.getGame()));
             }

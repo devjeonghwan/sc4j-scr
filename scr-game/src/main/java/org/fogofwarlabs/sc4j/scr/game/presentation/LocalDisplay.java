@@ -9,10 +9,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the game screen of the local machine as the client last drew it: the interface size in interface units, the real pixels per interface unit, the
- * graphics and the measure of the interface fonts. The client supplies it for every drawn frame; until then the screen is the classic
- * {@value #CLASSIC_WIDTH} by {@value #CLASSIC_HEIGHT} screen at one pixel per unit in the classic graphics, and texts measure {@code 0}.
+ * graphics and the measure of the interface fonts. The client supplies it for every client frame; until then the screen is the classic
+ * {@value #CLASSIC_WIDTH} by {@value #CLASSIC_HEIGHT} screen at one pixel per unit in SD graphics, and texts measure {@code 0}.
  * <p>
- * The pointer position in interface units ({@link #setPointer}) follows every pointer move and drawn frame of the client, in the units of the
+ * The pointer position in interface units ({@link #setPointer}) follows every pointer move and client frame, in the units of the
  * screen space of the plugins' draw lists ({@link ScrDrawList.Space#SCREEN}) at any interface size and camera zoom; it is unknown until the
  * client supplies it.
  */
@@ -155,7 +155,7 @@ public final class LocalDisplay {
     }
 
     /**
-     * Sets the game screen of the frame the client draws.
+     * Sets the game screen of the current client frame.
      *
      * @param interfaceWidth  the interface width in interface units
      * @param interfaceHeight the interface height in interface units

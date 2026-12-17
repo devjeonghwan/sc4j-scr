@@ -32,9 +32,9 @@ public final class ScrSetTopSpeed extends ScrInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      * @throws IllegalStateException         if the context has no unit
      * @throws UnsupportedOperationException if a bounded update meets the instruction and does not run it

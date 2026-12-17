@@ -62,12 +62,12 @@ final class ReplayCommandExecutorTest {
     private static final int TARGET_NEGATIVE = -1;
 
     /**
-     * The network id of the fixture's player 0, which the tested commands carry as their issuer, and the network id of a teammate.
+     * The network player ID of the fixture's player 0, which the tested commands carry as their issuer, and the network player ID of a teammate.
      */
     private static final int ISSUER = 7;
     private static final int TEAMMATE_ISSUER = 8;
     /**
-     * A recorded id whose low byte is the issuer but whose high bits differ.
+     * A recorded network player ID whose low byte is the issuer but whose high bits differ.
      */
     private static final int ALIASED_ISSUER_ID = 0x1000007;
     /**
@@ -107,7 +107,7 @@ final class ReplayCommandExecutorTest {
     private static final int THIRD_UNIT_HANDLE = 0x803;
     private static final int FOURTH_UNIT_HANDLE = 0x804;
     /**
-     * The handles of the pool slot 0, of an index outside the pool, of the slots 1 and 3 at another generation and of the slot 1 with high bits set.
+     * The handles of the pool slot 0, of a slot outside the pool, of the slots 1 and 3 at another generation and of the slot 1 with high bits set.
      */
     private static final int SLOT_ZERO_HANDLE = 0x800;
     private static final int OUTSIDE_POOL_HANDLE = 0xFFF;
@@ -197,7 +197,7 @@ final class ReplayCommandExecutorTest {
      *
      * @param state     the fixture game
      * @param poolIndex the unit pool slot
-     * @param unitType  the unit type index
+     * @param unitType  the unit type id
      * @param owner     the unit owner
      * @return the prepared unit
      */
@@ -847,7 +847,7 @@ final class ReplayCommandExecutorTest {
         prepareUnit(state, 2, ScrUnitIds.TERRAN_MARINE, 0);
         executor.execute(state, createSelectionCommand(ReplayCommandIds.SELECT_121, FIRST_UNIT_HANDLE));
 
-        // Handles whose index lies outside the pool resolve to no unit; the command stays executable.
+        // Handles whose pool slot lies outside the pool resolve to no unit; the command stays executable.
         Assertions.assertTrue(executor.canExecute(state, createSelectionCommand(ReplayCommandIds.SELECT_121, SLOT_ZERO_HANDLE)));
         Assertions.assertTrue(executor.canExecute(state, createSelectionCommand(ReplayCommandIds.SELECT_121, THIRD_UNIT_HANDLE)));
 

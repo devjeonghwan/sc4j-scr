@@ -100,7 +100,7 @@ public final class LockstepMapGameScenario {
 
     /**
      * Creates the lobby table of a Use Map Settings game: the map's slots with their races and forces, a human in each of the first human slots,
-     * the human of the {@code n}th human slot with network id {@code n} and the name {@value #PLAYER_NAME_PREFIX} and {@code n + 1}, and a
+     * the human of the {@code n}th human slot with network player ID {@code n} and the name {@value #PLAYER_NAME_PREFIX} and {@code n + 1}, and a
      * computer in each computer slot; a selectable race is Terran for a human and random for a computer.
      *
      * @throws IllegalArgumentException if there is no human or the map has fewer human slots than humans
@@ -192,7 +192,7 @@ public final class LockstepMapGameScenario {
     }
 
     /**
-     * @param peer the peer, the network id of its human player
+     * @param peer the peer, the network player ID of its human player
      * @return the peer's live game, which takes the commands of its local player
      */
     public @NotNull LiveGame getLiveGame(int peer) {
@@ -200,7 +200,7 @@ public final class LockstepMapGameScenario {
     }
 
     /**
-     * @param peer the peer, the network id of its human player
+     * @param peer the peer, the network player ID of its human player
      * @return the peer's game
      */
     public @NotNull Game getGame(int peer) {
@@ -208,7 +208,7 @@ public final class LockstepMapGameScenario {
     }
 
     /**
-     * @return the Sync records of the other peers that did not match a peer's own, over every peer
+     * @return the number of Sync records of other peers that did not match a peer's own, summed over every peer
      */
     public int getSyncMismatches() {
         int mismatches = 0;

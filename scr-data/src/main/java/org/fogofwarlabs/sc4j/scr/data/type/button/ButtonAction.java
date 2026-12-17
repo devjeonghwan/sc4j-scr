@@ -6,9 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Classifies command-card actions and retains their native function IDs and represented command opcodes, followed by SC:R's own
- * actions. Command actions send immediately, while targeting and placement actions establish the mode used by a later click. Interface and
- * replay actions are handled locally by the command input layer.
+ * Classifies the command-card actions by the native function address that the button set table holds, with the opcode of the command that
+ * each command action sends. SC:R's own actions follow the native ones; their IDs are no function addresses. Command actions send at once.
+ * Targeting and placement actions enter the mode that a later click completes. The command input layer handles interface and replay actions
+ * locally.
  */
 public enum ButtonAction {
     /**
@@ -44,7 +45,7 @@ public enum ButtonAction {
      */
     DECLOAK(0x1403a9bc0L, Kind.COMMAND, ReplayCommandIds.DECLOAK),
     /**
-     * Targets the order of the technology (jump table).
+     * Targets the order of the technology.
      */
     USE_TECHNOLOGY(0x1403aa130L, Kind.TARGET, -1),
     /**
@@ -266,7 +267,7 @@ public enum ButtonAction {
      */
     public enum Kind {
         /**
-         * Sends one network command at once.
+         * Sends one command at once.
          */
         COMMAND,
         /**
@@ -336,7 +337,7 @@ public enum ButtonAction {
     }
 
     /**
-     * @return the network command opcode of a {@link Kind#COMMAND} action, or {@code -1}
+     * @return the opcode of the command a {@link Kind#COMMAND} action sends, or {@code -1} for another action
      */
     public int getOpcode() {
         return this.opcode;

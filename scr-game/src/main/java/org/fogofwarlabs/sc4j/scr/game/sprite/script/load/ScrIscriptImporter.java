@@ -182,7 +182,7 @@ public final class ScrIscriptImporter {
 
     /**
      * @param scriptId the script ID
-     * @return the name of the animation set of the script ID
+     * @return the name of the animation set of the script ID in the program labels
      */
     private static @NotNull String getSetName(int scriptId) {
         return "iscript " + scriptId;

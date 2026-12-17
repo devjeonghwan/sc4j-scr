@@ -57,7 +57,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Verifies that {@link BeaconLinkProvider} lists, joins and plays SC:R Storm games of sc4j clients behind emulated NATs with equal unit hashes
+ * Verifies that {@link BeaconLinkProvider} lists, joins and plays SC:R Storm games of SC4J clients behind emulated NATs with equal unit hashes
  * and replay playback, member lists, passwords, start readiness and channel reopening.
  */
 final class BeaconLinkProviderTest {
@@ -856,7 +856,7 @@ final class BeaconLinkProviderTest {
     }
 
     /**
-     * Plays a melee game of sc4j clients over Beacon.Link on an installed map that every client holds.
+     * Plays a melee game of SC4J clients over Beacon.Link on an installed map that every client holds.
      *
      * @param mapName       the installed map's file name
      * @param hostType      the NAT of the host

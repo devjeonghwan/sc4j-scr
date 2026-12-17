@@ -27,11 +27,11 @@ import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
- * Holds an SC:R game room on the engine lobby ({@link LobbyHost} or {@link LobbyGuest}) behind {@link ScrGameRoom}. The room's slots are the
- * twelve lobby records ({@link ScrRoomTable}); a record names a member by its participant number. The room turns the lobby screen's calls
- * into room changes, which the host's {@link ScrRoomRules} check and resolve: a force request into {@link RoomChange#team}, a move to the
- * observers into {@link RoomChange#observe()}, race and color requests into {@link RoomChange#faction} and {@link RoomChange#color}, and the
- * host's slot state changes and swaps into {@link RoomChange#slotState} and {@link RoomChange#swapSlots}.
+ * Holds an SC:R game room on the engine lobby ({@link LobbyHost} or {@link LobbyGuest}) behind {@link ScrGameRoom}. The room's twelve slots
+ * are the records of its lobby table ({@link ScrRoomTable}); a record names a member by its participant number. The room turns the lobby
+ * screen's calls into room changes, which the host's {@link ScrRoomRules} check and resolve: a force request into {@link RoomChange#team},
+ * a move to the observers into {@link RoomChange#observe()}, race and color requests into {@link RoomChange#faction} and
+ * {@link RoomChange#color}, and the host's slot state changes and swaps into {@link RoomChange#slotState} and {@link RoomChange#swapSlots}.
  * <p>
  * The room's owner polls the lobby ({@link GameLobby#poll()}); the room's update ({@link #update()}) takes what the poll brought. The host's
  * update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's slot to the
@@ -181,7 +181,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
     /**
      * @param index the record index, {@code 0..11} ({@code 8..11} are the observer slots {@code 0x80..0x83})
-     * @return the lobby record of the room's slot, which names a member by its participant number
+     * @return the room slot's record, which names a member by its participant number
      */
     @Override
     public @NotNull MeleeGameSetup.PlayerRecord getRecord(int index) {
@@ -189,7 +189,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * @param player the player id
+     * @param player the player id, the member's participant number
      * @return the record index of the slot the player holds, {@code -1} when it holds none
      */
     @Override
@@ -217,7 +217,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * @param playerId the player id
+     * @param playerId the player id, the member's participant number
      * @return {@code true} if the player is this machine's player, {@code false} otherwise
      */
     @Override
@@ -299,7 +299,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     /**
      * Returns a player's map download percent: the member's map progress.
      *
-     * @param player the player id
+     * @param player the player id, the member's participant number
      * @return the player's map download percent, {@code -1} if none arrived
      */
     @Override

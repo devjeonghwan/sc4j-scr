@@ -290,8 +290,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Returns the address a participant has in the SC:R games over Beacon.Link it hosts, and the one it asks for when it joins: derived from
-     * its key, the same on every machine. The host of a game gives a joiner whose address is taken its next derived address.
+     * Returns the first derived address of a participant: its address in the SC:R games over Beacon.Link it hosts, and the first address a host
+     * tries for it when it joins. The address derives from the participant's wire form (its player key and connection number) and is the same
+     * on every machine. The host of a game gives a joiner whose address is taken its next free derived address.
+
      *
      * @param participant the participant
      * @return the address

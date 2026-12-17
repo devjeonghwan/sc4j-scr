@@ -73,7 +73,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private static final int WINDOW_WIDTH = 640;
     private static final int WINDOW_HEIGHT = 480;
     /**
-     * The frozen host time step between two drawn frames and the drawn time a screen gets to settle (swish, fades), in milliseconds.
+     * The frozen host time step between two client frames and the drawn time a screen gets to settle (swish, fades), in milliseconds.
      */
     private static final int FRAME_MILLISECONDS = 20;
     private static final int SETTLE_MILLISECONDS = 3000;

@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * The indexed frames an image draws instead of its installed graphics, each decoded when it is asked for: a frame count and per frame a
- * one-frame indexed {@link SpriteSheet} whose frame box is the canvas of all frames, its anchor at the canvas center.
+ * Represents the indexed frames an image draws instead of its installed graphics, each decoded when it is asked for: a frame count and per
+ * frame a one-frame indexed {@link SpriteSheet} whose frame box is the canvas of all frames, its anchor at the canvas center.
  */
 public interface ScrImageSheet {
     /**

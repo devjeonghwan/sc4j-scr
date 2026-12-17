@@ -32,8 +32,8 @@ public final class AiUnitState {
      * Creates a {@link AiUnitState} instance.
      *
      * @param id             the one-based unit pool slot
-     * @param type           the unsigned unit type
-     * @param owner          the unsigned unit owner
+     * @param type           the unsigned unit type id
+     * @param owner          the unsigned owner player slot
      * @param status         the unsigned unit status bits
      * @param autoTargetId   the logical auto-target slot, or {@code 0}
      * @param recordAddress  the AI record address as an offset from the executable image base, or {@code 0}
@@ -89,14 +89,14 @@ public final class AiUnitState {
     }
 
     /**
-     * @return the unsigned unit type
+     * @return the unsigned unit type id
      */
     public int getType() {
         return this.type;
     }
 
     /**
-     * @return the unsigned unit owner
+     * @return the unsigned owner player slot
      */
     public int getOwner() {
         return this.owner;

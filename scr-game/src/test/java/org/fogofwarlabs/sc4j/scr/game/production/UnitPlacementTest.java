@@ -50,7 +50,7 @@ final class UnitPlacementTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player ID of the test player.
+     * The network player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -65,7 +65,7 @@ final class UnitPlacementTest {
     private static final int PLAYER_NOT_EXPLORED = 0x100;
 
     /**
-     * The pool indexes of the builder, of the blocker and of the Command Center that places the add-on.
+     * The pool slots of the builder, of the blocker and of the Command Center that places the add-on.
      */
     private static final int BUILDER_POOL_INDEX = 1;
     private static final int BLOCKER_POOL_INDEX = 2;

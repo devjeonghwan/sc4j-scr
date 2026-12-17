@@ -53,7 +53,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public static final long RUNNING_FRAMES = 0x7FFFFFFFL;
 
     /**
-     * The network id of the local human in the header and in command blocks.
+     * The network player ID of the local human in the header and in command blocks.
      */
     public static final int HUMAN_PLAYER_ID = 0;
 
@@ -78,7 +78,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public static final int MAXIMUM_LATENCY = 2;
 
     /**
-     * Game flags bit {@code 5}: the dynamic turn rate, which adjusts the turn rate and latency from the turn stalls.
+     * Game flags bit {@code 5}: the Dynamic Turn Rate, which adjusts the turns per second and the latency from the turn stalls.
      */
     public static final int DYNAMIC_TURN_RATE_FLAG = 0x20;
 
@@ -148,7 +148,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private static final int SESSION_TURNS_PER_SECOND = 24;
     /**
-     * The turn rate of a session game: the LAN start values, with the minimum provider turns in transit.
+     * The {@link TurnRate} of a session game: the LAN start values, with the minimum provider turns in transit.
      */
     private static final @NotNull TurnRate SESSION_TURN_RATE = new TurnRate(SESSION_TURNS_PER_SECOND, SESSION_TURNS_PER_SECOND,
                                                                             NETWORK_MINIMUM_LATENCY_TURNS);
@@ -163,7 +163,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * The number of local state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
+     * The number of this machine's state hashes of a session game kept for the desync dump, each with the hash of every part of its state.
      */
     private static final int SESSION_HASH_HISTORY_CAPACITY = 32;
 
@@ -214,7 +214,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Provides the view of this game that its turn rate rules adjust.
+     * Provides the view of this game that its Dynamic Turn Rate rules adjust.
      */
     private final class TurnRateSession implements DynamicTurnRate.Session {
         /**
@@ -234,7 +234,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         /**
-         * @return {@code true} if the local player is the present player of the lowest network id below {@code 8}, {@code false} otherwise
+         * @return {@code true} if the local player is the present player with the lowest network player ID below {@code 8}, {@code false} otherwise
          */
         @Override
         public boolean isLowestPresentPlayer() {
@@ -299,7 +299,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         /**
-         * Sends the local player's next turn, unless a tick runs again: a run again queues into a scratch turn, which is not sent.
+         * Sends the local player's next turn, unless a tick runs again: a tick that runs again queues into a scratch turn, which is not sent.
          *
          * @param turn the turn bytes
          */
@@ -378,7 +378,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Reads the latency setting a Latency command sets: its byte without the silent bit, at most {@link #MAXIMUM_LATENCY}.
      *
      * @param value the command's unsigned latency byte
-     * @return the latency 0 low, 1 high or 2 extra high
+     * @return the latency setting: {@code 0} Low, {@code 1} High or {@code 2} Extra High
      */
     public static int readLatency(int value) {
         return Math.min(value & ~SILENT_LATENCY, MAXIMUM_LATENCY);
@@ -451,7 +451,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final @NotNull PlayerSlots playerSlots;
 
     /**
-     * The slot each lobby slot's commands act on.
+     * The slot each room slot's commands act on.
      */
     private final int @NotNull [] commandSlots;
     private final int localPlayer;
@@ -523,7 +523,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private @Nullable CommandSink sessionOutgoing;
     /**
-     * The native network ids of a session game's participants, or {@code null} outside a session game.
+     * The network player IDs of a session game's participants, or {@code null} outside a session game.
      */
     private @Nullable NativePeerIds peerIds;
     /**
@@ -543,7 +543,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private int sessionMismatches;
     /**
-     * The local state hashes of a session game's network session for the desync dump ({@link #getSessionHashes()}).
+     * This machine's state hashes of a session game's network session for the desync dump ({@link #getSessionHashes()}).
      */
     private final @NotNull StateHashHistory sessionHashes;
     /**
@@ -564,11 +564,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private int gameFlags;
     /**
-     * The turn rate rules of the network game, from its session start; {@code null} before and outside a network game.
+     * The Dynamic Turn Rate rules of the network game, from its session start; {@code null} before and outside a network game.
      */
     private @Nullable DynamicTurnRate dynamicTurnRate;
     /**
-     * Whether the local player was the present player of the lowest network id below {@code 8} at the last completed turn step.
+     * Whether the local player was the present player with the lowest network player ID below {@code 8} at the last completed turn step.
      */
     private boolean lowestPresentPlayer;
 
@@ -594,9 +594,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private boolean localCheatsAllowed;
 
     /**
-     * Creates a {@link LiveGame} instance, resolving the lobby with the supplied seed.
+     * Creates a {@link LiveGame} instance, resolving the game setup with the seed.
      *
-     * @param setup the lobby
+     * @param setup the game setup
      * @param seed  the game seed
      * @throws IOException if the header cannot be decoded
      */
@@ -605,11 +605,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Creates a {@link LiveGame} instance for the supplied network player in the resolved lobby.
+     * Creates a {@link LiveGame} instance for a network player of the resolved game setup.
      *
-     * @param setup         the lobby
+     * @param setup         the game setup
      * @param seed          the game seed
-     * @param localPlayerId the local player's network id in the resolved records, or an observer's network id in the lobby table's observer records ({@link MeleeGameSetup#getObserverSlot})
+     * @param localPlayerId the local player's network player ID in the resolved records, or an observer's network player ID in the observer records ({@link MeleeGameSetup#getObserverSlot})
      * @throws IOException if the header cannot be decoded
      */
     public LiveGame(@NotNull MeleeGameSetup setup, int seed, int localPlayerId) throws IOException {
@@ -617,12 +617,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Creates a {@link LiveGame} instance, optionally restoring human network ids and names from saved slots.
+     * Creates a {@link LiveGame} instance, optionally restoring human network player IDs and names from saved slots.
      *
-     * @param setup         the lobby
+     * @param setup         the game setup
      * @param seed          the game seed
-     * @param localPlayerId the local player's network id in the resolved records, or an observer's id ({@link MeleeGameSetup#getObserverSlot})
-     * @param players       the new game's players of the saved slots, or {@code null} to keep the resolved ids
+     * @param localPlayerId the local player's network player ID in the resolved records, or an observer's ID ({@link MeleeGameSetup#getObserverSlot})
+     * @param players       the new game's players of the saved slots, or {@code null} to keep the resolved IDs
      * @throws IOException           if the header cannot be decoded
      * @throws IllegalStateException if neither a resolved record nor an observer record holds {@code localPlayerId}
      */
@@ -752,7 +752,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return a team game's lobby slot races for its bases, or {@code null} outside team games
+     * @return a team game's room slot races for its bases, or {@code null} outside team games
      */
     public int @Nullable [] getTeamSlotRaces() {
         return this.setup.getTemplate().hasTeams() ? this.setup.getResolvedSlotRaces() : null;
@@ -773,21 +773,21 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the local player's network id in the resolved records
+     * @return the local player's network player ID in the resolved records
      */
     public int getLocalPlayerId() {
         return this.localPlayerId;
     }
 
     /**
-     * @return the player index of the local human (its start slot), or the observer slot of an observer
+     * @return the command slot of the local human, or the observer slot of an observer
      */
     public int getLocalPlayer() {
         return this.localPlayer;
     }
 
     /**
-     * @return the local human's record and selection slot, or the observer slot of an observer; a human's command slot may instead be its force leader
+     * @return the local human's record and selection slot, or the observer slot of an observer; a human's command slot may instead be its team leader's
      */
     public int getLocalSlot() {
         return this.localSlot;
@@ -801,15 +801,17 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the lobby
+     * @return the game setup
      */
     public @NotNull MeleeGameSetup getSetup() {
         return this.setup;
     }
 
     /**
-     * @return the recorded commands of the confirmed ticks, in execution order: in a session game those of the ticks its session confirmed
-     *         ({@link #recordConfirmedCommands}), otherwise every executed one; the list only grows
+     * Returns the recorded commands in execution order: in a session game those of the ticks its session confirmed
+     * ({@link #recordConfirmedCommands}), otherwise every executed one. The list only grows.
+     *
+     * @return the recorded commands of the confirmed ticks
      */
     public @NotNull List<ReplayCommand> getHistory() {
         return this.recordedCommands;
@@ -830,8 +832,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @param slot the slot 0..7
-     * @return the network id of the human in the slot, or {@code -1}
+     * @param slot the player slot {@code 0}..{@code 7}
+     * @return the network player ID of the human in the slot, or {@code -1}
      */
     public int getPlayerId(int slot) {
         MeleeGameSetup.PlayerRecord record = this.records[slot];
@@ -887,7 +889,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Sets the game flags of the network game (the host's, which its advertisement carries) before its session starts; with
-     * {@link #DYNAMIC_TURN_RATE_FLAG} the session adjusts the turn rate and latency.
+     * {@link #DYNAMIC_TURN_RATE_FLAG} the session adjusts the turns per second and the latency.
      *
      * @param gameFlags the flags
      */
@@ -896,7 +898,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return {@code true} if the dynamic turn rate's scan runs, {@code false} otherwise
+     * @return {@code true} if the Dynamic Turn Rate's scan runs, {@code false} otherwise
      */
     public boolean isTurnRateScanning() {
         DynamicTurnRate rules = this.dynamicTurnRate;
@@ -905,7 +907,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the extra local turns kept in transit beyond the provider's base count
+     * @return the latency setting, {@code 0} Low through {@code 2} Extra High: the local turns kept in transit beyond the provider's base count
      */
     public int getLatency() {
         return this.latency;
@@ -949,9 +951,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the rule of the Pause and Resume commands from the session start: the rule of the game's simulation plugins
-     *         ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the rule of its simulation extensions
-     *         ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule
+     * Returns the rule of the Pause and Resume commands from the session start: the rule of the game's simulation plugins
+     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the rule of its simulation extensions
+     * ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule.
+     *
+     * @return the rule of the Pause and Resume commands
      */
     public @NotNull PauseRule getPauseRule() {
         return this.pauseRule;
@@ -967,7 +971,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tests whether the local network id is the lowest human id; always permits single player.
+     * Tests whether the local player has the lowest network player ID of the humans; outside a network game it always has.
      *
      * @return {@code true} if the local player is the first player, {@code false} otherwise
      */
@@ -1008,8 +1012,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * waiting state of the transport or the session ({@link WaitingState#canRequestDrop}). The native waiting dialog's transport allows it
      * exactly when its countdown reaches {@code 0}; a waiting state with times per participant may allow it while the countdown still runs.
      *
-     * @return {@code true} if a person may drop an overdue participant, {@code false} otherwise or if the local participant left the network
-     *         session
+     * @return {@code true} if a person may drop an overdue participant, {@code false} otherwise or if the local participant left the network session
      */
     public boolean canDropWaitingPlayers() {
         WaitingState waiting = this.localDeparture != null ? null : this.findWaitingState();
@@ -1048,7 +1051,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
      * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
-     * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a player id {@code 0..7} whose
+     * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a network player ID {@code 0..7} whose
      * turns the transport or the session awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order
      * the game seed shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
      * ({@link WaitingState#getConnectionState}).
@@ -1093,9 +1096,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @param playerId the network id of a player
-     * @return the participant of the network id: the session's participant in a session game ({@link NativePeerIds#findPeer}), otherwise the
-     *         transport's peer of the id ({@link NetworkPeerUtils#getPeer}); {@code null} for an id no participant of the session holds
+     * Finds the participant of a network player ID: the session's participant in a session game ({@link NativePeerIds#findPeer}), otherwise
+     * the transport's peer of the ID ({@link NetworkPeerUtils#getPeer}).
+     *
+     * @param playerId the network player ID of a player
+     * @return the participant of the ID, or {@code null} if no participant of the session holds it
      */
     private @Nullable LockstepPeer findPeer(int playerId) {
         NativePeerIds ids = this.peerIds;
@@ -1152,7 +1157,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the history of the local state hashes of a session game's network session, which the desync dump writes
+     * @return the history of this machine's state hashes of a session game's network session, which the desync dump writes
      */
     public @NotNull StateHashHistory getSessionHashes() {
         return this.sessionHashes;
@@ -1169,7 +1174,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the classic or extended resource-limit preset selected by the lobby
+     * @return the classic or extended resource-limit preset selected by the game setup
      */
     private int @NotNull [] getLimits() {
         return this.setup.isClassicLimits() ? ReplayWriter.CLASSIC_LIMITS : ReplayWriter.CURRENT_LIMITS;
@@ -1177,19 +1182,19 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
 
     /**
-     * Finds the slot of the record a network id's player holds ({@link PlayerSlots#getSlot}).
+     * Finds the slot of the record a network player ID's player holds ({@link PlayerSlots#getSlot}).
      *
-     * @param playerId the network id
-     * @return the slot 0..7 the player holds, or {@link PlayerSlots#NO_SLOT} (an observer or no player)
+     * @param playerId the network player ID
+     * @return the slot {@code 0}..{@code 7} the player holds, or {@link PlayerSlots#NO_SLOT} (an observer or no player)
      */
     public int findSlot(int playerId) {
         return this.playerSlots.getSlot(playerId);
     }
 
     /**
-     * Finds the slot a network player's commands act on: its own slot or its team force leader.
+     * Finds the slot a network player's commands act on: its own slot or its team leader's slot.
      *
-     * @param playerId the network id
+     * @param playerId the network player ID
      * @return the command slot, or {@code -1} for an observer or no player
      */
     private int findCommandSlot(int playerId) {
@@ -1264,14 +1269,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Supplies the game's player slots that resolve the issuers of its commands, outgoing turn buffer, provider turn limits,
-     * timing, lobby state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
+     * timing, room state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
      * game as the game's pause requester; a single-player game also starts its Sync records from this game. The game takes its pause rule
      * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
      * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#getWaitingState()}) takes
      * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
      * ({@link SessionStatus#getWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
-     * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without turn rate rules.
+     * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without the Dynamic Turn Rate
+     * rules.
      *
      * @param game   the game's state
      * @param timing the game's speed configuration, whose turn-wait budget schedules the turn exchanges
@@ -1352,9 +1358,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Queues a Latency command for all clients to apply in the same turn.
+     * Queues a Latency command that every machine executes in the same turn.
      *
-     * @param latency the latency 0 low, 1 high, 2 extra high
+     * @param latency the latency setting: {@code 0} Low, {@code 1} High or {@code 2} Extra High
      * @return {@code true} if queued, {@code false} otherwise (outside a network game)
      */
     public boolean requestLatency(int latency) {
@@ -1372,7 +1378,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * ({@link InterfaceLink#getLatencyNotices()}), which the presentation path presents once per tick, also for a tick that runs again.
      *
      * @param payload  the command bytes after the type byte
-     * @param playerId the sender's network id
+     * @param playerId the sender's network player ID
      */
     private void executeLatency(byte @NotNull [] payload, int playerId) {
         if (payload.length == 0) {
@@ -1404,10 +1410,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Executes a received Dynamic Turn Rate command: a scan start ({@link DynamicTurnRate#onScanStart}), or a scan result, which ends the
-     * scan, sets the turn rate ({@link #changeTurnRate}) and sets the latency silently.
+     * scan, sets the turns per second ({@link #changeTurnRate}) and sets the latency silently.
      *
      * @param payload  the command bytes after the type byte: the sub-command ({@code 0} scan start), the turns per second and the latency
-     * @param playerId the sender's network id
+     * @param playerId the sender's network player ID
      */
     private void executeDynamicTurnRate(byte @NotNull [] payload, int playerId) {
         DynamicTurnRate rules = this.dynamicTurnRate;
@@ -1433,7 +1439,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Sets the network game's turns per second when they differ, noting the change to the turn rate rules, and refills the timing's
+     * Sets the network game's turns per second when they differ, noting the change to the Dynamic Turn Rate rules, and refills the timing's
      * timeouts from them.
      *
      * @param turnRate the turns per second
@@ -1486,8 +1492,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Queues a Save Game command for the first player, retaining the time and the name bytes cut to the command's name
-     * buffer. Nothing is queued while the started game cannot be saved ({@link Game#isSaveAllowed()}).
+     * Queues a Save Game command when the local player is the first player ({@link #isLocalPlayerFirst()}), with the time and the name bytes
+     * cut to the command's name buffer. Nothing is queued while the started game cannot be saved ({@link Game#isSaveAllowed()}).
      *
      * @param time the issuing machine's time DWORD
      * @param name the name bytes without terminator: the file name without extension
@@ -1511,14 +1517,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Executes an unrecorded Save Game command for the first network player, or Load Game in single player; the handler
-     * receives the name bytes as the command holds them. The handler captures a saved game at once, and its write runs at once, or in a
-     * session game once the tick is confirmed ({@link ScrSessionLoop#holdSavedGame}): every run of the tick captures again, so the write
-     * stores the capture of the tick's confirmed run. A tick that runs again loads no game, as its first run did.
+     * Executes an unrecorded Save Game command, in a network game only the first human player's, or a Load Game command outside a network
+     * game; the handler receives the name bytes as the command holds them. The handler captures a saved game at once, and its write runs at
+     * once, or in a session game once the tick is confirmed ({@link ScrSessionLoop#holdSavedGame}): every run of the tick captures again, so
+     * the write stores the capture of the tick's confirmed run. A tick that runs again loads no game, as its first run did.
      *
      * @param typeId   the command type byte
      * @param payload  the command bytes after the type byte
-     * @param playerId the sender's network id
+     * @param playerId the sender's network player ID
      */
     private void executeSavedGameCommand(int typeId, byte @NotNull [] payload, int playerId) {
         SavedGameHandler handler = this.savedGameHandler;
@@ -1549,7 +1555,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the lowest human network id, or {@code -1} without one
+     * @return the lowest network player ID of the humans, or {@code -1} without a human
      */
     private int findFirstHumanPlayerId() {
         int first = -1;
@@ -1631,7 +1637,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         Game game = this.game;
         ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
-        // A pause that ended otherwise (the Unpause Game trigger action) is no longer the command's.
+        // A pause that ended otherwise (the Unpause Game trigger action) is not the command's.
         if (game == null || triggers == null || !this.isPaused()) {
             this.commandPaused = false;
             this.pauseState.setPausingSlot(PauseState.NO_SLOT);
@@ -1656,7 +1662,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Updates the pause rule's view from the game: the network state, the human records, the humans still in the game (the human records before
-     * the session start), the current frame and the turn rate.
+     * the session start), the current frame and the turns per second.
      */
     private void updatePauseState() {
         Game running = this.game;
@@ -1754,8 +1760,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      *
      * @param status   the status of the network session
      * @param outgoing the sink of the local participant's commands, which the session stamps and sends
-     * @param peerIds  the native network ids of the session's participants, the local one this game's local player id
-     * @throws IllegalArgumentException if the local participant's id is not this game's local player id
+     * @param peerIds  the network player IDs of the session's participants, the local one this game's local player ID
+     * @throws IllegalArgumentException if the local participant's ID is not this game's local player ID
      * @throws IllegalStateException    if a network turn stream or a session is attached already
      */
     public void attachSession(@NotNull SessionStatus status, @NotNull CommandSink outgoing, @NotNull NativePeerIds peerIds) {
@@ -1818,8 +1824,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Writes the session game's state that its turn steps change outside the game: the history's length, the command pause, the pause view,
-     * the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turn rate and whether the local player is
-     * the lowest present player.
+     * the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turns per second and whether the local
+     * player is the lowest present player.
      *
      * @param writer the writer of the snapshot
      */
@@ -1864,7 +1870,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return {@code true} inside a run again of a session game's tick, {@code false} otherwise
+     * @return {@code true} while a session game's tick runs again, {@code false} otherwise
      */
     private boolean isRerunning() {
         ScrSessionLoop loop = this.sessionLoop;
@@ -2150,7 +2156,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Submits a sent turn of a session game to the session's outgoing sink, walked by the command lengths ({@link ReplayCommandUtils#walk}): each
-     * command as the local player's with its type byte and payload; the Sync command and Keep Alive are not submitted. A command that has no
+     * command as the local player's with its type byte and payload; the Sync and Keep Alive commands are not submitted. A command that has no
      * dispatcher case or does not fit the turn ends the turn. An observer submits nothing.
      *
      * @param turn the sent turn
@@ -2191,12 +2197,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Records a turn step of a session game: notes the present senders for the turn rate rules, records each turn's commands in turn order with
-     * the sender's network id, the peer's number ({@link ReplayCommandUtils#walk}; the Sync command and Keep Alive are not recorded), at the frame
-     * about to execute, and counts the step for the pause rule. The commands of a recorded type go to the history, which the replay session runs;
-     * the others run here, as a received turn's do.
+     * Records a turn step of a session game: notes the present senders for the Dynamic Turn Rate rules, records each turn's commands in turn
+     * order with the sender's network player ID, the peer's number ({@link ReplayCommandUtils#walk}; the Sync and Keep Alive commands are not
+     * recorded), at the frame about to execute, and counts the step for the pause rule. The commands of a recorded type go to the history,
+     * which the replay session runs; the others run here, as a received turn's do.
      *
-     * @param turns        the step's turns in execution order, one of every present player, each peer the sender's network id
+     * @param turns        the step's turns in execution order, one of every present player, each peer the sender's network player ID
      * @param currentFrame the frame about to execute
      * @throws UnsupportedOperationException if a turn holds a command this session executes outside the command stream
      */
@@ -2211,7 +2217,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tells the turn rate rules that a turn step misses a turn.
+     * Tells the Dynamic Turn Rate rules that a turn step misses a turn.
      */
     private void onTurnMissing() {
         DynamicTurnRate rules = this.dynamicTurnRate;
@@ -2222,8 +2228,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Notes whether the local player is the present player of the lowest network id below {@code 8} among the senders of a completed turn
-     * step, and tells the turn rate rules, before the step's commands run.
+     * Notes whether the local player is the present player with the lowest network player ID below {@code 8} among the senders of a completed
+     * turn step, and tells the Dynamic Turn Rate rules, before the step's commands run.
      *
      * @param turns the step's turns
      */
@@ -2251,7 +2257,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * ({@link #logSyncMismatch}) without dropping the sender. An observer's turns are not checked, since its records take its own slot masks
      * ({@link SyncChecksumUtils#calculateSlotMasks}).
      *
-     * @param received the player's received turn, the peer its network id
+     * @param received the player's received turn, the peer its network player ID
      * @return the mismatch of the Sync command ({@link SyncRing#findMismatch}), or {@code null} if the turn matches, has no leading Sync command or comes from no record or an observer
      */
     private @Nullable SyncMismatch checkSyncTurn(@NotNull PeerTurn received) {
@@ -2276,7 +2282,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and the local record's hash
      * inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump ({@link DesyncReport#writeSyncMismatch}).
      *
-     * @param mismatch   the mismatch, the received payload the sent Sync command
+     * @param mismatch   the mismatch, whose received payload is the sent Sync command
      * @param frame      the frame about to execute
      * @param mismatches the mismatches so far, this one included
      */
@@ -2315,7 +2321,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Receives a desync that the network session of a session game detected, as a {@link DesyncListener}: counts it with the Sync mismatches
      * ({@link #getSyncMismatches()}) and logs it one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}. The
-     * first desync writes the desync dump of the current state and the kept local state hashes ({@link #getDesyncReport()},
+     * first desync writes the desync dump of the current state and this machine's kept state hashes ({@link #getDesyncReport()},
      * {@link #getSessionHashes()}).
      *
      * @param mismatch      the detected mismatch
@@ -2357,10 +2363,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * the first after a turn step. The first exchange of a single-player game makes the Sync records of the game start
      * (record 1, whose Sync command it queues, and the startup turn step's record 2). A session game ({@link #attachSession}) sends the outgoing
      * turn of a turn step to the session's outgoing sink and never waits; the session's inputs record its turn steps ({@link #recordTurnStep}).
+     * <p>
+     * The frame does not run in a network game while a player's turn is missing, or once the local participant left the network session, which
+     * ends the game with {@link GameEnd#LEFT_NETWORK}.
      *
      * @param currentFrame the frame about to execute
-     * @return {@code true} if the frame may run, {@code false} otherwise (in a network game while a player's turn is missing, or once the local
-     *         participant left the network session, which ends the game with {@link GameEnd#LEFT_NETWORK})
+     * @return {@code true} if the frame may run, {@code false} otherwise
      * @throws UnsupportedOperationException if a received turn holds a command this session executes outside the command stream
      */
     public boolean exchangeTurn(long currentFrame) {
@@ -2415,11 +2423,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Records one player's received turn, walked by the command lengths ({@link ReplayCommandUtils#walk}): each command of
-     * a recorded type goes to the history with the player's id; the Sync command and Keep Alive are not recorded. A command
+     * a recorded type goes to the history with the player's network player ID; the Sync and Keep Alive commands are not recorded. A command
      * that has no dispatcher case or does not fit the turn ends the turn: it and the commands after it are dropped.
      *
      * @param received     the player's received turn
-     * @param playerId     the player's network id
+     * @param playerId     the player's network player ID
      * @param currentFrame the frame about to execute
      * @throws UnsupportedOperationException if this session executes a walked command outside the command stream
      */
@@ -2434,7 +2442,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @param turn         the player's received turn
      * @param offset       the offset of the command's type byte
      * @param length       the command length, type byte included
-     * @param playerId     the player's network id
+     * @param playerId     the player's network player ID
      * @param currentFrame the frame about to execute
      * @throws UnsupportedOperationException if this session executes the command outside the command stream
      */
@@ -2469,7 +2477,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Retains the first outcome screen made due by the completed live frame ({@link #retainOutcome}).
      *
-     * @param game the world after the frame
+     * @param game the game after the frame
      * @return the retained outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
      */
     public int updateOutcome(@NotNull Game game) {
@@ -2494,13 +2502,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Writes the played game as a SC:R replay with chat records merged in frame order: the executed commands, in a session game those of the
+     * Writes the played game as a replay with chat records merged in frame order: the executed commands, in a session game those of the
      * confirmed ticks ({@link #recordConfirmedCommands}) with the frames up to the last confirmed tick ({@link #recordConfirmedFrames}). The
      * commands and chat lines are copied under the lock their appends take; another thread may write the replay while the game runs. A game
-     * with a speed override
-     * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its lobby slot races in the
-     * {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started game
-     * ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
+     * with a speed override ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its
+     * room slot races in the {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started
+     * game ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
      *
      * @param frames      the number of completed frames; a session game writes at most those of its last confirmed tick
      * @param unixSeconds the save time for the {@code GCFG} block
@@ -2555,7 +2562,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Reads the game's name table: the records' name bytes in slot order. Outside a game loaded from a saved game, a human's
      * entry holds its network name cut to the entry on whole characters ({@link TerminatedStringUtils#cutWholeCharacters}), as
-     * the lobby names the slot of a network player; the other records keep their name bytes.
+     * the room names the slot of a network player; the other records keep their name bytes.
      *
      * @return the name bytes of every player slot
      */
@@ -2575,12 +2582,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Builds the resolved lobby header, or updates the frame count and seed of a retained saved-game header. The records'
+     * Builds the header of the resolved game setup, or updates the frame count and seed of a retained saved-game header. The records'
      * names are the single-byte conversion of a written replay's header, except that the header of the game's start holds
      * the game's player table, where a computer's record keeps its nation name's bytes
      * ({@link ReplayHeaderBuilder#setPlayerTableName}) and a human's record its UTF-8 network name cut on whole characters
      * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}). Every record names its own slot; the game start gives a team
-     * game's humans their force leader's slot. The counters hold the game information's present player count and created
+     * game's humans their team leader's slot. The counters hold the game information's present player count and created
      * flag ({@link MeleeGameSetup#getPlayersCurrent}, {@link MeleeGameSetup#isJoinedGame}), and the melee unit flags those of
      * the map in every game type ({@link MeleeGameSetup#getMeleeUnitPlayers}).
      *

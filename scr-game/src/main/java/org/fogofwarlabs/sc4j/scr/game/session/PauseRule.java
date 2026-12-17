@@ -17,7 +17,7 @@ import java.io.IOException;
  * The game asks the queries ({@link #mayPause}, {@link #mayResume}, {@link #getPausesLeft}) also from its menu at any time; they do not change
  * the rule's state. The state changes only in {@link #onPaused}, {@link #onResumed} and {@link #shouldResume}, which run when a turn step executes,
  * in the same order on every peer. A rule that changes its state only there and decides only on its state and the {@link PauseState} decides the
- * same on every peer. Pause and Resume are not recorded, and the rule's state is not part of the game's state hash, saves or replays.
+ * same on every peer. Pause and Resume are not recorded, and the rule's state is not part of the game's state hash, saved games or replays.
  * <p>
  * A session game whose ticks may run again keeps the rule's state in its state snapshot ({@link #writeSnapshot}, {@link #readSnapshot}). A rule
  * has no snapshot form unless it says so ({@link #canSnapshot()}); a session game with such a rule takes no snapshots and never runs a tick again.

@@ -20,9 +20,9 @@ import java.util.*;
 /**
  * Holds the native game start of a started SC:R game room, which every machine derives alike from the room, its lobby table and the seed:
  * <ul>
- * <li>the native player ids: the members of the player slots get {@code 0..7} and the members of the observer slots {@code 8..11}, each in
+ * <li>the network player IDs: the members of the player slots get {@code 0..7} and the members of the observer slots {@code 8..11}, each in
  * participant number order (the host first);</li>
- * <li>the lobby table the start resolves ({@link LobbyResolution.Table}), whose records name each member by its native player id, and the
+ * <li>the lobby table the start resolves ({@link LobbyResolution.Table}), whose records name each member by its network player ID, and the
  * game setup of it ({@link MeleeGameSetup});</li>
  * <li>the resolved room: the started room whose player slots are the resolved records, each member in its own resolved slot and the
  * observers in none.</li>
@@ -30,12 +30,12 @@ import java.util.*;
  */
 public final class ScrRoomResolution {
     /**
-     * The first native player id of an observer.
+     * The first network player ID of an observer.
      */
     private static final int FIRST_OBSERVER_PLAYER_ID = PlayerTable.PLAYABLE_PLAYER_SLOTS;
 
     /**
-     * Creates the native player ids of a room's members: the members of the player slots, then those of the observer slots, each in
+     * Creates the network player IDs of a room's members: the members of the player slots, then those of the observer slots, each in
      * participant number order.
      */
     private static @NotNull Map<@NotNull LockstepPeer, @NotNull Integer> createPlayerIds(@NotNull RoomState room) {
@@ -118,17 +118,17 @@ public final class ScrRoomResolution {
     }
 
     /**
-     * @return the native player id of every member that holds a slot, players first, in participant number order within each
+     * @return the network player ID of every member that holds a slot, players first, in participant number order within each
      */
     public @NotNull Map<@NotNull LockstepPeer, @NotNull Integer> getPlayerIds() {
         return this.playerIds;
     }
 
     /**
-     * Returns the native player id of a member.
+     * Returns the network player ID of a member.
      *
      * @param peer a member's participant
-     * @return the member's native player id, {@code -1} when it holds no slot
+     * @return the member's network player ID, {@code -1} when it holds no slot
      */
     public int getPlayerId(@NotNull LockstepPeer peer) {
         Integer playerId = this.playerIds.get(peer);
@@ -137,10 +137,10 @@ public final class ScrRoomResolution {
     }
 
     /**
-     * Finds the member of a native player id.
+     * Finds the member of a network player ID.
      *
-     * @param playerId the native player id
-     * @return the participant of the native player id, or {@code null} when no member has it
+     * @param playerId the network player ID
+     * @return the participant of the network player ID, or {@code null} when no member has it
      */
     public @Nullable LockstepPeer findPeer(int playerId) {
         for (Map.Entry<LockstepPeer, Integer> entry : this.playerIds.entrySet()) {
@@ -154,7 +154,7 @@ public final class ScrRoomResolution {
 
 
     /**
-     * Creates the lobby table the game start resolves: the room's lobby table whose records name each member by its native player id.
+     * Creates the lobby table the game start resolves: the room's lobby table whose records name each member by its network player ID.
      *
      * @return the created {@link LobbyResolution.Table} instance
      */
@@ -173,7 +173,7 @@ public final class ScrRoomResolution {
 
     /**
      * Creates the game setup of the start at a machine: the resolution table and options, the host's name, the speed and game name of the
-     * room's options and a turn rate; a machine that joined the room counts the members that joined before it as the present players.
+     * room's options and the turns per second; a machine that joined the room counts the members that joined before it as the present players.
      *
      * @param mapData   the map's scenario bytes
      * @param localPeer this machine's participant

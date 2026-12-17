@@ -32,7 +32,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks the lobby records and header bytes of melee game setups: recorded replays, saved team games, single-player Use Map Settings human
+ * Checks the player records and header bytes of melee game setups: recorded replays, saved team games, single-player Use Map Settings human
  * slots, games without a computer and the lobby race resolution.
  */
 final class MeleeGameSetupTest {

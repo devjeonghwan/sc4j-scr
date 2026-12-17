@@ -88,7 +88,7 @@ public final class OverlayPass implements AutoCloseable {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The fog cell size in game pixels.
+     * The fog cell size in map pixels.
      */
     private static final int FOG_CELL_SIZE = 8;
 
@@ -274,12 +274,12 @@ public final class OverlayPass implements AutoCloseable {
     }
 
     /**
-     * Fills a world rectangle with a palette color and records its palette index for the classic world's later remaps.
+     * Fills a world rectangle with a palette color and records its palette index for the later remaps of the SD world.
      *
      * @param left         the left world coordinate
      * @param top          the top world coordinate
-     * @param width        the width in world pixels
-     * @param height       the height in world pixels
+     * @param width        the width in map pixels
+     * @param height       the height in map pixels
      * @param color        the packed {@code 0xRRGGBB} color
      * @param paletteIndex the palette index of the color, or {@link #NO_PALETTE_INDEX}
      */
@@ -294,8 +294,8 @@ public final class OverlayPass implements AutoCloseable {
      * @param texture      the texture
      * @param left         the left world coordinate
      * @param top          the top world coordinate
-     * @param width        the width in world pixels
-     * @param height       the height in world pixels
+     * @param width        the width in map pixels
+     * @param height       the height in map pixels
      * @param paletteIndex the palette index of the texture's color, or {@link #NO_PALETTE_INDEX}
      */
     void drawTexture(@NotNull Texture texture, float left, float top, float width, float height, int paletteIndex) {

@@ -44,7 +44,7 @@ public final class UnitCollisionSearch<U extends Unit> {
 
     /**
      * Finds the first unit a step of an indexed unit runs into. For each axis with a displacement, horizontal first, the search walks the edges
-     * from the unit's leading edge (from the first edge at its coordinate) in the step direction while they lie within the step, and returns the
+     * from the unit's leading edge, the other edges at its coordinate included, in the step direction while they lie within the step, and returns the
      * first other unit whose cross-axis edges meet the unit's displaced cross-axis edges and that the test accepts.
      *
      * @param unit             the indexed moving unit

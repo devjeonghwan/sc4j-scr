@@ -293,7 +293,7 @@ public final class LanRecord {
     }
 
     /**
-     * Encodes the record data in the SDK's field order: name, revision, attributes.
+     * Encodes the record data in the field order of the native record: name, revision, attributes.
      *
      * @return the record data
      */

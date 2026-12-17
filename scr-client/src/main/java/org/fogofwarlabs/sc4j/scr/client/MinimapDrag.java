@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The minimap navigation drag: while it holds the pointer capture, the camera follows the minimap pointer, and a left or right release ends it.
+ * Runs the minimap navigation drag: while it holds the pointer capture, the camera follows the minimap pointer, and a left or right release ends it.
  */
 final class MinimapDrag implements PointerDrag {
     private final @NotNull Runnable follow;
@@ -22,7 +22,7 @@ final class MinimapDrag implements PointerDrag {
 
 
     /**
-     * Moves the camera to the minimap pointer.
+     * Follows a pointer move while the drag runs: moves the camera to the minimap pointer.
      *
      * @param x the pointer column
      * @param y the pointer row

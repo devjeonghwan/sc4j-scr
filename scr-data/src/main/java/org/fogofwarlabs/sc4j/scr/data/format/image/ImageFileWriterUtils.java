@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Writes the image files of a mod's added images ({@link org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics}) in the formats the readers of
- * this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry HD frame files
+ * this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry anim files
  * ({@link AnimFile}) and interface sheets of DDS frames ({@link DdsGrpFile}).
  */
 public final class ImageFileWriterUtils {
@@ -28,11 +28,11 @@ public final class ImageFileWriterUtils {
      */
     public static final int ANIM_FRAME_VALUES = 7;
     /**
-     * The units of the canvas and of the frame values of an ANIM file per SD pixel, whatever the texture scale.
+     * The units of the canvas and of the frame values of an anim file per SD pixel, whatever the texture scale.
      */
     public static final int ANIM_UNIT_SCALE = 4;
     /**
-     * The ANIM frame flag of a frame placed by its canvas offset in the canvas centered on the image position; a frame without it is placed at the
+     * The anim frame flag of a frame placed by its canvas offset in the canvas centered on the image position; a frame without it is placed at the
      * SD frame's GRP rectangle.
      */
     public static final int ANIM_FRAME_CANVAS_PLACED = 1;
@@ -147,7 +147,7 @@ public final class ImageFileWriterUtils {
 
     /**
      * Encodes an RGBA image as a DDS file of one DXT5 level: per 4 by 4 block the alpha between the block's lowest and highest alpha in eight
-     * steps and the color between the block's lowest and highest channels in four steps.
+     * steps and the colour between the block's lowest and highest channels in four steps.
      *
      * @param width  the width, a multiple of {@code 4}
      * @param height the height, a multiple of {@code 4}
@@ -161,15 +161,15 @@ public final class ImageFileWriterUtils {
 
     /**
      * Encodes an RGBA image as a DDS file of one DXT5 level: per 4 by 4 block the alpha between the block's lowest and highest alpha in eight
-     * steps and the color between the block's lowest and highest channels in four steps.
+     * steps and the colour between the block's lowest and highest channels in four steps.
      * <p>
-     * With coverage alpha the color range of a block covers its visible pixels only, or all pixels if none is visible; otherwise it covers all
+     * With coverage alpha the colour range of a block covers its visible pixels only, or all pixels if none is visible; otherwise it covers all
      * pixels.
      *
      * @param width         the width, a multiple of {@code 4}
      * @param height        the height, a multiple of {@code 4}
      * @param rgba          the pixels, {@link #RGBA_BYTES} per pixel, row-major
-     * @param coverageAlpha whether alpha {@code 0} marks a pixel whose color is not shown
+     * @param coverageAlpha whether alpha {@code 0} marks a pixel whose colour is not shown
      * @return the DDS file contents
      * @throws IllegalArgumentException if a side is not a positive multiple of {@code 4} or the pixel array has another size
      */
@@ -217,7 +217,7 @@ public final class ImageFileWriterUtils {
     }
 
     /**
-     * Encodes a single-entry HD frame file: a canvas, one frame record per frame and one DDS texture per named layer. The canvas and every frame
+     * Encodes a single-entry anim file: a canvas, one frame record per frame and one DDS texture per named layer. The canvas and every frame
      * value except the flags are in {@link #ANIM_UNIT_SCALE} units per SD pixel; the textures hold the atlas at {@code scale} texels per SD pixel.
      *
      * @param scale  the texels per SD pixel: {@code 4} for HD, {@code 2} for HD2
@@ -225,7 +225,7 @@ public final class ImageFileWriterUtils {
      * @param height the canvas height in units
      * @param frames the {@link #ANIM_FRAME_VALUES} values of each frame: atlas x, atlas y, canvas x, canvas y, width, height, flags
      * @param layers the DDS file of each layer by layer name ({@code diffuse}, {@code teamcolor}), at most ten, in order
-     * @return the ANIM file contents
+     * @return the anim file contents
      * @throws IllegalArgumentException if there are more than ten layers, a frame has another value count or a layer is not a DDS file
      */
     public static byte @NotNull [] encodeAnim(int scale, int width, int height, @NotNull List<int @NotNull []> frames,
@@ -295,7 +295,7 @@ public final class ImageFileWriterUtils {
      * Encodes DDS textures as a {@code .dds.grp} sheet: the file size, the frame count and the version word {@link #DDS_GRP_SCALED_VERSION} with
      * the texture scale, then per frame a reserved DWORD, its width and height from the DDS header, its size and the DDS file.
      *
-     * @param scale    the texels per interface pixel: {@code 1} for SD, {@code 2} for HD2, {@code 4} for HD
+     * @param scale    the texels per interface unit: {@code 1} for SD, {@code 2} for HD2, {@code 4} for HD
      * @param textures the DDS file of each frame
      * @return the sheet file contents
      * @throws IllegalArgumentException if the scale is outside {@code 1..15} or a texture is not a DDS file
@@ -418,7 +418,7 @@ public final class ImageFileWriterUtils {
             maximumAlpha = Math.max(maximumAlpha, colors[pixel * RGBA_BYTES + COLOR_STEPS]);
         }
 
-        // With coverage alpha the color range covers the visible pixels only.
+        // With coverage alpha the colour range covers the visible pixels only.
         for (int pixel = 0; pixel < BLOCK_PIXELS; pixel++) {
             if (coverageAlpha && maximumAlpha > 0 && colors[pixel * RGBA_BYTES + COLOR_STEPS] == 0) {
                 continue;

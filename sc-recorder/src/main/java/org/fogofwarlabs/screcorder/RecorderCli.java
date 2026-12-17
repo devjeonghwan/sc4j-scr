@@ -98,7 +98,7 @@ public final class RecorderCli {
      * Runs one command without terminating the calling virtual machine.
      *
      * @param arguments the command arguments
-     * @return {@code 0} on successful completion, or a capture quality/termination status
+     * @return {@code 0} on success, {@code 1} for an invalid file, {@code 2} for a capture that did not end normally, {@code 3} for a partial capture or file
      * @throws IOException              if files, the target or the launcher fail
      * @throws IllegalArgumentException if the command, an option or an option value is unknown or malformed
      */

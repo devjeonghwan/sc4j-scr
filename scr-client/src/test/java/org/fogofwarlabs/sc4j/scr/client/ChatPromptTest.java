@@ -41,7 +41,7 @@ final class ChatPromptTest {
     private static final int RECIPIENT_OTHER_PLAYER = 2;
 
     /**
-     * The chat modes: single player, every player, the allies, the chosen recipient and the observers.
+     * The chat modes: single-player game, every player, the allies, the chosen recipient and the observers.
      */
     private static final int MODE_SINGLE_PLAYER = 1;
     private static final int MODE_ALL = 2;
@@ -181,7 +181,8 @@ final class ChatPromptTest {
     }
 
     /**
-     * Checks that a {@code /} line is a local command in single player, multiplayer and the viewer alike; it never becomes chat.
+     * Checks that a {@code /} line is a local command in a single-player game, a multiplayer game and the replay viewer alike; it never becomes
+     * chat.
      */
     @Test
     void route_should_keep_slash_lines_local_in_every_mode_and_route_other_text() {

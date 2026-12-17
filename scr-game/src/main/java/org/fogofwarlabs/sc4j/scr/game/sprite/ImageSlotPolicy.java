@@ -21,6 +21,8 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
 
     /**
      * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
+     * <p>
+     * Moves the head to the slot's next link and clears that link.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -54,9 +56,12 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Replaces the free list with added slots: the first one becomes the head without a link, then every further one is inserted right after the
-     * head, so the list runs from the first added slot to the last one in descending order. The slots of the previous free list stay free and
-     * unlinked from the head.
+     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * they are linked after the last free slot, in ascending order.
+     * <p>
+     * Replaces the free list with the added slots: the first one becomes the head without a link, then every further one is inserted right after
+     * the head, so the list runs from the first added slot, then from the last one down to the second. The slots of the previous free list stay
+     * free and unlinked from the head.
      *
      * @param freeSlots  the free list
      * @param firstIndex the first added slot, the previous capacity plus one

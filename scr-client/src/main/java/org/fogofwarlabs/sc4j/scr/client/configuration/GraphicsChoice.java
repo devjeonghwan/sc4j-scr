@@ -9,21 +9,21 @@ import java.util.Locale;
 
 /**
  * The graphics choices of {@code /graphics}, {@code --renderer} and the option {@code graphics.renderer}. The option keeps the user's choice of
- * classic or HD graphics, which F5 and the options popup toggle; HD graphics of the option show the quality the graphics device takes
+ * SD or HD graphics, which F5 and the options popup toggle; HD graphics of the option show the quality the graphics device takes
  * ({@link #selectHdQuality}), and a kept {@code hd2} reads as HD. {@code /graphics} and {@code --renderer} name an exact quality. HD is the
  * default.
  */
 public enum GraphicsChoice {
     /**
-     * The classic (SD) graphics.
+     * The SD graphics.
      */
     CLASSIC(null, "the classic (SD) graphics"),
     /**
-     * The remastered graphics at half resolution.
+     * The HD2 graphics: the HD graphics at half resolution.
      */
     HD2(HdRenderAssets.Quality.HD2, "the remastered graphics at half resolution"),
     /**
-     * The remastered graphics at full resolution.
+     * The HD graphics at full resolution.
      */
     HD(HdRenderAssets.Quality.HD, "the remastered graphics at full resolution");
 
@@ -50,7 +50,7 @@ public enum GraphicsChoice {
     /**
      * Creates a {@link GraphicsChoice} instance.
      *
-     * @param quality     the asset quality, or {@code null} for classic graphics
+     * @param quality     the asset quality, or {@code null} for the SD graphics
      * @param description the displayed choice description
      */
     GraphicsChoice(HdRenderAssets.@Nullable Quality quality, @NotNull String description) {
@@ -59,7 +59,7 @@ public enum GraphicsChoice {
     }
 
     /**
-     * @return the HD quality, or {@code null} for the classic graphics
+     * @return the HD quality, or {@code null} for the SD graphics
      */
     public HdRenderAssets.@Nullable Quality getQuality() {
         return this.quality;

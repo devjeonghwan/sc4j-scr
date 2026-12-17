@@ -10,7 +10,7 @@ import java.io.IOException;
 /**
  * Represents a decoded selection request without applying it to game state.
  * <p>
- * Raw handles retain their packet order and duplicates. They are not CHK serial numbers, and decoding does not validate unit identity or
+ * Raw handles retain their recorded order and duplicates. They are not CHK serial numbers, and decoding does not validate unit identity or
  * selection rules.
  */
 public final class ReplaySelectionCommand extends SelectionRequest {
@@ -36,7 +36,7 @@ public final class ReplaySelectionCommand extends SelectionRequest {
     /**
      * Creates a {@link ReplaySelectionCommand} instance from the command payload.
      * <p>
-     * The payload excludes the opcode and must contain one count byte followed by exactly that many little-endian handles. Counts above
+     * The payload excludes the type byte and must contain one count byte followed by exactly that many little-endian handles. Counts above
      * {@code 12} are retained.
      *
      * @param command the source command
@@ -110,7 +110,7 @@ public final class ReplaySelectionCommand extends SelectionRequest {
 
 
     /**
-     * Creates a selection command.
+     * Creates a {@link ReplaySelectionCommand} instance.
      *
      * @param operation        the selection operation
      * @param handleWidthBytes the handle width of the command type in bytes

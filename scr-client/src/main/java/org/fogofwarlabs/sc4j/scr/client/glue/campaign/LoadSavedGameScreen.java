@@ -69,7 +69,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
     }
 
     /**
-     * @return the selected save file, or {@code null} when the list or character folder has no selection
+     * @return the selected saved game file, or {@code null} when the list or the character folder has no selection
      */
     private @Nullable Path getSelectedFile() {
         ListBox files = this.list;

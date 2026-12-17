@@ -256,7 +256,7 @@ final class ClientSessionTest {
      */
     private static final @NotNull String CAMPAIGN_REPLAY_FILE_NAME = "campaign-bw-zerg-2-transmissions.rep";
     /**
-     * The player index of the mission's human, the replay local player of the viewer.
+     * The player slot of the mission's human, the replay local player of the viewer.
      */
     private static final int REPLAY_LOCAL_PLAYER = 3;
     /**
@@ -359,7 +359,7 @@ final class ClientSessionTest {
      */
     private static final int EUD_LIVE_FRAMES = 400;
     /**
-     * The frame at which the replay branch of the civilization defense map reads an EUD address without a native region.
+     * The frame at which the replay branch of the civilization defense map reads an EUD address without a classic region.
      */
     private static final int EUD_FAILURE_FRAME = 2;
     /**
@@ -1198,7 +1198,7 @@ final class ClientSessionTest {
             session.startReplay();
 
             Assertions.assertNull(session.getFailureBoundary(), session.getStatus());
-            // The human of the mission is player 4 (index 3), the native replay local player of the viewer.
+            // The human of the mission is player 4 (player slot 3), the native replay local player of the viewer.
             Assertions.assertEquals(REPLAY_LOCAL_PLAYER, session.getTriggerLocalPlayer());
             // A 768 x 480 screen (a 1280 x 800 window at the native 480 rows) with (3360,3760) in the middle of its width and play view: the local
             // view the triggers read starts on it, and the client's camera takes it.
@@ -1782,7 +1782,7 @@ final class ClientSessionTest {
 
     /**
      * The replay viewer of an EUD map keeps the replay file's path and ends the game with the EUD error notice at the frame whose replay
-     * branch reads an EUD address without a native region, instead of stopping or playing to the end.
+     * branch reads an EUD address without a classic region; the game neither stops nor plays to the end.
      */
     @Test
     void eud_map_replay_ends_at_its_eud_failure_in_viewer(@TempDir @NotNull Path folder) throws IOException {

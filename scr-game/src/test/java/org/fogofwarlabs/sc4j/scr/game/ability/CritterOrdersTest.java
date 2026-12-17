@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that critters wander with the original random sources.
+ * Checks that critters wander with the native random sources.
  */
 @RequiresInstallation
 final class CritterOrdersTest {

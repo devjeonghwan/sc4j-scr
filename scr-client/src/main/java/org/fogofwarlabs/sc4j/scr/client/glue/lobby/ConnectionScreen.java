@@ -191,7 +191,8 @@ public final class ConnectionScreen extends GlueScreen {
     /**
      * Called after the dialog is loaded: hide, disable or fill controls here.
      * <p>
-     * Fills the provider list, selects LAN and prepares the protocol controls and the panel transitions.
+     * Fills the provider list, selects Beacon.Link if it was selected last and LAN otherwise, and prepares the protocol controls and the panel
+     * transitions.
      *
      * @param glueContext the shared services
      */

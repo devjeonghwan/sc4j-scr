@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Declares the order state of a unit as unit pool columns ({@link #COLUMNS}): the order signal, the primary and secondary orders with their
  * states, the order target type and position, the order countdown, the secondary-order position, the classic event bytes and the rally position,
- * which the orders, the sprite scripts, the computer players, the triggers and the display read. The secondary-order position and the classic
+ * which the orders, the iscript, the computer players, the triggers and the display read. The secondary-order position and the classic
  * event bytes are of the machine's scope ({@link StateScope#MACHINE}): only EUD, the saved games, the display and the unit speech read them, so
  * the shared state hash leaves them out, and the full state hash and the snapshot hold them. Every column keeps its value when its slot is
  * allocated again ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized; {@link Unit} reads and writes the

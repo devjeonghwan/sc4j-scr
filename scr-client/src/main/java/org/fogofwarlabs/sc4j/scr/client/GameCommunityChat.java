@@ -18,7 +18,7 @@ import java.util.function.Function;
 /**
  * Shows the Beacon.Link community of the shared channel chat's log in a network game's message area.
  * <p>
- * A received whisper shows as the install's {@code bnet_chat_whisperFromPrefix} with the sender's tagged name, a space and the text, a
+ * A received whisper shows as the installed text {@code bnet_chat_whisperFromPrefix} with the sender's tagged name, a space and the text, a
  * delivered whisper as {@code bnet_chat_whisperToPrefix} with the target's tagged name, both in the whisper style
  * ({@link MessageLines#writeWhisper(String, String, byte[], boolean)}); a whisper to a player who is not online shows
  * {@code bnet_chat_whisper_invalidUser}. The community commands typed in the chat box ({@link #isCommand}) run in the channel chat
@@ -61,7 +61,7 @@ public final class GameCommunityChat {
      * Creates a {@link GameCommunityChat} instance.
      *
      * @param chat        the channel chat, which runs the typed commands
-     * @param installText the install's texts by key, an empty text for an unknown key
+     * @param installText the installed texts by key, an empty text for an unknown key
      */
     public GameCommunityChat(@NotNull ChannelChat chat, @NotNull Function<@NotNull String, @NotNull String> installText) {
         this.chat = chat;
@@ -104,8 +104,8 @@ public final class GameCommunityChat {
     }
 
     /**
-     * Shows a channel chat entry: a whisper with the install's whisper prefix, the error of a whisper to a player who is not online with the
-     * install's invalid user text, and an entry that names no player (the answer or error of a typed command) as it is. Lines and member
+     * Shows a channel chat entry: a whisper with the installed whisper prefix, the error of a whisper to a player who is not online with the
+     * installed invalid user text, and an entry that names no player (the answer or error of a typed command) as it is. Lines and member
      * notices are left to the channel screens.
      *
      * @param entry the entry

@@ -25,12 +25,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks the ready room of custom maps: briefing sounds resolve from the open map archive, units without portraits
+ * Checks the ready room of custom maps: briefing sounds resolve from the open map file, units without portraits
  * show no clip, and a Use Map Settings game opens the ready room without a campaign entry.
  */
 final class ReadyRoomScreenTest {
     /**
-     * A single player map whose briefing plays WAVs from the map archive.
+     * A single-player map whose briefing plays WAVs from the map file.
      */
     private static final @NotNull String MAP = GameTestResources.MAP_ARCHIVE_NEW_AVALON;
     /**

@@ -143,11 +143,11 @@ public final class GameAccelerators {
      */
     public static final int BATTLE_NET_ACTION = 0x429;
     /**
-     * The chat history dialog, the multiplayer meaning of {@link #INCREASE_SPEED_OR_CHAT_HISTORY}.
+     * The chat history dialog, the network game meaning of {@link #INCREASE_SPEED_OR_CHAT_HISTORY}.
      */
     public static final int CHAT_HISTORY = 0x42a;
     /**
-     * {@code =}, numpad {@code +}: {@link #INCREASE_SPEED} in single player, {@link #CHAT_HISTORY} in multiplayer.
+     * {@code =}, numpad {@code +}: {@link #INCREASE_SPEED} outside a network game, {@link #CHAT_HISTORY} in a network game.
      */
     public static final int INCREASE_SPEED_OR_CHAT_HISTORY = 0x42b;
     /**
@@ -444,8 +444,8 @@ public final class GameAccelerators {
 
     /**
      * Tells whether a play accelerator acts on the game rather than on the interface: the control group keys, the stored screen positions,
-     * centering on the active unit and the speed keys. {@link #INCREASE_SPEED_OR_CHAT_HISTORY} is resolved before, as it opens the chat history
-     * in a network game.
+     * centering on the active unit and the speed keys. The caller resolves {@link #INCREASE_SPEED_OR_CHAT_HISTORY} first, as it opens the chat
+     * history in a network game.
      *
      * @param id the accelerator id
      * @return {@code true} if the accelerator acts on the game, {@code false} if it opens a menu or dialog or switches an interface setting

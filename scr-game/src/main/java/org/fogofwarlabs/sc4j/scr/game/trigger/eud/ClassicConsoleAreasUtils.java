@@ -33,7 +33,7 @@ public final class ClassicConsoleAreasUtils {
      */
     private static final int ENTRY_SIZE = 12;
     /**
-     * The entry DWORD holding the owner pointer.
+     * The offset of the owner pointer DWORD in an entry.
      */
     private static final int ENTRY_OWNER = 8;
 

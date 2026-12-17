@@ -17,8 +17,8 @@ import java.util.List;
 /**
  * Serves game-context bytes through live simulation owners, game-start snapshots and retained context storage.
  * Frame, tileset, unit availability, expansion ({@link ContextExpansion}), pauses and start locations remain live.
- * Local player, lobby types, races, colors, forces, the active player count, the console race and the single-player byte are captured
- * once. Color rows use their current owner; local alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values,
+ * Local player, lobby types, races, colours, forces, the active player count, the console race and the single-player byte are captured
+ * once. Colour rows use their current owner; local alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values,
  * among them the local relation table, which the selection images rebuild ({@link GameContext#getLocalRelation}).
  */
 final class GameContextFields {
@@ -81,7 +81,7 @@ final class GameContextFields {
      *
      * @param world       the world
      * @param localPlayer the local player, or {@code -1} when unknown
-     * @throws UnsupportedOperationException if a player color lies outside the remapping tables
+     * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
      * @throws IndexOutOfBoundsException     if a supplied lobby row is too short or the force snapshot exceeds context storage
      */
     GameContextFields(@NotNull Game world, int localPlayer) {
@@ -93,7 +93,7 @@ final class GameContextFields {
             world.getGameContext().markContextSnapshotsTaken();
         }
 
-        // The player color remapping of the twelve players and their minimap indices, owned by the world (PlayerTable#getPlayerColorRows).
+        // The player colour remapping of the twelve players and their minimap indices, owned by the world (PlayerTable#getPlayerColorRows).
         if (world.getGameData() == null) {
             this.colorRows = null;
 
@@ -109,7 +109,7 @@ final class GameContextFields {
 
     /**
      * Stores the game-start snapshots into the world's context storage, once per game: the local player, the player types,
-     * races, colors, forces, the active player count, the console race and the single-player byte.
+     * races, colours, forces, the active player count, the console race and the single-player byte.
      *
      * @param localPlayer the local player, or {@code -1} when unknown
      */

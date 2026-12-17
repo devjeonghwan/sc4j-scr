@@ -272,7 +272,7 @@ public final class ScrContentImporter {
 
     /**
      * Registers the content: the SC:R sprite kind and properties, the unit tags, the supply, the resource and damage kinds, the races, the
-     * animation library, then sounds, images, sprites, flingies, upgrades, techs, weapons, orders and units (the native ones, then the added
+     * animation library, then sounds, images, sprites, flingy entries, upgrades, techs, weapons, orders and units (the native ones, then the added
      * ones), each type with its definition. The added unit types and graphics are closed first.
      *
      * @param content the open content registry

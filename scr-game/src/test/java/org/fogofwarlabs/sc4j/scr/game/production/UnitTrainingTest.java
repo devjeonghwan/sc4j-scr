@@ -97,7 +97,7 @@ final class UnitTrainingTest {
      */
     private static final int COMPLETING_WORKER_POSITION = 100;
     /**
-     * The pool indexes of the producer and of the trained worker.
+     * The pool slots of the producer and of the trained worker.
      */
     private static final int PRODUCER_POOL_INDEX = 1;
     private static final int WORKER_POOL_INDEX = 2;

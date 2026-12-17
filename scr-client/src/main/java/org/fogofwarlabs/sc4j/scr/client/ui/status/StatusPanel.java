@@ -26,8 +26,7 @@ import java.util.Map;
 /**
  * Recomputes the shown selection-panel controls from the selected units and game state.
  * Each control carries text, progress, icon and enablement values keyed by its {@code statdata} ID.
- * Single-unit dispatch and subviews retain their lookup and control-construction order; cargo and hit-point values are published to the local status
- * cache before their view is built.
+ * The hit points of a single selected unit go to the status cache of the local interface before its view is built.
  */
 public final class StatusPanel {
     private static final int LARGE_CARGO_SPACE_SHIFT = 2;
@@ -148,7 +147,7 @@ public final class StatusPanel {
     private static final int FIRST_RANK_STRING = 0x516;
 
     /**
-     * Text color codes of the SC fonts used by the panel.
+     * The text colour codes the panel uses.
      */
     static final char COLOR_YELLOW = 3;
     static final char COLOR_WHITE = 4;
@@ -194,11 +193,11 @@ public final class StatusPanel {
         private final int subject;
 
         /**
-         * Creates a {@link Icon} instance retaining the frame, kind and represented subject.
+         * Creates an {@link Icon} instance with the frame, kind and subject.
          *
          * @param frame   the icon frame
          * @param kind    the icon kind
-         * @param subject the represented type ID
+         * @param subject the weapon, upgrade, technology or unit type ID the icon stands for
          */
         Icon(int frame, int kind, int subject) {
             this.frame   = frame;
@@ -267,7 +266,7 @@ public final class StatusPanel {
         }
 
         /**
-         * @return the text, possibly holding SC text color codes (bytes {@code 1} to {@code 8})
+         * @return the text, possibly holding text colour codes (bytes {@code 1} to {@code 8})
          */
         public @NotNull String getText() {
             return this.text;
@@ -861,7 +860,7 @@ public final class StatusPanel {
     }
 
     /**
-     * Clears the view mode while retaining the displayed unit name.
+     * Clears the view mode and shows only the displayed unit name.
      *
      * @param unit the displayed unit
      */
@@ -896,7 +895,7 @@ public final class StatusPanel {
     }
 
     /**
-     * Formats hit points and optional shields with health-dependent colors, then updates the energy or lifetime line.
+     * Formats hit points and optional shields with health-dependent colours, then updates the energy or lifetime line.
      *
      * @param unit the displayed unit
      * @throws IllegalStateException if no game has been assigned

@@ -96,7 +96,7 @@ public final class UnitSpeed {
      * ({@link #calculateModifiedSpeed}).
      *
      * @param unit the unit
-     * @return the modified top speed in units with eight fraction bits
+     * @return the modified top speed in map pixels per frame, with eight fraction bits
      * @throws NullPointerException if the world was built without game data
      */
     public int calculateModifiedTopSpeed(@NotNull Unit unit) {
@@ -110,7 +110,7 @@ public final class UnitSpeed {
      * ({@link ScrSimulationPlugins#adjustMovementSpeed}): the {@code flingy.dat} top speed, and the speed of an iscript {@code move}.
      *
      * @param unit  the unit
-     * @param speed the input DWORD speed in units with eight fraction bits
+     * @param speed the DWORD speed in map pixels per frame, with eight fraction bits
      * @return the modified DWORD speed
      * @throws NullPointerException if the world was built without game data
      */

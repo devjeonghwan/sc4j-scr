@@ -67,7 +67,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      */
     public static final @NotNull String BRIEFING_STAGE = "briefing";
     /**
-     * The departure reason of leaving the room's game before its first tick (Cancel).
+     * The departure reason of leaving the room's game before its first frame (Cancel).
      */
     public static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(LanClient.LEAVE_REASON);
 
@@ -229,7 +229,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
     /**
      * Creates the information of a joined room: the listed game's, with the host's name, the game type, speed and flags of the room's options
-     * and the turn rate of a hosted room ({@link #DEFAULT_TURN_RATE}).
+     * and the turns per second of a hosted room ({@link #DEFAULT_TURN_RATE}).
      */
     private static @NotNull GameInformation createJoinedInformation(@NotNull GameInformation listed, @NotNull RoomState room) {
         ScrLobbyOptions options = ScrLobbyOptions.read(room.getOptions());
@@ -449,10 +449,10 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Sets the network turn rate of the next hosted game. The choice is only checked; a room's session runs at the turn rate of its rules.
+     * Sets the turns per second of the next hosted game. The choice is only checked; a room's session runs at the rate of its rules.
      *
      * @param turnRate the turns per second, one of {@link #TURN_RATES}, or {@link #DYNAMIC_TURN_RATE}
-     * @throws IllegalArgumentException if the turn rate is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
+     * @throws IllegalArgumentException if the value is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
      */
     @Override
     public synchronized void setTurnRate(int turnRate) {
@@ -464,7 +464,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Tells that a room's games run at the turn rate of the room's session rules, not at a chosen one.
+     * Tells that a room's games run at the rate of the room's session rules, not at chosen turns per second.
      *
      * @return {@code false}
      */
@@ -476,9 +476,9 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     /**
      * Returns the latency bars of a room slot's player in this client's game: none without a member of the id or for the local player; one
      * while the round trip time to the member's machine is unknown ({@link GameLobby#getRoundTripMillis}); otherwise the bars of the round trip
-     * at the game's network turn rate ({@link NetworkTimingUtils#getLatencyBars(int, int)}).
+     * at the game's turns per second ({@link NetworkTimingUtils#getLatencyBars(int, int)}).
      *
-     * @param player the player id, or {@code -1} for a slot without a player
+     * @param player the player id, the member's participant number, or {@code -1} for a slot without a player
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
      */
     @Override

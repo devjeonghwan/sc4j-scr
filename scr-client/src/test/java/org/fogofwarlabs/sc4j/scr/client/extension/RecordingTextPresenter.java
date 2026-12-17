@@ -68,7 +68,7 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         }
 
         /**
-         * @return the text set by {@link #show}, or {@code null} before
+         * @return the text shown in place of the text once it is known ({@link #show}), or {@code null} while the text is shown as it is
          */
         @Override
         public @Nullable String findShownText() {
@@ -116,7 +116,7 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         }
 
         /**
-         * @return the text set by {@link #show}, or {@code null} before
+         * @return the text shown in place of the text once it is known ({@link #show}), or {@code null} while the text is shown as it is
          */
         @Override
         public @Nullable String findShownText() {
@@ -184,7 +184,14 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
-     * @return the state set by {@link #setOriginalTextsShown}, {@code false} at first
+     * Tells whether every surface shows the original texts in place of the shown texts, such as while a key is held. The client asks
+     * each time it draws a presented text: the chat logs, the room chat, the message area, the chat history and the map texts it draws
+     * through the presenter show their original texts while this is {@code true} and their shown texts again after. Only what is drawn
+     * changes; the shown texts stay known.
+     * <p>
+     * Returns the state set by {@link #setOriginalTextsShown}, {@code false} at first.
+     *
+     * @return {@code true} if the surfaces show the original texts, {@code false} otherwise
      */
     @Override
     public boolean showsOriginalTexts() {
@@ -192,6 +199,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Tells whether the presenter changes how map texts are shown; the client looks for the texts a map changed only when it does.
+     *
      * @return {@code true}
      */
     @Override
@@ -200,6 +209,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Returns the text a map text shows, such as a scenario name, a briefing, a mission objective, a unit name or a string the map changed.
+     * <p>
      * Records the map text and returns the text set for it by {@link #showMapText}, or the text itself.
      *
      * @param text   the map text
@@ -214,6 +225,11 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Returns how a chat text of another player is shown, on every chat surface: the lines, emotes and whispers of other players in a
+     * Beacon.Link channel, the chat of other human players in a game lobby, in a game and in a replay's playback, and the whispers other
+     * players send. The client asks once per written line and shares the answer between every view of the line; it never asks for its own
+     * lines and notices.
+     * <p>
      * Records the chat text.
      *
      * @param chat the chat text
@@ -229,6 +245,10 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Returns how a map text that a line of a game's message area shows is shown, which may come later: a paragraph of trigger text, or the
+     * text a map wrote into a line. The message area asks while {@link #presentsMapTexts} is {@code true} for a text a map wrote, and for
+     * every paragraph of trigger text.
+     * <p>
      * Records the map text of a message line.
      *
      * @param text   the map text
@@ -245,6 +265,9 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Returns the shown text of a map text that a line of a game's message area shows when the presenter has it without new work, such as
+     * a row a map wrote again with other numbers; the message area shows it at once.
+     * <p>
      * Returns the shown text of a recorded map text of a message line with the same text, once a test set it.
      *
      * @param text   the map text

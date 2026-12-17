@@ -24,8 +24,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains initialization inputs for a fresh replay or live session. The game's random generator starts from the header seed
- * ({@link #getRandomSeed()}); the engine creates it with the game.
+ * Holds the start inputs of a replay or live game: the local player, the start-up draws of the C runtime generator, the frame timing and the
+ * controls the game's systems start with. The game's random generator starts from the header seed ({@link #getRandomSeed()}); the engine
+ * creates it with the game.
  */
 public final class ReplayInitialization {
     /**
@@ -76,7 +77,7 @@ public final class ReplayInitialization {
      * Creates a {@link ReplayInitialization} instance for a live game started by this client.
      *
      * @param header      the header built for the new game
-     * @param localPlayer the human's player index, or the observer slot of an observer
+     * @param localPlayer the human's player slot, or the observer slot of an observer
      * @return the created {@link ReplayInitialization} instance
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
      */
@@ -89,7 +90,7 @@ public final class ReplayInitialization {
      * starts it.
      *
      * @param header      the header built for the new game
-     * @param localPlayer the human's player index, or the observer slot of an observer
+     * @param localPlayer the human's player slot, or the observer slot of an observer
      * @param networkGame whether the game is a network game
      * @return the created {@link ReplayInitialization} instance
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
@@ -103,7 +104,7 @@ public final class ReplayInitialization {
      * replay start does ({@link #isReplayOrObserver()}).
      *
      * @param header             the header built for the new game
-     * @param localPlayer        the human's player index, or the observer slot of an observer
+     * @param localPlayer        the human's player slot, or the observer slot of an observer
      * @param networkGame        whether the game is a network game
      * @param speedOverrideIndex the speed override selector of the game's name ({@link GameSpeed#parseOverrideIndex}), {@code 0} for none
      * @param musicRotation      the music rotation of the client process, advanced by a non-campaign start
@@ -132,7 +133,7 @@ public final class ReplayInitialization {
      * Finds the first human player used by replay presentation.
      *
      * @param header the replay header
-     * @return the player index, or the first non-playing slot when no player is human
+     * @return the player slot, or the first non-playing slot when no player is human
      */
     public static int findNativeReplayLocalPlayer(@NotNull ReplayHeader header) {
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS && player < header.getPlayers().size(); player++) {
@@ -145,8 +146,8 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Counts the human players of a game: the records of player slots {@code 0} to {@code 7} of type human in its start header. Every peer of a
-     * network game starts from the same header, so every peer counts the same players.
+     * Counts the human players of a game: the records of player slots {@code 0} to {@code 7} of type human in its start header. Every machine of a
+     * network game starts from the same header, so every machine counts the same players.
      *
      * @param header the start header of the game
      * @return the number of human players
@@ -199,9 +200,10 @@ public final class ReplayInitialization {
     private int previousCheatFlags;
 
     /**
-     * Creates a {@link ReplayInitialization} instance for a fresh replay lifecycle.
+     * Creates a {@link ReplayInitialization} instance for a replay.
      * <p>
-     * The start is the first game of a process. Replay speed uses the fresh missing-profile setting.
+     * The start is the first game of a process. The replay speed is the one of a client without a profile
+     * ({@link GameSpeed#createPristineReplay}).
      *
      * @param header the accepted expansion normal-game replay header
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
@@ -215,12 +217,12 @@ public final class ReplayInitialization {
      * Creates a {@link ReplayInitialization} instance and runs the C runtime start-up draws.
      * <p>
      * The C runtime generator is seeded with the header seed. A replay or observer start ({@link #isReplayOrObserver()}) then
-     * draws once per type-2 player, each draw picking that human for the music when the value divides evenly by the humans
-     * counted so far; a live player's start draws none. A non-campaign start then advances the music rotation, which draws
-     * only at the process's first such start.
+     * draws once per human player (type {@code 2}), each draw picking that human for the music when the value divides evenly by
+     * the humans counted so far; a live player's start draws none. A non-campaign start then advances the music rotation, which
+     * draws only at the process's first such start.
      *
      * @param header             the accepted expansion normal-game header
-     * @param liveLocalPlayer    the human's player index or the observer slot of a live game, {@code -1} for a replay
+     * @param liveLocalPlayer    the human's player slot or the observer slot of a live game, {@code -1} for a replay
      * @param multiplayerSession {@code 1} for a network game, else {@code 0}
      * @param speedOverrideIndex the speed override selector of the frame timing, {@code 0} for none
      * @param musicRotation      the music rotation of the client process
@@ -304,7 +306,7 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the local identity produced by the fresh session reset
+     * @return the local player: the human's player slot or the observer slot of a live game, player {@code 8} in a replay
      */
     public int getLocalPlayer() {
         return this.localPlayer;
@@ -339,14 +341,14 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the fresh missing-profile frame timing
+     * @return the frame timing: the header speed in a live game, the replay speed of a client without a profile in a replay
      */
     public @NotNull GameSpeed getFrameTiming() {
         return this.frameTiming;
     }
 
     /**
-     * @return the constructor context after the accepted replay startup stores
+     * @return the unit creation context of the game start
      */
     public @NotNull UnitCreationContext getCreationContext() {
         return this.creationContext;
@@ -389,17 +391,17 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return {@code true} if this is a multiplayer session, {@code false} otherwise
+     * @return {@code true} if this is a multiplayer game, {@code false} otherwise
      */
     public boolean isMultiplayerSession() {
         return this.multiplayerSession != 0;
     }
 
     /**
-     * Tests whether the session refuses cheats ({@link GameCheats#areCheatsRefused()}): a multiplayer session with more than one human player
+     * Tests whether the game refuses cheats ({@link GameCheats#areCheatsRefused()}): a multiplayer game with more than one human player
      * ({@link #countHumanPlayers}).
      *
-     * @return {@code true} if the session refuses cheats, {@code false} otherwise
+     * @return {@code true} if the game refuses cheats, {@code false} otherwise
      */
     public boolean areCheatsRefused() {
         return this.multiplayerSession != 0 && countHumanPlayers(this.header) > 1;
@@ -468,7 +470,7 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Creates the fresh map visibility controls without restoring local results or renderer state.
+     * Creates the map visibility controls a game starts with.
      *
      * @return the multiplayer, cheat, visibility, graphics and display controls in that order
      */
@@ -477,7 +479,7 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Creates a {@link UnitMovement.Context} instance before the first frame pulse.
+     * Creates a {@link UnitMovement.Context} instance for the game start, before the first frame.
      *
      * @return the created {@link UnitMovement.Context} instance
      */
@@ -486,9 +488,9 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Creates trigger controls for the fresh session and an established decoded state.
+     * Creates the trigger evaluation controls a game starts with.
      *
-     * @param decodedSessionState the established decoded session state
+     * @param decodedSessionState the decoded session state
      * @return the controls expected by {@link ScrTriggerContext#initializeEvaluation}
      */
     public int @NotNull [] createTriggerEvaluationControls(int decodedSessionState) {
@@ -496,9 +498,9 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Creates a {@link UnitSelection} instance after fresh session startup, preserving team slot selections.
+     * Creates a {@link UnitSelection} instance for the game start, with the team size of a team game.
      *
-     * @param unitPool the persistent unit slots after creation
+     * @param unitPool the unit pool of the game
      * @return the created {@link UnitSelection} instance
      */
     public @NotNull UnitSelection createSelection(@NotNull UnitPool unitPool) {

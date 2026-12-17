@@ -763,6 +763,7 @@ public final class MulticastDnsMessage {
      * Encodes the message with name compression.
      *
      * @return the datagram payload
+     * @throws IllegalArgumentException if a name has an empty label or a label longer than {@link #MAXIMUM_LABEL_LENGTH} bytes, or is too long
      */
     public byte @NotNull [] encode() {
         ByteArrayOutputStream output = new ByteArrayOutputStream(MESSAGE_CAPACITY);

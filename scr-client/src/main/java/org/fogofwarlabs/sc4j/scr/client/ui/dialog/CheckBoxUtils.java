@@ -9,7 +9,7 @@ import java.io.IOException;
 
 /**
  * Draws check-box and radio-button frames from the enabled, checked and pressed states.
- * Labels follow the box and use the hovered or disabled text color.
+ * Labels follow the box and use the hovered or disabled text colour.
  * Focus outlines and the box-on-the-right variant are not drawn.
  */
 public final class CheckBoxUtils {
@@ -33,7 +33,7 @@ public final class CheckBoxUtils {
      * @param canvas    the painter
      * @param sheetPath the dialog sheet
      * @param radio     {@code true} for a radio button, {@code false} for a check box
-     * @return the larger frame dimension in interface pixels
+     * @return the larger frame dimension in interface units
      * @throws IOException if the sheet cannot be read
      */
     public static float getBoxSize(@NotNull DialogPainter canvas, @NotNull String sheetPath, boolean radio) throws IOException {
@@ -48,8 +48,8 @@ public final class CheckBoxUtils {
      * @param canvas    the painter
      * @param sheetPath the dialog sheet, for example {@code glue/palnl/dlg.dds.grp}
      * @param control   the control ({@link ScrControlType#CHECKBOX} or {@link ScrControlType#RADIOBUTTON})
-     * @param left      the control left in interface pixels
-     * @param top       the control top in interface pixels
+     * @param left      the control left in interface units
+     * @param top       the control top in interface units
      * @param text      the drawn string
      * @param checked   whether the control is checked
      * @param enabled   whether the control takes input

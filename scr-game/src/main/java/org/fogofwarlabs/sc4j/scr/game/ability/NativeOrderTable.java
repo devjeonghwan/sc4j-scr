@@ -718,9 +718,11 @@ public final class NativeOrderTable {
     }
 
     /**
-     * Turns {@link ScrOrderIds#GUARD} into the guard order of the owner: {@link ScrOrderIds#PLAYER_GUARD} for players, and for computers
-     * {@link ScrOrderIds#GUARD_POST} when the unit has a guard record, {@link ScrOrderIds#PLAYER_GUARD} for a hero without a record, else
-     * {@link ScrOrderIds#COMPUTER_AI}.
+     * Turns {@link ScrOrderIds#GUARD} into the guard order of the owner: {@link ScrOrderIds#PLAYER_GUARD} for an owner that is no computer player,
+     * and for a computer player {@link ScrOrderIds#GUARD_POST} when the unit has a guard record, {@link ScrOrderIds#PLAYER_GUARD} for a hero without
+     * a record, else {@link ScrOrderIds#COMPUTER_AI}.
+     * <p>
+     * The unit first draws a random order timer from {@code 0} through {@link #GUARD_MAXIMUM_TIMER}.
      *
      * @param context the dispatch context, whose player type of the unit's owner for this frame the order reads
      * @param unit    the guarding unit
@@ -800,7 +802,7 @@ public final class NativeOrderTable {
     }
 
     /**
-     * Ends a guard or transport order of a hidden unit: {@link ScrOrderIds#BUNKER_GUARD} inside a bunker, else {@link ScrOrderIds#NOTHING}.
+     * Ends a guard or transport order of a hidden unit: {@link ScrOrderIds#BUNKER_GUARD} inside a Bunker, else {@link ScrOrderIds#NOTHING}.
      */
     private void updateHiddenGuard(@NotNull ScrOrderContext context, @NotNull Unit unit) {
         int idle = (unit.getStatus() & UnitStatusFlags.IN_BUNKER) != 0 ? ScrOrderIds.BUNKER_GUARD : ScrOrderIds.NOTHING;
@@ -809,7 +811,7 @@ public final class NativeOrderTable {
     }
 
     /**
-     * Counts the order timer of any other hidden order down; when it expires, a unit with {@link ScrOrderIds#BUNKER_GUARD}, or inside a bunker with
+     * Counts the order timer of any other hidden order down; when it expires, a unit with {@link ScrOrderIds#BUNKER_GUARD}, or inside a Bunker with
      * {@link ScrOrderIds#COMPUTER_AI}, runs the bunker guard.
      */
     private void updateHiddenTimer(@NotNull ScrOrderContext context, @NotNull Unit unit) {

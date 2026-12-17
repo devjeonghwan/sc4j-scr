@@ -171,16 +171,16 @@ public final class InterfaceSettings {
     }
 
     /**
-     * @return {@code true} if the turn rate shows in multiplayer games, {@code false} otherwise
+     * @return {@code true} if the turns per second show in multiplayer games, {@code false} otherwise
      */
     public boolean isTurnRateShown() {
         return this.turnRateShown;
     }
 
     /**
-     * Sets whether the turn rate shows in multiplayer games.
+     * Sets whether the turns per second show in multiplayer games.
      *
-     * @param turnRateShown whether the turn rate shows
+     * @param turnRateShown whether the turns per second show
      */
     public void setTurnRateShown(boolean turnRateShown) {
         this.turnRateShown = turnRateShown;

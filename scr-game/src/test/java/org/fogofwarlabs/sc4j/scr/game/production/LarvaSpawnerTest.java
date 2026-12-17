@@ -45,7 +45,7 @@ final class LarvaSpawnerTest {
     private static final int INSTRUCTION_LIMIT = 10000;
 
     /**
-     * The unit pool indexes of a Larva and its parent, and of the parent of a position search case, which has no Larva.
+     * The unit pool slots of a Larva and its parent, and of the parent of a position search case, which has no Larva.
      */
     private static final int LARVA_POOL_INDEX = 1;
     private static final int PARENT_POOL_INDEX = 2;
@@ -149,7 +149,7 @@ final class LarvaSpawnerTest {
     private static final int MAXIMUM_LARVA_COUNT = 3;
     private static final int LARVA_SPAWN_COUNTDOWN = 37;
     /**
-     * The pool index of the Larva that the idle-hatchery case checks.
+     * The pool slot of the Larva that the idle-hatchery case checks.
      */
     private static final int CHECKED_LARVA_POOL_INDEX = 2;
     /**

@@ -141,7 +141,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * @return the current frame's under-attack alert calls, excluded from simulation checksums
+     * @return the under-attack alerts of the current frame, which the state hash does not cover
      */
     public @NotNull AttackAlertEvents getAttackAlertEvents() {
         return this.attackAlertEvents;
@@ -168,21 +168,21 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * @return the displayed message lines, which EUD-mode maps can read
+     * @return the displayed message lines, which EUD maps can read
      */
     public @NotNull MessageLines getMessageLines() {
         return this.messageLines;
     }
 
     /**
-     * @return the pauses and resumes that the commands of the ticks made, which the local interface takes
+     * @return the pauses and resumes that the commands of the frames made, which the local interface takes
      */
     public @NotNull PauseNotices getPauseNotices() {
         return this.pauseNotices;
     }
 
     /**
-     * @return the latency settings that the commands of the ticks made, which the local interface takes
+     * @return the latency settings that the commands of the frames made, which the local interface takes
      */
     public @NotNull LatencyNotices getLatencyNotices() {
         return this.latencyNotices;
@@ -217,7 +217,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * @return the local key states, a local input that EUD-mode maps can read
+     * @return the local key states, a local input that EUD maps can read
      */
     public @NotNull LocalKeyStates getLocalKeyStates() {
         return this.localKeyStates;

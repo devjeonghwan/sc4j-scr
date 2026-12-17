@@ -796,7 +796,7 @@ final class RecordBinaryTest {
             /**
              * Flushes this output stream and forces any buffered output bytes to be written out.
              * <p>
-             * This fixture fails with an unchecked exception instead of completing the flush.
+             * This fixture throws an unchecked exception and flushes nothing.
              *
              * @throws IllegalStateException if flushing is attempted
              */

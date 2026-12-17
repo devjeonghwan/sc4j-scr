@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks that the effect key of a text report is its kind, sender and text, and also its line for a line memory write.
+ * Checks that the effect key of a text report is its kind, sender and text, and also its line for a line that an EUD write changed.
  */
 final class TextReportTest {
     private static final byte @NotNull [] TEXT = "player3 has left the game.".getBytes(StandardCharsets.US_ASCII);

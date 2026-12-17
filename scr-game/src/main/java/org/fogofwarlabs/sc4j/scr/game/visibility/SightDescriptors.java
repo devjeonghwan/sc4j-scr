@@ -364,7 +364,7 @@ public final class SightDescriptors {
      * @param column      the column of the center tile
      * @param row         the row of the center tile
      * @param air         whether the reveal is an air reveal, which tests no predecessor
-     * @param playerMask  the players, one bit per player index
+     * @param playerMask  the players, one bit per player slot
      * @param radiusIndex the descriptor index
      * @param blockers    the tile flag bits that block the sight of a ground reveal (the players' bits and the blocking terrain bits)
      */

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Applies the native policy of the waiting-for-players dialog: the countdown never holds. It counts down from its full count, or from two
- * less than the last count when the previous dialog closed less than two minutes before, one second per second, to zero, at which a person
+ * less than the last count when the previous dialog closed less than two minutes before, one second per second, to zero, at which a player
  * may drop the awaited players.
  */
 public final class NativeWaitPolicy implements WaitPolicy {

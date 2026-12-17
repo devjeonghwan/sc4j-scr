@@ -24,8 +24,8 @@ import java.util.function.LongToIntFunction;
  * ({@link ClientSession#requestSeek}).
  * <p>
  * A live game keeps the native frame schedule ({@link #runLiveFrames}): owed time is carried across passes up to the lag limit, a pass runs at
- * most {@value GameSpeed#MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time. A game on an engine
- * network game runs the same schedule through the network game's pacer ({@link ClientSession#runSessionFrames}).
+ * most {@value GameSpeed#MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time. A session game runs the
+ * same schedule through its network game's pacer ({@link ClientSession#runSessionFrames}).
  * <p>
  * Every pass needs the pacer; a pass without one fails.
  */
@@ -48,7 +48,7 @@ public final class ReplayPlayback {
     private static final @NotNull String SPEED_PREFIX = "x";
 
     /**
-     * A seek must move more than this many recorded-speed seconds.
+     * A seek must move more than this many whole seconds at the recorded speed.
      */
     private static final long MINIMUM_SEEK_SECONDS = 1;
     private static final long MILLISECONDS_PER_SECOND = 1000;
@@ -356,8 +356,8 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is more than one recorded-speed
-     * second away. The command's run requests the seek ({@link #requestSeek}).
+     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is at least two whole seconds
+     * away at the recorded speed. The command's run requests the seek ({@link #requestSeek}).
      *
      * @param targetFrame    the requested frame
      * @param completedFrame the currently completed frame

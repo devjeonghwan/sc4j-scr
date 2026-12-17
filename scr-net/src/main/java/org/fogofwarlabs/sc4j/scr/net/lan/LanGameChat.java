@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The game messages of a LAN game: the native game messages of the LAN client's provider session, under the client's lock.
+ * Sends and receives the game messages of a LAN game as native game messages of the LAN client's provider session, under the client's lock.
  */
 public final class LanGameChat implements ScrGameChat {
     /**
@@ -53,7 +53,7 @@ public final class LanGameChat implements ScrGameChat {
      * Sends a packet to chosen players of the provider session, one game message each; the local player is skipped.
      *
      * @param packet    the packet
-     * @param playerIds the recipients' native network ids
+     * @param playerIds the recipients' network player IDs
      * @return {@code true} if the packet was sent, {@code false} otherwise
      */
     @Override
@@ -102,7 +102,8 @@ public final class LanGameChat implements ScrGameChat {
     }
 
     /**
-     * @return the local player and the provider session's peers with a player id, or {@code 0} without a provider session
+     * @return the local player and the provider session's peers with a known network player ID, or {@code 0} without a provider session
+
      */
     @Override
     public int getPlayerCount() {

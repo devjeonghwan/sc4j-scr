@@ -334,7 +334,7 @@ public final class CreditsScreen extends GlueScreen {
     }
 
     /**
-     * Called when a navigation key ({@link #KEY_UP}, {@link #KEY_DOWN}, ...) is released, for a screen that follows held
+     * Called when a glue key ({@link #KEY_UP}, {@link #KEY_DOWN}, {@link #KEY_ESCAPE}, ...) is released, for a screen that follows held
      * keys (the credits page's scrolling).
      * <p>
      * Releasing Up or Down ends key scrolling once neither key is held.
@@ -448,7 +448,8 @@ public final class CreditsScreen extends GlueScreen {
     }
 
     /**
-     * Draws the screen and its popup.
+     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue draws an
+     * open popup over it.
      * <p>
      * The credits draw over an opaque black fill, and the clipped credit entries follow the screen; the entries are laid out on the first draw.
      *

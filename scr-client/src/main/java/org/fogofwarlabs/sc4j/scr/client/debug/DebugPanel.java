@@ -15,23 +15,23 @@ import java.util.Locale;
  */
 public final class DebugPanel {
     /**
-     * The value color.
+     * The value colour.
      */
     public static final int VALUE_COLOR = 0xE6ECF2FF;
     /**
-     * A muted value color.
+     * A muted value colour.
      */
     public static final int MUTED_COLOR = 0x8E9BAEFF;
     /**
-     * A good-state value color.
+     * A good-state value colour.
      */
     public static final int GOOD_COLOR = 0x6FD6A0FF;
     /**
-     * A warning value color.
+     * A warning value colour.
      */
     public static final int WARNING_COLOR = 0xEBC77AFF;
     /**
-     * An error value color.
+     * An error value colour.
      */
     public static final int ERROR_COLOR = 0xFF8D8DFF;
 
@@ -142,14 +142,14 @@ public final class DebugPanel {
 
         /**
          * @param row the row index, below {@link #getRowCount()}
-         * @return the packed {@code 0xRRGGBBAA} value color
+         * @return the packed {@code 0xRRGGBBAA} value colour
          */
         public int getColor(int row) {
             return this.colors.get(row);
         }
 
         /**
-         * Adds a label/value row in the default value color.
+         * Adds a label/value row in the default value colour.
          *
          * @param label the row label
          * @param value the row value
@@ -164,7 +164,7 @@ public final class DebugPanel {
          *
          * @param label the row label (empty for a continuation line)
          * @param value the row value
-         * @param color the packed {@code 0xRRGGBBAA} value color
+         * @param color the packed {@code 0xRRGGBBAA} value colour
          * @return this instance for chaining
          */
         public @NotNull Section add(@NotNull String label, @NotNull String value, int color) {

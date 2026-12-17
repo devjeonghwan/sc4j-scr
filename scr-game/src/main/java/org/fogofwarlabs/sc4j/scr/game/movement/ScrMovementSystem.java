@@ -47,7 +47,8 @@ public final class ScrMovementSystem implements MovementSystem {
     }
 
     /**
-     * @return {@code null}
+     * @return the motion state of the units, with this system's direction resolution, or {@code null} if the system keeps its own motion model
+     * @implSpec Returns {@code null}: the SC:R units keep their native flingy state.
      */
     @Override
     public @Nullable MotionState getMotionState() {

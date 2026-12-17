@@ -19,8 +19,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Draws debug overlays over the game view from domain state only, in screen space after the world pass, for both the classic and the HD renderer.
- * Tile overlays read packed visibility, exploration and terrain flags from {@link GameMap#getTileFlags(int)}.
+ * Draws debug overlays over the game view from game state only, in screen space after the world pass, in SD and HD.
+ * Tile overlays read the packed visibility, exploration and terrain flags of {@link GameMap#getTileFlags(int, int)}.
  */
 public final class DebugOverlay {
     private static final int UNIT_CULL_MARGIN = 64;

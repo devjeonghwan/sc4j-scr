@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
  */
 final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands.Target, ConsoleCommands.Target, PreviewCommands.Target {
     /**
-     * The percent of a zoom factor.
+     * The percent that a zoom ratio of {@code 1} stands for.
      */
     private static final float PERCENT = 100f;
     /**
@@ -211,7 +211,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     }
 
     /**
-     * Zooms and centers the camera so that the whole map shows; the camera stays without a session.
+     * Zooms and centers the camera to show the whole map; the camera stays without a session.
      *
      * @return {@code true} if the camera moved, {@code false} otherwise
      */
@@ -243,7 +243,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     }
 
     /**
-     * Starts the image script preview of the selected placement and pauses the session; nothing starts without a selected placement.
+     * Starts the iscript preview of the selected placement and pauses the session; nothing starts without a selected placement.
      *
      * @return {@code true} if a preview started, {@code false} otherwise
      */
@@ -284,7 +284,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     /**
      * Mirrors the shown GRP frame and closes the preview.
      *
-     * @return {@code true} if the frame is now mirrored, {@code false} otherwise
+     * @return {@code true} if the frame is mirrored after the toggle, {@code false} otherwise
      */
     @Override
     public boolean toggleMirror() {
@@ -319,7 +319,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     }
 
     /**
-     * Runs the open preview's image script once.
+     * Runs one step of the open preview's iscript.
      */
     @Override
     public void stepPreview() {

@@ -140,12 +140,12 @@ public final class ProductionStatistics {
     private int sampleCount;
 
     /**
-     * Creates a {@link ProductionStatistics} instance from explicitly established native storage.
+     * Creates a {@link ProductionStatistics} instance with the given sample values and accumulators and no retained samples.
      *
-     * @param samplePresent     whether the original sample count QWORD is nonzero
+     * @param samplePresent     whether a sample is present; without one {@link #record} records nothing
      * @param sampleValues      the first sample's values, one group of categories per player slot
      * @param accumulatedValues the float accumulators, one group of categories per player slot
-     * @throws IllegalArgumentException if either snapshot has the wrong size
+     * @throws IllegalArgumentException if either array does not hold {@link #VALUE_COUNT} values
      */
     public ProductionStatistics(boolean samplePresent, int @NotNull [] sampleValues, float @NotNull [] accumulatedValues) {
         if (sampleValues.length != VALUE_COUNT || accumulatedValues.length != VALUE_COUNT) {
@@ -162,13 +162,15 @@ public final class ProductionStatistics {
     }
 
     /**
-     * @return the retained native accounting sample count
+     * @return the number of retained samples
      */
     public int getSampleCount() {
         return this.sampleCount;
     }
 
     /**
+     * Returns a DWORD field of a retained sample. The values of the newest retained sample are the current sample values.
+     *
      * @param position the chronological retained sample position
      * @param field    the DWORD field: frame, elapsed time, then the values
      * @return the stored DWORD bits
@@ -209,9 +211,9 @@ public final class ProductionStatistics {
 
 
     /**
-     * Applies the fresh accounting reset and the first sample insertion.
+     * Clears the sample values, the accumulators and the retained samples, then retains one sample at the frame.
      *
-     * @param frame the native main-context frame DWORD
+     * @param frame the frame of the first sample
      */
     public void initializeSample(int frame) {
         Arrays.fill(this.sampleValues, 0);
@@ -303,7 +305,7 @@ public final class ProductionStatistics {
      * @param owner    the unsigned DWORD player index
      * @param category the signed DWORD category
      * @param change   the increment DWORD bits
-     * @throws UnsupportedOperationException if a negative category addresses unrepresented memory
+     * @throws UnsupportedOperationException if the category is negative for an owner in the player slots and a present sample
      */
     public void record(int owner, int category, int change) {
         if (Integer.compareUnsigned(owner, PlayerTable.PLAYER_SLOTS) >= 0 || category >= CATEGORY_COUNT || !this.samplePresent) {
@@ -398,10 +400,10 @@ public final class ProductionStatistics {
     }
 
     /**
-     * Folds the sample presence, both established statistics snapshots and the retained samples into a diagnostic hash.
+     * Folds the sample presence, the sample values, the accumulators and the retained samples into a diagnostic hash.
      *
      * @param hash the preceding diagnostic hash
-     * @return the hash including the sample presence, both established statistics snapshots and the retained samples
+     * @return the hash including the sample presence, the sample values, the accumulators and the retained samples
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.samplePresent ? 1 : 0);

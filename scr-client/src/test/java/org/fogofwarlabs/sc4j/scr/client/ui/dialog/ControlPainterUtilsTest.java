@@ -33,7 +33,7 @@ final class ControlPainterUtilsTest {
     private static final float EDIT_RIGHT = 300;
     private static final float EDIT_HEIGHT = 20;
     /**
-     * The text color of a page's text input.
+     * The text colour of a page's text input.
      */
     private static final int PAGE_TEXT_COLOR = 0x89F85CFF;
     /**

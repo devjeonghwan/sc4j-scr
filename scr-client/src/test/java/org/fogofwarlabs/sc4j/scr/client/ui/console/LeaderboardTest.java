@@ -42,7 +42,7 @@ final class LeaderboardTest {
             Assertions.assertEquals("Score to go",
                                     StatText.stripColors(text.getString(new ScrGameView(game), POINTS_GOAL_BOARD + GOAL_LABEL_OFFSET)).trim());
             Assertions.assertEquals("Units", StatText.stripColors(text.getString(new ScrGameView(game), CONTROL_BOARD + BOARD_LABEL_OFFSET)).trim());
-            // A single player game always has the dialog; nothing is shown until a leaderboard action ran.
+            // A single-player game always has the dialog; nothing is shown until a leaderboard action ran.
             Assertions.assertTrue(Leaderboard.isCreated(new ScrGameView(game), false));
 
             Leaderboard leaderboard = new Leaderboard();

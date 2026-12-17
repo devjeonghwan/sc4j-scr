@@ -85,7 +85,7 @@ public final class HotkeysScreen extends GlueScreen {
     private static final int ACTION_TINT = 0xFFFF00FF;
     private static final int MODAL_DIM = 0x00000099;
     /**
-     * The fill color of an inner frame: none.
+     * The fill colour of an inner frame: none.
      */
     private static final int NO_FILL = 0;
 
@@ -517,7 +517,7 @@ public final class HotkeysScreen extends GlueScreen {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Moving onto another enabled region plays the hover sound.
      *

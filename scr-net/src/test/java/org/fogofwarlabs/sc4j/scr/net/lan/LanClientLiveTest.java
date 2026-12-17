@@ -41,7 +41,7 @@ final class LanClientLiveTest {
 
     private static final int TURNS_IN_TRANSIT = 3;
     /**
-     * The turn rate the host chooses instead of the default {@link LanClient#DEFAULT_TURN_RATE}.
+     * The turns per second the host chooses in place of the default {@link LanClient#DEFAULT_TURN_RATE}.
      */
     private static final int HOST_TURN_RATE = 12;
     private static final int FRAMES = 20;
@@ -66,7 +66,7 @@ final class LanClientLiveTest {
     /**
      * Runs a host and a joiner over multicast discovery and two free UDP game ports ({@link LanTestPortUtils}): the joiner finds the host's
      * Top vs Bottom game on the installed {@code (2)Bottleneck.scm} in the game list and downloads the map (map transfer {@code 0x4f}) into
-     * its download folder, both reach the game start with the same seed, and both exchange their first frames' turns at the host's turn rate.
+     * its download folder, both reach the game start with the same seed, and both exchange their first frames' turns at the host's turns per second.
      * <p>
      * Skipped when the network does not deliver the discovery within the time limit.
      */
@@ -223,7 +223,7 @@ final class LanClientLiveTest {
     }
 
     /**
-     * Checks that a host choosing the dynamic turn rate advertises the provider's default turn rate and the dynamic turn rate flag, which a
+     * Checks that a host choosing the dynamic turn rate advertises the provider's default turns per second and the dynamic turn rate flag, which a
      * joiner reads back from the advertised record.
      */
     @Test

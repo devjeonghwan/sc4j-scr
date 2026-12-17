@@ -634,7 +634,7 @@ public final class ComputerOrders {
      * switches its owner to computer behavior: the owner's player type becomes computer, both alliance BYTEs between the
      * two owners become enemy, and the unit attacks the target (with its {@code units.dat} Attack Unit order, after clearing its
      * order targets; also for its turret) when it can, otherwise it returns to its {@code units.dat} Return to Idle order. The
-     * computer AI adopts it; every other live, non-subunit unit of the owner returns to idle (a unit in a Bunker guards
+     * computer player adopts it; every other live, non-subunit unit of the owner returns to idle (a unit in a Bunker guards
      * it, another loaded unit keeps its order), its turret attacks the same target, and it is adopted too. The automatic
      * target is always cleared.
      *

@@ -29,11 +29,11 @@ public final class WorkerCommandScenario {
      */
     public static final int WORKER_POSITION = 200;
     /**
-     * The pool index of the worker.
+     * The pool slot of the worker.
      */
     public static final int WORKER_POOL_INDEX = 1;
     /**
-     * The pool index of the Mineral Field.
+     * The pool slot of the Mineral Field.
      */
     public static final int RESOURCE_POOL_INDEX = 2;
 

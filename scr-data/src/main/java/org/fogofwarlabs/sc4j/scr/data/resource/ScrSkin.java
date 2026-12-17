@@ -16,9 +16,9 @@ import java.util.Map;
 
 /**
  * Selects the HD anims of one asset quality and skin, independent of the map tileset: {@code images.rel} resolves an image to the anim that
- * draws it, {@code anim/main_NNN.anim} (HD) or {@code HD2/anim/main_NNN.anim} (HD2), replaced by {@code anim/<skin>/main_NNN.anim} for the
- * images a skin lists in its {@code skin.json}. The {@link ScrResourceProvider} keeps one skin per quality and skin name
- * ({@link ScrResourceTypes#SKIN}).
+ * draws it, {@code anim/main_NNN.anim} (HD) or {@code HD2/anim/main_NNN.anim} (HD2). The skin's {@code anim/<skin>/main_NNN.anim} of the same
+ * quality folder replaces it for the images the skin lists in its {@code skin.json}. The {@link ScrResourceProvider} keeps one skin per quality
+ * and skin name ({@link ScrResourceTypes#SKIN}).
  */
 public final class ScrSkin {
     /**

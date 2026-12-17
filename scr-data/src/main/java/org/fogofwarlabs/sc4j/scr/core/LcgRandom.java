@@ -11,14 +11,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Represents the shared 32-bit random state and call counters.
+ * Holds the shared 32-bit random state and the call counters of an SC:R game.
  * <p>
  * Generation advances the state as {@code state = state * 22695477 + 1} and returns bits 16-30. A call while the enable
  * flag is set also increments the total counter and, for a native call site, its source counter. A call while the enable
  * flag is zero returns zero (the lowest value of a range) without advancing them. Arithmetic uses 32-bit overflow.
  * <p>
- * Instances start enabled. Callers must reproduce the original enable/disable scopes. Diagnostic side effects and
- * accesses outside the {@value #SOURCE_COUNT} source counters are not modeled.
+ * Instances start enabled. The callers clear and restore the enable flag around the same calls as the native routines do.
+ * A call source is {@code 0} to {@code SOURCE_COUNT - 1}.
  * <p>
  * As the {@link DeterministicRandom} of the SC:R mod, the enable flag is game state (an EUD write can give it any value) and
  * the active flag is the tick runner's: {@link #setActive} records the runner's range without changing the enable flag, and
@@ -45,11 +45,11 @@ public final class LcgRandom implements DeterministicRandom {
     private static final int OUTPUT_BITS = 15;
 
     /**
-     * The enable flag that {@link #setActive} writes for an active generator.
+     * The enable flag of a new generator.
      */
     private static final int ENABLED = 1;
     /**
-     * The enable flag of an inactive generator.
+     * The enable flag that disables generation.
      */
     private static final int DISABLED = 0;
 
@@ -171,9 +171,11 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Returns the number of enabled calls of one source since the generator was created or its state restored.
+     * Returns the number of enabled calls of one source.
+     * <p>
+     * {@link #setState} resets the count to zero; {@link #restoreState} sets it to the saved count.
      *
-     * @param source the source
+     * @param source the call source, {@code 0} to {@code SOURCE_COUNT - 1}
      * @return the number of enabled calls of the source
      */
     public int getCallCount(int source) {
@@ -216,10 +218,12 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Draws the next value.
+     * Draws the next value and counts the draw toward the total and the source's call count.
+     * <p>
+     * Returns {@code 0} without counting while the enable flag is zero.
      *
-     * @param source the call source
-     * @return the drawn value, {@code 0} up to {@code 32767}, or {@code 0} while the enable flag is zero
+     * @param source the call source, {@code 0} to {@code SOURCE_COUNT - 1}
+     * @return the drawn value, {@code 0} up to {@code 32767}
      */
     public int next(int source) {
         if (this.enabled == DISABLED) {
@@ -233,12 +237,14 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Returns the next random value mapped into the given inclusive range.
+     * Draws the next value of an inclusive range and counts it as {@link #next(int)} does.
+     * <p>
+     * Returns {@code from} while the enable flag is zero.
      *
-     * @param source the call site index; only used for call counting
-     * @param from   the lower bound, inclusive
-     * @param to     the upper bound, inclusive
-     * @return the next value in the range {@code from..to}
+     * @param source the call source, {@code 0} to {@code SOURCE_COUNT - 1}
+     * @param from   the lowest value
+     * @param to     the highest value, at least {@code from}
+     * @return the drawn value, {@code from} up to {@code to}
      */
     public int next(int source, int from, int to) {
         return from + ((this.next(source) * (to - from + 1)) >>> OUTPUT_BITS);

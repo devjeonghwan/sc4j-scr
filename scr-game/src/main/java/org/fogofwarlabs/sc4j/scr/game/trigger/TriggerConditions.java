@@ -813,7 +813,7 @@ public final class TriggerConditions {
     /**
      * Creates a {@link TriggerConditions} instance for one game.
      *
-     * @param game the game this system belongs to
+     * @param game the game whose location units it counts
      */
     public TriggerConditions(@NotNull Game game) {
         this.game = game;

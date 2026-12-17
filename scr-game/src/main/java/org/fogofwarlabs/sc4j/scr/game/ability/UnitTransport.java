@@ -204,7 +204,8 @@ public final class UnitTransport implements TransportCargo {
 
     /**
      * Checks whether a transport or Bunker can load a unit: the container is completed, enabled, of the same owner and has room for the
-     * unburrowed target. A building takes only non-Zerg Terran units requiring at most {@code 1} space.
+     * unburrowed target. A building takes only units with the Terran group flag, without the Zerg group flag and requiring at most
+     * {@code 1} space.
      *
      * @param transport the transport or Bunker
      * @param target    the unit to load
@@ -304,8 +305,8 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Runs the transport pickup order. A passenger with a computer record must be waiting for the pickup ({@link ScrOrderIds#PICKUP4}), and a
-     * transport with a computer record waits in its order instead of continuing with {@link ScrOrderIds#PICKUP_IDLE}.
+     * Runs the transport pickup order. A passenger with a computer record must be waiting for the pickup ({@link ScrOrderIds#PICKUP4}). In
+     * boarding range a transport with a computer record waits in its order, and any other transport continues with {@link ScrOrderIds#PICKUP_IDLE}.
      *
      * @param unit             the transport
      * @param instructionLimit the order and script budget
@@ -757,7 +758,7 @@ public final class UnitTransport implements TransportCargo {
      * Frees the unit's container slot and restores movement state for the unit and its turret.
      *
      * @param unit               the loaded unit
-     * @param containerDestroyed {@code true} if the container dies, which moves the unit to it instead of showing it
+     * @param containerDestroyed {@code true} if the container dies, which moves the unit to the container's position without showing it
      * @throws IllegalStateException         if the unit is missing from its container or the container has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the creation context is missing or the unit pool is not initialized
@@ -844,8 +845,8 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Runs {@link ScrOrderIds#BUNKER_GUARD}: a Marine, Firebat or Ghost, including supported hero variants, attacks its target or periodically
-     * acquires a random one.
+     * Runs {@link ScrOrderIds#BUNKER_GUARD}: a Marine, a Firebat, their heroes or a Ghost type attacks its target or periodically acquires a
+     * random one.
      *
      * @param unit             the unit in a Bunker
      * @param instructionLimit the attack animation and sprite initialization budget

@@ -45,7 +45,7 @@ final class GlueState implements ClientState {
      */
     interface GraphicsSelection {
         /**
-         * @return the selected HD quality, or {@code null} for the classic graphics
+         * @return the selected HD quality, or {@code null} for the SD graphics
          */
         HdRenderAssets.@Nullable Quality getQuality();
 
@@ -57,7 +57,7 @@ final class GlueState implements ClientState {
         /**
          * Selects the graphics at once: the image set of an HD quality loads once and stays with the client.
          *
-         * @param quality the HD quality, or {@code null} for the classic graphics
+         * @param quality the HD quality, or {@code null} for the SD graphics
          */
         void select(HdRenderAssets.@Nullable Quality quality);
     }
@@ -130,7 +130,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return the canvas of the open menus, with the interface placement of their last drawn frame, or {@code null} while they are closed
+     * @return the canvas of the open menus, with the interface placement of their last client frame, or {@code null} while they are closed
      */
     @Nullable GlueCanvas getCanvas() {
         return this.glue == null ? null : this.glue.getCanvas();
@@ -146,7 +146,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Selects graphics of an exact quality at once, as {@code /graphics} does; the run's options keep the choice of classic or HD graphics.
+     * Selects graphics of an exact quality at once, as {@code /graphics} does; the run's options keep the choice of SD or HD graphics.
      *
      * @param choice the graphics
      */
@@ -156,7 +156,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Toggles classic and HD graphics, as F5 does: HD after classic, classic after HD and HD2. The choice is kept in the run's options and applied
+     * Toggles SD and HD graphics, as F5 does: HD after SD, SD after HD and HD2. The choice is kept in the run's options and applied
      * at once, as the options popup's HD graphics are.
      *
      * @return the selected graphics, {@link GraphicsChoice#CLASSIC} or {@link GraphicsChoice#HD}
@@ -242,7 +242,7 @@ final class GlueState implements ClientState {
     /**
      * Selects the graphics of an HD quality unless they are selected already.
      *
-     * @param quality the HD quality, or {@code null} for the classic graphics
+     * @param quality the HD quality, or {@code null} for the SD graphics
      */
     private void selectQuality(HdRenderAssets.@Nullable Quality quality) {
         if (quality != this.selection.getQuality()) {
@@ -520,7 +520,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Toggles and persists the turn-rate display.
+     * Toggles and persists the display of turns per second.
      *
      * @return {@code true} if the display is enabled, {@code false} otherwise
      */
@@ -617,7 +617,7 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Runs the steps the native order puts before the dialogs: the menus have none.
+     * Runs the steps the native order puts before the dialogs, after the client's hotkeys. The menus have none.
      *
      * @param event the event, pointer positions in framebuffer pixels
      * @return {@code false}
@@ -628,7 +628,8 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Handles an input event the layer stack hands an open dialog: the open glue takes it ({@link GlueInterface#handleDialogInput}).
+     * Handles an input event the layer stack hands an open dialog, its procedures acting on that dialog. The open glue takes it
+     * ({@link GlueInterface#handleDialogInput}).
      *
      * @param event       the event, pointer positions in framebuffer pixels
      * @param dialog      the dialog the layer stack hands the event to

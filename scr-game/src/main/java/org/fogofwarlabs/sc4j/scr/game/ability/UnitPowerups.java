@@ -51,12 +51,12 @@ public final class UnitPowerups {
      */
     private static final int CARRIED_IMAGE_OFFSET = 0xB1;
     /**
-     * The half size of the box around a powerup searched for a worker, in pixels.
+     * The half size of the box around a powerup searched for a worker, in map pixels.
      */
     private static final int PICKUP_RADIUS = 0x18;
 
     /**
-     * The tile flags of which the tile under a dropping worker needs at least {@code 1}: every flag.
+     * The tile flags of which the tile under a dropping worker needs at least one: every flag.
      */
     private static final int ANY_TILE_FLAG = 0xFFFFFFFF;
 
@@ -230,8 +230,8 @@ public final class UnitPowerups {
     }
 
     /**
-     * Finds the worker that picks up a powerup: in the box of {@link #PICKUP_RADIUS} pixels around the powerup, the first completed worker that is
-     * neither burrowed nor a hallucination and carries no powerup; a flag is not taken by its own owner.
+     * Finds the worker that picks up a powerup: in the box of {@link #PICKUP_RADIUS} map pixels around the powerup, the first completed worker that
+     * is neither burrowed nor a hallucination and carries no powerup; a flag is not taken by its own owner.
      *
      * @param powerup the powerup
      * @return the picking worker, or {@code null} if none is in reach

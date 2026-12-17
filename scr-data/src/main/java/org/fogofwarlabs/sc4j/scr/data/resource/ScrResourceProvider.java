@@ -326,7 +326,7 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Sets the added graphics whose images the provider loads: an image key ({@link ScrResourceKeys#ofImage}) of an added image reads the SD
-     * GRP of the mod files ({@link ScrModGraphics}), and a texture key ({@link ScrResourceKeys#ofTexture}) the ANIM file of the quality, or the
+     * GRP of the mod files ({@link ScrModGraphics}), and a texture key ({@link ScrResourceKeys#ofTexture}) the anim file of the quality, or the
      * base image's installed anim when the mod gives none.
      *
      * @param addedGraphics the added graphics, shared and read when an image is loaded
@@ -358,13 +358,13 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Tells whether the provider has a resource, for a reader whose resource is optional. The default loads the resource and tells
-     * {@link ResourceNotFoundException} apart from the other failures; a provider that knows its keys answers without loading.
+     * Tells whether the provider has a resource, for a reader whose resource is optional. The provider answers from the storage index and the
+     * added graphics without loading the resource.
      *
      * @param type the resource type
      * @param key  the key of the resource
      * @return {@code true} if the provider has a resource of the type under the key, {@code false} if it has none or does not offer the type
-     * @throws IOException if the resource exists but cannot be read
+     * @throws IOException if {@code images.rel} is missing, or {@code images.rel} or a skin list is malformed
      */
     @Override
     public boolean contains(@NotNull ResourceType<?> type, @NotNull ResourceKey key) throws IOException {

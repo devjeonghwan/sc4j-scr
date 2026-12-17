@@ -58,7 +58,7 @@ final class UnitOrdersTest {
     private static final int HERO_RANGE_BONUS = 3;
 
     /**
-     * The capacity and the pool index of the single unit of the acquisition and guard tests.
+     * The capacity and the pool slot of the single unit of the acquisition and guard tests.
      */
     private static final int SINGLE_UNIT_CAPACITY = 1;
     private static final int UNIT_INDEX = 1;
@@ -84,7 +84,7 @@ final class UnitOrdersTest {
      */
     private static final int WORKER_OWNER_VISIBILITY = 1;
     /**
-     * The pool indices of the worker, of the neutral Mineral Field, of the hidden enemy and of the distant enemy.
+     * The pool slots of the worker, of the neutral Mineral Field, of the hidden enemy and of the distant enemy.
      */
     private static final int WORKER_INDEX = 1;
     private static final int NEUTRAL_INDEX = 2;
@@ -123,7 +123,7 @@ final class UnitOrdersTest {
      */
     private static final int PRIMARY_ORDER_RANDOM_CALLS = 16;
     /**
-     * The pool index of the captured unit.
+     * The pool slot of the captured unit.
      */
     private static final int CAPTURE_UNIT_INDEX = 1;
 
@@ -214,7 +214,7 @@ final class UnitOrdersTest {
      */
     private static final int CAPTURE_SPRITE_POSITION = 64;
     /**
-     * The capacity of the sprite pool of a captured unit order case, whose unit owns the sprite of index {@code 1}.
+     * The capacity of the sprite pool of a captured unit order case, whose unit owns the sprite in pool slot {@code 1}.
      */
     private static final int CAPTURE_SPRITE_CAPACITY = 2;
 
@@ -227,7 +227,7 @@ final class UnitOrdersTest {
      */
     private static final int AFTER_INITIAL_FRAME = 1;
     /**
-     * The pool index of the unit that the hatchery builds.
+     * The pool slot of the unit that the hatchery builds.
      */
     private static final int BUILD_UNIT_INDEX = 2;
     /**

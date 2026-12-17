@@ -101,11 +101,11 @@ final class ComputerOrdersTest {
     private static final int WANDER_TIMER_SHIFT = 24;
 
     /**
-     * The recording client's player of the repair test, player 1 of a LAN game.
+     * The player slot of the machine that recorded the replay of the repair test, slot 1 of a LAN game.
      */
     private static final int REPAIR_LOCAL_PLAYER = 1;
     /**
-     * The last frame the recording of the repair test runs to.
+     * The last frame the replay of the repair test runs to.
      */
     private static final int REPAIR_LAST_FRAME = 3886;
     /**

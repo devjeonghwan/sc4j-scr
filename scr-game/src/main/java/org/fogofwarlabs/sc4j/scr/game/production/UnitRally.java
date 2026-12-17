@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads and sets a factory's retained rally destination and applies it to a newly completed unit.
+ * Reads and sets a factory's rally destination and applies it to a newly completed unit.
  */
 public final class UnitRally {
     private final @NotNull Game game;
@@ -23,8 +23,8 @@ public final class UnitRally {
     }
 
     /**
-     * Checks whether a factory has a rally destination that a completed unit goes to: a type with the rally trait, a rally position and a rally
-     * target unit that is not the factory itself.
+     * Checks whether a factory has a rally destination that a completed unit goes to: a type with the rally trait, no rally target unit or one
+     * other than the factory itself, and a rally position X other than {@code 0}.
      *
      * @param producer the factory owning the rally fields
      * @return {@code true} if the factory has a rally destination, {@code false} otherwise

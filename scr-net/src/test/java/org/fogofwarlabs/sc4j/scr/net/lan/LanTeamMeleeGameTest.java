@@ -41,7 +41,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Verifies a Team Melee game of four sc4j clients in memory ({@code Templates/Team Melee(1).got}: two teams): each team's leader takes a
+ * Verifies a Team Melee game of four SC4J clients in memory ({@code Templates/Team Melee(1).got}: two teams): each team's leader takes a
  * start slot and its teammate commands the leader's units (shared control), and every client runs the same commands and hashes alike.
  */
 @RequiresInstallation
@@ -93,7 +93,7 @@ final class LanTeamMeleeGameTest {
     private static final int TEAM_SLOTS = 4;
     private static final int TERRAN_RACE = 1;
     /**
-     * The supply cap a leader has per Terran slot of its force, and at least.
+     * The supply cap a leader has per Terran slot of its force. A leader has at least this supply cap.
      */
     private static final int TERRAN_SUPPLY_CAP = 400;
 

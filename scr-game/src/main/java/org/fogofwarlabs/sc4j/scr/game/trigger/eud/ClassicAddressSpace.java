@@ -286,8 +286,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     /**
      * The game-data block (region type {@code 0x0C}, {@link #GAME_DATA_SIZE} bytes). Represented offsets: the minerals, gas,
      * gathered gas and gathered minerals of every player; the per-player counters of {@link PlayerScores}; the unit and
-     * building production scores; the kills and deaths ({@code 228} unit types of {@code 12} players); the technology bytes
-     * ({@link PlayerTechnology}) and upgrade bytes ({@link PlayerUpgrades}) byte for byte. Any other offset stops.
+     * building production scores; the kills and deaths ({@code 228} unit types of {@code 12} players); the screen tile and
+     * alert screen positions of the local view; the map size WORDs, which accept only their current value; and byte for byte
+     * the game-context fields ({@link GameContextFields}), the technology bytes ({@link PlayerTechnology}), the upgrade bytes
+     * ({@link PlayerUpgrades}), the trigger state, the player relations, the player selections and the victory states. Any
+     * other offset stops.
      */
     static final class GameDataRegion implements ClassicRegion {
         /**
@@ -534,7 +537,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * Tells whether the four bytes at an offset include a byte served byte by byte.
          *
          * @param offset the byte offset of the DWORD
-         * @return {@code true} if the four bytes at the offset include a byte served byte by byte (technologies, upgrades), {@code false} otherwise
+         * @return {@code true} if the four bytes at the offset include a byte served byte by byte (game-context fields, technologies, upgrades, trigger state, relations, selections, victory states), {@code false} otherwise
          */
         private boolean coversByteTable(int offset) {
             for (int index = 0; index < Integer.BYTES; index++) {
@@ -1126,7 +1129,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             space.add(new ClassicGameInfoRegion(header));
         }
 
-        // The game context tail: storage and the lobby color bytes that the game start resolves (LiveGame#startSession),
+        // The game context tail: storage and the lobby colour bytes that the game start resolves (LiveGame#startSession),
         // in every game mode.
         space.add(new ClassicContextTailRegion(world));
 
@@ -1152,7 +1155,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 space.addAll(space.buttonSets.getRegions());
             }
 
-            // The type-7 regions wider than a DWORD serve their 1.16 records, the emulation's own copies, unless a domain region shows them.
+            // The type-7 regions wider than a DWORD serve their classic records, the emulation's own copies, unless a domain region shows them.
             // The console area tables follow the machine: the local console race fills one of them.
             for (int index = 0; index < NativeCodeConstants.SNAPSHOT_REGIONS.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
                 int base = NativeCodeConstants.SNAPSHOT_REGIONS[index];
@@ -1394,7 +1397,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * Sets the running trigger record overlaid on its owning region. A write to a later condition, action, flag or cursor
      * changes the record that the next evaluation reads.
      *
-     * @param overlay the record's view, inside a region, or {@code null} after the run; its base and size are read now
+     * @param overlay the record's view, inside a region, or {@code null} after the run; its base and size are read when it is set
      */
     public void setOverlay(@Nullable ClassicRegion overlay) {
         this.overlay     = overlay;
@@ -1932,6 +1935,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      *
      * @param address the classic address
      * @return the DWORD
+     * @throws ClassicAccessFailure          if no mapped region holds an aligned DWORD of the four bytes
      * @throws UnsupportedOperationException if no represented region holds the four bytes
      */
     public int readDword(int address) {
@@ -1984,6 +1988,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      *
      * @param address the classic address
      * @param value   the DWORD
+     * @throws ClassicAccessFailure          if no mapped region holds an aligned DWORD of the four bytes
      * @throws UnsupportedOperationException if no represented region holds the four bytes or it rejects the write
      */
     public void writeDword(int address, int value) {

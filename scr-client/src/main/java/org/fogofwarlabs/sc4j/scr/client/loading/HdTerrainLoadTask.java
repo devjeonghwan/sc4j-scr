@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Preloads the terrain of a game's HD scene ({@link WorldSkin#openHdScene}): the megatiles of the map's tiles and the images the scene draws. The
- * task ends when the preload is complete or the skin no longer shows the scene (the game ended or the graphics changed). Cancellation closes a
+ * task ends when the preload is complete or the skin shows another scene or none (the game ended or the graphics changed). Cancellation closes a
  * preloading scene, which opens again before the game draws.
  */
 public final class HdTerrainLoadTask implements LoadingTask {
@@ -41,7 +41,7 @@ public final class HdTerrainLoadTask implements LoadingTask {
     }
 
     /**
-     * @return {@code true} if the task is complete or canceled, {@code false} otherwise
+     * @return {@code true} if the task is complete or cancelled, {@code false} otherwise
      */
     @Override
     public boolean isFinished() {

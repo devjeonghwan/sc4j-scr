@@ -68,7 +68,7 @@ final class NativeCommandTable {
      * Creates a {@link NativeCommandTable} instance for one dispatcher.
      *
      * @param executor         the dispatcher whose playback the session cases use
-     * @param instructionLimit the instruction budget of each animation script invocation of the dispatcher
+     * @param instructionLimit the instruction budget of each iscript run of the dispatcher
      */
     NativeCommandTable(@NotNull ReplayCommandExecutor executor, int instructionLimit) {
         this.executor         = executor;

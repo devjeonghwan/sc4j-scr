@@ -115,7 +115,7 @@ final class GameScene extends ScrClientScene {
         this.ensureScreen();
 
         if (main.prepareLoading()) {
-            // The loading frames show the console of this update; no tick runs while the loading scene covers the game.
+            // The loading frames show the console of this update; no frame runs while the loading scene covers the game.
             if (main.isConsoleShown()) {
                 main.updateConsole();
             }
@@ -164,7 +164,7 @@ final class GameScene extends ScrClientScene {
     /**
      * Draws the frame of what the scene shows into the window's target, without the status overlay and the cursor.
      *
-     * @implSpec Draws the game frame ({@link Main#drawFrame}).
+     * @implSpec Draws the game's client frame ({@link Main#drawFrame}).
      */
     @Override
     void drawFrame() {
@@ -175,7 +175,7 @@ final class GameScene extends ScrClientScene {
      * Draws the loading frame of what the scene shows into the window's target while the loading scene covers it, without the status overlay
      * and the cursor.
      *
-     * @implSpec Draws the glue's loading panel over the game frame, or the loading bar without a game ({@link Main#drawLoadingScreen}).
+     * @implSpec Draws the glue's loading panel over the game, or the loading bar without a game ({@link Main#drawLoadingScreen}).
      */
     @Override
     void drawLoadingFrame() {

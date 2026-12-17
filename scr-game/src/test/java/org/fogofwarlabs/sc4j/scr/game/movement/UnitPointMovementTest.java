@@ -41,7 +41,7 @@ final class UnitPointMovementTest {
     private static final int TOP_POSITION_Y = 10;
     private static final int FIXED_POSITION_SHIFT = 8;
     /**
-     * Half a pixel, with eight fraction bits.
+     * Half a map pixel, with eight fraction bits.
      */
     private static final int HALF_PIXEL = 128;
 

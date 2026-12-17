@@ -24,11 +24,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A melee game on the native LAN path, used as the lockstep reference of a game played on another network.
+ * Plays a melee game on the native LAN path, used as the lockstep reference of a game played on another network.
  * <p>
- * The clients' provider sessions ({@link InMemoryLanScenario}) pass a LAN lobby on the map and start it, then every client runs its game setup
- * and seed over its turn stream ({@link LanTurnTransport}) and submits its scheduled commands before the turn exchange of their frames.
- * Each client's history and the engine game's shared state hash of every frame it ran are kept.
+ * The clients' provider sessions ({@link InMemoryLanScenario}) host and join a LAN room on the map, and the host starts the game. Every client
+ * then runs its game setup and seed over its turn stream ({@link LanTurnTransport}) and submits its scheduled commands before the turn exchange
+ * of their frames.
+ * Each client's command history and the engine game's shared state hash of every frame it ran are kept.
  */
 public final class LanReferenceGame {
     /**
@@ -63,7 +64,7 @@ public final class LanReferenceGame {
          * Creates a {@link Command} instance.
          *
          * @param frame   the frame before whose turn exchange the command is submitted
-         * @param typeId  the command type
+         * @param typeId  the command type byte
          * @param payload the command's payload
          */
         public Command(long frame, int typeId, byte @NotNull [] payload) {
@@ -80,7 +81,7 @@ public final class LanReferenceGame {
      * @param mapPath   the installed map
      * @param setups    the game setup of every client, the host's first
      * @param seed      the game seed of every client
-     * @param playerIds the native network id every client must hold, the local player id of its setup
+     * @param playerIds the network player ID every client must hold, the local player of its setup
      * @param commands  the commands every client submits, in frame order
      * @param frames    the frame every client's game runs to
      * @return the played {@link LanReferenceGame} instance

@@ -35,7 +35,7 @@ final class ScrHudLayoutTest {
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
     /**
-     * The window pixels per interface pixel of the {@code 640} interface in the window.
+     * The window pixels per interface unit of the {@code 640} interface in the window.
      */
     private static final float SCALE = 2;
 

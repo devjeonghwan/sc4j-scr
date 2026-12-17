@@ -25,7 +25,7 @@ public final class TriggerPlayerResults {
     public static final int VICTORY = Player.VICTORY_STATE_VICTORY;
     /**
      * The result a trigger with {@link TriggerFlags#EXECUTION_SETS_RESULT} secures when its actions start: Defeat and
-     * Draw fail against it, it counts as a win, and a multiplayer session keeps the player's triggers.
+     * Draw fail against it, it counts as a win, and a multiplayer game keeps the player's triggers.
      */
     public static final int SECURED = 4;
     /**

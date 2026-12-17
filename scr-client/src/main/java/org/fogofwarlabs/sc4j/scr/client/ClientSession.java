@@ -96,7 +96,9 @@ import java.util.function.*;
 import java.util.stream.IntStream;
 
 /**
- * Owns replay assets, the common runtime, camera and separate map inspection selection. Map records never stand in for initialized game units.
+ * Runs one game of the client over the common replay runtime: a replay, a single-player melee game, a campaign mission, a saved game or a network
+ * game. It owns the game's assets, the runtime, the camera and a map inspection selection that reads the map's records; map records never stand
+ * in for the units of the started game.
  */
 public final class ClientSession implements AutoCloseable {
     /**
@@ -190,7 +192,7 @@ public final class ClientSession implements AutoCloseable {
     private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
     /**
-     * The offset subtracted from the host clock at interface startup.
+     * The time the stall stamp lies before the interface clock at a start, in milliseconds.
      */
     private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
@@ -1063,7 +1065,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a saved game: the map archive, the parts to restore once the runtime started, and the file's
+     * Creates a {@link ClientSession} instance for a saved game: the map file, the parts to restore once the runtime started, and the file's
      * folder as the save folder.
      *
      * @param work          the scope the session's work scope is opened in, such as the client's scope
@@ -1097,7 +1099,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Creates a {@link ClientSession} instance from the lobby table ({@link MeleeGameSetup#createNetwork}); the seed is supplied by the host, the
-     * local player plays its own record, and every frame exchanges turns over the transport ({@link LiveGame#attachNetwork}). As for a melee game,
+     * local player plays its own room slot, and every frame exchanges turns over the transport ({@link LiveGame#attachNetwork}). As for a melee game,
      * the caller sizes the camera viewport and calls {@link #startReplay()}.
      *
      * @param work           the scope the session's work scope is opened in, such as the client's scope
@@ -1298,14 +1300,14 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the color a player is shown in under a player color mode ({@link PlayerColorUtils#getShownColor}): the color a chat line names its
-     * sender in and the HD team color of the player's units.
+     * Returns the colour a player is shown in under a player colour mode ({@link PlayerColorUtils#getShownColor}): the colour a chat line names its
+     * sender in and the HD team colour of the player's units.
      *
      * @param target    the game state
-     * @param palette   the packed {@code 0xRRGGBBAA} color of each palette index of the tileset
-     * @param colorMode the player color mode ({@link PlayerColorMode#getMode})
+     * @param palette   the packed {@code 0xRRGGBBAA} colour of each palette index of the tileset
+     * @param colorMode the player colour mode ({@link PlayerColorMode#getMode})
      * @param slot      the player slot
-     * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} if unavailable
+     * @return the packed {@code 0xRRGGBBAA} colour, or {@code 0} if unavailable
      */
     private static int getShownColor(@NotNull Game target, @NotNull IntUnaryOperator palette, int colorMode, int slot) {
         PlayerColorRows rows = slot >= 0 && slot < PlayerTable.PLAYER_SLOTS ? target.getPlayerTable().getPlayerColorRows() : null;
@@ -1369,7 +1371,7 @@ public final class ClientSession implements AutoCloseable {
 
     private @Nullable HostTiming hostTiming;
     /**
-     * The client's watchdog of the simulation frames, or {@code null} when the frames are not watched.
+     * The client's watchdog of the frames, or {@code null} when the frames are not watched.
      */
     private @Nullable SimulationWatchdog watchdog;
 
@@ -1394,11 +1396,11 @@ public final class ClientSession implements AutoCloseable {
      */
     private int previousCheatFlags;
     /**
-     * The client's player color mode, which the chat names and the HD team colors follow.
+     * The client's player colour mode, which the chat names and the HD team colours follow.
      */
     private @NotNull PlayerColorMode playerColorMode;
     /**
-     * The packed {@code 0xRRGGBBAA} color of each palette index of the map's tileset, or {@code null} before the first startup.
+     * The packed {@code 0xRRGGBBAA} colour of each palette index of the map's tileset, or {@code null} before the first startup.
      */
     private @Nullable IntUnaryOperator tilesetColors;
 
@@ -1485,8 +1487,8 @@ public final class ClientSession implements AutoCloseable {
     private boolean mapCompatibility;
     private @Nullable String campaignDirectory;
     /**
-     * The opened map archive of {@link #mapArchive}: the archive a live game's setup opened ({@link MeleeGameSetup#getMapArchive()}), else read
-     * once by the first map file read ({@link #readMapFile}), or {@code null} before it.
+     * The opened MPQ archive of the map file {@link #mapArchive}: the archive a live game's setup opened
+     * ({@link MeleeGameSetup#getMapArchive()}), else read once by the first map file read ({@link #readMapFile}), or {@code null} before it.
      */
     private @Nullable MpqArchive openedMapArchive;
     /**
@@ -2085,7 +2087,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the local participant's departure that ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or offline
+     * @return the local participant's departure that ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or outside a network game
      */
     public @Nullable PeerDeparture getLocalDeparture() {
         return this.liveGame == null ? null : this.liveGame.getLocalDeparture();
@@ -2249,10 +2251,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the player color mode of the client process, which the chat names and the HD team colors follow. A session that is not given one keeps
-     * its own, starting with player colors.
+     * Sets the player colour mode of the client process, which the chat names and the HD team colours follow. A session that is not given one keeps
+     * its own, starting with player colours.
      *
-     * @param playerColorMode the client process's player color mode
+     * @param playerColorMode the client process's player colour mode
      */
     public void setPlayerColorMode(@NotNull PlayerColorMode playerColorMode) {
         this.playerColorMode = playerColorMode;
@@ -2501,7 +2503,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the watchdog that watches this session's simulation frames ({@link SimulationWatchdog#begin}, {@link SimulationWatchdog#end}).
+     * Sets the watchdog that watches this session's frames ({@link SimulationWatchdog#begin}, {@link SimulationWatchdog#end}).
      *
      * @param watchdog the watchdog, or {@code null} to watch no frame
      */
@@ -2545,7 +2547,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the local human's player index (owner index and start slot)
+     * @return the local human's player slot (owner and start slot)
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalPlayer() {
@@ -2593,10 +2595,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the color a player is shown in under the client's player color mode ({@link PlayerColorUtils#getShownColor}).
+     * Returns the colour a player is shown in under the client's player colour mode ({@link PlayerColorUtils#getShownColor}).
      *
      * @param player the player slot
-     * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} before the first startup or without player color rows
+     * @return the packed {@code 0xRRGGBBAA} colour, or {@code 0} before the first startup or without player colour rows
      */
     public int getShownColor(int player) {
         IntUnaryOperator colors = this.tilesetColors;
@@ -2605,9 +2607,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Copies the unit color rows the player slots are shown with under the client's player color mode ({@link PlayerColorUtils#copyShownRows}).
+     * Copies the unit colour rows the player slots are shown with under the client's player colour mode ({@link PlayerColorUtils#copyShownRows}).
      *
-     * @param destination the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+     * @param destination the array receiving the eight palette indices of every player slot, left unchanged without player colour rows
      * @throws IOException if the {@code tunit.pcx} rows cannot be read
      */
     public void copyShownRows(byte @NotNull [] destination) throws IOException {
@@ -2789,7 +2791,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. Team targets expand to their human members; bit {@code 15} selects observers.
+     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
+     * bit {@code 15} selects observers.
      *
      * @param mode the chat mode
      * @return the mask
@@ -2991,7 +2994,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Stamps the started game's interface clock at the time of the interface clock ({@link #setInterfaceClock}): the interface tick starts
      * there, and the stall stamp lies two minutes before it. The start stamps them; a client whose clock stood still during the start stamps
-     * them again on its next frame.
+     * them again on its next client frame.
      */
     public void stampInterfaceClock() {
         this.stampInterfaceClock(this.state);
@@ -3168,7 +3171,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
-        // The palette's colors are 0xAARRGGBB; the chat and the scene take them as 0xRRGGBBAA.
+        // The palette's colours are 0xAARRGGBB; the chat and the scene take them as 0xRRGGBBAA.
         IntUnaryOperator tilesetColors = index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA);
 
         this.tilesetColors = tilesetColors;
@@ -3330,16 +3333,16 @@ public final class ClientSession implements AutoCloseable {
      * ({@link ScrResourceKeys#ofTilesetPalette}) from the resource provider, with the colour cycles of the tileset
      * ({@link PaletteAnimation#createForTileset}).
      *
-     * @return the created {@link PaletteAnimation} instance, its colors packed {@code 0x00BBGGRR}
+     * @return the created {@link PaletteAnimation} instance, its colours packed {@code 0x00BBGGRR}
      * @throws IOException                   if the tileset's palette cannot be read
-     * @throws UnsupportedOperationException if the tileset is not one of the eight original tilesets
+     * @throws UnsupportedOperationException if the tileset is not one of the eight native tilesets
      */
     private @NotNull PaletteAnimation createDisplayPalette() throws IOException {
         int tileset = this.mapFile.getTileset();
         Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
         int[] colors = new int[PaletteAnimation.COLOR_COUNT];
 
-        // The palette's colors are 0xAARRGGBB; the display palette holds them as 0x00BBGGRR.
+        // The palette's colours are 0xAARRGGBB; the display palette holds them as 0x00BBGGRR.
         for (int index = 0; index < colors.length; index++) {
             colors[index] = Integer.reverseBytes(palette.getColor(index)) >>> Byte.SIZE;
         }
@@ -3391,8 +3394,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Selects the nearest unit center whose DAT bounds cover the pointer.
      * <p>
-     * Bounds receive four screen pixels of inspection padding. This is a client selection policy, not a reproduction of original selection,
-     * visibility, or ownership rules.
+     * Bounds receive four screen pixels of inspection padding. This is a client selection policy, not the native selection,
+     * visibility or ownership rules.
      *
      * @param horizontal the pointer position from the left viewport edge in screen pixels
      * @param vertical   the pointer position from the top viewport edge in screen pixels
@@ -4214,12 +4217,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Reads a file of the session's map archive named by the raw bytes of a map string, such as the sound path of a trigger action.
+     * Reads a file inside the session's map file named by the raw bytes of a map string, such as the sound path of a trigger action.
      * <p>
-     * The storage and the map archive are searched with the undecoded bytes, so CP949 and Windows-1252 names resolve in the archive. Never throws.
+     * The storage and the map's MPQ archive are searched with the undecoded bytes, so CP949 and Windows-1252 names resolve in the archive.
+     * Never throws.
      *
      * @param rawPath the raw file name bytes
-     * @return the file contents, or {@code null} if neither the storage nor the map archive holds the file
+     * @return the file contents, or {@code null} if neither the storage nor the map file holds the file
      */
     public byte @Nullable [] readMapFile(byte @NotNull [] rawPath) {
         return this.readMapFile(LegacyTextUtils.decode(rawPath, 0, rawPath.length), rawPath);
@@ -4273,7 +4277,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
+     * Then selects the allies as the chat recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
      *
      * @param client the room client whose network the game runs on
      * @param chat   the game messages of the game
@@ -4414,8 +4418,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Lists the native network ids of a chat recipient mask: the player ids of bits {@code 0} to {@code 14} and, for bit {@code 15}, the
-     * observer ids.
+     * Lists the network player IDs of a chat recipient mask: those of bits {@code 0} to {@code 14} and, for bit {@code 15}, the observers' IDs.
      *
      * @param mask the recipient mask ({@link #getRecipientMask})
      * @return the ids in ascending order
@@ -4524,7 +4527,7 @@ public final class ClientSession implements AutoCloseable {
      * Queues a local player's command into the next outgoing turn for execution and recording.
      * Pause and Resume commands remain outside the recorded command stream.
      *
-     * @param player  the issuing player index; must be the local player
+     * @param player  the issuing player slot; must be the local player
      * @param opcode  the command type byte
      * @param payload the command bytes after the type byte
      * @return {@code true} if queued, {@code false} otherwise
@@ -4577,7 +4580,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Applies the local critter effect between frames. It is not a command and is not recorded.
      *
-     * @param poolIndex the clicked critter's unit pool index
+     * @param poolIndex the clicked critter's pool slot in the unit pool
      * @return {@code true} if a live critter was killed, {@code false} otherwise
      * @throws IllegalStateException if this session has no live game
      */
@@ -4641,11 +4644,11 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Copies the current display palette of the game, color cycling applied.
+     * Copies the current display palette of the game, colour cycling applied.
      *
-     * @param colors receives {@code 256} packed {@code 0x00BBGGRR} colors
-     * @return {@code true} if the colors were copied, {@code false} if the game has no display palette
-     * @throws IndexOutOfBoundsException if the array holds fewer than {@code 256} colors
+     * @param colors receives {@code 256} packed {@code 0x00BBGGRR} colours
+     * @return {@code true} if the colours were copied, {@code false} if the game has no display palette
+     * @throws IndexOutOfBoundsException if the array holds fewer than {@code 256} colours
      */
     public boolean copyDisplayPalette(int @NotNull [] colors) {
         PaletteAnimation palette = this.displayPalette;

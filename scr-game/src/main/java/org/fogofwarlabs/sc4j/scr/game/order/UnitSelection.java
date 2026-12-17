@@ -30,8 +30,8 @@ import java.util.Arrays;
 import java.util.Objects;
 
 /**
- * Executes the selection commands against the persistent unit pool: the selection changes in packet order, the hotkey records (control groups and the
- * recent-selection history) with their timestamps, and the scope accounting of the production statistics. Handles are resolved through the pool;
+ * Executes the selection commands against the persistent unit pool: the selection changes in command order, the hotkey records (control groups and
+ * the recent-selection history) with their timestamps, and the scope accounting of the production statistics. Handles are resolved through the pool;
  * this state creates no units.
  * <p>
  * A stored or recalled selection-history record takes the current timestamp: the low WORD of the game's turn count ({@link Game#getTurnCount()}),
@@ -451,7 +451,7 @@ public final class UnitSelection implements SnapshotContributor {
      * @param game        the game
      * @param command     the decoded selection request
      * @param playerIndex the full resolved command player DWORD
-     * @throws UnsupportedOperationException if the command player is not playable, a legacy request holds more than {@code 12} handles or a required record is not represented
+     * @throws UnsupportedOperationException if the command player is not playable, a request of WORD handles holds more than {@code 12} handles or a required record is not represented
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if a requested unit to insert, other than a Nuclear Missile of a replacing selection, has no sprite
      */
@@ -504,8 +504,8 @@ public final class UnitSelection implements SnapshotContributor {
 
 
     /**
-     * Sets the identities of the dispatched command, as the dispatcher sets the command owner and the command selection slot from the sender's storm
-     * id.
+     * Sets the identities of the dispatched command, as the dispatcher sets the command owner and the command selection slot from the sender's
+     * network player ID.
      * <p>
      * In a team game each human gets the leader of its force as owner but keeps its own record position as the slot of its selection and hotkeys, so
      * teammates select apart and command the same units. Until {@link #endCommand()} the selection of the owner is the selection of the slot. Outside
@@ -780,7 +780,7 @@ public final class UnitSelection implements SnapshotContributor {
 
     /**
      * Computes a diagnostic hash of the selection context and storage, as the pass of a scope holds it; the local player index differs between
-     * peers and stays out. The production statistics and the selection scope totals and changes are machine state, which only the full pass
+     * machines and stays out. The production statistics and the selection scope totals and changes are machine state, which only the full pass
      * mixes.
      *
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -964,7 +964,7 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Counts one more teammate's selection on the unit's sprite in the owner's circle color, at most one less than the team size
+     * Counts one more teammate's selection on the unit's sprite in the owner's circle colour, at most one less than the team size
      * ({@link SelectionImages#addTeamMark}).
      *
      * @param game the game whose sprites hold the team marks
@@ -1092,7 +1092,7 @@ public final class UnitSelection implements SnapshotContributor {
      * @param playerIndex the full resolved command player DWORD
      * @param commit      whether to apply the effects after the checks
      * @param accounted   whether a committed request counts in the scope accounting
-     * @throws UnsupportedOperationException if the command player is not playable, a legacy request holds more than {@code 12} handles or a required record is not represented
+     * @throws UnsupportedOperationException if the command player is not playable, a request of WORD handles holds more than {@code 12} handles or a required record is not represented
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if a requested unit to insert, other than a Nuclear Missile of a replacing selection, has no sprite
      */

@@ -10,8 +10,9 @@ import java.io.IOException;
 import java.util.function.IntUnaryOperator;
 
 /**
- * A generic host region over a Remastered table of BYTEs that a domain object holds: reads and writes copy the host
- * bytes, so an EUD write changes the table the game reads.
+ * A generic host region over a native table of BYTEs that a domain object holds: reads and writes copy the host
+ * bytes, so an EUD write changes the table the game reads. A write-ignored region ({@link #createWriteIgnoredRegion})
+ * keeps the table unchanged.
  */
 public final class ClassicHostByteTableRegion implements ClassicRegion {
     /**

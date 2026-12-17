@@ -35,7 +35,7 @@ import java.util.function.ToIntFunction;
  * A simulation extension of the tests, named by the service file of the tests, that creates a plugin only while a thread records with it
  * ({@link #record}).
  * <p>
- * The plugin keeps the scenarios, map archives, replay sections and saved games its games were created with and the events, mod commands and
+ * The plugin keeps the scenarios, map MPQ archives, replay sections and saved games its games were created with and the events, mod commands and
  * frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
  * recording's replay section in its game, allows a save and a replay and supplies a pause rule as the recording says. It counts its frame starts
  * and writes the count with the game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live
@@ -125,7 +125,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * @return the map archives of the games' setups when their plugins were created, in creation order
+         * @return the map MPQ archives of the games' setups when their plugins were created, in creation order
          */
         public @NotNull List<@Nullable MpqArchive> getMapArchives() {
             return this.mapArchives;
@@ -273,7 +273,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         /**
          * Sets where the extension takes the pause rule it creates without a plugin ({@link ScrSimulationExtension#createPauseRule}): one new
-         * rule per live game session.
+         * rule per live game.
          *
          * @param createdPauseRules the rule source, or {@code null} for none
          */

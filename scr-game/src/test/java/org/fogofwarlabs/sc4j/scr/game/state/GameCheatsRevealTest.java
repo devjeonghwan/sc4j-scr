@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks reveal reset, the reveal gate of a multiplayer session and requirement cheat flag storage.
+ * Checks reveal reset, the reveal gate of a multiplayer game and requirement cheat flag storage.
  */
 final class GameCheatsRevealTest {
     private static final int MAP_WIDTH = 8;

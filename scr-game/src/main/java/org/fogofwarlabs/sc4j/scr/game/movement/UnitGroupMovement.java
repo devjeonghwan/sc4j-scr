@@ -168,7 +168,8 @@ public final class UnitGroupMovement {
     /**
      * Calculates the destination that a player command to a position gives one ground unit of a type, which the order then targets: the
      * target moves off terrain the unit cannot stand on ({@link #adjustUnitDestination}) and is clamped to the map, and the unit goes to the first
-     * point on the way from the target to that destination that the terrain accepts for the unit ({@link #calculatePosition}).
+     * point on the way from the target to that destination that the terrain accepts for the unit in the destination's region or a walkable
+     * neighbor of it, else to the destination.
      *
      * @param game     the initialized world
      * @param unitType the unit type
@@ -414,7 +415,10 @@ public final class UnitGroupMovement {
     }
 
     /**
-     * Calculates the group destination of a unit: applies the formation offset, map bounds, and neighboring-region acceptance.
+     * Calculates the group destination of a unit: its position clamped to {@code 32} pixels around the group target when the target lies inside
+     * the group, its position shifted by the formation offset when the group keeps a formation, else the command's destination. The result is
+     * clamped to the map by the type's dimensions; a ground unit then goes to the first point on the way to the group target that the terrain
+     * accepts in the target's region or a walkable neighbor of it, else to the group target.
      *
      * @param game      the initialized world
      * @param unit      the commanded unit

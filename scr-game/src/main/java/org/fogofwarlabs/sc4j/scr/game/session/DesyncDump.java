@@ -20,7 +20,7 @@ final class DesyncDump {
     private final @NotNull SyncState current;
 
     /**
-     * Creates a {@link DesyncDump} instance from copied states that the game no longer changes.
+     * Creates a {@link DesyncDump} instance from state copies that the game does not change.
      *
      * @param record  the record lines
      * @param hashed  the state the record hashed

@@ -327,7 +327,8 @@ public final class EstablishingShotScreen extends GlueScreen {
     }
 
     /**
-     * Draws the screen and its popup.
+     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue draws an
+     * open popup over it.
      * <p>
      * This screen draws the active page instead of its dialog: the background, the fitted video and the text at their
      * dialog locations, on a black background.
@@ -553,7 +554,7 @@ public final class EstablishingShotScreen extends GlueScreen {
     }
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Cancels the active page timers and closes the video before releasing the inherited screen resources.
      */

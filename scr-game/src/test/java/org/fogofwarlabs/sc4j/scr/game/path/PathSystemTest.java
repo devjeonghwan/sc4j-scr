@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Checks that the state snapshot of the path system restores the path pool, the local path search and the terrain contours of a running game to
- * equal ticks.
+ * Checks that the state snapshot of the path system restores the path pool, the local path search and the terrain contours of a running game:
+ * the state hashes are equal after the read and on the following frames.
  */
 @RequiresInstallation
 final class PathSystemTest {

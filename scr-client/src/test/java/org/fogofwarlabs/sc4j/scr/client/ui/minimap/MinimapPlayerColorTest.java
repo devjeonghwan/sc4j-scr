@@ -41,7 +41,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Starts melee games with computer players and checks that each player's minimap dots show the minimap color of the color slot its units use.
+ * Starts melee games with computer players and checks that each player's minimap dots show the minimap colour of the colour slot its units use.
  */
 @RequiresInstallation
 final class MinimapPlayerColorTest {
@@ -59,7 +59,7 @@ final class MinimapPlayerColorTest {
     private static final int NO_LOCAL_PLAYER = -1;
     private static final int TILE_SIZE = 32;
     /**
-     * The nearest-color target of the resource dots.
+     * The nearest-colour target of the resource dots.
      */
     private static final int RESOURCE_TARGET = 0x00FFFF;
     /**
@@ -118,14 +118,14 @@ final class MinimapPlayerColorTest {
     }
 
     /**
-     * Draws the minimap of the game with every player's dots in its own color.
+     * Draws the minimap of the game with every player's dots in its own colour.
      */
     private static @NotNull MinimapImage draw(@NotNull Game game, @NotNull InterfaceAssets assets) throws IOException {
         return MinimapImage.build(new ScrGameView(game), assets, NO_LOCAL_PLAYER, true);
     }
 
     /**
-     * Returns the dot color inside the top left corner of each player's town hall, {@code 0} for a player without one.
+     * Returns the dot colour inside the top left corner of each player's town hall, {@code 0} for a player without one.
      */
     private static int @NotNull [] readDotColors(@NotNull Game game, @NotNull MinimapImage image) {
         ScrUnitTypeView units = game.requireGameData().getUnitTypes();
@@ -162,7 +162,7 @@ final class MinimapPlayerColorTest {
     }
 
     /**
-     * Creates the lobby table of a network melee game: the host in slot 0 and computers in the other start slots, none with a lobby color.
+     * Creates the lobby table of a network melee game: the host in slot 0 and computers in the other start slots, none with a lobby colour.
      */
     private static LobbyResolution.@NotNull Table createNetworkTable() {
         LobbyResolution.Table table = new LobbyResolution.Table();
@@ -246,7 +246,7 @@ final class MinimapPlayerColorTest {
                     continue;
                 }
 
-                // The dots take the slot's custom color.
+                // The dots take the slot's custom colour.
                 Assertions.assertEquals(rows.getPlayerColor(slot, assets::getPaletteColor), dots[slot], "slot " + slot);
                 Assertions.assertEquals(rows.getCustomColor(slot), dots[slot], "slot " + slot);
 

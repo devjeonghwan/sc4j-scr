@@ -10,9 +10,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Puts down the Flag a worker carries when the worker passes to the Flag's owner or to a player from {@code 8}; other carried powerups stay
- * with the worker: the SC:R implementation of the unit owner changed point. The hook holds no state of its own; it finds the SC:R game when it
- * is attached.
+ * Puts down the Flag a worker carries when the worker passes to the Flag's owner or to a player slot of {@code 8} or higher; other carried
+ * powerups stay with the worker: the SC:R implementation of the unit owner changed point. The hook holds no state of its own; it finds the SC:R
+ * game when it is attached.
  */
 public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
     private @Nullable Game game;
@@ -37,7 +37,7 @@ public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
     /**
      * Called when the owner change of a unit is finished.
      * <p>
-     * A worker carrying a Flag puts it down when its new owner owns the Flag or is a player from {@code 8}.
+     * A worker carrying a Flag puts it down when its new owner owns the Flag or is a player slot of {@code 8} or higher.
      *
      * @param worker           the unit with its new owner
      * @param instructionLimit the instruction limit of each animation program run the hook starts

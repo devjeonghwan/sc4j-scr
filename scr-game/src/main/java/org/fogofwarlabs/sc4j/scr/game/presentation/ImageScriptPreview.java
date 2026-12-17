@@ -10,17 +10,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Runs manually requested image script operations of a map placement with isolated random and simulation state: the SC:R preview service of
- * the client's map inspection, which never touches the source game.
+ * Runs the iscript of a map placement's sprite step by step on request, in an isolated world with its own random and simulation state: the
+ * preview of the client's map inspection, which never touches the source game.
  * <p>
- * Uses the common pooled sprite creation and interpreter in an isolated world.
- * Construction immediately executes Init; later animations remain manually requested.
- * Unsupported operations stop inspection at their script offset without consuming them.
- * Its owner closes it ({@link #close()}) when done with the preview.
+ * Construction runs the Init animation; later animations and steps run only on request. A failing or unsupported opcode stops the preview
+ * at its script offset and records the reason ({@link #getStopReason()}). Its owner closes it ({@link #close()}) when done with the preview.
  */
 public final class ImageScriptPreview implements AutoCloseable {
     /**
-     * The most image script instructions one request executes.
+     * The most iscript opcodes one request runs.
      */
     private static final int INSTRUCTION_LIMIT = 4096;
     /**
@@ -33,7 +31,7 @@ public final class ImageScriptPreview implements AutoCloseable {
     private static final int SPRITE_CAPACITY = 1;
 
     /**
-     * Describes a failure of the image script for {@link #getStopReason}.
+     * Describes a failure of the iscript for {@link #getStopReason}.
      *
      * @param exception the failure
      * @return the failure message, or the exception's simple class name when it has no message
@@ -54,7 +52,7 @@ public final class ImageScriptPreview implements AutoCloseable {
     private @Nullable String stopReason;
 
     /**
-     * Creates an {@link ImageScriptPreview} instance and executes its initial image script.
+     * Creates an {@link ImageScriptPreview} instance and runs the Init animation of the placement's sprite.
      *
      * @param sourceState the source simulation whose data, map shape and random seed are copied
      * @param sourceUnit  the placement to preview
@@ -109,14 +107,14 @@ public final class ImageScriptPreview implements AutoCloseable {
     }
 
     /**
-     * @return the preview image script ID
+     * @return the iscript id of the preview image
      */
     public int getScriptId() {
         return this.scriptId;
     }
 
     /**
-     * @return the number of requested script invocations
+     * @return the number of script runs, the Init animation included
      */
     public int getInvocationCount() {
         return this.invocationCount;
@@ -138,7 +136,7 @@ public final class ImageScriptPreview implements AutoCloseable {
 
 
     /**
-     * Runs a requested animation on the active preview image.
+     * Runs an iscript animation on the preview image. Does nothing once the preview ended or stopped, or when the sprite lost the image.
      *
      * @param animationType the image animation type
      */
@@ -160,7 +158,8 @@ public final class ImageScriptPreview implements AutoCloseable {
     }
 
     /**
-     * Advances the active preview script by one explicit request.
+     * Runs the iscripts of the preview sprite's images once, in image list order. Does nothing once the preview ended or stopped, or while the
+     * sprite holds the preview image at program counter {@code 0}.
      */
     public void step() {
         if (this.ended || this.stopReason != null || this.invocationCount == 0 ||

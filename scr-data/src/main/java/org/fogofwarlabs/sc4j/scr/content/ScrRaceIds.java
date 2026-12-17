@@ -47,7 +47,7 @@ public final class ScrRaceIds {
     public static final int INACTIVE = 7;
 
     /**
-     * The number of playable races, Zerg, Terran and Protoss, the first values.
+     * The number of playable races: Zerg, Terran and Protoss, the first three values.
      */
     public static final int PLAYABLE_COUNT = 3;
 

@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Verifies the byte width, the {@code upgrades.dat} and section values of player upgrades and the game-context bytes that accesses past the tables
- * address.
+ * Verifies the byte width of player upgrade levels, their {@code upgrades.dat} and section values, and the game-context bytes that a read or write
+ * past the upgrade tables reaches.
  */
 final class PlayerUpgradesTest {
     /**
@@ -76,7 +76,7 @@ final class PlayerUpgradesTest {
      */
     private static final int OUTSIDE_ID = 0xFFFF;
     /**
-     * A player index outside the player slots.
+     * A player argument outside the player slots.
      */
     private static final int OUTSIDE_PLAYER = 0x100;
     /**
@@ -88,7 +88,7 @@ final class PlayerUpgradesTest {
      */
     private static final int NEGATIVE_LEVEL = -1;
     /**
-     * A negative player index.
+     * A negative player argument.
      */
     private static final int NEGATIVE_PLAYER = -1;
     /**

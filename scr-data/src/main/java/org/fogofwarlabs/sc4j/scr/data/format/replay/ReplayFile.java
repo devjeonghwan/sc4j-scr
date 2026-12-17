@@ -18,14 +18,14 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * Represents a parsed StarCraft: Brood War replay ({@code .rep}) file.
+ * Represents a parsed replay ({@code .rep} file).
  * <p>
- * Supports the legacy (before {@code 1.18}), modern ({@code 1.18} to {@code 1.20}) and modern {@code 1.21+} container formats. Legacy
- * sections are decompressed per {@code 0x2000}-byte chunk with the PKWARE DCL codec, modern sections per chunk with zlib when the chunk
- * carries a zlib header.
+ * Supports the legacy (before {@code 1.18}), modern ({@code 1.18} to {@code 1.20}) and modern {@code 1.21} and later container formats.
+ * Legacy sections are decompressed per {@code 0x2000}-byte chunk with the PKWARE DCL codec, modern sections per chunk with zlib when the
+ * chunk carries a zlib header.
  * <p>
- * A {@code 1.21+} file may also carry mod sections ({@link ReplayWriter#addModSection}): tagged sections after the classic replay data, each
- * tag four printable ASCII characters other than the tags of SC:R's own sections ({@link #isModSectionTag}). A mod section's body is two
+ * A {@code 1.21} or later file may also carry mod sections ({@link ReplayWriter#addModSection}): tagged sections after the native replay
+ * data, each tag four printable ASCII characters other than the reserved tags ({@link #isModSectionTag}). A mod section's body is two
  * sections of the replay codec, the data size DWORD and the data. {@link #readModSection} decodes one on request.
  */
 public final class ReplayFile {
@@ -87,15 +87,15 @@ public final class ReplayFile {
      */
     static final int VERSION_BLOCK_TAG = 0x47464347;
     /**
-     * The {@code XSPD} tag of the speed override extension section, which this client writes for a game with a speed override.
+     * The {@code XSPD} tag of the speed override extension section, which the SC:R mod writes for a game with a speed override.
      */
     static final int SPEED_OVERRIDE_TAG = 0x44505358;
     /**
-     * The {@code XTSR} tag of the team slot race extension section, which this client writes for a team game.
+     * The {@code XTSR} tag of the team slot race extension section, which the SC:R mod writes for a team game.
      */
     static final int TEAM_SLOT_RACES_TAG = 0x52535458;
     /**
-     * The tags of SC:R's own tagged sections, which no mod section takes.
+     * The reserved tags: the tags of the native sections and of the sections the SC:R mod writes. No mod section takes them.
      */
     private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
                                                         TEAM_SLOT_RACES_TAG};
@@ -262,7 +262,7 @@ public final class ReplayFile {
 
     /**
      * Checks whether a text is a mod section tag: four printable ASCII characters (code points {@code 0x20} through {@code 0x7E}) other than the
-     * tags of SC:R's own tagged sections ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}).
+     * reserved tags ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}).
      * Mods choose their own tags; the file stores a tag's characters in order.
      *
      * @param tag the text
@@ -315,7 +315,7 @@ public final class ReplayFile {
     }
 
     /**
-     * Creates a {@link ReplayFile} instance for a game recorded by this client, as {@link #parse} would read it after
+     * Creates a {@link ReplayFile} instance for a game recorded by the SC:R mod, as {@link #parse} would read it after
      * {@link ReplayWriter} wrote it.
      * <p>
      * The command list is retained, not copied; the caller may append commands to it.
@@ -401,7 +401,7 @@ public final class ReplayFile {
      * Decodes consecutive sections of the replay section codec from the start of a file.
      *
      * @param data   the file contents
-     * @param legacy {@code true} for the codec before {@code 1.18} (PKWare chunks), {@code false} for the zlib codec
+     * @param legacy {@code true} for the codec before {@code 1.18} (PKWARE chunks), {@code false} for the zlib codec
      * @param sizes  the decoded size of each section, in file order
      * @return the decoded sections, in file order
      * @throws IOException if a section is truncated, malformed or fails its checksum
@@ -802,7 +802,7 @@ public final class ReplayFile {
     }
 
     /**
-     * Finds the tagged sections other than SC:R's own, which may be mod sections; of a tag that repeats, the last section counts. A section
+     * Finds the tagged sections without a reserved tag, which may be mod sections; of a tag that repeats, the last section counts. A section
      * size that does not fit the file ends the search.
      *
      * @param reader the reader at the extension sections
@@ -1153,7 +1153,7 @@ public final class ReplayFile {
      */
     private byte @Nullable [] customColors;
     /**
-     * A team game's lobby slot races: the {@code XTSR} section's or a live game's, {@code null} for none.
+     * A team game's room slot races: the {@code XTSR} section's or a live game's, {@code null} for none.
      */
     private byte @Nullable [] teamSlotRaces;
 
@@ -1163,7 +1163,7 @@ public final class ReplayFile {
     private @Nullable MpqArchive mapArchive;
 
     /**
-     * The body of each tagged section other than SC:R's own by its tag DWORD, empty for a file without one.
+     * The body of each tagged section without a reserved tag by its tag DWORD, empty for a file without one.
      */
     private @NotNull Map<Integer, ModSectionRange> modSections;
     /**
@@ -1231,7 +1231,7 @@ public final class ReplayFile {
     }
 
     /**
-     * @return the requested and effective original replay resource limits
+     * @return the requested and effective resource limits
      */
     public @NotNull ReplayLimits getLimits() {
         return this.limits;
@@ -1408,7 +1408,7 @@ public final class ReplayFile {
     }
 
     /**
-     * @return a team game's lobby slot races, unsigned: the {@code XTSR} section's, or the ones a live game set ({@link #setTeamSlotRaces}), {@code null} for none
+     * @return a team game's room slot races, unsigned: the {@code XTSR} section's, or the ones a live game set ({@link #setTeamSlotRaces}), {@code null} for none
      */
     public int @Nullable [] getTeamSlotRaces() {
         byte[] races = this.teamSlotRaces;
@@ -1427,9 +1427,9 @@ public final class ReplayFile {
     }
 
     /**
-     * Sets the lobby slot races of a live team game, which its written replay keeps ({@link ReplayWriter#setTeamSlotRaces}).
+     * Sets the room slot races of a live team game, which its written replay keeps ({@link ReplayWriter#setTeamSlotRaces}).
      *
-     * @param teamSlotRaces the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes in lobby slot order
+     * @param teamSlotRaces the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes in room slot order
      * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
      */
     public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
@@ -1446,7 +1446,7 @@ public final class ReplayFile {
     /**
      * Sets the archive of the map file a live game starts from, which its game start offers to the mod's extensions.
      *
-     * @param mapArchive the opened map archive, which holds the scenario of this recording; shared, not copied
+     * @param mapArchive the opened MPQ archive of the map file, which holds the scenario of this recording; shared, not copied
      */
     public void setMapArchive(@NotNull MpqArchive mapArchive) {
         this.mapArchive = mapArchive;

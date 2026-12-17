@@ -18,7 +18,7 @@ public final class ScrMessageDisplay implements MessageDisplay {
      */
     public interface Lines {
         /**
-         * Shows a game message line in the game message color for the default duration.
+         * Shows a game message line in the game message colour for the default duration.
          *
          * @param text the text
          */

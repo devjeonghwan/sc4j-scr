@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Maps the participants of an engine network session to the native network ids of the game's records: each participant's peer to the
- * network id its player or observer record holds, the same on every machine. Players hold ids {@code 0} to {@code 7}, observers the ids of
- * their observer records ({@link MeleeGameSetup#getObserverSlot}).
+ * Maps the participants of an engine network session to the network player IDs of the game's records: each participant's peer to the
+ * network player ID its player or observer record holds, the same on every machine. Players hold IDs {@code 0} to {@code 7}, observers
+ * the IDs of their observer records ({@link MeleeGameSetup#getObserverSlot}).
  */
 public final class NativePeerIds {
     private final @NotNull Map<@NotNull LockstepPeer, @NotNull Integer> playerIds;
@@ -24,9 +24,9 @@ public final class NativePeerIds {
     /**
      * Creates a {@link NativePeerIds} instance.
      *
-     * @param playerIds the network id of every participant's peer
+     * @param playerIds the network player ID of every participant's peer
      * @param localPeer the local participant's peer
-     * @throws IllegalArgumentException if two peers share a network id, a network id is not a byte or the local peer has no network id
+     * @throws IllegalArgumentException if two peers share a network player ID, an ID is not a byte or the local peer has no ID
      */
     public NativePeerIds(@NotNull Map<@NotNull LockstepPeer, @NotNull Integer> playerIds, @NotNull LockstepPeer localPeer) {
         Map<LockstepPeer, Integer> copiedIds = new IdentityHashMap<>();
@@ -79,17 +79,17 @@ public final class NativePeerIds {
     }
 
     /**
-     * @return the local participant's network id
+     * @return the local participant's network player ID
      */
     public int getLocalPlayerId() {
         return this.localPlayerId;
     }
 
     /**
-     * Returns the network id of a participant.
+     * Returns the network player ID of a participant.
      *
      * @param peer the participant's peer
-     * @return the network id
+     * @return the network player ID
      * @throws IllegalArgumentException if the peer takes no part in the session
      */
     public int getPlayerId(@NotNull LockstepPeer peer) {
@@ -103,10 +103,10 @@ public final class NativePeerIds {
     }
 
     /**
-     * Finds the participant of a network id.
+     * Finds the participant of a network player ID.
      *
-     * @param playerId the network id
-     * @return the participant's peer, or {@code null} if no participant holds the id
+     * @param playerId the network player ID
+     * @return the participant's peer, or {@code null} if no participant holds the ID
      */
     public @Nullable LockstepPeer findPeer(int playerId) {
         return this.peers.get(playerId);

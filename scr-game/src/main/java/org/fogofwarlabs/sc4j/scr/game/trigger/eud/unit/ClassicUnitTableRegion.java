@@ -25,7 +25,7 @@ import java.util.Arrays;
 /**
  * Translates the classic unit table to {@link Unit} fields, pointers and kind-dependent union members.
  * Classic slots use one-based unit pool indices. Invalid pointer values remain in per-slot shadows; zero and exact
- * entry addresses update the represented pointer and clear its shadow. Unsupported fields stop trigger access.
+ * entry addresses update the represented pointer and clear its shadow. An access to an unsupported field throws.
  * The timer pair write also updates the following DWORD after applying its modifier a second time.
  */
 public final class ClassicUnitTableRegion implements ClassicRegion {
@@ -529,8 +529,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
-     * Applies a SetDeaths modifier to the current aligned DWORD. For the timer pair, applies the modifier to that result
-     * a second time and stores it in the following DWORD.
+     * Applies a SetDeaths modification to an aligned DWORD. Set To stores the amount without reading the current value;
+     * other modifiers read and modify it. For the timer pair, applies the modifier to that result a second time and stores
+     * it in the following DWORD.
      *
      * @param offset   the byte offset of the DWORD, with four bytes inside the region
      * @param modifier the trigger modifier ({@link TriggerModifiers})

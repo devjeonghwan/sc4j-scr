@@ -7,7 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Reads per-image frame light positions, colors, radii and intensities while borrowing the source array.
+ * Represents a parsed {@code main.lit}: the light of each image frame with its position, colour, radius and intensity.
+ * <p>
+ * The lights read from the source array without copying it.
  */
 public final class AnimLights {
     private static final int BYTE_MASK = 0xFF;
@@ -130,7 +132,7 @@ public final class AnimLights {
     /**
      * @param image the image ID
      * @param frame the frame index
-     * @return the packed {@code 0xRRGGBB} light color
+     * @return the packed {@code 0xRRGGBB} light colour
      */
     public int getColor(int image, int frame) {
         int offset = this.offsets[image] + frame * RECORD_SIZE + COLOR_OFFSET;

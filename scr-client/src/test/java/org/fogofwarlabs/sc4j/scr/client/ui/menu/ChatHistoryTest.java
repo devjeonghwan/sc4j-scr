@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Checks color-preserving message wrapping, closed history, live appends, row limits and scrolling, and that records wrap again once their
+ * Checks colour-preserving message wrapping, closed history, live appends, row limits and scrolling, and that records wrap again once their
  * shown text comes.
  */
 final class ChatHistoryTest {

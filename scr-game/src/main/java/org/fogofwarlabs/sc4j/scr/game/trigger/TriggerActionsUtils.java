@@ -580,7 +580,7 @@ final class TriggerActionsUtils {
     /**
      * Executes Set Mission Objectives for the current player ({@link ScrTriggerContext#setMissionObjectives}).
      *
-     * @throws UnsupportedOperationException if the address space does not represent the DWORD of a player past 11
+     * @throws UnsupportedOperationException if the address space does not represent the DWORD of a player past {@code 11}
      */
     private static boolean executeSetMissionObjectives(@NotNull ScrTriggerContext context,
                                                        @NotNull ScrRunningTrigger record,
@@ -666,7 +666,8 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes Unmute Unit Speech: the local player unmutes unit speech.
+     * Executes Unmute Unit Speech: unmutes unit speech for the current player, also for a record that ignores interface actions; the event
+     * consumer applies the local-player test.
      */
     private static boolean executeUnmuteUnitSpeech(@NotNull ScrTriggerContext context,
                                                    @NotNull ScrRunningTrigger record,

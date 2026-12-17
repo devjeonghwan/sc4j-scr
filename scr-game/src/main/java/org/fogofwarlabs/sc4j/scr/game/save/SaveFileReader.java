@@ -57,7 +57,7 @@ public final class SaveFileReader {
     }
 
     /**
-     * @return the bytes after the next part's offset
+     * @return the number of bytes from the next part to the end of the file
      */
     public int getRemaining() {
         return this.data.length - this.position;

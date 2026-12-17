@@ -202,7 +202,7 @@ final class ScrRulesRoom {
     /**
      * Finds an open slot of a team in which no human plays.
      *
-     * @return the record index, {@code -1} when there is none
+     * @return the record index, or {@code -1} if there is none
      */
     int findTeamWithoutMember() {
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {

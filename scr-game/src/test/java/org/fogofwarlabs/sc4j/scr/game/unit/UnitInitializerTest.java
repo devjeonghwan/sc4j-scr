@@ -30,7 +30,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 /**
- * Verifies unit initialization: marine setup, role state reset, walking speed, motion fields, maximum energy, construction increments and
+ * Verifies unit initialization: Marine setup, role state reset, walking speed, motion fields, maximum energy, construction increments and
  * worker sprites.
  */
 @RequiresInstallation
@@ -45,7 +45,7 @@ final class UnitInitializerTest {
     private static final int WORKER_IMAGE_CAPACITY = 8;
 
     /**
-     * The interpreter instruction limit of the initialization calls.
+     * The iscript instruction limit of the initialization calls.
      */
     private static final int INSTRUCTION_LIMIT = 512;
     private static final int SPRITE_INSTRUCTION_LIMIT = 32;
@@ -59,7 +59,7 @@ final class UnitInitializerTest {
      */
     private static final int POSITION = 100;
     /**
-     * The pool index of the unit a scenario links to the unit at pool index {@code 1}.
+     * The pool slot of the unit a scenario links to the unit in pool slot {@code 1}.
      */
     private static final int LINKED_POOL_INDEX = 2;
     /**

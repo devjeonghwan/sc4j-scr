@@ -67,7 +67,7 @@ final class UnitMorphingTest {
 
     private static final int PLAYER = 0;
     /**
-     * The player ID and the team of the test player.
+     * The network player ID and the team of the test player.
      */
     private static final int PLAYER_ID = 0;
     private static final int TEAM = 0;
@@ -115,17 +115,17 @@ final class UnitMorphingTest {
     private static final int COMPUTER_REGION_COUNT = 1;
     private static final int COMPUTER_COUNTER_COUNT = 8;
     /**
-     * The pool index of the active child of the refund test; the morphing unit has pool index {@code 1}.
+     * The pool slot of the active child of the refund test; the morphing unit is in pool slot {@code 1}.
      */
     private static final int CHILD_POOL_INDEX = 2;
     /**
-     * The pool indices of the parent and the Overlord of the Larva morph test, free slots after the Larva at pool index {@code 1} that the hatch
+     * The pool slots of the parent and the Overlord of the Larva morph test, free slots after the Larva in pool slot {@code 1} that the hatch
      * of a paired egg does not take.
      */
     private static final int PARENT_POOL_INDEX = 2;
     private static final int OVERLORD_POOL_INDEX = 3;
     /**
-     * The pool index of the second unit of a paired egg: the free head after the Larva, the last slot of the pool.
+     * The pool slot of the second unit of a paired egg: the free head after the Larva, the last slot of the pool.
      */
     private static final int SECOND_OFFSPRING_POOL_INDEX = LARVA_MORPH_UNIT_CAPACITY;
     /**
@@ -203,7 +203,7 @@ final class UnitMorphingTest {
      */
     private static final int OFFSPRING_COUNT = 2;
     /**
-     * The unit pool indexes of the Marine and of the Hatchery of the button set test.
+     * The unit pool slots of the Marine and of the Hatchery of the button set test.
      */
     private static final int MARINE_POOL_INDEX = 1;
     private static final int HATCHERY_POOL_INDEX = 2;

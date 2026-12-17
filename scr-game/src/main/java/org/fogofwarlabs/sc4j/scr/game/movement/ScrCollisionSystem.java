@@ -59,8 +59,8 @@ public final class ScrCollisionSystem implements CollisionSystem {
 
     /**
      * Finds a free position for a unit near a position, within the implementation's search area: the requested position if the unit can stand
-     * there, else the nearest free one found. The unit lifecycle calls it for a new unit ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement}) before the unit is in the spatial
-     * index.
+     * there, else the nearest free one found. The unit lifecycle calls it for a new unit
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement}) before the unit is in the spatial index.
      * <p>
      * The search area is the rectangle of {@code 128} pixels around the position ({@link UnitPositioning#find}). A failed search sets the
      * exit-blocked command error.

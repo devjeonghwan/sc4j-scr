@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Draws map-browser, LAN-lobby and replay information with fitted previews, wrapped headings and summary rows.
+ * Draws map browser, lobby and replay information with fitted previews, wrapped headings and summary rows.
  */
 public final class MapInformationPanel {
     private static final int WHITE = 0xFFFFFFFF;
@@ -149,14 +149,14 @@ public final class MapInformationPanel {
     private static final int PLAYER_COUNT_PREFIX_LENGTH = 3;
 
     /**
-     * The replay player race IDs selecting the race labels and colors.
+     * The replay player race IDs selecting the race labels and colours.
      */
     private static final int ZERG_RACE_ID = 0;
     private static final int TERRAN_RACE_ID = 1;
     private static final int PROTOSS_RACE_ID = 2;
 
     /**
-     * The player race label colors, with white reserved for a random race.
+     * The player race label colours, with white reserved for a random race.
      */
     private static final int TERRAN_COLOR = 0x80D4FFFF;
     private static final int ZERG_COLOR = 0xD480FFFF;
@@ -235,7 +235,7 @@ public final class MapInformationPanel {
      * map texts ({@link GlueContext#presentMapText}); while the pointer rests on one that shows another text, the screen's tooltip shows the
      * original text, wrapped at the text's width.
      *
-     * @param canvas  the glue canvas (its palette gives the color codes of the heading)
+     * @param canvas  the glue canvas (its palette gives the colour codes of the heading)
      * @param context the glue context, which gives the {@code gluAll} strings
      * @param map     the selected map's information
      * @param preview the preview image, or {@code null} when there is none
@@ -333,8 +333,8 @@ public final class MapInformationPanel {
      * @param strings         the {@code gluAll} strings
      * @param preview         the map preview, or {@code null}
      * @param gameName        the game name
-     * @param mapName         the shown map name ({@link GlueContext#presentMapText}), with its color codes
-     * @param originalMapName the map's own name, with its color codes
+     * @param mapName         the shown map name ({@link GlueContext#presentMapText}), with its colour codes
+     * @param originalMapName the map's own name, with its colour codes
      * @param gameType        the game type's name
      * @param rows            the summary rows, each a label (without the colon) and its value
      * @param countdown       the countdown line, or {@code null} while no countdown runs
@@ -430,7 +430,7 @@ public final class MapInformationPanel {
     }
 
     /**
-     * Draws replay details, file name and player names with race labels and colors.
+     * Draws replay details, file name and player names with race labels and colours.
      *
      * @param canvas  the glue canvas
      * @param strings the {@code gluAll} strings

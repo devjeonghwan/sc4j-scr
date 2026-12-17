@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * A generic host region over a Remastered global table of DWORDs or WORDs: reads and writes copy the host bytes, so an
- * EUD write changes the table the game reads.
+ * A generic host region over a native global table of DWORDs or WORDs: reads and writes copy the host bytes, so an
+ * EUD write changes the table the game reads. A write-ignored region keeps the table unchanged.
  */
 public final class ClassicHostTableRegion implements ClassicRegion {
     /**
@@ -25,7 +25,7 @@ public final class ClassicHostTableRegion implements ClassicRegion {
     public static final int @NotNull [] REQUIREMENT_SCRIPTS = {0x514CF8, 0x514A48, 0x514908, 0x5145C0, 0x514178};
     /**
      * The classic address of the per-speed timeouts (one DWORD per game speed, write-ignored). Outside a multiplayer
-     * session every entry is {@code 1000}; in one they come from the network provider's latency and the speed's frame
+     * game every entry is {@code 1000}; in one they come from the network provider's latency and the speed's frame
      * duration, at least {@code 1000}.
      */
     public static final int SPEED_TIMEOUTS = 0x51CE70;
@@ -56,8 +56,8 @@ public final class ClassicHostTableRegion implements ClassicRegion {
     }
 
     /**
-     * Creates a {@link ClassicHostTableRegion} instance for the write-ignored per-speed timeouts {@link #SPEED_TIMEOUTS} of a game outside a
-     * multiplayer session.
+     * Creates a {@link ClassicHostTableRegion} instance for the write-ignored per-speed timeouts {@link #SPEED_TIMEOUTS} outside a
+     * multiplayer game.
      *
      * @return the created {@link ClassicHostTableRegion} instance, every entry {@code 1000}
      */

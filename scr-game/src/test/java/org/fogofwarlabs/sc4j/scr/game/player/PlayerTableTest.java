@@ -12,7 +12,8 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Checks that the state snapshot of the player table restores the per-player state of a running game to equal ticks.
+ * Checks that the state snapshot of the player table restores the per-player state of a running game: the state hashes are equal after the read
+ * and on the following frames.
  */
 @RequiresInstallation
 final class PlayerTableTest {

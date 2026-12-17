@@ -113,10 +113,12 @@ public final class LiveMapGameScenario {
     }
 
     /**
-     * Creates a {@link ReplayRuntime} instance that runs a recorded network game live as the client of one player runs it, and starts it: the
-     * runtime plays the recorded commands, with the local interface state a client supplies before session startup and its own unit finder
-     * search counter ({@link #separateSearchCounter}), so several runtimes of one process stand for several machines. The game start keeps the
-     * file the client loads the game from ({@link ReplayRuntime#setSourceFile}).
+     * Creates a {@link ReplayRuntime} instance that runs a recorded network game live as the client of one player runs it, and starts it.
+     * <p>
+     * The runtime plays the recorded commands. It gets the local interface state a client supplies before session startup and its own unit
+     * finder search counter ({@link #separateSearchCounter}), so several runtimes in one process stand for several machines. A source file
+     * that is not {@code null} is set before the game starts ({@link ReplayRuntime#setSourceFile}).
+
      *
      * @param gameData    the installed game data
      * @param replay      the recording, which holds its map

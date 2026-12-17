@@ -481,7 +481,7 @@ public final class UnitMovement {
         }
 
         /**
-         * Stores the scratch next exact position as an EUD write does (generic host copy).
+         * Stores the scratch next exact position as an EUD write does.
          *
          * @param vertical whether to write Y
          * @param value    the raw value
@@ -578,7 +578,8 @@ public final class UnitMovement {
         }
 
         /**
-         * Adds the controls, validity and motion values to a diagnostic hash, in declaration order, without a memory image.
+         * Adds the context to a diagnostic hash: the controls, then each prospective value after whether it is established, in declaration
+         * order, then the script state the avoidance prediction retains ({@link IscriptMotionPrediction#computeStateHash}).
          *
          * @param hash the previous hash
          * @return the updated hash
@@ -741,8 +742,8 @@ public final class UnitMovement {
                         !unit.isDestroyed() &&
                         (unit.getStatus() & UnitStatusFlags.IN_BUNKER) == 0 &&
                         ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 || !isSpriteAtMovementDestination(unit, hiddenSprite))) {
-                        // Clear ground elevation and illegal position flags first so stopping does not convert a stale illegal position flag into the
-                        // stopped flag.
+                        // Refresh the ground elevation flag and clear the illegal position flag first, so stopping does not turn a stale illegal
+                        // position flag into the stopped flag.
                         unit.setPathCollisionFlags((unit.getPathCollisionFlags() & INITIAL_PATH_FLAGS_KEPT) |
                                                    (hiddenSprite.getElevationLevel() < Sprite.AIR_ELEVATION_LEVEL
                                                     ? UnitInitializer.GROUND_ELEVATION_PATH_FLAG

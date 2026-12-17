@@ -379,11 +379,11 @@ public final class CreepField {
     private int removalRetryCountdown;
 
     /**
-     * Creates a {@link CreepField} instance with zeroed edge bytes, retaining the supplied overlay and cache state.
+     * Creates a {@link CreepField} instance with zeroed edge bytes and a copy of the graphics cache masked to WORDs.
      *
-     * @param map           the native base, overlay and expanded terrain arrays
+     * @param map           the map with its base, overlay and expanded terrain arrays
      * @param terrain       the installed terrain resources
-     * @param graphicsCache the explicitly initialized graphics-cache WORD array
+     * @param graphicsCache the initialized graphics-cache WORD array, copied
      * @throws IllegalArgumentException if overlays are absent or the cache extent differs from the map
      */
     public CreepField(@NotNull GameMap map, @NotNull TerrainTileset terrain, int @NotNull [] graphicsCache) {
@@ -425,7 +425,7 @@ public final class CreepField {
     }
 
     /**
-     * @param tileIndex the native tile index
+     * @param tileIndex the row-major tile index
      * @return the stored topology BYTE
      */
     public int getEdgeId(int tileIndex) {
@@ -433,10 +433,12 @@ public final class CreepField {
     }
 
     /**
-     * Reads the live graphics-cache prefix before consulting retained saved tail storage.
+     * Reads a graphics-cache WORD: inside the map from the live cache, past it from the cache a saved game retained
+     * ({@link GameMap#getSavedGraphicsCache}).
      *
-     * @param tileIndex the native tile index
+     * @param tileIndex the row-major tile index
      * @return the live or retained unsigned graphics-cache WORD
+     * @throws IllegalStateException if the index lies past the map and no saved game's cache is retained
      */
     public int getGraphicsCache(int tileIndex) {
         if (tileIndex < this.graphicsCache.length) {
@@ -1085,12 +1087,12 @@ public final class CreepField {
     }
 
     /**
-     * Folds the synchronized creep state into a state hash: the removal retry countdown and the initialization state. The graphics edges, the
-     * graphics cache and its invalidation follow the local player's vision and the runtime random generator, so they differ between peers and
-     * stay out.
+     * Folds the shared creep state into a state hash: the removal retry countdown and the initialization state. The graphics edges, the
+     * graphics cache and its invalidation follow the local player's vision and the runtime random generator, so they differ between machines
+     * and stay out.
      *
      * @param hash the preceding state hash
-     * @return the hash including the synchronized creep state
+     * @return the hash including the shared creep state
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.removalRetryCountdown;
@@ -1100,7 +1102,7 @@ public final class CreepField {
     }
 
     /**
-     * Writes the synchronized creep state into a state snapshot: the removal retry countdown and the initialization state, the values
+     * Writes the shared creep state into a state snapshot: the removal retry countdown and the initialization state, the values
      * {@link #computeStateHash} folds.
      *
      * @param writer the writer of the snapshot
@@ -1111,7 +1113,7 @@ public final class CreepField {
     }
 
     /**
-     * Reads the synchronized creep state that {@link #writeSnapshot} wrote back, replacing the current values.
+     * Reads the shared creep state that {@link #writeSnapshot} wrote back, replacing the current values.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early

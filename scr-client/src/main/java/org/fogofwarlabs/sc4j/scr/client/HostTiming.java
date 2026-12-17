@@ -8,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
  * Reads the host clock of a game's frames on the host the client runs on: the elapsed tick difference that the unit phase compares with its
  * host-timing diagnostic range.
  * <p>
- * The elapsed tick difference is the uptime clock minus an earlier reading of the same clock: {@code 0} or a few ticks on every host, outside
- * the diagnostic range.
+ * The elapsed tick difference is the uptime clock minus an earlier reading of the same clock: {@code 0} or a few host ticks on every host,
+ * outside the diagnostic range.
  */
 public interface HostTiming extends HostTickSource {
     /**

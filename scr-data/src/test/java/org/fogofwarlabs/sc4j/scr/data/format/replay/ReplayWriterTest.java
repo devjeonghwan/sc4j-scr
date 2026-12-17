@@ -19,7 +19,7 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * Tests replay encoding with synthetic command streams and native SC:R recordings.
+ * Tests replay encoding with synthetic command streams and native replays.
  */
 final class ReplayWriterTest {
     private static final int FIRST_COMMAND_FRAME = 3;
@@ -45,7 +45,7 @@ final class ReplayWriterTest {
     private static final int SPEED_OVERRIDE_INDEX = 3;
 
     /**
-     * The lobby slot races of a team game of four teams: Protoss and Terran in the first team, Zerg in the second and fourth, Terran in the third.
+     * The room slot races of a team game of four teams: Protoss and Terran in the first team, Zerg in the second and fourth, Terran in the third.
      */
     private static final int @NotNull [] TEAM_SLOT_RACES = {2, 1, 0, 0, 1, 1, 0, 0};
     /**

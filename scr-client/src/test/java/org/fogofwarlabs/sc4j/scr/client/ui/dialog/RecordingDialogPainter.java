@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A dialog painter for control tests: it records the drawn texts, color codes, colors and filled rectangles, gives every sheet frame the same
+ * A dialog painter for control tests: it records the drawn texts, colour codes, colours and filled rectangles, gives every sheet frame the same
  * fixed size and measures text with a fixed character advance or a supplied line measure.
  */
 final class RecordingDialogPainter implements DialogPainter {
@@ -24,7 +24,7 @@ final class RecordingDialogPainter implements DialogPainter {
      */
     static final float LINE_HEIGHT = 15;
     /**
-     * The screen pixels per interface pixel.
+     * The screen pixels per interface unit.
      */
     static final float SCALE = 2;
 
@@ -92,7 +92,8 @@ final class RecordingDialogPainter implements DialogPainter {
     private final @NotNull List<float[]> fills;
 
     /**
-     * Creates a {@link RecordingDialogPainter} instance that has recorded nothing and measures {@value #CHARACTER_ADVANCE} pixels per character.
+     * Creates a {@link RecordingDialogPainter} instance that has recorded nothing and measures {@value #CHARACTER_ADVANCE} interface units per
+     * character.
      */
     RecordingDialogPainter() {
         this((line, end) -> end * CHARACTER_ADVANCE);
@@ -129,21 +130,21 @@ final class RecordingDialogPainter implements DialogPainter {
     }
 
     /**
-     * @return the texts drawn in a color code, in drawing order
+     * @return the texts drawn in a colour code, in drawing order
      */
     @NotNull List<String> getCodeTexts() {
         return this.codeTexts;
     }
 
     /**
-     * @return the color codes of the code text draws, in drawing order
+     * @return the colour codes of the code text draws, in drawing order
      */
     @NotNull List<Integer> getCodes() {
         return this.codes;
     }
 
     /**
-     * @return the colors of the color text draws, in drawing order
+     * @return the colours of the colour text draws, in drawing order
      */
     @NotNull List<Integer> getColors() {
         return this.colors;
@@ -167,7 +168,7 @@ final class RecordingDialogPainter implements DialogPainter {
     public @NotNull Frame getSheetFrame(@NotNull String sheet, int frame) {
         return new Frame() {
             /**
-             * @return the width in interface pixels
+             * @return the width in interface units
              */
             @Override
             public float getWidth() {
@@ -175,7 +176,7 @@ final class RecordingDialogPainter implements DialogPainter {
             }
 
             /**
-             * @return the height in interface pixels
+             * @return the height in interface units
              */
             @Override
             public float getHeight() {
@@ -185,7 +186,7 @@ final class RecordingDialogPainter implements DialogPainter {
     }
 
     /**
-     * @return the screen pixels per interface pixel
+     * @return the screen pixels per interface unit
      */
     @Override
     public float getScale() {
@@ -210,7 +211,7 @@ final class RecordingDialogPainter implements DialogPainter {
      * @param slot the font slot
      * @param line one line
      * @param end  the UTF-16 index after the measured characters
-     * @return the advance of the characters in interface pixels
+     * @return the advance of the characters in interface units
      */
     @Override
     public float measure(int slot, @NotNull String line, int end) {
@@ -261,7 +262,7 @@ final class RecordingDialogPainter implements DialogPainter {
 
     /**
      * Draws a frame at its size exactly at a position, without the classic frame offset: the plain image draw that the list item painters use for
-     * their icons (the file list painter places an {@code glue\create\iCreate} icon from the frame height alone).
+     * their icons.
      * <p>
      * The recording painter draws nothing.
      *
@@ -289,9 +290,9 @@ final class RecordingDialogPainter implements DialogPainter {
     }
 
     /**
-     * Draws text through the shared layout in a color code of the current palette.
+     * Draws text through the shared layout in a colour code of the current palette.
      * <p>
-     * The recording painter records the text and the color code instead.
+     * The recording painter records the text and the colour code instead.
      *
      * @param slot   the font slot
      * @param text   the text
@@ -300,7 +301,7 @@ final class RecordingDialogPainter implements DialogPainter {
      * @param width  the rectangle width
      * @param height the rectangle height
      * @param format the {@link InterfaceText} format
-     * @param code   the color code, for example {@link #CODE_BUTTON}
+     * @param code   the colour code, for example {@link #CODE_BUTTON}
      */
     @Override
     public void drawCodeText(int slot, @NotNull String text, float left, float top, float width, float height, int format, int code) {
@@ -311,10 +312,10 @@ final class RecordingDialogPainter implements DialogPainter {
     }
 
     /**
-     * Draws text in a color of its own rather than a color code (the web panels' named colors, such as the lobby's color picker). Painters without
-     * free colors draw it in the button code.
+     * Draws text in a colour of its own rather than a colour code (the web panels' named colours, such as the lobby's colour picker). Painters
+     * without free colours draw it in the button code.
      * <p>
-     * The recording painter records the text and the color instead.
+     * The recording painter records the text and the colour instead.
      *
      * @param slot   the font slot
      * @param text   the text
@@ -322,8 +323,8 @@ final class RecordingDialogPainter implements DialogPainter {
      * @param top    the rectangle top
      * @param width  the rectangle width
      * @param height the rectangle height
-     * @param format the text format bits
-     * @param color  the packed {@code 0xRRGGBBAA} color
+     * @param format the {@link InterfaceText} format
+     * @param color  the packed {@code 0xRRGGBBAA} colour
      */
     @Override
     public void drawColorText(int slot, @NotNull String text, float left, float top, float width, float height, int format, int color) {
@@ -333,7 +334,7 @@ final class RecordingDialogPainter implements DialogPainter {
     }
 
     /**
-     * Fills an interface rectangle with a color.
+     * Fills an interface rectangle with a colour.
      * <p>
      * The recording painter records the rectangle.
      *
@@ -341,7 +342,7 @@ final class RecordingDialogPainter implements DialogPainter {
      * @param positionY the interface top
      * @param width     the interface width
      * @param height    the interface height
-     * @param color     the packed {@code 0xRRGGBBAA} color
+     * @param color     the packed {@code 0xRRGGBBAA} colour
      */
     @Override
     public void fillRectangle(float positionX, float positionY, float width, float height, int color) {

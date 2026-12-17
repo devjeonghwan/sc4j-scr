@@ -19,7 +19,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Plays a {@code .rep} file back on the engine ({@link ScrReplayFormat#readPlayback}): each game of the playback starts from the setup of a fresh
+ * Plays a {@code .rep} file back on the engine ({@link ScrReplayFormat#readPlayback}): each game of the playback starts from the setup of a new
  * replay session of the file ({@link ReplayLoaderUtils#createReplaySetup}), whose SC:R game the engine creates, and runs the native game loop of
  * the replay over that game ({@link ReplayRuntime#createPlayback}): its startup phases as setup ticks and its session ({@link ReplaySession}) as
  * the inputs, the end and a tick listener of the player. The session runs at the default game screen size, without a viewer.
@@ -44,7 +44,7 @@ public final class ScrReplayPlayback implements GamePlayback {
     private final @NotNull GameSetup setup;
 
     /**
-     * Creates a {@link ScrReplayPlayback} instance: the setup of a fresh replay session of the file, which a file list shows.
+     * Creates a {@link ScrReplayPlayback} instance with the setup of a replay session of the file, which a file list shows.
      *
      * @param replay   the replay file
      * @param mapFile  the replay's embedded map in its section order
@@ -64,7 +64,7 @@ public final class ScrReplayPlayback implements GamePlayback {
 
     /**
      * @return the setup of the recorded game
-     * @implSpec The engine setup of the SC:R setup of a fresh replay session, which holds the SC:R setup as its game option.
+     * @implSpec The engine setup of the SC:R setup of a replay session, which holds the SC:R setup as its game option.
      */
     @Override
     public @NotNull GameSetup getSetup() {
@@ -88,7 +88,7 @@ public final class ScrReplayPlayback implements GamePlayback {
      *
      * @return the setup of a new game
      * @throws UncheckedIOException if a required installed resource cannot be read
-     * @implSpec The engine setup of a fresh replay session of the file, with random generators and a creation context of its own.
+     * @implSpec The engine setup of a new replay session of the file, with random generators and a creation context of its own.
      */
     @Override
     public @NotNull GameSetup createSetup() {
@@ -104,16 +104,17 @@ public final class ScrReplayPlayback implements GamePlayback {
      * the replay's inputs and the replay's end.
      * <p>
      * The default creates a game from {@link #createSetup()}, brings it to the replay's start ({@link #restoreStart}) and returns it with
-     * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#addTickListener}) before it
-     * runs setup ticks ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick()}, {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onSetupTick}); inputs that compare checkpoints implement
-     * {@link org.fogofwarlabs.sc4j.engine.file.PlaybackInputs}. Resources held outside the simulation are released by {@link ReplayStart#close()}, which the player calls for each
-     * start it no longer runs.
+     * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#addTickListener}) before it runs setup ticks
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick()}, {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onSetupTick});
+     * inputs that compare checkpoints implement {@link org.fogofwarlabs.sc4j.engine.file.PlaybackInputs}. Resources held outside the simulation
+     * are released by {@link ReplayStart#close()}, which the player calls for each start it stops running.
      *
      * @param games creates the game from its setup
      * @return the created start
      * @throws IllegalArgumentException if the factory has no map of the replay
      * @throws IOException              if the replay's start does not fit the game
-     * @implSpec Creates the game from the setup of a fresh replay session and runs the replay's startup on it ({@link ReplayRuntime#start}) as
+     * @implSpec Creates the game from the setup of a new replay session and runs the replay's startup on it ({@link ReplayRuntime#start}) as
      *         setup ticks of its simulation. A failed start and the close of a created start ({@link ReplayStart#close()}) close the simulation
      *         plugins of the game ({@link Game#closeSimulationPlugins()}).
      */
@@ -176,14 +177,14 @@ public final class ScrReplayPlayback implements GamePlayback {
 
 
     /**
-     * Creates the start state of a fresh replay session of the file: its random generators, creation context and frame timing.
+     * Creates the start inputs of a new replay session of the file: its random generators, creation context and frame timing.
      */
     private @NotNull ReplayInitialization createInitialization() {
         return ReplayInitialization.createFreshReplay(this.replay.getHeader(), this.replay.getSpeedOverrideIndex(), new MusicRotation());
     }
 
     /**
-     * Creates the engine setup of a fresh replay session of the file over the session's start state.
+     * Creates the engine setup of a replay session of the file from the session's start inputs.
      *
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the replay's game mode is not represented

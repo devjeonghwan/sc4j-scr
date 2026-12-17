@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Checks that the state snapshot of the unit registry system restores the pending and completed production events of a running game to equal
- * ticks.
+ * Checks that the state snapshot of the unit registry system restores the pending and completed production events of a running game, after which
+ * both games hash equal after each of the following frames.
  */
 @RequiresInstallation
 final class ScrUnitRegistrySystemTest {

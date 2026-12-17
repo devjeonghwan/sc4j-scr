@@ -41,7 +41,7 @@ final class HeadlessLocalSelectionTest {
      * Writes every slot of a local selection.
      *
      * @param selection the local selection
-     * @param slots     the pool indices of the twelve slots
+     * @param slots     the unit pool slots in the twelve selection slots
      */
     private static void writeSlots(@NotNull LocalSelection selection, int @NotNull [] slots) {
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {
@@ -53,7 +53,7 @@ final class HeadlessLocalSelectionTest {
      * Reads every slot of a local selection.
      *
      * @param selection the local selection
-     * @return the pool indices of the twelve slots
+     * @return the unit pool slots in the twelve selection slots
      */
     private static int @NotNull [] readSlots(@NotNull LocalSelection selection) {
         int[] slots = new int[LocalSelection.CAPACITY];

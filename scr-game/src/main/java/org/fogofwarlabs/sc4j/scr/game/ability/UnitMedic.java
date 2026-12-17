@@ -62,11 +62,11 @@ public final class UnitMedic {
     private static final int HEAL_STATE_HEALING = 1;
 
     /**
-     * The range within which a Medic heals its target.
+     * The range in map pixels within which a Medic heals its target.
      */
     private static final int HEAL_RANGE = 30;
     /**
-     * The half size of the box around a Medic searched for a heal target.
+     * The half size of the box around a Medic searched for a heal target, in map pixels.
      */
     private static final int HEAL_SEARCH_RADIUS = 160;
     /**
@@ -98,7 +98,8 @@ public final class UnitMedic {
     }
 
     /**
-     * Tests whether an allied, damaged organic ground unit can be healed.
+     * Tests whether the Medic can heal a target: another damaged, organic, non-building ground unit that is no hallucination, no enemy and not
+     * disabled, while the Medic and the target belong to playable player slots.
      *
      * @param unit   the Medic
      * @param target the candidate
@@ -382,8 +383,8 @@ public final class UnitMedic {
     }
 
     /**
-     * Finds the nearest healable unit not already healed this frame within {@link #HEAL_SEARCH_RADIUS} pixels; a Medic with a computer record uses
-     * the computer search.
+     * Finds the nearest healable unit not already healed this frame within {@link #HEAL_SEARCH_RADIUS} map pixels on each axis; a Medic with a
+     * computer record uses the computer search.
      *
      * @param unit the Medic
      * @return the heal target, or {@code null}

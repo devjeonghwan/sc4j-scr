@@ -18,9 +18,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Verifies the graphics option: HD by default at the quality the graphics device takes, F5 toggles classic and HD graphics and keeps the choice
+ * Verifies the graphics option: HD by default at the quality the graphics device takes, F5 toggles SD and HD graphics and keeps the choice
  * in the run's options at once, under the option the options popup writes ({@code graphics.renderer}) and the next start reads, and
- * {@code /graphics} shows an exact quality while the options keep only the choice of classic or HD graphics.
+ * {@code /graphics} shows an exact quality while the options keep only the choice of SD or HD graphics.
  */
 final class GlueStateGraphicsTest {
     private static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);

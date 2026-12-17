@@ -15,10 +15,11 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Stores the foliage IDs, anchors and flags used during unit creation.
+ * Stores the foliage grid of a game: the definition ID, the anchor cell and the flags of each tile cell, which unit creation reads.
  * <p>
- * The grid remains cleared through map object creation and is populated before starting units. Population uses a local random generator. Rendering
- * floats and image state are unavailable; loaded render bytes are retained for saving.
+ * The grid stays cleared while the map objects are created and is populated before the start units ({@link #populate}). Population draws from a
+ * local xorshift generator seeded with the master seed. The rendering state of the cells is not kept; the render bytes of a loaded saved game are
+ * kept so that saving writes them again.
  */
 public final class Foliage {
     /**
@@ -31,7 +32,7 @@ public final class Foliage {
     public static final int SAVED_CELL_SIZE = 24;
 
     /**
-     * The cell's foliage animation is active (rendering; its frame state is not represented).
+     * The cell's foliage animation is active; the animation frame state is not kept.
      */
     private static final int FLAG_ANIMATED = 0x1;
     /**
@@ -43,7 +44,7 @@ public final class Foliage {
      */
     private static final int FLAG_BLOCKED = 0x4;
     /**
-     * The retained flag drawn with the definition's flag probability; its rendering interpretation is not represented.
+     * The flag drawn with the definition's flag probability; only the renderer gives it a meaning.
      */
     private static final int FLAG_VARIANT = 0x8;
     /**
@@ -68,11 +69,11 @@ public final class Foliage {
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
-     * The largest footprint width and height of a definition the population represents.
+     * The largest footprint width and height of a definition that population accepts.
      */
     private static final int MAXIMUM_FOOTPRINT_EXTENT = 256;
     /**
-     * The smallest footprint width and height of a definition the population represents.
+     * The smallest footprint width and height of a definition that population accepts.
      */
     private static final int MINIMUM_FOOTPRINT_EXTENT = 1;
     /**
@@ -85,7 +86,7 @@ public final class Foliage {
      */
     private static final int EXCLUSION_RADIUS_SIDES = 2;
     /**
-     * The largest definition extent the resource footprint iteration represents.
+     * The largest definition extent that marking a resource footprint accepts.
      */
     private static final int MAXIMUM_ITERATED_EXTENT = 65536;
     /**
@@ -144,7 +145,7 @@ public final class Foliage {
     private static final int SAVED_ANIMATION_TIMESTAMP = 0x14 - SAVED_RENDER_STATE;
 
     /**
-     * The multiplier of the simulation hash.
+     * The multiplier of the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -167,8 +168,8 @@ public final class Foliage {
     private int gridHeight;
 
     /**
-     * The renderer's part of each saved cell (animation frame WORDs, scaled float timers and a DWORD), which the simulation does not keep: kept from
-     * a loaded saved game so that saving it again writes the same bytes, {@code null} before.
+     * The renderer's part of each saved cell (animation frame WORDs, scaled float timers and a DWORD), kept from a loaded saved game so that saving
+     * it again writes the same bytes, or {@code null} before a saved game loads.
      */
     private byte @Nullable [] savedRenderState;
 
@@ -178,9 +179,9 @@ public final class Foliage {
     private boolean initializationActive;
 
     /**
-     * Creates a {@link Foliage} instance with a cleared grid after the foliage definitions load.
+     * Creates a {@link Foliage} instance with a cleared grid and the parsed foliage definitions.
      *
-     * @param mapWidth           the game context's unsigned WORD map width
+     * @param mapWidth           the map width in tiles, an unsigned WORD
      * @param foliageDefinitions the loaded {@code tileset/foliage.bin} records
      * @throws IllegalArgumentException if the map width does not fit a WORD
      */
@@ -212,21 +213,21 @@ public final class Foliage {
     }
 
     /**
-     * @return {@code true} if procedural IDs, anchors and flags have been populated, {@code false} otherwise
+     * @return {@code true} if the grid is populated, by population or from a saved game, {@code false} otherwise
      */
     public boolean isGridPopulated() {
         return this.gridPopulated;
     }
 
     /**
-     * @return {@code true} if rendering floats and image state are available, {@code false} otherwise; always {@code false}
+     * @return {@code true} if the rendering state of the cells is kept, {@code false} otherwise; always {@code false}
      */
     public boolean hasRenderingState() {
         return false;
     }
 
     /**
-     * @return {@code true} if the represented unit-creation phase remains active, {@code false} otherwise
+     * @return {@code true} if the initialization phase is active, until {@link #finishInitialization}, {@code false} otherwise
      */
     public boolean isInitializationActive() {
         return this.initializationActive;
@@ -256,7 +257,7 @@ public final class Foliage {
 
     /**
      * @param tileIndex the cell index
-     * @return the stored unsigned anchor index
+     * @return the stored unsigned index of the anchor cell
      */
     public int getAnchor(int tileIndex) {
         return Short.toUnsignedInt(this.anchors[tileIndex]);
@@ -272,14 +273,15 @@ public final class Foliage {
 
 
     /**
-     * Adds the installed SD population inputs to a freshly cleared context.
+     * Loads the population inputs from the installed SD data: the distribution records, the frame extents of the definitions and the megatile IDs
+     * of the terrain groups.
      *
      * @param distribution  the tileset's FOL records
-     * @param animation     the selected SD foliage ANIM file
+     * @param animation     the selected SD foliage anim file
      * @param terrainGroups the tileset's CV5 records
-     * @throws IllegalStateException         if the context is not fresh
+     * @throws IllegalStateException         if the grid is populated, initialization ended or the inputs are already loaded
      * @throws IllegalArgumentException      if the CV5 data is incomplete or a definition references an absent animation
-     * @throws UnsupportedOperationException if a definition has no integral footprint extent
+     * @throws UnsupportedOperationException if a definition's footprint width or height is not an integer from {@code 1} to {@code 256}
      */
     public void loadPopulationData(byte @NotNull [] distribution, byte @NotNull [] animation, byte @NotNull [] terrainGroups) {
         if (!this.initializationActive || this.gridPopulated || this.distribution != null) {
@@ -324,13 +326,15 @@ public final class Foliage {
     }
 
     /**
-     * Populates the simulation fields after map units and before starting units. The two INI distribution settings affect excluded rendering floats
-     * only.
+     * Populates the grid after the map units are created and before the start units. A tile whose megatile passes the distribution probability
+     * anchors one definition, drawn among those whose footprint and exclusion radius fit; the other cells of the footprint become alias cells.
+     * <p>
+     * The two INI distribution settings change only rendering values, which are not kept.
      *
-     * @param map        the normalized terrain owned by the world
-     * @param masterSeed the master seed read by the local foliage generator
-     * @throws IllegalStateException    if the context is not in the prepopulation phase or its inputs are missing
-     * @throws IllegalArgumentException if the map does not fit the grid or a tile references absent CV5 memory
+     * @param map        the map whose tiles are populated
+     * @param masterSeed the seed of the local generator; {@code 0} seeds it with {@code 1}
+     * @throws IllegalStateException    if the grid is populated, initialization ended or the inputs are not loaded
+     * @throws IllegalArgumentException if the map does not fit the grid or a tile has no CV5 entry
      */
     public void populate(@NotNull GameMap map, int masterSeed) {
         int mapHeight = map.getHeight();
@@ -511,11 +515,11 @@ public final class Foliage {
 
 
     /**
-     * Applies the inactive-animation path after population. Population sets occupancy bits without enabling the rendering flag. A cell with that flag
-     * cannot be updated without its animation state.
+     * Runs the animation update of the populated grid, which leaves cells without an active animation unchanged. Population never sets the
+     * animation flag; a cell with it would need the animation state that is not kept.
      *
      * @throws IllegalStateException         if the grid has not been populated
-     * @throws UnsupportedOperationException if a rendering-activated tile requires its animation fields
+     * @throws UnsupportedOperationException if a cell has an active animation
      */
     public void updateInactiveAnimations() {
         if (!this.gridPopulated) {
@@ -533,24 +537,24 @@ public final class Foliage {
 
 
     /**
-     * Ends the represented phase before later gameplay and rendering updates.
+     * Ends the initialization phase ({@link #isInitializationActive}).
      */
     public void finishInitialization() {
         this.initializationActive = false;
     }
 
     /**
-     * Marks a resource's tile footprint blocked and not animated.
+     * Marks the foliage footprints over a resource's tile footprint blocked and not animated.
      * <p>
-     * Before population, IDs of {@code 0} select definition {@code 0} and a grid width of {@code 0} repeats identical rows. After population,
-     * alias cells resolve their anchor. Floating comparisons skip zero, negative and NaN definition extents. Registration remains available after
-     * initialization, including for a geyser restored from a destroyed refinery.
+     * Each tile resolves an alias cell to its anchor and marks the footprint of the anchor's definition. Before population every ID is {@code 0},
+     * so every tile uses definition {@code 0}, and a grid width of {@code 0} marks one row. A definition with a zero, negative or NaN extent marks
+     * nothing. The method also works after initialization, as for a geyser restored from a destroyed refinery.
      *
      * @param left   the DWORD left tile coordinate
      * @param upper  the DWORD upper tile coordinate
      * @param width  the unsigned DWORD footprint width
      * @param height the unsigned DWORD footprint height
-     * @throws UnsupportedOperationException if the footprint or a definition extent exceeds the represented storage
+     * @throws UnsupportedOperationException if the footprint is negative, a definition extent is infinite or above {@code 65536}, or a cell lies outside the {@code 65536}-cell allocation
      */
     public void markResourceFootprint(int left, int upper, int width, int height) {
         if (height == 0 || width == 0) {
@@ -606,7 +610,7 @@ public final class Foliage {
 
     /**
      * Writes one cell into its saved {@code 24}-byte record of the foliage part: the ID, anchor and flag WORDs, then the renderer's state
-     * read from a saved game (zero for a game that was never loaded).
+     * read from a saved game; without a loaded saved game the renderer's bytes are left unchanged.
      *
      * @param cell   the cell index
      * @param record the record, little-endian, at offset {@code 0}
@@ -670,7 +674,7 @@ public final class Foliage {
 
     /**
      * Writes the stored cells, the grid size, the random state, whether the grid is populated and the phase. The definitions and the population
-     * inputs are the map's.
+     * inputs come from the map and are not written.
      *
      * @param writer the writer of the snapshot
      */
@@ -706,10 +710,11 @@ public final class Foliage {
     }
 
     /**
-     * Mixes the definitions, the population inputs, the stored cells and the phase into a simulation hash.
+     * Mixes the map width, the random state, the grid size, the definitions, the population inputs, the stored cells and the phase into a state
+     * hash.
      *
-     * @param hash the preceding simulation hash
-     * @return the hash including supplied definitions, stored flags and phase
+     * @param hash the preceding state hash
+     * @return the hash including these values
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.mapWidth;

@@ -26,7 +26,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Registers the SC:R hooks and calls the hook points the SC:R systems own. The SC:R systems run the generic places of the simulation (movement
- * destinations, order updates, production queues, the unit lifecycle) and call the hooks registered there instead of branching on the SC:R
+ * destinations, order updates, production queues, the unit lifecycle) and call the hooks registered there; they hold no branch for the SC:R
  * computer players or the psi providers.
  * <p>
  * {@link #register} adds the SC:R hooks, in native call order per point: the computer player hooks ({@link ComputerHooks}), the trap cloaking
@@ -39,7 +39,7 @@ import org.jetbrains.annotations.NotNull;
  * {@link #getCollisionRules}. A mod adds further hooks after them. The SC:R points ({@link ScrHookPoints}, the native unit lifecycle among them)
  * are fired through this class; an instance resolves the lists of the points once, when the SC:R game attaches.
  * <p>
- * Determinism contract: the hooks of a point run in registration order inside the simulation frame, at the caller's point; with no hook a
+ * Determinism contract: the hooks of a point run in registration order inside the frame, at the caller's point; with no hook a
  * notification does nothing, a transport pickup test answers {@code false}, a transport capacity stays the space the type provides, two
  * colliding units block each other and units on the same layer block a placement.
  */
@@ -265,7 +265,7 @@ public final class ScrHooks {
      * Announces that the order timer of a burrowed unit with a computer record elapsed ({@link #BURROWED_TIMER}).
      *
      * @param unit             the burrowed unit
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
+     * @param instructionLimit the instruction limit of each iscript run a hook starts
      */
     public void notifyBurrowedTimer(@NotNull Unit unit, int instructionLimit) {
         HookList<BurrowedTimerHook> hooks = this.burrowedTimerHooks;
@@ -323,7 +323,7 @@ public final class ScrHooks {
      * Announces that a unit has a new owner ({@link ScrHookPoints#UNIT_ADOPTED}).
      *
      * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
+     * @param instructionLimit the instruction limit of each iscript run a hook starts
      */
     public void notifyAdopted(@NotNull Unit unit, int instructionLimit) {
         HookList<UnitAdoptedHook> hooks = this.adoptedHooks;
@@ -337,7 +337,7 @@ public final class ScrHooks {
      * Announces that the owner change of a unit is finished ({@link ScrHookPoints#UNIT_OWNER_CHANGED}).
      *
      * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
+     * @param instructionLimit the instruction limit of each iscript run a hook starts
      */
     public void notifyOwnerChanged(@NotNull Unit unit, int instructionLimit) {
         HookList<UnitOwnerChangedHook> hooks = this.ownerChangedHooks;
@@ -364,7 +364,7 @@ public final class ScrHooks {
      * Asks the remains hooks ({@link ScrHookPoints#UNIT_REMAINS}) in registration order until one keeps the unit.
      *
      * @param unit             the dying unit
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
+     * @param instructionLimit the instruction limit of each iscript run a hook starts
      * @return {@code true} if a hook keeps the unit, which ends its death, {@code false} otherwise
      */
     public boolean notifyRemains(@NotNull Unit unit, int instructionLimit) {

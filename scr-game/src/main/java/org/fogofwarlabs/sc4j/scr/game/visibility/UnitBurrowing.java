@@ -133,7 +133,7 @@ public final class UnitBurrowing {
      * unchanged ({@link #canUnburrow}).
      *
      * @param unit             the burrowing or burrowed unit
-     * @param instructionLimit the order activation budget
+     * @param instructionLimit the instruction limit of each iscript run the order starts
      */
     public void unburrowUnit(@NotNull Unit unit, int instructionLimit) {
         if (!this.canUnburrow(unit)) {
@@ -149,13 +149,14 @@ public final class UnitBurrowing {
     }
 
     /**
-     * Advances stopping, facing and animation before completing the burrow.
+     * Advances the Burrowing order: the unit stops, turns to its burrow direction and plays the burrow animation, then it is burrowed, gets the
+     * Cloak secondary order and takes the Burrowed order.
      * <p>
      * Completing the burrow removes the status-effect overlays but keeps the effects: the Defensive Matrix overlay is removed by damage of its own
      * health, after which the matrix gets its health and timer back.
      *
      * @param unit             the burrowing unit
-     * @param instructionLimit the order and script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @throws NullPointerException  if the world was built without game data
      * @throws IllegalStateException if the unit has no sprite once it has stopped moving
      */
@@ -262,7 +263,7 @@ public final class UnitBurrowing {
      * morph; any other burrowed unit with a computer record lets its computer player cast a spell or pick a target every {@code 7} frames.
      *
      * @param unit             the burrowed unit
-     * @param instructionLimit the order activation budget
+     * @param instructionLimit the instruction limit of each iscript run the order starts
      */
     public void updateBurrowed(@NotNull Unit unit, int instructionLimit) {
         int baseType = this.game.getBaseType(unit);
@@ -278,7 +279,7 @@ public final class UnitBurrowing {
 
             this.game.getOrders().completeOrder(unit, instructionLimit);
         } else if (unit.getComputerRecord() != null && unit.getOrderTimer() == 0) {
-            // A burrowed unit with a computer record casts a spell or picks a target every seven frames.
+            // The hooks run with the order timer already restarted.
             unit.setOrderTimer(BURROWED_COMPUTER_DELAY);
             this.game.getHooks().notifyBurrowedTimer(unit, instructionLimit);
         }
@@ -288,12 +289,12 @@ public final class UnitBurrowing {
      * Advances the unburrow animation and restores movement, images and the idle order.
      * <p>
      * The first state restores the elevation and collision, clears the burrowed sprite flag and the secondary order, starts the unburrow animation
-     * and plays its sound; the next marks the unit undetected and zeroes its detection countdown. When the animation is done, the unit gets its
-     * movement state, its own sprite type, its status-effect overlays, its carried image and its direction back; the last state queues the idle order
-     * when no order is queued and finishes the order.
+     * and plays its sound; the next marks the unit undetected and zeroes its visibility update countdown. When the animation is done, the unit
+     * gets its movement state, its own sprite type, its status-effect overlays, its carried image and its direction back; the last state queues
+     * the idle order when no order is queued and finishes the order.
      *
      * @param unit             the unburrowing unit
-     * @param instructionLimit the order and script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if the unit has no sprite
      * @throws UnsupportedOperationException if the game has no unit finder when the unburrowing starts

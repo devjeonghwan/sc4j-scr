@@ -32,7 +32,7 @@ final class ClientCameraTest {
     private static final int WIDE_WINDOW_WIDTH = 1920;
     private static final int WIDE_WINDOW_HEIGHT = 1080;
     /**
-     * The game screen columns of the wide window in standard definition.
+     * The game screen columns of the wide window in SD.
      */
     private static final int STANDARD_DEFINITION_GAME_LEFT = 240;
     private static final int STANDARD_DEFINITION_GAME_RIGHT = 1680;

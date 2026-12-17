@@ -47,7 +47,7 @@ final class UnitTechnologyTest {
      */
     private static final int FIRST_PLAYER = SelectedUnitScenario.FIRST_PLAYER;
     /**
-     * The pool index of the unit of the selected-unit game.
+     * The pool slot of the unit of the selected-unit game.
      */
     private static final int UNIT_POOL_INDEX = SelectedUnitScenario.UNIT_POOL_INDEX;
     /**

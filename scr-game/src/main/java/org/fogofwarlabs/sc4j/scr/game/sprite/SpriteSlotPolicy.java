@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * the tail back when the head was the tail and clears the slot's links, of the free list and of the row list; a freed slot goes right after the
  * head (the tail when the head was the tail), or becomes head and tail of an empty list with its links unchanged; added slots replace the free list
  * with the first added slot as head and tail, every further one inserted right after the head. The size of the engine free list is not kept. An
- * allocated sprite that a memory write linked in as the first free slot is handed out again ({@link #getAllocatedSlotRule()}).
+ * allocated sprite that an EUD write linked in as the first free slot is handed out again ({@link #getAllocatedSlotRule()}).
  */
 final class SpriteSlotPolicy extends NativeFreeListPolicy {
     /**

@@ -21,9 +21,9 @@ import java.io.IOException;
 
 /**
  * Executes recorded commands at their frame boundary: the native command dispatcher. A command runs as the engine command type of its type byte
- * ({@link ScrCommandType}, created by {@link NativeCommandTable} and found in an engine {@link CommandRegistry}), for the record its issuer
- * resolves to. Selection requires established pool and context state; malformed payloads remain command barriers. Live turn validation is
- * outside this executor.
+ * ({@link ScrCommandType}, created by {@link NativeCommandTable} and found in an engine {@link CommandRegistry}), for the player slot its issuer
+ * resolves to. A selection command requires an initialized world and unit selection. A command with a malformed payload is not executed and
+ * {@link #execute} throws. The executor does not validate live turns.
  */
 public final class ReplayCommandExecutor implements ReplayCommandHandler {
     /**
@@ -68,8 +68,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Runs Restart Game, recorded or received in a turn: outside a network session it ends the game ({@link GameEnd#RESTART}); in a network
-     * session it does nothing.
+     * Runs Restart Game, recorded or received in a turn: outside a multiplayer game it ends the game ({@link GameEnd#RESTART}); in a multiplayer
+     * game it does nothing.
      *
      * @param game the simulation state
      * @throws IllegalStateException if the game has no trigger context
@@ -153,7 +153,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
     /**
      * Sets the replay viewer's playback that Pause and Resume commands pause and continue and Replay Seek commands seek.
-     * Without one (a live game, a headless run) Pause and Resume only change the game-paused state and Replay Seek does
+     * Without one (a live game, a headless run) Pause and Resume only change the paused state of the game and Replay Seek does
      * nothing.
      *
      * @param playbackControl the viewer's playback, or {@code null} for none
@@ -164,7 +164,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
 
     /**
-     * Checks whether the command and its current represented issuer are supported. Production requirements are checked during execution.
+     * Checks whether the command's type, payload and issuer are supported. Production requirements are checked when the command runs.
      *
      * @param game    the simulation state
      * @param command the replay command
@@ -338,6 +338,9 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
     /**
      * Executes the command before the simulation advances the current frame.
+     * <p>
+     * A command whose issuer resolves to the extended player records ({@link ReplayCommandIssuer.Status#UNRESOLVED_EXTENDED_RECORDS}) is
+     * skipped.
      *
      * @param game    the simulation state
      * @param command the replay command
@@ -373,11 +376,13 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Executes a command of a received turn as its sender's player record, with the record's command player; a sender without
-     * a record runs as the neutral player with its slot as the command player.
+     * Executes a command of a received turn as its sender's player slot.
+     * <p>
+     * A received turn runs as the player slot its sender's network player ID names, with that player's command player. A sender without a
+     * player slot runs as the neutral player, with {@code senderSlot} as the command player.
      *
      * @param game       the simulation state
-     * @param senderSlot the sender's player record, {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} for a sender without one
+     * @param senderSlot the sender's player slot, {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} for a sender without one
      * @param command    the received command
      * @throws UnsupportedOperationException if the command payload is unsupported, or the unit pool is not initialized
      */
@@ -420,8 +425,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      *
      * @param <C>           the command class
      * @param game          the SC:R game
-     * @param player        the engine player of the issuing record
-     * @param commandPlayer the command player of the issuing record
+     * @param player        the engine player of the issuing player slot
+     * @param commandPlayer the command player of the issuing player slot
      * @param type          the command type, one of this dispatcher's types
      * @param command       the command
      */
@@ -483,15 +488,15 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command that pauses or resumes adds a notice
-     * without decrementing the initial pause count to the game's pause notices ({@link InterfaceLink#getPauseNotices()}) and ends the local
-     * interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
+     * Applies Pause or Resume outside a multiplayer game and keeps the playback state from Pause to Resume. Each command that pauses or
+     * resumes adds a notice without decrementing the initial pause count to the game's pause notices ({@link InterfaceLink#getPauseNotices()})
+     * and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
      *
      * @param game  the simulation state
      * @param slot  the issuing player slot
      * @param pause whether the command pauses or resumes playback
      * @throws IllegalStateException         if the game has no trigger context
-     * @throws UnsupportedOperationException if the game is a multiplayer session
+     * @throws UnsupportedOperationException if the game is a multiplayer game
      */
     void pauseOrResume(@NotNull Game game, int slot, boolean pause) {
         ScrTriggerContext triggers = game.getTriggerContext();

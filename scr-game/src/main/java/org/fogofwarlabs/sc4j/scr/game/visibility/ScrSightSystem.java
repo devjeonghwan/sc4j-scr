@@ -19,9 +19,9 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the sight and fog state of one SC:R game that every peer shares: the sight coverage, with the shared vision masks and the sight records
+ * Holds the sight and fog state of one SC:R game that every machine shares: the sight coverage, with the shared vision masks and the sight records
  * of every radius, which world initialization installs once the map is attached. The local player's vision ({@link LocalVision}) differs between
- * peers and stays with the game.
+ * machines and stays with the game.
  * <p>
  * The SC:R game creates its sight system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the sight coverage through this system and its snapshot holds the parts of the coverage that change after world initialization: the

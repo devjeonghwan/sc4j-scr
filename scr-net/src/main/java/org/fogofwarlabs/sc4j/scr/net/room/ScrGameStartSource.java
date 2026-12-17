@@ -105,7 +105,7 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
     }
 
     /**
-     * Creates the native player ids of the started game's participants at this machine.
+     * Creates the network player IDs of the started game's participants at this machine.
      *
      * @return the created {@link NativePeerIds} instance
      * @throws IllegalStateException if the game has not started

@@ -41,7 +41,7 @@ import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
 /**
- * Shows LAN lobby players, teams, observers, map details and chat, and submits authorized lobby changes.
+ * Shows the lobby of a LAN or Beacon.Link room: players, teams, observers, map details and chat; submits the lobby changes the player may make.
  * <p>
  * Hosts start games after player, race and map checks. Lobby updates drive countdowns and game requests; refusal, departure and timeout errors
  * return to the game list (the channel chat over Beacon.Link) after the message closes. A LAN game of the launch options
@@ -96,7 +96,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int START_FRAME = 11;
 
     /**
-     * The player grid column shares for percent, name, race, color and latency.
+     * The player grid column shares for percent, name, race, colour and latency.
      */
     private static final float PERCENT_SHARE = 0.06f;
     private static final float NAME_SHARE = 0.40f;
@@ -213,7 +213,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull String SPACE = " ";
 
     /**
-     * The record indexes of the observer slots.
+     * The room slot indexes of the observer slots.
      */
     private static final @NotNull List<Integer> OBSERVER_RECORDS = IntStream.range(PlayerTable.PLAYABLE_PLAYER_SLOTS, LobbyTable.RECORDS)
                                                                             .boxed()
@@ -224,23 +224,23 @@ public final class GameLobbyScreen extends GlueScreen {
                                                                   "lobbyScreen_random"};
 
     /**
-     * The selectable color IDs, with Random first.
+     * The selectable colour IDs, with Random first.
      */
     private static final int @NotNull [] COLORS = {LobbyTable.COLOR_DEFAULT, 15, 0, 10, 4, 5, 9, 7, 16, 17, 12, 8, 2, 1, 18, 13, 3, 19, 6, 20, 21};
     /**
-     * The color-name text colors in the order of {@link #COLORS}.
+     * The colour-name text colours in the order of {@link #COLORS}.
      */
     private static final int @NotNull [] COLOR_TEXT = {0xFFFFFFFF, 0xFFC4E4FF, 0xF40404FF, 0xECC4B0FF, 0xF88C14FF, 0x703014FF, 0xFCFC7CFF, 0xFCFC38FF,
                                                        0x808000FF, 0xD2F53CFF, 0x74A47CFF, 0x088008FF, 0x2CB494FF, 0x0C48CCFF, 0x0000E6FF, 0x7290B8FF,
                                                        0x88409CFF, 0xF032E6FF, 0xCCE0D0FF, 0x808080FF, 0x3C3C3CFF};
     /**
-     * The hovered and expanded color-name text colors in the order of {@link #COLORS}.
+     * The hovered and expanded colour-name text colours in the order of {@link #COLORS}.
      */
     private static final int @NotNull [] COLOR_HOVER = {0xFFFFFFFF, 0xFFF7FBFF, 0xFC2F2FFF, 0xF6E3D9FF, 0xF9A446FF, 0x9B431CFF, 0xFDFDAEFF,
                                                         0xFDFD6AFF, 0xB3B300FF, 0xDDF76DFF, 0x93B899FF, 0x0BB00BFF, 0x42D1AFFF, 0x1A5DF2FF,
                                                         0x1A1AFFFF, 0x94ABC9FF, 0xA456B9FF, 0xF362ECFF, 0xECF3EDFF, 0x9A9A9AFF, 0x565656FF};
     /**
-     * The color names in the order of {@link #COLORS}.
+     * The colour names in the order of {@link #COLORS}.
      */
     private static final @NotNull String @NotNull [] COLOR_KEYS = {"lobbyScreen_Random", "lobbyScreen_Pink", "lobbyScreen_Red",
                                                                    "lobbyScreen_Tan", "lobbyScreen_Orange", "lobbyScreen_Brown",
@@ -268,7 +268,7 @@ public final class GameLobbyScreen extends GlueScreen {
     /**
      * Checks whether every occupied player slot has selected a race.
      *
-     * @param records the lobby records by slot
+     * @param records the player records by room slot index
      * @return {@code true} if no occupied player slot has the unselected race, {@code false} otherwise
      */
     static boolean areRacesChosen(@NotNull IntFunction<MeleeGameSetup.PlayerRecord> records) {
@@ -360,7 +360,7 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Creates the Beacon.Link community part of the starting game: the channel chat of the client's network, with the install's texts.
+     * Creates the Beacon.Link community part of the starting game: the channel chat of the client's network, with the installed texts.
      *
      * @param glueContext the glue context, which holds the channel chat
      * @param client      the room client of the lobby
@@ -385,11 +385,11 @@ public final class GameLobbyScreen extends GlueScreen {
     private final @NotNull List<ComboBox> observers;
 
     /**
-     * The record index shown on each observer list, or {@code -1}.
+     * The room slot index shown on each observer list, or {@code -1}.
      */
     private final int @NotNull [] observerSlots;
     /**
-     * The slot record index shown on each line's name, race and color lists, or {@code -1}.
+     * The room slot index shown on each line's name, race and colour lists, or {@code -1}.
      */
     private final int @NotNull [] lineSlots;
     /**
@@ -571,7 +571,7 @@ public final class GameLobbyScreen extends GlueScreen {
     /**
      * Called after the dialog is loaded: hide, disable or fill controls here.
      * <p>
-     * Prepares the slot, race, color and observer lists and the chat input, reads the lobby's map and lays the slots out; over Beacon.Link
+     * Prepares the slot, race, colour and observer lists and the chat input, reads the lobby's map and lays the slots out; over Beacon.Link
      * the player's presence shows the player in a room. A launch options' game whose host failed shows the create game error, then the game
      * list.
      *
@@ -634,7 +634,7 @@ public final class GameLobbyScreen extends GlueScreen {
                 color.addItem(glueContext.getGluText().get(COLOR_KEYS[index]), COLORS[index], COLOR_TEXT[index], COLOR_HOVER[index]);
             }
 
-            // A color the map sets (MapSpecified, 0x17) is shown, never offered: it stands in as the placeholder.
+            // A colour the map sets (MapSpecified, 0x17) is shown, never offered: it stands in as the placeholder.
             color.setPlaceholder(glueContext.getGluText().get("lobbyScreen_MapSpecified"));
             this.colors.add(color);
         }
@@ -810,7 +810,7 @@ public final class GameLobbyScreen extends GlueScreen {
             return;
         }
 
-        // The slot lines follow the first slot record; lines built for other groups are built again.
+        // The slot lines follow the first room slot's record; lines built for other groups are built again.
         if (lobby.getState().compareTo(ScrGameRoom.State.LOBBY) < 0) {
             return;
         }
@@ -856,7 +856,7 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Lays the slot records out on the panel's lines by their groups ({@link #groupSlots}): each group's header and slots from the top, the
+     * Lays the room slots out on the panel's lines by their groups ({@link #groupSlots}): each group's header and slots from the top, the
      * observers' header and their lists at the bottom of the panel.
      */
     private void layoutSlots() {
@@ -960,11 +960,11 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Checks whether the local player may change a slot's race or color while the unsaved lobby is open.
+     * Checks whether the local player may change a slot's race or colour while the unsaved lobby is open.
      *
      * @param lobby the lobby
-     * @param slot  the slot record index
-     * @return {@code true} if the local player may change the slot's race and color, {@code false} otherwise
+     * @param slot  the room slot index
+     * @return {@code true} if the local player may change the slot's race and colour, {@code false} otherwise
      */
     private boolean canChange(@NotNull ScrGameRoom lobby, int slot) {
         ScrRoomClient client = this.getContext().getRoomClient();
@@ -1013,7 +1013,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @param text     the {@code gluAll} strings
      * @param groups   the slot groups of the lobby
      * @param comboBox the slot's name list, the dialog's control of the list
-     * @param index    the slot record index
+     * @param index    the room slot index
      */
     private void showNameList(@NotNull ScrGameRoom lobby,
                               @NotNull GluText text,
@@ -1140,8 +1140,8 @@ public final class GameLobbyScreen extends GlueScreen {
      * @param lobby    the lobby
      * @param text     the {@code gluAll} strings
      * @param title    the group's title
-     * @param slots    the slot record indexes of the group
-     * @param openType the record type of an open slot of the group
+     * @param slots    the room slot indexes of the group
+     * @param openType the player record type of an open slot of the group
      * @param texts    the action texts to add to
      * @param values   the action values to add to
      */
@@ -1188,7 +1188,7 @@ public final class GameLobbyScreen extends GlueScreen {
     /**
      * Runs a host slot action, confirming removal when a player occupies the target slot.
      *
-     * @param index  the slot record index
+     * @param index  the room slot index
      * @param action the action value of the name list
      */
     private void runNameAction(int index, int action) {
@@ -1429,7 +1429,7 @@ public final class GameLobbyScreen extends GlueScreen {
     /**
      * Called after the user changed the selection of a list or combo box, or the value of a slider.
      * <p>
-     * Runs a chosen slot action or submits a chosen race or color while the lobby is open.
+     * Runs a chosen slot action or submits a chosen race or colour while the lobby is open.
      *
      * @param control the control id
      */
@@ -1651,7 +1651,7 @@ public final class GameLobbyScreen extends GlueScreen {
         if (id >= FIRST_NAME && id < FIRST_NAME + this.lineCount) {
             int slot = this.lineSlots[id - FIRST_NAME];
 
-            // The percent column before the name, the latency bars after the color list.
+            // The percent column before the name, the latency bars after the colour list.
             this.drawDownloadPercent(canvas, slot, left - PERCENT_SHARE * panelWidth, top, PERCENT_SHARE * panelWidth);
             this.drawLatency(canvas,
                              slot,
@@ -1670,7 +1670,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * Draws a slot's map download percentage while it is incomplete.
      *
      * @param canvas the glue canvas
-     * @param slot   the slot record index, or {@code -1}
+     * @param slot   the room slot index, or {@code -1}
      * @param left   the left edge of the percent column
      * @param top    the top edge of the row
      * @param width  the width of the percent column
@@ -1705,7 +1705,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * Draws latency bars in the row, choosing green, yellow or red by their count.
      *
      * @param canvas the glue canvas
-     * @param slot   the slot record index, or {@code -1}
+     * @param slot   the room slot index, or {@code -1}
      * @param left   the left edge of the bars
      * @param top    the top edge of the row
      * @throws IOException if a bar image cannot be read
@@ -1845,7 +1845,7 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Drags the chat scroll bar or the chat selection.
      *
@@ -1900,7 +1900,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Releases the map preview first.
      */

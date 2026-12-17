@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 
 /**
  * Reads and sets the zoom of the local game view, which only the client that shows the game has. The zoom is local display state: no game state,
- * no machine input and no replay holds it, and it differs from peer to peer. The zoom is relative to the native scale, the scale at which the game
+ * no machine input and no replay holds it, and it differs between machines. The zoom is relative to the native scale, the scale at which the game
  * view shows the native {@code 480} game rows: {@code 1} the native scale, {@code 2} twice as near, {@code 0.5} twice as far. The client supplies
  * it while it shows a game, live or replayed ({@link InterfaceLink#getCameraZoom()}). The methods run on the thread that runs and draws the game.
  * <p>

@@ -24,7 +24,7 @@ public final class EditText {
      */
     public static final int CARET_BLINK_MILLISECONDS = 500;
     /**
-     * The highlighted caret glyph followed by the normal text color code.
+     * The highlighted caret glyph followed by the normal text colour code.
      */
     public static final @NotNull String CARET = "\u0004¦\u0001";
     /**
@@ -119,8 +119,8 @@ public final class EditText {
      * Sets the box the text is drawn in: the x of its first visible character and the width its characters wrap at
      * ({@link InterfaceText#CHARACTER_WRAP}). Before the first draw the box has no width and the drawn line holds the whole visible text.
      *
-     * @param textLeft  the left edge of the drawn text in interface pixels
-     * @param textWidth the width of the text box in interface pixels
+     * @param textLeft  the left edge of the drawn text in interface units
+     * @param textWidth the width of the text box in interface units
      */
     public void setTextBox(float textLeft, float textWidth) {
         this.textLeft  = textLeft;
@@ -233,7 +233,7 @@ public final class EditText {
      * @param text    the text
      * @param first   the index of the first drawn character
      * @param end     the index after the measured characters
-     * @param width   the room in interface pixels
+     * @param width   the room in interface units
      * @param measure the advance of a line's characters before an index as the line is drawn
      * @return {@code true} if the characters fit the room on the line, {@code false} otherwise
      */
@@ -249,7 +249,7 @@ public final class EditText {
      * from it and narrower than the room ({@link #canFitDrawnLine}).
      *
      * @param mode    the scroll mode
-     * @param width   the room in interface pixels
+     * @param width   the room in interface units
      * @param measure the advance of a line's characters before an index as the line is drawn
      */
     public void updateScroll(@NotNull ScrollMode mode, float width, @NotNull LineMeasure measure) {
@@ -377,7 +377,7 @@ public final class EditText {
     }
 
     /**
-     * Kills the caret timer (the control closes).
+     * Stops the caret timer when the control closes.
      */
     public void detach() {
         if (this.timers != null) {

@@ -3,8 +3,9 @@ package org.fogofwarlabs.sc4j.scr.data.type.button;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Identifies command-card conditions by their native function IDs, followed by SC:R's own conditions. The evaluator applies each
- * condition to the active unit, selection and player and returns an enabled, hidden or disabled state.
+ * Identifies the command-card conditions by the native function address that the button set table holds. SC:R's own conditions follow the
+ * native ones; their IDs are no function addresses. The evaluator applies each condition to the active unit, selection and player and returns
+ * an enabled, hidden or disabled state.
  */
 public enum ButtonCondition {
     /**

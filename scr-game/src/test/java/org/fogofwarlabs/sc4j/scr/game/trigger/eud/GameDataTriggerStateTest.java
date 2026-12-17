@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks trigger locations, switches, relations, victory states, counters and clocks.
+ * Checks trigger locations, switches, alliances, victory states, counters and clocks.
  */
 final class GameDataTriggerStateTest {
     private static final int GAME_DATA = 0x57F0F0;

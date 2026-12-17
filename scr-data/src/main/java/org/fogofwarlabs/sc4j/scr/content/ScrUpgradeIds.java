@@ -264,18 +264,18 @@ public final class ScrUpgradeIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is an upgrade ID, {@code false} otherwise
+     * @return {@code true} if the value is an upgrade ID or {@link #NONE}, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is an upgrade ID.
+     * Checks that a value is an upgrade ID or {@link #NONE}.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not an upgrade ID
+     * @throws IllegalArgumentException if the value is neither an upgrade ID nor {@link #NONE}
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {

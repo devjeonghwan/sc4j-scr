@@ -62,7 +62,7 @@ final class ScrGameViewTest {
     private static final int TILE_INSET = 4;
 
     /**
-     * Starts a melee game of a Terran local player against a Zerg computer on Bottleneck and runs its first frames.
+     * Starts a melee game of a Terran local player against a Zerg computer player on Bottleneck and runs its first frames.
      *
      * @return the started client session, which the caller closes
      * @throws IOException if the game cannot be started

@@ -164,7 +164,7 @@ final class LobbyChatLog {
     }
 
     /**
-     * One paragraph of the log: the sender's prefix (empty for a line without a sender), the shown text and their colors.
+     * One paragraph of the log: the sender's prefix (empty for a line without a sender), the shown text and their colours.
      */
     private static final class Line {
         private final @NotNull String prefix;
@@ -331,10 +331,10 @@ final class LobbyChatLog {
     }
 
     /**
-     * Returns the color of a Beacon.Link chat page's input prefix: the whispers' color while the input whispers, the senders' color otherwise.
+     * Returns the colour of a Beacon.Link chat page's input prefix: the whispers' colour while the input whispers, the senders' colour otherwise.
      *
      * @param chat the chat, or {@code null} before it opens
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @return the packed {@code 0xRRGGBBAA} colour
      */
     static int getInputPrefixColor(@Nullable ChannelChat chat) {
         boolean whispering = chat != null && chat.getWhisperTarget() != null;
@@ -532,7 +532,7 @@ final class LobbyChatLog {
 
 
     /**
-     * Adds a line in the page's sender and message colors.
+     * Adds a line in the page's sender and message colours.
      *
      * @param prefix the sender's prefix, empty for a line without a sender
      * @param text   the text
@@ -542,7 +542,7 @@ final class LobbyChatLog {
     }
 
     /**
-     * Adds a line in the page's sender and message colors whose text shows as its shown text does.
+     * Adds a line in the page's sender and message colours whose text shows as its shown text does.
      *
      * @param prefix the sender's prefix, empty for a line without a sender
      * @param text   the shown text
@@ -556,8 +556,8 @@ final class LobbyChatLog {
      *
      * @param prefix      the sender's prefix, empty for a line without a sender
      * @param text        the shown text
-     * @param prefixColor the packed {@code 0xRRGGBBAA} color of the prefix
-     * @param textColor   the packed {@code 0xRRGGBBAA} color of the text
+     * @param prefixColor the packed {@code 0xRRGGBBAA} colour of the prefix
+     * @param textColor   the packed {@code 0xRRGGBBAA} colour of the text
      */
     void add(@NotNull String prefix, @NotNull ShownChatText text, int prefixColor, int textColor) {
         this.add(new Line(prefix, text, prefixColor, textColor));
@@ -593,7 +593,7 @@ final class LobbyChatLog {
     }
 
     /**
-     * Adds this log to the chat's logs: the chat's recent entries and then each new entry are added in their kind's colors, each with its
+     * Adds this log to the chat's logs: the chat's recent entries and then each new entry are added in their kind's colours, each with its
      * shown text ({@link ChannelChatTexts#find}), which every log of the chat shares.
      *
      * @param chat  the chat

@@ -5,12 +5,12 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Stores the inspected map placement frame, mirroring and manual image-script preview state.
- * The preview uses {@link ImageScriptPreview} with the requested animation.
+ * Holds the inspection of the selected map placement: its shown GRP frame, its mirroring and its iscript preview
+ * ({@link ImageScriptPreview}) with the requested iscript animation.
  */
 final class UnitInspection {
     /**
-     * The highest animation ID the preview can request.
+     * The highest iscript animation the preview can request.
      */
     private static final int MAXIMUM_ANIMATION = 255;
 
@@ -55,7 +55,7 @@ final class UnitInspection {
     }
 
     /**
-     * @return the image script preview, or {@code null} when no preview is open
+     * @return the iscript preview, or {@code null} when no preview is open
      */
     @Nullable ImageScriptPreview getPreview() {
         return this.preview;
@@ -122,7 +122,7 @@ final class UnitInspection {
     }
 
     /**
-     * Starts the image script preview of the selected placement.
+     * Starts the iscript preview of the selected placement.
      *
      * @param session the session, or {@code null}
      * @return {@code true} if a placement was selected and its preview started, {@code false} otherwise

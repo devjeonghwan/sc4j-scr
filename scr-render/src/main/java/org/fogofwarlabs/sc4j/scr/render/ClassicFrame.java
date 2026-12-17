@@ -5,9 +5,10 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds one classic (SD) frame of an engine {@link SpriteSheet} on the sheet's full frame box: the palette indices and the
- * coverage of the frame rectangle at its place, zero elsewhere. The coverage marks the nonzero pixels: in a sheet imported
- * from a GRP, palette index {@code 0} is transparent
+ * Holds one SD frame of an engine {@link SpriteSheet} on the sheet's full frame box: the palette indices and the coverage of the
+ * frame rectangle at its place, zero elsewhere.
+ * <p>
+ * The coverage marks the nonzero pixels: in a sheet imported from a GRP, palette index {@code 0} is transparent
  * ({@link org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils}).
  */
 public final class ClassicFrame {

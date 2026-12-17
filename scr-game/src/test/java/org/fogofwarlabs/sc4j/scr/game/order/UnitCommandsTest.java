@@ -52,7 +52,7 @@ final class UnitCommandsTest {
      */
     private static final int WORKER_POSITION = WorkerCommandScenario.WORKER_POSITION;
     /**
-     * The pool indices of the worker and of the second unit of {@link WorkerCommandScenario}, a Mineral Field unless a test changes its type.
+     * The pool slots of the worker and of the second unit of {@link WorkerCommandScenario}, a Mineral Field unless a test changes its type.
      */
     private static final int WORKER_INDEX = WorkerCommandScenario.WORKER_POOL_INDEX;
     private static final int RESOURCE_INDEX = WorkerCommandScenario.RESOURCE_POOL_INDEX;
@@ -66,7 +66,7 @@ final class UnitCommandsTest {
     private static final int PAST_UNITS_DAT_TYPE = 230;
 
     /**
-     * The horizontal position past the map, whose width is {@code 1024} pixels.
+     * The horizontal position past the map, whose width is {@code 1024} map pixels.
      */
     private static final int OUT_OF_MAP_X = 1024;
     /**
@@ -128,7 +128,7 @@ final class UnitCommandsTest {
     private static final int TANK_POSITION_X = 200;
     private static final int MARINE_POSITION_X = 300;
     /**
-     * The pool indices of the siege tank, of its turret and of the enemy marine.
+     * The pool slots of the siege tank, of its turret and of the enemy marine.
      */
     private static final int TANK_INDEX = 1;
     private static final int TURRET_INDEX = 2;
@@ -194,7 +194,7 @@ final class UnitCommandsTest {
      */
     private static final int SELECTED_UNIT_PLAYER = SelectedUnitScenario.FIRST_PLAYER;
     /**
-     * The pool index of the unit of the selected-unit game.
+     * The pool slot of the unit of the selected-unit game.
      */
     private static final int SELECTED_UNIT_INDEX = SelectedUnitScenario.UNIT_POOL_INDEX;
 

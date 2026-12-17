@@ -17,7 +17,7 @@ import java.util.Set;
  * Describes an image a mod adds after the native {@code images.dat} entries ({@link ScrAddedGraphics}): its engine identity, one value per
  * {@code images.dat} field and its frames.
  * <p>
- * The values start as a copy of a native base image of the installed data (draw function, color shift, turns, script, overlay files); the mod then
+ * The values start as a copy of a native base image of the installed data (draw function, colour shift, turns, script, overlay files); the mod then
  * changes the values it wants, typically the script ({@link ImagesDat#ISCRIPT}, a native or added script id). The overlay files (attack, damage,
  * special, landing and liftoff dust, shield) stay the base image's; the overlay opcodes read them by the image's frame numbers unless the image has
  * its own offsets of the table ({@link Builder#setOverlayOffsets}). The frames are the mod's own files ({@link ScrModGraphics}); without them the

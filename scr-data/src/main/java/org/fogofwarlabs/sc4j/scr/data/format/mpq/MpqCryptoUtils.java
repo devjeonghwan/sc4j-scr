@@ -106,7 +106,7 @@ public final class MpqCryptoUtils {
     }
 
     /**
-     * Computes the hash table index of the given file name.
+     * Computes the hash table offset hash of the given file name; masked by the hash table size minus one, it is the first entry the lookup visits.
      *
      * @param fileName the file name
      * @return the hash table offset hash
@@ -116,7 +116,7 @@ public final class MpqCryptoUtils {
     }
 
     /**
-     * Computes the hash table index of the given file name.
+     * Computes the hash table offset hash of the given file name; masked by the hash table size minus one, it is the first entry the lookup visits.
      *
      * @param fileName the raw file name bytes
      * @return the hash table offset hash
@@ -230,7 +230,7 @@ public final class MpqCryptoUtils {
     }
 
     /**
-     * Decrypts the given little-endian bytes.
+     * Decrypts the given little-endian bytes into a new array; the given bytes stay unchanged.
      * <p>
      * Only full {@code 4}-byte blocks are decrypted; trailing bytes that do not form a complete block are kept as they are.
      *

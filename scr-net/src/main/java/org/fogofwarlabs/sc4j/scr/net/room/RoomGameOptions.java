@@ -93,10 +93,10 @@ public final class RoomGameOptions {
     /**
      * Creates a {@link RoomGameOptions} instance.
      *
-     * @param typeId         the type id
-     * @param leagueId       the league id
-     * @param subtypeId      the sub type id (Top vs Bottom: the number of top slots)
-     * @param subtypeValue   the sub type value
+     * @param typeId         the game type ID
+     * @param leagueId       the league ID
+     * @param subtypeId      the subtype ID (Top vs Bottom: the number of top slots)
+     * @param subtypeValue   the subtype value
      * @param options        the eleven option bytes
      * @param victoryValue   the victory value
      * @param resourcesValue the resources value
@@ -125,14 +125,14 @@ public final class RoomGameOptions {
     }
 
     /**
-     * @return the type id
+     * @return the game type ID
      */
     public int getTypeId() {
         return this.typeId;
     }
 
     /**
-     * @return the sub type id; Top vs Bottom's number of top slots
+     * @return the subtype ID; Top vs Bottom's number of top slots
      */
     public int getSubTypeId() {
         return this.subtypeId;

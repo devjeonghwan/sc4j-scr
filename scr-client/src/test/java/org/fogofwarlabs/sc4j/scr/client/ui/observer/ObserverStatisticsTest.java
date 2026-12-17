@@ -22,7 +22,7 @@ final class ObserverStatisticsTest {
 
     private static final int MINERALS = 50;
     /**
-     * The shown minerals one tick after {@link #MINERALS} became the target of a count of {@code 0}: {@code 50 / 16 + 1}.
+     * The shown minerals one interface tick after {@link #MINERALS} became the target of a count of {@code 0}: {@code 50 / 16 + 1}.
      */
     private static final int MINERALS_AFTER_ONE_TICK = 4;
     /**

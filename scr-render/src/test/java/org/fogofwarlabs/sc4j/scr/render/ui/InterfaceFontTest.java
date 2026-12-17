@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the text color codes of {@link InterfaceFont} and that its measures as an engine {@link Font} and with a scaled {@link TextStyle}
+ * Checks the text colour codes of {@link InterfaceFont} and that its measures as an engine {@link Font} and with a scaled {@link TextStyle}
  * without kerning equal its own measures.
  */
 final class InterfaceFontTest {
@@ -33,7 +33,7 @@ final class InterfaceFontTest {
 
     private static final @NotNull String @NotNull [] FONTS = {"font8", "font10", "font14", "font16", "font16x"};
     /**
-     * A line with a color code switch and a restore, measured by the native and the engine path.
+     * A line with a colour code switch and a restore, measured by the native and the engine path.
      */
     private static final @NotNull String ENGINE_TEXT = "Ag\u0006W\u00011";
     /**

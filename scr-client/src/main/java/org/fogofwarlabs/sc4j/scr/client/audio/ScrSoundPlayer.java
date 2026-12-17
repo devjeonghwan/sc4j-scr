@@ -19,8 +19,8 @@ import org.jetbrains.annotations.Nullable;
  * A sound plays by the native values the game took when it raised it ({@link ScrSoundValues}): its sound id, an entry of the sound table or a
  * sound past it that a game plugin gives, and its voice, which the speech channel rule compares.
  * <p>
- * The client mutes the player for the game loops it presents without sound ({@link #setAudible}), such as the loops of an unpaced fast forward;
- * the loops it does not present play no sound by the tick effect journal ({@link TickEffects#setPresenting}).
+ * The client mutes the player for the frames it presents without sound ({@link #setAudible}), such as the frames of an unpaced fast forward;
+ * the frames it does not present play no sound by the tick effect journal ({@link TickEffects#setPresenting}).
  */
 public final class ScrSoundPlayer implements SoundPlayer {
     private final @NotNull ClientSoundPlayback playback;
@@ -51,7 +51,7 @@ public final class ScrSoundPlayer implements SoundPlayer {
     }
 
     /**
-     * Sets whether the player plays the sounds it gets, for the game loops the client presents without sound.
+     * Sets whether the player plays the sounds it gets, for the frames the client presents without sound.
      *
      * @param audible whether the sounds play
      */

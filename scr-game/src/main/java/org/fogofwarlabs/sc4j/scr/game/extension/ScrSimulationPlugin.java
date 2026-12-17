@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The per-game state of a {@link ScrSimulationExtension}. A plugin reads and changes the game through the {@link Game} it was created for; its
- * methods other than {@link #close()} run on the thread that runs the game, inside the routines that call them, in the same order on every peer
+ * methods other than {@link #close()} run on the thread that runs the game, inside the routines that call them, in the same order on every machine
  * and in every replay of the game. A plugin keeps the simulation deterministic: it draws no numbers from the game's random generator and keeps
  * its own generator, seeded from the game's seed, for its own draws. Its state reaches a saved game only through the parts a saved-game layout
  * adds ({@link SaveLayout#createModParts}); a plugin whose game must not be saved says so ({@link #allowsSave()}), and a plugin whose game's
@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * wrote, into the plugin its extension created for the game the snapshot is restored into. It reads within the SC:R game system's part of the
  * snapshot ({@link Game#readSnapshot}): after the entity pools, and before the systems registered after the SC:R game system, the trigger
  * context and its EUD address space included, are restored; so it reads only its own state there and looks at no other part of the game. The
- * state hash covers the state of a plugin that is also a {@link StateHashContributor}, which mixes the state that is the same on every peer, as
+ * state hash covers the state of a plugin that is also a {@link StateHashContributor}, which mixes the state that is the same on every machine, as
  * the last part of the game's shared state hash ({@link ScrGamePluginSystem#contributeStateHash}); it covers no state of any other plugin.
  * <p>
  * Decisions ({@link #decide}) run inside the routine that offers them, which continues with the values the plugin leaves in the decision
@@ -170,7 +170,7 @@ public interface ScrSimulationPlugin {
      * the creation of the game failed after the plugin was created. The plugin releases what it holds; no other method is called afterwards. An
      * owner that never closes the game, such as an engine replay player that is never closed, never calls it.
      * <p>
-     * Called outside the simulation, on the thread of the game's owner, after the game's last frame; not in the same order on every peer. The
+     * Called outside the simulation, on the thread of the game's owner, after the game's last frame; not in the same order on every machine. The
      * plugin changes no game state here.
      */
     default void close() {

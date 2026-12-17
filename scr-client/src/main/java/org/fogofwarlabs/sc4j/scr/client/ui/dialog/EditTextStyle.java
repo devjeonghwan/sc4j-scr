@@ -4,13 +4,13 @@ import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The look of an edit text drawn by {@link ControlPainterUtils#drawEditText}. The classic look of a dialog's edit control draws in the text color
- * code with the caret glyph within its text. The web-panel look of a page's text input draws in a packed color with the page's caret
+ * The look of an edit text drawn by {@link ControlPainterUtils#drawEditText}. The classic look of a dialog's edit control draws in the text colour
+ * code with the caret glyph within its text. The web-panel look of a page's text input draws in a packed colour with the page's caret
  * ({@link WebPanelStyleUtils#drawCaret}) after its text, hidden while text is selected.
  */
 public abstract class EditTextStyle {
     /**
-     * The classic look of a dialog's edit control: the text color code {@link DialogPainter#CODE_TEXT} and the caret glyph within the text.
+     * The classic look of a dialog's edit control: the text colour code {@link DialogPainter#CODE_TEXT} and the caret glyph within the text.
      */
     public static final @NotNull EditTextStyle CLASSIC = new Classic();
 
@@ -19,7 +19,7 @@ public abstract class EditTextStyle {
      */
     private static final class Classic extends EditTextStyle {
         /**
-         * Draws a text of the edit text in the look's color.
+         * Draws a text of the edit text in the look's colour.
          *
          * @param painter the painter
          * @param slot    the font slot
@@ -75,14 +75,14 @@ public abstract class EditTextStyle {
         /**
          * Creates a {@link WebPanel} instance.
          *
-         * @param color the packed {@code 0xRRGGBBAA} text color
+         * @param color the packed {@code 0xRRGGBBAA} text colour
          */
         private WebPanel(int color) {
             this.color = color;
         }
 
         /**
-         * Draws a text of the edit text in the look's color.
+         * Draws a text of the edit text in the look's colour.
          *
          * @param painter the painter
          * @param slot    the font slot
@@ -137,7 +137,7 @@ public abstract class EditTextStyle {
     /**
      * Creates an {@link EditTextStyle} instance of the web-panel look of a page's text input.
      *
-     * @param color the packed {@code 0xRRGGBBAA} text color
+     * @param color the packed {@code 0xRRGGBBAA} text colour
      * @return the created {@link EditTextStyle} instance
      */
     public static @NotNull EditTextStyle createWebPanel(int color) {
@@ -152,7 +152,7 @@ public abstract class EditTextStyle {
     }
 
     /**
-     * Draws a text of the edit text in the look's color.
+     * Draws a text of the edit text in the look's colour.
      *
      * @param painter the painter
      * @param slot    the font slot

@@ -58,7 +58,7 @@ final class UnitWarpingTest {
     private static final int BUILDING_POSITION = 320;
 
     /**
-     * The unit pool index of the warping building.
+     * The unit pool slot of the warping building.
      */
     private static final int BUILDING_POOL_INDEX = 1;
 

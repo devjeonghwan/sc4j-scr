@@ -19,13 +19,13 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * Holds the read-only classic code constants of Remastered's type-7 EUD regions, read from the installed SC:R
- * 1.23.10.13515 executable.
+ * Holds the read-only data of the type-7 classic regions, read from the installed StarCraft: Remastered 1.23.10.13515
+ * executable: the classic code constants, the Storm archive records and the initial bytes of the wider type-7 regions.
  * <p>
- * Reads the executable's {@code .rdata} runs of {@code 8}-byte (classic address, DWORD) records. Each {@code 4}-byte type-7 base below
+ * Reads the executable's {@code .rdata} runs of {@code 8}-byte (classic address, DWORD) records. Each {@code 4}-byte type-7 base
  * occurs there exactly once as the address of a record inside a run, and its DWORD is served as the region's content. No
- * value is embedded here. They are read from the user's executable after checking its file version and the record
- * structure. If the executable is missing, has another version or the structure does not match, loading returns
+ * value is embedded here: all of them are read from the installed executable after checking its file version and the
+ * record structure. If the executable is missing, has another version or the structure does not match, loading returns
  * {@code false}. Writes replace the region's stored DWORD ({@link ClassicCodeConstantRegion}).
  */
 public final class NativeCodeConstants {
@@ -405,7 +405,7 @@ public final class NativeCodeConstants {
     }
 
     /**
-     * Finds the image file offset of a classic virtual range: the offset in the first section whose raw bytes hold the whole range.
+     * Finds the image file offset of a virtual address range: the offset in the first section whose raw bytes hold the whole range.
      *
      * @param buffer  the little-endian executable image
      * @param address the virtual address of the range
@@ -515,9 +515,8 @@ public final class NativeCodeConstants {
     }
 
     /**
-     * Tells whether the Storm archive records the emulation builds its archive list from are known: the zlib stream of the
-     * executable inflated to its stored size, chunks of a tag byte, a DWORD length and the bytes, three per archive (tag
-     * {@code % 10}: {@code 1} the MPQ header, {@code 2} the block table, {@code 3} the hash table).
+     * Tells whether the Storm archive records that the emulation builds its archive list from are known
+     * ({@link #parseStormArchives}).
      *
      * @return {@code true} if the Storm archive records are known, {@code false} otherwise
      */
@@ -526,7 +525,7 @@ public final class NativeCodeConstants {
     }
 
     /**
-     * @return the retained Storm archive records, which may precede a failed reload
+     * @return the retained Storm archive records, which a failed reload keeps from the previous load
      * @throws UnsupportedOperationException if no Storm archive array is currently retained
      */
     public byte @NotNull [] getStormArchives() {
@@ -540,9 +539,8 @@ public final class NativeCodeConstants {
     }
 
     /**
-     * Returns the initial bytes of a type-7 region. The emulation attaches a buffer to each type-7 region from the
-     * type-7 records of the executable (the host of a region is found by base and size); the records are the classic 1.16
-     * data at those addresses ({@link #parseSnapshot}).
+     * Returns the initial bytes of a type-7 region, found by base and size. The emulation fills the buffer of each type-7
+     * region from these records, which hold the classic 1.16 data at those addresses ({@link #parseSnapshot}).
      *
      * @param address the region base
      * @param size    the region size

@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The game messages of an engine network game: the network game's messages ({@link PeerMessages}) on the channel {@value #CHANNEL}, each
- * participant addressed by its native network id ({@link NativePeerIds}).
+ * participant addressed by its network player ID ({@link NativePeerIds}).
  * <p>
  * The game thread that polls the network game calls it.
  *
@@ -32,7 +32,7 @@ public final class EngineGameChat<A> implements ScrGameChat {
      * Creates an {@link EngineGameChat} instance.
      *
      * @param game    the started network game
-     * @param peerIds the native network ids of the game's participants
+     * @param peerIds the network player IDs of the game's participants
      */
     public EngineGameChat(@NotNull NetworkGame<A> game, @NotNull NativePeerIds peerIds) {
         this.game    = game;
@@ -68,10 +68,10 @@ public final class EngineGameChat<A> implements ScrGameChat {
     }
 
     /**
-     * Sends a packet to the participants of chosen native network ids; the local participant and an id no participant holds are skipped.
+     * Sends a packet to the participants of chosen network player IDs; the local participant and an ID no participant holds are skipped.
      *
      * @param packet    the packet
-     * @param playerIds the recipients' native network ids
+     * @param playerIds the recipients' network player IDs
      * @return {@code true} if the packet was sent, {@code false} before the start or once this machine left
      */
     @Override
@@ -100,7 +100,7 @@ public final class EngineGameChat<A> implements ScrGameChat {
     }
 
     /**
-     * Takes the received packets of the channel, each with its sender's native network id.
+     * Takes the received packets of the channel, each with its sender's network player ID.
      *
      * @return the packets in arrival order, empty before the start or once this machine left
      */

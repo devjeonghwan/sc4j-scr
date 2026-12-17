@@ -37,7 +37,7 @@ final class UnitSlidingTest {
     private static final int SATURATED_PATH_COUNTDOWN = 255;
 
     /**
-     * The path ages below and at the age from which a zero-speed slide no longer continues on its path.
+     * The path ages below and at the age from which a zero-speed slide stops following its path.
      */
     private static final int YOUNG_PATH_AGE = 149;
     private static final int OLD_PATH_AGE = 150;

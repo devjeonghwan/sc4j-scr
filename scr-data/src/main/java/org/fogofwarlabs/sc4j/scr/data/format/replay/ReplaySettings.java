@@ -51,7 +51,7 @@ public final class ReplaySettings extends GameSettings {
      * @param tournamentMode            whether tournament mode is enabled
      * @param victoryConditionValue     the victory condition value
      * @param startingMinerals          the starting minerals
-     * @param startingGas               the unverified field at header offset {@code 0x9c}
+     * @param startingGas               the raw field at header offset {@code 0x9c}, named starting gas
      * @param createMeleeUnitsForPlayer per-player melee starting unit flags (8 entries)
      */
     public ReplaySettings(long subtypeValue,

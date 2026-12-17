@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks which values name a player and the slot each player id maps to after the records changed.
+ * Checks which values name a player and the slot each network player ID maps to after the records changed.
  */
 final class PlayerSlotsTest {
     private static final int RECORDS = PlayerTable.PLAYABLE_PLAYER_SLOTS + PlayerTable.OBSERVER_SLOTS;
@@ -26,7 +26,7 @@ final class PlayerSlotsTest {
     private static final int OBSERVER_SLOT = 9;
     private static final int FIRST_GAME_RECORD_AFTER_PLAYERS = PlayerTable.PLAYABLE_PLAYER_SLOTS;
     /**
-     * The slot of a player id that no record holds.
+     * The slot of a network player ID that no record holds.
      */
     private static final int NO_SLOT = -1;
 

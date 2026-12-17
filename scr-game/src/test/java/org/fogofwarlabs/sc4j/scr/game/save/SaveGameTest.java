@@ -42,7 +42,7 @@ import java.util.*;
 /**
  * Checks the local relation table that a saved game holds after it is read into a started replay or live game and the fog metadata that the reader
  * registers for its secondary thingies, and compares the saved games that SC4J writes and reads with the native saves made at the same frame of the
- * replayed game. The table is read and written at its offset in the saved game structure, whose layout is part of the save file format.
+ * replayed game. The table is read and written at its offset in the saved game structure, whose layout is part of the saved game format.
  */
 @RequiresInstallation
 final class SaveGameTest {
@@ -109,7 +109,7 @@ final class SaveGameTest {
     private static final int SETTINGS_COUNT = 19;
 
     /**
-     * The mask of the unit type word of a secondary thingy's life.
+     * The mask of the unit type WORD of a secondary thingy's life.
      */
     private static final int WORD_MASK = 0xFFFF;
 
@@ -298,7 +298,7 @@ final class SaveGameTest {
      * Collects the fog sprites of the active secondary thingies.
      *
      * @param thingies the secondary thingies
-     * @return the unit type word of each thingy's life by the pool index of its sprite
+     * @return the unit type WORD of each thingy's life by the pool index of its sprite
      */
     private static @NotNull Map<Integer, Integer> collectFogSprites(@NotNull SpriteEffectPool thingies) {
         Map<Integer, Integer> fogSprites = new TreeMap<>();

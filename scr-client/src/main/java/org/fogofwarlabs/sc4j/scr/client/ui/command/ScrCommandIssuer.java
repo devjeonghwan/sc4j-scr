@@ -20,9 +20,9 @@ import java.util.function.Consumer;
 
 /**
  * Issues the commands of the SC:R game interface as an engine {@link CommandIssuer}: the native command types of a command registry
- * ({@link #getCommandType}), submitted for the player whose console is shown. The input to command steps are the engine
- * {@link StandardCommandIssuer}'s, over the console's selection, the interface mode's targeting and the SC:R picker; the one standard issuer
- * asks for the shown player at each use, so it follows the console when it shows another player (a replay viewer switching players).
+ * ({@link #getCommandType}), submitted for the player whose console is shown. The steps from input to command are those of one engine
+ * {@link StandardCommandIssuer} over the console's selection, the interface mode's targeting and the SC:R picker. The standard issuer asks for
+ * the shown player at each use, so it follows the console when the console shows another player (a replay viewer switching players).
  * <p>
  * The command card, the map clicks, the hotkeys, the minimap pings and the selections submit through it; the sink decides where the commands
  * go (the outgoing turn of a live game, the replay viewer's refusal).

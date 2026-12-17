@@ -358,7 +358,7 @@ public final class MainMenuScreen extends GlueScreen {
     /**
      * Draws one control.
      * <p>
-     * The status panel's rule is a one-pixel line in the panel rule color; other controls use the glue painter.
+     * The status panel's rule is a one-pixel line in the panel rule colour; other controls use the glue painter.
      *
      * @param canvas  the glue canvas
      * @param control the control

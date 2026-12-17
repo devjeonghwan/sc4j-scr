@@ -19,7 +19,7 @@ final class GameCheatsScenario {
      */
     private static final int TERRAIN_GROUP_COUNT = 3;
     /**
-     * The bytes of one fixture megatile: its minitile words.
+     * The bytes of one fixture megatile: its minitile WORDs.
      */
     private static final int TERRAIN_MEGATILE_BYTES = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW * Short.BYTES;
 

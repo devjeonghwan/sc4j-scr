@@ -10,12 +10,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Loads the main glue palette and its text color table from {@code tfont.pcx}.
- * Codes {@code 2} through {@code 7} use the first six entries; the remaining codes use palette index {@code 0}.
+ * Loads the text colour table of a glue palette folder from its {@code tfont.pcx}.
+ * Codes {@code 2} through {@code 7} take the colour of pixel {@code 8 * (code - 2) + 1}; the other codes take palette index {@code 0}.
  */
 public final class GluePalette {
     /**
-     * The number of codes ({@code 0..31}) of the text color table.
+     * The number of codes ({@code 0..31}) of the text colour table.
      */
     public static final int CODE_COUNT = 32;
 
@@ -27,7 +27,7 @@ public final class GluePalette {
     private static final @NotNull String TEXT_FONT_FILE = "/tfont.pcx";
 
     /**
-     * An 8-bit PCX image with its {@code 256}-color palette.
+     * An 8-bit PCX image with its {@code 256}-colour palette.
      */
     public static final class IndexedImage {
         private static final int HEADER_SIZE = 128;
@@ -112,7 +112,7 @@ public final class GluePalette {
 
         /**
          * @param index the palette index, clamped to {@code 0..255}
-         * @return the packed {@code 0xRRGGBBAA} palette color
+         * @return the packed {@code 0xRRGGBBAA} palette colour
          */
         public int getColor(int index) {
             int offset = Math.clamp(index, 0, MAXIMUM_INDEX) * RGB_SIZE;
@@ -153,15 +153,15 @@ public final class GluePalette {
     }
 
     /**
-     * @param code a color code {@code 0..31}
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @param code a colour code {@code 0..31}, taken modulo {@code 32}
+     * @return the packed {@code 0xRRGGBBAA} colour
      */
     public int getCodeColor(int code) {
         return this.codeColors[Math.floorMod(code, CODE_COUNT)];
     }
 
     /**
-     * @return the packed colors of codes {@code 0..31}
+     * @return the packed colours of codes {@code 0..31}
      */
     public int @NotNull [] getCodeColors() {
         return this.codeColors.clone();
@@ -169,9 +169,9 @@ public final class GluePalette {
 
 
     /**
-     * Creates a {@link GluePalette} instance with other text colors.
+     * Creates a {@link GluePalette} instance with other text colours.
      *
-     * @param codeColors the packed colors of codes {@code 0..31}, for example {@link InterfaceText#GAME_CODE_COLORS}
+     * @param codeColors the packed colours of codes {@code 0..31}, for example {@link InterfaceText#GAME_CODE_COLORS}
      * @return the created {@link GluePalette} instance
      */
     public @NotNull GluePalette createWithCodeColors(int @NotNull [] codeColors) {

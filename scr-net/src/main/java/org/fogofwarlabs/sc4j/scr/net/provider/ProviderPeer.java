@@ -6,12 +6,14 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetSocketAddress;
 
 /**
- * Retains one provider participant with per-class sequence state, identity, timing and departure information.
- * The local participant can have no network address; newly constructed channels start at sequence zero.
+ * Holds one peer of a provider session: its sequence state per packet class, its network player ID and name, its timing and its departure.
+ * <p>
+ * Times are values of the session clock in milliseconds. The local player's own record has no address. Every channel starts at sequence
+ * {@code 0}.
  */
 public final class ProviderPeer {
     /**
-     * The ID of a peer that has no player slot yet.
+     * The network player ID of a peer that has no player slot yet.
      */
     public static final int UNKNOWN_ID = 0xFF;
 
@@ -69,7 +71,7 @@ public final class ProviderPeer {
      * Creates a {@link ProviderPeer} instance with an unknown ID and all sequences at {@code 0}.
      *
      * @param address      the provider address, or {@code null} for the local player's own record
-     * @param creationTime the creation tick (stored as the last receive tick)
+     * @param creationTime the creation time, stored as the last receive time
      */
     ProviderPeer(@Nullable InetSocketAddress address, int creationTime) {
         this.address  = address;
@@ -124,16 +126,16 @@ public final class ProviderPeer {
     }
 
     /**
-     * @return the player ID, {@link #UNKNOWN_ID} before the peer has a slot
+     * @return the network player ID, {@link #UNKNOWN_ID} before the peer has a slot
      */
     public int getId() {
         return this.id;
     }
 
     /**
-     * Sets the player ID; a known ID also becomes the former ID.
+     * Sets the network player ID; a known ID also becomes the former ID.
      *
-     * @param id the player ID, {@link #UNKNOWN_ID} for none
+     * @param id the network player ID, {@link #UNKNOWN_ID} for none
      */
     void setId(int id) {
         this.id = id;
@@ -208,7 +210,7 @@ public final class ProviderPeer {
     }
 
     /**
-     * @return the tick of the last packet received from this peer directly (relayed packets do not count)
+     * @return the time of the last packet received from this peer directly (relayed packets do not count)
      */
     public int getLastReceiveTime() {
         return this.lastReceiveTime;
@@ -292,9 +294,9 @@ public final class ProviderPeer {
     }
 
     /**
-     * Sets the tick of the last resend request for this player's overdue turn.
+     * Sets the time of the last resend request for this player's overdue turn.
      *
-     * @param stallTime the tick of the last resend request
+     * @param stallTime the time of the last resend request
      */
     void setStallTime(int stallTime) {
         this.stallTime = stallTime;
@@ -353,7 +355,7 @@ public final class ProviderPeer {
     /**
      * Starts the next keep-alive ping.
      *
-     * @param now the current tick
+     * @param now the current time
      * @return the new ping ID
      */
     int startPing(int now) {
@@ -370,7 +372,7 @@ public final class ProviderPeer {
      *
      * @param id        the ping ID of the answer, ignored when absent
      * @param idPresent {@code true} if the answer carries a ping ID
-     * @param now       the current tick
+     * @param now       the current time
      */
     void receivePong(int id, boolean idPresent, int now) {
         if (idPresent) {
@@ -387,7 +389,7 @@ public final class ProviderPeer {
     }
 
     /**
-     * Clears the flags, keeps the ID as the former ID and sets the ID to {@link #UNKNOWN_ID}.
+     * Clears the flags, keeps the network player ID as the former ID and sets the ID to {@link #UNKNOWN_ID}.
      */
     void clearId() {
         this.flags    = 0;

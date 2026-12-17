@@ -14,8 +14,8 @@ import java.io.IOException;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Holds the SC:R skin of the world pass: the selected graphics (classic SD, or an HD quality whose image set carries the HD or Carbot skin) and
- * the scene backends that draw it, the classic backend for the renderer in use and the HD backend of the loaded map. The selection reaches the
+ * Holds the SC:R skin of the world pass: the selected graphics (SD, or an HD quality whose image set carries the HD or Carbot skin) and
+ * the scene backends that draw it, the SD backend for the renderer in use and the HD backend of the loaded map. The selection reaches the
  * engine world view only through the SC:R world layers of {@link ScrWorldPass}.
  */
 public final class WorldSkin {
@@ -28,7 +28,7 @@ public final class WorldSkin {
     /**
      * Creates a {@link WorldSkin} instance with the given graphics and no scene backend yet.
      *
-     * @param quality the HD quality, or {@code null} for the classic graphics
+     * @param quality the HD quality, or {@code null} for the SD graphics
      */
     public WorldSkin(HdRenderAssets.@Nullable Quality quality) {
         this.quality           = quality;
@@ -39,7 +39,7 @@ public final class WorldSkin {
     }
 
     /**
-     * @return the selected HD quality, or {@code null} for the classic graphics
+     * @return the selected HD quality, or {@code null} for the SD graphics
      */
     public HdRenderAssets.@Nullable Quality getQuality() {
         return this.quality;
@@ -48,7 +48,7 @@ public final class WorldSkin {
     /**
      * Sets the selected graphics and closes the HD scene backend of the previous selection.
      *
-     * @param quality the HD quality, or {@code null} for the classic graphics
+     * @param quality the HD quality, or {@code null} for the SD graphics
      */
     public void setQuality(HdRenderAssets.@Nullable Quality quality) {
         this.closeHdScene();
@@ -91,12 +91,12 @@ public final class WorldSkin {
 
 
     /**
-     * Returns the classic scene backend for the renderer, creating it again for the loaded map when the renderer changed.
+     * Returns the SD scene backend for the renderer, creating it again for the loaded map when the renderer changed.
      *
      * @param renderer  the world renderer in use
      * @param resources the game's resources, which the backend reads its images from (with the images the mods add)
      * @param tileset   the loaded map's tileset
-     * @return the classic scene backend
+     * @return the SD scene backend
      */
     public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
         if (this.classicScene == null || !this.classicScene.isDrawingWith(renderer)) {
@@ -177,7 +177,7 @@ public final class WorldSkin {
     }
 
     /**
-     * Closes the classic scene backend, if one is open.
+     * Closes the SD scene backend, if one is open.
      */
     public void closeClassicScene() {
         if (this.classicScene != null) {

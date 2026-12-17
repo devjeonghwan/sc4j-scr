@@ -199,7 +199,7 @@ final class PlayerDepartureTest {
      */
     private static final int LEAVING_SLOT = 0;
     /**
-     * The slot of the player whose relation commands the replay records.
+     * The slot of the player whose alliance and vision commands the replay records.
      */
     private static final int REMAINING_SLOT = 1;
     /**

@@ -8,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Carries the values of one SC:R order dispatch ({@link UnitOrders}) to the steps of an {@link ScrOrderBehavior}: the player type of the unit's
- * owner for this frame and the instruction budget of each animation script invocation, with the engine game, its order system and a scratch
- * target for the engine contract.
+ * owner for this frame and the instruction limit of each iscript run, with the engine game, its order system and a scratch target for the engine
+ * contract.
  * <p>
  * The dispatcher keeps one context and sets its values before it runs the steps of a unit; a subunit runs with the values of its parent. A step
  * reads the context only during its call.
@@ -22,7 +22,8 @@ public final class ScrOrderContext implements OrderContext {
     private int instructionLimit;
 
     /**
-     * Creates a {@link ScrOrderContext} instance for one game, with player type {@code 0} and budget {@code 0} until the dispatcher sets them.
+     * Creates a {@link ScrOrderContext} instance for one game, with player type {@code 0} and instruction limit {@code 0} until the dispatcher
+     * sets them.
      *
      * @param game the SC:R game of the dispatcher
      */
@@ -68,7 +69,7 @@ public final class ScrOrderContext implements OrderContext {
     }
 
     /**
-     * @return the instruction limit of each animation program run the behavior starts, which it also passes to the order system when it changes an order
+     * @return the instruction limit of each iscript run the behavior starts, which it also passes to the order system when it changes an order
      */
     public int getInstructionLimit() {
         return this.instructionLimit;
@@ -78,7 +79,7 @@ public final class ScrOrderContext implements OrderContext {
      * Sets the values of the next dispatch.
      *
      * @param ownerPlayerType  the player type of the unit's owner for this frame
-     * @param instructionLimit the instruction budget of each animation script invocation
+     * @param instructionLimit the instruction limit of each iscript run
      */
     public void set(int ownerPlayerType, int instructionLimit) {
         this.ownerPlayerType  = ownerPlayerType;

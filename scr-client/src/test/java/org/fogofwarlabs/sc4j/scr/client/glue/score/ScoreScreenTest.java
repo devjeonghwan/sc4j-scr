@@ -79,7 +79,7 @@ final class ScoreScreenTest {
     private static final @NotNull String HUMAN_NAME = "Human";
     private static final @NotNull String COMPUTER_NAME = "Computer";
     /**
-     * The slot name of a single-player computer, which takes no row, and the force name of a row outside UMS games.
+     * The slot name of a single-player computer, which takes no row, and the force name of a row outside Use Map Settings games.
      */
     private static final @NotNull String NO_SLOT_NAME = "";
     private static final @NotNull String NO_FORCE_NAME = "";
@@ -282,7 +282,7 @@ final class ScoreScreenTest {
             names[human]    = HUMAN_NAME;
             names[computer] = NO_SLOT_NAME;
 
-            // Single player: a computer without a slot name takes no row; no force names outside UMS.
+            // Single-player game: a computer without a slot name takes no row; no force names outside Use Map Settings.
             List<ScoreScreen.Row> rows = ScoreScreen.collectRows(new ScrGameView(game), names, COMPUTER_NAME, false, null);
 
             Assertions.assertNotNull(findPlayerRow(rows, human));

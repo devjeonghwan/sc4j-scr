@@ -16,7 +16,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Initializes completion effects before placement, then applies completed-unit accounting and initial orders.
+ * Completes a unit in two steps: before placement it fills the completed unit's vitals, button set and building image or direction; after
+ * placement it applies the completed-unit accounting, cloaking and visibility, notifies the hooks and issues the initial order.
  */
 public final class UnitCompletion {
     /**
@@ -40,7 +41,7 @@ public final class UnitCompletion {
      */
     private static final int FIXED_POINT_SHIFT = 8;
     /**
-     * The mask of the BYTE type of the owner player record.
+     * The mask of the player type BYTE of the owner.
      */
     private static final int BYTE_MASK = 0xFF;
 
@@ -56,13 +57,14 @@ public final class UnitCompletion {
     }
 
     /**
-     * Initializes a completed unit before placement: completes it in the unit registry, fills its hit points, shields and button set, and
-     * initializes its building image or its direction.
+     * Initializes a completed unit before placement: completes it in the unit registry when the creation uses one, fills the hit points and
+     * shields of a unit with build time left, writes its button set, and runs the built image of a grounded building, or turns any other unit that
+     * can turn to its initial direction and shows a map doodad.
      *
      * @param creation         the unit creation inputs
      * @param unit             the constructed unit
-     * @param instructionLimit the checked script instruction limit
-     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} or a completed building has no sprite
+     * @param instructionLimit the checked iscript instruction limit
+     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} and not an added type, or a completed building has no sprite
      * @throws IllegalStateException         if the unit registry is missing
      * @throws NullPointerException          if the world was built without game data
      */
@@ -123,13 +125,13 @@ public final class UnitCompletion {
     }
 
     /**
-     * Completes a placed unit: updates the unit accounting, cloaks and shows the unit, notifies the hooks, issues the initial order and updates
-     * the strength tables.
+     * Completes a placed unit: updates the unit accounting, cloaks and shows the unit, notifies the hooks and the simulation plugins, issues the
+     * initial order for the owner's player type and updates the strength tables.
      *
      * @param creation         the unit creation inputs
      * @param unit             the constructed and placed unit
-     * @param ownerPlayerType  the BYTE type read from the original owner player record
-     * @param instructionLimit the checked script instruction limit
+     * @param ownerPlayerType  the player type BYTE of the owner
+     * @param instructionLimit the checked iscript instruction limit
      * @throws UnsupportedOperationException if the unit accounting, the unit sprite or the strength tables are absent, or the unit pool is not initialized
      * @throws NullPointerException          if the world was built without game data
      */

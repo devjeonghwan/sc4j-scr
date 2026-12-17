@@ -239,10 +239,11 @@ public final class UnitCloaking {
 
 
     /**
-     * Queues the Arbiter idle order and starts cloaking nearby units.
+     * Issues the Arbiter's idle order when it has no queued order, gives an Arbiter that is not a hallucination the Cloak Nearby Units secondary
+     * order and finishes the order.
      *
      * @param unit             the Arbiter
-     * @param instructionLimit the order budget
+     * @param instructionLimit the instruction limit of each iscript run the orders start
      * @throws NullPointerException if the world was built without game data
      */
     public void updateInitializeArbiter(@NotNull Unit unit, int instructionLimit) {
@@ -261,7 +262,8 @@ public final class UnitCloaking {
     }
 
     /**
-     * Sustains the cloak of the owner's units within the Arbiter's air weapon range.
+     * Sustains the cloak of the owner's units within the Arbiter's air weapon range: buildings, units of a type exempt from cloaking fields,
+     * hallucinations, powerups and warping units stay out.
      * <p>
      * A unit without an air weapon uses the range of the none weapon ({@link UnitTargeting#getWeaponMaximumRange}).
      *
@@ -390,7 +392,8 @@ public final class UnitCloaking {
     }
 
     /**
-     * Removes and decloaks units no longer kept cloaked this frame; refreshes the cloak of the remaining units.
+     * Unlinks and decloaks the units that no source keeps cloaked this frame (a cloak counter of {@code 0}); refreshes the cloak of the remaining
+     * units.
      */
     public void updateCloakedUnits() {
         for (Unit unit = this.firstCloakedUnit; unit != null; ) {
@@ -551,7 +554,7 @@ public final class UnitCloaking {
 
     /**
      * Updates detection flags and removes references held by players that lose detection. A unit the local player stops detecting leaves the local
-     * selection and hides its solid circle.
+     * selection and hides its selection circle.
      *
      * @param unit the cloaked or burrowed unit
      * @throws IllegalStateException if the local player stops detecting the unit and the unit has no sprite
@@ -577,7 +580,7 @@ public final class UnitCloaking {
             this.removeUndetectedReferences(unit, removed);
         }
 
-        // A unit the local player stops detecting leaves the local selection and loses its solid circle.
+        // A unit the local player stops detecting leaves the local selection and loses its selection circle.
         int comparisonMask = this.game.getLocalVision().getComparisonMask();
 
         if (((previous ^ flags) & comparisonMask) == 0 || (flags & comparisonMask) != 0) {
@@ -594,11 +597,11 @@ public final class UnitCloaking {
     }
 
     /**
-     * Drops the references to a unit that players no longer detect: the mask is cut to the twelve player bits, and for each set bit, players
+     * Drops the references to a unit that players stop detecting: the mask is cut to the twelve player bits, and for each set bit, players
      * {@code 0..11} in order, every unit of that player's owner list drops its references to the unit. The detection DWORD itself may hold any bits
      * (an EUD write, or {@code 0xFFFFFFFF} from the unit initialization); bits from {@code 12} up select no owner list.
      *
-     * @param unit    the unit that is no longer detected
+     * @param unit    the unit that players stop detecting
      * @param removed the players that lost detection, one bit per player
      * @throws UnsupportedOperationException if the unit pool is not initialized
      */

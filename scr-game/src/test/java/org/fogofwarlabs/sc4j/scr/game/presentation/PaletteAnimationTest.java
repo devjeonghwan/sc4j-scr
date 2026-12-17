@@ -52,7 +52,7 @@ final class PaletteAnimationTest {
      */
     private static final int LAST_COLOR_OFFSET = 5;
     /**
-     * The cycle record offset of the source pointer, whose first byte is non-zero when the cycle has source colors.
+     * The cycle record offset of the source pointer, whose first byte is non-zero when the cycle has source colours.
      */
     private static final int SOURCE_OFFSET = 8;
     /**
@@ -103,19 +103,19 @@ final class PaletteAnimationTest {
      */
     private static final int FIRST_CYCLE = 0;
     /**
-     * The first palette color.
+     * The first palette colour.
      */
     private static final int FIRST_PALETTE_COLOR = 0;
     /**
-     * The second palette color.
+     * The second palette colour.
      */
     private static final int SECOND_PALETTE_COLOR = 1;
     /**
-     * The third palette color.
+     * The third palette colour.
      */
     private static final int THIRD_PALETTE_COLOR = 2;
     /**
-     * The color of a palette entry of the zeroed fixture palette that no update writes.
+     * The colour of a palette entry of the zeroed fixture palette that no update writes.
      */
     private static final int UNWRITTEN_COLOR = 0;
 
@@ -128,11 +128,11 @@ final class PaletteAnimationTest {
      */
     private static final int ENABLED_MARKER = 17;
     /**
-     * The source pointer byte of a cycle without source colors.
+     * The source pointer byte of a cycle without source colours.
      */
     private static final int NO_SOURCE = 0;
     /**
-     * The source pointer byte of a cycle that has source colors.
+     * The source pointer byte of a cycle that has source colours.
      */
     private static final int SOURCE_PRESENT = 1;
     /**
@@ -145,19 +145,19 @@ final class PaletteAnimationTest {
     private static final int IMMEDIATE_COUNTDOWN = 1;
 
     /**
-     * The first source color of the copied-input cycle.
+     * The first source colour of the copied-input cycle.
      */
     private static final int FIRST_SOURCE_COLOR = 1;
     /**
-     * The second source color of the copied-input cycle.
+     * The second source colour of the copied-input cycle.
      */
     private static final int SECOND_SOURCE_COLOR = 2;
     /**
-     * The source colors of the copied-input cycle.
+     * The source colours of the copied-input cycle.
      */
     private static final int COPIED_SOURCE_COLOR_COUNT = 2;
     /**
-     * A source color written into the supplied array after the decoding.
+     * A source colour written into the supplied array after the decoding.
      */
     private static final int CHANGED_SOURCE_COLOR = 77;
 
@@ -209,7 +209,7 @@ final class PaletteAnimationTest {
     private static final int SET_DIRTY = 1;
 
     /**
-     * The palette step that repeats a color index in every byte of the color.
+     * The palette step that repeats a colour index in every byte of the colour.
      */
     private static final int REPEATED_BYTE_STEP = 0x01010101;
 
@@ -218,7 +218,7 @@ final class PaletteAnimationTest {
      *
      * @param records the cycle records
      * @param palette the current palette
-     * @param sources the optional color sources in record order
+     * @param sources the optional colour sources in record order
      * @param dirty   the initial redraw flag
      * @return the decoded animation
      * @throws IllegalArgumentException if the source flag of a record does not match {@code sources}
@@ -277,7 +277,7 @@ final class PaletteAnimationTest {
         byte[] records = new byte[CAPTURE_RECORD_BYTES];
         int[][] sources = new int[CAPTURE_CYCLE_COUNT][];
 
-        // Cycle 0 writes its two source colors into palette colors 0 and 1 on every update.
+        // Cycle 0 writes its two source colours into palette colours 0 and 1 on every update.
         records[ENABLED_OFFSET]            = ENABLED_MARKER;
         records[PERIOD_OFFSET]             = EVERY_UPDATE_PERIOD;
         records[COUNTDOWN_OFFSET]          = IMMEDIATE_COUNTDOWN;

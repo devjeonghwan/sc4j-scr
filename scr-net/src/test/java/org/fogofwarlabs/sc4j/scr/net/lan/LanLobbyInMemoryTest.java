@@ -38,7 +38,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Verifies the {@link LanLobby} of a host and its joiners connected in memory: color requests, the ready room, the lobby timeout,
+ * Verifies the {@link LanLobby} of a host and its joiners connected in memory: colour requests, the ready room, the lobby timeout,
  * departures, force, race and slot changes, the placement of joining players, download percents and the game name's speed override.
  */
 final class LanLobbyInMemoryTest {
@@ -134,7 +134,7 @@ final class LanLobbyInMemoryTest {
     private static final int OVERRIDE_INDEX = 3;
     private static final int OVERRIDE_FRAME_DURATION = 21;
     /**
-     * The scenario entry of a map archive.
+     * The scenario entry of a map file.
      */
     private static final @NotNull String SCENARIO_ENTRY = "staredit\\scenario.chk";
     /**
@@ -192,7 +192,7 @@ final class LanLobbyInMemoryTest {
      */
     private static final int REFUSAL_MESSAGE = 0x4E;
     /**
-     * The ID of the host's slot table message {@code 0x5e}, which carries a player ID and its block.
+     * The ID of the host's slot table message {@code 0x5e}, which carries a network player ID and its block.
      */
     private static final int SLOT_TABLE_MESSAGE = 0x5E;
     /**
@@ -205,7 +205,7 @@ final class LanLobbyInMemoryTest {
      */
     private static final @NotNull String DEPARTED_NEW_NET_PLAYER = "3f02000000000000";
     /**
-     * A slot or player ID byte after the player IDs and before the observer IDs {@code 0x80..0x83}: it
+     * A slot or network player ID byte after the network player IDs and before the observer IDs {@code 0x80..0x83}: it
      * names no one.
      */
     private static final int UNNAMED_ID = 8;
@@ -222,7 +222,7 @@ final class LanLobbyInMemoryTest {
      */
     private static final byte MOVE_REQUEST_COMMAND = 0x38;
     /**
-     * The slot change command, which carries a slot, a player ID, a type, a race and a force.
+     * The slot change command, which carries a slot, a network player ID, a type, a race and a force.
      */
     private static final byte CHANGE_GAME_SLOT_COMMAND = 0x3E;
     /**
@@ -237,8 +237,8 @@ final class LanLobbyInMemoryTest {
     private static final int EXCESSIVE_PERCENT = 150;
 
     /**
-     * The colors the color tests request: one the host grants, the host's own, one in the host color's group of similar
-     * colors, one reserved on tileset {@code 1}, one for another player's slot and one in the lobby data.
+     * The colours the colour tests request: one the host grants, the host's own, one in the host colour's group of similar
+     * colours, one reserved on tileset {@code 1}, one for another player's slot and one in the lobby data.
      */
     private static final int GRANTED_COLOR = 3;
     private static final int HOST_COLOR = 0xD;
@@ -247,7 +247,7 @@ final class LanLobbyInMemoryTest {
     private static final int OTHER_SLOT_COLOR = 5;
     private static final int LOBBY_DATA_COLOR = 4;
     /**
-     * The color of a slot that holds no granted color.
+     * The colour of a slot that holds no granted colour.
      */
     private static final int DEFAULT_COLOR = 0x16;
 
@@ -713,7 +713,7 @@ final class LanLobbyInMemoryTest {
      * @param network     the network
      * @param client      the client
      * @param firstPacket the index of the client's first packet looked at
-     * @param player      the player ID the slot table names
+     * @param player      the network player ID the slot table names
      * @return {@code true} if the client sent the player's slot table, {@code false} otherwise
      */
     private static boolean hasSentSlotTable(@NotNull InMemoryLanScenario network, int client, int firstPacket, int player) {
@@ -736,7 +736,7 @@ final class LanLobbyInMemoryTest {
      * Creates the bytes of a slot change command {@code 0x3e}.
      *
      * @param slot   the slot
-     * @param player the player ID byte
+     * @param player the network player ID byte
      * @param type   the type
      * @param race   the race
      * @param force  the force
@@ -960,14 +960,14 @@ final class LanLobbyInMemoryTest {
         network.host.changeColor(LanLobby.OWN_SLOT, HOST_COLOR);
         network.run(SETTLE_MILLISECONDS);
 
-        // 1 is in 0xD's group of similar colors.
+        // 1 is in 0xD's group of similar colours.
         network.requireJoinerLobby().changeColor(LanLobby.OWN_SLOT, SIMILAR_COLOR);
         network.run(SETTLE_MILLISECONDS);
 
         Assertions.assertEquals(DEFAULT_COLOR, network.host.getColor(JOINER_SLOT));
         Assertions.assertEquals(DEFAULT_COLOR, network.requireJoinerLobby().getColor(JOINER_SLOT));
 
-        // The reserved color 0xE and, on tileset 1, 0x14 and 0x15 are never granted.
+        // The reserved colour 0xE and, on tileset 1, 0x14 and 0x15 are never granted.
         network.requireJoinerLobby().changeColor(LanLobby.OWN_SLOT, RESERVED_COLOR);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1665,9 +1665,9 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that only the host's slot change {@code 0x3e} runs, and only when its slot names a player or an observer slot and its player ID
-     * a player, an observer or no one ({@code 0xff}): a host's command with the slot or the player ID {@code 8} and a joiner's own command
-     * change no record; the host's valid command does.
+     * Checks that only the host's slot change {@code 0x3e} runs, and only when its slot names a player or an observer slot and its network
+     * player ID a player, an observer or no one ({@code 0xff}): a host's command with the slot or the network player ID {@code 8} and a joiner's
+     * own command change no record; the host's valid command does.
      */
     @Test
     void slot_change_runs_only_from_the_host_with_player_or_observer_ids() {
@@ -1770,7 +1770,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that the new net player command {@code 0x3f} names the player ID, not the slot: in a team game whose slot {@code 2} the host
+     * Checks that the new net player command {@code 0x3f} names the network player ID, not the slot: in a team game whose slot {@code 2} the host
      * closed, the joiner (player {@code 1}) lands in slot {@code 3} and the host's turn names player {@code 1}.
      */
     @Test

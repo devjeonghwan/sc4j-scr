@@ -27,8 +27,8 @@ public final class ScrHangarCapacityModifier extends ScrStatModifier {
     /**
      * Applies this modifier to a value, on the native values. A hero reads no upgrade storage.
      *
-     * @param player          the player slot index of the owner
-     * @param unitTypeIndex   the index of the unit type, its units.dat entry
+     * @param player          the player DWORD of the owner, its slot index or any value EUD wrote
+     * @param unitTypeIndex   the units.dat entry of the unit type
      * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
      * @param value           the hangar capacity before this modifier
      * @return the capacity, upgraded for a Carrier or Reaver type that is a hero or whose upgrade the owner has

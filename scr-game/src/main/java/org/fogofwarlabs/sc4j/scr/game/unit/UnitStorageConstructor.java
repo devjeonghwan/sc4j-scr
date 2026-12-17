@@ -266,7 +266,7 @@ public final class UnitStorageConstructor {
      * @param creation         the unit creation inputs
      * @param unit             the successfully constructed unit
      * @param ownerPlayerType  the owner player type BYTE
-     * @param instructionLimit the checked script instruction limit
+     * @param instructionLimit the iscript instruction limit
      * @return {@code true} if the unit was placed and completed, {@code false} otherwise
      * @throws UnsupportedOperationException if the unit sprite or the unit accounting is unavailable
      * @throws NullPointerException          if the world was built without game data
@@ -283,7 +283,7 @@ public final class UnitStorageConstructor {
      * @param unit             the successfully constructed unit
      * @param ownerPlayerType  the owner player type BYTE
      * @param notifyFailure    whether a failed placement shows the pending creation message to the owner
-     * @param instructionLimit the checked script instruction limit
+     * @param instructionLimit the iscript instruction limit
      * @return {@code true} if the unit was placed and completed, {@code false} otherwise
      * @throws UnsupportedOperationException if the unit sprite or the unit accounting is unavailable
      * @throws NullPointerException          if the world was built without game data
@@ -352,7 +352,7 @@ public final class UnitStorageConstructor {
      * @param positionY        the vertical DWORD coordinate
      * @param owner            the DWORD owner
      * @param creationTag      the caller's WORD metadata
-     * @param instructionLimit the iscript execution bound
+     * @param instructionLimit the iscript instruction limit
      * @return the linked unit, or {@code null} if the creation failed
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit pool is not initialized
@@ -428,7 +428,7 @@ public final class UnitStorageConstructor {
      * @param positionY        the vertical DWORD coordinate
      * @param owner            the normalized owner in {@code 0..11}
      * @param creationTag      the caller's WORD metadata
-     * @param instructionLimit the iscript execution bound
+     * @param instructionLimit the iscript instruction limit
      * @return the created unit, or {@code null} if the creation failed
      * @throws UnsupportedOperationException if the unit pool or a required creation part is not initialized
      * @throws NullPointerException          if the world was built without game data
@@ -625,7 +625,7 @@ public final class UnitStorageConstructor {
      * @param unit             the unit after the creation accounting
      * @param requestedType    the unsigned WORD constructor type
      * @param creation         the unit creation inputs
-     * @param instructionLimit the iscript execution bound
+     * @param instructionLimit the iscript instruction limit
      * @throws UnsupportedOperationException if the unit sprite is missing or the unit type is past {@link ScrUnitIds#NONE}
      * @throws IllegalStateException         if the sprite is absent after construction image initialization or the unit registry is missing
      * @throws NullPointerException          if the world was built without game data

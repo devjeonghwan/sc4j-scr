@@ -49,11 +49,11 @@ public final class ScrUndecodableInstruction extends AnimationInstruction implem
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Fails with an {@link IllegalStateException} whose cause is the decoding failure of the offset.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return never
      * @throws IllegalStateException if the offset does not decode or decodes after all
      */
@@ -79,7 +79,7 @@ public final class ScrUndecodableInstruction extends AnimationInstruction implem
      * @param interpreter  the mode-one interpreter
      * @param game         the game, whose random generator the instruction may draw
      * @param unit         the unit whose speed modifiers the instruction may apply
-     * @param nextPosition the offset after the instruction
+     * @param nextPosition the program position after the instruction
      * @throws IOException           if the instruction does not decode, which is always the case
      * @throws IllegalStateException if the offset decodes after all
      */

@@ -29,10 +29,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Captures observed game frames from a caller-owned read-only target.
  * <p>
  * The capture loop reads the frame counter until it changes ({@link CaptureOptions#getPollingIntervalNanoseconds()},
- * a busy wait by default) and samples a selected frame at once, without a settling delay. Each pass is bracketed by
- * two counter reads and two reads of the random block: the frame is consistent when both counter reads are equal, the
- * random block did not change and its gate is clear. A frame whose counter changed during the pass is lost; a frame
- * whose random bracket stays unstable is torn (strict mode) or dropped (gap-tolerant mode).
+ * a busy wait by default). For a selected frame it waits, bounded, until the trigger cycle marks the end of the frame's
+ * trigger pass, then samples. Each pass is bracketed by two counter reads and two reads of the random block: the frame is
+ * consistent when both counter reads are equal, the random block did not change and its gate is clear. An inconsistent
+ * pass is repeated up to a bounded number of attempts. A frame whose counter changes before its pass ends is lost; a
+ * frame whose random bracket stays unstable is torn (strict mode) or dropped (gap-tolerant mode).
  */
 public final class Recorder implements RecordingProducer {
     /**
@@ -129,7 +130,7 @@ public final class Recorder implements RecordingProducer {
     }
 
     /**
-     * @return the number of selected frames whose counter changed while they were sampled, in the last capture
+     * @return the number of selected frames whose counter changed before their pass ended, in the last capture
      */
     public long getLostFrameCount() {
         return this.lostFrameCount;

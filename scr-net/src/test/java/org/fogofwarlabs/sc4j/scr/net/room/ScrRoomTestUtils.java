@@ -125,7 +125,7 @@ final class ScrRoomTestUtils {
     }
 
     /**
-     * Creates a room without members of a table: a slot of every lobby record, the table's game options at the fastest speed.
+     * Creates a room without members of a table: a room slot for every record of the table, the table's game options at the fastest speed.
      *
      * @param map   the room's map
      * @param table the room's lobby table
@@ -138,7 +138,7 @@ final class ScrRoomTestUtils {
     }
 
     /**
-     * Asserts that two lobby tables have the same records (Random and the selectable race count as one race) and the same slot colors.
+     * Asserts that two lobby tables have the same records (Random and the selectable race count as one race) and the same slot colours.
      *
      * @param expected the expected table
      * @param actual   the actual table
@@ -168,7 +168,7 @@ final class ScrRoomTestUtils {
      * Tells whether a record type holds a player.
      *
      * @param type the record type
-     * @return {@code true} for a human or an observer, {@code false} otherwise
+     * @return {@code true} if the type is human or observer, {@code false} otherwise
      */
     static boolean isHeld(int type) {
         return type == PlayerTypes.HUMAN || type == LobbyTable.TYPE_OBSERVER;

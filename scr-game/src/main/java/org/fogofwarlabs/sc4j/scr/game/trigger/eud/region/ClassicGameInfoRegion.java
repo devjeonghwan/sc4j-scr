@@ -14,8 +14,8 @@ import java.util.Arrays;
 /**
  * The live game-info block: the game header section from its game settings up to the player records. The simulation
  * reads the game type and subtype WORDs and the option template (victory, starting units, allies, teams for shared
- * control, cheats); this emulation decodes them once into immutable settings, so a write that changes one of those bytes
- * stops explicitly. The other bytes (game name, map size, map name, ...) keep what EUD writes.
+ * control, cheats). The game decodes them once into immutable settings, so a write that changes one of those bytes
+ * throws {@link UnsupportedOperationException}. The other bytes (game name, map size, map name, ...) keep what EUD writes.
  * <p>
  * The present player count, the created or joined game byte and the game name, which holds the local human of a network game, follow the
  * machine: the machine state hash holds them ({@link #computeMachineStateHash}), the state hash the other bytes.

@@ -24,9 +24,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The tiles and tile flags are SC:R state that the game hashes itself and writes into its saved games, so the engine terrain leaves every layer
  * out of its state hash and snapshot. The temporary creep bit of the tile flags ({@link MapTileFlags#TEMPORARY_CREEP}) and the creep graphics
- * follow the local view, so they can differ between peers and the game's hash leaves them out. The elevation follows the tiles. The ground
+ * follow the local view, so they can differ between machines and the game's hash leaves them out. The elevation follows the tiles. The ground
  * passability follows the tile flags and, on a partially walkable tile, the creep graphics, as the predicate reads them: there the
- * passability and its change reports can differ between peers, and no state hash covers them. The passability and the elevation take no writes.
+ * passability and its change reports can differ between machines, and no state hash covers them. The passability and the elevation take no writes.
  */
 public final class ScrTerrainLayers {
     /**
@@ -88,11 +88,10 @@ public final class ScrTerrainLayers {
         }
 
         /**
-         * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
-         * <p>
-         * The default returns {@code false}.
+         * Checks whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
          *
-         * @return {@code true}
+         * @return {@code true} if the terrain leaves the layer out of its state hash and snapshot, {@code false} otherwise
+         * @implSpec Returns {@code true}.
          */
         @Override
         public boolean isGameState() {
@@ -150,11 +149,10 @@ public final class ScrTerrainLayers {
         }
 
         /**
-         * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
-         * <p>
-         * The default returns {@code false}.
+         * Checks whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
          *
-         * @return {@code true}
+         * @return {@code true} if the terrain leaves the layer out of its state hash and snapshot, {@code false} otherwise
+         * @implSpec Returns {@code true}.
          */
         @Override
         public boolean isGameState() {
@@ -202,11 +200,10 @@ public final class ScrTerrainLayers {
         }
 
         /**
-         * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
-         * <p>
-         * The default returns {@code false}.
+         * Checks whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
          *
-         * @return {@code true}
+         * @return {@code true} if the terrain leaves the layer out of its state hash and snapshot, {@code false} otherwise
+         * @implSpec Returns {@code true}.
          */
         @Override
         public boolean isGameState() {
@@ -227,7 +224,7 @@ public final class ScrTerrainLayers {
 
     /**
      * Reads the ground walkability of a game's map ({@link ScrTerrainGrid#isWalkable}): {@code 1} at a walkable walk cell. On a partially
-     * walkable tile it follows the creep graphics of the local view, which can differ between peers.
+     * walkable tile it follows the creep graphics of the local view, which can differ between machines.
      */
     private static final class WalkabilityStorage extends WalkCellStorage {
         private WalkabilityStorage(@NotNull Game game, int columnCount) {
@@ -279,8 +276,8 @@ public final class ScrTerrainLayers {
      * elevation as the map's layers in storages over the terrain predicates.
      *
      * @param definition the open definition builder
-     * @return the definition builder
-     * @throws IllegalStateException if the definition is built
+     * @return the definition builder, for chaining
+     * @throws IllegalStateException if the definition builder is closed
      */
     public static GameDefinition.@NotNull Builder register(GameDefinition.@NotNull Builder definition) {
         return definition.setTerrainStorage(TerrainLayerKey.TILE, (context, grid) -> new TileStorage(context.require(Game.SYSTEM_KEY)))

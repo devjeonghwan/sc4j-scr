@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Gives the engine the placement rules of an SC:R game ({@link PlacementRules}): the native placement test of the game ({@link UnitPlacement})
- * on the 32-pixel tile grid, with the {@code units.dat} placement box as the footprint. The construction system returns them
+ * on the tile grid of 32 map pixels, with the {@code units.dat} placement box as the footprint. The construction system returns them
  * ({@link ScrConstructionSystem#getPlacementRules()}); a client creates them with the remembered images of its view, so its placement footprint
  * gets the verdicts of the native placement preview, and its placement preview shows the native result of the same test with its tile codes
  * ({@link #evaluateSite}).
@@ -259,7 +259,7 @@ public final class ScrPlacementRules implements PlacementRules {
     }
 
     /**
-     * Finds the footprint that comes with a building's site, such as the add-on a building takes beside it.
+     * Finds the second footprint that comes with a building's site ({@link AttachedFootprint}), which may depend on the builder.
      * <p>
      * The default returns {@code null}: no site has an attached footprint.
      *

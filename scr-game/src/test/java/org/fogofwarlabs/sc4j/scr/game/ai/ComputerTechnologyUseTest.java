@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the computer technology use test stores the requirement failure code.
+ * Checks that the technology use check of the computer player stores the requirement failure code of a failed check, or {@code 0} for a passed check,
+ * as its last error.
  */
 @RequiresInstallation
 final class ComputerTechnologyUseTest {

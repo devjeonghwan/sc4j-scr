@@ -231,7 +231,7 @@ public final class ScrImageTypeView {
 
     /**
      * @param imageTypeId the images.dat entry
-     * @return the color remapping
+     * @return the colour remapping
      */
     public int getColorShift(int imageTypeId) {
         DatColumn values = this.colorShift;

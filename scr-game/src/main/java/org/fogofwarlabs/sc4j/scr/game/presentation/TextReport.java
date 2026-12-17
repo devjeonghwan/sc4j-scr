@@ -5,11 +5,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents one notification of the message lines ({@link MessageLines.ChatListener}, {@link MessageLines.TextListener}) with the values it
- * reports, taken when the lines were written: a chat or whisper line, a trigger text, a written line or a line that a memory write changed. A
+ * reports, taken when the lines were written: a chat or whisper line, a trigger text, a written line or a line that an EUD write changed. A
  * write inside a run of a tick reports through a text report that a presentation effect of the tick delivers ({@link PresentationEffects}).
  * <p>
  * The pieces of the report are the lines the write left in the line memory: every piece of a chat line or trigger text that the rotation still
- * holds after the write, in writing order, and the one line of a written or changed line, with their bytes, style, color and expiry.
+ * holds after the write, in writing order, and the one line of a written or changed line, with their bytes, style, colour and expiry.
  */
 public final class TextReport {
     /**
@@ -30,7 +30,7 @@ public final class TextReport {
          */
         LINE,
         /**
-         * A rotating line or the system line that a memory write changed ({@link MessageLines.TextListener#onLineMemoryWritten}).
+         * A rotating line or the system line that an EUD write changed ({@link MessageLines.TextListener#onLineMemoryWritten}).
          */
         LINE_MEMORY
     }
@@ -60,15 +60,15 @@ public final class TextReport {
      * @param source         the kind of the text of a {@link Kind#CHAT} or {@link Kind#TEXT} report, or {@code null}
      * @param sender         the sender slot, or {@link MessageLines#NO_SENDER_SLOT}
      * @param text           the formatted line of a {@link Kind#CHAT} or {@link Kind#TEXT} report, the line bytes of the other kinds
-     * @param style          the color code of a chat line, or {@code 0}
-     * @param color          the packed {@code 0xRRGGBBAA} starting color of a chat line, or {@code 0}
+     * @param style          the colour code of a chat line, or {@code 0}
+     * @param color          the packed {@code 0xRRGGBBAA} starting colour of a chat line, or {@code 0}
      * @param textStart      the index of the text in the formatted line
      * @param firstLine      the rotating line of the first piece, or the line of a {@link Kind#LINE} or {@link Kind#LINE_MEMORY} report
      * @param lineCount      the number of pieces written
      * @param pieceLines     the lines of the reported pieces
      * @param pieceBytes     the bytes of each reported piece up to its first zero
      * @param pieceStyles    the style code of each reported piece
-     * @param pieceColors    the starting color of each reported piece
+     * @param pieceColors    the starting colour of each reported piece
      * @param pieceDeadlines the host tick at which each reported piece expires
      */
     TextReport(@NotNull Kind kind, MessageLines.@Nullable TextSource source, int sender,
@@ -122,14 +122,14 @@ public final class TextReport {
     }
 
     /**
-     * @return the color code of a chat line, {@code 0} for the other kinds
+     * @return the colour code of a chat line, {@code 0} for the other kinds
      */
     public int getStyle() {
         return this.style;
     }
 
     /**
-     * @return the packed {@code 0xRRGGBBAA} starting color of a chat line, or {@code 0}
+     * @return the packed {@code 0xRRGGBBAA} starting colour of a chat line, or {@code 0}
      */
     public int getColor() {
         return this.color;
@@ -192,7 +192,7 @@ public final class TextReport {
 
     /**
      * @param piece the piece position
-     * @return the packed {@code 0xRRGGBBAA} starting color of the piece, or {@code 0}
+     * @return the packed {@code 0xRRGGBBAA} starting colour of the piece, or {@code 0}
      * @throws IndexOutOfBoundsException if the position is negative or not below {@link #getPieceCount()}
      */
     public int getPieceColor(int piece) {
@@ -247,7 +247,7 @@ public final class TextReport {
 
     /**
      * Creates the key of the presentation effect of this report by its content: its kind, text source and sender, with its text, and for a line
-     * that a memory write changed the written line. The rotating line positions of a written text are not part of the key; equal texts of one
+     * that an EUD write changed the written line. The rotating line positions of a written text are not part of the key; equal texts of one
      * run differ by their occurrence ({@link EffectKey#getOccurrence()}).
      *
      * @return the created {@link EffectKey} instance, the first of its content

@@ -66,7 +66,9 @@ public final class InterfaceMode {
         }
 
         /**
-         * @return {@code true}
+         * A mode action always waits for its target.
+         *
+         * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
          */
         @Override
         public boolean isTargeted() {
@@ -130,7 +132,7 @@ public final class InterfaceMode {
     }
 
     /**
-     * @return the engine targeting mode the SC:R mode waits in, shared with the map input's translator
+     * @return the engine targeting mode the SC:R mode waits in, the instance the map input's translator also uses
      */
     public @NotNull TargetingMode getTargeting() {
         return this.targeting;
@@ -214,7 +216,7 @@ public final class InterfaceMode {
 
 
     /**
-     * Enters targeting mode with the supplied orders. A negative unit-target order leaves the normal mode.
+     * Enters targeting mode with the supplied orders. A negative unit-target order returns to normal mode.
      *
      * @param unitTargetOrder   the order for a unit target
      * @param groundTargetOrder the order for a ground target
@@ -250,7 +252,7 @@ public final class InterfaceMode {
     }
 
     /**
-     * Enters building placement and keeps the owner of the active unit for the placement checks. A negative building type leaves the normal mode.
+     * Enters building placement and keeps the owner of the active unit for the placement checks. A negative building type returns to normal mode.
      *
      * @param action     the placing action
      * @param unitType   the building type

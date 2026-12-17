@@ -68,7 +68,7 @@ public final class WindowsHostTiming implements HostTiming {
      * converted tick count of the shared user data, read just before it.
      *
      * @return the wrapped 32-bit difference of the host uptime clock and an earlier reading of the same clock
-     * @throws IllegalStateException if the {@code GetTickCount} call fails
+     * @throws IllegalStateException if the platform call fails
      */
     @Override
     public int readElapsedTicks() {

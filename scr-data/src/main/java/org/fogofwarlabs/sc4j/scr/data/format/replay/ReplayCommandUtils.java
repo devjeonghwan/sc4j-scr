@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * The stored length ({@link #getStoredLength}) splits the recorded command stream: a fixed length per command type, the
  * handle count for the selections and the data length for the SC4J mod command ({@link ReplayModCommand}).
  * The command length ({@link #getCommandLength}) is what the command dispatcher consumes from a buffer: the stored length,
- * except Sync ({@value #SYNC_COMMAND_LENGTH} bytes) and Save Game or Load Game (the time DWORD and a terminated file name
+ * except the Sync command ({@value #SYNC_COMMAND_LENGTH} bytes) and the Save Game or Load Game command (the time DWORD and a terminated file name
  * without control characters), and none for a command type without a dispatcher case.
  * <p>
  * {@link #walk} walks a buffer as the dispatcher does: a command that has no dispatcher case, or whose command length
@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ReplayCommandUtils {
     /**
-     * The length of Sync as the dispatcher consumes it, type byte included.
+     * The length of the Sync command as the dispatcher consumes it, type byte included.
      */
     public static final int SYNC_COMMAND_LENGTH = 7;
 

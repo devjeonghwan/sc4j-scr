@@ -27,14 +27,14 @@ import java.util.function.ToIntFunction;
 
 /**
  * Holds the lobby table of an SC:R game room on the engine lobby: the {@link LobbyTable} the room's map and game options give before any
- * player takes a slot, and the mapping between its twelve lobby records and the room's slots. The room has a slot of every record, of the
+ * player takes a slot, and the mapping between its twelve records and the room's slots. The room has a slot of every record, of the
  * same index: the player slots {@code 0..7} and the observer slots {@code 8..11}.
  * <p>
  * A slot holds what its record's type names: a member (a human, or an observer in an observer slot), an open slot, a computer (the types a
- * machine plays: computer, rescuable, neutral) or a closed slot (every other type). The slot's team is the record's force, its color index the
- * record's lobby color and its faction the record's race, none for a race that is not Zerg, Terran or Protoss.
+ * machine plays: computer, either prefer computer, rescuable, neutral) or a closed slot (every other type). The slot's team is the record's
+ * force, its color index the record's lobby color and its faction the record's race, none for a race that is not Zerg, Terran or Protoss.
  * <p>
- * The table of a room ({@link #createTable}) is this table with every record taken from its slot: the member's player id and name, the record
+ * The table of a room ({@link #createTable}) is this table with every record taken from its slot: the member's player ID and name, the record
  * type of the slot's state (the map's own type while the slot is in the state the map gives it, else the type the host's slot change gives:
  * computer {@code 5}, open {@code 6} or closed {@code 8}), the force, the color and the race. A slot without faction has the map's race when
  * that is no playable race, else {@link ScrRaceIds#RANDOM}. Every machine with the map derives the same table from the same room; the room
@@ -42,7 +42,7 @@ import java.util.function.ToIntFunction;
  */
 public final class ScrRoomTable {
     /**
-     * The number of slots of a room: the lobby records.
+     * The number of slots of a room: the records of a lobby table.
      */
     public static final int SLOT_COUNT = LobbyTable.RECORDS;
 
@@ -227,7 +227,7 @@ public final class ScrRoomTable {
      * Creates the lobby table of a room: this table with every record of a slot of the room taken from the slot.
      *
      * @param room      the room
-     * @param playerIds the player id of a member's participant
+     * @param playerIds the function that gives a member's participant its player ID
      * @return the created {@link LobbyTable} instance
      */
     public @NotNull LobbyTable createTable(@NotNull RoomState room, @NotNull ToIntFunction<@NotNull LockstepPeer> playerIds) {

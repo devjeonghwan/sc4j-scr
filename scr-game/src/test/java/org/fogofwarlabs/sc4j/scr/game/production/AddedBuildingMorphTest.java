@@ -103,7 +103,7 @@ final class AddedBuildingMorphTest {
     private static final int ARRIVAL_DISTANCE = 32;
     private static final int WALK_FRAME_LIMIT = 600;
     /**
-     * The quarters of the cost a canceled building morph refunds.
+     * The quarters of the cost a cancelled building morph refunds.
      */
     private static final int REFUND_QUARTERS = 3;
     private static final int QUARTER_DIVISOR = 4;

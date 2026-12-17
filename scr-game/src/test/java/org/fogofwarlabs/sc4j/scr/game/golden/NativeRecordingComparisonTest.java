@@ -101,10 +101,10 @@ final class NativeRecordingComparisonTest {
      * Creates one test per native recording pair.
      * <p>
      * A pair whose comparison samples all reproduce passes the comparison. A sample that differs fails the test unless the known divergence list
-     * {@value #KNOWN_DIVERGENCES} names the pair, the sample and its first differing frame; a listed divergence that no longer occurs, or moved,
-     * fails too. The detection plays the shared run to the replay's last frame: a pair that is not on
-     * the known problem list {@value #KNOWN_PROBLEMS} must be {@code ok}, a listed pair must keep its class, so a replay that fails to play fails
-     * even when every recorded frame before the failure matched. A replay without its recording, or a recording without its replay, fails. The pairs
+     * {@value #KNOWN_DIVERGENCES} names the pair, the sample and its first differing frame; a listed divergence that does not occur, or occurs at
+     * another frame, fails too. The detection plays the shared run to the replay's last frame: a pair that is not on the known problem list
+     * {@value #KNOWN_PROBLEMS} must be {@code ok}, a listed pair must keep its class, so a replay that fails to play fails even when every recorded
+     * frame before the failure matched. A replay without its recording, or a recording without its replay, fails. The pairs
      * are {@code <source>/<id>}, the id is the key of both lists and the test of a pair is named {@code native/<id>}. The results go to
      * {@code <results>/native-comparison.tsv} and {@code <results>/native-detection.tsv}.
      *

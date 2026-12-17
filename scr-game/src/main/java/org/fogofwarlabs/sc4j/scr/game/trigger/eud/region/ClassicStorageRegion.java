@@ -17,7 +17,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Classic image, bullet, order and auxiliary regions backed by local byte storage. Table regions start at zero;
+ * Classic image, bullet, order and auxiliary regions backed by byte storage. Table regions start at zero;
  * regions created over host buffers retain those buffers.
  * <p>
  * The state snapshot and the state hash hold the region's own storage ({@link ClassicStorageChanges}); a region over a host buffer writes and

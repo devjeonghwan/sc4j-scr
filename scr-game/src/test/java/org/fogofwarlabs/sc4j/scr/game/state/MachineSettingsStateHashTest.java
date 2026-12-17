@@ -19,8 +19,8 @@ import java.nio.file.Path;
 /**
  * Tests that the full state hash of a game depends on its inputs only: an EUD replay whose triggers read the local screen plays back on two
  * machines with the same local inputs and other machine settings (the path of the replay file, and a replay player that plays forward only
- * against one that captures snapshots to seek back), and the two games keep the same full state hash every {@value #CHECK_INTERVAL} ticks for
- * {@value #TICK_LIMIT} ticks.
+ * against one that captures snapshots to seek back), and the two games keep the same full state hash every {@value #CHECK_INTERVAL} frames for
+ * {@value #TICK_LIMIT} frames.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)

@@ -69,7 +69,7 @@ final class EudChatLineTest {
     private static final int THIRD_MESSAGE_LINE = 1;
 
     /**
-     * The color code a chat line holds after the colon: the local player's own text and another player's text.
+     * The colour code a chat line holds after the colon: the local player's own text and another player's text.
      */
     private static final byte OWN_TEXT_CODE = 7;
     private static final byte OTHER_TEXT_CODE = 2;
@@ -156,7 +156,7 @@ final class EudChatLineTest {
      * @param line   the line index
      * @param sender the sender's slot
      * @param name   the sender's name bytes
-     * @param code   the color code after the colon
+     * @param code   the colour code after the colon
      * @param answer the answer bytes
      * @param unit   the unit type of the deaths
      * @return the trigger record

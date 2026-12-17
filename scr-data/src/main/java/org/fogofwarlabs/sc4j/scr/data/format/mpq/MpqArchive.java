@@ -21,7 +21,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.*;
 
 /**
- * Reads MPQ map archives with tolerant header, table and sector handling.
+ * Reads the MPQ archives of map files with the native map reader's tolerant header, table and sector handling.
  * <p>
  * An archive opened from contents retains them. An archive opened from a file ({@link #open(Path)}) reads the header, the tables and each
  * file's sectors from the file with the same results, and keeps the file open only while it reads. Missing file data reads as zero bytes.
@@ -109,7 +109,7 @@ public final class MpqArchive {
      */
     private static final int MAP_CLEARED_BLOCK_FLAGS = 0x03000000;
     /**
-     * The hash entry DWORD that holds the locale WORD, the platform byte and the byte that the reader clears.
+     * The mask of the hash entry DWORD that keeps the locale WORD and the platform byte and clears the high byte.
      */
     private static final int HASH_ENTRY_LOCALE_MASK = 0x00FFFFFF;
 
@@ -173,7 +173,7 @@ public final class MpqArchive {
     private static final int ATTRIBUTES_HEADER_SIZE = 8;
     private static final int ATTRIBUTES_FLAGS_OFFSET = 4;
     /**
-     * The {@code (attributes)} size bound is {@code 512} bytes per block entry.
+     * The shift of the {@code (attributes)} size bound: {@code 512} bytes per block entry.
      */
     private static final int ATTRIBUTES_ENTRY_SHIFT = 9;
     private static final int ATTRIBUTE_CRC32 = 0x1;
@@ -247,7 +247,7 @@ public final class MpqArchive {
 
     /**
      * Gives the bytes of an archive file, which is open only while an access lasts; an access fails once the file's size or modification time
-     * differs from the archive's open, and bytes the file no longer holds stay as they are.
+     * differs from the time the archive was opened, and destination bytes the file no longer holds stay as they are.
      */
     private static final class FileBytes implements ArchiveBytes {
         private final @NotNull Path file;
@@ -647,8 +647,8 @@ public final class MpqArchive {
 
 
     /**
-     * Returns the locale for {@code enUS}, {@code deDE}, {@code esES}, {@code frFR} or {@code itIT}, defaulting to English.
-     * Language codes are compared case-sensitively.
+     * Returns the locale of a game language: German, Spanish, French or Italian by the language letters ({@code esMX} excepted), English for
+     * every other code. Language codes are compared case-sensitively.
      *
      * @param gameLanguage the game language code, for example {@code koKR}
      * @return the locale ID
@@ -678,7 +678,7 @@ public final class MpqArchive {
     }
 
     /**
-     * Sets the locale of every later lookup.
+     * Sets the locale of every later lookup of every archive; only the low 16 bits are kept.
      *
      * @param stormLocale the locale ID, usually from {@link #toStormLocale}
      */
@@ -687,7 +687,7 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from the given MPQ map archive file ({@link #open(Path, boolean)}).
+     * Creates a {@link MpqArchive} instance from the given MPQ archive file of a map ({@link #open(Path, boolean)}).
      *
      * @param archiveFile the path to the archive file
      * @return the created {@link MpqArchive} instance
@@ -745,7 +745,7 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from the given MPQ map archive content.
+     * Creates a {@link MpqArchive} instance from the given MPQ archive content of a map.
      *
      * @param archiveData the whole archive file content
      * @param description the archive name used in messages
@@ -1043,7 +1043,7 @@ public final class MpqArchive {
     }
 
     /**
-     * Reads the content of the given raw file name bytes, for names taken from map strings such as Play WAV paths.
+     * Reads the content of the given raw file name bytes, for names taken from map strings such as the paths of Play WAV actions.
      *
      * @param fileName the raw file name bytes (CP949 or Windows-1252 as stored in the map), without a terminator
      * @return the file content

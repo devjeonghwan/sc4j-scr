@@ -189,7 +189,7 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a joiner is in the
+     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a guest joins the
      * room.
      * <p>
      * The data is the encoded {@link ScrRoomData} of the room's game type, speed and map size.

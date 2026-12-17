@@ -27,8 +27,8 @@ import java.io.IOException;
  * built again for changed map tiles ({@link #replaceTerrainContours}) replace the current ones; the contours the game started with stay for the
  * computer players ({@link #getStartTerrainContours}).
  * <p>
- * The SC:R game creates its path system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * and the state snapshot hold the path state through this system.
+ * The SC:R game creates its path system, and the engine game registers that instance under {@link #KEY}, so the engine state hash and the
+ * state snapshot hold the path state through this system.
  */
 public final class PathSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
@@ -97,9 +97,9 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Sets the terrain contours of the fresh map, once.
+     * Sets the terrain contours the game starts with, once.
      *
-     * @param terrainContours the terrain contours of the fresh map
+     * @param terrainContours the terrain contours of the map
      * @throws IllegalStateException if the contours are already installed
      */
     public void setTerrainContours(@NotNull TerrainContours terrainContours) {

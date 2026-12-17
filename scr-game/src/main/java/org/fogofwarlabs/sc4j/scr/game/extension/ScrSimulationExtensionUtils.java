@@ -127,7 +127,7 @@ public final class ScrSimulationExtensionUtils {
     }
 
     /**
-     * Tells whether the running mod has a simulation extension, so it runs games SC:R does not run.
+     * Tells whether the running mod has a simulation extension, so it runs games the SC:R mod does not run.
      *
      * @return {@code true} if the running mod names a simulation extension, {@code false} otherwise
      */

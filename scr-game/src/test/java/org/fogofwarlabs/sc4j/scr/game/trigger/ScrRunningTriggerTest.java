@@ -457,7 +457,9 @@ final class ScrRunningTriggerTest {
     }
 
     /**
-     * The started bits of an execution are written apart from the record bytes, whose action flags may carry other started bits.
+     * Checks the state hash after a snapshot read of a started action.
+     * <p>
+     * The snapshot writes the started bits of an execution apart from the record bytes, whose action flags may carry other started bits.
      */
     @Test
     void compute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {

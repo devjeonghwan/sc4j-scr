@@ -44,7 +44,7 @@ final class TriggerLeaderboardUtils {
      */
     private enum LeaderboardValue {
         /**
-         * The completed unit count after the pass or location counts.
+         * The completed unit count, from the prepared command counts or location counts.
          */
         CONTROL,
         /**

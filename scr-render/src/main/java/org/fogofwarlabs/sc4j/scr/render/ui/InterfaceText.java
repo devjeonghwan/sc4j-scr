@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Wraps, aligns and draws interface text with inline color and alignment codes. Interface coordinates are transformed to screen pixels; optional
+ * Wraps, aligns and draws interface text with inline colour and alignment codes. Interface coordinates are transformed to screen pixels; optional
  * clipping limits drawing to the text rectangle.
  */
 public final class InterfaceText {
@@ -62,7 +62,7 @@ public final class InterfaceText {
      */
     public static final int LINE_GAP = 3;
     /**
-     * The colors of the game's text color codes ({@code tfontgam}, {@link InterfaceFont#getCodeColor}).
+     * The colours of the game's text colour codes ({@code tfontgam}, {@link InterfaceFont#getCodeColor}).
      */
     public static final int @NotNull [] GAME_CODE_COLORS = createGameCodeColors();
 
@@ -191,7 +191,7 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws a text into a rectangle with a starting color code of the game table.
+     * Draws a text into a rectangle with a starting colour code of the game table.
      *
      * @param renderer  the interface renderer between {@code begin} and {@code end}
      * @param transform the interface-to-screen transform
@@ -202,7 +202,7 @@ public final class InterfaceText {
      * @param width     the rectangle width; {@code 0} or less disables wrapping
      * @param height    the rectangle height
      * @param format    the format bits
-     * @param colorCode the starting color code
+     * @param colorCode the starting colour code
      * @param clip      whether drawing is limited to the rectangle
      */
     public static void draw(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
@@ -225,7 +225,7 @@ public final class InterfaceText {
      * @param penY      the pen y (first line top)
      * @param clipRight the inclusive clip right the inline alignment codes align against
      * @param format    the format bits
-     * @param colorCode the starting color code
+     * @param colorCode the starting colour code
      */
     public static void drawUnwrapped(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
                                      @NotNull InterfaceFont font, @NotNull String text,
@@ -236,7 +236,7 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws a text into a rectangle with an explicit starting color and color table (glue screens load their own {@code tfont.pcx} table).
+     * Draws a text into a rectangle with an explicit starting colour and colour table (glue screens load their own {@code tfont.pcx} table).
      *
      * @param renderer   the interface renderer between {@code begin} and {@code end}
      * @param transform  the interface-to-screen transform
@@ -247,8 +247,8 @@ public final class InterfaceText {
      * @param width      the rectangle width; {@code 0} or less disables wrapping
      * @param height     the rectangle height
      * @param format     the format bits
-     * @param color      the packed {@code 0xRRGGBBAA} starting color
-     * @param codeColors the packed colors by code ({@code 32} entries)
+     * @param color      the packed {@code 0xRRGGBBAA} starting colour
+     * @param codeColors the packed colours by code ({@code 32} entries)
      * @param clip       whether drawing is limited to the rectangle
      */
     public static void drawColored(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
@@ -271,7 +271,7 @@ public final class InterfaceText {
      * @param x         the pen x
      * @param y         the pen y (line top)
      * @param right     the inclusive clip right of the caller
-     * @param colorCode the starting color code
+     * @param colorCode the starting colour code
      */
     public static void drawAt(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
                               @NotNull InterfaceFont font, @NotNull String text,
@@ -289,7 +289,7 @@ public final class InterfaceText {
     /**
      * Draws a text from an anchor without wrapping or fitting: the lines, broken at line and form feeds, go down from {@code y}, each placed on
      * {@code x} by the horizontal alignment of the format ({@link #LEFT} starts at {@code x}, {@link #CENTER} centers on it, {@link #RIGHT} ends
-     * at it). Inline alignment codes do not move the pen; the color carries across the lines as in {@link #draw}.
+     * at it). Inline alignment codes do not move the pen; the colour carries across the lines as in {@link #draw}.
      *
      * @param canvas     the interface renderer between {@code begin} and {@code end}
      * @param transform  the interface-to-screen transform
@@ -298,8 +298,8 @@ public final class InterfaceText {
      * @param x          the x the lines align on
      * @param y          the top of the first line
      * @param format     the format bits: {@link #LEFT}, {@link #CENTER} or {@link #RIGHT}, and {@link #NO_KERNING}
-     * @param color      the packed {@code 0xRRGGBBAA} starting color
-     * @param codeColors the packed colors by code ({@code 32} entries)
+     * @param color      the packed {@code 0xRRGGBBAA} starting colour
+     * @param codeColors the packed colours by code ({@code 32} entries)
      */
     public static void drawAligned(@NotNull Canvas canvas, @NotNull InterfaceTransform transform,
                                    @NotNull InterfaceFont font, @NotNull String text,
@@ -423,7 +423,7 @@ public final class InterfaceText {
      * @param top            the top of the first line
      * @param format         the format bits
      * @param alignmentRight the inclusive clip right the inline alignment codes align against, or {@code NaN} for none
-     * @param color          the packed {@code 0xRRGGBBAA} starting color
+     * @param color          the packed {@code 0xRRGGBBAA} starting colour
      * @param style          the style of the layout ({@link #createStyle})
      */
     private static void drawLines(@NotNull Canvas canvas, @NotNull InterfaceTransform transform,
@@ -452,11 +452,11 @@ public final class InterfaceText {
     }
 
     /**
-     * Returns lines as they are drawn: each line starts with the color codes of the lines before it. The pen color at the end of a line is the
-     * color at the start of the next one, and code {@code 1} switches back across line breaks.
+     * Returns lines as they are drawn: each line starts with the colour codes of the lines before it. The pen colour at the end of a line is the
+     * colour at the start of the next one, and code {@code 1} switches back across line breaks.
      *
      * @param lines the laid-out lines
-     * @return the lines with the color codes of the lines before them
+     * @return the lines with the colour codes of the lines before them
      */
     static @NotNull List<String> carryColorCodes(@NotNull List<String> lines) {
         List<String> drawnLines = new ArrayList<>(lines.size());
@@ -480,7 +480,7 @@ public final class InterfaceText {
      * pixels per interface pixel as the scale.
      *
      * @param transform  the interface-to-screen transform
-     * @param codeColors the packed colors by code
+     * @param codeColors the packed colours by code
      * @param kerning    whether the one-pixel kerning is added
      * @return the created {@link TextStyle} instance
      */
@@ -489,7 +489,7 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws one line with inline alignment jumps and persistent color codes. The caret does not advance the pen and is drawn after the line on
+     * Draws one line with inline alignment jumps and persistent colour codes. The caret does not advance the pen and is drawn after the line on
      * its own glyph path, at the pen {@link #findCaretPen} gives. Each segment is drawn through the engine {@link Font} form in the layout's
      * style, with its pen in screen pixels.
      *
@@ -500,7 +500,7 @@ public final class InterfaceText {
      * @param x         the pen x
      * @param y         the pen y (line top)
      * @param right     the inclusive clip right the inline alignment codes align against, or {@code NaN} for none (no jumps)
-     * @param color     the packed {@code 0xRRGGBBAA} starting color
+     * @param color     the packed {@code 0xRRGGBBAA} starting colour
      * @param style     the style of the layout ({@link #createStyle})
      */
     private static void drawLine(@NotNull Canvas canvas, @NotNull InterfaceTransform transform,
@@ -547,7 +547,7 @@ public final class InterfaceText {
             return;
         }
 
-        // The color codes before the caret, its own code 0x04 included, give the caret glyph its color.
+        // The colour codes before the caret, its own code 0x04 included, give the caret glyph its colour.
         StringBuilder caretCodes = new StringBuilder();
 
         for (int code = 0; code <= caret; code++) {
@@ -784,7 +784,7 @@ public final class InterfaceText {
     }
 
     /**
-     * Removes the caret glyph that follows code {@code 0x04}; the code itself stays, so the colors after it are unchanged.
+     * Removes the caret glyph that follows code {@code 0x04}; the code itself stays, so the colours after it are unchanged.
      *
      * @param text the text
      * @return the text without the caret glyph
@@ -1062,7 +1062,7 @@ public final class InterfaceText {
 
 
     /**
-     * Removes the hotkey prefix of a {@code WS_HOTKEY} / {@code WS_HOTVKEY} control string: the control text skips the first UTF-8 character.
+     * Removes the hotkey prefix of a {@code WS_HOTKEY} / {@code WS_HOTVKEY} control string: its first character.
      *
      * @param text the control string
      * @return the text without its first character
@@ -1084,7 +1084,7 @@ public final class InterfaceText {
 
     /**
      * Tests whether a string carries a hotkey prefix: its first character is the hotkey, and the rest marks the same letter, ignoring case, with
-     * the hotkey color code {@code 0x04} ({@code l<04>L<01>ow}, {@code e<04>E<01>xtra High}, {@code lLow (<04>L<01>)} with a translated label).
+     * the hotkey colour code {@code 0x04} ({@code l<04>L<01>ow}, {@code e<04>E<01>xtra High}, {@code lLow (<04>L<01>)} with a translated label).
      * The page strings of the installed tables use it without a {@code WS_HOTKEY} control; the page shows the label without the hotkey character
      * and the marked letter highlighted.
      *

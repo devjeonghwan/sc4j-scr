@@ -30,11 +30,11 @@ import java.util.Locale;
  */
 public abstract class FileBrowserScreen extends GlueScreen {
     /**
-     * The lower-case file extension of an original map archive, with the dot.
+     * The lower-case file extension of a StarCraft map file, with the dot.
      */
     public static final @NotNull String ORIGINAL_MAP_EXTENSION = ".scm";
     /**
-     * The lower-case file extension of an expansion map archive, with the dot.
+     * The lower-case file extension of a Brood War map file, with the dot.
      */
     public static final @NotNull String EXPANSION_MAP_EXTENSION = ".scx";
     /**
@@ -123,7 +123,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Checks whether a file is a map archive by its file name extension, ignoring case: {@value #ORIGINAL_MAP_EXTENSION},
+     * Checks whether a file is a map file by its file name extension, ignoring case: {@value #ORIGINAL_MAP_EXTENSION},
      * {@value #EXPANSION_MAP_EXTENSION} or an extension a data extension adds ({@link ScrDataExtensionUtils#getExtraMapFileExtensions}).
      *
      * @param file the file
@@ -603,7 +603,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
 
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Releases the map preview first.
      */

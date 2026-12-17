@@ -75,7 +75,7 @@ final class ScrSimulationExtensionTest {
     private static final int LETHAL_DAMAGE = 1000 << 8;
 
     /**
-     * The range an adjustment adds to a weapon, in pixels.
+     * The range an adjustment adds to a weapon, in map pixels.
      */
     private static final int RANGE_BONUS = 64;
     /**
@@ -323,7 +323,7 @@ final class ScrSimulationExtensionTest {
     }
 
     /**
-     * Finds the center of a tile without walkable mini-tiles whose left neighbor tile carries a Marine.
+     * Finds the center of a tile without walkable minitiles whose left neighbor tile carries a Marine.
      *
      * @return the blocked position and the position of the Marine on its left, as {@code x, y, x, y}
      */

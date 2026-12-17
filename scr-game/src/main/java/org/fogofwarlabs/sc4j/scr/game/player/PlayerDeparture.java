@@ -61,7 +61,8 @@ public final class PlayerDeparture {
 
     /**
      * Sets a player's alliance row, rebuilds the local relation table with the selection circles ({@link SelectionImages#updateLocalRelations}) and
-     * drops enemy-order targets that became allies.
+     * clears the order target of each of the player's units whose order uses weapon targeting and whose target belongs to a player the row allies
+     * and is no longer an enemy.
      * <p>
      * The recorded DWORD holds two bits per player, player {@code 0} in the lowest bits. The command changes nothing unless the game options allow
      * alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}), in replay playback too.
@@ -267,7 +268,7 @@ public final class PlayerDeparture {
      *
      * @param owner            the removed player
      * @param instructionLimit the order and animation script budget
-     * @throws UnsupportedOperationException if the game options are not established or the unit pool is not initialized
+     * @throws UnsupportedOperationException if the game options are not set or the unit pool is not initialized
      * @throws NullPointerException          if the world was built without game data
      */
     public void removePlayer(int owner, int instructionLimit) {

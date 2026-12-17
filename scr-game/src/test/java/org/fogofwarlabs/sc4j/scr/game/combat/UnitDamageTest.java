@@ -121,15 +121,15 @@ final class UnitDamageTest {
     private static final int DIE_ORDER = 0;
 
     /**
-     * The vertical position of the lurker, its own target and the enemy zergling.
+     * The vertical position of the Lurker, its own target and the enemy Zergling.
      */
     private static final int UNIT_POSITION_Y = 200;
     /**
-     * The vertical position of the other own zergling.
+     * The vertical position of the other own Zergling.
      */
     private static final int BYSTANDER_POSITION_Y = 212;
     /**
-     * The horizontal positions of the lurker, of its own target and the other own zergling, and of the enemy zergling.
+     * The horizontal positions of the Lurker, of its own target and the other own Zergling, and of the enemy Zergling.
      */
     private static final int LURKER_POSITION_X = 200;
     private static final int TARGET_POSITION_X = 240;
@@ -143,7 +143,7 @@ final class UnitDamageTest {
     private static final int SPINES_IMAGE_CAPACITY = 64;
 
     /**
-     * The pool indices of the lurker, of its own target, of the other own zergling and of the enemy zergling.
+     * The pool indices of the Lurker, of its own target, of the other own Zergling and of the enemy Zergling.
      */
     private static final int LURKER_INDEX = 1;
     private static final int TARGET_INDEX = 2;

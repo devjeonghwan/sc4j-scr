@@ -28,8 +28,8 @@ import org.jetbrains.annotations.Nullable;
  * Serves the SC:R research as the engine {@link ResearchSystem}: the tech and the upgrade a building researches ({@link Unit#getResearchType()},
  * {@link Unit#getUpgradeType()}), their shared remaining time ({@link Unit#getUpgradeResearchTime()}) and the native start and cancel routines
  * ({@link UnitResearch#startResearch}, {@link UnitResearch#startUpgrade}, {@link UnitResearch#cancelResearch(Unit, boolean, int)},
- * {@link UnitResearch#cancelUpgrade(Unit, boolean, int)}), which test and spend or refund the cost themselves. The view holds no state and is no
- * state hash contributor.
+ * {@link UnitResearch#cancelUpgrade(Unit, boolean, int)}), which test and spend or refund the cost themselves. The system holds no state and
+ * contributes nothing to the state hash.
  * <p>
  * The checks are the native tests without their side effects: the research or upgrade requirements ({@link ScrRequirementSystem#checkResearch},
  * {@link ScrRequirementSystem#checkUpgrade}), a building that already produces, researches or upgrades, and the minerals and gas of the owner.

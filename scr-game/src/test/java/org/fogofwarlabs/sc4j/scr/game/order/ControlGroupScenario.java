@@ -61,10 +61,10 @@ final class ControlGroupScenario {
     }
 
     /**
-     * Replaces the selection of player {@code 0} with the units at the supplied pool indices.
+     * Replaces the selection of player {@code 0} with the units at the supplied pool slots.
      *
      * @param game        the game whose selection is replaced
-     * @param poolIndices the pool indices of the units to select
+     * @param poolIndices the pool slots of the units to select
      */
     static void selectUnits(@NotNull Game game, int @NotNull ... poolIndices) {
         long[] handles = new long[poolIndices.length];

@@ -774,7 +774,7 @@ public final class UnitPool {
     }
 
     /**
-     * Sets the engine unit lifecycle of the game, which announces the units committed from now on, and the unit types of the game's content,
+     * Sets the engine unit lifecycle of the game, which announces the units committed after this call, and the unit types of the game's content,
      * which give a unit the engine type of its native type WORD ({@link UnitTypeIdUtils#findUnitType}): a {@code units.dat} entry or a
      * unit type added after them. The game sets both when it attaches, before any unit is allocated.
      *
@@ -961,7 +961,7 @@ public final class UnitPool {
     }
 
     /**
-     * @param grounded whether to select the grounded-building status list rather than the hidden list
+     * @param grounded {@code true} for the active list, which a grounded building joins at creation, {@code false} for the hidden list
      * @return the first index in the selected native creation list, or {@code 0}
      */
     public int getFirstCreatedIndex(boolean grounded) {
@@ -969,7 +969,7 @@ public final class UnitPool {
     }
 
     /**
-     * @param grounded whether to select the active list initially populated by grounded units
+     * @param grounded {@code true} for the active list, which a grounded building joins at creation, {@code false} for the hidden list
      * @return the tail of the selected creation list, or {@code 0}
      */
     public int getLastCreatedIndex(boolean grounded) {
@@ -2178,7 +2178,7 @@ public final class UnitPool {
     }
 
     /**
-     * Sets a slot's generation BYTE, as an EUD write of the classic generation byte does: the handles of the slot then resolve against the new value.
+     * Sets a slot's generation BYTE, as an EUD write of the classic generation BYTE does: the handles of the slot then resolve against the new value.
      *
      * @param poolIndex the one-based pool index
      * @param value     the BYTE in the low eight bits

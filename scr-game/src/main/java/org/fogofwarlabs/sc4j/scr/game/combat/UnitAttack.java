@@ -442,10 +442,9 @@ public final class UnitAttack {
      * Updates the attack order by reacquiring a target, moving into range and firing.
      * <p>
      * A computer player's unit not attacking a building first returns a guard to its post, and a unit with a computer record may use a stim pack
-     * before firing.
+     * before firing ({@link ComputerCombat#useStimPack}).
      * <p>
-     * Only an admitted computer Marine or Firebat reaches the stim operation after target reacquisition and movement-range handling. Its random draws
-     * and sound precede damage.
+     * The stim pack check runs after target reacquisition and the move into range. Its random draws and sound precede the weapon fire.
      *
      * @param unit             the attacking unit
      * @param instructionLimit the animation and order instruction budget
@@ -947,7 +946,8 @@ public final class UnitAttack {
     /**
      * Queues the return leg, moves without stopping and acquires attack targets.
      * <p>
-     * Startup records user action before common replacement and activation.
+     * In its first update, unless a Patrol order is next, the unit sets its order-done user action flag, replaces its queued orders with Patrol to
+     * the order target, activates it and queues Patrol back to its current position.
      *
      * @param unit             the patrolling unit
      * @param instructionLimit the animation and order instruction budget

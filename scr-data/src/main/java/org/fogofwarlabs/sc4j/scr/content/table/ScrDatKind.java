@@ -27,7 +27,7 @@ import java.util.*;
  * requirement test builds the index of its table when it first reads it, also a test of the local player's buttons, so each machine builds it
  * at its own time. The fields that only the display, the sounds, the scores or EUD read are machine columns too: labels, icons, portraits,
  * sounds, map string indexes, the unused and Brood War fields, the build and destroy scores, the selection circle and health bar fields of
- * sprites.dat, the color shift of images.dat and every field of sfxdata.dat. The shared state hash leaves the machine columns out; the full
+ * sprites.dat, the colour shift of images.dat and every field of sfxdata.dat. The shared state hash leaves the machine columns out; the full
  * state hash and the snapshot hold them.
  */
 public enum ScrDatKind {

@@ -52,7 +52,7 @@ public final class ScrPathfindingSystem implements PathfindingSystem {
      * @return {@code true} if the unit has a path afterwards, {@code false} if the destination cannot be reached
      * @throws IllegalArgumentException      if the unit is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached or the unit has no sprite
-     * @throws UnsupportedOperationException if the unit path workspace is not initialized
+     * @throws UnsupportedOperationException if the unit path workspace or the terrain contours are not initialized
      * @throws NullPointerException          if the path pool or the local path workspace is not initialized, or the world was built without game data
      */
     @Override

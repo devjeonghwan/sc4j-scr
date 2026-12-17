@@ -74,7 +74,7 @@ final class MapTriggerUnitActionTest {
     private static final int MINIMUM_TRAVEL = 128;
 
     /**
-     * The 1-based {@code stat_txt} ID of the Terran Command Center name.
+     * The 1-based {@code stat_txt} id of the Terran Command Center name.
      */
     private static final int COMMAND_CENTER_TEXT_ID = 107;
     /**
@@ -378,7 +378,7 @@ final class MapTriggerUnitActionTest {
                  *
                  * @param textId the 1-based {@code stat_txt} id
                  * @return the localized text bytes, or {@code null} when the id is unknown
-                 * @implSpec Returns fixture unit-name bytes for the recognized ID.
+                 * @implSpec Returns fixture unit-name bytes for the recognized id.
                  */
                 @Override
                 public byte @Nullable [] resolveNumberedText(int textId) {

@@ -37,14 +37,14 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Owns one fresh offline replay startup attempt and its retained partial world. The replay player of a runtime that seeks back
- * ({@link #setSeekBack}) restores the nearest snapshot of its timeline for a seek back of replay playback ({@link #requestSeek}); the player of
- * any other runtime plays forward only, and its simulation records every tick. The player of a game that cannot snapshot
+ * Owns one startup attempt of a replay or live game and its game, also when the startup stopped part way. The replay player of a runtime
+ * that seeks back ({@link #setSeekBack}) restores the nearest snapshot of its timeline for a seek back of replay playback ({@link #requestSeek});
+ * the player of any other runtime plays forward only, and its simulation records every tick. The player of a game that cannot snapshot
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}, a simulation plugin without a snapshot form) plays forward only too
  * ({@link #canSeekBack()}): its owner seeks back by starting a new runtime and seeking forward to the frame.
  * Its owner closes it ({@link #close()}) when done with its game.
  * <p>
- * A failed phase is terminal and callers construct a new runtime to reset it, with one exception: after a game loop that failed in the
+ * A failed phase is final and callers create a new runtime to reset it, with one exception: after a game loop that failed in the
  * simulation's tick runner, a seek back restores a snapshot taken before the failed loop, which ends the failure, and the runtime runs again
  * ({@link #canSeekBackPastFailure()}).
  */
@@ -222,15 +222,15 @@ public final class ReplayRuntime implements AutoCloseable {
      * Creates a {@link ReplayRuntime} instance for a live game whose command stream grows while it runs.
      * <p>
      * The game runs with the replay flag clear and the human or an observer as local player ({@link ReplayInitialization#createLiveGame}); startup,
-     * command execution and frames are the common path.
+     * command execution and frames run as in replay playback.
      *
      * @param replay           the in-memory recording of the live game
-     * @param mapFile          the scenario retaining section order
-     * @param gameData         the installed game resources
-     * @param localPlayer      the human's player index
+     * @param mapFile          the scenario, with its sections in order
+     * @param gameData         the installed game data
+     * @param localPlayer      the human's player slot
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException if a required installed resource cannot be loaded
      */
@@ -244,17 +244,17 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ReplayRuntime} instance for a live game, single player or network
+     * Creates a {@link ReplayRuntime} instance for a live game, single-player or network
      * ({@link ReplayInitialization#createLiveGame(ReplayHeader, int, boolean)}).
      *
      * @param replay           the in-memory recording of the live game
-     * @param mapFile          the scenario retaining section order
-     * @param gameData         the installed game resources
-     * @param localPlayer      the human's player index
+     * @param mapFile          the scenario, with its sections in order
+     * @param gameData         the installed game data
+     * @param localPlayer      the human's player slot
      * @param networkGame      whether the game is a network game
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException              if a required installed resource cannot be loaded
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
@@ -275,14 +275,14 @@ public final class ReplayRuntime implements AutoCloseable {
      * bases use before team placement.
      *
      * @param replay           the in-memory recording of the live game
-     * @param mapFile          the scenario retaining section order
-     * @param gameData         the installed game resources
-     * @param localPlayer      the human's player index
+     * @param mapFile          the scenario, with its sections in order
+     * @param gameData         the installed game data
+     * @param localPlayer      the human's player slot
      * @param networkGame      whether the game is a network game
      * @param teamSlotRaces    the eight slot races in lobby order, or {@code null} outside team games
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException              if a required installed resource cannot be loaded
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
@@ -312,15 +312,15 @@ public final class ReplayRuntime implements AutoCloseable {
      * as the local selection slot ({@link ReplayInitialization#setLocalSelectionSlot}).
      *
      * @param replay             the in-memory recording of the live game
-     * @param mapFile            the scenario retaining section order
-     * @param gameData           the installed game resources
+     * @param mapFile            the scenario, with its sections in order
+     * @param gameData           the installed game data
      * @param localPlayer        the player the human commands, its force's leader in a team game
      * @param localSelectionSlot the human's own slot
      * @param networkGame        whether the game is a network game
      * @param teamSlotRaces      the eight slot races in lobby order, or {@code null} outside team games
      * @param viewportWidth      the viewport width in pixels
      * @param viewportHeight     the viewport height in pixels
-     * @param instructionLimit   the per-invocation script and movement budget
+     * @param instructionLimit   the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException              if a required installed resource cannot be loaded
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
@@ -352,8 +352,8 @@ public final class ReplayRuntime implements AutoCloseable {
      * process's music rotation, which a non-campaign start advances.
      *
      * @param replay             the in-memory recording of the live game
-     * @param mapFile            the scenario retaining section order
-     * @param gameData           the installed game resources
+     * @param mapFile            the scenario, with its sections in order
+     * @param gameData           the installed game data
      * @param localPlayer        the player the human commands, its force's leader in a team game
      * @param localSelectionSlot the human's own slot
      * @param networkGame        whether the game is a network game
@@ -361,7 +361,7 @@ public final class ReplayRuntime implements AutoCloseable {
      * @param musicRotation      the music rotation of the client process
      * @param viewportWidth      the viewport width in pixels
      * @param viewportHeight     the viewport height in pixels
-     * @param instructionLimit   the per-invocation script and movement budget
+     * @param instructionLimit   the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException              if a required installed resource cannot be loaded
      * @throws IllegalArgumentException if the local player is neither one of the eight game players nor an observer slot
@@ -392,19 +392,19 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ReplayRuntime} instance over the world of a fresh replay session created from the session's setup
-     * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}),
+     * Creates a {@link ReplayRuntime} instance over the game of a replay, created from the replay's setup
+     * ({@link ReplayLoaderUtils#createReplaySetup}) with its player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}),
      * for a game the engine created from that setup. The engine's replay player runs the started session ({@link #createStart}); the runtime
      * runs no player of its own.
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map retaining section order
-     * @param gameData         the installed game resources
-     * @param initialization   the fresh session input producers the setup was created with
-     * @param game             the world created from the session's setup, before its startup
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param initialization   the start inputs the setup was created with
+     * @param game             the game created from the replay's setup, before its startup
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException                   if a required installed resource cannot be loaded
      * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
@@ -439,8 +439,8 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Creates the session's initialization of a runtime once its inputs pass their checks ({@link #checkInputs}): a fresh replay's for no live
-     * local player, else a live game's with the local selection slot.
+     * Creates the start inputs of a runtime once its inputs pass their checks ({@link #checkInputs}): a replay's for no live local player, else a
+     * live game's with the local selection slot.
      *
      * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
      * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
@@ -536,15 +536,15 @@ public final class ReplayRuntime implements AutoCloseable {
     private long seekFrame;
 
     /**
-     * Creates a {@link ReplayRuntime} instance with the actual ordered map constructors. Construction alone does not enable
-     * command execution.
+     * Creates a {@link ReplayRuntime} instance for replay playback and creates the game's world with its map objects. Commands run only after
+     * {@link #start}.
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map retaining section order
-     * @param gameData         the installed game resources
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @throws IOException                   if a required installed resource cannot be loaded
      * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
      * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
@@ -558,16 +558,16 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ReplayRuntime} instance with the actual ordered map constructors and the client process's music
-     * rotation, which a non-campaign start advances. Construction alone does not enable command execution.
+     * Creates a {@link ReplayRuntime} instance for replay playback with the client process's music rotation, which a non-campaign start
+     * advances, and creates the game's world with its map objects. Commands run only after {@link #start}.
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map retaining section order
-     * @param gameData         the installed game resources
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
      * @param musicRotation    the music rotation of the client process
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @throws IOException                   if a required installed resource cannot be loaded
      * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
      * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
@@ -586,17 +586,16 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ReplayRuntime} instance over a session's initialization: over its world created from the session's setup, or over a
-     * world it creates for the session.
+     * Creates a {@link ReplayRuntime} instance from start inputs: over a game created from the start's setup, or over a game it creates.
      *
      * @param replay           the accepted expansion Melee replay
-     * @param mapFile          the embedded map retaining section order
-     * @param gameData         the installed game resources
-     * @param initialization   the session's initialization, its inputs checked
-     * @param game             the world created from the session's setup, or {@code null} to create it
+     * @param mapFile          the replay's map, with its sections in order
+     * @param gameData         the installed game data
+     * @param initialization   the start inputs, checked
+     * @param game             the game created from the start's setup, or {@code null} to create it
      * @param viewportWidth    the viewport width in pixels
      * @param viewportHeight   the viewport height in pixels
-     * @param instructionLimit the per-invocation script and movement budget
+     * @param instructionLimit the script and movement instruction budget per invocation
      * @throws IOException if a required installed resource cannot be loaded
      */
     private ReplayRuntime(@NotNull ReplayFile replay,
@@ -652,7 +651,7 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * @return the authoritative world, including changes preceding a failure
+     * @return the runtime's game, with the changes made before a failure
      */
     public @NotNull Game getGame() {
         return this.startup.getGame();
@@ -666,7 +665,7 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * @return the per-invocation script and movement budget
+     * @return the script and movement instruction budget per invocation
      */
     public int getInstructionLimit() {
         return this.instructionLimit;
@@ -680,7 +679,7 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * @return the established fresh-profile simulation frame duration in milliseconds
+     * @return the frame duration of the game's speed configuration in milliseconds
      */
     public int getFrameDuration() {
         return this.initialization.getFrameTiming().getFrameDuration();
@@ -737,7 +736,7 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * @return the executable session, or {@code null} until all startup effects complete
+     * @return the replay session, or {@code null} until the startup completes
      */
     public @Nullable ReplaySession getSession() {
         return this.session;
@@ -751,7 +750,7 @@ public final class ReplayRuntime implements AutoCloseable {
      * A runtime whose session the engine's replay player runs ({@link #createStart}) and a live game whose network session runs the game loops
      * ({@link #setSimulationDriver}) have no player.
      *
-     * @return the player, or {@code null} until all startup effects complete or without a player of the runtime
+     * @return the player, or {@code null} until the startup completes or without a player of the runtime
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -989,8 +988,8 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Executes the ordered frame-zero startup phases with actual installed UI resources. Failure retains the affected phase
-     * and closes the random scope without retrying it. The game phases run as setup ticks of the runtime's simulation
+     * Runs the startup phases of frame {@code 0} with the installed interface resources. A failure keeps the failed phase ({@link #getPhase()})
+     * and closes the random scope; the phase is not retried. The game phases run as setup ticks of the runtime's simulation
      * ({@link #getSimulation()}), which its tick listeners hear, the host display ({@link ReplayDisplay}) among them.
      * <p>
      * A replay or observer start whose local view was not supplied places the game start's screen of the first human

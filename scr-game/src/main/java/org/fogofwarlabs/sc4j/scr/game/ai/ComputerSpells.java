@@ -611,7 +611,7 @@ public final class ComputerSpells {
     }
 
     /**
-     * Casts Restoration (the owner's tracked Medic also searches the whole map for a parasited or maelstromed unit),
+     * Casts Restoration (the owner's tracked Medic, when not forced, also searches the whole map for a parasited or maelstromed unit),
      * then Optical Flare at full energy.
      */
     private boolean castMedic() {

@@ -13,11 +13,11 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Applies recorded cheat commands with the game-option and game-mode gates, and owns the bits of the cheat flags.
+ * Applies recorded Cheat commands with the game-option and session gates, and owns the bits of the cheat flags.
  * <p>
- * Only the Cheat command reaches this class; chat text is never interpreted as a cheat here. Commands apply only while the game runs and the
- * session does not refuse cheats ({@link #areCheatsRefused()}); while it refuses them, the visibility updates clear the reveal cheats
- * ({@link MapVisibility#resetVisibility}, {@link MapVisibility#applyRevealCheat}).
+ * Only the Cheat command reaches this class; chat text is never interpreted as a cheat here. Commands apply only while the game option permits
+ * cheats ({@link Game#areCheatsEnabled()}) and the session does not refuse cheats ({@link #areCheatsRefused()}); while it refuses them, the
+ * visibility updates clear the reveal cheats ({@link MapVisibility#resetVisibility}, {@link MapVisibility#applyRevealCheat}).
  * A change of {@link #WAR_AINT_WHAT_IT_USED_TO_BE} refreshes the display and a change of {@link #BLACK_SHEEP_WALL} applies the reveal
  * update. The resource bits grant their resources once and are cleared, and {@link #SOMETHING_FOR_NOTHING} raises every upgrade below its
  * {@code upgrades.dat} maximum by one level for each human player and refreshes the unit speed effects.
@@ -190,8 +190,7 @@ public final class GameCheats {
 
 
     /**
-     * Applies production acceleration, one-shot resource grants and upgrades to occupied players, with no animation budget
-     * limit for the unit speed refreshes.
+     * Applies the recorded cheat flags as {@link #apply(int, int)} does, with no animation budget limit for the unit speed refreshes.
      *
      * @param flags the recorded full cheat bit field
      */
@@ -200,7 +199,8 @@ public final class GameCheats {
     }
 
     /**
-     * Applies production acceleration, one-shot resource grants and upgrades to occupied players.
+     * Applies the recorded cheat flags: stores them, applies the fog and reveal changes, grants the one-shot resources and raises the upgrades
+     * of the human players. Nothing applies while the game option does not permit cheats or the session refuses them.
      *
      * @param flags            the recorded full cheat bit field
      * @param instructionLimit the animation budget for unit speed refreshes
@@ -220,7 +220,7 @@ public final class GameCheats {
      * @throws NullPointerException  if the upgrade cheat runs in a world built without game data
      */
     public void apply(int flags, int sender, int instructionLimit) {
-        // Recorded commands only execute while the game runs.
+        // Cheat commands apply only while the game option permits cheats.
         if (!this.game.areCheatsEnabled()) {
             return;
         }

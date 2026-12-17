@@ -36,11 +36,11 @@ final class UnitTest {
      */
     private static final int OWNER_WITHOUT_PLAYER = 13;
     /**
-     * A coordinate past the signed word range of the position.
+     * A coordinate past the signed WORD range of the position.
      */
     private static final int TRUNCATED_POSITION = 0x18000;
     /**
-     * A unit type word past the {@code units.dat} entries.
+     * A unit type WORD past the {@code units.dat} entries.
      */
     private static final int UNIT_ID_OUTSIDE_UNITS_DAT = 0xF000;
 
@@ -96,8 +96,8 @@ final class UnitTest {
     private static final int FILL_WORD = 0xA5A5;
 
     /**
-     * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high word and the
-     * one-based index in the low word.
+     * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high WORD and the
+     * one-based index in the low WORD.
      */
     private static final int MILITARY_RECORD_INDEX = 5;
     private static final int MILITARY_RECORD_REFERENCE = 0x40006;

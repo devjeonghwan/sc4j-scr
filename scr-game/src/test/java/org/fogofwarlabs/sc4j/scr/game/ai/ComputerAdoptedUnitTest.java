@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the computer adopts trigger-created units, the Broodlings of its Queens and its hallucinations.
+ * Checks that the computer player adopts trigger-created units, the Broodlings of its Queens and its hallucinations.
  */
 @RequiresInstallation
 final class ComputerAdoptedUnitTest {
@@ -79,7 +79,7 @@ final class ComputerAdoptedUnitTest {
      */
     private static final int VISION_FRAMES = 2;
     /**
-     * The order updates of a cast.
+     * The most frames that the Hallucination cast of the High Templar takes.
      */
     private static final int CAST_FRAMES = 48;
 

@@ -168,8 +168,8 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Runs the accelerators of every mode: the music, sound and graphics toggles, the chat history and the mouse confinement. The frame and
-     * turn rate toggles run earlier, in the client's key dispatch.
+     * Runs the accelerators of every mode: the music, sound and graphics toggles, the chat history and the mouse confinement. The frame rate
+     * and turns per second displays toggle earlier, in the client's key dispatch.
      *
      * @param id the accelerator ID
      */
@@ -254,7 +254,7 @@ final class GameAcceleratorHandler {
                     this.main.worldInterface.centerOnActiveUnit();
                 }
             }
-            // Live speed changes are restricted to single player; replay keys press the viewer's Speed Up and Slow Down.
+            // Live speed changes work only outside network games; replay keys press the viewer's Speed Up and Slow Down.
             case GameAccelerators.INCREASE_SPEED -> {
                 if (!session.isLive()) {
                     session.increaseReplaySpeed();

@@ -12,10 +12,10 @@ import java.io.IOException;
  * Names the portrait that a mod ships in its jar ({@link ScrModFiles}) for an added unit type: the clips the console's portrait player plays, in
  * the format of the installed clips ({@code .webm}).
  * <p>
- * The portrait has two clip prefixes per quality, the idle clips and the talking clips, like the two folders of an installed portrait in
+ * The portrait has two clip prefixes per graphics mode, the idle clips and the talking clips, like the two folders of an installed portrait in
  * {@code portdata.tbl}. Clip {@code n} is the prefix, {@code n} and {@code .webm}; a missing clip number plays the next lower one. The idle
- * clips are chosen by their chances in percent, like the chances of {@code portdata.dat}. The SD prefixes are required; a quality the mod does
- * not give plays the SD clips.
+ * clips are chosen by their chances in percent, like the chances of {@code portdata.dat}. The SD prefixes are required; a graphics mode the mod
+ * does not give plays the SD clips.
  */
 public final class ScrModPortrait {
     /**
@@ -157,10 +157,10 @@ public final class ScrModPortrait {
     }
 
     /**
-     * Returns the path prefix of the idle clips of a quality.
+     * Returns the path prefix of the idle clips of a graphics mode.
      *
-     * @param quality the asset quality
-     * @return the prefix of the quality, or the SD prefix if the mod gives no clips of the quality
+     * @param quality the graphics mode
+     * @return the prefix of the graphics mode, or the SD prefix if the mod gives no clips of the graphics mode
      */
     public @NotNull String getIdlePrefix(AssetResolver.@NotNull AssetSet quality) {
         String prefix = switch (quality) {
@@ -173,10 +173,10 @@ public final class ScrModPortrait {
     }
 
     /**
-     * Returns the path prefix of the talking clips of a quality.
+     * Returns the path prefix of the talking clips of a graphics mode.
      *
-     * @param quality the asset quality
-     * @return the prefix of the quality, or the SD prefix if the mod gives no clips of the quality
+     * @param quality the graphics mode
+     * @return the prefix of the graphics mode, or the SD prefix if the mod gives no clips of the graphics mode
      */
     public @NotNull String getTalkingPrefix(AssetResolver.@NotNull AssetSet quality) {
         String prefix = switch (quality) {

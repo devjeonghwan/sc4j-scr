@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Checks the alignment, wrapping and end-of-text rules of {@link InterfaceText}, the color it carries across lines and the pen of the edit caret.
+ * Checks the alignment, wrapping and end-of-text rules of {@link InterfaceText}, the colour it carries across lines and the pen of the edit caret.
  */
 final class InterfaceTextTest {
     /**
@@ -47,7 +47,7 @@ final class InterfaceTextTest {
         return width;
     };
     /**
-     * The pen color a text starts in: the game's code 2.
+     * The pen colour a text starts in: the game's code 2.
      */
     private static final int START_COLOR = InterfaceFont.getCodeColor(2);
 
@@ -101,11 +101,11 @@ final class InterfaceTextTest {
     };
 
     /**
-     * Finds the pen color of a line's first glyph as a font draws it: each code changes the pen through the game's code colors, and the color
+     * Finds the pen colour of a line's first glyph as a font draws it: each code changes the pen through the game's code colours, and the colour
      * before a code becomes the one code {@code 1} switches back to.
      *
      * @param line the drawn line
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @return the packed {@code 0xRRGGBBAA} colour
      */
     private static int findStartColor(@NotNull String line) {
         InterfaceCodeColors colors = new InterfaceCodeColors(InterfaceText.GAME_CODE_COLORS);
@@ -188,7 +188,7 @@ final class InterfaceTextTest {
         Assertions.assertEquals(50f, InterfaceText.findWrapPen("aaa  bbb", 0, 0, WRAP_RIGHT, MEASURE));
         // Spaces that already pass the right edge end the pass with them.
         Assertions.assertEquals(60f, InterfaceText.findWrapPen("aaa   bbb", 0, 0, WRAP_RIGHT, MEASURE));
-        // A line feed ends it where it is; color codes and 0x12/0x13 advance nothing and do not start a word.
+        // A line feed ends it where it is; colour codes and 0x12/0x13 advance nothing and do not start a word.
         Assertions.assertEquals(30f, InterfaceText.findWrapPen("\u0013\u0004aaa\nbbb", 0, 0, 100, MEASURE));
         // 0x0B belongs to its word.
         Assertions.assertEquals(0f, InterfaceText.findWrapPen("aa\u000Bbbbbbbbbb", 0, 0, WRAP_RIGHT, MEASURE));
@@ -222,7 +222,7 @@ final class InterfaceTextTest {
 
     @Test
     void wrap_breaks_should_end_a_piece_after_the_codes_before_the_word_that_passes_the_right_edge() {
-        // Right 55: "aaa " fits and "bbb" would end at 70, so the piece ends at the word with the alignment and color codes before it.
+        // Right 55: "aaa " fits and "bbb" would end at 70, so the piece ends at the word with the alignment and colour codes before it.
         Assertions.assertArrayEquals(new int[]{6, 9}, InterfaceText.wrapBreaks("aaa \u0013\u0005bbb", WRAP_RIGHT, MEASURE));
     }
 
@@ -233,7 +233,7 @@ final class InterfaceTextTest {
         Assertions.assertEquals(List.of("ab", "", ""), InterfaceText.truncateLines("ab\u000Bcd\nef", lines, 2));
         Assertions.assertEquals(List.of("ab"), InterfaceText.truncateLines("ab\u0014cd\nef", List.of("ab\u0014cd", "ef"), 0));
 
-        // Color, alignment, tab, carriage return and 0x1A codes do not end drawing.
+        // Colour, alignment, tab, carriage return and 0x1A codes do not end drawing.
         List<String> kept = List.of("\u0004a\u0012b\tc\rd\u001Ae");
 
         Assertions.assertEquals(kept, InterfaceText.truncateLines(kept.getFirst(), kept, 3));
@@ -281,7 +281,7 @@ final class InterfaceTextTest {
 
     @Test
     void remove_caret_glyph_should_drop_only_the_edit_caret_glyph() {
-        // The caret string 04 A6 01 keeps its color codes but loses the glyph for measuring and wrapping.
+        // The caret string 04 A6 01 keeps its colour codes but loses the glyph for measuring and wrapping.
         Assertions.assertEquals("ab\u0004\u0001cd", InterfaceText.removeCaretGlyph("ab\u0004¦\u0001cd"));
         // A U+00A6 not preceded by code 0x04 is an ordinary glyph.
         Assertions.assertEquals("a¦b", InterfaceText.removeCaretGlyph("a¦b"));
@@ -298,7 +298,7 @@ final class InterfaceTextTest {
         // At the end the caret follows the whole text; at the start it stays at the pen.
         Assertions.assertEquals(40, findCaretPen("ab" + CARET));
         Assertions.assertEquals(20, findCaretPen(CARET + "한"));
-        // Color codes advance nothing.
+        // Colour codes advance nothing.
         Assertions.assertEquals(27, findCaretPen("\u0003A\u0006" + CARET + "V"));
         // After an alignment code: 20 + 10 for "x", the jump 100, then 9 - 2 for the kerned A.
         Assertions.assertEquals(137, findCaretPen("x" + RIGHT_ALIGN_CODE + "A" + CARET + "V"));

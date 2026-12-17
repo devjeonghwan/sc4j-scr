@@ -43,7 +43,7 @@ public final class CampaignEpisodes {
     private static final int NO_CINEMATIC = 0;
 
     /**
-     * The next-scenario extension that selects the original episodes; other extensions select Brood War.
+     * The next-scenario extension that selects the StarCraft episodes; other extensions select Brood War.
      */
     private static final @NotNull String ORIGINAL_SCENARIO_EXTENSION = ".SCM";
     private static final char EXTENSION_SEPARATOR = '.';
@@ -66,21 +66,21 @@ public final class CampaignEpisodes {
     private static final char FIRST_VARIANT_LETTER = 'a';
 
     /**
-     * The original Zerg episode.
+     * The StarCraft Zerg episode.
      */
     private static final int @NotNull [] @NotNull [] ZERG = {
             {32, 12, 0, 0}, {33, 13, 0, 0}, {34, 14, 0, 0}, {42, 15, 13, 0}, {35, 15, 0, 0}, {36, 16, 0, 0}, {43, 17, 14, 0}, {37, 17, 0, 0},
             {38, 18, 0, 0}, {39, 19, 0, 0}, {44, 20, 15, 0}, {40, 20, 0, 0}, {41, 21, 0, 0}, {45, 22, 16, 0}, {TERMINATOR, TERMINATOR, 0, 0}
     };
     /**
-     * The original Terran episode.
+     * The StarCraft Terran episode.
      */
     private static final int @NotNull [] @NotNull [] TERRAN = {
             {1, 1, 0, 1}, {2, 2, 0, 1}, {3, 3, 0, 1}, {12, 4, 6, 1}, {4, 4, 0, 1}, {5, 5, 0, 1}, {6, 6, 0, 1}, {13, 7, 7, 1}, {7, 7, 0, 1},
             {8, 8, 0, 1}, {9, 9, 0, 1}, {14, 10, 8, 1}, {10, 10, 0, 1}, {11, 11, 0, 1}, {15, 12, 9, 1}, {TERMINATOR, TERMINATOR, 0, 1}
     };
     /**
-     * The original Protoss episode.
+     * The StarCraft Protoss episode.
      */
     private static final int @NotNull [] @NotNull [] PROTOSS = {
             {17, 22, 0, 2}, {18, 23, 0, 2}, {19, 24, 0, 2}, {27, 25, 20, 2}, {20, 25, 0, 2}, {21, 26, 0, 2}, {28, 27, 21, 2}, {22, 27, 0, 2},
@@ -180,7 +180,7 @@ public final class CampaignEpisodes {
         }
 
         /**
-         * @return {@code true} if the entry is the original Protoss or Brood War Zerg terminating entry, {@code false} otherwise
+         * @return {@code true} if the entry is the StarCraft Protoss or Brood War Zerg terminating entry, {@code false} otherwise
          */
         public boolean isEnding() {
             if (!this.isTerminator()) {
@@ -256,7 +256,7 @@ public final class CampaignEpisodes {
     }
 
     /**
-     * Lists entries with IDs and mission indices at most the progress, in table order, including cinematics.
+     * Lists the entries with an ID whose mission index is at most the progress, in table order, including cinematics.
      *
      * @param expansion {@code true} for Brood War
      * @param episode   the chosen race

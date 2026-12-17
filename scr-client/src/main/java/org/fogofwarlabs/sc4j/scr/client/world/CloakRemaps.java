@@ -21,14 +21,14 @@ final class CloakRemaps {
     private static final int NO_KEY = 0;
 
     /**
-     * Per unit pool index: the key of the tracked unit, and its detection flags and view players at the last remap check.
+     * Per unit pool slot: the key of the tracked unit, and its detection flags and view players at the last remap check.
      */
     private int @NotNull [] unitKeys;
     private int @NotNull [] detectionFlags;
     private int @NotNull [] viewMasks;
 
     /**
-     * Per image pool index: the key of an image the last seen remap turned into the cloaked variant.
+     * Per image pool slot: the key of an image the last seen remap turned into the cloaked variant.
      */
     private int @NotNull [] imageKeys;
 
@@ -48,7 +48,7 @@ final class CloakRemaps {
      * that takes a cloak status does; a tracked unit takes one when the players of the view changed, or when its detection changed for a player
      * of the view or from the undetected value ({@link Unit#DETECTION_FLAGS_UNDETECTED}).
      *
-     * @param unitIndex      the unit's pool index
+     * @param unitIndex      the unit's pool slot
      * @param unitGeneration the unit's generation
      * @param detectionFlags the players that detect the unit
      * @param viewMask       the players whose vision the view shows
@@ -79,7 +79,7 @@ final class CloakRemaps {
     /**
      * Stops tracking a unit without a cloak status.
      *
-     * @param unitIndex      the unit's pool index
+     * @param unitIndex      the unit's pool slot
      * @param unitGeneration the unit's generation
      * @return {@code true} if the unit was tracked, {@code false} otherwise
      */

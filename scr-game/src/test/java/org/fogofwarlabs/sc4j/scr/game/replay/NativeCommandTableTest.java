@@ -24,7 +24,7 @@ final class NativeCommandTableTest {
     private static final int INSTRUCTION_LIMIT = 1000;
 
     /**
-     * The network ids of a team's leader in record 0 and of its member in record 1, whose commands act for the leader.
+     * The network player IDs of a team's leader in record 0 and of its member in record 1, whose commands act for the leader.
      */
     private static final int LEADER_ISSUER = 7;
     private static final int MEMBER_ISSUER = 8;

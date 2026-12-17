@@ -29,11 +29,13 @@ import java.util.Map;
  */
 public final class SaveGameUtils {
     /**
-     * Writes the state of a running game without a save id (a save made outside a Save command).
+     * Writes the state of a running game with the save ID {@code 0}, for a save outside a Save Game command.
      *
      * @param context     the running game
      * @param description the banner
      * @return the saved game
+     * @throws IllegalStateException if the game cannot be saved or has no game header, or its layout's parts cannot be created or written
+     * @throws UncheckedIOException  if the written file cannot be parsed back
      */
     public static @NotNull SaveGameFile write(@NotNull SaveGameContext context, @NotNull SaveGameDescription description) {
         return write(context, description, 0);
@@ -53,14 +55,14 @@ public final class SaveGameUtils {
      * <p>
      * The parts the layout adds to the trailer ({@link SaveLayout#createModParts}) are created right after the layout, before anything is written
      * or changed, and are written after the trailer's own parts. The native layout adds none, and a layout of the native format mark may add none.
-     * A layout whose parts cannot be created fails the save after the file was written without them, so the game changes as every written save
-     * changes it, the same on every peer that saves at one Save command.
+     * When the layout cannot create its parts, the file is written without them and the save then fails, so the game changes as on every save,
+     * the same on every machine that saves at one Save Game command.
      * <p>
      * A game whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is refused before anything is written or changed.
      *
      * @param context     the running game
      * @param description the banner
-     * @param saveGameId  the Save command's time DWORD, the save id of the game information
+     * @param saveGameId  the Save Game command's time DWORD, the save ID of the game information
      * @return the saved game
      * @throws IllegalStateException if the game cannot be saved or has no game header, or its layout's parts cannot be created or written
      * @throws UncheckedIOException  if the written file cannot be parsed back
@@ -242,8 +244,7 @@ public final class SaveGameUtils {
     }
 
     /**
-     * Counts the player records {@code 0}..{@code 7} of a type: the session players are the humans, and the writer counts
-     * the computer records.
+     * Counts the player records {@code 0}..{@code 7} of a player type in a replay header.
      *
      * @param header the replay header
      * @param type   the player type

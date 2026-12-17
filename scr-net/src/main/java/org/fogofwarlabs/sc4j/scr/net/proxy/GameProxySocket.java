@@ -22,8 +22,10 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Sends provider messages through game proxy datagrams and delivers received datagrams when the caller polls.
- * Per-destination state selects initial probe datagrams; received probes that pass the receive gate are answered.
+ * Sends provider packets in game proxy datagrams and delivers received datagrams when the caller polls.
+ * <p>
+ * The first four datagrams to a destination carry probe fields, and four more after {@code 5} seconds without a probe. Received probes
+ * that pass the receive gate are answered.
  * <p>
  * The datagrams travel on a link addressed by IPv4 socket address: on the local network an engine UDP endpoint ({@link UdpDatagramEndpoint})
  * whose system buffers keep the datagrams until polling reads them, decodes them and runs the provider callbacks; over Beacon.Link the overlay

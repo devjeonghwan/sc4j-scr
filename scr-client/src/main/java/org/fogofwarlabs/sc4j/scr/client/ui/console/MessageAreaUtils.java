@@ -13,8 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.IntSupplier;
 
 /**
- * Supplies message-line wrapping used by the in-game message model.
- * The layout retains byte offsets for decoded text; the message model truncates a piece longer than a line ({@link MessageLines#write}).
+ * Holds the message area layout and wraps its message lines.
+ * The layout maps the breaks of the decoded text back to byte offsets; the message lines truncate a piece longer than a line
+ * ({@link MessageLines#write}).
  */
 public final class MessageAreaUtils {
     /**
@@ -22,7 +23,7 @@ public final class MessageAreaUtils {
      */
     public static final int FIRST_ROW = 112;
     /**
-     * The row step ({@code lineH = 13 + 3}).
+     * The distance from the top of one row to the top of the next.
      */
     public static final int ROW_STEP = 16;
     /**
@@ -45,7 +46,7 @@ public final class MessageAreaUtils {
      * Word and character breaks come from the shared interface-text wrapper, without a byte limit; the final piece ends at the input byte length.
      *
      * @param font  the message font
-     * @param width the current wrap width in interface pixels
+     * @param width the current wrap width in interface units
      * @return the created {@link MessageLines.TextLayout} instance
      */
     public static MessageLines.@NotNull TextLayout createTextLayout(@NotNull InterfaceFont font, @NotNull IntSupplier width) {

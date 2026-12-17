@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The graphics a run starts with: the exact graphics {@code --renderer} names, or the classic or HD graphics of the options, whose HD quality
+ * The graphics a run starts with: the exact graphics {@code --renderer} names, or the SD or HD graphics of the options, whose HD quality
  * is the one the graphics device takes ({@link GraphicsChoice#selectHdQuality}).
  */
 abstract class GraphicsRequest {
@@ -26,7 +26,7 @@ abstract class GraphicsRequest {
          * Resolves the HD scene asset quality of the request on a graphics device.
          *
          * @param videoMemory the video memory the graphics device reports in bytes, {@code 0} if it reports none
-         * @return the HD quality, or {@code null} for the classic graphics
+         * @return the HD quality, or {@code null} for the SD graphics
          */
         @Override
         HdRenderAssets.@Nullable Quality resolveQuality(long videoMemory) {
@@ -35,7 +35,7 @@ abstract class GraphicsRequest {
     }
 
     /**
-     * The classic or HD graphics of the options; HD graphics show the quality the graphics device takes, and a kept {@code hd2} reads as HD.
+     * The SD or HD graphics of the options; HD graphics show the quality the graphics device takes, and a kept {@code hd2} reads as HD.
      */
     private static final class Chosen extends GraphicsRequest {
         /**
@@ -51,7 +51,7 @@ abstract class GraphicsRequest {
          * Resolves the HD scene asset quality of the request on a graphics device.
          *
          * @param videoMemory the video memory the graphics device reports in bytes, {@code 0} if it reports none
-         * @return the HD quality, or {@code null} for the classic graphics
+         * @return the HD quality, or {@code null} for the SD graphics
          */
         @Override
         HdRenderAssets.@Nullable Quality resolveQuality(long videoMemory) {
@@ -70,7 +70,7 @@ abstract class GraphicsRequest {
     }
 
     /**
-     * Creates a {@link GraphicsRequest} instance for the classic or HD graphics of the options.
+     * Creates a {@link GraphicsRequest} instance for the SD or HD graphics of the options.
      *
      * @param choice the graphics of the options
      * @return the created {@link GraphicsRequest} instance
@@ -95,7 +95,7 @@ abstract class GraphicsRequest {
      * Resolves the HD scene asset quality of the request on a graphics device.
      *
      * @param videoMemory the video memory the graphics device reports in bytes, {@code 0} if it reports none
-     * @return the HD quality, or {@code null} for the classic graphics
+     * @return the HD quality, or {@code null} for the SD graphics
      */
     abstract HdRenderAssets.@Nullable Quality resolveQuality(long videoMemory);
 }

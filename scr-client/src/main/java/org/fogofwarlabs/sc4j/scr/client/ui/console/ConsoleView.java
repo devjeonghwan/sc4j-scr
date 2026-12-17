@@ -470,8 +470,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private static final int WHITE_RGBA = 0xFFFFFFFF;
     /**
-     * Minimap timer {@code 1}: the full refresh every {@code 1000} ms, every {@code 2000} ms in a multiplayer game (byte), where each
-     * network turn also refreshes it.
+     * Minimap timer {@code 1}: the full refresh every {@code 1000} ms, every {@code 2000} ms in a multiplayer game, where each turn step
+     * also refreshes it.
      */
     private static final int MINIMAP_REFRESH_TIMER = 1;
     private static final int MINIMAP_REFRESH_INTERVAL = 1000;
@@ -492,7 +492,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private static final @NotNull String RESOURCE_SHEET = "game/icons.dds.grp";
     /**
-     * The number of palette colors of the resource icons a plugin draws.
+     * The number of palette colours of the resource icons a plugin draws.
      */
     private static final int RESOURCE_ICON_COLORS = 256;
     /**
@@ -509,7 +509,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int LEADERBOARD_TEXT_FORMAT = InterfaceText.LEFT | InterfaceText.MIDDLE;
     /**
-     * The selected leaderboard text color code.
+     * The selected leaderboard text colour code.
      */
     private static final int LEADERBOARD_TEXT_COLOR_CODE = 7;
     /**
@@ -607,11 +607,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int RESOURCE_TEXT_FORMAT = InterfaceText.LEFT | InterfaceText.MIDDLE | InterfaceText.NO_BASELINE_TWEAK;
     /**
-     * The default color code of the resource numbers.
+     * The default colour code of the resource numbers.
      */
     private static final int RESOURCE_TEXT_COLOR_CODE = 7;
     /**
-     * The color code that the font selection sets.
+     * The colour code that the font selection sets.
      */
     private static final int SELECTED_FONT_COLOR_CODE = 2;
     /**
@@ -623,7 +623,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final @NotNull String TIME_PLATE = "console_TIME.DDS";
     /**
-     * The APM plate of the console folder (console).
+     * The APM plate of the console folder.
      */
     private static final @NotNull String APM_PLATE = "console_APM.DDS";
 
@@ -688,7 +688,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * @param loaded the interface assets
-     * @return {@code true} if the classic (SD) asset set is loaded, {@code false} otherwise
+     * @return {@code true} if the SD asset set is loaded, {@code false} otherwise
      */
     private static boolean isStandardDefinition(@NotNull InterfaceAssets loaded) {
         return !loaded.getAssetSet().isHd();
@@ -801,7 +801,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private int @Nullable [] portraitNoiseColors;
     private @Nullable PortraitPlayer portraitPlayer;
     /**
-     * Whether the last drawn frame showed a portrait (the portrait timers act only then).
+     * Whether the last client frame showed a portrait (the portrait timers act only then).
      */
     private boolean portraitShown;
 
@@ -853,7 +853,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private boolean showTimer;
     /**
-     * The options' Display APM In Game in a live game ({@code apm_Showing}), the shown APM and its color code.
+     * The options' Display APM In Game in a live game ({@code apm_Showing}), the shown APM and its colour code.
      */
     private boolean showApm;
     private int apmValue;
@@ -907,7 +907,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable Runnable targetResumer;
 
     /**
-     * The standard-definition console art drawn through the placement's mask, its race, its texture and the placement change count of its texels.
+     * The SD console art drawn through the placement's mask, its race, its texture and the placement change count of its texels.
      */
     private @Nullable InterfaceImage maskedArt;
     private int maskedArtRace;
@@ -999,7 +999,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private boolean sideBarTooltipsHidden;
     /**
-     * The observer page's CSS scale of the last drawn frame ({@link ObserverConsoleUtils#getPageScale}).
+     * The observer page's CSS scale of the last client frame ({@link ObserverConsoleUtils#getPageScale}).
      */
     private float observerPageScale;
 
@@ -1026,7 +1026,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
     /**
-     * The client's player color mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
+     * The client's player colour mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
      */
     private final @NotNull PlayerColorMode playerColorMode;
 
@@ -1049,7 +1049,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Creates a {@link ConsoleView} instance.
      *
      * @param resources  the resources the console reads its dialogs and observer page images from
-     * @param renderer   the client's interface renderer on the current OpenGL context
+     * @param renderer   the client's interface renderer on the client's graphics device
      * @param fonts      the client's game font set, shared and not closed here
      * @param cursor     the client's game cursor, shared and not closed here
      * @param text       the interface strings
@@ -1057,7 +1057,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param sceneClock the scene clock of the client's frames in milliseconds
      * @param records    the client's classic frame records of the dialog sheets, shared with the glue
      * @param tilesets   the client's interface data per tileset, kept for the run
-     * @param colorMode  the client's player color mode, kept for the run
+     * @param colorMode  the client's player colour mode, kept for the run
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
@@ -1545,7 +1545,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * sheet at its offset in the frame box from the icon's place, each pixel but index {@code 0} in the palette.
      *
      * @param icons   the indexed sheet, or {@code null} for the installed icons
-     * @param palette the display palette, colors packed {@code 0x00BBGGRR}, copied by this call
+     * @param palette the display palette, colours packed {@code 0x00BBGGRR}, copied by this call
      */
     public void setResourceIcons(@Nullable SpriteSheet icons, int @NotNull [] palette) {
         int count = Math.min(palette.length, this.resourceIconPalette.length);
@@ -1601,7 +1601,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 int green = color >>> Byte.SIZE & COLOR_CHANNEL_MASK;
                 int blue = color >>> Short.SIZE & COLOR_CHANNEL_MASK;
 
-                // Palette colors are packed 0x00BBGGRR, texture colors 0xAARRGGBB.
+                // Palette colours are packed 0x00BBGGRR, texture colours 0xAARRGGBB.
                 colors[offset] = index == 0 ? 0 : RESOURCE_ICON_ALPHA | red << Short.SIZE | green << Byte.SIZE | blue;
             }
 
@@ -1718,7 +1718,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *
      * @param shown     whether it shows ({@code apm_Showing}, a live game that is no observer view)
      * @param apm       the local player's APM
-     * @param colorCode its color code ({@link ApmAlert#getColorCode})
+     * @param colorCode its colour code ({@link ApmAlert#getColorCode})
      */
     public void setApmDisplay(boolean shown, int apm, int colorCode) {
         this.showApm      = shown;
@@ -2012,8 +2012,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets whether the game is a multiplayer game (byte): its network turn step refreshes the minimap on every turn, and timer
-     * {@code 1} runs every {@code 2000} ms.
+     * Sets whether the game is a multiplayer game: its turn step refreshes the minimap on every turn, and timer {@code 1} runs every
+     * {@code 2000} ms.
      *
      * @param multiplayer whether the game is a multiplayer game
      */
@@ -2144,7 +2144,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * @param players the player table
      * @param player  the player slot
-     * @return the color the player is shown in ({@link PlayerColorUtils#getPlayerColor}) {@code 0xRRGGBBAA}, or {@code 0} before the assets are loaded
+     * @return the colour the player is shown in ({@link PlayerColorUtils#getPlayerColor}) {@code 0xRRGGBBAA}, or {@code 0} before the assets are loaded
      */
     public int getPlayerColor(@NotNull PlayerTable players, int player) {
         return this.assets == null ? 0 : PlayerColorUtils.getPlayerColor(players, this.assets, player);
@@ -2808,7 +2808,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the optional APM plate, then the local APM value right aligned in its selected color ({@link ConsoleKind#calculateApmTextRight}),
+     * Draws the optional APM plate, then the local APM value right aligned in its selected colour ({@link ConsoleKind#calculateApmTextRight}),
      * unless the placement hides the APM ({@link ScrConsolePlacement.Readout#APM}).
      * The console class of the art ({@link ConsoleKind}) places the plate and the pen.
      */
@@ -2965,8 +2965,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Draws the trigger leaderboard ({@link Leaderboard}, dialog {@code statlb} at the interface origin) over the game:
      * <ul>
-     * <li>color boxes {@code -10..-17}: the control rectangle filled with the main palette entry of the player's minimap color (game context);</li>
-     * <li>texts: {@code font10} (slot), format {@code 0x21} (left, vertically centered), color code {@code 7}, clipped to the control;</li>
+     * <li>colour boxes {@code -10..-17}: the control rectangle filled with the main palette entry of the player's minimap colour (game context);</li>
+     * <li>texts: {@code font10} (slot), format {@code 0x21} (left, vertically centered), colour code {@code 7}, clipped to the control;</li>
      * <li>the label {@code -28}: its left edge is {@code 4} past the end of the first value text, at most {@code 4} past the
      * value control's right edge;</li>
      * <li>Greed icons {@code -48} and {@code -49}: the icons sheet frame {@code 0} and the gas frame {@code race + 1}
@@ -3158,7 +3158,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the cargo or selection box frame, then the unit wireframe with the existing status, owner and quality-dependent size.
+     * Draws the cargo or selection box frame, then the unit wireframe. A selection box frame shows the unit's hallucination, hero or parasite
+     * state, or in a replay the owner's colour, dimmed for a hallucination. A cargo box takes its frame from the control and its wireframe size
+     * from the unit's cargo space. The asset quality selects the wireframe sheet.
      */
     private void drawUnitBox(@NotNull ConsoleLayout console,
                              @NotNull InterfaceAssets loaded,
@@ -3225,7 +3227,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the color of its {@code twire.pcx} entry; the strip
+     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the colour of its {@code twire.pcx} entry; the strip
      * frame and the cell entries come from the {@link Wireframe}.
      */
     private void drawWireframe(@NotNull ConsoleLayout console,
@@ -3270,7 +3272,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws a status or queue icon with its existing background, tint, pressed shift and level or queue text order.
+     * Draws a status or queue icon. An icon button draws its button frame (the next frame while pressed) and then the icon; a stat icon draws
+     * the icon and then its level box frame. The icon is tinted by its enabled state, and the level or queue text comes last.
      */
     private void drawIconControl(@NotNull ConsoleLayout console,
                                  @NotNull InterfaceAssets loaded,
@@ -3581,7 +3584,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws minimap and menu button frames with their existing quality-dependent shifts and pressed states, then the menu label; a button that is
+     * Draws the minimap and menu button frames with their asset-quality shifts and pressed states, then the menu label; a button that is
      * not drawn ({@link #isConsoleControlDrawn}) is skipped.
      */
     private void drawConsoleButtons(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
@@ -3828,7 +3831,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws a player row label of the {@code allyfltr} dialog: a filled {@code 12x12} swatch in the player's minimap color at the
+     * Draws a player row label of the {@code allyfltr} dialog: a filled {@code 12x12} swatch in the player's minimap colour at the
      * control's left, {@code 4} pixels down for these {@code 20} pixel controls, and the name, whose pen and clip rectangle both move
      * right by the control height plus {@code 9}.
      *
@@ -3872,7 +3875,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the placed popup frame and its visible controls, routing a retained list model through its list drawing path.
+     * Draws the placed popup frame and its visible controls; a list opened with {@link #openPopupList} is updated and drawn in its control's place.
      *
      * @param dialog the open dialog
      * @throws IOException if an image cannot be loaded
@@ -3933,7 +3936,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *
      * @param dialog  the popup's dialog
      * @param control the list control, of the dialog's definition
-     * @return the created {@link ListBox} instance, now the dialog's control of the definition
+     * @return the created {@link ListBox} instance, which takes the place of the dialog's control of the definition
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
     public @NotNull ListBox openPopupList(@NotNull ScrDialog dialog, @NotNull ControlDefinition control) {
@@ -4466,7 +4469,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the popup frame: {@code dlgs\tile} in three bands of {@code 8}-pixel corners and stretched edges, color
+     * Draws the popup frame: {@code dlgs\tile} in three bands of {@code 8}-pixel corners and stretched edges, colour
      * ({@code 1}, {@code 1}, {@code 1}, {@code 0.75}).
      */
     private void drawPopupFrame(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded, @NotNull DialogLayout dialog) throws IOException {
@@ -4496,7 +4499,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Supplies the game's message-line model with the local text layout ({@code font10} word wrap against the interface width minus
-     * {@code 20}) and draws its lines from now on, with the shown texts of other players' chat and of the map's texts in place of their
+     * {@code 20}) and draws its lines, with the shown texts of other players' chat and of the map's texts in place of their
      * bytes ({@link MessageAreaTexts}). The leaderboard label of the map is a map text of the same presenter. The localized texts, host clock
      * and subtitle option are session inputs that {@code ClientSession} installs before the first frame.
      *
@@ -4579,7 +4582,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             float y = MessageAreaUtils.FIRST_ROW + MessageAreaUtils.ROW_STEP * row;
             int lineColor = substitute == null ? lines.getColor(line) : substitute.getColor();
             int style = substitute == null ? lines.getStyle(line) : substitute.getStyle();
-            // A chat line starts in the sender's player color (its color struct), others in their style code.
+            // A chat line starts in the sender's player colour (its colour struct), others in their style code.
             int color = lineColor != 0 ? lineColor : InterfaceFont.getCodeColor(style);
 
             InterfaceText.drawColored(this.renderer,
@@ -4610,7 +4613,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Shows a game message line of the installed message lines in the game message color for the default duration.
+     * Shows a game message line of the installed message lines in the game message colour for the default duration.
      *
      * @param text the text
      */
@@ -4693,7 +4696,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceAssets loaded = this.assets;
 
         if (loaded != null && this.portraitNoiseColors == null) {
-            // The color table: the palette entries nearest to 16 grays.
+            // The colour table: the palette entries nearest to 16 grays.
             int[] colors = new int[PortraitStatic.GRAYS.length];
 
             for (int index = 0; index < colors.length; index++) {
@@ -5098,7 +5101,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.armMinimapTimers((int) this.sceneClock.getAsLong());
         }
 
-        // A multiplayer game refreshes after every network turn step; a frame can run without one.
+        // A multiplayer game refreshes after every turn step; a frame can run without one.
         boolean turn = this.multiplayerGame && view.getTurnCount() != this.minimapTurn;
 
         if (this.minimapImage == null || this.minimapRefresh || turn || this.minimapWidth != map.getWidth() ||
@@ -5189,7 +5192,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Arms full refresh, blink phase and ping-frame timers in that order.
-     * Multiplayer uses its longer refresh interval and also refreshes when the game frame changes.
+     * A multiplayer game takes the longer refresh interval; its per-turn refresh happens when the minimap is drawn.
      */
     private void armMinimapTimers(int now) {
         this.timers.arm(this.minimapPings,
@@ -5305,7 +5308,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Draws active ping frames clipped to the bitmap, in the selected player colour of a player's ping or the {@code tblink} row of a ping's
-     * kind ({@link #getPingRow}). The renderer clip is restored in finally.
+     * kind ({@link #getPingRow}). The renderer clip is lifted afterwards, also when drawing fails.
      */
     private void drawMinimapPings(@NotNull ConsoleModel model,
                                   @NotNull ConsoleLayout console,
@@ -5349,7 +5352,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the frame around a bitmap narrower or shorter than {@code 128} pixels; colors are the palette entries nearest
+     * Draws the frame around a bitmap narrower or shorter than {@code 128} pixels; colours are the palette entries nearest
      * RGB({@code 208},{@code 208},{@code 208}) and RGB({@code 160},{@code 160},{@code 160}). The bitmap is scaled by the minimap scale; the
      * frame's lines keep one interface pixel.
      */
@@ -5482,11 +5485,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Makes a unit's dot blink in the local player's minimap block: the count is decremented per dot pass; while it is nonzero and
-     * the {@code 200} ms blink phase is on, the dot takes the palette color.
+     * the {@code 200} ms blink phase is on, the dot takes the palette colour.
      *
-     * @param poolIndex    the unit's pool index
+     * @param poolIndex    the unit's pool slot
      * @param count        the blink passes
-     * @param paletteIndex the palette index of the blink color
+     * @param paletteIndex the palette index of the blink colour
      */
     public void blinkUnit(int poolIndex, int count, int paletteIndex) {
         this.minimapBlinks.put(poolIndex, new int[]{count, paletteIndex});
@@ -5519,7 +5522,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Cycles the client's player color mode (Shift+Tab, {@link PlayerColorMode#cycle}); the minimap is redrawn at once.
+     * Cycles the client's player colour mode (Shift+Tab, {@link PlayerColorMode#cycle}); the minimap is redrawn at once.
      *
      * @param replayOrObserver whether the local view is a replay or an observer's
      */
@@ -5542,7 +5545,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the shown replay frames and panes in their existing order, followed by messages and an open vision dialog.
+     * Draws the shown replay frames and panes, then the messages and an open vision dialog.
      */
     private void drawObserver(@NotNull ConsoleModel model,
                               @NotNull InterfaceAssets loaded,
@@ -6028,7 +6031,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the standard-definition console art of a race through the placement's mask, in the classic screen centered in the interface width.
+     * Draws the SD console art of a race through the placement's mask, in the classic screen centered in the interface width.
      *
      * @param console   the console layout
      * @param loaded    the interface assets

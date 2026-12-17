@@ -45,8 +45,8 @@ public final class UnitCreationContext {
      *
      * @param preserveNegativeTypeCounts  whether negative accounting type counts are preserved
      * @param registryPresent             whether the unit registry exists
-     * @param foliageEnabled              whether the foliage context is enabled
-     * @param completionRefreshSuppressed the completion refresh suppression flag
+     * @param foliageEnabled              whether foliage is enabled
+     * @param completionRefreshSuppressed whether the completion refresh is suppressed
      * @param localPlayer                 the native local player comparison DWORD
      */
     public UnitCreationContext(boolean preserveNegativeTypeCounts,

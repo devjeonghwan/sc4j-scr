@@ -50,7 +50,7 @@ final class TriggerOutOfRangePlayerTest {
     private static final int WAIT_DURATION = 0x01020304;
 
     /**
-     * The scripts {@code +Vi0} (human players may run it) and {@code ZB3C} (computers only).
+     * The scripts {@code +Vi0} (human players may run it) and {@code ZB3C} (computer players only).
      */
     private static final int HUMAN_SCRIPT = 0x3069562B;
     private static final int COMPUTER_SCRIPT = 'Z' | 'B' << 8 | '3' << 16 | 'C' << 24;

@@ -26,8 +26,8 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 
 /**
- * Checks extended-deaths scanning, masked memory writes, address failure boundaries and the memory-writing Set Deaths mode that the triggers
- * of EUD maps switch to in a live game.
+ * Checks extended-deaths scanning, masked EUD writes, address failure boundaries and the extended Set Deaths mode that the triggers of EUD maps
+ * switch to in a live game.
  */
 final class ExtendedDeathsModeTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;

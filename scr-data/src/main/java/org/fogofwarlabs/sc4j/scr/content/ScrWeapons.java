@@ -81,7 +81,7 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType FUSION_CUTTER = create(13, "Fusion Cutter");
     /**
-     * unknown entry 14 (weapons.dat entry {@code 14}).
+     * Unknown entry 14 (weapons.dat entry {@code 14}).
      */
     public static final @NotNull WeaponType UNKNOWN_14 = create(14, "unknown entry 14");
     /**
@@ -201,11 +201,11 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType SPINES = create(43, "Spines");
     /**
-     * unknown entry 44 (weapons.dat entry {@code 44}).
+     * Unknown entry 44 (weapons.dat entry {@code 44}).
      */
     public static final @NotNull WeaponType UNKNOWN_44 = create(44, "unknown entry 44");
     /**
-     * unknown entry 45 (weapons.dat entry {@code 45}).
+     * Unknown entry 45 (weapons.dat entry {@code 45}).
      */
     public static final @NotNull WeaponType UNKNOWN_45 = create(45, "unknown entry 45");
     /**
@@ -225,11 +225,11 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType GLAVE_WURM_KUKULZA = create(49, "Glave Wurm Kukulza");
     /**
-     * unknown entry 50 (weapons.dat entry {@code 50}).
+     * Unknown entry 50 (weapons.dat entry {@code 50}).
      */
     public static final @NotNull WeaponType UNKNOWN_50 = create(50, "unknown entry 50");
     /**
-     * unknown entry 51 (weapons.dat entry {@code 51}).
+     * Unknown entry 51 (weapons.dat entry {@code 51}).
      */
     public static final @NotNull WeaponType UNKNOWN_51 = create(51, "unknown entry 51");
     /**
@@ -277,7 +277,7 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType PARTICLE_BEAM = create(62, "Particle Beam");
     /**
-     * unknown entry 63 (weapons.dat entry {@code 63}).
+     * Unknown entry 63 (weapons.dat entry {@code 63}).
      */
     public static final @NotNull WeaponType UNKNOWN_63 = create(63, "unknown entry 63");
     /**
@@ -297,7 +297,7 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType PHASE_DISRUPTOR_FENIX = create(67, "Phase Disruptor Fenix");
     /**
-     * unknown entry 68 (weapons.dat entry {@code 68}).
+     * Unknown entry 68 (weapons.dat entry {@code 68}).
      */
     public static final @NotNull WeaponType UNKNOWN_68 = create(68, "unknown entry 68");
     /**
@@ -313,7 +313,7 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType PSIONIC_SHOCKWAVE_TZ_ARCHON = create(71, "Psionic Shockwave TZ Archon");
     /**
-     * unknown entry 72 (weapons.dat entry {@code 72}).
+     * Unknown entry 72 (weapons.dat entry {@code 72}).
      */
     public static final @NotNull WeaponType UNKNOWN_72 = create(72, "unknown entry 72");
     /**
@@ -373,23 +373,23 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType WARP_BLADES_HERO = create(86, "Warp Blades Hero");
     /**
-     * unknown entry 87 (weapons.dat entry {@code 87}).
+     * Unknown entry 87 (weapons.dat entry {@code 87}).
      */
     public static final @NotNull WeaponType UNKNOWN_87 = create(87, "unknown entry 87");
     /**
-     * unknown entry 88 (weapons.dat entry {@code 88}).
+     * Unknown entry 88 (weapons.dat entry {@code 88}).
      */
     public static final @NotNull WeaponType UNKNOWN_88 = create(88, "unknown entry 88");
     /**
-     * unknown entry 89 (weapons.dat entry {@code 89}).
+     * Unknown entry 89 (weapons.dat entry {@code 89}).
      */
     public static final @NotNull WeaponType UNKNOWN_89 = create(89, "unknown entry 89");
     /**
-     * unknown entry 90 (weapons.dat entry {@code 90}).
+     * Unknown entry 90 (weapons.dat entry {@code 90}).
      */
     public static final @NotNull WeaponType UNKNOWN_90 = create(90, "unknown entry 90");
     /**
-     * unknown entry 91 (weapons.dat entry {@code 91}).
+     * Unknown entry 91 (weapons.dat entry {@code 91}).
      */
     public static final @NotNull WeaponType UNKNOWN_91 = create(91, "unknown entry 91");
     /**
@@ -401,11 +401,11 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType INDEPENDANT_LASER_BATTERY = create(93, "Independant Laser Battery");
     /**
-     * unknown entry 94 (weapons.dat entry {@code 94}).
+     * Unknown entry 94 (weapons.dat entry {@code 94}).
      */
     public static final @NotNull WeaponType UNKNOWN_94 = create(94, "unknown entry 94");
     /**
-     * unknown entry 95 (weapons.dat entry {@code 95}).
+     * Unknown entry 95 (weapons.dat entry {@code 95}).
      */
     public static final @NotNull WeaponType UNKNOWN_95 = create(95, "unknown entry 95");
     /**
@@ -489,59 +489,59 @@ public final class ScrWeapons {
      */
     public static final @NotNull WeaponType C_10_CANISTER_RIFLE_ALEXEI_STUKOV = create(115, "C 10 Canister Rifle Alexei Stukov");
     /**
-     * unknown entry 116 (weapons.dat entry {@code 116}).
+     * Unknown entry 116 (weapons.dat entry {@code 116}).
      */
     public static final @NotNull WeaponType UNKNOWN_116 = create(116, "unknown entry 116");
     /**
-     * unknown entry 117 (weapons.dat entry {@code 117}).
+     * Unknown entry 117 (weapons.dat entry {@code 117}).
      */
     public static final @NotNull WeaponType UNKNOWN_117 = create(117, "unknown entry 117");
     /**
-     * unknown entry 118 (weapons.dat entry {@code 118}).
+     * Unknown entry 118 (weapons.dat entry {@code 118}).
      */
     public static final @NotNull WeaponType UNKNOWN_118 = create(118, "unknown entry 118");
     /**
-     * unknown entry 119 (weapons.dat entry {@code 119}).
+     * Unknown entry 119 (weapons.dat entry {@code 119}).
      */
     public static final @NotNull WeaponType UNKNOWN_119 = create(119, "unknown entry 119");
     /**
-     * unknown entry 120 (weapons.dat entry {@code 120}).
+     * Unknown entry 120 (weapons.dat entry {@code 120}).
      */
     public static final @NotNull WeaponType UNKNOWN_120 = create(120, "unknown entry 120");
     /**
-     * unknown entry 121 (weapons.dat entry {@code 121}).
+     * Unknown entry 121 (weapons.dat entry {@code 121}).
      */
     public static final @NotNull WeaponType UNKNOWN_121 = create(121, "unknown entry 121");
     /**
-     * unknown entry 122 (weapons.dat entry {@code 122}).
+     * Unknown entry 122 (weapons.dat entry {@code 122}).
      */
     public static final @NotNull WeaponType UNKNOWN_122 = create(122, "unknown entry 122");
     /**
-     * unknown entry 123 (weapons.dat entry {@code 123}).
+     * Unknown entry 123 (weapons.dat entry {@code 123}).
      */
     public static final @NotNull WeaponType UNKNOWN_123 = create(123, "unknown entry 123");
     /**
-     * unknown entry 124 (weapons.dat entry {@code 124}).
+     * Unknown entry 124 (weapons.dat entry {@code 124}).
      */
     public static final @NotNull WeaponType UNKNOWN_124 = create(124, "unknown entry 124");
     /**
-     * unknown entry 125 (weapons.dat entry {@code 125}).
+     * Unknown entry 125 (weapons.dat entry {@code 125}).
      */
     public static final @NotNull WeaponType UNKNOWN_125 = create(125, "unknown entry 125");
     /**
-     * unknown entry 126 (weapons.dat entry {@code 126}).
+     * Unknown entry 126 (weapons.dat entry {@code 126}).
      */
     public static final @NotNull WeaponType UNKNOWN_126 = create(126, "unknown entry 126");
     /**
-     * unknown entry 127 (weapons.dat entry {@code 127}).
+     * Unknown entry 127 (weapons.dat entry {@code 127}).
      */
     public static final @NotNull WeaponType UNKNOWN_127 = create(127, "unknown entry 127");
     /**
-     * unknown entry 128 (weapons.dat entry {@code 128}).
+     * Unknown entry 128 (weapons.dat entry {@code 128}).
      */
     public static final @NotNull WeaponType UNKNOWN_128 = create(128, "unknown entry 128");
     /**
-     * unknown entry 129 (weapons.dat entry {@code 129}).
+     * Unknown entry 129 (weapons.dat entry {@code 129}).
      */
     public static final @NotNull WeaponType UNKNOWN_129 = create(129, "unknown entry 129");
 

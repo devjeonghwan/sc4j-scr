@@ -16,22 +16,22 @@ import java.util.Arrays;
  *     <li>the mouse button WORD, which the input dispatch rebuilds from the button events;</li>
  *     <li>the chat mode BYTE: nonzero while the chat box is open;</li>
  *     <li>the interface tick stamp DWORD: the negated host clock (milliseconds) of the last interface tick. The game
- *     start sets it; the interface loop adds the clock and, when more than 10 ms passed, stores the negated clock again
- *     and runs the scroll tick;</li>
+ *     start sets it; the interface loop adds the clock and runs an interface tick while more than 10 ms passed
+ *     ({@link #advanceInterfaceTicks});</li>
  *     <li>the displayed button set WORD ({@code 0xE4} for none): the button refresh stores the set it shows after
  *     comparing it with this value, and the selection refresh resets it to {@code 0xE4};</li>
  *     <li>the glue palette, the camera scroll steps, the unit-speech mute, the interface selection copy with its refresh
  *     BYTE, the waiting-for-players stamp and countdown, the portrait refresh BYTE, the chat recipient label and the status
  *     panel's cached hit points.</li>
  * </ul>
- * Each value the interface supplies is unknown until it does, and a read then stops explicitly. An EUD write stores the
- * value, which the interface takes over ({@link #takeWritten()}).
+ * Each value the interface supplies is unknown until it does, and a read before then throws {@link UnsupportedOperationException}. An EUD
+ * write stores the value, which the interface takes over ({@link #takeWritten()}).
  * <p>
- * The values the client supplies before every tick (the mouse buttons, the chat mode, the glue palette and the displayed button set) are a
- * per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick reads the values its first run read. The other values,
- * which the simulation and EUD writes also change inside the ticks, are part of the local section of the game's snapshot
+ * The values the client supplies before every frame (the mouse buttons, the chat mode, the glue palette and the displayed button set) are a
+ * per-frame machine input of the game ({@link #writeMachineInputs}): a rerun of a frame reads the values its first run read. The other values,
+ * which the simulation and EUD writes also change inside the frames, are part of the local section of the game's snapshot
  * ({@link #writeLocalSnapshot}), and their setters run through the game's local action journal ({@link #setLocalActions}), so that a write of
- * the client between ticks that a restore undid is applied again before the run of its tick.
+ * the client between frames that a restore undid is applied again before the rerun of its frame.
  */
 public final class LocalInterfaceState implements MachineInputSource, LocalSnapshotContributor {
     /**
@@ -247,7 +247,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
 
     /**
-     * Sets the mouse button WORD of the current interface frame.
+     * Sets the mouse button WORD that the next frame reads.
      *
      * @param mouseButtons the WORD in the low sixteen bits
      */
@@ -276,7 +276,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Sets the chat mode BYTE of the current interface frame.
+     * Sets the chat mode BYTE that the next frame reads.
      *
      * @param chatMode the BYTE in the low eight bits
      */
@@ -313,7 +313,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
     /**
      * @return the interface tick stamp DWORD
-     * @throws UnsupportedOperationException if the tick was not started
+     * @throws UnsupportedOperationException if the interface tick was not started
      */
     public int getInterfaceTick() {
         if (!this.interfaceTickKnown) {
@@ -619,7 +619,7 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
     /**
      * Sets the local action journal that the setters of the values in the local section run through ({@link LocalActionJournal#run}): a write
-     * between ticks is kept and applied again after a restore that undid it, a write inside a run of a tick is applied only.
+     * between frames is kept and applied again after a restore that undid it, a write inside a frame is only applied.
      *
      * @param localActions the game's local action journal, or {@code null} to apply every write at once
      */
@@ -647,8 +647,8 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
      *
      * @param hostMilliseconds the host clock in milliseconds
      * @param maximumTicks     the most ticks to run
-     * @return the number of ticks that run, from {@code 0} to {@code maximumTicks}
-     * @throws UnsupportedOperationException if the tick was not started
+     * @return the number of interface ticks that run, from {@code 0} to {@code maximumTicks}
+     * @throws UnsupportedOperationException if the interface tick was not started
      */
     public int advanceInterfaceTicks(int hostMilliseconds, int maximumTicks) {
         int stamp = this.getInterfaceTick();
@@ -690,8 +690,8 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     /**
      * Writes the current values that the next tick reads.
      * <p>
-     * Writes the values the client supplies before every tick, each with whether it is known: the mouse buttons, the chat mode, the glue palette
-     * and the displayed button set.
+     * Writes the values the client supplies before every frame, each with whether it is known: the mouse buttons, the chat mode, the glue
+     * palette and the displayed button set.
      *
      * @param writer the writer of the values
      */

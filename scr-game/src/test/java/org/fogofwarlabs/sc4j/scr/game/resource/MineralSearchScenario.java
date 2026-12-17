@@ -49,7 +49,7 @@ public final class MineralSearchScenario {
     }
 
     /**
-     * Creates a {@link TerrainTileset} instance of three empty terrain groups whose first sixteen miniature tiles are walkable.
+     * Creates a {@link TerrainTileset} instance of three empty terrain groups whose first sixteen minitiles are walkable.
      *
      * @return the created {@link TerrainTileset} instance
      * @throws IOException if the tileset data cannot be read

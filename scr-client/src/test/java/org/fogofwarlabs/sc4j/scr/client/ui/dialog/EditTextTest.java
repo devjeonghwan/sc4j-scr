@@ -15,7 +15,7 @@ final class EditTextTest {
     private static final long TIME = 0;
 
     /**
-     * The fixed advance of every character in interface pixels.
+     * The fixed advance of every character in interface units.
      */
     private static final float CHARACTER_ADVANCE = 10;
 
@@ -35,7 +35,7 @@ final class EditTextTest {
     private static final float KERNED_TEXT_WIDTH = 40;
 
     /**
-     * The text room in interface pixels: four and a half characters.
+     * The text room in interface units: four and a half characters.
      */
     private static final float ROOM = 45;
     /**
@@ -44,7 +44,7 @@ final class EditTextTest {
     private static final float KERNED_ROOM = 34;
 
     /**
-     * The highlighted caret glyph followed by the normal text color code.
+     * The highlighted caret glyph followed by the normal text colour code.
      */
     private static final @NotNull String CARET = "\u0004¦\u0001";
 

@@ -47,8 +47,8 @@ final class GlueFlicButton extends ScrControl {
     }
 
     /**
-     * Advances the hover timer: the hover level moves {@code 15} toward {@code 100} while the button is hovered, else toward
-     * {@code 0}, and the fading videos follow.
+     * Advances the hover timer: the hover level moves {@code 0.15} toward {@code 1} while the button is hovered, otherwise toward {@code 0}, and
+     * the fading videos follow.
      */
     void tick() {
         boolean hovered = this.isHovered();

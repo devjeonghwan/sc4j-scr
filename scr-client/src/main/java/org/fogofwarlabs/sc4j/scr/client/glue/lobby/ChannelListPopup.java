@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Shows the Beacon.Link channel list over the channel chat on the install's channel popup ({@code gluBattlenetChannelListPopup}): the channels
- * the session knows of with their member counts, the shared channel among them, the install's hint and a name input. A pressed channel fills
+ * Shows the Beacon.Link channel list over the channel chat on the installed channel dialog ({@code gluBattlenetChannelListPopup}): the channels
+ * the session knows of with their member counts, the shared channel among them, the installed hint and a name input. A pressed channel fills
  * the input, a double press joins it; Ok joins the typed channel (a new name makes a new channel) and Cancel closes the list.
  */
 final class ChannelListPopup extends BeaconLinkPopup {
@@ -23,7 +23,7 @@ final class ChannelListPopup extends BeaconLinkPopup {
     private static final int CANCEL = 93;
 
     /**
-     * The install's texts: the page's title and hint, the pages' Ok and Cancel.
+     * The installed texts: the page's title and hint, the pages' Ok and Cancel.
      */
     private static final @NotNull String TITLE_KEY = "bnet_chat_channelSelectPopup_title";
     private static final @NotNull String HINT_KEY = "bnet_chat_channelSelectPopup_body";
@@ -49,7 +49,7 @@ final class ChannelListPopup extends BeaconLinkPopup {
     private static final int CENTER_DIVISOR = 2;
 
     /**
-     * Creates a {@link ChannelListPopup} instance with the install's labels.
+     * Creates a {@link ChannelListPopup} instance with the installed labels.
      *
      * @param glueContext   the shared services
      * @param paletteFolder the palette folder of the chat screen
@@ -71,7 +71,7 @@ final class ChannelListPopup extends BeaconLinkPopup {
      * Creates a {@link ChannelListPopup} instance.
      *
      * @param paletteFolder the palette folder of the chat screen
-     * @param locale        the install locale of the texts, for example {@code koKR}
+     * @param locale        the locale of the texts, for example {@code koKR}
      * @param okLabel       the Ok button's label
      * @param cancelLabel   the Cancel button's label
      * @param chat          the channel chat

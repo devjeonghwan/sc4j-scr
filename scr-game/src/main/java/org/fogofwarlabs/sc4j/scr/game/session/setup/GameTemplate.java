@@ -13,7 +13,7 @@ import java.util.HexFormat;
  */
 public final class GameTemplate {
     /**
-     * The size of the game options.
+     * The size of the game options in bytes.
      */
     public static final int SIZE = 32;
     /**

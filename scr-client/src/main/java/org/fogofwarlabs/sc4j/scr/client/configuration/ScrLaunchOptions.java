@@ -60,7 +60,7 @@ public final class ScrLaunchOptions {
     static final @NotNull BooleanSetting HELP = flag("help", "Help");
 
     /**
-     * The game data folder ({@code --data}); the mod gives its installation when the launch request has none.
+     * The StarCraft: Remastered installation folder ({@code --data}); the mod gives its installation when the launch request has none.
      */
     public static final @NotNull StringSetting DATA = text("data", "Data folder", PATH_PATTERN);
     /**

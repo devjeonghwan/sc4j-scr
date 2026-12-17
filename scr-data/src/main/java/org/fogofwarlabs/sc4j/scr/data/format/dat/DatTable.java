@@ -16,7 +16,7 @@ import java.util.function.Function;
  * <p>
  * Each field's values are held by a {@link DatColumn}: a parsed file keeps arrays ({@link ArrayDatColumn}), and a game's
  * tables keep the game's engine content ({@link #createOver}), so a write through any table of a game reaches the one
- * store of the value. Every write narrows the value to the field's width and sign first.
+ * store of the value. {@link #set} and {@link #writeBlockByte} narrow the value to the field's width and sign.
  * <p>
  * A lookup by name of a field that the schema lacks throws {@link IllegalArgumentException}. The typed tables of {@code data.type} read a column
  * through {@link #getColumnOrEmpty(String)}, which returns an empty column for a field that the schema lacks; their accessors then treat every id
@@ -230,6 +230,7 @@ public final class DatTable {
      * @param fieldName    the field name
      * @param elementIndex the element index
      * @return the value
+     * @throws IllegalArgumentException  if the field does not exist
      * @throws IndexOutOfBoundsException if the element index is out of range
      */
     public int get(@NotNull String fieldName, int elementIndex) {
@@ -303,6 +304,7 @@ public final class DatTable {
      * @param fieldName    the field name
      * @param elementIndex the element index
      * @param value        the value
+     * @throws IllegalArgumentException  if the field does not exist
      * @throws IndexOutOfBoundsException if the element index is out of range
      */
     public void set(@NotNull String fieldName, int elementIndex, int value) {
@@ -316,6 +318,7 @@ public final class DatTable {
      *
      * @param fieldName the field name
      * @return the column
+     * @throws IllegalArgumentException if the field does not exist
      */
     @NotNull DatColumn getColumn(@NotNull String fieldName) {
         int fieldIndex = this.getFieldIndex(fieldName);
@@ -341,6 +344,7 @@ public final class DatTable {
      *
      * @param fieldName the field name
      * @return the copied values in element order
+     * @throws IllegalArgumentException if the field does not exist
      */
     public int @NotNull [] copyColumn(@NotNull String fieldName) {
         return readValues(this.getColumn(fieldName));

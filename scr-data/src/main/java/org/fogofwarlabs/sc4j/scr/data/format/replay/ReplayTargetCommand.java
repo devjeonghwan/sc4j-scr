@@ -54,7 +54,7 @@ public final class ReplayTargetCommand {
     /**
      * Creates a {@link ReplayTargetCommand} instance from the command payload.
      * <p>
-     * Payloads exclude the opcode and use one of the four supported target layouts. The coordinate words are kept unsigned as encoded.
+     * Payloads exclude the type byte and use one of the four supported target layouts. The coordinate words are kept unsigned as encoded.
      *
      * @param command the source command
      * @return the created {@link ReplayTargetCommand} instance
@@ -85,7 +85,7 @@ public final class ReplayTargetCommand {
     }
 
     /**
-     * Creates a right-click command.
+     * Creates a {@link ReplayTargetCommand} instance of a right-click request.
      *
      * @param x                the target x coordinate
      * @param y                the target y coordinate
@@ -102,7 +102,7 @@ public final class ReplayTargetCommand {
     }
 
     /**
-     * Creates a targeted order command.
+     * Creates a {@link ReplayTargetCommand} instance of a targeted order request.
      *
      * @param x                the target x coordinate
      * @param y                the target y coordinate

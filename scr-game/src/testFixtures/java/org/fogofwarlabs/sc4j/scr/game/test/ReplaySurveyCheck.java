@@ -118,6 +118,7 @@ public final class ReplaySurveyCheck {
         /**
          * The game ended before its last frame at an EUD access that the native game does not serve either; the native game ends the session at the
          * same frame.
+
          */
         EUD_FAILURE,
         /**

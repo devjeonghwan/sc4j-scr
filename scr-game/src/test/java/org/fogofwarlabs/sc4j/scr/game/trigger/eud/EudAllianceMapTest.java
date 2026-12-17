@@ -30,7 +30,7 @@ final class EudAllianceMapTest {
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 0x6AFB3E18;
     /**
-     * The lobby slot of the local player.
+     * The room slot of the local player.
      */
     private static final int HUMAN_LOBBY_SLOT = 4;
     /**

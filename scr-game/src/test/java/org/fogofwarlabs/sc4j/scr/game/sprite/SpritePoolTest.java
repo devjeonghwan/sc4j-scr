@@ -41,7 +41,7 @@ final class SpritePoolTest {
     private static final int ROW_POOL_CAPACITY = 3;
 
     /**
-     * The largest unsigned word.
+     * The largest unsigned WORD.
      */
     private static final int UNSIGNED_WORD_MAXIMUM = 65535;
     /**
@@ -49,7 +49,7 @@ final class SpritePoolTest {
      */
     private static final int FAILED_SPRITE_TYPE = 130;
     /**
-     * The y coordinate stored into the sprite whose initialization fails: the word sign bit.
+     * The y coordinate stored into the sprite whose initialization fails: the WORD sign bit.
      */
     private static final int WORD_SIGN_BIT = 32768;
     /**
@@ -141,7 +141,7 @@ final class SpritePoolTest {
     private static final int LAST_MEMBER = 3;
 
     /**
-     * The images of the sprite whose word coordinates are relocated.
+     * The images of the sprite whose WORD coordinates are relocated.
      */
     private static final int IMAGE_COUNT = 3;
     /**
@@ -157,19 +157,19 @@ final class SpritePoolTest {
      */
     private static final int DIRECTIONAL_FRAMES_FLAG = 0x08;
     /**
-     * The x coordinate of the sprite whose word coordinates are relocated.
+     * The x coordinate of the sprite whose WORD coordinates are relocated.
      */
     private static final int WORD_TEST_X = 7;
     /**
-     * A relocation x coordinate whose low word is {@link #WORD_TEST_X}.
+     * A relocation x coordinate whose low WORD is {@link #WORD_TEST_X}.
      */
     private static final int WRAPPED_WORD_TEST_X = 65543;
     /**
-     * A relocation y coordinate whose low word is {@code 0}.
+     * A relocation y coordinate whose low WORD is {@code 0}.
      */
     private static final int WRAPPED_ZERO_Y = 65536;
     /**
-     * An int with every bit set, which a word coordinate stores as {@link #UNSIGNED_WORD_MAXIMUM}.
+     * An int with every bit set, which a WORD coordinate stores as {@link #UNSIGNED_WORD_MAXIMUM}.
      */
     private static final int ALL_BITS = -1;
     /**
@@ -177,7 +177,7 @@ final class SpritePoolTest {
      */
     private static final int MOVED_X = 8;
     /**
-     * The largest signed word, a y coordinate in a row past the map.
+     * The largest signed WORD, a y coordinate in a row past the map.
      */
     private static final int SIGNED_WORD_MAXIMUM = 32767;
     /**
@@ -240,7 +240,7 @@ final class SpritePoolTest {
      */
     private static final int EXPANSION_COUNT = 3;
     /**
-     * The number of sprites that a classic chain of the whole word range adds to the classic sprite table, which grows the pool past it.
+     * The number of sprites that a classic chain of the whole WORD range adds to the classic sprite table, which grows the pool past it.
      */
     private static final int WORD_RANGE_EXPANSION_COUNT = 65536;
 

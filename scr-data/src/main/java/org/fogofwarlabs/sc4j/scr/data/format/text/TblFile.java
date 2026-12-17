@@ -10,7 +10,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Represents a parsed StarCraft TBL string table.
+ * Represents a parsed TBL string table.
  */
 public final class TblFile {
     /**

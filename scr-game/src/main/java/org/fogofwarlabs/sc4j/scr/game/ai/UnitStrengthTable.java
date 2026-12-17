@@ -17,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains the strength of every unit type against air and ground targets, computed from the units.dat and weapons.dat
- * columns before the map unit settings are read.
+ * Retains the strength of every unit type against air and ground targets, computed from the {@code units.dat} and
+ * {@code weapons.dat} columns before the map unit settings are read.
  * <p>
  * The same tables are the computer players' unit values.
  */

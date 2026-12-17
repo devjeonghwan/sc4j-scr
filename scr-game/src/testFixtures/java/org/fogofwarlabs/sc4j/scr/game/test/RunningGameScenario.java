@@ -36,7 +36,7 @@ import java.util.List;
  * its human player, and creates completed units in its running game inside a command dispatch.
  * <p>
  * It also reads a replay of the test resources as an engine playback, gives the players of a running game psi providers, finds the units of a
- * player that a selection can hold, and counts the turn steps of a game.
+ * player that a selection can hold, and advances the turn count of a game.
  */
 public final class RunningGameScenario {
     /**
@@ -132,9 +132,9 @@ public final class RunningGameScenario {
     }
 
     /**
-     * Starts a replay file as the client of a machine of its own plays it back ({@link #startClientReplay(GameData, Path, boolean)}), with the
-     * unit finder search counter of a process of its own ({@link LiveMapGameScenario#separateSearchCounter}), so several runtimes of one process
-     * stand for several machines.
+     * Starts a replay file as the client of a machine of its own plays it back ({@link #startClientReplay(GameData, Path, boolean)}), with its
+     * own unit finder search counter ({@link LiveMapGameScenario#separateSearchCounter}), so several runtimes in one process stand for several
+     * machines.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used
      * @param replay   the replay file, a replay that contains its map

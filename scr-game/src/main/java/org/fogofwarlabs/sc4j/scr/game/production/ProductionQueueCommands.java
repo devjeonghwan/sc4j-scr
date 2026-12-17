@@ -31,7 +31,7 @@ public final class ProductionQueueCommands {
      *
      * @param request the request of the command
      * @param slot    the recorded unsigned WORD slot
-     * @return {@code true} if an entry was canceled, {@code false} otherwise
+     * @return {@code true} if an entry was cancelled, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if selection storage is absent or no frame runs
      */

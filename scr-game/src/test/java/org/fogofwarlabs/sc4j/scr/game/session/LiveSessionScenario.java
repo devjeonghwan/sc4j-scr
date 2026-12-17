@@ -24,7 +24,7 @@ final class LiveSessionScenario {
      */
     private static final @NotNull String MAP_NAME = "(2)Bottleneck.scm";
     /**
-     * The scenario file of a map archive.
+     * The path of the scenario inside a map file.
      */
     private static final @NotNull String SCENARIO_FILE = "staredit\\scenario.chk";
 

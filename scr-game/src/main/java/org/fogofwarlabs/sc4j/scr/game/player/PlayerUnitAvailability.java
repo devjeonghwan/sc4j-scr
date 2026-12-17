@@ -85,7 +85,7 @@ public final class PlayerUnitAvailability {
      * and EUD do not reach it, and every player may produce it.
      *
      * @param playerIndex the player index
-     * @param unitType    the {@code units.dat} ID or an added unit type id
+     * @param unitType    the {@code units.dat} ID or an added unit type ID
      * @return {@code true} if the player may produce the unit type, {@code false} otherwise
      * @throws IllegalArgumentException if the player or unit type is outside the stored ranges
      */

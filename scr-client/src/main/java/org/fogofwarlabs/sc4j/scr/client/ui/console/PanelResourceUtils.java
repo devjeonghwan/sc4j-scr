@@ -68,7 +68,7 @@ final class PanelResourceUtils {
      * Reads the audited SD status-button panel of replay playback, the interface file under its dialog key ({@link ScrResourceKeys#ofDialog}).
      *
      * @param resources the client's resource provider
-     * @return the complete verified JSON resource, before node construction
+     * @return the complete verified JSON resource
      * @throws IOException                   if the resource cannot be read
      * @throws UnsupportedOperationException if the installed resource is unaudited
      */

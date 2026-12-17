@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The HD graphics an image draws instead of its installed anim: the texture sheet of a single-entry anim of asset scale {@code 4} (HD) or
- * {@code 2} (HD2), prepared off the drawing thread. The frame geometry is in scale-{@code 4} pixels at both scales, and a sheet of one scale
+ * Represents the HD graphics an image draws instead of its installed anim: the texture sheet of a single-entry anim of asset scale {@code 4}
+ * (HD) or {@code 2} (HD2), prepared off the drawing thread. The frame geometry is in scale-{@code 4} pixels at both scales, and a sheet of one scale
  * can be drawn at the other. The image's frame index selects the frame.
  */
 public interface ScrImageAnimation {

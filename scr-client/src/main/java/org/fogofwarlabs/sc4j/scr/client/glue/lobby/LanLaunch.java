@@ -96,10 +96,10 @@ public final class LanLaunch {
     /**
      * Asks the lobby for the next part of the setup that it does not hold yet, one request per call as the host's controls send them: the
      * local race, then in a melee game each computer slot in slot order and its race. A request is asked again on the next call until the
-     * lobby's records show it.
+     * lobby's room slots show it.
      *
      * @param lobby     the hosted lobby in its lobby state
-     * @param localSlot the record index of the local player
+     * @param localSlot the room slot index of the local player
      * @return {@code true} if the lobby holds the whole setup, {@code false} if a request was asked
      */
     boolean prepare(@NotNull ScrGameRoom lobby, int localSlot) {

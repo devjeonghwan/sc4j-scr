@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * Serves the SC:R production as the engine {@link ProductionSystem}: the five unit type slots of a producer's build queue, read from its current
  * queue index ({@link Unit#getBuildQueueIndex()}, wrapping at {@link Unit#BUILD_QUEUE_SLOTS}), where {@link ScrUnits#NATIVE_NONE} marks an empty
  * slot; the queue push of the computer players and abilities ({@link UnitProduction#pushBuildQueue}), which tests and spends the cost, and the
- * entry cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}). The view holds no state and is no state hash contributor.
+ * entry cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}). The system holds no state and contributes nothing to the state hash.
  * <p>
  * The checks are the native tests without their side effects: the production requirements ({@link ScrRequirementSystem#checkBuild}), whether the
  * type is a queue type, the free queue slot, the minerals and gas of the owner and, for an entry that would start at once, the supply
@@ -274,7 +274,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
+     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -293,7 +293,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue for the request of an action
+     * Adds a unit type to make at the end of a producer's queue for the request of an action
      * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
      * carries the request overrides this method.

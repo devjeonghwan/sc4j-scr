@@ -118,13 +118,13 @@ public final class PlayerRelations {
     private @Nullable Game mirror;
 
     /**
-     * Creates a {@link PlayerRelations} instance for established non-force, non-team initialization.
+     * Creates a {@link PlayerRelations} instance for a game without map force settings and without Top vs Bottom teams.
      *
-     * @param playerTypes           the original player-type BYTEs of every slot
-     * @param alliedComputerPlayers the established result of the allied computer players test
-     * @param forceSettings         the established result of the map-settings test
-     * @param teamSettings          the established result of the Top vs Bottom test
-     * @throws UnsupportedOperationException if force or team overrides are required
+     * @param playerTypes           the player-type BYTEs of every slot at the game start
+     * @param alliedComputerPlayers whether the computer players are allied with each other
+     * @param forceSettings         whether the game uses the map's force settings
+     * @param teamSettings          whether the game is a Top vs Bottom game
+     * @throws UnsupportedOperationException if force or team relations are requested
      */
     public PlayerRelations(int @NotNull [] playerTypes, boolean alliedComputerPlayers, boolean forceSettings, boolean teamSettings) {
         this(playerTypes, new int[PlayerTable.PLAYER_SLOTS], alliedComputerPlayers, null, false);
@@ -135,7 +135,7 @@ public final class PlayerRelations {
     }
 
     /**
-     * Creates a {@link PlayerRelations} instance including the map-settings force and Top vs Bottom team branches.
+     * Creates a {@link PlayerRelations} instance, also with map force settings or Top vs Bottom teams.
      * <p>
      * With map settings each force applies its flags: among its human players the alliance becomes {@link #ALLIED_VICTORY} with the allied and
      * allied-victory flags, {@link #ALLIED} with only the allied flag, otherwise {@link #ENEMY} (the diagonal is kept only in that last case); then
@@ -143,11 +143,11 @@ public final class PlayerRelations {
      * pair of non-neutral players with nonzero types gets {@link #ALLIED_VICTORY} and shared vision when their teams are equal, including the
      * diagonal, and {@link #ENEMY} otherwise.
      *
-     * @param playerTypes           the original player-type BYTEs of every slot
+     * @param playerTypes           the player-type BYTEs of every slot at the game start
      * @param playerForces          the player force (team) BYTEs of the player records
-     * @param alliedComputerPlayers the established result of the allied computer players test
+     * @param alliedComputerPlayers whether the computer players are allied with each other
      * @param forceFlags            the FORC flag BYTEs of a map-settings game, or {@code null} without map settings
-     * @param teamSettings          the established result of the Top vs Bottom test
+     * @param teamSettings          whether the game is a Top vs Bottom game
      * @throws IllegalArgumentException if an array has the wrong length
      */
     public PlayerRelations(int @NotNull [] playerTypes, int @NotNull [] playerForces,
@@ -210,7 +210,7 @@ public final class PlayerRelations {
     /**
      * @param sourcePlayer the source player index
      * @param targetPlayer the target player index
-     * @return the original alliance BYTE, retaining the distinction between {@link #ALLIED} and {@link #ALLIED_VICTORY}
+     * @return the alliance BYTE, which tells {@link #ALLIED} and {@link #ALLIED_VICTORY} apart
      */
     public int getAlliance(int sourcePlayer, int targetPlayer) {
         return Byte.toUnsignedInt(this.alliances[sourcePlayer][targetPlayer]);

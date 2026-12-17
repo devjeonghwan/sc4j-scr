@@ -20,9 +20,9 @@ import org.jetbrains.annotations.Nullable;
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar; {@link ScrSimulationExtensionUtils}
  * calls the named implementations in the order of that file. The SC:R mod itself names none.
  * <p>
- * A mod with a simulation extension runs games SC:R does not run, so it needs a game identity of its own, as a mod whose game extension provides
- * memory ({@link ScrGameExtension#providesMemory()}): its own LAN join version (the SC:R mod's LAN lobby refuses to start without one) besides
- * its own mod identity for rooms and replays.
+ * A mod with a simulation extension runs games the SC:R mod does not run, so it needs a game identity of its own, as a mod whose game extension
+ * provides memory ({@link ScrGameExtension#providesMemory()}): its own LAN join version (the SC:R mod's LAN room refuses to start without one)
+ * besides its own mod identity for rooms and replays.
  * <p>
  * A run of the mod tells the extensions when it opens and closes ({@link ScrRunListener}), so an extension keeps what the games of the run share
  * and gives its plugins the run's work scope.
@@ -35,7 +35,7 @@ public interface ScrSimulationExtension extends ScrRunListener {
      * At this point the game offers its creation inputs ({@link Game#getSetup()}): the game data, the map, the players, the game options and the
      * scenario the map was built from ({@link GameSetup#getScenario()}; for a loaded save, the scenario built from the save; {@code null} for a
      * game without one), so an extension can return {@code null} for maps it does not handle. A live game started from a map file also offers the
-     * map's archive ({@link GameSetup#getMapArchive()}), a replay played back offers the mod sections a game of the mod stored in it
+     * map's MPQ archive ({@link GameSetup#getMapArchive()}), a replay played back offers the mod sections a game of the mod stored in it
      * ({@link GameSetup#readReplaySection}, {@link Game#setReplaySection}), and a game loaded from a saved game offers the saved game
      * ({@link GameSetup#getSavedGameStart()}). The map objects and units are not created, the trigger locations are not loaded and the map model
      * is not set yet.
@@ -54,7 +54,7 @@ public interface ScrSimulationExtension extends ScrRunListener {
      * ({@link PauseRule}).
      *
      * @param setup the creation inputs of the game: the game data, the map, the players, the game options and, for a game started from a map
-     *              file, the map's archive ({@link GameSetup#getMapArchive()})
+     *              file, the map's MPQ archive ({@link GameSetup#getMapArchive()})
      * @return the created rule, or {@code null} for the next extension's rule or the native rule
      */
     default @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {

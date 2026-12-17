@@ -12,8 +12,8 @@ import java.util.Locale;
  */
 public final class DebugUnitRowUtils {
     /**
-     * Adds the Selection rows of a unit: its index, type and owner, its position and heading, its hit points, shields and energy in whole points
-     * and as the stored 1/256 values, and its status bits.
+     * Adds the Selection rows of a unit: its pool slot, unit type id and owner, its position and heading, its hit points, shields and energy in
+     * whole points and as the stored 1/256 values, and its status bits.
      *
      * @param selection the Selection section
      * @param unit      the unit

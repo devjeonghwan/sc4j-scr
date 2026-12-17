@@ -49,7 +49,7 @@ public final class StartingUnitScenario {
      */
     private static final int TILES_PER_GROUP = 16;
     /**
-     * The miniature tiles of one terrain tile.
+     * The minitiles of one megatile.
      */
     private static final int MINIATURES_PER_TILE = 16;
 

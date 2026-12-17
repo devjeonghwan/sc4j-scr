@@ -79,7 +79,7 @@ public final class TestResourceUtils {
 
     /**
      * Lists the files below a folder like {@link #listFiles}, keyed by their names without the extension, such as the
-     * replay ids of a replay folder.
+     * replay IDs of a replay folder.
      *
      * @param folder     the folder
      * @param extensions the lowercase file name extensions, such as {@code .rep}

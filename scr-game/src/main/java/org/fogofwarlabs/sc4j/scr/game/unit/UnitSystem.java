@@ -204,6 +204,9 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Sets the players of the game ({@link #setPlayers}) and binds the unit pool, once it exists, to the sprite, sprite effect and order pools
+     * of the game and to the computer records of its computer-player phase.
      *
      * @param game the game
      */
@@ -244,7 +247,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
 
     /**
      * Sets the engine unit lifecycle of the game and the unit types of its content on the unit pool over its engine unit pool, which announces the
-     * units it commits from now on with their content types ({@link UnitPool#setLifecycle}).
+     * units it commits after this call with their content types ({@link UnitPool#setLifecycle}).
      *
      * @param lifecycle the unit lifecycle of the game
      * @param unitTypes the unit types of the game's content
@@ -372,7 +375,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
      * <p>
      * Writing reads only this part's own state.
      *
-     * @return {@code true}
+     * @return {@code true}, as this part can write its state concurrently with other parts
      */
     @Override
     public boolean canCaptureConcurrently() {

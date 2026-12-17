@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Receives the hook points the SC:R computer players react to and forwards each to the game's computer AI systems; {@link ScrHooks}
+ * Receives the hook points the SC:R computer players react to and forwards each to the game's computer player systems; {@link ScrHooks}
  * registers it. The hook holds no state of its own and finds the SC:R game when it is attached.
  * <p>
  * The computer players' frame work is run by the computer player system ({@link ScrComputerPlayerSystem}), not by these hooks.
@@ -184,7 +184,7 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * A burrowed unit with a computer record casts a spell, or else picks a target.
      *
      * @param unit             the burrowed unit
-     * @param instructionLimit the instruction limit of each animation program run the hook starts
+     * @param instructionLimit the instruction limit of each iscript run the hook starts
      * @throws IllegalStateException         if the hook is not attached
      * @throws UnsupportedOperationException if the computer-player phase is absent
      */

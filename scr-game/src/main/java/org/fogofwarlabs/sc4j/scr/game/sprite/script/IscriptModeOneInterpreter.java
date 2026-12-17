@@ -191,7 +191,7 @@ public final class IscriptModeOneInterpreter {
     /**
      * Runs one frame of the script: counts a pending wait down, or executes up to the next {@code wait}.
      *
-     * @param game  the simulation state, whose random generator {@code randcondjmp} draws
+     * @param game  the game, whose random generator {@code randcondjmp} draws
      * @param unit  the unit whose speed modifiers {@code move} applies
      * @param speed the speed returned when no {@code move} executes
      * @return the speed of the last {@code move}, or {@code speed}

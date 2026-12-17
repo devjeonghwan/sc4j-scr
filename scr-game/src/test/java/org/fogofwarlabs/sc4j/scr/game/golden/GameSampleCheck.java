@@ -196,7 +196,7 @@ final class GameSampleCheck {
      *
      * @param definition the comparison sample
      * @param game       the game at a frame boundary
-     * @return the digest, or {@code null} when SC4J cannot project the sample in this game (an active EUD emulator)
+     * @return the digest, or {@code null} if SC4J cannot project the sample in this game (an EUD sample of an EUD map)
      * @throws IOException if the projected sample cannot be encoded
      */
     byte @Nullable [] digest(@NotNull SampleDefinition<?> definition, @NotNull Game game) throws IOException {
@@ -210,7 +210,7 @@ final class GameSampleCheck {
      *
      * @param definition the comparison sample
      * @param game       the game at a frame boundary
-     * @return the sample, or {@code null} when SC4J cannot project it in this game
+     * @return the sample, or {@code null} if SC4J cannot project it in this game (an EUD sample of an EUD map)
      * @throws IllegalArgumentException if {@code definition} is not a comparison sample
      */
     @Nullable Sample project(@NotNull SampleDefinition<?> definition, @NotNull Game game) {

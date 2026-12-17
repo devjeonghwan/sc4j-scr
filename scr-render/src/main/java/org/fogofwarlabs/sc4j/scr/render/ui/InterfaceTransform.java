@@ -14,7 +14,7 @@ public interface InterfaceTransform {
      */
     int INTERFACE_HEIGHT = 480;
     /**
-     * The original game width: the interface width with the original aspect ratio or the classic graphics.
+     * The interface width with the original aspect ratio or the SD graphics.
      */
     int ORIGINAL_WIDTH = 640;
 
@@ -35,7 +35,7 @@ public interface InterfaceTransform {
      * Calculates the interface width from the screen aspect ratio. Uses the original width when widescreen is disabled or the height is nonpositive;
      * otherwise clamps the aspect ratio to the supported range and truncates the scaled width to an integer ({@link AspectRange#getLogicalWidth}).
      *
-     * @param widescreen whether the game may be wider than {@code 640}: remastered graphics without the original aspect ratio
+     * @param widescreen whether the game may be wider than {@code 640}: HD or HD2 graphics without the original aspect ratio
      * @param width      the window width
      * @param height     the window height
      * @return the interface width {@code W}

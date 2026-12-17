@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class ScrOptions {
     /**
-     * The graphics: classic or HD, whose quality the graphics device selects; a kept {@code hd2} reads as HD.
+     * The graphics: SD or HD, whose quality the graphics device selects; a kept {@code hd2} reads as HD.
      */
     public static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);
     /**
@@ -53,11 +53,11 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Boolean> ENVIRONMENT_EFFECTS = SettingKey.of("graphics.environmentEffects", Boolean.class);
     /**
-     * The filter of the classic graphics, from {@code 0} sharp to {@link GraphicsSettings#MAXIMUM_SD_FILTER_MODE} filtered.
+     * The filter of the SD graphics, from {@code 0} sharp to {@link GraphicsSettings#MAXIMUM_SD_FILTER_MODE} filtered.
      */
     public static final @NotNull SettingKey<Integer> SD_FILTER_MODE = SettingKey.of("graphics.sdFilterMode", Integer.class);
     /**
-     * The original aspect ratio, which keeps the {@code 4:3} game screen and also sets the glue width.
+     * The Original Aspect Ratio option, which keeps the {@code 4:3} game screen and also sets the glue width.
      */
     public static final @NotNull SettingKey<Boolean> ORIGINAL_ASPECT_RATIO = SettingKey.of("graphics.originalAspectRatio", Boolean.class);
     /**
@@ -118,11 +118,11 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Boolean> CINEMATIC_SUBTITLES = SettingKey.of("audio.cinematicSubtitles", Boolean.class);
     /**
-     * The original unit voices.
+     * The Original Unit Voice Overs option: the original English unit voices.
      */
     public static final @NotNull SettingKey<Boolean> ORIGINAL_UNIT_VOICES = SettingKey.of("audio.originalUnitVoices", Boolean.class);
     /**
-     * The original campaign voices.
+     * The original campaign voice-over option: the campaign establishing shots use their original scripts, not the HD ones.
      */
     public static final @NotNull SettingKey<Boolean> ORIGINAL_CAMPAIGN = SettingKey.of("audio.originalCampaign", Boolean.class);
 
@@ -184,7 +184,7 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Boolean> SHOW_FRAME_RATE = SettingKey.of("game.showFps", Boolean.class);
     /**
-     * The turn rate display.
+     * The turns per second display.
      */
     public static final @NotNull SettingKey<Boolean> SHOW_TURN_RATE = SettingKey.of("game.showTurnRate", Boolean.class);
     /**
@@ -249,7 +249,7 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Integer> CREATE_GAME_SPEED = SettingKey.of("createGame.speed", Integer.class);
     /**
-     * The turn rate last chosen on the create screen.
+     * The turns per second last chosen on the create screen.
      */
     public static final @NotNull SettingKey<Integer> CREATE_GAME_TURN_RATE = SettingKey.of("createGame.turnRate", Integer.class);
     /**

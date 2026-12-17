@@ -96,7 +96,7 @@ public final class ReplayHeaderBuilder {
      */
     public static final int PLAYER_RECORD_SIZE = 36;
     /**
-     * The offset of the network id DWORD in a player record.
+     * The offset of the network player ID DWORD in a player record.
      */
     public static final int PLAYER_ID_OFFSET = 4;
     /**
@@ -270,7 +270,7 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the network turns per second DWORD at {@code 0x40} (zero in single player).
+     * Sets the turns per second DWORD at {@code 0x40} ({@code 0} in a single-player game).
      *
      * @param turnRate the turns per second
      * @return this instance for chaining
@@ -282,7 +282,7 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the game type and subtype, stored both in the lobby block ({@code 0x3c}) and the game options block
+     * Sets the game type and subtype, stored both in the game information block ({@code 0x3c}) and the game options block
      * ({@code 0x81}); {@link #setGameOptions} replaces the latter with the whole template.
      *
      * @param type    the game type WORD
@@ -459,10 +459,10 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the eight per-player melee unit bytes at {@code 0x271}: a slot whose map race lets the player choose the race, in every
-     * game type.
+     * Sets the eight melee unit bytes at {@code 0x271}, one per player slot: {@code 1} for a slot whose map race lets the player choose
+     * the race, in every game type.
      *
-     * @param values the eight bytes
+     * @param values the eight flags in player slot order, {@code true} written as {@code 1}
      * @return this instance for chaining
      * @throws IllegalArgumentException if the array does not hold eight values
      */

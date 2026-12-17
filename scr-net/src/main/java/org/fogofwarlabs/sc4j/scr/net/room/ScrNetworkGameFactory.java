@@ -310,7 +310,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the history of the session's local state hashes for a desync report, or {@code null} (the default) to keep none
+     * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     @Override
     public synchronized @Nullable StateHashHistory getStateHashHistory() {

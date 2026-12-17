@@ -230,7 +230,7 @@ public final class ScrDialogFormat implements DialogFormat {
     }
 
     /**
-     * @return {@value #NAME}
+     * @return the format name, for an explicit choice and for diagnostics: {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -238,7 +238,7 @@ public final class ScrDialogFormat implements DialogFormat {
     }
 
     /**
-     * @return {@value #FILE_SUFFIX}
+     * @return the name suffix of the format's files, {@value #FILE_SUFFIX}
      */
     @Override
     public @NotNull String getFileSuffix() {

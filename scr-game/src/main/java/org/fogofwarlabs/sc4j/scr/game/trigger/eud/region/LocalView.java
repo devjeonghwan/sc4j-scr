@@ -19,7 +19,7 @@ import java.io.IOException;
  * Region reads and direct writes require a supplied, start-placed ({@link #placeStartScreen}) or restored view. Alert access has a
  * separate supplied-state check.
  * <p>
- * The view is a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick reads the view its first run read.
+ * The view is a per-frame machine input of the game ({@link #writeMachineInputs}): a rerun of a frame reads the view its first run read.
  */
 public final class LocalView implements MachineInputSource {
     /**
@@ -134,7 +134,7 @@ public final class LocalView implements MachineInputSource {
     private int screenTileY;
 
     /**
-     * The drawn screen tile WORDs: the context tile of the last drawn frame.
+     * The drawn screen tile WORDs: the context tile when the view was last supplied.
      */
     private int drawnTileX;
     private int drawnTileY;
@@ -268,7 +268,7 @@ public final class LocalView implements MachineInputSource {
     }
 
     /**
-     * Sets the view of the current interface frame. A screen position that differs from the last supplied one is a
+     * Sets the view that the next frame reads. A screen position that differs from the last supplied one is a
      * camera move of the interface: it stores the screen tile of each moved axis in the game context and the moved screen
      * position; an EUD write of the moved position stays until the next move. The first view also starts the alert screen
      * position if that position is still unknown.
@@ -301,7 +301,7 @@ public final class LocalView implements MachineInputSource {
             this.setAlertScreen(screenX, screenY);
         }
 
-        // The frame's drawing steps the drawn tile to the context tile, including one an EUD write stored.
+        // Drawing the screen steps the drawn tile to the context tile, including one an EUD write stored.
         this.drawnTileX = this.screenTileX;
         this.drawnTileY = this.screenTileY;
         this.known      = true;

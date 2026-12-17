@@ -310,8 +310,6 @@ public final class LarvaSpawner {
 
     /**
      * Runs the Larva primary order: the Larva follows its parent, dies off creep away from its parent and wanders randomly on its parent's side.
-     * <p>
-     * The facing call's pickup result is ignored.
      *
      * @param unit             the persistent Larva
      * @param instructionLimit the order budget
@@ -485,24 +483,29 @@ public final class LarvaSpawner {
     }
 
     /**
-     * Executes the Hatchery creep-growth secondary order.
+     * Runs the creep growth secondary order of a building ({@link #updateHatchery(Unit, int, int)}) without an owner type.
      *
      * @param unit             the persistent building
      * @param instructionLimit the creation, completion and order budget
+     * @throws UnsupportedOperationException if creep storage or the unit's sprite is missing, or Larva spawning fails, as it does for every Larva that would spawn
+     * @throws NullPointerException          if the world was built without game data
      */
     public void updateHatchery(@NotNull Unit unit, int instructionLimit) {
         this.updateHatchery(unit, -1, instructionLimit);
     }
 
     /**
-     * Executes Hatchery growth with the caller's established owner type: a Hatchery, Lair or Hive spawns Larvae, and when the creep countdown is
-     * {@code 0} the building reloads it to {@link #CREEP_SPREAD_INTERVAL} and spreads creep, otherwise the countdown decreases; when the spread
-     * returns {@code 0} the secondary order becomes {@link ScrOrderIds#SPAWNING_LARVA} (Hatchery, Lair, Hive) or {@link ScrOrderIds#NOTHING}.
+     * Runs the creep growth secondary order of a building with the caller's owner type. A Hatchery, Lair or Hive first runs Larva spawning
+     * ({@link #updateIdleHatchery(Unit, int, int)}). When the creep countdown is {@code 0} the building reloads it to
+     * {@link #CREEP_SPREAD_INTERVAL} and spreads creep, otherwise the countdown decreases. When the spread returns
+     * {@link CreepField#SPREAD_NONE}, the secondary order becomes {@link ScrOrderIds#SPAWNING_LARVA} (Hatchery, Lair, Hive) or
+     * {@link ScrOrderIds#NOTHING}.
      *
      * @param unit             the persistent building
      * @param ownerPlayerType  the owner type BYTE
      * @param instructionLimit the creation, completion and order budget
-     * @throws UnsupportedOperationException if creep storage or the unit's sprite is missing
+     * @throws UnsupportedOperationException if creep storage or the unit's sprite is missing, or Larva spawning fails
+     * @throws NullPointerException          if the world was built without game data
      */
     public void updateHatchery(@NotNull Unit unit, int ownerPlayerType, int instructionLimit) {
         int unitType = unit.getUnitId();
@@ -537,22 +540,23 @@ public final class LarvaSpawner {
     }
 
     /**
-     * Executes guarded Larva spawning without supplying an owner type for creation.
-     * <p>
-     * Initial countdown and neutral-owner guards can return before validation.
+     * Runs Larva spawning ({@link #updateIdleHatchery(Unit, int, int)}) without an owner type: a Larva that would spawn fails instead.
      *
      * @param unit             the persistent Hatchery
      * @param instructionLimit the creation, completion and order budget
      * @throws UnsupportedOperationException if the execution scope is missing or inactive, or the creation inputs, spatial index or owner type BYTE is missing
+     * @throws NullPointerException          if the world was built without game data
      */
     public void updateIdleHatchery(@NotNull Unit unit, int instructionLimit) {
         this.updateIdleHatchery(unit, -1, instructionLimit);
     }
 
     /**
-     * Executes spawning with the retained creation inputs and active execution scope.
+     * Runs Larva spawning of a building with the game's creation inputs inside the active execution scope.
      * <p>
-     * Initial countdown and neutral-owner guards can return before validation.
+     * Returns before any check while the primary order countdown runs or for a neutral owner. Does nothing more with {@code 3} or more Larvae
+     * near the building. Otherwise a spawn countdown above {@code 0} decreases. A countdown at {@code 0} reloads to {@code 37} and a Larva
+     * spawns at a free position ({@link #findPosition}), or the countdown reloads to {@code 3} when no position is free.
      *
      * @param unit             the persistent parent
      * @param ownerPlayerType  the owner type BYTE

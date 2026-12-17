@@ -28,7 +28,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Initializes a unit slot for {@link UnitStorageConstructor#create}: typed motion, role, order and path state, the sprite and its script.
+ * Initializes a unit slot as a new unit of a type for {@link UnitStorageConstructor#create}: its motion, role, order and path state, its sprite
+ * and the first run of its iscript.
  * <p>
  * The caller supplies a free unit slot; allocation, completion and placement are separate steps.
  */
@@ -235,7 +236,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
      *
      * @param unit  the unit
      * @param units the unit type table
-     * @return {@code 0xFA00} for heroes and upgraded casters, otherwise {@code 0xC800}
+     * @return {@code 0xFA00} for heroes, otherwise {@code 0xC800} after the maximum energy modifiers, which give an upgraded caster {@code 0xFA00}
      * @throws IllegalStateException if the unit type has an energy upgrade and the player upgrade tables are not loaded
      */
     @Override
@@ -249,16 +250,17 @@ public final class UnitInitializer implements UnitEnergyLimits {
 
 
     /**
-     * Initializes the motion, sprite, script and remaining unit fields of a unit slot.
+     * Initializes a unit slot as a new unit of a type: its motion fields, its sprite and the first run of its iscript, its owner and order fields,
+     * its shields, energy, status and path state, its damage overlay count, its construction increments and its speed.
      *
      * @param unit             the unit being initialized
      * @param unitType         the requested unsigned WORD unit type
      * @param positionX        the input WORD x coordinate
      * @param positionY        the input WORD y coordinate
-     * @param owner            the owner byte
+     * @param owner            the owner player slot
      * @param instructionLimit the checked interpreter instruction limit
      * @return {@code true} if the unit sprite was created, {@code false} otherwise
-     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} or the sprite pool is not initialized
+     * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} and not an added type, or the sprite pool is not initialized
      * @throws IllegalStateException         if the immediate iscript update removed the sprite or the main image, upgrades or damage overlays are missing
      * @throws NullPointerException          if the world was built without game data
      */

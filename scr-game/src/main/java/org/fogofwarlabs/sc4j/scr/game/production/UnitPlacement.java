@@ -297,7 +297,7 @@ public final class UnitPlacement {
 
     /**
      * Evaluates a building footprint with its per-tile codes; the simulation's own placement tests are this evaluation with {@code rememberedState}
-     * off (see {@link #canPlaceBuilding}). Unit positions and orders are unchanged; the finder retains its reached query scratch state.
+     * off (see {@link #canPlaceBuilding}). Unit positions and orders are unchanged; the unit finder keeps the state of its last query.
      *
      * @param builder         the placing unit, or {@code null}
      * @param owner           the player whose exploration, visibility and psi fields apply

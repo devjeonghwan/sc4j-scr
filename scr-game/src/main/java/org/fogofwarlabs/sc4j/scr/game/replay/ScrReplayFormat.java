@@ -92,12 +92,12 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads a replay file for playback.
+     * Reads a replay for playback.
      *
      * @param contents the file contents
      * @return the created playback, or {@code null} if the format plays no games back
      * @throws IOException if the contents are no readable replay of this format for the running mod
-     * @implSpec A fresh replay session of the file over the installed data of the run ({@link ScrReplayPlayback}); none without installed data.
+     * @implSpec A replay session of the file over the installed data of the run ({@link ScrReplayPlayback}); none without installed data.
      */
     @Override
     public @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {

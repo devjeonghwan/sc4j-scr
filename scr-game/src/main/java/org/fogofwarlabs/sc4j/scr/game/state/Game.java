@@ -98,7 +98,7 @@ import java.util.Map;
  * ({@link UnitAttack}, {@link IscriptExecutor}, ...) hold the rules and reach each other through this object.
  * <p>
  * Pool construction and world readiness are separate lifecycle steps; optional execution contexts stay absent until their inputs are
- * established. The state hash is a diagnostic hash of the represented game fields, not the multiplayer checksum of the native game.
+ * established. The state hash mixes the represented game fields. It is not the sync checksum of the native game.
  * <p>
  * The engine game holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The native frame counter is
  * this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The SC:R units,
@@ -815,8 +815,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
      * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * The default declares nothing.
-     * <p>
      * Declares the unit pool columns ({@link UnitPool#getColumns()}) on the engine unit pool, the flingy motion columns of the bullets
      * ({@link FlingyMotion#COLUMNS}) on the engine projectile pool, the sprite columns ({@link SpritePool#getColumns()}) on the engine sprite pool
      * and the visual columns of the images ({@link SpriteImagePool#getVisualColumns()}) on the engine image pool and the local pools of the selection
@@ -891,8 +889,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
-     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
-     * @param weaponTypeIndex the weapons.dat entry of the weapon for a weapon stat, otherwise {@link TypeRegistry#NO_INDEX}
+     * @param unitTypeIndex   the {@code units.dat} entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
+     * @param weaponTypeIndex the {@code weapons.dat} entry of the weapon for a weapon stat, otherwise {@link TypeRegistry#NO_INDEX}
      * @param value           the table value
      * @return the modified value
      */
@@ -1266,7 +1264,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return {@code true} if startup has published command readiness, independent of pool allocation, {@code false} otherwise
+     * @return {@code true} if the world initialization is complete ({@link #markWorldInitialized()}), {@code false} otherwise
      */
     public boolean hasInitializedWorldState() {
         return this.worldInitialized;

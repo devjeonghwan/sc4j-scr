@@ -345,7 +345,7 @@ final class IscriptSpriteCreationTest {
      */
     private static final int REMAPPING_MODIFIER = 9;
     /**
-     * The color remapping of the Nexus overlay.
+     * The colour remapping of the Nexus overlay.
      */
     private static final int OVERLAY_COLOR_REMAPPING = 3;
     /**

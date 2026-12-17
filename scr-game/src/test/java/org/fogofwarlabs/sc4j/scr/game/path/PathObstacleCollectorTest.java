@@ -44,11 +44,11 @@ final class PathObstacleCollectorTest {
      */
     private static final int TILE_GROUP_COUNT = 3;
     /**
-     * The miniature flag bytes of the parsed tileset.
+     * The minitile flag bytes of the parsed tileset.
      */
     private static final int MINIATURE_FLAG_BYTES = 32;
     /**
-     * The walkable miniature tiles of the parsed tileset.
+     * The walkable minitiles of the parsed tileset.
      */
     private static final int WALKABLE_MINIATURE_TILES = 16;
 

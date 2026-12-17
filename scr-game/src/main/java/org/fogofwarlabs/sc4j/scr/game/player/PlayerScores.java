@@ -26,8 +26,9 @@ import java.io.IOException;
  * The death and kill tables ({@code type * PLAYER_SLOTS + player}) are views over SC:R per-player properties of the engine unit type
  * table ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}; {@link PlayerProgressColumns#DEATHS},
  * {@link PlayerProgressColumns#KILLS}); the storage contains a per-player DWORD array for each of units lost, units killed, unit kill score,
- * buildings lost, buildings razed, razing score, factories lost, factories razed and custom score. The counters consume no random numbers and
- * are not part of the state hash.
+ * buildings lost, buildings razed, razing score, factories lost, factories razed and custom score. The counters draw no random value. All
+ * counters are machine state: the full state hash mixes the per-player counter arrays ({@link #contributeStateHash}) and the death and kill
+ * columns of the unit type table.
  * <p>
  * The kill table is followed by the death table in the game context, so a kill index past its table addresses the death table
  * ({@link PlayerUnitCounts}).

@@ -30,7 +30,7 @@ public final class UnitResourceSearch {
     /**
      * Creates a {@link UnitResourceSearch} instance for one game.
      *
-     * @param game the game this system belongs to
+     * @param game the game whose depots it searches
      */
     public UnitResourceSearch(@NotNull Game game) {
         this.game           = game;

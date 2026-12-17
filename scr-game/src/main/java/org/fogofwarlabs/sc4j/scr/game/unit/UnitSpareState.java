@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Declares the spare fields of a unit as unit pool columns ({@link #COLUMNS}): the spare WORD after the unit type and the unused classic byte,
+ * Declares the spare fields of a unit as unit pool columns ({@link #COLUMNS}): the spare WORD after the unit type and the unused classic BYTE,
  * which EUD and the saved games read and write, and the skin WORD, which the saved games keep; no game rule reads them. Every column is of the
  * machine's scope ({@link StateScope#MACHINE}): the shared state hash leaves it out, and the full state hash and the snapshot hold it. Every
  * column keeps its value when its slot is allocated again ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized;

@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
- * Holds an SC:R saved-game file ({@link SaveGameKind}: {@code .snx}, {@code .mlx}, {@code .sng}, {@code .mlt}).
+ * Holds a native saved-game file ({@link SaveGameKind}: {@code .snx}, {@code .mlx}, {@code .sng}, {@code .mlt}).
  * <p>
  * File layout:
  * <ol>
@@ -62,7 +62,7 @@ public final class SaveGameFile implements SavedGameStart {
             CreepRecessionSection.COUNTS_SIZE
     };
     /**
-     * The size of the MTXM tile array section.
+     * The size of the {@code MTXM} tile array section.
      */
     private static final int MAP_TILES_SIZE = MapArraysSection.TILE_CAPACITY * Short.BYTES;
     private static final int BYTE_MASK = 0xFF;
@@ -99,8 +99,8 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * Creates a {@link SaveGameFile} instance from the banner and startup sections.
-     * The remaining game state is read by {@link SaveGameUtils#read}.
+     * Creates a {@link SaveGameFile} instance from the banner and startup sections; {@link SaveGameUtils#read} reads the remaining game
+     * state.
      *
      * @param data the file contents
      * @return the created {@link SaveGameFile} instance
@@ -135,13 +135,12 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * Reads the save ID of a saved-game file from its banner, format mark and game information section. The input is read up to the end of the
-     * section, the sections after it are not read.
+     * Reads the save ID of a saved-game file from its banner, format mark and game information section. The read stops at the end of that
+     * section.
      *
      * @param input the file contents
-     * @return the save ID, the Save command's time DWORD
-     * @throws IOException if the input cannot be read or ends early, or has no banner, no format mark of a known layout or no game information
-     *                     section of format 109 version 4
+     * @return the save ID, the Save Game command's time DWORD
+     * @throws IOException if the input cannot be read or ends early, or has no banner, no format mark of a known layout or no game information section of format 109 version 4
      */
     public static int readSaveGameId(@NotNull InputStream input) throws IOException {
         ByteArrayOutputStream header = new ByteArrayOutputStream();
@@ -336,14 +335,14 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * @return the generator state at the save
+     * @return the random generator state when the game was saved
      */
     public int getRandomState() {
         return GameInformationSection.readRandomState(this.information);
     }
 
     /**
-     * @return the save id, the Save command's time DWORD
+     * @return the save ID, the Save Game command's time DWORD
      */
     public int getSaveGameId() {
         return GameInformationSection.readSaveGameId(this.information);
@@ -372,7 +371,7 @@ public final class SaveGameFile implements SavedGameStart {
      * <p>
      * The parts follow the trailer's own parts ({@link SaveLayout#createModParts}, {@link TrailerSection#isModPartTag}).
      *
-     * @param tag the part's tag: four printable ASCII characters other than the tags of SC:R's own sections and trailer parts
+     * @param tag the part's tag: four printable ASCII characters other than the reserved replay section tags and the tags of the trailer's own parts
      * @return the part's data, or {@code null} if the file has no part of the tag
      * @throws IOException              if the part is malformed
      * @throws IllegalArgumentException if the text cannot tag a part of a saved game
@@ -387,9 +386,8 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * Reads the saved terrain the started game's map takes ({@code MTXM}): the parts before the map arrays are walked by
-     * their stored sizes (the pools sized by {@link #getLimits()}), then the first {@code width * height} WORDs of the
-     * tile array are taken.
+     * Reads the saved terrain ({@code MTXM}) the started game's map takes. It skips the parts before the map arrays by their stored sizes,
+     * with the pools sized by {@link #getLimits()}, and takes the first {@code width * height} WORDs of the tile array.
      *
      * @param width  the map width in tiles
      * @param height the map height in tiles

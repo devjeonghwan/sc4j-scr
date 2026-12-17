@@ -58,7 +58,7 @@ final class BuildingMoveTest {
      */
     private static final int CREEP_TILE_GROUP = 16;
     /**
-     * The tile group bits of a tile ID.
+     * The tile group bits of a tile id.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
 

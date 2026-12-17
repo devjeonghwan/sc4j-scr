@@ -28,7 +28,7 @@ final class ClassicStormArchivesTest {
     private static final int CHUNK_PREFIX_SIZE = 1 + Integer.BYTES;
 
     /**
-     * The map archive: an MPQ header followed by a hash table and a block table of one entry each.
+     * The map file: an MPQ header followed by a hash table and a block table of one entry each.
      */
     private static final int MPQ_MAGIC = 0x1A51504D;
     private static final int HEADER_SIZE = 0x20;

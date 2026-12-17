@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks mining projectile signals, recycling, a bullet whose image ends before its order signal, and the creation limits: a full bullet pool and
+ * Checks mining bullet signals, recycling, a bullet whose image ends before its order signal, and the creation limits: a full bullet pool and
  * the Halo Rockets limit.
  */
 @RequiresInstallation

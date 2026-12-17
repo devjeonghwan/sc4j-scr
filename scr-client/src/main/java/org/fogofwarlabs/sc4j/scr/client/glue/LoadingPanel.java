@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Draws a centered loading panel with its title, caption, percentage and console progress bar.
- * The panel uses the glue popup frame while title and percentage share one font baseline.
+ * The panel uses the glue popup frame. The title and the percentage share one baseline.
  */
 public final class LoadingPanel {
     private static final @NotNull String PANEL_ART = GlueScreen.SHARED_PALETTE_FOLDER + GlueScreen.POPUP_PANEL_IMAGE;

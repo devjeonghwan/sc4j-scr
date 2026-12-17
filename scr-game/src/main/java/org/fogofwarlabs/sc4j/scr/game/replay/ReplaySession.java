@@ -48,7 +48,7 @@ import java.util.function.IntSupplier;
  * ({@link TickListener}) of the engine replay player that runs the game's simulation ({@link #createPlayer}). Each game loop is one engine tick: its
  * command point runs the native turn and command rules below, then prepares the tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the
  * tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases are the game's frame sequence. Commands due at the current frame are
- * delivered in order before the frame advances. Command processing has its own RNG enable scope.
+ * delivered in order before the frame advances. The commands run in their own scope with the random generator enabled.
  * <p>
  * Replay playback runs each frame's command blocks through the {@link ReplayCommandBuffer}, which can run other commands
  * than the recorded ones for a frame whose blocks overflow the buffer and that runs after its loading call. A live game
@@ -59,7 +59,7 @@ import java.util.function.IntSupplier;
  * counts the turn step ({@link Game#incrementTurnCount()}) and then adds the timeout back
  * ({@link GameSpeed#addTurnTimeout()}), before the commands-executed call and the frame. A step without a turn step runs
  * no live command and counts no turn step; replay playback runs its frame's blocks in every step. Outside a multiplayer
- * session every step runs a turn step, a paused frame's step too.
+ * game every step runs a turn step, a paused frame's step too.
  * <p>
  * The first step runs the startup turn step before its own turn step: the commands of a network game's startup turn
  * ({@link #setStartupTurnCommandCount}), which see the turn count {@code 0}, then the count of the startup turn step.
@@ -265,9 +265,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      */
     private final @Nullable LoopbackTurns loopbackTurns;
     /**
-     * The network id and the player record the received turns of replay playback run as: the replay's local player, the
+     * The network player ID and the player slot the received turns of replay playback run as: the replay's local player, the
      * first human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), whose slot the replay load also stores as the
-     * local network id.
+     * local network player ID.
      */
     private final int loopbackPlayerId;
     /**
@@ -292,13 +292,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private @Nullable SnapshotContributor sessionState;
 
     /**
-     * Creates a {@link ReplaySession} instance with an established game caller.
+     * Creates a {@link ReplaySession} instance for a game and its frame runner, and sets it as the game's replay session. The session start
+     * is the game start: it stores the turn-wait budget and, in replay playback, makes Sync record {@code 1} and queues its Sync command.
      *
      * @param game           the initialized simulation state
      * @param replay         the parsed replay
      * @param commandHandler the command execution handler
-     * @param frameRunner    the established regular game caller
-     * @throws IllegalArgumentException if the game caller belongs to a different simulation state
+     * @param frameRunner    the frame runner of the game
+     * @throws IllegalArgumentException if the frame runner belongs to another game
      */
     public ReplaySession(@NotNull Game game,
                          @NotNull ReplayFile replay,
@@ -429,7 +430,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * @return the last frame whose complete game caller returned successfully, initially the startup frame
+     * @return the last completed frame, initially the startup frame
      */
     public int getLastCompletedFrame() {
         return this.lastCompletedFrame;
@@ -627,7 +628,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * @return the checkpoints that did not match so far, {@code 0} for a format without checkpoints
+     * @return the number of checkpoints that did not match so far, {@code 0} for a format without checkpoints
      * @implSpec {@code 0}.
      */
     @Override
@@ -870,7 +871,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * @param game the game in its state before the tick
      * @param tick the tick
      * @throws IllegalStateException         if an earlier frame stopped part way, or the host clock's platform call fails
-     * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
+     * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not initialized
      */
     @Override
     public void prepare(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
@@ -1001,8 +1002,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
 
     /**
-     * Finds the engine player of a recorded command's issuer: the player of the record it resolves to, or the neutral player
-     * for an issuer without a record (whose command the native dispatcher runs as a no-op or a barrier).
+     * Finds the engine player of a recorded command's issuer: the player of the player slot it resolves to, or the neutral player
+     * for an issuer without one (whose command the native dispatcher skips or rejects).
      *
      * @param command the recorded command
      * @return the engine player the session submits the command as
@@ -1082,8 +1083,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Runs one command of a received turn of replay playback: Restart Game, Pause, Resume and Replay Seek run through the
-     * command handler as the local player's record ({@link ReplayCommandHandler#executeReceived}), whatever record its
-     * network id names. Keep Alive and Sync only count the turn's marker, which replay playback does not read.
+     * command handler as the local player's slot ({@link ReplayCommandHandler#executeReceived}), whatever slot its
+     * network player ID names. Keep Alive and Sync only count the turn's marker, which replay playback does not read.
      *
      * @param turn   the received turn
      * @param offset the offset of the command's type byte

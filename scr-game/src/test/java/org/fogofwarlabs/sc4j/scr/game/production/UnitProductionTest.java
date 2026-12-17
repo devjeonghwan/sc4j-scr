@@ -55,7 +55,7 @@ final class UnitProductionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player ID of the test player.
+     * The network player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -76,7 +76,7 @@ final class UnitProductionTest {
     private static final int MOVE_TARGET_POSITION = 160;
 
     /**
-     * The unit pool indexes of the producer and of the second Larva, of a free slot that holds a prerequisite building or a current build unit,
+     * The unit pool slots of the producer and of the second Larva, of a free slot that holds a prerequisite building or a current build unit,
      * and of the Overlord of the morph tests.
      */
     private static final int PRODUCER_POOL_INDEX = 1;

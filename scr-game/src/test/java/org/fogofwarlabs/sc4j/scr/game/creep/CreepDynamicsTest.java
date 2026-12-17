@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Checks creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each client draws stay out of the
+ * Checks creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each machine draws stay out of the
  * engine state hash.
  */
 @RequiresInstallation
@@ -33,7 +33,7 @@ final class CreepDynamicsTest {
     private static final int RANDOM_SEED = 0x13572468;
     private static final int CREEP_SEED = 0x2468ACE;
     /**
-     * The runtime random state of another client, which draws other creep variants.
+     * The runtime random state of another machine, which draws other creep variants.
      */
     private static final int OTHER_CREEP_SEED = 0x1357BDF;
 

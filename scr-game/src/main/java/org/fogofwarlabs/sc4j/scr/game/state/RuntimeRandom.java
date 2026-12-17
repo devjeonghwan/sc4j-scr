@@ -12,9 +12,9 @@ import java.io.IOException;
  * generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
  * <p>
  * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses draw from and reseed this one
- * state in the order they run. The state is local to this client: it is not synchronized and replays do not record it.
+ * state in the order they run. The state is local to this machine: it is not synchronized and replays do not record it.
  * <p>
- * The state is a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick starts from the state its first run
+ * The state is a machine input of the game ({@link #writeMachineInputs}): a repeated run of an engine tick starts from the state its first run
  * started from. The local section of the game's snapshot also holds it ({@link #writeSnapshot}).
  */
 public final class RuntimeRandom implements MachineInputSource {

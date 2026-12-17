@@ -57,7 +57,7 @@ public final class ConsoleLayout implements InterfaceTransform {
      * also holds the replay panel (controls {@code -45..-48} and {@code 10}).
      *
      * @param resources the resources the console dialogs are read from
-     * @param race      the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
+     * @param race      the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss; other values use the default buttons
      * @param replay    whether the replay command card is loaded
      * @return the created {@link ConsoleLayout} instance
      * @throws IOException if a dialog file is missing or malformed
@@ -68,12 +68,12 @@ public final class ConsoleLayout implements InterfaceTransform {
 
     /**
      * Creates a {@link ConsoleLayout} instance from the installed console dialogs of a race for the classic or the remastered console art. The
-     * command card file is {@code rez\statbtn%s.ui.json} with the console's name: the race letter for the classic console, the console skin name for
-     * the remastered consoles, {@code default} without a purchased skin. The Zerg classic card ({@code statbtnz}) is shifted by ({@code -5, +3})
-     * against the others; the remastered consoles of all three races use {@code statbtndefault}.
+     * command card file is {@code rez\statbtn%s.ui.json}: {@code statbtnn} in a replay, {@code statbtndefault} for the remastered console of every
+     * race and for a race outside {@code 0..2}, otherwise the race letter of the classic console. The Zerg classic card ({@code statbtnz}) is
+     * shifted by ({@code -5, +3}) against the others.
      *
      * @param resources  the resources the console dialogs are read from
-     * @param race       the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
+     * @param race       the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss; other values use the default buttons
      * @param replay     whether the replay command card ({@code statbtnn}) is loaded
      * @param remastered whether the remastered console art is shown (HD and HD2)
      * @return the created {@link ConsoleLayout} instance
@@ -246,7 +246,7 @@ public final class ConsoleLayout implements InterfaceTransform {
     }
 
     /**
-     * @return the logical width of the interface pixels the transform maps: {@code 640}, or wider for the widescreen interface
+     * @return the logical width {@code W} of the interface pixels the transform maps ({@link org.fogofwarlabs.sc4j.engine.client.host.AspectRange#getLogicalWidth}): {@code 640}, or wider for the widescreen interface
      */
     @Override
     public float getLogicalWidth() {

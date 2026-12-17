@@ -213,7 +213,7 @@ public class ScrControl extends Widget {
     /**
      * Sets the horizontal shift of the control relative to its loaded rectangle.
      *
-     * @param shift the horizontal shift in interface pixels
+     * @param shift the horizontal shift in interface units
      */
     public void setShift(int shift) {
         this.shift = shift;
@@ -229,7 +229,7 @@ public class ScrControl extends Widget {
     /**
      * Sets the vertical shift of the control relative to its loaded rectangle.
      *
-     * @param verticalShift the vertical shift in interface pixels
+     * @param verticalShift the vertical shift in interface units
      */
     public void setVerticalShift(int verticalShift) {
         this.verticalShift = verticalShift;
@@ -298,9 +298,8 @@ public class ScrControl extends Widget {
     }
 
     /**
-     * Returns the drawn string: the control string without the hotkey character of a {@code WS_HOTKEY} string, a set text too (the first
-     * character of every {@code WS_HOTKEY} control string is skipped), and of the hotkey string of a page control or a mod text
-     * ({@link #hasHotkey}).
+     * Returns the drawn string: the control string without its hotkey character when it starts with one ({@link #hasHotkey}). A
+     * {@code WS_HOTKEY} control drops the hotkey character of every string, a replacement string too.
      *
      * @param controlTexts resolves a content key through the control strings
      * @return the drawn string
@@ -471,8 +470,8 @@ public class ScrControl extends Widget {
      * nothing while it is not in an SC:R dialog with one; a widget subclass draws its own look.
      *
      * @param painter the SC:R dialog painter
-     * @param x       the control's left edge in interface pixels, the shift included
-     * @param y       the control's top edge in interface pixels, the vertical shift included
+     * @param x       the control's left edge in interface units, the shift included
+     * @param y       the control's top edge in interface units, the vertical shift included
      * @throws IOException if a sheet frame or image the control draws cannot be read
      */
     public void drawAt(@NotNull DialogPainter painter, float x, float y) throws IOException {

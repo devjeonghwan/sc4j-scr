@@ -83,7 +83,7 @@ import java.util.function.IntUnaryOperator;
  */
 public final class ScrGameView implements GameView {
     /**
-     * The local player index of a view without local player.
+     * The local player slot of a view without local player.
      */
     public static final int NO_LOCAL_PLAYER = -1;
 
@@ -488,8 +488,8 @@ public final class ScrGameView implements GameView {
     /**
      * Tests whether a player can pay for a unit, as the native production gate does.
      *
-     * @param player      the player
-     * @param unitType    the units.dat type
+     * @param player      the player slot
+     * @param unitType    the unit type id
      * @param checkSupply whether supply is tested
      * @param showError   whether a failure shows its error
      * @return {@code true} if the player can pay for the unit, {@code false} otherwise
@@ -502,7 +502,7 @@ public final class ScrGameView implements GameView {
      * Returns the shown name of a unit type: the map's name for it, if the map renames it, as a map text of the view's text presenter
      * ({@link #setTextPresenter}).
      *
-     * @param unitType the units.dat type
+     * @param unitType the unit type id
      * @return the map's name as shown, or {@code null} if the map keeps the type's own name
      */
     public @Nullable String getUnitDisplayName(int unitType) {
@@ -543,7 +543,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * @return the number of network turns the game ran
+     * @return the number of turn steps since the game started
      */
     public int getTurnCount() {
         return this.game.getTurnCount();
@@ -751,7 +751,7 @@ public final class ScrGameView implements GameView {
      * gives ({@link ScrGamePlugin#findTerrainTilePicture}).
      *
      * @param megatile the megatile index of a drawn tile
-     * @return the picture, or {@code null} for the classic picture or the installed one
+     * @return the picture, or {@code null} for the picture of {@link #findTerrainTile} or the installed one
      */
     public @Nullable Picture findTerrainTilePicture(int megatile) {
         for (ScrGamePlugin plugin : this.game.getPlugins()) {
@@ -1092,7 +1092,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Creates an image script preview of a map placement in an isolated world copied from the game's data, map shape and random state. The caller
+     * Creates an iscript preview of a map placement in an isolated world copied from the game's data, map shape and random state. The caller
      * closes the preview ({@link ImageScriptPreview#close()}).
      *
      * @param placement the placement to preview
@@ -1115,7 +1115,7 @@ public final class ScrGameView implements GameView {
     /**
      * Sets the local player: the console's player.
      *
-     * @param localPlayer the player index, or {@link #NO_LOCAL_PLAYER}
+     * @param localPlayer the player slot, or {@link #NO_LOCAL_PLAYER}
      */
     public void setLocalPlayerIndex(int localPlayer) {
         this.localPlayer = localPlayer;
@@ -1220,7 +1220,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Finds the rules of where buildings may stand. The default returns {@code null}.
+     * Finds the rules of where buildings may stand.
      *
      * @return the placement rules
      * @implSpec The native placement test of the game as the placement preview runs it, with the remembered resources of this view
@@ -1477,7 +1477,7 @@ public final class ScrGameView implements GameView {
      * @param player the player
      * @param kind   the capacity kind
      * @return the used capacity
-     * @implSpec The supply the SC:R economy counts for the faction of the player's slot.
+     * @implSpec The supply the SC:R economy counts for the race of the player's slot.
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
@@ -1490,7 +1490,7 @@ public final class ScrGameView implements GameView {
      * @param player the player
      * @param kind   the capacity kind
      * @return the provided capacity
-     * @implSpec The supply the SC:R economy counts for the faction of the player's slot.
+     * @implSpec The supply the SC:R economy counts for the race of the player's slot.
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {

@@ -23,7 +23,8 @@ import java.io.IOException;
 
 /**
  * Serves the bullet list of an SC:R game ({@link ProjectilePhase.Context}) as the engine {@link ProjectileSystem}: the active bullet count, the
- * weapon of a bullet in flight and the launch of a weapon's bullet through the bullet launch of the attack routines ({@link UnitAttack}). The view holds no state and is no state hash contributor: the SC:R game hashes the bullet list with its frame
+ * weapon of a bullet in flight and the launch of a weapon's bullet through the bullet launch of the attack routines ({@link UnitAttack}). The
+ * system holds no state and contributes nothing to the state hash: the SC:R game hashes the bullet list with its frame
  * ({@link GameFrame#computeStateHash}). The engine game snapshots the bullets with their pool; this system's snapshot writes the rest of the
  * bullet list, its list state and the references of the bullets ({@link #writeSnapshot}).
  * <p>

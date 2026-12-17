@@ -46,7 +46,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Verifies that {@link EngineRoomClient} lists, joins, starts and runs the ready room of SC:R rooms on the engine lobby over Beacon.Link,
- * shows the latency bars of the measured round trips, gives a guest the options and turn rate of the joined room, handles booted and lost
+ * shows the latency bars of the measured round trips, gives a guest the options and the turns per second of the joined room, handles booted and lost
  * players, joins the next room of a host after their game ended, fails a join the network cannot make with the rejected state, keeps a room
  * through a transient network error, ends a room, a ready room or a join whose network game fails or whose network is closed with the network
  * failure error, and takes the waiting times and map length of the room extension.
@@ -78,8 +78,8 @@ final class EngineRoomClientTest {
     private static final int WAITING_STEPS = 100;
 
     /**
-     * Drives the scenario in real time: the protocol clock follows the real time, the nodes and sessions are polled, and every client runs
-     * its network once.
+     * Drives the scenario in real time: each step advances the protocol clock to the real time, polls the nodes and sessions and updates
+     * every client once.
      */
     private static final class Driver {
         private final @NotNull ClientScenario link;
@@ -134,13 +134,13 @@ final class EngineRoomClientTest {
          */
         TRANSIENT,
         /**
-         * The polls fail otherwise.
+         * The polls fail with an {@link IllegalStateException}.
          */
         BROKEN
     }
 
     /**
-     * Shows the provider's network, whose poll fails as the test sets.
+     * Wraps the provider's network; its poll fails as the test sets.
      */
     private static final class FailingNetwork implements GameNetwork<LinkParticipant> {
         private final @NotNull FailingRoomNetwork owner;
@@ -471,7 +471,7 @@ final class EngineRoomClientTest {
                 Assertions.assertEquals(0, guest.getLatencyBars(GUEST_PLAYER_ID), "no bars for the own slot");
                 Assertions.assertEquals(0, host.getLatencyBars(PlayerTable.PLAYABLE_PLAYER_SLOTS - 1), "no bars without a member");
 
-                // A round trip on 127.0.0.1 stays below the first threshold of the default turn rate.
+                // A round trip on 127.0.0.1 stays below the first threshold at the default turns per second.
                 driver.runUntil(() -> host.getLatencyBars(GUEST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS &&
                                       guest.getLatencyBars(HOST_PLAYER_ID) == ScrRoomClient.MAXIMUM_LATENCY_BARS,
                                 "both members measure the round trip to the other");

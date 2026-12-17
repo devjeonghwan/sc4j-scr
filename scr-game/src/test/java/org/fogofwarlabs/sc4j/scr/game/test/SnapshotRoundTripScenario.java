@@ -15,7 +15,7 @@ import java.util.function.Function;
 /**
  * Checks the state snapshot side of one part of a running game (the game of {@link RunningGameScenario}, or one a {@link GameStarter} starts), as a
  * restore uses it: two equal games start, a change replaces the state of the part in the second one, the part of the second game reads the snapshot
- * of the part of the first one back, and then both games hash equal and run equal ticks.
+ * of the part of the first one back, and then both games hash equal, also after each of the following frames.
  * <p>
  * It also checks that a capture of every snapshot side of a running game changes nothing ({@link #checkCapture}).
  */

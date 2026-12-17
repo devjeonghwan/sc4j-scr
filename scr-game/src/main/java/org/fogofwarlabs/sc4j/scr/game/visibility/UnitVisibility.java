@@ -236,8 +236,9 @@ public final class UnitVisibility {
     }
 
     /**
-     * Updates the sight of a unit with the shared player masks and the terrain overlay storage: a mask of playable players and a sight range below
-     * {@code 12} reveal tiles ({@link SightCoverage#reveal(Game, int, int, boolean, int, int)}), and a ground unit sees from the height of its tile.
+     * Updates the sight of a unit: reveals the tiles of its sight range ({@link #calculateSightRange}) around its sprite to the players of its mask
+     * ({@link #calculateMask}); only a mask of playable players and a sight range below {@code 12} reveal tiles
+     * ({@link SightCoverage#reveal(Game, int, int, boolean, int, int)}), and a ground unit sees from the height of its tile.
      * A unit of a non-playable player without parasite players, and a unit of a sightless type ({@link ScrUnitTypeView#isSightless(int)}, natively
      * the Nuclear Missile), has no sight; a sight range of {@code 0} still reveals the tiles around the unit.
      *

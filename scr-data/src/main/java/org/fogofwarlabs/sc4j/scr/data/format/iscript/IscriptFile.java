@@ -31,7 +31,7 @@ public final class IscriptFile {
      */
     private static final int TABLE_OFFSET_SIZE = 4;
     /**
-     * One ID table entry: the script ID WORD and the header offset WORD.
+     * One ID table entry: the iscript ID WORD and the header offset WORD.
      */
     private static final int TABLE_ENTRY_SIZE = 4;
     private static final int TABLE_ENTRY_HEADER_OFFSET = 2;
@@ -259,11 +259,11 @@ public final class IscriptFile {
     }
 
     /**
-     * Reads the unsigned animation entry of a script from the file's ID table, without the bound of the header's declared type.
+     * Reads an animation offset of an iscript through the file's ID table, without the bound of the header's declared type.
      *
-     * @param scriptId       the complete script ID compared with unsigned table words
+     * @param scriptId       the iscript ID, compared with the unsigned table words
      * @param animationIndex the unsigned animation byte
-     * @return the unsigned instruction offset, including {@code 0} when stored
+     * @return the unsigned animation offset, {@code 0} if the entry is unused
      * @throws IllegalArgumentException if the animation index is outside the unsigned byte range
      * @throws IOException              if the ID is absent or the lookup exceeds the file
      */
@@ -363,7 +363,8 @@ public final class IscriptFile {
     /**
      * Decodes a single instruction at the given absolute offset.
      * <p>
-     * Offset {@code 0} is executable, and bytes above opcode {@code 0x44} decode as one-byte instructions without operands.
+     * Offset {@code 0} is executable, and bytes above opcode {@code 0x44} decode as one-byte instructions without operands. Every call for an
+     * offset returns the same instance.
      *
      * @param offset the absolute file offset
      * @return the decoded instruction

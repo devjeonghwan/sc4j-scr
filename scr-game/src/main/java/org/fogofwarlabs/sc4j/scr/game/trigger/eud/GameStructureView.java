@@ -55,11 +55,11 @@ public final class GameStructureView implements GameContextBytes {
      */
     public static final int CONSOLE_RACE_OFFSET = 0xF2;
     /**
-     * The offset of the single-player byte: {@code 1} for a live single-player game, {@code 0} for a network game or a replay.
+     * The offset of the single-player byte: {@code 1} for a live single-player game, {@code 0} for a network game, a replay or an observer.
      */
     public static final int SINGLE_PLAYER_OFFSET = 0xF3;
     /**
-     * The offset of the player color index DWORDs, one per playable player.
+     * The offset of the player colour index DWORDs, one per playable player.
      */
     public static final int PLAYER_COLORS_OFFSET = 0x12C;
     /**

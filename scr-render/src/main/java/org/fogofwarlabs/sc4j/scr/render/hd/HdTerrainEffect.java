@@ -399,7 +399,7 @@ final class HdTerrainEffect implements AutoCloseable {
     }
 
     /**
-     * Draws the effect over the masked tiles into the scene target's color target {@code 0}, within the world viewport.
+     * Draws the effect over the masked tiles into the scene target's colour target {@code 0}, within the world viewport.
      *
      * @param target            the scene target
      * @param framebufferWidth  the framebuffer width
@@ -408,9 +408,9 @@ final class HdTerrainEffect implements AutoCloseable {
      * @param viewHeight        the world viewport height
      * @param cameraX           the world coordinate at the viewport's left edge
      * @param cameraY           the world coordinate at the viewport's top edge
-     * @param scale             the screen pixels per world pixel
-     * @param mapWidth          the map width in world pixels
-     * @param sourceTarget      the color target holding the terrain color and mask (the effect target)
+     * @param scale             the screen pixels per map pixel
+     * @param mapWidth          the map width in map pixels
+     * @param sourceTarget      the colour target holding the terrain colour and mask (the effect target)
      * @param deferred          whether the lit G-buffer targets are written too
      * @param tiles             per masked tile: left and top in framebuffer pixels (top-down) and the tile size
      * @param tileCount         the number of masked tiles

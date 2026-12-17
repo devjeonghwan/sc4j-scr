@@ -147,7 +147,7 @@ final class StatusPanelTest {
     private static final int ARMOR_ICON = 1;
     private static final int UNIT_ICON = 3;
     /**
-     * The color code of full health.
+     * The colour code of full health.
      */
     private static final char GREEN_CODE = 7;
     /**

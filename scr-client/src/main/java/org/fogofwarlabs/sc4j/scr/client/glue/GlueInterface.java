@@ -186,7 +186,7 @@ public final class GlueInterface implements AutoCloseable {
      *
      * @param client       the client resources (resource provider, interface renderer, fonts, cursor), which stay open after the glue
      * @param locale       the text locale, for example {@code enUS}
-     * @param folders      the install folders of IDs, maps and replays
+     * @param folders      the folders of IDs, maps and replays
      * @param resume       the screen to continue at after a game, or {@code null} to start at the title screen
      * @param screenSwitch the switch of the current screen
      * @return the created {@link GlueInterface} instance
@@ -206,7 +206,7 @@ public final class GlueInterface implements AutoCloseable {
      *
      * @param client       the client resources, which stay open after the glue
      * @param locale       the text locale, for example {@code enUS}
-     * @param folders      the install folders of IDs, maps and replays
+     * @param folders      the folders of IDs, maps and replays
      * @param resume       the screen to continue at after a game, or {@code null} to start at the title screen
      * @param settings     the menu choices kept across starts
      * @param screenSwitch the switch of the current screen

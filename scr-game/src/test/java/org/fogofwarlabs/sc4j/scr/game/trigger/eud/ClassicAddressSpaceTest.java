@@ -89,7 +89,7 @@ final class ClassicAddressSpaceTest {
 
     /**
      * Addresses of regions with state of their own: an image entry, zero-initialized storage, the local player, the first active unit and a
-     * stat_txt word.
+     * {@code stat_txt} word.
      */
     private static final int IMAGE_ENTRY = ClassicStorageRegion.IMAGE_TABLE + 2 * ClassicStorageRegion.IMAGE_ENTRY_SIZE;
     private static final int ZERO_STORAGE = 0x5193A0;
@@ -127,10 +127,10 @@ final class ClassicAddressSpaceTest {
     }
 
     /**
-     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own, with player
+     * Creates an address space with regions of own storage, shadows and a {@code stat_txt} copy over a unit pool of its own, with player
      * {@link #LOCAL_PLAYER_ID} as the local player.
      *
-     * @param statText the table bytes the stat_txt copy is created with
+     * @param statText the table bytes the {@code stat_txt} copy is created with
      * @return the created address space
      */
     private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText) {
@@ -138,9 +138,9 @@ final class ClassicAddressSpaceTest {
     }
 
     /**
-     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
+     * Creates an address space with regions of own storage, shadows and a {@code stat_txt} copy over a unit pool of its own.
      *
-     * @param statText      the table bytes the stat_txt copy is created with
+     * @param statText      the table bytes the {@code stat_txt} copy is created with
      * @param localPlayerId the player the local player regions serve
      * @return the created address space
      */

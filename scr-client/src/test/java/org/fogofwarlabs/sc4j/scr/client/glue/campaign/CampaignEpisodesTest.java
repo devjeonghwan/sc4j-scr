@@ -24,7 +24,7 @@ final class CampaignEpisodesTest {
     private static final int EXPANSION_ZERG_BRANCH = 53;
     private static final int EXPANSION_ZERG_FIFTH = 58;
     /**
-     * The missions whose file names start with {@code zerg04}: the original campaign's first, the Brood War one later.
+     * The missions whose file names start with {@code zerg04}: the StarCraft campaign's first, the Brood War one later.
      */
     private static final int ORIGINAL_ZERG_FOURTH = 15;
     private static final int EXPANSION_ZERG_FOURTH = 52;

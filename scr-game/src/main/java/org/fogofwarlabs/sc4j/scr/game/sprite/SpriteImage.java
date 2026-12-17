@@ -41,8 +41,8 @@ import java.nio.ByteBuffer;
  * visual state ({@code null} for a free slot or an ID outside {@code images.dat}) and keeps the iscript state.
  * <p>
  * The state hash of the image is its frame index and offset, and its snapshot holds every stored scalar field; the pool hashes and snapshots the
- * visual state with its columns. The sprite and the graphics are references the SC:R state hash carries and the image pool's snapshot side writes
- * ({@link SpriteImagePool#writeSnapshot}).
+ * visual state with its columns. The sprite and the graphics are references that the SC:R state hash mixes and the image pool writes into
+ * the snapshot ({@link SpriteImagePool#writeSnapshot}).
  */
 public final class SpriteImage extends Entity {
     /**
@@ -243,7 +243,7 @@ public final class SpriteImage extends Entity {
      * Creates a {@link SpriteImage} instance for one zeroed pool slot without a sprite.
      *
      * @param pool      the owning pool, whose visual state holds the visual type and the script state of the image
-     * @param poolIndex the persistent storage index the owning pool assigns
+     * @param poolIndex the pool index the owning pool assigns
      */
     SpriteImage(@NotNull SpriteImagePool pool, int poolIndex) {
         super(poolIndex);
@@ -539,7 +539,7 @@ public final class SpriteImage extends Entity {
      * Sets the color remapping table index of an image drawn with the remapping function.
      *
      * @param index the remapping table index from {@code 0} through {@code 7}
-     * @throws UnsupportedOperationException if the index names no established remapping table
+     * @throws UnsupportedOperationException if the index is outside {@code 0} through {@code 7}
      */
     public void setColorRemappingIndex(int index) {
         if (index < 0 || index > MAXIMUM_REMAPPING_INDEX) {
@@ -610,7 +610,7 @@ public final class SpriteImage extends Entity {
     }
 
     /**
-     * Initializes the image fields of a freshly allocated slot: the type, offsets, flags and drawing function, with a zero frame, no modifier data,
+     * Initializes the image fields of an allocated slot: the type, offsets, flags and drawing function, with a zero frame, no modifier data,
      * no remapping table and a cleared script state. The sprite, graphics and frozen coordinate keep their values.
      *
      * @param imageTypeId the {@code images.dat} index, truncated to WORD

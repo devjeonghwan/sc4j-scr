@@ -163,7 +163,7 @@ public final class UnitSpells {
     private static final int EMP_TARGET_MINIMUM_ENERGY = 100;
     private static final int EMP_TARGET_MINIMUM_SHIELDS = 100;
     /**
-     * The Irradiate owner of a unit whose Irradiate ended: the first index past the playable players.
+     * The Irradiate owner of a unit whose Irradiate ended: the first player slot past the playable slots.
      */
     private static final int NO_IRRADIATE_OWNER = 8;
 
@@ -543,7 +543,7 @@ public final class UnitSpells {
 
     /**
      * @param unit the unit
-     * @return the overlay size of the unit's type: medium first, otherwise large below {@link ScrUnitIds#NONE}, otherwise small
+     * @return the overlay size of the unit's type: medium with the medium overlay flag, otherwise large with the large overlay flag for a type entry ({@link ScrUnitTypeView#hasEntry}), otherwise small
      * @throws NullPointerException if the world was built without game data
      */
     int getSpriteSize(@NotNull Unit unit) {
@@ -1526,9 +1526,10 @@ public final class UnitSpells {
 
 
     /**
-     * Dispatches spell weapon hit effects.
+     * Applies the hit effect of a spell weapon by its explosion type.
      * <p>
-     * A missing target or a target position of {@code 0} skips some effects.
+     * The unit target effects skip a missing target. All of them but Restoration skip a dying target. Spawn Broodlings and Consume also skip a
+     * missing source unit. Stasis Field and Maelstrom skip a target position of {@code (0, 0)}.
      *
      * @param hitType          the {@code weapons.dat} explosion type
      * @param owner            the bullet owner player
@@ -2380,8 +2381,8 @@ public final class UnitSpells {
     }
 
     /**
-     * Applies an Irradiate tick to an organic target that is no building, Larva, Egg or Lurker Egg, is burrowed only when it is the source, and is
-     * within {@link #IRRADIATE_RANGE} of the source unless the source is loaded.
+     * Applies one Irradiate damage step to an organic target that is no building, Larva, Egg or Lurker Egg, is burrowed only when it is the source,
+     * and is within {@link #IRRADIATE_RANGE} of the source unless the source is loaded.
      *
      * @param source           the irradiated unit that deals the damage
      * @param target           the candidate target

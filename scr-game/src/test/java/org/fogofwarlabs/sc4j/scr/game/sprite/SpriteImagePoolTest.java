@@ -73,11 +73,11 @@ final class SpriteImagePoolTest {
      */
     private static final int CLASSIC_IMAGE_CAPACITY = 5000;
     /**
-     * The number of images that a classic chain of the whole word range adds to the classic image table, which grows the pool past it.
+     * The number of images that a classic chain of the whole WORD range adds to the classic image table, which grows the pool past it.
      */
     private static final int WORD_RANGE_EXPANSION_COUNT = 65536;
     /**
-     * The largest index of the word range.
+     * The largest index of the WORD range.
      */
     private static final int WORD_RANGE_MAXIMUM = 65535;
 

@@ -30,7 +30,7 @@ final class LeaderboardCalculationTest {
     private static final int LEADERBOARD_GOAL_OFFSET = 0xE620;
 
     /**
-     * The trigger update calls of one periodic tick.
+     * The trigger update calls of one periodic leaderboard update.
      */
     private static final int PERIODIC_TICK_CALLS = 16;
 
@@ -49,7 +49,7 @@ final class LeaderboardCalculationTest {
     }
 
     /**
-     * Advances trigger evaluation through one periodic leaderboard tick.
+     * Advances trigger evaluation through one periodic leaderboard update.
      *
      * @param context the trigger evaluation context
      */

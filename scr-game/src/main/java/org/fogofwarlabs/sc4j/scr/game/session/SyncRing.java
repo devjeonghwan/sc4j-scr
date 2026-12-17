@@ -15,19 +15,19 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Retains the Sync records of a game and their diagnostic hash inputs in a fixed ring: in a multiplayer session each record
+ * Retains the Sync records of a game and their diagnostic hash inputs in a fixed ring: in a multiplayer game each record
  * keeps the state it hashed ({@link SyncState}), for the mismatch report and the desync dump.
  * <p>
- * Each record combines the current state hash with drawing samples; the outgoing turn sends the newest record.
- * Drawing values are sampled before the frame, and its state hash is computed after commands execute. The first drawn row,
+ * Each record combines the hash of its kind with drawing values; the outgoing turn sends the newest record.
+ * Drawing values are sampled before the frame, and the hash is computed after the frame's commands execute. The first drawn row,
  * the visibility block and its fold are those of the first drawing after the previous turn step ({@link #updateDrawing}):
- * below 24 turns per second the drawings of frames without a turn step leave them.
+ * below 24 turns per second the drawings of frames without a turn step keep them.
  * <p>
- * Only a multiplayer session alternates the unit and resource kinds and takes drawing values. Outside one (single player
- * and replay playback) every record has kind {@code 0}, whose hash is the record index, and its drawing values stay clear.
+ * Only a multiplayer game alternates the unit and resource kinds and takes drawing values. Outside one (a single-player
+ * game and replay playback) every record has kind {@code 0}, whose hash is the record index, and its drawing values stay clear.
  * <p>
  * The state snapshot holds the records and the drawing values of the next records ({@link #writeSnapshot}); the states the records of a
- * multiplayer session hashed are diagnostics outside it.
+ * multiplayer game hashed are diagnostics outside it.
  */
 public final class SyncRing implements SnapshotContributor {
     /**
@@ -36,7 +36,7 @@ public final class SyncRing implements SnapshotContributor {
     public static final int RECORDS = 16;
 
     /**
-     * The record kind outside a multiplayer session, whose hash is the record index.
+     * The record kind outside a multiplayer game, whose hash is the record index.
      */
     private static final int KIND_NONE = 0;
     private static final int KIND_UNITS = 1;
@@ -90,7 +90,7 @@ public final class SyncRing implements SnapshotContributor {
     private final int @NotNull [] @NotNull [] visibility;
 
     /**
-     * Diagnostics: the frame each record was made in, its kind hash and tile row hash, and in a multiplayer session the state it
+     * Diagnostics: the frame each record was made in, its kind hash and tile row hash, and in a multiplayer game the state it
      * hashed ({@link #describe}, {@link #createDump}).
      */
     private final long @NotNull [] frames;
@@ -124,7 +124,7 @@ public final class SyncRing implements SnapshotContributor {
      * Creates an empty {@link SyncRing} instance.
      *
      * @param localSlot   the local player's slot
-     * @param multiplayer whether the game runs in a multiplayer session, whose records alternate the unit and resource kinds and take drawing values
+     * @param multiplayer whether the game is a multiplayer game, whose records alternate the unit and resource kinds and take drawing values
      */
     public SyncRing(int localSlot, boolean multiplayer) {
         this.localSlot   = localSlot;
@@ -213,7 +213,7 @@ public final class SyncRing implements SnapshotContributor {
      * Takes the drawing's values for the next record in a turn step: the first drawn row, the visibility block and its fold
      * of the first drawing after the previous turn step ({@link #updateDrawing}), and the parity and minimap count of the
      * drawing before the frame's. The records made at load find them clear. The turn step makes the next drawing take new
-     * drawing values. Outside a multiplayer session the turn step takes none: the drawing values stay clear.
+     * drawing values. Outside a multiplayer game the turn step takes none: the drawing values stay clear.
      *
      * @param game the game state
      * @throws IllegalStateException if the values sampled for the next record were not used yet
@@ -245,7 +245,7 @@ public final class SyncRing implements SnapshotContributor {
 
     /**
      * Makes the next record: the WORD of its kind from the current state and the drawing values of the last
-     * {@link #sampleDrawing}. Outside a multiplayer session the kind is {@code 0} and its hash the record index.
+     * {@link #sampleDrawing}. Outside a multiplayer game the kind is {@code 0} and its hash the record index.
      *
      * @param game the game state
      * @throws IllegalStateException if the drawing values were not sampled for this record
@@ -285,7 +285,7 @@ public final class SyncRing implements SnapshotContributor {
         this.kindHashes[index] = hash;
         this.rowHashes[index]  = rowHash;
 
-        // Only a multiplayer session checks records, so only it keeps their state.
+        // Only a multiplayer game checks records, so only it keeps their state.
         if (kind != KIND_NONE) {
             this.states[index].capture(game, this.updates - 1, this.sampledVisibility);
         }

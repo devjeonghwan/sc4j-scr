@@ -1,7 +1,7 @@
 package org.fogofwarlabs.screcorder.sample.player;
 
 /**
- * Contains resource and supply values for one player. Supply values retain the engine's doubled-unit representation.
+ * Contains resource and supply values for one player. Supply values keep their native form: twice the displayed supply.
  */
 public final class PlayerState {
     private final int id;
@@ -26,20 +26,20 @@ public final class PlayerState {
     /**
      * Creates a {@link PlayerState} instance.
      *
-     * @param id                    the zero-based player ID
+     * @param id                    the player slot
      * @param minerals              the current minerals
      * @param gas                   the current gas
      * @param gatheredMinerals      the gathered minerals
      * @param gatheredGas           the gathered gas
-     * @param zergSupplyProvided    the zerg supply provided value
-     * @param zergSupplyUsed        the zerg supply used value
-     * @param zergSupplyCap         the zerg supply cap value
-     * @param terranSupplyProvided  the terran supply provided value
-     * @param terranSupplyUsed      the terran supply used value
-     * @param terranSupplyCap       the terran supply cap value
-     * @param protossSupplyProvided the protoss supply provided value
-     * @param protossSupplyUsed     the protoss supply used value
-     * @param protossSupplyCap      the protoss supply cap value
+     * @param zergSupplyProvided    the Zerg supply provided value
+     * @param zergSupplyUsed        the Zerg supply used value
+     * @param zergSupplyCap         the Zerg supply cap value
+     * @param terranSupplyProvided  the Terran supply provided value
+     * @param terranSupplyUsed      the Terran supply used value
+     * @param terranSupplyCap       the Terran supply cap value
+     * @param protossSupplyProvided the Protoss supply provided value
+     * @param protossSupplyUsed     the Protoss supply used value
+     * @param protossSupplyCap      the Protoss supply cap value
      */
     public PlayerState(int id,
                        int minerals, int gas, int gatheredMinerals, int gatheredGas,
@@ -68,7 +68,7 @@ public final class PlayerState {
 
 
     /**
-     * @return the zero-based player ID
+     * @return the player slot
      */
     public int getId() {
         return this.id;
@@ -103,63 +103,63 @@ public final class PlayerState {
     }
 
     /**
-     * @return the zerg supply provided value
+     * @return the Zerg supply provided value
      */
     public int getZergSupplyProvided() {
         return this.zergSupplyProvided;
     }
 
     /**
-     * @return the zerg supply used value
+     * @return the Zerg supply used value
      */
     public int getZergSupplyUsed() {
         return this.zergSupplyUsed;
     }
 
     /**
-     * @return the zerg supply cap value
+     * @return the Zerg supply cap value
      */
     public int getZergSupplyCap() {
         return this.zergSupplyCap;
     }
 
     /**
-     * @return the terran supply provided value
+     * @return the Terran supply provided value
      */
     public int getTerranSupplyProvided() {
         return this.terranSupplyProvided;
     }
 
     /**
-     * @return the terran supply used value
+     * @return the Terran supply used value
      */
     public int getTerranSupplyUsed() {
         return this.terranSupplyUsed;
     }
 
     /**
-     * @return the terran supply cap value
+     * @return the Terran supply cap value
      */
     public int getTerranSupplyCap() {
         return this.terranSupplyCap;
     }
 
     /**
-     * @return the protoss supply provided value
+     * @return the Protoss supply provided value
      */
     public int getProtossSupplyProvided() {
         return this.protossSupplyProvided;
     }
 
     /**
-     * @return the protoss supply used value
+     * @return the Protoss supply used value
      */
     public int getProtossSupplyUsed() {
         return this.protossSupplyUsed;
     }
 
     /**
-     * @return the protoss supply cap value
+     * @return the Protoss supply cap value
      */
     public int getProtossSupplyCap() {
         return this.protossSupplyCap;

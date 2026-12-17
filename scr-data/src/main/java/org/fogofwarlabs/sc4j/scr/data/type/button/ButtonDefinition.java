@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ButtonDefinition {
     /**
-     * The button kind character of a unit production button string, the second character after the hotkey.
+     * The button kind character of a unit production button string, its second character after the hotkey.
      */
     public static final char UNIT_PRODUCTION_KIND = 1;
     /**

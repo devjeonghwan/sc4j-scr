@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  * Serves the SC:R construction as the engine {@link ConstructionSystem}: the native build orders of the workers, picked by the worker's base type
  * (Place Building for an SCV, Drone Start Build for a Drone, Place Protoss Building for a Probe), and Place Add-on for a building that takes an
  * add-on, with the native placement test of the game ({@link UnitPlacement}) as the site check and {@link ScrPlacementRules} as the placement
- * rules. The view holds no state and is no state hash contributor.
+ * rules. The system holds no state and contributes nothing to the state hash.
  * <p>
  * A unit may construct a type when it has an order that places the type: the build order of its base type for a type that is no add-on, Place
  * Add-on for an add-on and a {@code units.dat} building as the unit. Then, in this order: the production requirements of the type

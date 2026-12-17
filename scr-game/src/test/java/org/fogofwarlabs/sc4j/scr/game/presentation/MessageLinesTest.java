@@ -142,15 +142,15 @@ final class MessageLinesTest {
     private static final int SENDER_SCREEN = 0;
 
     /**
-     * The custom sender color supplied by this fixture.
+     * The custom sender colour supplied by this fixture.
      */
     private static final int CUSTOM_COLOR = 0x88409CFF;
     /**
-     * The sender color of every player but the first one.
+     * The sender colour of every player but the first one.
      */
     private static final int OTHER_COLOR = 0x0C48CCFF;
     /**
-     * The color of a line without a player color.
+     * The colour of a line without a player colour.
      */
     private static final int NO_PLAYER_COLOR = 0;
 
@@ -193,11 +193,11 @@ final class MessageLinesTest {
      */
     private static final int REPLAY_CHAT_NAME_LIMIT = 0x50;
     /**
-     * The colon, the color code and the space between a live chat line's name and its text.
+     * The colon, the colour code and the space between a live chat line's name and its text.
      */
     private static final int LIVE_CHAT_SEPARATOR_SIZE = 3;
     /**
-     * A name holding a color code, a tab, a line feed and another control byte between its letters.
+     * A name holding a colour code, a tab, a line feed and another control byte between its letters.
      */
     private static final byte @NotNull [] CONTROL_NAME = {'A', 0x03, 'l', '\t', 'p', '\n', 'h', 0x1F, 'a'};
 
@@ -215,15 +215,15 @@ final class MessageLinesTest {
     private static final int STRING_PAST_TABLE = 3;
 
     /**
-     * The EUD address of the message lines.
+     * The classic address of the message lines.
      */
     private static final int MESSAGE_LINES_ADDRESS = 0x640B60;
     /**
-     * The EUD address of the one-byte next-line region.
+     * The classic address of the one-byte next-line region.
      */
     private static final int NEXT_LINE_ADDRESS = 0x640B58;
     /**
-     * The unmapped EUD address between the next-line region and the message lines.
+     * The unmapped classic address between the next-line region and the message lines.
      */
     private static final int UNMAPPED_ADDRESS = 0x640B5C;
     /**
@@ -273,7 +273,7 @@ final class MessageLinesTest {
     }
 
     /**
-     * Creates a {@link MessageLines} instance with the fixture layout, clock, sender names and colors.
+     * Creates a {@link MessageLines} instance with the fixture layout, clock, sender names and colours.
      *
      * @return the created {@link MessageLines} instance
      */
@@ -461,7 +461,7 @@ final class MessageLinesTest {
     }
 
     /**
-     * Checks sender colors on both screens, with local text code {@code 7} and remote text code {@code 2}.
+     * Checks sender colours on both screens, with local text code {@code 7} and remote text code {@code 2}.
      */
     @Test
     void write_chat_should_show_name_in_player_color_on_both_ends() {
@@ -598,7 +598,7 @@ final class MessageLinesTest {
     }
 
     /**
-     * Checks that replay chat omits inline color codes and player colors.
+     * Checks that replay chat omits inline colour codes and player colours.
      */
     @Test
     void write_chat_should_omit_color_code_in_replay_playback() {

@@ -16,7 +16,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Retains the computer state of one player: its flags, the spending request heap with the reserved costs and the
+ * Holds the computer state of one player: its flags, the spending request heap with the reserved costs and the
  * per-update budgets, the defense lists, the maximum unit counts, the attack group and its preparation, and the script
  * countdowns.
  * <p>
@@ -635,7 +635,7 @@ public final class ComputerPlayer {
 
     /**
      * @param list the defense list in script opcode order ({@code DEFENSE_*})
-     * @return the retained list of unit types plus one, terminated by zero
+     * @return the live list of unit types plus one, terminated by zero
      */
     short @NotNull [] getDefenseList(int list) {
         return this.defenseLists[list];
@@ -1312,7 +1312,7 @@ public final class ComputerPlayer {
     }
 
     /**
-     * Reads a saved player record and clears the request arrays and count instead of restoring queued requests.
+     * Reads a saved player record without its queued requests: the request arrays and count are cleared.
      *
      * @param data       the section, little-endian
      * @param offset     the record offset

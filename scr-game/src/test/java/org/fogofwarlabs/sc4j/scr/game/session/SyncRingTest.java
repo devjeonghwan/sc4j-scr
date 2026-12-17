@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the snapshot of the Sync records of a game outside a multiplayer session.
+ * Checks the snapshot of the Sync records of a game outside a network game.
  */
 final class SyncRingTest {
     /**

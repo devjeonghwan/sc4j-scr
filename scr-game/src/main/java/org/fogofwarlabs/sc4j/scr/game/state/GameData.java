@@ -72,7 +72,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     public static final @NotNull String EXECUTABLE_FILE_NAME = "StarCraft.exe";
 
     /**
-     * The file name prefixes of the eight classic tilesets, in tileset index order.
+     * The file name prefixes of the eight tilesets, in tileset index order.
      */
     private static final @NotNull String @NotNull [] TILESET_NAMES = {
             "badlands",
@@ -991,7 +991,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Loads and caches the classic terrain flag tables for a map tileset.
+     * Loads and caches the terrain flag tables of a map tileset.
      *
      * @param tileset the tileset index from {@code 0} through {@code 7}
      * @return the shared terrain tables
@@ -1013,15 +1013,15 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Creates a {@link Foliage} instance used before map-unit loading and grid population.
+     * Creates a {@link Foliage} instance for a map, before the map units are created and the foliage grid is populated.
      * <p>
-     * Loads the {@code 60}-byte foliage definitions and the selected tileset distribution, requiring matching definition counts.
-     * Rendering resources and the later procedural grid are outside this context.
+     * Reads the foliage definitions ({@code 60}-byte records), the foliage animation and the distribution and terrain groups of the tileset
+     * once and keeps them; the definition counts must match.
      *
      * @param mapWidth the unsigned WORD map width
      * @param tileset  the map tileset index
-     * @return the created {@link Foliage} instance, enabled, with the earlier cleared grid
-     * @throws IOException if the required files or their extents are unsupported
+     * @return the created {@link Foliage} instance, enabled, with a cleared grid
+     * @throws IOException if the tileset is unsupported, a file cannot be read, or the data has an unsupported size or content
      */
     public @NotNull Foliage createFoliage(int mapWidth, int tileset) throws IOException {
         if (tileset < 0 || tileset >= TILESET_NAMES.length) {
@@ -1401,21 +1401,22 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Loads the SD observer overlay subscriber-node metadata.
+     * Reads the subscriber node of the SD observer overlay resource ({@code SD/rez/BroadcastObserver.ui.json}).
      *
-     * @return the parsed node before dialog callbacks
-     * @throws IOException if the resource cannot be read
+     * @return the parsed observer overlay
+     * @throws IOException                   if the resource cannot be read
+     * @throws UnsupportedOperationException if the resource differs from the expected one
      */
     public @NotNull ObserverOverlay loadObserverOverlay() throws IOException {
         return ObserverOverlay.parse(this.storage.readFile("SD/rez/BroadcastObserver.ui.json"));
     }
 
     /**
-     * Reads one of the two installed computer strategy bytecode resources.
+     * Reads one of the two installed AI script files.
      *
-     * @param expansionScripts {@code true} to read {@code bwscript.bin} instead of {@code aiscript.bin}
-     * @return the resource bytes
-     * @throws IOException if the installed resource cannot be read
+     * @param expansionScripts {@code true} to read {@code bwscript.bin}, {@code false} to read {@code aiscript.bin}
+     * @return the file bytes
+     * @throws IOException if the installed file cannot be read
      */
     public byte @NotNull [] readComputerScripts(boolean expansionScripts) throws IOException {
         return this.storage.readFile(expansionScripts ? "scripts/bwscript.bin" : "scripts/aiscript.bin");

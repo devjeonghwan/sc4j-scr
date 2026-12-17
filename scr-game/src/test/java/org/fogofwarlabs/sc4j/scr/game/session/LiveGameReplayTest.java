@@ -91,7 +91,7 @@ final class LiveGameReplayTest {
      * @param game   the live command-stream session
      * @param state  the simulation world
      * @param player the commanding player slot
-     * @param frame  the current script frame
+     * @param frame  the frame of the scripted commands, counted from {@code 0}
      */
     private static void issueScriptedCommands(@NotNull LiveGame game, @NotNull Game state, int player, int frame) {
         UnitPool pool = state.getUnitSystem().getUnitPool();
@@ -168,7 +168,7 @@ final class LiveGameReplayTest {
     }
 
     /**
-     * Hashes the synchronized game state: random generator and its source counters, players, triggers, accounting, statistics, projectiles,
+     * Hashes the synchronized game state: random generator and its source counters, players, triggers, accounting, statistics, bullets,
      * tiles, requested game speed and every unit slot.
      * <p>
      * Leaves out the replay viewer's progress display, which depends on the header frame count.

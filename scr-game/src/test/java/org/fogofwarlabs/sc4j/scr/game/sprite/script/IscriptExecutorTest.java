@@ -364,7 +364,7 @@ final class IscriptExecutorTest {
 
         Assertions.assertFalse(game.getIscriptExecutor().execute(image, sprite, null), "The animation did not end at invocation 16");
 
-        // The animation has no random opcodes; the RNG must not be consumed.
+        // The animation has no random opcodes, so the game random generator draws no number.
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
     }
 

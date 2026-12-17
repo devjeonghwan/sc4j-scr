@@ -57,8 +57,8 @@ public final class GameChatTexts implements MessageLines.ChatListener {
      * Called when a formatted chat or whisper line is written.
      *
      * @param line      the formatted line bytes, the same array the {@link MessageLines.TextListener} receives next
-     * @param style     the line's color code ({@link MessageLines#STYLE_CHAT_TEXT} or {@link MessageLines#STYLE_WHISPER})
-     * @param color     the packed {@code 0xRRGGBBAA} starting color (the sender's player color), or {@code 0}
+     * @param style     the line's colour code ({@link MessageLines#STYLE_CHAT_TEXT} or {@link MessageLines#STYLE_WHISPER})
+     * @param color     the packed {@code 0xRRGGBBAA} starting colour (the sender's player colour), or {@code 0}
      * @param sender    the sender slot, or {@link MessageLines#NO_SENDER_SLOT} for a whisper of a player outside the game
      * @param textStart the index of the text in the line, after the sender prefix
      * @param source    the kind of the text the {@link MessageLines.TextListener} receives, or {@code null} for a line it does not receive,

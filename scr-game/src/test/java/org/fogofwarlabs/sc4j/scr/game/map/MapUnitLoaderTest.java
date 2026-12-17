@@ -147,7 +147,7 @@ final class MapUnitLoaderTest {
      */
     private static final int EXPECTED_AREA_TABLE_COUNT = 2;
     /**
-     * The unit pool indices of the larva and of the unit whose path the second frame adjusts.
+     * The unit pool slots of the larva and of the unit whose path the second frame adjusts.
      */
     private static final int LARVA_POOL_INDEX = 1572;
     private static final int ADJUSTED_UNIT_POOL_INDEX = 1566;
@@ -237,12 +237,13 @@ final class MapUnitLoaderTest {
      */
     private static final int CONTOUR_CONTROL_COUNT = 12;
     /**
-     * The axes of the spatial index and the bytes of one spatial entry in the failure capture (the unit index and the coordinate DWORD on both axes).
+     * The axes of the spatial index and the bytes of one spatial entry in the failure capture (the unit's pool slot and the coordinate DWORD on both
+     * axes).
      */
     private static final int AXIS_COUNT = 2;
     private static final int SPATIAL_ENTRY_SIZE = 16;
     /**
-     * The bytes of the header of one unit in the failure capture (the pool index, the sprite position and the sprite flags DWORDs) and of one unit
+     * The bytes of the header of one unit in the failure capture (the pool slot, the sprite position and the sprite flags DWORDs) and of one unit
      * extent record (four WORDs).
      */
     private static final int FAILURE_UNIT_HEADER_SIZE = 16;
@@ -269,7 +270,7 @@ final class MapUnitLoaderTest {
      */
     private static final int VISIBILITY_CONTROL_COUNT = 5;
     /**
-     * The simulation frame duration the replay owners are populated with.
+     * The frame duration in milliseconds that the replay owners are populated with.
      */
     private static final int FRAME_DURATION = 42;
     /**

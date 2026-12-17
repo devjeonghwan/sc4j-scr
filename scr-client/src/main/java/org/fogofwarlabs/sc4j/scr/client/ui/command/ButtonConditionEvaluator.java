@@ -21,9 +21,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Predicate;
 
 /**
- * Evaluates command-card conditions against the active unit, local selection and player.
- * Selection loops retain their early-exit order and requirement failure state.
- * Replay conditions delegate to the shared replay-button evaluator.
+ * Evaluates command card button conditions against the active unit, the local selection and the local player.
+ * <p>
+ * A condition over the selection tests the units in the native order and stops at the same unit as the native condition, so the requirement
+ * evaluator keeps the native failure code of the last test ({@link #getRequirements}). The replay button conditions use the condition of the
+ * replay status buttons ({@link StatusButtonPanel#evaluateReplayButtonCondition}) with the replay controls ({@link #setReplayControls}).
  */
 public final class ButtonConditionEvaluator {
     private static final int ENABLED = RequirementEvaluator.ENABLED;
@@ -122,7 +124,7 @@ public final class ButtonConditionEvaluator {
      * @param button    the button whose condition is evaluated
      * @param selection the local selection
      * @return {@link RequirementEvaluator#ENABLED}, {@link RequirementEvaluator#DISABLED} or {@link RequirementEvaluator#HIDDEN}
-     * @throws UnsupportedOperationException if a requirement reaches state without an established domain meaning
+     * @throws UnsupportedOperationException if a requirement test lacks game state, meets an unsupported script word or an ID past its DAT index column
      */
     public int evaluate(@NotNull ButtonDefinition button, @NotNull InterfaceSelection selection) {
         int value = button.getConditionValue() & CONDITION_VALUE_MASK;

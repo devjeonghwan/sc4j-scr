@@ -86,7 +86,7 @@ public final class MeleeGameSetup {
         /**
          * Creates a {@link PlayerRecord} instance whose name is given as text.
          *
-         * @param playerId the network player id, {@code -1} for none
+         * @param playerId the network player ID, {@code -1} for none
          * @param type     the player type byte
          * @param race     the race byte
          * @param team     the force byte
@@ -99,7 +99,7 @@ public final class MeleeGameSetup {
         /**
          * Creates a {@link PlayerRecord} instance whose name is given as bytes.
          *
-         * @param playerId the network player id, {@code -1} for none
+         * @param playerId the network player ID, {@code -1} for none
          * @param type     the player type byte
          * @param race     the race byte
          * @param team     the force byte
@@ -205,7 +205,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values.
      *
-     * @param mapPath       a map archive or a raw {@code .chk} scenario
+     * @param mapPath       a map file or a raw {@code .chk} scenario
      * @param humanName     the local player name
      * @param humanRace     the human race name ({@link #parseRace})
      * @param computerRaces the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -226,7 +226,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values, optionally in the map compatibility mode.
      *
-     * @param mapPath          a map archive or a raw {@code .chk} scenario
+     * @param mapPath          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace})
      * @param computerRaces    the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -263,7 +263,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from command-line style values.
      *
-     * @param mapPath   a map archive or a raw {@code .chk} scenario
+     * @param mapPath   a map file or a raw {@code .chk} scenario
      * @param humanName the local player name
      * @param humanRace the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot the human's index among the map's human slots
@@ -282,7 +282,7 @@ public final class MeleeGameSetup {
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game, optionally in the map
      * compatibility mode.
      *
-     * @param mapPath          a map archive or a raw {@code .chk} scenario
+     * @param mapPath          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot        the human's index among the map's human slots
@@ -360,8 +360,8 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Creates a {@link MeleeGameSetup} instance for a network game: the lobby table and options come from the lobby
-     * (every client builds the same table from the lobby commands), the host's name heads the header.
+     * Creates a {@link MeleeGameSetup} instance for a network game: the lobby table and options come from the room
+     * (every machine builds the same table from the lobby messages), the host's name heads the header.
      *
      * @param mapData   the map's scenario bytes
      * @param hostName  the host's name (header host name)
@@ -534,11 +534,11 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * The custom colors left by game start ({@link #getResolvedCustomColors}).
+     * The custom colours left by game start ({@link #getResolvedCustomColors}).
      */
     private int @NotNull [] resolvedCustomColors;
     /**
-     * The lobby color bytes left by game start ({@link #getResolvedLobbyColors}).
+     * The lobby colour bytes left by game start ({@link #getResolvedLobbyColors}).
      */
     private final byte @NotNull [] resolvedLobbyColors;
     private int @NotNull [] resolvedCommandSlots;
@@ -610,7 +610,7 @@ public final class MeleeGameSetup {
     private final byte @NotNull [] mapData;
     private final @NotNull ChkFile map;
     /**
-     * Whether the map's triggers use extended deaths, which force the classic limits.
+     * Whether the map's triggers use EUD ({@link ScrTriggerSystem#usesExtendedDeaths}), which forces the classic limits.
      */
     private final boolean extendedDeathsTriggers;
 
@@ -622,7 +622,7 @@ public final class MeleeGameSetup {
     private final int speed;
 
     /**
-     * The replay header of a game loaded from a saved game ({@link #createSaved}), whose player records and colors the
+     * The replay header of a game loaded from a saved game ({@link #createSaved}), whose player records and colours the
      * resolution returns as they are, or {@code null} for a lobby.
      */
     private final byte @Nullable [] savedHeader;
@@ -872,11 +872,11 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Reads the lobby slot of a network player: the slot of the record the player holds among the eight player records of
+     * Reads the room slot of a network player: the slot of the record the player holds among the eight player records of
      * the lobby table ({@link PlayerSlots#getSlot}).
      *
-     * @param playerId the network id
-     * @return the lobby record index {@code 0..7} of the player, or {@link PlayerSlots#NO_SLOT} outside a network game or for an observer
+     * @param playerId the network player ID
+     * @return the room slot {@code 0..7} of the player, or {@link PlayerSlots#NO_SLOT} outside a network game or for an observer
      */
     public int getLobbySlot(int playerId) {
         LobbyResolution.Table table = this.networkTable;
@@ -901,7 +901,7 @@ public final class MeleeGameSetup {
      * Reads the observer slot of a network player: the slot of the observer record the player holds in the lobby table, a later
      * record winning.
      *
-     * @param playerId the network id
+     * @param playerId the network player ID
      * @return the observer slot from {@link PlayerTable#FIRST_OBSERVER_SLOT}, or {@link PlayerSlots#NO_SLOT} outside a network game or for a player who holds no observer record
      */
     public int getObserverSlot(int playerId) {
@@ -963,18 +963,18 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Returns the custom colors of the final slots from the last {@link #resolve} (the replay's {@code CCLR}): a network game that keeps its
-     * custom colors ({@link LobbyResolution#keepsCustomColors}) the slots' network or map colors ({@link LobbyResolution.Result#getCustomColors}),
+     * Returns the custom colours of the final slots from the last {@link #resolve} (the replay's {@code CCLR}): a network game that keeps its
+     * custom colours ({@link LobbyResolution#keepsCustomColors}) the slots' network or map colours ({@link LobbyResolution.Result#getCustomColors}),
      * every other game none.
      *
-     * @return the packed {@code 0xRRGGBB} custom colors, {@code -1} where none; empty before the first resolution
+     * @return the packed {@code 0xRRGGBB} custom colours, {@code -1} where none; empty before the first resolution
      */
     public int @NotNull [] getResolvedCustomColors() {
         return this.resolvedCustomColors.clone();
     }
 
     /**
-     * @return a copy of the twelve lobby color bytes, zero before the first resolution
+     * @return a copy of the twelve lobby colour bytes, zero before the first resolution
      */
     public byte @NotNull [] getResolvedLobbyColors() {
         return this.resolvedLobbyColors.clone();
@@ -1246,11 +1246,14 @@ public final class MeleeGameSetup {
 
 
     /**
-     * Resolves the lobby for a seed.
+     * Resolves the final player records and colours of a seed and gives the computer, rescue and neutral records their nation names when
+     * they are set ({@link #setNationNames}).
      *
      * @param seed   the game seed
-     * @param colors receives the eight color indices in final slot order
+     * @param colors receives the eight colour indices in final slot order
      * @return the twelve final player records
+     * @throws IllegalArgumentException if {@code colors} does not hold eight entries
+     * @throws IllegalStateException    if a single-player game's map has no {@code OWNR} section
      */
     public @NotNull PlayerRecord @NotNull [] resolve(int seed, int @NotNull [] colors) {
         return this.nameComputers(this.resolveRecords(seed, colors), colors);
@@ -1287,13 +1290,13 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Resolves the final player records and colors of a seed: a saved game returns its header's records and colors as they
+     * Resolves the final player records and colours of a seed: a saved game returns its header's records and colours as they
      * are, with the command slots of its records ({@link LobbyResolution#findCommandSlots}); a network game resolves its lobby
      * table; a single-player game builds the lobby table from the map's {@code OWNR}, {@code SIDE} and {@code FORC} sections
      * and resolves it.
      *
      * @param seed   the game seed
-     * @param colors receives the eight color indices in final slot order
+     * @param colors receives the eight colour indices in final slot order
      * @return the twelve final player records
      * @throws IllegalArgumentException if {@code colors} does not hold eight entries
      * @throws IllegalStateException    if a single-player game's map has no {@code OWNR} section

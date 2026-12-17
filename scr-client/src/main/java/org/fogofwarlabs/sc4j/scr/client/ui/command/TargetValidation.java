@@ -48,7 +48,7 @@ public final class TargetValidation {
      */
     public static final int TOO_CLOSE = 889;
     /**
-     * stat_txt {@code 893} + race STR_HARVEST2_ERR "Morph an Extractor there first." (Zerg first).
+     * stat_txt {@code 893} + race STR_HARVEST2_ERR "Morph an Extractor there first." (the Zerg text comes first).
      */
     public static final int HARVEST_GEYSER = 893;
     /**
@@ -106,7 +106,7 @@ public final class TargetValidation {
     public static final int MUST_TARGET_ENERGY = 1330;
 
     /**
-     * The energy error sound (race key insufficientEnergy, default SND_Z_NEED_MANA) + race.
+     * The sfx key of the energy error sound, with the reporting unit race added by the caller.
      */
     public static final @NotNull String NEED_ENERGY_SOUND = "SND_Z_NEED_MANA";
     /**
@@ -148,11 +148,12 @@ public final class TargetValidation {
     private static final int ACTION_HARVEST_REPAIR = ScrUnitTypeView.RIGHT_CLICK_HARVEST_AND_REPAIR;
 
     /**
-     * The inherited right-click target exclusion mask; its raw value is the POWERUP ability bit.
+     * The units.dat special ability flag of a target type that a right click accepts without an attack test; its value is
+     * the powerup bit ({@link UnitTypeFlags#POWERUP}).
      */
     private static final int INVINCIBLE_ABILITY = UnitTypeFlags.POWERUP;
     /**
-     * The selection slots, walked from the last.
+     * The number of selection slots.
      */
     private static final int SELECTION_SLOTS = UnitSelection.MAXIMUM_SELECTED;
 
@@ -313,8 +314,8 @@ public final class TargetValidation {
      * @param order     the order of the click (unit target or ground order)
      * @param target    the clicked unit, or {@code null}
      * @param fogType   the clicked unit type for orders with a fog type (orders.dat Obscured not {@code 0xBD}), else {@code 0xE4}
-     * @param positionX the map x
-     * @param positionY the map y
+     * @param positionX the clicked x in map pixels
+     * @param positionY the clicked y in map pixels
      * @return the result
      * @throws NullPointerException if the world was built without game data
      */
@@ -434,8 +435,8 @@ public final class TargetValidation {
     }
 
     /**
-     * Checks whether a fog type and the selected unit allow a ground targeting click.
-     * Eligible special units bypass the ordinary ground-weapon lookup; a Lurker must be burrowed.
+     * Tests whether the unit accepts a ground targeting click on a fog type without the invincible flag.
+     * A unit with a hangar accepts it, a Lurker only when burrowed, any other unit when it or its subunit has a ground weapon.
      *
      * @throws NullPointerException if the world was built without game data
      */
@@ -480,7 +481,7 @@ public final class TargetValidation {
 
     /**
      * Records Repair, Gather and Heal target errors without selecting an accepting unit.
-     * Fog-type repair and gather tests run before unit-target order branches.
+     * A click on a fog type without a target unit tests only Move To Repair and the Harvest2 gather order against the fog type.
      *
      * @throws NullPointerException if the world was built without game data
      */
@@ -578,7 +579,8 @@ public final class TargetValidation {
     }
 
     /**
-     * Accepts a ground click, nonenemy, beacon or excluded target type before testing ordinary attack eligibility.
+     * Accepts a ground click, a non-enemy, a beacon or an excluded target type; otherwise returns {@link #CANNOT_ATTACK} if the
+     * unit cannot attack the target.
      */
     private static int getNormalError(@NotNull ScrGameView view, @NotNull Unit unit, @Nullable Unit target) {
         if (target == null || !view.getUnitTargeting().isEnemy(unit, target) || isBeacon(view, target) || isInvincibleType(view, target)) {

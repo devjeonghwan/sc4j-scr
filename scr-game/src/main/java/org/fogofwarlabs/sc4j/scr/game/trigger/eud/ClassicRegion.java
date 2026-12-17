@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Translates one range of classic 1.16 addresses to game state. Offsets are relative to the base; the byte layout
- * exists at this boundary without requiring retained memory.
+ * Translates one range of classic addresses to game state. Offsets are relative to the base. The byte layout exists only at this interface;
+ * a region need not keep its bytes in memory.
  * <p>
  * A region is a part of the state snapshot of its address space ({@link ClassicAddressSpace#writeSnapshot}): a region that shows the state of
  * a game part writes nothing, since that part writes its own state, and a region with state of its own (emulation storage, shadows of host

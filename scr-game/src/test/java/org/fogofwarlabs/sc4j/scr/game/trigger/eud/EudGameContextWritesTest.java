@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks context writes used by lobby colors, frames, expansion, start locations and the local relation table.
+ * Checks context writes used by lobby colours, frames, expansion, start locations and the local relation table.
  */
 final class EudGameContextWritesTest {
     private static final int TAIL = 0x58F44C;
@@ -60,19 +60,19 @@ final class EudGameContextWritesTest {
     private static final int BYTE_MASK = 0xFF;
 
     /**
-     * The player that a replay colors as allied: the neutral player.
+     * The player that a replay colours as allied: the neutral player.
      */
     private static final int NEUTRAL_PLAYER = 11;
     /**
-     * The selection circle color of an own unit.
+     * The selection circle colour of an own unit.
      */
     private static final int OWN_COLOR = 0;
     /**
-     * The selection circle color of an allied unit.
+     * The selection circle colour of an allied unit.
      */
     private static final int ALLIED_COLOR = 1;
     /**
-     * The selection circle color of an enemy unit.
+     * The selection circle colour of an enemy unit.
      */
     private static final int ENEMY_COLOR = 2;
 

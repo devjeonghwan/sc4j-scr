@@ -80,7 +80,7 @@ final class UnitPathTest {
     private static final int NO_TARGET_KIND = 0;
     private static final int ACCELERATING_TARGET_KIND = 2;
     /**
-     * The pool index of the movement target; the pool holds the moving unit at index {@code 1} and the target.
+     * The pool slot of the movement target; the pool holds the moving unit in slot {@code 1} and the target.
      */
     private static final int TARGET_POOL_INDEX = 2;
     /**

@@ -15,7 +15,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 
 /**
- * Retains row-major terrain tiles, mutable tile flags and overlay IDs for a game world. The tile flags are the SC:R storage of the engine
+ * Holds the row-major tile IDs, tile flags and overlay tile IDs of a game's map. The tile flags are the SC:R storage of the engine
  * sight algorithm ({@link SightGrid}): their native layout, which EUD and saves read, holds the unseen and unexplored player bytes and the
  * terrain height bits.
  * <p>
@@ -167,7 +167,7 @@ public final class GameMap implements SightGrid {
     /**
      * Creates a {@link GameMap} instance with the initial expanded terrain flags.
      * <p>
-     * Input arrays are copied once. Subsequent occupancy, creep and visibility changes belong to this map.
+     * The map copies the given arrays; the game's later occupancy, creep and visibility writes change only the copies.
      *
      * @param width     the width in tiles
      * @param height    the height in tiles
@@ -221,7 +221,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * @return the number of represented base tiles
+     * @return the number of tile IDs
      */
     public int getTileCount() {
         return this.tileIds.length;
@@ -240,15 +240,15 @@ public final class GameMap implements SightGrid {
 
     /**
      * @param tileIndex the row-major tile index
-     * @return the current base terrain ID
+     * @return the current tile ID
      */
     public int getTileId(int tileIndex) {
         return this.tileIds[tileIndex];
     }
 
     /**
-     * Returns the part of a tile ID that every client of a game shares: a creep tile's group and creep bit without its variant, which each
-     * client draws from its own runtime random generator, and any other tile's whole ID ({@link TerrainTileset#clearCreepVariant}).
+     * Returns the part of a tile ID that every machine of a game shares: a creep tile's group and creep bit without its variant, which each
+     * machine draws from its own C runtime generator, and any other tile's whole ID ({@link TerrainTileset#clearCreepVariant}).
      *
      * @param tileIndex the row-major tile index
      * @return the tile WORD with the variant of a creep tile cleared
@@ -307,18 +307,18 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Reads height at signed DWORD pixel coordinates using borrowed terrain resources.
+     * Reads the terrain height at a map pixel position.
      * <p>
-     * Signed division and overflowing row-major arithmetic select one tile index. The retained overlay WORD is read before the base WORD and takes
-     * precedence when nonzero. Individual axes are not clipped.
+     * The tile index is {@code y / 32 * width + x / 32} with signed division and 32-bit overflow; neither axis is clipped. A nonzero overlay tile
+     * ID takes precedence over the tile ID.
      *
-     * @param terrain   the borrowed terrain resources
-     * @param positionX the horizontal pixel DWORD
-     * @param positionY the vertical pixel DWORD
-     * @return the selected miniature's height from {@code 0} through {@code 2}
+     * @param terrain   the tileset data
+     * @param positionX the horizontal position in map pixels, a signed DWORD
+     * @param positionY the vertical position in map pixels, a signed DWORD
+     * @return the height of the selected minitile, {@code 0} through {@code 2}
      * @throws IllegalStateException     if overlays have not been initialized
-     * @throws IllegalArgumentException  if the selected tile or its raw height megatile is outside the terrain resources
-     * @throws IndexOutOfBoundsException if the computed index reaches an unrepresented overlay or base entry
+     * @throws IllegalArgumentException  if the selected tile or its height megatile is outside the tileset data
+     * @throws IndexOutOfBoundsException if the tile index lies outside the overlay or tile ID array
      */
     public int getTerrainHeight(@NotNull TerrainTileset terrain, int positionX, int positionY) {
         int tileIndex = positionY / TerrainTileset.TILE_SIZE * this.width + positionX / TerrainTileset.TILE_SIZE;
@@ -418,7 +418,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * @return the number of represented terrain flag entries
+     * @return the number of tile flag entries
      * @throws IllegalStateException if expanded terrain flags are unavailable
      */
     public int getTileFlagCount() {
@@ -430,7 +430,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Returns the represented terrain flags for the given tile.
+     * Returns the flags of the tile at the given coordinates.
      *
      * @param tileX the horizontal coordinate in tiles
      * @param tileY the vertical coordinate in tiles
@@ -479,14 +479,14 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Reads one unsigned graphics-cache WORD from the retained saved snapshot without copying its array.
+     * Reads one unsigned graphics cache WORD from the fixed arrays a saved game's reader filled, without copying the array.
      * <p>
-     * These snapshot bytes can differ from the live map prefix.
+     * The value is the loaded one; it can differ from the map's current tiles.
      *
-     * @param tileIndex the row-major index in the fixed native tile array
-     * @return the retained unsigned graphics-cache WORD
-     * @throws IndexOutOfBoundsException if the index is outside the fixed array or the requested WORD exceeds the snapshot
-     * @throws IllegalStateException     if no saved arrays have been retained
+     * @param tileIndex the row-major index in the fixed tile array
+     * @return the loaded unsigned graphics cache WORD
+     * @throws IndexOutOfBoundsException if the index is outside the fixed array or the WORD lies past the kept array
+     * @throws IllegalStateException     if no saved game's arrays are kept
      */
     public int getSavedGraphicsCache(int tileIndex) {
         if (tileIndex < 0 || tileIndex >= MAXIMUM_TILE_COUNT) {
@@ -628,18 +628,18 @@ public final class GameMap implements SightGrid {
      * Sets the tile ID to a creep tile.
      *
      * @param tileIndex the row-major tile index
-     * @param variant   the creep tile variant, which each client draws from its own runtime random generator
+     * @param variant   the creep tile variant, which each machine draws from its own C runtime generator
      */
     public void setCreepVariant(int tileIndex, int variant) {
         this.writeTileId(tileIndex, TerrainTileset.CREEP_TILE + variant);
     }
 
     /**
-     * Updates the terrain properties of a newly applied creep tile.
+     * Updates the terrain flags of a tile that creep was just applied to.
      *
      * @param tileIndex       the row-major tile index
-     * @param creepFlags      the terrain properties of the selected creep variant
-     * @param graphicsChanged whether the graphics cache was updated
+     * @param creepFlags      the terrain flags of the selected creep variant
+     * @param graphicsChanged whether the graphics cache was updated, which sets {@link MapTileFlags#TEMPORARY_CREEP}
      */
     public void applyCreepTerrainFlags(int tileIndex, int creepFlags, boolean graphicsChanged) {
         int flags = this.getTileFlags(tileIndex);
@@ -662,7 +662,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Updates the cached creep marker after the graphics tile changes.
+     * Sets {@link MapTileFlags#TEMPORARY_CREEP} if the tile ID is a creep tile and clears it otherwise, after the graphics tile changes.
      *
      * @param tileIndex the row-major tile index
      */
@@ -684,7 +684,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Clears building occupancy when its visible footprint is removed.
+     * Clears the building occupancy flag of a tile.
      *
      * @param tileIndex the row-major tile index
      */
@@ -723,7 +723,7 @@ public final class GameMap implements SightGrid {
      * The SC:R tile clears the players' current and explored visibility bits.
      *
      * @param tileIndex  the tile index
-     * @param playerMask the players, one bit per player index
+     * @param playerMask the players, one bit per player slot
      * @return the tile flags afterwards, which the sight test of the farther tiles reads
      */
     @Override
@@ -791,10 +791,10 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Allocates zeroed overlay storage before map section loading.
+     * Allocates the zeroed overlay tile IDs before the map sections load.
      *
      * @throws IllegalStateException         if overlays have already been initialized
-     * @throws UnsupportedOperationException if the dimensions exceed represented Java array storage
+     * @throws UnsupportedOperationException if a dimension is negative or the tile count exceeds the largest Java array
      */
     public void initializeOverlayTiles() {
         if (this.overlayTileIds != null) {
@@ -978,7 +978,7 @@ public final class GameMap implements SightGrid {
      * their walkable, creep and partially walkable flags and become unbuildable.
      *
      * @throws IllegalStateException         if expanded terrain flags are unavailable
-     * @throws UnsupportedOperationException if a rectangle would reference unrepresented storage
+     * @throws UnsupportedOperationException if the map is narrower than five tiles or shorter than two tiles
      */
     public void initializeTerrainBorders() {
         this.getTileFlagCount();

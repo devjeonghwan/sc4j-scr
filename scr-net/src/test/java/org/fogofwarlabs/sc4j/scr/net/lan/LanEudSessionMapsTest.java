@@ -96,7 +96,7 @@ final class LanEudSessionMapsTest {
     private static final int GAME_NAME_PREFIX_LENGTH = 3;
     private static final int HOST_NAME_LENGTH = 4;
     /**
-     * The mask of a byte's offset inside its dword.
+     * The mask of a byte's offset inside its DWORD.
      */
     private static final int DWORD_OFFSET_MASK = 3;
 
@@ -256,8 +256,8 @@ final class LanEudSessionMapsTest {
             Assertions.assertEquals(List.of(), notices, "no native EUD failure in the LAN game");
             Assertions.assertEquals(0, live.getSyncMismatches());
 
-            // The session regions read the LAN values: 1000 for every speed at 24 turns per second, the budget 1000, two
-            // turns in transit (UDPA caps), and the header's game name, turn rate and host name.
+            // The session's classic regions read the LAN values: 1000 for every speed at 24 turns per second, the budget 1000, two
+            // turns in transit (UDPA caps), and the header's game name, turns per second and host name.
             ClassicAddressSpace space = createAddressSpace(game);
             int gameHeader = ClassicReplayFlagRegion.GAME_HEADER_ADDRESS;
 

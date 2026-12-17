@@ -11,7 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Represents a parsed StarCraft GRP sprite file.
+ * Represents a parsed GRP, the SD frame file of an image.
  * <p>
  * Frames use the scanline RLE format of unit and sprite GRPs and decode to unchanged palette indices.
  */
@@ -291,7 +291,8 @@ public final class GrpFile {
      * @param positionX  the frame-relative horizontal point
      * @param positionY  the frame-relative scanline
      * @return {@code true} if the selected run is opaque, {@code false} otherwise
-     * @throws IOException if the compressed scanline is malformed
+     * @throws IOException               if the compressed scanline is malformed
+     * @throws IndexOutOfBoundsException if the frame index is outside the file
      */
     public boolean isFramePointCovered(int frameIndex, int positionX, int positionY) throws IOException {
         if (positionX < 0 || positionY < 0 || positionX >= this.getFrameWidth(frameIndex) || positionY >= this.getFrameHeight(frameIndex)) {

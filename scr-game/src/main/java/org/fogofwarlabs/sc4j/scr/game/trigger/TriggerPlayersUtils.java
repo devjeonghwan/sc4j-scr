@@ -53,7 +53,7 @@ final class TriggerPlayersUtils {
 
     /**
      * Tests whether a selector selects the owner of a unit: the owner must be one of the players of the selector's walk
-     * ({@link #getNextSelectedPlayer}), so a group selector of a team network game selects only the force leaders and,
+     * ({@link #getNextSelectedPlayer}), so a group selector of a team game selects only the force leaders and,
      * for {@link TriggerPlayerSelectors#ALL_PLAYERS}, players {@code 8}-{@code 11}.
      *
      * @param context  the trigger context
@@ -137,8 +137,8 @@ final class TriggerPlayersUtils {
      * {@code 12 * source + target}, with unchecked indexes; a byte outside the alliance table is read through the EUD address space.
      *
      * @param context the trigger context
-     * @param source  the source player index, any value
-     * @param target  the target player index, any value
+     * @param source  the source player slot, any value
+     * @param target  the target player slot, any value
      * @return the alliance byte
      * @throws UnsupportedOperationException if the address space does not represent a byte outside the table
      */
@@ -153,8 +153,8 @@ final class TriggerPlayersUtils {
      * Writes the alliance byte of a source and a target player at the game-context offset {@link #readAlliance} reads.
      *
      * @param context the trigger context
-     * @param source  the source player index, any value
-     * @param target  the target player index, any value
+     * @param source  the source player slot, any value
+     * @param target  the target player slot, any value
      * @param value   the alliance byte
      * @throws UnsupportedOperationException if the address space does not represent a byte outside the table
      */

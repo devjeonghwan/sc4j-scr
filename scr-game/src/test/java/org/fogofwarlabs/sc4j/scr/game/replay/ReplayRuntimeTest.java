@@ -94,16 +94,16 @@ final class ReplayRuntimeTest {
     private static final @NotNull String NO_FAILURE = "none";
 
     /**
-     * The frame at which the civilization defense and the EUD computer replays read an EUD address without a native region.
+     * The frame at which the civilization defense and the EUD computer replays read a classic address outside every classic region.
      */
     private static final int EUD_FAILURE_FRAME = 2;
     /**
-     * The value the native EUD error notice shows for the civilization defense access: the bitwise complement of the accessed EUD address.
+     * The value the native EUD error notice shows for the civilization defense access: the bitwise complement of the accessed classic address.
      */
     private static final int EUD_FAILURE_CODE = 0xD7279F57;
     private static final @NotNull String EUD_FAILURE_END = "native EUD error at frame 2, address 0x28D860A8 (EUD ERROR: 0xD7279F57)";
     /**
-     * The value the native EUD error notice shows for the EUD computer access: the bitwise complement of the accessed EUD address.
+     * The value the native EUD error notice shows for the EUD computer access: the bitwise complement of the accessed classic address.
      */
     private static final int EUD_COMPUTER_FAILURE_CODE = 0xAB8B929F;
     private static final @NotNull String EUD_COMPUTER_FAILURE_END = "native EUD error at frame 2, address 0x54746D60 (EUD ERROR: 0xAB8B929F)";
@@ -141,11 +141,11 @@ final class ReplayRuntimeTest {
     private static final int EXPIRING_MESSAGE_DEADLINE = 7000;
 
     /**
-     * The player colors the replay records for the first eight slots.
+     * The player colours the replay records for the first eight slots.
      */
     private static final int @NotNull [] RECORDED_COLORS = {3, 7, 1, 5, 4, 6, 2, 0};
     /**
-     * A color written into the returned copy of the recorded colors.
+     * A colour written into the returned copy of the recorded colours.
      */
     private static final int OVERWRITTEN_COLOR = 15;
 
@@ -490,7 +490,7 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A complete run executes every recorded command through the common command path and reaches the header frame count.
+     * Checks that a complete run executes every recorded command through the common command path and reaches the header frame count.
      */
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
@@ -505,7 +505,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * The game keeps the replay file's path, shows the EUD error notice at the failing frame and ends the session there.
+     * Checks that a replay on the civilization defense map keeps the replay file's path in the game, shows the EUD error notice at the failing
+     * frame and ends the session there.
      */
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
@@ -532,8 +533,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A replay on the EUD computer map reads an EUD address without a native region at frame 2, shows the EUD error notice there and ends the
-     * session.
+     * Checks that a replay on the EUD computer map reads a classic address outside every classic region at frame 2, shows the EUD error notice
+     * there and ends the session.
      */
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
@@ -556,8 +557,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * The replay command buffer runs a stale Restart Game command at frame 14988, which ends the playback with the random state and count of the
-     * native game.
+     * Checks that the replay command buffer runs a stale Restart Game command at frame 14988, which ends the playback with the random state and
+     * count of the native game.
      */
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
@@ -708,9 +709,9 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * The host display finishes one frame after each startup phase, after each game loop with a frame that the runtime, the replay player or a
-     * seek runs, and after a restore, and none after a held paused game loop. A restore keeps the restored message lines, and the next game loop
-     * expires them on the host clock.
+     * Checks that the host display finishes one frame after each startup phase, after each game loop with a frame that the runtime, the replay
+     * player or a seek runs, and after a restore, and none after a held paused game loop. A restore keeps the restored message lines, and the next
+     * game loop expires them on the host clock.
      */
     @RequiresInstallation
     @Test
@@ -783,8 +784,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * The start of the engine's replay player over a runtime ({@link ReplayRuntime#createStart}) lets the host display follow the game loops and
-     * restores of the engine's player, seeks included.
+     * Checks that the start of the engine's replay player over a runtime ({@link ReplayRuntime#createStart}) lets the host display follow the
+     * game loops and restores of the engine's player, seeks included.
      */
     @RequiresInstallation
     @Test
@@ -816,7 +817,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A game loop that Pause Game holds completes no frame; the seek asks the replay player again for the missing frames once its ticks ran.
+     * Checks that a game loop that Pause Game holds completes no frame and that the seek asks the replay player again for the missing frames
+     * once its ticks ran.
      */
     @RequiresInstallation
     @Test
@@ -858,9 +860,9 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A seek back restores the nearest snapshot of the replay player's timeline on the same game and reaches the state of a straight playback,
-     * computer players included. The timeline keeps the default snapshot byte limit and runs the ticks unrecorded. A forward-only runtime keeps no
-     * timeline, lets the simulation record every tick and starts no seek back.
+     * Checks that a seek back restores the nearest snapshot of the replay player's timeline on the same game and reaches the state of a straight
+     * playback, computer players included. The timeline keeps the default snapshot byte limit and runs the ticks unrecorded. A forward-only
+     * runtime keeps no timeline, lets the simulation record every tick and starts no seek back.
      */
     @RequiresInstallation
     @Test
@@ -936,8 +938,8 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A game loop that fails part way fails the engine tick runner. A seek back restores a snapshot before the failed loop, ends the failure and
-     * plays on to the state of a straight playback. A seek forward after the failure and any seek of a forward-only runtime are rejected.
+     * Checks that a game loop that fails part way fails the engine tick runner. A seek back restores a snapshot before the failed loop, ends the
+     * failure and plays on to the state of a straight playback. A seek forward after the failure and any seek of a forward-only runtime are rejected.
      */
     @RequiresInstallation
     @Test

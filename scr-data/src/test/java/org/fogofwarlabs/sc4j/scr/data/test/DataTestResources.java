@@ -13,15 +13,15 @@ import java.util.List;
  */
 public final class DataTestResources {
     /**
-     * A native SC:R single-player melee game of 7,054 frames, Terran against a random-race computer on Bottleneck.
+     * A native replay of a single-player melee game of 7,054 frames, Terran against a random-race computer player on Bottleneck.
      */
     public static final @NotNull String REPLAY_TERRAN_VS_COMPUTER = "replays/focused/internal/INTERNAL_00000009.rep";
     /**
-     * A native SC:R single-player melee game of 730 frames, Zerg against a Zerg computer on Bottleneck.
+     * A native replay of a single-player melee game of 730 frames, Zerg against a Zerg computer player on Bottleneck.
      */
     public static final @NotNull String REPLAY_ZVZ_COMPUTER_SHORT = "replays/focused/internal/INTERNAL_00000006.rep";
     /**
-     * A native SC:R single-player melee game of 29,100 frames against three computers on Cyclone.
+     * A native replay of a single-player melee game of 29,100 frames against three computer players on Cyclone.
      */
     public static final @NotNull String REPLAY_FREE_FOR_ALL_COMPUTERS = "replays/focused/internal/INTERNAL_00000008.rep";
 

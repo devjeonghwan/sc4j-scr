@@ -65,7 +65,7 @@ final class MessageAreaTextsTest {
         return ends;
     };
     /**
-     * A menu a map lays out in eleven centered rows with blank rows between them and a color code at the start of each row.
+     * A menu a map lays out in eleven centered rows with blank rows between them and a colour code at the start of each row.
      */
     private static final @NotNull String SPEED_MENU = "\u0013\u00071배속\r\n\r\n\r\n\r\n\u0013\u0003게임 배속을 선택하세요!\r\n" +
                                                       "\u0013\u00074배속\r\n\r\n" +

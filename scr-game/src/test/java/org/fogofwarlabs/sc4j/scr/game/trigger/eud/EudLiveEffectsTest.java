@@ -52,11 +52,11 @@ final class EudLiveEffectsTest {
     private static final int INSTRUCTION_LIMIT = 10000;
 
     /**
-     * The offset of the lobby color DWORD that replay loading clears.
+     * The offset of the lobby colour DWORD that replay loading clears.
      */
     private static final int CLEARED_LOBBY_COLORS_OFFSET = 2;
     /**
-     * The four lobby colors that replay loading writes.
+     * The four lobby colours that replay loading writes.
      */
     private static final int CLEARED_LOBBY_COLORS = 0x16161616;
     /**
@@ -69,7 +69,7 @@ final class EudLiveEffectsTest {
     private static final int CONTEXT_TAIL_SAMPLE = 77;
 
     /**
-     * The units.dat hit points, in 1/256 units, that the DAT write test writes.
+     * The {@code units.dat} hit points, in 1/256 units, that the DAT write test writes.
      */
     private static final int WRITTEN_HIT_POINTS = 99 << Byte.SIZE;
     private static final int BELOW_COMMAND_CENTER = 96;
@@ -172,7 +172,7 @@ final class EudLiveEffectsTest {
      * Finds the first created unit of a type.
      *
      * @param game     the running game
-     * @param unitType the {@code units.dat} ID
+     * @param unitType the {@code units.dat} id
      * @return the unit
      */
     private static @NotNull Unit findUnit(@NotNull Game game, int unitType) {

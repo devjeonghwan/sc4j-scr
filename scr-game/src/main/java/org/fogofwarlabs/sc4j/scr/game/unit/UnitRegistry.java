@@ -94,7 +94,7 @@ public final class UnitRegistry {
         }
 
         /**
-         * @return the owning player
+         * @return the player slot of the owner
          */
         public int getOwner() {
             return this.owner;
@@ -486,7 +486,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * @param owner the player ID
+     * @param owner the player slot
      * @return the number of pending production records
      */
     public int getPendingProductionCount(int owner) {
@@ -648,7 +648,7 @@ public final class UnitRegistry {
      * construction, repair and training must not have started.
      *
      * @param game          the game containing the initial player records and created units
-     * @param frameDuration the duration of one simulation frame
+     * @param frameDuration the duration of one frame in milliseconds
      * @throws IllegalStateException if the registry is already initialized, uses a different unit pool, or research, upgrades, construction, repair or training is active
      * @throws NullPointerException  if the world was built without game data
      */
@@ -790,7 +790,7 @@ public final class UnitRegistry {
      * The records are mixed with their build times in frames. The frame duration, which depends on the game speed or the playback speed, stays
      * out.
      *
-     * @param hash the preceding simulation hash
+     * @param hash the preceding state hash
      * @return the hash including the registry state
      */
     public int computeStateHash(int hash) {

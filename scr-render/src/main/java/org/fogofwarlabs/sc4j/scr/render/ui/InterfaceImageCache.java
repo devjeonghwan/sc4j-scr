@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public final class InterfaceImageCache implements AutoCloseable {
     /**
-     * The color channels of an RGBA pixel that a tint multiplies (red, green and blue).
+     * The colour channels of an RGBA pixel that a tint multiplies (red, green and blue).
      */
     private static final int COLOR_CHANNELS = 3;
     /**
@@ -25,11 +25,11 @@ public final class InterfaceImageCache implements AutoCloseable {
      */
     private static final int RED_CHANNEL = 0;
     /**
-     * The largest value of a color channel byte.
+     * The largest value of a colour channel byte.
      */
     private static final int MAXIMUM_CHANNEL = 0xFF;
     /**
-     * The mask that reads a color channel byte as an unsigned value.
+     * The mask that reads a colour channel byte as an unsigned value.
      */
     private static final int BYTE_MASK = 0xFF;
 

@@ -18,7 +18,7 @@ import java.io.IOException;
 @RequiresInstallation
 final class HdRenderAssetsTest {
     /**
-     * The frame units per game pixel of an HD anim.
+     * The frame units per map pixel of an HD anim.
      */
     private static final int HD_FRAME_SCALE = 4;
     /**
@@ -54,7 +54,7 @@ final class HdRenderAssetsTest {
                 int offset = assets.getAnchoredOverlayOffset(BUNKER_FLASH, frame, false);
                 GrpFile.Frame classicFrame = classic.decodeFrame(frame);
 
-                // The classic flash is drawn around the sprite (Bunker + LO offset); the HD flash around the Bunker.
+                // The SD flash is drawn around the sprite (Bunker + LO offset); the HD flash around the Bunker.
                 double classicX = (short) offset + classicFrame.getXOffset() + classicFrame.getFrameWidth() / 2.0 - classic.getWidth() / 2.0;
                 double classicY = (short) (offset >>> VERTICAL_OFFSET_SHIFT) + classicFrame.getYOffset() + classicFrame.getFrameHeight() / 2.0 -
                                   classic.getHeight() / 2.0;

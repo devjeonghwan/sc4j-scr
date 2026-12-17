@@ -24,7 +24,7 @@ import java.util.function.Function;
 /**
  * Checks that a game's sprite and image storage are the slots of its engine sprite and image pools, its secondary sprite effect storage the slots
  * of its local engine pool, and that the state snapshot of the sprite system with the images, sprites and sprite effects restores a running game to
- * equal ticks.
+ * an equal state hash, also after each following frame.
  */
 final class SpriteSystemTest {
     /**

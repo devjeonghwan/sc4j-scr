@@ -322,9 +322,7 @@ public final class ComputerUnitRecord {
     }
 
     /**
-     * Returns the town in the town slot of the record. Worker and building records hold their town there; in a military
-     * record the same slot holds the region record and in a guard record the guarded type and positions, which name no town.
-     * Every routine that takes the town of a unit's record reads this slot whatever the kind of the record.
+     * Returns the town of a worker or building record. Military and guard records hold no town.
      *
      * @return the town of the record
      * @throws IllegalStateException         if a worker or building record has no town

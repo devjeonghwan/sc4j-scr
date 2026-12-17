@@ -13,10 +13,10 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Applies the SC:R sight of units with the engine sight descriptors ({@link SightDescriptors}) on the map tile flags ({@link GameMap}, the SC:R
- * sight storage): the native admission of a reveal (an unsigned player mask up to {@code 0xFF}, twelve descriptors), the {@code 32}-pixel tiles
- * and the blocking terrain heights of the unit's ground. The shared-vision masks remain available for the game's frames; the local comparison
- * mask belongs to {@link LocalVision}.
+ * Applies the SC:R sight of units with the sight descriptors ({@link SightDescriptors}) on the map tile flags ({@link GameMap}, the SC:R sight
+ * storage): the native admission of a reveal (an unsigned player mask up to {@code 0xFF}, twelve descriptors), the {@code 32}-pixel tiles and
+ * the blocking terrain heights of the unit's ground. The coverage also holds the shared-vision masks of the game; the local comparison mask
+ * belongs to {@link LocalVision}.
  */
 public final class SightCoverage {
     /**
@@ -97,7 +97,7 @@ public final class SightCoverage {
     }
 
     /**
-     * @param playerIndex the player index
+     * @param playerIndex the player slot
      * @return the shared-vision DWORD
      */
     public int getSharedVisionMask(int playerIndex) {
@@ -141,7 +141,7 @@ public final class SightCoverage {
     /**
      * Sets one player's shared-vision DWORD after a vision command.
      *
-     * @param playerIndex the player index
+     * @param playerIndex the player slot
      * @param mask        the new mask
      */
     public void setSharedVisionMask(int playerIndex, int mask) {
@@ -163,7 +163,7 @@ public final class SightCoverage {
     }
 
     /**
-     * Uses the given shared-vision DWORDs instead of its own copy.
+     * Shares the given shared-vision DWORDs: the coverage reads and writes that array from then on, without a copy.
      *
      * @param sharedVisionMasks the twelve shared-vision DWORDs of the game context ({@link PlayerRelations#shareVision})
      * @throws IllegalArgumentException if twelve player masks are not supplied
@@ -211,8 +211,8 @@ public final class SightCoverage {
 
     /**
      * Reveals the tiles of a sight descriptor around a position: an air reveal writes every record but the last nine; a ground reveal writes the
-     * central records, then each further record with a predecessor record that is not blocked by the tile heights above the unit's ground, clipped at
-     * the map edges.
+     * central records, then each further record with a predecessor record whose cached flags hold none of the blocking bits (the players' bits and
+     * the terrain heights above the unit's ground). Both clip at the map edges.
      *
      * @param map            the map owning the initialized visibility DWORDs
      * @param positionX      the signed pixel X coordinate

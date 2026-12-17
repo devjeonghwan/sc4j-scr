@@ -26,10 +26,9 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Retains the per-player regional records of the computer players and advances them through their states
- * ({@link ComputerRegionStates}).
+ * Holds the region records of the computer players and advances them through their states ({@link ComputerRegionStates}).
  * <p>
- * Each owner has one record per region, stored player-major. Record fields keep the widths of the original record: the
+ * Each owner has one record per region, stored player-major. Record fields keep the native field widths: the
  * linked region WORD, the state, state timer, cooldown, flags and retry BYTEs, the required ground and air strength
  * WORDs, the region and assigned strength WORDs, the enemy air and ground strength WORDs, the two selected targets and
  * the military record list.
@@ -68,7 +67,7 @@ final class ComputerRegions {
     private static final int UNAVAILABLE_DEFENSE = 999;
     private static final int SMALL_TOWN_TILES = 16;
     /**
-     * The half size of the campaign unit query around a region center, in pixels.
+     * The half size of the campaign unit query around a region center, in map pixels.
      */
     private static final int CAMPAIGN_QUERY_RADIUS = 0x100;
     /**
@@ -194,8 +193,7 @@ final class ComputerRegions {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Tests whether a region state keeps its patrol unit: the states {@code 1}, {@code 2} and {@code 7..9}. The state test
-     * is an unsigned byte compare after subtracting {@code 7}.
+     * Tests whether a region state keeps its patrol unit: the states {@code 1}, {@code 2} and {@code 7..9}.
      */
     private static boolean canKeepPatrol(int mode) {
         return mode != ComputerRegionStates.IDLE &&
@@ -1091,8 +1089,8 @@ final class ComputerRegions {
     /**
      * Applies one idle-state update with an explicit packed enemy strength and player controls.
      * <p>
-     * This isolated form of the record update writes the enemy strengths, then runs the idle-state strength refresh and
-     * the required-strength decay for a non-campaign player.
+     * Writes the enemy strengths, clears the scouted flag and counts the cooldown down, then runs the idle-state strength refresh and the
+     * required-strength decay of a non-campaign owner.
      *
      * @param owner         the owner in {@code 0..7}
      * @param region        the region index
@@ -1433,10 +1431,11 @@ final class ComputerRegions {
     }
 
     /**
-     * Selects a defender unless a neighbor is already linked here in the defending state. Eligible target-free
-     * neighbors must pass the state and first-town route guards. A larger tile count replaces the largest slot;
-     * otherwise a larger count replaces the second slot. The previous largest is not shifted when replaced.
-     * The second slot, when present, is selected before the largest slot.
+     * Links a neighbor region as the defender of the region, unless a neighbor already defends it. Candidates are neighbors without
+     * targets that pass the state test and whose route from the first town is quiet.
+     * <p>
+     * A candidate with more tiles than the largest slot replaces it; otherwise a candidate with more tiles than the second slot replaces
+     * that one. A replaced largest candidate does not move to the second slot. The second slot, when filled, wins over the largest slot.
      *
      * @throws UnsupportedOperationException if the neighbor count of an inaccessible region underflows
      */
@@ -1919,7 +1918,7 @@ final class ComputerRegions {
     }
 
     /**
-     * Continues the patrol of a unit assigned to a military region: a region left the military states releases the
+     * Continues the patrol of a unit assigned to a military region: a region that left the military states releases the
      * unit where it stands; otherwise the unit stops near the region center or moves there.
      *
      * @param unit the patrolling unit

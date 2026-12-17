@@ -175,8 +175,8 @@ import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Runs the development client, its menus, rendering resources, game sessions and replay controls. It presents the output of the running game's
- * ticks as the game's presentation sink ({@link ClientSession#setPresentationSink}).
+ * Runs the SC:R client: its menus, rendering resources, game sessions and replay controls. It presents the presentation effects of the running
+ * game's frames as the game's presentation sink ({@link ClientSession#setPresentationSink}).
  */
 public final class Main implements PresentationSink {
     private static final @NotNull Logger LOGGER = Logger.of(Main.class);
@@ -229,7 +229,7 @@ public final class Main implements PresentationSink {
      */
     private static final int ALERT_BLINK_COUNT = 8;
     /**
-     * The color index of notification alerts.
+     * The colour index of notification alerts.
      */
     private static final int NOTIFICATION_COLOR_INDEX = 0x11;
 
@@ -278,7 +278,7 @@ public final class Main implements PresentationSink {
      */
     private static final int ATTACK_ALERT_COOLDOWN_FRAMES = 100;
     /**
-     * The world-coordinate margin around the visible camera rectangle for attack alerts.
+     * The margin in map pixels around the visible camera rectangle for attack alerts.
      */
     private static final int ATTACK_ALERT_CAMERA_MARGIN = 64;
 
@@ -476,7 +476,7 @@ public final class Main implements PresentationSink {
     private static final int DIAMETER_PER_RADIUS = 2;
 
     /**
-     * The packed color that draws a texture unchanged.
+     * The packed colour that draws a texture unchanged.
      */
     private static final int OPAQUE_WHITE_COLOR = 0xFFFFFFFF;
 
@@ -932,7 +932,7 @@ public final class Main implements PresentationSink {
      */
     private @Nullable GlueGameRequest sessionGlueRequest;
     /**
-     * Whether the running glue game uses the classic unit limits (game flag bit {@code 4}, which also disables Save Replay).
+     * Whether the running glue game uses the original unit limits (the extended unit limits option is off), which disable Save Replay.
      */
     private boolean sessionClassicLimits;
 
@@ -956,7 +956,7 @@ public final class Main implements PresentationSink {
      */
     private final @NotNull LiveReplayWriter replayWriter;
     /**
-     * The watchdog of the sessions' simulation frames, which checks on the client's work scope from the open on, or {@code null} before the open;
+     * The watchdog of the sessions' frames, which checks on the client's work scope from the open on, or {@code null} before the open;
      * a stalled frame writes the running game's replay.
      */
     private @Nullable SimulationWatchdog simulationWatchdog;
@@ -1127,14 +1127,14 @@ public final class Main implements PresentationSink {
      */
     private float loadingProgress;
     /**
-     * The one loading mechanism: startup, graphics changes (F5, glue included) and game start run their tasks here.
+     * The client's loading service: startup, graphics changes (F5, glue included) and game start run their tasks here.
      */
     private final @NotNull LoadingService loading;
 
     private final @NotNull DebugPanel debugPanel;
 
     /**
-     * The status texts over every screen: the frame rate and the turn rate.
+     * The status texts over every screen: the frame rate and turns per second.
      */
     private final @NotNull StatusOverlay statusOverlay;
 
@@ -1341,8 +1341,8 @@ public final class Main implements PresentationSink {
     private int pacedResult;
 
     /**
-     * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames
-     * run only input and simulation, and the frame profile's frame of a drawn frame covers the passes before it. The user's frame rate limit
+     * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two client frames
+     * run only input and simulation, and the frame profile's frame of a client frame covers the passes before it. The user's frame rate limit
      * lengthens its draw interval when the limit's period is longer.
      */
     private final @NotNull PresentThrottle presentThrottle;
@@ -1570,7 +1570,7 @@ public final class Main implements PresentationSink {
 
         this.glueState = new GlueState(options, new GlueState.GraphicsSelection() {
             /**
-             * @return the selected HD quality, or {@code null} for the classic graphics
+             * @return the selected HD quality, or {@code null} for the SD graphics
              */
             @Override
             public HdRenderAssets.@Nullable Quality getQuality() {
@@ -1588,7 +1588,7 @@ public final class Main implements PresentationSink {
             /**
              * Selects the graphics at once: the image set of an HD quality loads once and stays with the client.
              *
-             * @param quality the HD quality, or {@code null} for the classic graphics
+             * @param quality the HD quality, or {@code null} for the SD graphics
              */
             @Override
             public void select(HdRenderAssets.@Nullable Quality quality) {
@@ -1689,10 +1689,10 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Reads the color a player slot is shown in under the client's player color mode.
+             * Reads the colour a player slot is shown in under the client's player colour mode.
              *
              * @param player the player slot
-             * @return the packed {@code 0xRRGGBBAA} color
+             * @return the packed {@code 0xRRGGBBAA} colour
              */
             @Override
             public int getShownColor(int player) {
@@ -1700,10 +1700,10 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Copies the unit color rows the player slots are shown with under the client's player color mode, the rows the classic graphics
-             * remap their units with.
+             * Copies the unit colour rows the player slots are shown with under the client's player colour mode, the rows the SD graphics remap
+             * their units with.
              *
-             * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+             * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player colour rows
              * @throws IOException if the rows cannot be read
              */
             @Override
@@ -1796,8 +1796,8 @@ public final class Main implements PresentationSink {
 
     /**
      * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use
-     * for the loaded map and falls back to the classic backend with a warning when its assets fail; the classic backend draws while the HD
-     * terrain preloads.
+     * for the loaded map and falls back to the SD backend with a warning when its assets fail; the SD backend draws while the HD terrain
+     * preloads.
      *
      * @return the selected scene backend
      */
@@ -1982,7 +1982,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if the scroll pauses: no console layout or a confined pointer, {@code false} otherwise
+             * @return {@code true} if the scroll pauses and the edge direction clears: no console layout or a confined pointer, {@code false} otherwise
              */
             @Override
             public boolean isScrollPaused() {
@@ -2003,7 +2003,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if a game dialog holds a live single-player game ({@link Main#isSinglePlayerPaused}), {@code false} otherwise
+             * @return {@code true} if the Center View scroll holds its steps: a game dialog holds a live single-player game ({@link Main#isSinglePlayerPaused}), {@code false} otherwise
              */
             @Override
             public boolean isCenterViewPaused() {
@@ -2012,7 +2012,7 @@ public final class Main implements PresentationSink {
 
             /**
              * @param key a scroll key
-             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game, none the chat line holds), {@code false} otherwise
+             * @return {@code true} if the key scrolls: the window holds it down and the game lets it scroll (Home only in a live game, none the chat line holds), {@code false} otherwise
              */
             @Override
             public boolean isScrollKeyDown(@NotNull Key key) {
@@ -2022,7 +2022,7 @@ public final class Main implements PresentationSink {
 
             /**
              * @param input a kind of the local player's camera input
-             * @return {@code true} if the running game's plugins block the input ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
+             * @return {@code true} if the game blocks the input, so that it does not move the camera: the running game's plugins block it ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
              */
             @Override
             public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
@@ -2030,7 +2030,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return the key scroll speed of the options
+             * @return the step table row of the key scroll: the key scroll speed of the options
              */
             @Override
             public int getKeyScrollSpeed() {
@@ -2038,7 +2038,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return the mouse scroll speed of the options
+             * @return the step table row of the edge scroll: the mouse scroll speed of the options
              */
             @Override
             public int getEdgeScrollSpeed() {
@@ -2585,7 +2585,7 @@ public final class Main implements PresentationSink {
     /**
      * Runs the client's steps of a pass without loading: the session pass of a running game ({@link #updateInput}: its camera, screen parts
      * and playback), the sound and the pointer speed, for the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}.
-     * A pass whose frame is not drawn (a live game under its draw throttle before the next drawn frame, a graphics load the pass started) skips
+     * A pass whose frame is not drawn (a live game under its draw throttle before the next client frame, a graphics load the pass started) skips
      * the frame ({@link SceneClient#skipFrame}): the engine client neither draws nor presents it and runs the next frame at once.
      *
      * @param time the scene time in milliseconds
@@ -3318,7 +3318,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Updates the glue a drawn frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
+     * Updates the glue a client frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
      * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit
      * the glue asks for is taken. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
      *
@@ -3535,7 +3535,8 @@ public final class Main implements PresentationSink {
             this.clientContext.setWindow(this.hostWindow);
             this.clientContext.setDialogInput(new ScrDialog.InputProcedure() {
                 /**
-                 * Handles an input event the layer stack hands a dialog.
+                 * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no
+                 * control takes, or the composition of the input method while the client's own text route takes text.
                  *
                  * @param dialog the dialog the stack hands the event to
                  * @param event  the event, pointer positions in the dialog's space
@@ -3547,7 +3548,9 @@ public final class Main implements PresentationSink {
                 }
 
                 /**
-                 * Handles a pointer move while a dialog holds a press and the hover goes on to another layer.
+                 * Handles a pointer move while a dialog holds a press and the hover goes on to another layer
+                 * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer.MoveRouting#HOVER_UNDER_POINTER}): the move drags the pressed control,
+                 * and the dialog's hover stays as the stack set it.
                  *
                  * @param dialog the dialog that holds the press
                  * @param event  the pointer move, its position in the dialog's space
@@ -3707,7 +3710,7 @@ public final class Main implements PresentationSink {
         this.sendStagedLatency();
 
         // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
-        // the state after the pass's ticks. A timer that ends the game (the defeat box's close shows the score screen) leaves no console.
+        // the state after the pass's frames. A timer that ends the game (the defeat box's close shows the score screen) leaves no console.
         if (this.isConsoleShown()) {
             this.requireConsoleView().pumpTimers();
         }
@@ -4007,7 +4010,7 @@ public final class Main implements PresentationSink {
             }
 
             if (this.requireSession().isLive() && this.requireSession().getLiveOutcome() == 0 && !this.requireSession().isEnded()) {
-                // The simulation stopped (for example an unimplemented trigger); show why instead of a silent freeze.
+                // The simulation stopped (for example an unimplemented trigger): the game shows why.
                 String boundary = this.requireSession().getFailureBoundary();
 
                 this.liveStopMessage = "Game stopped: " + (boundary != null ? boundary : this.requireSession().getStatus());
@@ -4939,7 +4942,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the watchdog of the sessions' simulation frames
+     * @return the watchdog of the sessions' frames
      * @throws IllegalStateException if the client is not open yet
      */
     private @NotNull SimulationWatchdog requireSimulationWatchdog() {
@@ -5211,7 +5214,7 @@ public final class Main implements PresentationSink {
         }
 
         if (this.pendingShot != null) {
-            // An input script's shot is the next drawn frame, a loading frame included.
+            // An input script's shot is the next client frame, a loading frame included.
             try {
                 this.captureScreenshot(this.pendingShot);
             } catch (IOException exception) {
@@ -5246,7 +5249,7 @@ public final class Main implements PresentationSink {
     /**
      * Closes the current HD scene and starts loading the selected image quality before drawing it.
      *
-     * @param quality the HD quality, or {@code null} for the classic graphics
+     * @param quality the HD quality, or {@code null} for the SD graphics
      */
     private void selectGraphicsQuality(HdRenderAssets.@Nullable Quality quality) {
         this.worldSkin.setQuality(quality);
@@ -5256,10 +5259,10 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Returns the image set of the selected quality, creating it and starting its load when the quality or the lighting path changed; classic
+     * Returns the image set of the selected quality, creating it and starting its load when the quality or the lighting path changed; the SD
      * graphics release it.
      *
-     * @return the image set, or {@code null} for classic graphics or when the HD anims are unavailable
+     * @return the image set, or {@code null} for the SD graphics or when the HD anims are unavailable
      */
     private @Nullable HdImageSet ensureImageSet() {
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
@@ -5297,7 +5300,7 @@ public final class Main implements PresentationSink {
             return null;
         }
 
-        // Queued behind the client data that opening the client context queued; only the loads above were canceled.
+        // Queued behind the client data that opening the client context queued; only the loads above were cancelled.
         this.loading.enqueue(new HdImageSetLoadTask(images));
 
         return images;
@@ -5312,7 +5315,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Toggles classic and HD graphics, persisted as the options popup's HD graphics are.
+     * Toggles SD and HD graphics, persisted as the options popup's HD graphics are.
      */
     void toggleGraphics() {
         this.glueState.toggleGraphics();
@@ -5679,7 +5682,7 @@ public final class Main implements PresentationSink {
      * Covers the world outside the {@code 4:3} game screen.
      */
     private void drawPillarbox() {
-        // The HD renderer uses the widescreen HD console pieces; the classic renderer the SD console at 4:3.
+        // The HD renderer uses the widescreen HD console pieces; the SD renderer the SD console at 4:3.
         if (this.consoleView != null) {
             HdRenderAssets.Quality quality = this.worldSkin.getQuality();
 
@@ -5877,7 +5880,8 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Seeks the viewer's playback to a frame: a frame before the current one restores the game from a snapshot first.
+             * Seeks the viewer's playback to a frame: a frame before the current one restores the game from a snapshot first, or restarts a
+             * replay whose game cannot snapshot.
              *
              * @param targetFrame the frame to reach, the replay's frame count at most
              */
@@ -5891,7 +5895,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Updates the console of the shown game for the state after the pass's ticks: the console model of the shown game state
+     * Updates the console of the shown game for the state after the pass's frames: the console model of the shown game state
      * ({@link #ensureConsoleModel}) from the recorded selection, the buttons of the game screen's command display, the console's options, the
      * replay state, the observer inputs, the expired markers and the APM display. The console's draw only prepares, lays out and draws
      * ({@link #drawConsole}).
@@ -6185,8 +6189,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Draws a screen overlay of a plugin: the classic screen scaled to the view height and centered in the game screen, each shown pixel in the
-     * display palette, the others transparent.
+     * Draws a screen overlay of a plugin: the overlay scaled to the view height and centered in the game screen, each shown pixel in the display
+     * palette, the others transparent.
      *
      * @param overlay the overlay, or {@code null} for none
      * @param texture the texture that shows the overlay
@@ -6346,7 +6350,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Runs a typed command line and shows its reply as the game's system messages do: every line through the shared message lines
-     * ({@code MessageLines.writeGameMessage}, the game message color) for {@link #COMMAND_REPLY_MILLISECONDS}. A reply longer than the message area
+     * ({@code MessageLines.writeGameMessage}, the game message colour) for {@link #COMMAND_REPLY_MILLISECONDS}. A reply longer than the message area
      * shows a page at a time ({@link ConsoleCommandRegistry#runPaged}, {@code /more} shows the next); without a game the reply is only logged.
      *
      * @param line the typed line
@@ -7101,7 +7105,7 @@ public final class Main implements PresentationSink {
     /**
      * Presents a unit notification.
      * <p>
-     * Presents a notification of a live game's local player whose unit was allocated when its tick raised it.
+     * Presents a notification of a live game's local player whose unit was allocated when its frame raised it.
      *
      * @param event the notification
      * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
@@ -7197,7 +7201,7 @@ public final class Main implements PresentationSink {
     /**
      * Updates a talking portrait and its camera alert, blink and minimap ping unless a transmission is armed.
      *
-     * @param unit                 the unit of the notice, whose pool index and position the alert shows
+     * @param unit                 the unit of the notice, whose pool slot and position the alert shows
      * @param speaker              the talking unit, or {@code null} once the unit's pool slot holds another unit
      * @param durationMilliseconds the talking duration
      */
@@ -7323,7 +7327,7 @@ public final class Main implements PresentationSink {
      * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
      * <p>
      * Presents one trigger event for the local player: camera moves, minimap pings, the EUD failure notice and the pointer move to the middle
-     * of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds are normal no-ops.
+     * of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds do nothing.
      *
      * @param kind   the event kind ({@link TriggerEvents})
      * @param first  the first value
@@ -7442,7 +7446,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Receives the single-player critter effect callback.
+             * Explodes a critter after repeated selection clicks in a single-player game.
              *
              * @param unit the critter
              */
@@ -7504,9 +7508,9 @@ public final class Main implements PresentationSink {
     /**
      * Shows a local under-attack indicator and applies the cooldown, screen margin and nearby-unit alert marks: the alert marks an alert writes
      * keep a later alert of the same area silent. The damaged unit's alert mark and speech count while its pool slot holds no other unit, also
-     * after a later hit of the alert's tick killed it.
+     * after a later hit of the alert's frame killed it.
      *
-     * @param poolIndex the unit pool index of the damaged unit
+     * @param poolIndex the pool slot of the damaged unit
      * @param damaged   the damaged unit, or {@code null} when the game has no unit pool
      * @param x         the horizontal map position of the alert
      * @param y         the vertical map position of the alert
@@ -7859,7 +7863,7 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * @return {@code true} if the local player has won (game of the local player is {@code 3}), {@code false} otherwise
+             * @return {@code true} if the local player's outcome is victory ({@code 3}), {@code false} otherwise
              */
             @Override
             public boolean isLocalPlayerVictorious() {
@@ -7937,7 +7941,7 @@ public final class Main implements PresentationSink {
     /**
      * Presents a latency setting.
      * <p>
-     * An executed Latency command names its sender (strFIRSTLATENCY_s, _s-1, _s-2) in a game message, unless it was silent.
+     * An executed Latency command names its sender ({@code strFIRSTLATENCY_s}, {@code _s-1}, {@code _s-2}) in a game message, unless it was silent.
      *
      * @param notice the latency setting
      */
@@ -8323,7 +8327,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Toggles the persisted turn-rate display during a network game.
+     * Toggles the persisted display of turns per second during a network game.
      */
     void toggleShowTurnRate() {
         if (this.session == null || !this.requireSession().isNetworkGame()) {
@@ -8877,7 +8881,7 @@ public final class Main implements PresentationSink {
                 yield true;
             }
 
-            // The key live play shares with the viewer: Tab (minimap terrain / color mode).
+            // The key live play shares with the viewer: Tab (minimap terrain / colour mode).
             case TAB -> false;
             // Every other key ends here in live play.
             default -> true;
@@ -9281,8 +9285,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Applies the EUD interface and view writes made between ticks, such as by the input of the game's plugins, for the next render
-     * ({@link #applyInterfaceWrite}, {@link #moveView}); the writes of a tick come as presentation effects of the tick.
+     * Applies the EUD interface and view writes made between frames, such as by the input of the game's plugins, for the next render
+     * ({@link #applyInterfaceWrite}, {@link #moveView}); the writes of a frame come as presentation effects of the frame.
      */
     void applyLocalViewWrite() {
         if (this.session == null) {
@@ -9627,7 +9631,7 @@ public final class Main implements PresentationSink {
      * Describes the next recorded command.
      *
      * @param lines  the lines to append to
-     * @param colors the line colors to append to
+     * @param colors the line colours to append to
      */
     private void collectCommandLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
         ReplayCommand command = this.requireSession().getPendingCommand();
@@ -9689,7 +9693,7 @@ public final class Main implements PresentationSink {
      * Describes the selected map placement in map inspection.
      *
      * @param lines  the lines to append to
-     * @param colors the line colors to append to
+     * @param colors the line colours to append to
      */
     private void collectPlacementLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
         ChkUnit selectedUnit = this.requireSession().getSelectedPlacement();
@@ -9725,10 +9729,10 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Describes the manual image script preview.
+     * Describes the manual iscript preview.
      *
      * @param lines  the lines to append to
-     * @param colors the line colors to append to
+     * @param colors the line colours to append to
      */
     private void collectImageLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
         UnitInspection inspection = this.gameClientState.getInspection();
@@ -9861,7 +9865,7 @@ public final class Main implements PresentationSink {
      * Draws the status overlay once per present. With SD graphics it is drawn into the SD compose target before its present and resampled with
      * the screens; otherwise over the window. The overlay uses the small font of the game's font set while a session runs, else of the menus'
      * set, and the interface placement of the screen: the menus' canvas outside a session while the menus are open, else the game screen's
-     * ({@link GameViewport}). The turn rate shows only in a network game.
+     * ({@link GameViewport}). Turns per second show only in a network game.
      *
      * @param target the render target, or {@code null} for the window
      */

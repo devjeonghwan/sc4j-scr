@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface WorldOverlayState {
     /**
-     * @return the viewing player, whose color draws the ground click markers and the placement preview
+     * @return the viewing player, whose colour draws the ground click markers and the placement preview
      */
     int getViewingPlayer();
 

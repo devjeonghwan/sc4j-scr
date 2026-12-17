@@ -35,7 +35,7 @@ final class ScrTriggerContextSystemTest {
     private static final @NotNull Function<Game, ScrTriggerContextSystem> PART = game -> game.getEngineGame().getSystem(ScrTriggerContextSystem.KEY);
 
     /**
-     * Addresses of regions with state of their own: an image entry, a stat_txt word, a code constant, the local player, a pointer DWORD and the
+     * Addresses of regions with state of their own: an image entry, a {@code stat_txt} word, a code constant, the local player, a pointer DWORD and the
      * first free bullet head.
      */
     private static final int IMAGE_ENTRY = ClassicStorageRegion.IMAGE_TABLE + ClassicStorageRegion.IMAGE_ENTRY_SIZE;
@@ -49,7 +49,7 @@ final class ScrTriggerContextSystemTest {
     };
 
     /**
-     * The iscript column of images.dat, a validated DAT array, and an iscript id past the valid ids, which the column keeps as a shadow.
+     * The iscript column of {@code images.dat}, a validated DAT array, and an iscript id past the valid ids, which the column keeps as a shadow.
      */
     private static final int IMAGES_ISCRIPT = 0x66EC48;
     private static final int INVALID_ISCRIPT = 0x19B;
@@ -57,14 +57,14 @@ final class ScrTriggerContextSystemTest {
     private static final int WRITTEN_VALUE = 0x5A5A5A5A;
 
     /**
-     * The aligned DWORDs of each EUD region the region test writes at most, and the bits it flips in each before the capture and after it.
+     * The aligned DWORDs of each classic region the region test writes at most, and the bits it flips in each before the capture and after it.
      */
     private static final int SAMPLED_DWORDS = 8;
     private static final int CAPTURED_MASK = 0x01010101;
     private static final int CHANGED_MASK = 0x02020202;
 
     /**
-     * The regions that take writes and show state of the local machine, which stays out of the state snapshot: the key states, the mouse position
+     * The regions that take writes and show state of this machine, which stays out of the state snapshot: the key states, the mouse position
      * of the view and the values of the local interface state.
      */
     private static final @NotNull Set<Integer> LOCAL_REGIONS = Set.of(
@@ -190,7 +190,7 @@ final class ScrTriggerContextSystemTest {
     }
 
     /**
-     * Reads the bytes of every region of an address space ({@link #readRegions}) without the state of the local machine, which stays out of the
+     * Reads the bytes of every region of an address space ({@link #readRegions}) without the state of this machine, which stays out of the
      * state snapshot: the regions of {@link #LOCAL_REGIONS} and the selection index of every sprite entry ({@link #SPRITE_SELECTION_INDEX}).
      *
      * @param space an address space
@@ -457,7 +457,7 @@ final class ScrTriggerContextSystemTest {
     }
 
     /**
-     * Compares every region without the state of the local machine ({@link #readSharedRegions}).
+     * Compares every region without the state of this machine ({@link #readSharedRegions}).
      */
     @Test
     void game_snapshot_restores_what_every_eud_region_reads() throws IOException {

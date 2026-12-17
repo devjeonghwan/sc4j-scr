@@ -78,7 +78,7 @@ public final class ProjectilePhase {
     private static final int BULLET_PREVIOUS = 0x00;
     private static final int BULLET_NEXT = 0x04;
     /**
-     * The offset of the thingy life DWORD, {@link #BULLET_CREATED_LIFE} in every saved bullet.
+     * The offset of the life DWORD, {@link #BULLET_CREATED_LIFE} in every saved bullet.
      */
     private static final int BULLET_LIFE = 0x08;
     /**
@@ -459,8 +459,8 @@ public final class ProjectilePhase {
 
         /**
          * Appends {@code count + 1} initialized entries and replaces the free head with the first new entry. Later entries are inserted after that
-         * head, giving {@code new[0], new[count], ..., new[1]}. Previously free entries leave the free list; active entries keep their list and
-         * return to the new free list when released.
+         * head, giving {@code new[0], new[count], ..., new[1]}. The entries free before the call leave the free list; active entries keep their
+         * list and return to the new free list when released.
          *
          * @param count the length of the classic chain the map built
          * @return the pool index of {@code new[0]}
@@ -1152,7 +1152,7 @@ public final class ProjectilePhase {
         /**
          * Sets the direction the object faces, narrowed to a BYTE.
          *
-         * @param heading the direction the object faces, truncated to eight bits
+         * @param heading the direction, truncated to eight bits
          */
         @Override
         public void setHeading(int heading) {
@@ -1162,7 +1162,7 @@ public final class ProjectilePhase {
         /**
          * Sets the direction the object turns to, narrowed to a BYTE.
          *
-         * @param targetHeading the direction the object turns to, truncated to eight bits
+         * @param targetHeading the direction, truncated to eight bits
          */
         @Override
         public void setTargetHeading(int targetHeading) {
@@ -1182,7 +1182,7 @@ public final class ProjectilePhase {
         /**
          * Sets the direction the object moves in, narrowed to a BYTE.
          *
-         * @param movementDirection the direction the object moves in, truncated to eight bits
+         * @param movementDirection the direction, truncated to eight bits
          */
         @Override
         public void setMovementDirection(int movementDirection) {
@@ -1192,7 +1192,7 @@ public final class ProjectilePhase {
         /**
          * Sets the direction toward the current waypoint, narrowed to a BYTE.
          *
-         * @param desiredMovementDirection the direction toward the current waypoint, truncated to eight bits
+         * @param desiredMovementDirection the direction, truncated to eight bits
          */
         @Override
         public void setDesiredMovementDirection(int desiredMovementDirection) {
@@ -1202,7 +1202,7 @@ public final class ProjectilePhase {
         /**
          * Sets the acceleration per frame, narrowed to a WORD.
          *
-         * @param acceleration the acceleration per frame, truncated to sixteen bits
+         * @param acceleration the acceleration, fixed-point with eight fraction bits, truncated to sixteen bits
          */
         @Override
         public void setAcceleration(int acceleration) {
@@ -1212,7 +1212,7 @@ public final class ProjectilePhase {
         /**
          * Sets the horizontal map position of the movement destination, narrowed to a WORD.
          *
-         * @param movementDestinationX the horizontal map position of the movement destination, truncated to sixteen bits
+         * @param movementDestinationX the position, truncated to sixteen bits
          */
         @Override
         public void setMovementDestinationX(int movementDestinationX) {
@@ -1222,7 +1222,7 @@ public final class ProjectilePhase {
         /**
          * Sets the vertical map position of the movement destination, narrowed to a WORD.
          *
-         * @param movementDestinationY the vertical map position of the movement destination, truncated to sixteen bits
+         * @param movementDestinationY the position, truncated to sixteen bits
          */
         @Override
         public void setMovementDestinationY(int movementDestinationY) {
@@ -1232,7 +1232,7 @@ public final class ProjectilePhase {
         /**
          * Sets the horizontal map position of the current waypoint, narrowed to a WORD.
          *
-         * @param movementWaypointX the horizontal map position of the current waypoint, truncated to sixteen bits
+         * @param movementWaypointX the position, truncated to sixteen bits
          */
         @Override
         public void setMovementWaypointX(int movementWaypointX) {
@@ -1242,7 +1242,7 @@ public final class ProjectilePhase {
         /**
          * Sets the vertical map position of the current waypoint, narrowed to a WORD.
          *
-         * @param movementWaypointY the vertical map position of the current waypoint, truncated to sixteen bits
+         * @param movementWaypointY the position, truncated to sixteen bits
          */
         @Override
         public void setMovementWaypointY(int movementWaypointY) {
@@ -1252,7 +1252,7 @@ public final class ProjectilePhase {
         /**
          * Sets the horizontal map position the object turns to when it stands on its waypoint, narrowed to a WORD.
          *
-         * @param directionTargetX the horizontal map position the object turns to when it stands on its waypoint, truncated to sixteen bits
+         * @param directionTargetX the position, truncated to sixteen bits
          */
         @Override
         public void setDirectionTargetX(int directionTargetX) {
@@ -1262,7 +1262,7 @@ public final class ProjectilePhase {
         /**
          * Sets the vertical map position the object turns to when it stands on its waypoint, narrowed to a WORD.
          *
-         * @param directionTargetY the vertical map position the object turns to when it stands on its waypoint, truncated to sixteen bits
+         * @param directionTargetY the position, truncated to sixteen bits
          */
         @Override
         public void setDirectionTargetY(int directionTargetY) {
@@ -1353,7 +1353,8 @@ public final class ProjectilePhase {
     }
 
     /**
-     * Applies the retained empty-list branch for callers without a simulation state.
+     * Runs the bullet step for a caller without a simulation state. The step only checks that the lists are initialized and hold no active
+     * bullet.
      *
      * @param context the initialized projectile context
      * @throws UnsupportedOperationException if the context is missing or its lists were not initialized
@@ -1370,7 +1371,7 @@ public final class ProjectilePhase {
     }
 
     /**
-     * Applies the established empty independent-flingy branch.
+     * Runs the step of the independent flingy objects. The game holds none, so the step only checks that the lists are initialized.
      *
      * @param context the initialized projectile context
      * @throws UnsupportedOperationException if the lists were not initialized
@@ -2304,8 +2305,8 @@ public final class ProjectilePhase {
     }
 
     /**
-     * Applies the bullet hit through {@link UnitDamage#hitBullet}; a bouncing weapon multiplies the damage divisor by {@code 3} once for each
-     * step its remaining bounces lie below {@code 2}.
+     * Reports the bullet hit to the simulation plugins, then applies it through {@link UnitDamage#hitBullet}. A bouncing bullet divides its
+     * damage by {@code 3} once per target it hit before ({@code 2} minus its remaining bounces).
      *
      * @param bullet           the hitting bullet
      * @param instructionLimit the image and order instruction budget

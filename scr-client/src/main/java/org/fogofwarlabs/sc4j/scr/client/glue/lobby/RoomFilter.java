@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the filter of the SC:R Beacon.Link room list, as the install's custom games page filters its games: the engine's room filter
+ * Holds the filter of the SC:R Beacon.Link room list, as the installed custom games page filters its games: the engine's room filter
  * ({@link org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter}: search text, worst latency, largest player count, closed rooms) with
  * the SC:R game type, and the host's name and the game type's name as further texts the search text is found in.
  * <p>

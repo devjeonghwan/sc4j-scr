@@ -12,7 +12,7 @@ import java.io.Closeable;
 import java.io.IOException;
 
 /**
- * Decodes a glue button video into a canvas texture, preserving its loop, hover and fade behavior.
+ * Decodes the video clip of a flic button into a canvas texture and draws it by its loop, hover and fade flags.
  */
 public final class GlueVideo implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GlueVideo.class);

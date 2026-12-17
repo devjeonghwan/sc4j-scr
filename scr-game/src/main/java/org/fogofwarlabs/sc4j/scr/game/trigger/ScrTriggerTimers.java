@@ -8,7 +8,7 @@ import java.util.Objects;
 
 /**
  * Presents the native countdown timer of a game's triggers as the engine trigger timers: one timer in game seconds over the countdown of the
- * trigger state ({@link ScrTriggerContext#getCountdownTimer()}), which memory writes change and the game's state hash and save cover. The native
+ * trigger state ({@link ScrTriggerContext#getCountdownTimer()}), which EUD writes change and the game's state hash and save cover. The native
  * trigger clock counts it down once a game second, so {@link #countDown} changes nothing; the elapsed time is the native elapsed game seconds.
  */
 final class ScrTriggerTimers implements TriggerTimers {

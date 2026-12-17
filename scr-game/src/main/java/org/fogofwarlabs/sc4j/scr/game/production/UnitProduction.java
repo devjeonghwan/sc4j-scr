@@ -17,12 +17,13 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Applies the native Train, Unit Morph and Building Morph commands and pushes unit types into the persistent production queue.
+ * Applies the native Train, Unit Morph and Building Morph commands and pushes unit types into a producer's build queue.
  * <p>
  * The commands pick their units from the selection of the request's player and queue the type through the player actions
  * ({@link PlayerActions#train}) with the command's request: the player actions test the owner, and the production system's form of the command
  * tests and queues the entry ({@link ScrProductionSystem#enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}).
- * {@link ScrRequirementSystem#checkBuild} tests production requirements. Accepted entries of a type that is no building are charged at once.
+ * {@link ScrRequirementSystem#checkBuild} tests production requirements. Accepted entries of a type that is no building and no added building
+ * morph result are charged at once.
  */
 public final class UnitProduction {
     /**

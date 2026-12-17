@@ -305,7 +305,7 @@ final class ReplaySessionTest {
     }
 
     /**
-     * Sets the eight playable player records with the network ids {@code 0..7}, which the issuers of the fixture commands carry.
+     * Sets the eight playable player records with the network player IDs {@code 0..7}, which the issuers of the fixture commands carry.
      *
      * @param state the fixture world
      */

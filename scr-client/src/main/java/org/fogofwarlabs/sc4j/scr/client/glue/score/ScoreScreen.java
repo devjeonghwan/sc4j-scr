@@ -60,7 +60,7 @@ public final class ScoreScreen {
      */
     private static final int FILL_TIMER = 0x22;
     /**
-     * The divisor of the remaining distance a counter moves per tick.
+     * The divisor of the remaining distance a counter moves per fill step.
      */
     private static final int FILL_DIVISOR = 8;
     /**
@@ -76,7 +76,7 @@ public final class ScoreScreen {
     private static final int FILL_FINEST_MULTIPLIER = 16;
 
     /**
-     * The outcome bonus applied to the local human row, subtracted after defeat.
+     * The outcome bonus of the local human row's sort key: added after victory, subtracted after defeat.
      */
     private static final long SORT_TEAM_BONUS = 0x3FFFFFFF;
     /**
@@ -171,11 +171,11 @@ public final class ScoreScreen {
         private final boolean computer;
 
         /**
-         * Whether the player is shown in {@link #customColor}: the game keeps its custom colors.
+         * Whether the player is shown in {@link #customColor}: the game keeps its custom colours.
          */
         private final boolean customColorShown;
         /**
-         * The packed {@code 0xRRGGBBAA} custom color.
+         * The packed {@code 0xRRGGBBAA} custom colour.
          */
         private final int customColor;
 
@@ -187,7 +187,7 @@ public final class ScoreScreen {
          * @param player   the slot
          * @param name     the shown name
          * @param race     {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
-         * @param color    the player color index
+         * @param color    the player colour index
          * @param computer whether the player is a computer (no team bonus in the sort)
          * @param values   per tab: the three column values and the row score
          */
@@ -202,7 +202,7 @@ public final class ScoreScreen {
          * @param name      the shown name
          * @param forceName the force name shown under the player name, or an empty string
          * @param race      {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
-         * @param color     the player color index
+         * @param color     the player colour index
          * @param computer  whether the player is a computer (no team bonus in the sort)
          * @param values    per tab: the three column values and the row score
          */
@@ -223,10 +223,10 @@ public final class ScoreScreen {
          * @param name             the shown name
          * @param forceName        the force name shown under the player name, or an empty string
          * @param race             {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
-         * @param color            the player color index
+         * @param color            the player colour index
          * @param computer         whether the player is a computer (no team bonus in the sort)
-         * @param customColorShown whether the player is shown in its custom color
-         * @param customColor      the packed {@code 0xRRGGBBAA} custom color
+         * @param customColorShown whether the player is shown in its custom colour
+         * @param customColor      the packed {@code 0xRRGGBBAA} custom colour
          * @param values           per tab: the three column values and the row score
          */
         public Row(int player,
@@ -279,7 +279,7 @@ public final class ScoreScreen {
         }
 
         /**
-         * @return the player color index
+         * @return the player colour index
          */
         public int getColor() {
             return this.color;
@@ -293,14 +293,14 @@ public final class ScoreScreen {
         }
 
         /**
-         * @return {@code true} if the player is shown in {@link #getCustomColor}, {@code false} if in its color index
+         * @return {@code true} if the player is shown in {@link #getCustomColor}, {@code false} if in its colour index
          */
         public boolean isCustomColorShown() {
             return this.customColorShown;
         }
 
         /**
-         * @return the packed {@code 0xRRGGBBAA} custom color
+         * @return the packed {@code 0xRRGGBBAA} custom colour
          */
         public int getCustomColor() {
             return this.customColor;
@@ -356,7 +356,7 @@ public final class ScoreScreen {
         }
 
         /**
-         * @return {@code true} if the text has been written by a tick, {@code false} otherwise
+         * @return {@code true} if the text has been written by a fill step, {@code false} otherwise
          */
         public boolean isShown() {
             return this.shown;
@@ -485,7 +485,7 @@ public final class ScoreScreen {
             int force = record.getTeam();
             String forceName = forceNames != null && force >= 1 && force <= forceNames.length ? forceNames[force - 1] : "";
 
-            // A slot's color permutation entry names the map color the score shows, where the map's COLR section gave one.
+            // A slot's colour permutation entry names the map colour the score shows, where the map's COLR section gave one.
             int color = record.getColor();
 
             if (colors != null && color >= 0 && color < PlayerTable.PLAYABLE_PLAYER_SLOTS && colors.getMapColor(color) != 0) {
@@ -526,7 +526,8 @@ public final class ScoreScreen {
     private @Nullable Path watchedReplay;
 
     /**
-     * Creates a {@link ScoreScreen} instance from the game counters. A single player game names computer players by their slot's name.
+     * Creates a {@link ScoreScreen} instance from the game counters. A single-player game names computer players by their slot's name and leaves
+     * out computer slots without a name.
      *
      * @param view           the game view after the outcome
      * @param names          the player names by slot, {@code null} entries for none
@@ -792,7 +793,7 @@ public final class ScoreScreen {
     }
 
     /**
-     * Sets the fill timer list, canceling the previous timer and arming an active fill on the new list.
+     * Sets the fill timer list, cancelling the previous timer and arming an active fill on the new list.
      *
      * @param timers the client's interface timers, or {@code null}
      */

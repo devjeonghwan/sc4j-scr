@@ -240,7 +240,7 @@ final class LanSyncCaptureTest {
             /**
              * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
              *
-             * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
+             * @return the participants' turns in execution order
              * @implSpec Advances the fixture receive index and immediately returns the opposing turn followed by the local turn.
              */
             @Override

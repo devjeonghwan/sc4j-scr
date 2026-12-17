@@ -226,7 +226,7 @@ public final class FlingyMotion {
      * Returns the turn rate.
      *
      * @param index the entity index
-     * @return the turn rate in direction steps per tick
+     * @return the turn rate in direction steps per frame
      */
     public int getTurnRate(int index) {
         return this.turnRates.get(index);
@@ -343,17 +343,17 @@ public final class FlingyMotion {
     }
 
     /**
-     * Returns the acceleration per tick.
+     * Returns the acceleration per frame.
      *
      * @param index the entity index
-     * @return the acceleration per tick, fixed-point with eight fraction bits
+     * @return the acceleration per frame, fixed-point with eight fraction bits
      */
     public int getAcceleration(int index) {
         return this.accelerations.get(index);
     }
 
     /**
-     * Sets the acceleration per tick.
+     * Sets the acceleration per frame.
      *
      * @param index        the entity index
      * @param acceleration the acceleration, fixed-point with eight fraction bits

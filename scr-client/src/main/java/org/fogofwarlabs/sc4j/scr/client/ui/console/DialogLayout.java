@@ -21,8 +21,8 @@ import java.util.function.IntFunction;
  * <p>
  * The definitions are the SC:R conversions of the classic RC3 dialogs ({@code rez/UISchema.json}): a {@code DIALOG} with a
  * rectangle {@code [x, y, width, height]} and children with a type, content key, ID, rectangle and flags. Child
- * rectangles are relative to the dialog. This class is a view over the one ui.json loader {@link DialogDefinition} that
- * resolves the top-level controls to absolute interface coordinates (dialog left/top plus control left/top).
+ * rectangles are relative to the dialog. This class is a view over the loaded {@link DialogDefinition} that resolves the
+ * top-level controls to absolute interface coordinates (dialog left and top plus control left and top).
  */
 public final class DialogLayout {
     private static final int WIDTH_INDEX = 2;

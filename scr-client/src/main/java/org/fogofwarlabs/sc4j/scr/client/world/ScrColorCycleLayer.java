@@ -68,7 +68,9 @@ public final class ScrColorCycleLayer implements WorldLayer {
     }
 
     /**
-     * Updates the layer's timed visuals before the frame draws. The default does nothing.
+     * Updates the layer's timed visuals before the frame draws.
+     * <p>
+     * Advances the palette at most once per {@value #PALETTE_PERIOD} host ticks and shows its colours.
      *
      * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame

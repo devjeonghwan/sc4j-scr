@@ -126,7 +126,7 @@ public final class LoginScreen extends GlueScreen {
     }
 
     /**
-     * Lists the local IDs of the character folder and selects one.
+     * Lists the local IDs of the local ID folder and selects one.
      *
      * @param fileName the file name of the ID to select, or {@code null} for the first one
      */
@@ -255,7 +255,7 @@ public final class LoginScreen extends GlueScreen {
     /**
      * Creates an ID of a typed name and selects it, or tells why the name is refused.
      *
-     * @param text the typed name, or {@code null} if New ID was canceled
+     * @param text the typed name, or {@code null} if New ID was cancelled
      */
     private void createCharacter(@Nullable String text) {
         if (text == null) {

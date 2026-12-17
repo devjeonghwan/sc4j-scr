@@ -65,7 +65,7 @@ final class UnitMovementTest {
     private static final int LARGE_MAP_TILE_COUNT = LARGE_MAP_DIMENSION * LARGE_MAP_DIMENSION;
     private static final int WALKABLE_MAP_DIMENSION = 64;
     /**
-     * The pixel height of one sprite row.
+     * The height of one sprite row in map pixels.
      */
     private static final int SPRITE_ROW_HEIGHT = 32;
 

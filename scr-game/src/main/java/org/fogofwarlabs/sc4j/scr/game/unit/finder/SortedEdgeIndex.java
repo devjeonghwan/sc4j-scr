@@ -333,8 +333,8 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Inserts the four edges of a unit's bounds, the minimum edges before the maximum edges; each edge goes before the first stored edge at a
-     * larger coordinate.
+     * Inserts the four edges of a unit's bounds, the minimum edges before the maximum edges; each edge goes before the first stored edge at the
+     * same or a larger coordinate.
      *
      * @param unit the unit to insert, from the indexed pool
      * @throws IllegalStateException if the edge storage is full

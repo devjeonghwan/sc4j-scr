@@ -41,7 +41,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * <li>{@code join [toon] [game] [port]} joins the first matching game for {@code 180} seconds; the optional port
  * selects the local binding.</li>
  * </ul>
- * Console commands change the local race or color, send chat, or start the host's countdown. After the countdown,
+ * Console commands change the local race or colour, send chat, or start the host's countdown. After the countdown,
  * the probe sends empty turns without running the game simulation.
  */
 public final class LanProbeScenario {
@@ -360,7 +360,7 @@ public final class LanProbeScenario {
     }
 
     /**
-     * Prints received chat lines; console lines {@code race <n>} and {@code color <n>} request a race or color for the
+     * Prints received chat lines; console lines {@code race <n>} and {@code color <n>} request a race or colour for the
      * local slot, {@code say <text>} sends a chat line.
      *
      * @param lobby the lobby

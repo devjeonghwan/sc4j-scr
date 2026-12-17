@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
- * Reads DXT1, DXT3, DXT5 and uncompressed RGB texture levels while borrowing the source array.
+ * Reads DXT1, DXT3, DXT5 and uncompressed RGB texture levels from the source array without copying it.
  * DX10 extension headers are rejected.
  */
 public final class DdsFile {
@@ -62,7 +62,7 @@ public final class DdsFile {
      */
     private static final int BLOCK_DIMENSION = 4;
     /**
-     * The explicit or interpolated alpha block that precedes the color block of DXT3 and DXT5.
+     * The size in bytes of the explicit or interpolated alpha block that precedes the colour block of DXT3 and DXT5.
      */
     private static final int ALPHA_BLOCK_SIZE = 8;
 
@@ -78,7 +78,7 @@ public final class DdsFile {
     private static final int HALVES = 2;
 
     /**
-     * The shift of the red component of a packed {@code 0xRRGGBB} color, the highest of the three.
+     * The shift of the red component of a packed {@code 0xRRGGBB} colour, the highest of the three.
      */
     private static final int PACKED_RED_SHIFT = 16;
     private static final int PACKED_GREEN_SHIFT = 8;

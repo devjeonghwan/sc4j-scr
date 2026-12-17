@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Executes one opcode of a computer AI script record: the aiscript instruction of an opcode in the engine instruction registry of
- * {@link ComputerScripts}, which runs the instructions of a record until one stops it (a wait, a release or an error path).
+ * Executes one opcode of an AI script record: the instruction that the instruction table of {@link ComputerScripts} holds for the opcode.
+ * The interpreter runs the instructions of a record until one stops it (a wait, a release or an error path).
  */
 @FunctionalInterface
 interface ComputerScriptInstruction extends ComputerInstruction<ScrComputerScriptContext> {

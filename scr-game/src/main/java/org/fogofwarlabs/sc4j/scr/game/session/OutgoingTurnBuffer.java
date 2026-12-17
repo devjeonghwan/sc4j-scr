@@ -29,13 +29,13 @@ import java.util.Locale;
  * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the observer choice are the game's setup, and the
  * game's Sync records write their own ({@link SyncRing#writeSnapshot}).
  * <p>
- * A game whose ticks may run again takes the buffer as a machine input source ({@link #writeMachineInputs}): a run again reads the bytes and
- * the length of the tick's first run, and what it queues or writes is replaced by the live buffer, which goes on with what the first runs and
- * the client queued.
+ * A game whose ticks may run again takes the buffer as a machine input source ({@link #writeMachineInputs}): a repeated run of a tick reads the
+ * bytes and the length of the tick's first run, and the live buffer then replaces what the repeated run queued or wrote. The live buffer holds
+ * what the first runs and the client queued.
  */
 public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource {
     /**
-     * The buffer size.
+     * The buffer size in bytes.
      */
     public static final int SIZE = 0x200;
 

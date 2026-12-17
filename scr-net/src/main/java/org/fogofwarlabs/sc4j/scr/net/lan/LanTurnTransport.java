@@ -25,7 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Continues a LAN lobby's turn stream through its {@link ProviderSession}.
+ * Continues the turn stream of a LAN room's started game through its {@link ProviderSession}.
  * <p>
  * Each receive pumps the network before taking turns for eight player slots and four observer slots. Player turns execute from slot
  * {@code 7} down to slot {@code 0}; observer turns are excluded. Session accesses hold the supplied lock shared with
@@ -55,8 +55,8 @@ import java.util.List;
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
  * The network learns of each departure as the session reports it ({@link NetworkProvider#onPlayerDeparted}).
  * <p>
- * The first turn the started game sends sets the session's keep-alive interval to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds
- * instead of the lobby's {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds.
+ * The first turn the started game sends sets the session's keep-alive interval from the lobby's
+ * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds.
  */
 public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
@@ -128,7 +128,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final @Nullable LanClient client;
 
     /**
-     * The local participant's network id at the game start, which its own departure names.
+     * The local participant's network player ID at the game start, which its own departure names.
      */
     private final int localId;
 
@@ -147,7 +147,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private int lastCompleted;
 
     /**
-     * The session clock as a 64-bit time: the unsigned differences of its 32-bit ticks added up since the transport started.
+     * The session clock as a 64-bit time: the unsigned differences of its 32-bit times added up since the transport started.
      */
     private long time;
     private int lastTick;
@@ -193,7 +193,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Creates a {@link LanTurnTransport} instance.
      *
      * @param session the session the lobby ran on
-     * @param pump    reads the socket into the session and runs its update; called before each receive
+     * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump) {
         this(session, pump, new Object(), null);
@@ -202,8 +202,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * Creates a {@link LanTurnTransport} instance whose session accesses hold a lock shared with a network thread.
      *
-     * @param session the session
-     * @param pump    the network pump
+     * @param session the session the lobby ran on
+     * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
      * @param lock    the session lock
      * @param client  the client, for its packet counts in the report, or {@code null}
      */
@@ -268,7 +268,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return the turn rate of the session and of the network it runs on, {@link TurnRate#UNSPECIFIED} for a transport that names none
+     * @return the turns per second of the session: the value the room chose and the network's defaults
      * @implSpec The session's turns per second are the advertised game information's {@code net_turn_rate} ({@code 0} without one); the
      *         network's are the provider's caps ({@link ProviderSession#DEFAULT_TURNS_PER_SECOND}, {@link ProviderSession#DEFAULT_TURNS_IN_TRANSIT}).
      */
@@ -304,7 +304,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
     /**
      * @return the awaited participants in the order they were first awaited
-     * @implSpec The present players and observers whose turn the last waiting receive missed, each peer the network id.
+     * @implSpec The present players and observers whose turn the last waiting receive missed, each peer the network player ID.
      */
     @Override
     public @NotNull List<@NotNull LockstepPeer> getAwaitedPeers() {
@@ -346,8 +346,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Returns the time until a person may drop a participant ({@link #requestDrop}).
      *
      * @param peer an awaited participant
-     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not
-     *         drop it
+     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not drop it
      * @implSpec The whole seconds of the waiting dialog's {@link WaitCountdown} in milliseconds for an overdue participant: {@code 0} once the
      *         countdown expired, {@link #NO_COUNTDOWN} while no dialog shows.
      */
@@ -368,7 +367,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Returns the time until a participant is dropped automatically.
      *
      * @param peer an awaited participant
-     * @return {@link #NO_COUNTDOWN}
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or is not dropped automatically in its current connection state
+     * @implSpec Returns {@link #NO_COUNTDOWN}: the waiting state never drops a participant by itself.
      */
     @Override
     public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
@@ -404,7 +404,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * @param peer an awaited participant
      * @return the state of the connection to the participant, {@link ConnectionState#CONNECTED} for a transport that cannot tell
-     * @implSpec The network's state of the address of the session's peer with the participant's network id
+     * @implSpec The network's state of the address of the session's peer with the participant's network player ID
      *         ({@link NetworkProvider#getConnectionState}); {@link ConnectionState#CONNECTED} without a client or without such a peer.
      */
     @Override
@@ -631,7 +631,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
-     * @return {@code false}
+     * @return {@code true} if the participant will be dropped, {@code false} if a person may not drop it now ({@link #canRequestDrop})
+     * @implSpec Returns {@code false}: only the waiting dialog's Drop Players drops the stalled players, all at once ({@link #dropWaitingPeers()}).
      */
     @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {
@@ -684,7 +685,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Then stores the batch's turn statuses for the drop.
      *
      * @param batch   the turns of the waiting receive
-     * @param now     the session clock's tick
+     * @param now     the session clock time
      * @param elapsed the 64-bit session time
      * @param waited  the milliseconds since the last receive that took every turn
      */
@@ -722,7 +723,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * The present players of the eight player slots that do not respond are stalled. When fewer respond than stall the local player leaves,
      * otherwise every stalled player and observer is dropped with reason {@link LiveGame#DROP_REASON}.
      *
-     * @param statuses the turn statuses of the lobby records
+     * @param statuses the turn statuses of the room slots
      */
     private void dropStalledPlayers(int @NotNull [] statuses) {
         int present = 0;
@@ -763,8 +764,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * Finds the network's state of the connection to a participant ({@link NetworkProvider#getConnectionState}); the caller holds the lock.
      *
-     * @param peer a participant, the peer its network id
-     * @return the state, {@link ConnectionState#CONNECTED} without a client or without a session peer of the participant's network id
+     * @param peer a participant, the peer its network player ID
+     * @return the state, {@link ConnectionState#CONNECTED} without a client or without a session peer of the participant's network player ID
      */
     private @NotNull ConnectionState findConnectionState(@NotNull LockstepPeer peer) {
         LanClient owner = this.client;
@@ -795,9 +796,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Advances the 64-bit session time to the session clock's tick.
+     * Advances the 64-bit session time to the session clock time.
      *
-     * @param now the session clock's tick
+     * @param now the session clock time
      * @return the session time
      */
     private long advanceTime(int now) {
@@ -808,7 +809,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return the lobby records whose player or observer the waiting state awaits, one bit per record, for the logs
+     * @return the room slots whose player or observer the waiting state awaits, one bit per slot, for the logs
      */
     private int getWaitingSlots() {
         List<LockstepPeer> awaited = this.waitingPeers.getAwaitedPeers();
@@ -826,7 +827,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * Logs a peer that sent nothing for more than {@value #SILENCE_MILLISECONDS} milliseconds, and its return.
      *
-     * @param tick the session clock's tick
+     * @param tick the session clock time
      */
     private void logSilence(int tick) {
         for (ProviderPeer peer : this.session.getPeers()) {

@@ -15,7 +15,7 @@ import java.util.List;
  * Declares the view marks of a sprite as machine sprite pool columns ({@link #COLUMNS}) and holds the columns of one pool: the selection flags
  * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), the flash timer and the selection index, which follow the local player. They are of the machine's
  * scope ({@link StateScope#MACHINE}): the shared state hash leaves them out, the full state hash and the snapshot hold them, and a restore reads
- * them back, so the ticks that run again read the marks of their first run. Every column keeps its value when its slot is allocated again
+ * them back, so the frames that run again read the marks of their first run. Every column keeps its value when its slot is allocated again
  * ({@link ColumnReset#KEEP}), as a native sprite keeps its fields until it is initialized.
  * <p>
  * The marks of a pool are created before the pool, because its sprites name them, and are bound to the columns of the pool once it exists

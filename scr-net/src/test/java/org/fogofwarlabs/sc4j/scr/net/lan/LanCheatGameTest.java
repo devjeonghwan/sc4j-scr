@@ -31,7 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Verifies that a local cheat applies on every client of a solo LAN game and in its replay, and that another human keeps it refused.
+ * Verifies that a local cheat applies on every client of a LAN game of one human and in its replay, and that another human keeps it refused.
  */
 @RequiresInstallation
 final class LanCheatGameTest {

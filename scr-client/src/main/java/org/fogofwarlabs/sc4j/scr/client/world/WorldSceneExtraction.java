@@ -36,7 +36,7 @@ import java.util.function.IntUnaryOperator;
 /**
  * Submits the current game world and read-only interface overlays to a {@link SceneRenderer}. The sprites the view sees follow
  * {@link SpriteDrawOrder}; their images are drawn from the tail to the head of the image list, the selection circles and health bars among them in
- * their color and with their unit. Foliage precedes the sprites, fog follows the world, and ground click markers are submitted after the fog.
+ * their colour and with their unit. Foliage precedes the sprites, fog follows the world, and ground click markers are submitted after the fog.
  */
 public final class WorldSceneExtraction {
     private static final int MARKER_IMAGE = 445;
@@ -82,22 +82,22 @@ public final class WorldSceneExtraction {
     private static final @NotNull IntUnaryOperator REVEALED_TILE_FLAGS = tileIndex -> 0;
 
     /**
-     * Supplies the colors and the unit color rows the player slots are shown with under the client's player color mode.
+     * Supplies the colours and the unit colour rows the player slots are shown with under the client's player colour mode.
      */
     public interface ShownColors {
         /**
-         * Reads the color a player slot is shown in under the client's player color mode.
+         * Reads the colour a player slot is shown in under the client's player colour mode.
          *
          * @param player the player slot
-         * @return the packed {@code 0xRRGGBBAA} color
+         * @return the packed {@code 0xRRGGBBAA} colour
          */
         int getShownColor(int player);
 
         /**
-         * Copies the unit color rows the player slots are shown with under the client's player color mode, the rows the classic graphics remap
+         * Copies the unit colour rows the player slots are shown with under the client's player colour mode, the rows the SD graphics remap
          * their units with.
          *
-         * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+         * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player colour rows
          * @throws IOException if the rows cannot be read
          */
         void copyShownRows(byte @NotNull [] rows) throws IOException;
@@ -219,13 +219,13 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Maps an owner to the player color it is drawn with: with live player color rows a player slot draws with its own row
-     * ({@link SceneRenderer#PLAYER_COLOR}{@code + owner}), every other owner through the owner-to-player-color mapping.
+     * Maps an owner to the player colour it is drawn with: with live player colour rows a player slot draws with its own row
+     * ({@link SceneRenderer#PLAYER_COLOR}{@code + owner}), every other owner through the owner-to-player-colour mapping.
      *
-     * @param playerColors  the owner-to-player-color mapping
-     * @param liveColorRows whether the game has live player color rows
+     * @param playerColors  the owner-to-player-colour mapping
+     * @param liveColorRows whether the game has live player colour rows
      * @param owner         the owner player
-     * @return the player color index
+     * @return the player colour index
      */
     private static int getPlayerColor(@NotNull IntUnaryOperator playerColors, boolean liveColorRows, int owner) {
         return liveColorRows && owner >= 0 && owner < SceneRenderer.PLAYER_COLOR_ROWS ? SceneRenderer.PLAYER_COLOR + owner
@@ -248,7 +248,7 @@ public final class WorldSceneExtraction {
     private final @NotNull SpriteDrawOrder drawOrder;
 
     /**
-     * Creates a {@link WorldSceneExtraction} instance with reusable draw-order, cloak-view, color and foliage storage.
+     * Creates a {@link WorldSceneExtraction} instance with reusable draw-order, cloak-view, colour and foliage storage.
      */
     public WorldSceneExtraction() {
         this.colorRowBytes    = new byte[PlayerColorRows.UNIT_ROW * SceneRenderer.PLAYER_COLOR_ROWS];
@@ -265,11 +265,11 @@ public final class WorldSceneExtraction {
      * Draws the sprites, overlays and fog of the current game state.
      *
      * @param scene        the scene backend
-     * @param renderer     the classic world renderer, which supplies the camera and frozen-image placement from the classic frames
+     * @param renderer     the SD world renderer, which supplies the camera and the frozen-image placement from the GRP frames
      * @param gameView     the game view
      * @param overlay      the interface state, or {@code null} for no selection
-     * @param playerColors the owner-to-player-color mapping
-     * @param shownColors  the colors and unit color rows the player slots are shown with, or {@code null} for the player colors
+     * @param playerColors the owner-to-player-colour mapping
+     * @param shownColors  the colours and unit colour rows the player slots are shown with, or {@code null} for the player colours
      * @param warnings     the receiver of asset warnings
      * @throws NullPointerException if the world was built without game data
      */
@@ -285,14 +285,14 @@ public final class WorldSceneExtraction {
         // Supplies live image overlay offsets to the renderer.
         scene.setImageOverlayOffsets(gameView.requireGameData()::getImageOverlayOffset);
 
-        // Copies the live player color rows before sprite submission.
+        // Copies the live player colour rows before sprite submission.
         PlayerColorRows colorRows = gameView.getPlayerTable().getPlayerColorRows();
         boolean liveColorRows = colorRows != null;
 
         if (colorRows != null) {
             colorRows.copyUnitRows(this.colorRowBytes);
 
-            // The rows are the ones the players are shown with under the player color mode.
+            // The rows are the ones the players are shown with under the player colour mode.
             if (shownColors != null) {
                 try {
                     shownColors.copyShownRows(this.colorRowBytes);
@@ -303,7 +303,7 @@ public final class WorldSceneExtraction {
 
             scene.setPlayerColorRows(this.colorRowBytes);
 
-            // The HD team color is the color the player is shown in: under the player color mode, else its custom color if it has one.
+            // The HD team colour is the colour the player is shown in: under the player colour mode, else its custom colour if it has one.
             for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
                 if (shownColors != null) {
                     scene.setTeamColor(player, shownColors.getShownColor(player));
@@ -321,7 +321,7 @@ public final class WorldSceneExtraction {
             ScrImageTypeView imageTable = gameView.requireGameData().getImageTypes();
             boolean plugins = gameView.hasPlugins();
 
-            // Collects the rows from the camera's top tile row and the view height in world pixels.
+            // Collects the rows from the camera's top tile row and the view height in map pixels.
             int cameraRow = Math.floorDiv((int) Math.floor(renderer.getCameraY()), TerrainTileset.TILE_SIZE);
             int viewHeight = (int) Math.ceil(renderer.getViewHeight() / renderer.getScale());
             int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision);
@@ -379,7 +379,7 @@ public final class WorldSceneExtraction {
                         int imageX = sprite.getX() + image.getOffsetX();
                         int imageY = sprite.getY() + image.getOffsetY();
 
-                        // Drops the engine-glow vertical offset for the remastered backend.
+                        // Drops the engine-glow vertical offset for the HD backend.
                         if (imageType == ARBITER_ENGINE_GLOW_IMAGE && scene.isRemastered() &&
                             (image.getOffsetY() == ARBITER_FIRST_GLOW_OFFSET || image.getOffsetY() == ARBITER_LAST_GLOW_OFFSET)) {
                             imageY -= image.getOffsetY();
@@ -387,7 +387,7 @@ public final class WorldSceneExtraction {
 
                         boolean flipped = (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0;
 
-                        // The frozen canvas center comes from the classic frame rectangle; both backends center their canvas there.
+                        // The frozen canvas center comes from the GRP frame rectangle; both backends center their canvas there.
                         if ((image.getFlags() & SpriteImage.FLAG_Y_FROZEN) != 0) {
                             imageY = renderer.getFrozenCenterY(imageType, frame, image.getFrozenMapY());
                         }
@@ -564,7 +564,7 @@ public final class WorldSceneExtraction {
      * @param gameView    the game view
      * @param placement   the placement preview
      * @param localPlayer the local player slot
-     * @param playerColor the mapped player color
+     * @param playerColor the mapped player colour
      * @param warnings    the receiver of asset warnings
      * @throws NullPointerException if the world was built without game data
      */
@@ -639,7 +639,7 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in its retained relation color: a solid selection circle
+     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in its retained relation colour: a solid selection circle
      * through the circle backend, every other image through relation drawing with its current frame and horizontal flip.
      *
      * @param scene    the scene backend

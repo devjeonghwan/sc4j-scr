@@ -308,8 +308,9 @@ public final class UnitPath {
      * @param unit        the unit requesting the route
      * @param destination the packed destination WORD pair
      * @return {@code true} if the unit has a path afterwards, {@code false} otherwise
-     * @throws NullPointerException  if the path pool or the local path workspace is not initialized, or the world was built without game data
-     * @throws IllegalStateException if the unit has no sprite
+     * @throws NullPointerException          if the path pool or the local path workspace is not initialized, or the world was built without game data
+     * @throws IllegalStateException         if the unit has no sprite
+     * @throws UnsupportedOperationException if the terrain contours are not initialized
      */
     public boolean update(@NotNull Game game, @NotNull Unit unit, int destination) {
         return this.update(game, unit, destination, this.consideredCollisionUnit, false);
@@ -320,7 +321,8 @@ public final class UnitPath {
      * <p>
      * A unit still away from its current waypoint keeps it. A unit without the ground-unit status gets a one-waypoint path straight to the
      * destination. A ground unit first advances its stored path; past its last waypoint the stored region route is continued while enough regions
-     * remain, else a new route is searched. An adjusted destination replaces the unit's movement destination and sets its immovable status.
+     * remain, else a new route is searched. An adjusted destination replaces the unit's movement destination, and the destination-adjusted bit of
+     * the request becomes its immovable status.
      *
      * @param game          the game with its path workspaces
      * @param unit          the unit requesting the route
@@ -328,8 +330,9 @@ public final class UnitPath {
      * @param collisionUnit the moving unit that still blocks the route, or {@code null}
      * @param includeMoving whether every moving unit blocks the route
      * @return {@code true} if the unit has a path afterwards, {@code false} otherwise
-     * @throws NullPointerException  if the path pool or the local path workspace is not initialized, or the world was built without game data
-     * @throws IllegalStateException if the unit has no sprite
+     * @throws NullPointerException          if the path pool or the local path workspace is not initialized, or the world was built without game data
+     * @throws IllegalStateException         if the unit has no sprite
+     * @throws UnsupportedOperationException if the terrain contours are not initialized
      */
     public boolean update(@NotNull Game game, @NotNull Unit unit, int destination, @Nullable Unit collisionUnit, boolean includeMoving) {
         PathPool pool = game.getPathSystem().getPathPool();

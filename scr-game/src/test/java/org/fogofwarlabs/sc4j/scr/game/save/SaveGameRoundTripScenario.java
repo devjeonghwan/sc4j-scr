@@ -59,7 +59,7 @@ public final class SaveGameRoundTripScenario {
          * @param resavedIdentically             whether repeated load and save produced identical bytes
          * @param firstHashMismatchFrame         the first hash mismatch frame
          * @param firstContinuationMismatchFrame the first continuation mismatch frame
-         * @param savedBytes                     the original serialized file length
+         * @param savedBytes                     the byte length of the saved file
          */
         private Result(@NotNull List<String> differingParts,
                        boolean resavedIdentically,
@@ -338,7 +338,7 @@ public final class SaveGameRoundTripScenario {
     }
 
     /**
-     * Advances the runtime and its optional live session in the original callback order.
+     * Steps a game one frame: through the live callback when one is given, or one replay runtime step otherwise.
      *
      * @param runtime the game runtime
      * @param live    the live session, or {@code null}
@@ -431,10 +431,10 @@ public final class SaveGameRoundTripScenario {
     }
 
     /**
-     * Lists the saved parts in which two save files differ.
+     * Lists the saved parts in which two saved games differ.
      *
-     * @param expected the first save file
-     * @param actual   the second save file
+     * @param expected the first saved game
+     * @param actual   the second saved game
      * @return the names of the differing parts, in file order
      */
     static @NotNull List<String> findDifferingParts(byte @NotNull [] expected, byte @NotNull [] actual) {
@@ -456,7 +456,7 @@ public final class SaveGameRoundTripScenario {
      *
      * @param runtime the game runtime
      * @param live    the live session, or {@code null}
-     * @return the serialized save file bytes
+     * @return the saved game bytes
      */
     private static byte @NotNull [] write(@NotNull ReplayRuntime runtime, @Nullable LiveGame live) {
         SaveGameDescription description = createDescription(live != null && live.isNetworkGame(), "round trip");

@@ -39,12 +39,13 @@ public final class UnitPointMovement {
     }
 
     /**
-     * Updates the Move order without advancing the movement phase.
+     * Updates the Move order: the first update sets the movement destination toward the order target unit or position, and the order finishes
+     * once the unit reaches its movement target. The movement phase does not advance.
      * <p>
-     * A pickup keeps its own changes and facing but prevents the ordinary state store.
+     * A computer transport pickup that starts instead keeps its own changes and facing, and the order stays in its first state.
      *
      * @param unit             the unit executing Move
-     * @param instructionLimit the script budget for successor order activation
+     * @param instructionLimit the iscript instruction budget of the next order's activation
      */
     public void update(@NotNull Unit unit, int instructionLimit) {
         if (unit.getPrimaryOrderState() == MOVE_STATE_START) {
@@ -80,8 +81,8 @@ public final class UnitPointMovement {
      * the computer transport test starts a pickup instead.
      *
      * @param unit      the moving unit
-     * @param positionX the signed destination coordinate
-     * @param positionY the signed destination coordinate
+     * @param positionX the signed horizontal destination coordinate
+     * @param positionY the signed vertical destination coordinate
      * @return {@code true} if the destination was processed, {@code false} if a computer transport pickup started instead
      * @throws UnsupportedOperationException if required path storage is unavailable
      * @throws NullPointerException          if the world was built without game data

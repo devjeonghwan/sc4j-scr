@@ -50,7 +50,7 @@ final class UnitOwnershipTest {
     private static final int NEUTRAL_PLAYER = 11;
 
     /**
-     * The queued type of an empty build queue, the type ID {@code None}.
+     * The queued type of an empty build queue, the type id {@code None}.
      */
     private static final int NO_UNIT_TYPE = 228;
 

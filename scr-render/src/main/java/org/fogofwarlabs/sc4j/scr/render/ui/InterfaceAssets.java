@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Decodes interface images, command icons, wireframe colors and minimap colors from installed assets. Indexed images use the map tileset palette.
+ * Decodes interface images, command icons, wireframe colours and minimap colours from installed assets. Indexed images use the map tileset palette.
  */
 public final class InterfaceAssets {
     /**
@@ -61,7 +61,7 @@ public final class InterfaceAssets {
     private static final @NotNull String @NotNull [] CONSOLE_FOLDERS = {"zerg", "terran", "protoss"};
 
     /**
-     * The rows of {@code game/tblink.pcx} and the indices per row; entry {@code 1} of a row is the ping color.
+     * The rows of {@code game/tblink.pcx} and the indices per row; entry {@code 1} of a row is the ping colour.
      */
     private static final int BLINK_ROWS = 19;
     private static final int BLINK_ROW_SIZE = 8;
@@ -91,7 +91,7 @@ public final class InterfaceAssets {
     private static final int MINITILE_INDEX_SHIFT = 1;
 
     /**
-     * The mask of an unsigned byte, of a palette index and of a color channel.
+     * The mask of an unsigned byte, of a palette index and of a colour channel.
      */
     private static final int BYTE_MASK = 0xFF;
     /**
@@ -100,7 +100,7 @@ public final class InterfaceAssets {
     private static final long NO_DISTANCE = 0xFFFFFFFFL;
 
     /**
-     * The color-cycling ranges per tileset ({@code first, last}); Space Platform and Installation have none.
+     * The colour-cycling ranges per tileset ({@code first, last}); Space Platform and Installation have none.
      */
     private static final int @NotNull [][][] CYCLING_RANGES = {
             {{1, 6}, {7, 13}, {248, 254}}, {}, {}, {{1, 4}, {5, 8}, {9, 12}}, {{1, 6}, {7, 13}, {248, 254}},
@@ -476,12 +476,12 @@ public final class InterfaceAssets {
 
 
     /**
-     * Returns a minimap ping color without the player-color flag: {@code palette[tblink[row * 8 + 1]]}. {@code game/tblink.pcx} ({@code 152x1})
+     * Returns a minimap ping colour without the player-colour flag: {@code palette[tblink[row * 8 + 1]]}. {@code game/tblink.pcx} ({@code 152x1})
      * holds {@code 19} rows of {@code 8} indices; row {@code 16} is red (attack alerts), {@code 17} green (alerts, transmissions, trigger pings, own
      * pings) and {@code 18} yellow (allied pings).
      *
      * @param row the {@code tblink} row
-     * @return the packed opaque {@code 0xRRGGBBAA} color
+     * @return the packed opaque {@code 0xRRGGBBAA} colour
      * @throws IOException if {@code game/tblink.pcx} cannot be read
      */
     public int getBlinkColor(int row) throws IOException {
@@ -497,10 +497,10 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Returns the color of a {@code game/twire.pcx} entry in the tileset palette.
+     * Returns the colour of a {@code game/twire.pcx} entry in the tileset palette.
      *
      * @param index the {@code twire} entry from {@code 0} through {@code 23}
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @return the packed {@code 0xRRGGBBAA} colour
      * @throws IOException if {@code twire.pcx} is missing or malformed
      */
     public int getWireframeColor(int index) throws IOException {
@@ -517,19 +517,19 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Returns the minimap color of a player color, from {@code game/tminimap.pcx} and the palette.
+     * Returns the minimap colour of a player colour, from {@code game/tminimap.pcx} and the palette.
      *
-     * @param playerColor the player color index from {@code 0} through {@code 15}
-     * @return the packed {@code 0xRRGGBBAA} color
+     * @param playerColor the player colour index from {@code 0} through {@code 15}
+     * @return the packed {@code 0xRRGGBBAA} colour
      */
     public int getMinimapPlayerColor(int playerColor) {
         return this.getPaletteColor(this.getMinimapPlayerIndex(playerColor));
     }
 
     /**
-     * Returns the {@code game/tminimap.pcx} palette index of a player color slot.
+     * Returns the {@code game/tminimap.pcx} palette index of a player colour slot.
      *
-     * @param playerColor the player color index from {@code 0} through {@code 15}
+     * @param playerColor the player colour index from {@code 0} through {@code 15}
      * @return the palette index
      */
     public int getMinimapPlayerIndex(int playerColor) {
@@ -576,7 +576,7 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Tests whether a palette index belongs to one of the tileset's color-cycling ranges.
+     * Tests whether a palette index belongs to one of the tileset's colour-cycling ranges.
      *
      * @param index the palette index
      * @return {@code true} if the index cycles, {@code false} otherwise
@@ -592,7 +592,7 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Returns a minimap palette index with cycling colors replaced by their nearest non-cycling entry. The lazily built table retains other indices
+     * Returns a minimap palette index with cycling colours replaced by their nearest non-cycling entry. The lazily built table retains other indices
      * and selects the first strictly smaller squared RGB distance.
      *
      * @param index the palette index
@@ -642,11 +642,11 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Returns the nearest non-cycling palette color by squared RGB distance. Indices {@code 1} through {@code 255} are searched, retaining the first
+     * Returns the nearest non-cycling palette colour by squared RGB distance. Indices {@code 1} through {@code 255} are searched, retaining the first
      * strictly smaller distance.
      *
-     * @param rgb the target color {@code 0xRRGGBB}
-     * @return the packed {@code 0xRRGGBBAA} color, opaque
+     * @param rgb the target colour {@code 0xRRGGBB}
+     * @return the packed {@code 0xRRGGBBAA} colour, opaque
      */
     public int getNearestPaletteColor(int rgb) {
         int red = rgb >>> OverlayPass.RGB_RED_SHIFT & BYTE_MASK;
@@ -679,7 +679,7 @@ public final class InterfaceAssets {
      * Returns a palette entry.
      *
      * @param index the palette index
-     * @return the packed opaque {@code 0xRRGGBBAA} color
+     * @return the packed opaque {@code 0xRRGGBBAA} colour
      */
     public int getPaletteColor(int index) {
         int offset = (index & BYTE_MASK) * RenderAssets.PALETTE_ENTRY_SIZE;

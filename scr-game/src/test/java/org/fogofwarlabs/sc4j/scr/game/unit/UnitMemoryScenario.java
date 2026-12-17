@@ -13,7 +13,7 @@ import java.util.WeakHashMap;
  */
 public final class UnitMemoryScenario {
     /**
-     * The image offsets of the owner byte, the primary order byte, the unit type word, the first build queue word and the status flags integer.
+     * The image offsets of the owner BYTE, the primary order BYTE, the unit type WORD, the first build queue WORD and the status flags DWORD.
      */
     public static final int OWNER_OFFSET = 0x68;
     public static final int PRIMARY_ORDER_OFFSET = 0x69;
@@ -74,7 +74,7 @@ public final class UnitMemoryScenario {
     }
 
     /**
-     * Reads the unsigned word at the supplied image offset.
+     * Reads the unsigned WORD at the supplied image offset.
      *
      * @param offset the image byte offset
      * @return the field value
@@ -110,7 +110,7 @@ public final class UnitMemoryScenario {
     }
 
     /**
-     * Writes the word at the supplied image offset.
+     * Writes the WORD at the supplied image offset.
      *
      * @param offset the image byte offset
      * @param value  the value to write

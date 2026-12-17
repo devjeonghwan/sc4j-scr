@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Verifies that a combo box selects by value, grays its placeholder, draws the item colors and opens its list upward near the screen bottom.
+ * Verifies that a combo box selects by value, grays its placeholder, draws the item colours and opens its list upward near the screen bottom.
  */
 final class ComboBoxTest {
     private static final int COMBO_BOX_ID = 1;
@@ -32,17 +32,17 @@ final class ComboBoxTest {
     private static final float POINTER_X = 10;
 
     /**
-     * Ample room in interface pixels on one side of the control.
+     * Ample room in interface units on one side of the control.
      */
     private static final float WIDE_ROOM = 400;
 
     /**
-     * Room in interface pixels too small for the three-row list.
+     * Room in interface units too small for the three-row list.
      */
     private static final float NARROW_ROOM = 60;
 
     /**
-     * Room in interface pixels smaller than {@link #NARROW_ROOM}.
+     * Room in interface units smaller than {@link #NARROW_ROOM}.
      */
     private static final float SMALL_ROOM = 10;
 
@@ -52,7 +52,7 @@ final class ComboBoxTest {
     private static final int UPWARD_ROWS = 3;
 
     /**
-     * The color code of disabled text.
+     * The colour code of disabled text.
      */
     private static final int DISABLED_CODE = 5;
 

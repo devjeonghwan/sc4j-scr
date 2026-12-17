@@ -466,7 +466,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * @return the viewing player, whose color draws the ground click markers and the placement preview
+     * @return the viewing player, whose colour draws the ground click markers and the placement preview
      */
     @Override
     public int getViewingPlayer() {
@@ -1254,8 +1254,10 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Sends a right click ({@code 0x60}) at a map position and records its marker: a remembered building under the point flashes and its type
-     * is sent as the command's unit type; otherwise a clicked unit flashes or the move marker is placed, and the unit type is none.
+     * Handles a right button press over the map view: cancels a waiting targeting or placement mode, else sends a right click ({@code 0x60}) at
+     * the map position and records its marker. Without such a mode, an empty selection ignores the press. A remembered building under the point
+     * flashes and its type is sent as the command's unit type; otherwise a clicked unit flashes or the move marker is placed, and the unit type
+     * is none.
      *
      * @param mapX   the map x coordinate
      * @param mapY   the map y coordinate
@@ -1613,8 +1615,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Drops markers shown for at least a number of frames; a move marker created on frame {@code F} is shown through {@code F + lifetime - 1}, a
-     * flash until its timer ({@link #FLASH_TIMER}) has run down, through {@code F + FLASH_TIMER}.
+     * Drops the expired markers and the markers of a frame after the current one. A move marker created on frame {@code F} is shown through
+     * {@code F + lifetime - 1}, a flash until its timer ({@link #FLASH_TIMER}) has run down, through {@code F + FLASH_TIMER}.
      *
      * @param currentFrame the current game frame
      * @param lifetime     the move marker lifetime in frames
@@ -2038,7 +2040,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Chooses drag, edge-scroll, targeting or magnifier cursors using the current hovered unit and player relations.
+     * Chooses drag, edge-scroll, targeting or magnifier cursors from the hovered unit, its owner and the alliances.
      *
      * @return the cursor over the map view
      */

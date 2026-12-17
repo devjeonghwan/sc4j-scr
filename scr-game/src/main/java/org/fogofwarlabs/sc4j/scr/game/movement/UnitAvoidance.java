@@ -56,7 +56,7 @@ final class UnitAvoidance {
      * @param unitTypes   the unit type table
      * @param flingyTypes the flingy type table
      * @param frameCount  the number of frames between two predicted positions
-     * @param positions   receives the predicted pixel positions, X in the low word and Y in the high word
+     * @param positions   receives the predicted pixel positions, X in the low WORD and Y in the high WORD
      * @throws IllegalArgumentException if the unit is iscript-controlled
      * @throws IllegalStateException    if the unit has no sprite
      */

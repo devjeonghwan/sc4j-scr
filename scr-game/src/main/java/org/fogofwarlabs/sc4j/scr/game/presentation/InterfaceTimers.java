@@ -8,9 +8,10 @@ import org.jetbrains.annotations.Nullable;
  * Schedules the repeating interface timers shared by the client's dialogs, controls and briefing slots. Owners are compared by identity and can
  * remove all their timers when they close.
  * <p>
- * Arming replaces an existing timer or allocates one and sorts it by the wrapping due-time key; newly armed timers precede equal keys. A pump fires
- * only timers strictly past their deadline, at most once each, and preserves the saved successor across callbacks before reinserting surviving fired
- * timers.
+ * Arming replaces the owner's timer of that id or creates one. Armed timers are ordered by due time: the start (the clock of the timer's arming
+ * or last run) plus the interval, in wrapping {@code int} milliseconds. A timer armed later precedes timers with the same due time. A pump
+ * runs each timer strictly past its due time at most once, restarts its interval at the pump's clock and sorts it back in after the pass. The
+ * pass ends early when a callback kills the next timer.
  */
 public final class InterfaceTimers {
     /**
@@ -84,7 +85,7 @@ public final class InterfaceTimers {
 
     /**
      * @param owner the owning dialog or control
-     * @param id    the timer ID
+     * @param id    the timer id
      * @return {@code true} if the timer is armed, {@code false} otherwise
      */
     public boolean isArmed(@NotNull Object owner, int id) {
@@ -93,7 +94,7 @@ public final class InterfaceTimers {
 
     /**
      * @param owner the owning dialog or control
-     * @param id    the timer ID
+     * @param id    the timer id
      * @return the start of the armed timer (the clock of its arming or last firing)
      * @throws IllegalStateException if the timer is not armed
      */
@@ -116,7 +117,7 @@ public final class InterfaceTimers {
      * Arms or re-arms a repeating timer.
      *
      * @param owner                the owning dialog or control
-     * @param id                   the timer ID
+     * @param id                   the timer id
      * @param interval             the interval in milliseconds
      * @param hostTimeMilliseconds the host millisecond clock
      * @param callback             the callback the timer runs
@@ -143,7 +144,7 @@ public final class InterfaceTimers {
      * Kills a timer; ignores a timer that is not armed.
      *
      * @param owner the owning dialog or control
-     * @param id    the timer ID
+     * @param id    the timer id
      */
     public void kill(@NotNull Object owner, int id) {
         if (this.unlinkPending(owner, id) == null) {
@@ -169,9 +170,9 @@ public final class InterfaceTimers {
     }
 
     /**
-     * Pumps due timers and reinserts surviving repeating timers.
+     * Runs the due timers and sorts them back in with their new start.
      *
-     * @param hostTimeMilliseconds the host millisecond clock, read once by the pump
+     * @param hostTimeMilliseconds the host millisecond clock of the pump
      */
     public void pump(int hostTimeMilliseconds) {
         Timer timer = this.pendingHead;

@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Loads sound IDs and length adjustments from the data pack sound table. IDs follow entry order; malformed entries are skipped
- * without advancing the ID.
+ * Holds the sound IDs and length adjustments of the installed sound table {@code rez/sfx.json}. IDs follow entry order; a malformed entry is
+ * skipped without advancing the ID.
  */
 public final class SoundTable {
     /**
@@ -20,7 +20,7 @@ public final class SoundTable {
     private static final int SOUND_COUNT = 1144;
 
     /**
-     * The data pack path of the sound table.
+     * The resource path of the sound table.
      */
     private static final @NotNull String SOUND_TABLE_PATH = "rez/sfx.json";
 

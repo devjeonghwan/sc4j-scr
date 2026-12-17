@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Shows a Beacon.Link popup over the channel chat on one of the install's chat popup dialogs (a dimmed screen, the popup's background and
+ * Shows a Beacon.Link popup over the channel chat on one of the installed chat popup dialogs (a dimmed screen, the popup's background and
  * its page): the page's title, a framed list of rows ({@link WebRowList#drawFramed}, rows as high as the participant lists' rows), a note line
  * (a hint, or a separator with a word in its middle), a text field over the page's width, and the row of buttons at the bottom that share the
  * row's width ({@code .sideBySideButtons}). The title and the note are the screens' texts, the field and the buttons the screens' framed text
@@ -150,7 +150,7 @@ abstract class BeaconLinkPopup extends GluePopup {
      *
      * @param dialog        the popup dialog, for example {@code gluBattlenetChannelListPopup}
      * @param paletteFolder the palette folder of the chat screen
-     * @param locale        the install locale of the texts, for example {@code koKR}
+     * @param locale        the locale of the texts, for example {@code koKR}
      * @param buttons       the buttons of the bottom row, in order
      */
     BeaconLinkPopup(@NotNull String dialog, @NotNull String paletteFolder, @NotNull String locale, @NotNull List<Button> buttons) {
@@ -169,7 +169,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     }
 
     /**
-     * @return the install locale of the texts
+     * @return the locale of the texts
      */
     final @NotNull String getLocale() {
         return this.locale;
@@ -391,7 +391,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     }
 
     /**
-     * Called for every pointer move of the screen (after an open combo box or popup takes it).
+     * Called for every pointer move of the screen that no open popup or open combo box takes, while the screen takes input.
      * <p>
      * Drags the list's scroll bar.
      *

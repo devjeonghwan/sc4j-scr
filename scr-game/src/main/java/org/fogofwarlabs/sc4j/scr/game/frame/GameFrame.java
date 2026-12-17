@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Retains the phase contexts and the inputs of one game frame. The world phases ({@link ScrFramePhase}) run inside the frame's execution scope and
+ * Holds the phase contexts and the inputs of one game frame. The world phases ({@link ScrFramePhase}) run inside the frame's execution scope and
  * random scope, which {@link #beginWorld} opens and {@link #endWorld} closes; the engine tick runs both and every world phase as tick phases
  * ({@link FrameSequence}).
  * <p>
@@ -100,9 +100,9 @@ public final class GameFrame {
     /**
      * Creates a {@link GameFrame} instance with initialized phase contexts and shared visibility controls.
      *
-     * @param units       the retained unit phase timers, lists and direction cache
-     * @param movement    the retained movement pulse, result and scratch
-     * @param projectiles the initialized bullet/flingy context and image alias relation
+     * @param units       the unit phase context: its timers, lists and direction cache
+     * @param movement    the unit movement context: the movement pulse, result and scratch
+     * @param projectiles the initialized bullet phase context, with its flingy state and image alias relation
      * @param sprites     the sprite system of the game, whose pool holds the secondary sprite effects of the fog sprites
      * @param visibility  the map visibility and rendering controls
      */
@@ -129,21 +129,21 @@ public final class GameFrame {
     }
 
     /**
-     * @return the retained unit phase context
+     * @return the unit phase context
      */
     public UnitPhase.@NotNull Context getUnits() {
         return this.units;
     }
 
     /**
-     * @return the retained movement pulse, result and scratch
+     * @return the unit movement context: the movement pulse, result and scratch
      */
     public UnitMovement.@NotNull Context getMovement() {
         return this.movement;
     }
 
     /**
-     * @return the retained projectile pool and traversal context
+     * @return the bullet phase context: the bullet pool and its traversal state
      */
     public ProjectilePhase.@NotNull Context getProjectiles() {
         return this.projectiles;
@@ -181,7 +181,7 @@ public final class GameFrame {
     }
 
     /**
-     * @return the number of completed phase invocations
+     * @return the number of frames whose world {@link #endWorld} closed
      */
     public int getPhaseIndex() {
         return this.phaseIndex;
@@ -202,7 +202,7 @@ public final class GameFrame {
     }
 
     /**
-     * @return the instruction budget of each movement and animation script invocation in the current frame
+     * @return the instruction limit of each animation program run in the current frame
      */
     public int getInstructionLimit() {
         return this.instructionLimit;
@@ -222,7 +222,7 @@ public final class GameFrame {
      *
      * @param elapsedHostTicks the measured host tick difference used by the unit phase
      * @param viewport         the horizontal and vertical tile and the width and height in pixels; the frame keeps this array, not a copy
-     * @param instructionLimit the per-invocation movement and script budget
+     * @param instructionLimit the instruction limit of each animation program run
      */
     public void prepare(int elapsedHostTicks, int @NotNull [] viewport, int instructionLimit) {
         this.elapsedHostTicks = elapsedHostTicks;
@@ -342,12 +342,13 @@ public final class GameFrame {
     }
 
     /**
-     * Mixes the retained phase state into a diagnostic hash, as the pass of a scope holds it. Leaves out the secondary sprite effects, which depend
-     * on the local player's vision; the map visibility leaves out its machine state in the shared pass ({@link MapVisibility#computeStateHash}).
+     * Mixes the phase index and the unit phase, bullet phase, visibility and movement state into a diagnostic hash, as the pass of a scope holds
+     * it. Leaves out the secondary sprite effects, which depend on the local player's vision; the map visibility leaves out its machine state in
+     * the shared pass ({@link MapVisibility#computeStateHash}).
      *
      * @param hash  the preceding diagnostic hash
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the hash including retained phase state
+     * @return the hash including these values
      */
     public int computeStateHash(int hash, @NotNull StateScope scope) {
         hash = HASH_MULTIPLIER * hash + this.phaseIndex;

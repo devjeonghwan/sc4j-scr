@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks which map archive paths the game context accepts, that its state snapshot holds no local relation and changes no state, and that it
+ * Checks which map file paths the game context accepts, that its state snapshot holds no local relation and changes no state, and that it
  * restores every context value of a running game.
  */
 final class GameContextTest {

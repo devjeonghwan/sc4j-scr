@@ -7,8 +7,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes the advertisement of a game on a room client's network, the same on every network, and preserves its attribute insertion order in
- * {@link #toRecord(long)}. The record carries the game type as its SDK type ({@link GameTemplate#toSdkType}).
+ * Describes the advertisement of a game on a room client's network; the advertisement is the same on every network.
+ * <p>
+ * {@link #toRecord(long)} writes the attributes in the host's order. The record carries the game type as its SDK type
+ * ({@link GameTemplate#toSdkType}).
  */
 public final class GameInformation {
     /**

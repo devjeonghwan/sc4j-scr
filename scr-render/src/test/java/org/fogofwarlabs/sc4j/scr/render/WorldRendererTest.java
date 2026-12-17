@@ -45,7 +45,7 @@ final class WorldRendererTest {
      */
     private static final int MARINE_SHADOW = 240;
     /**
-     * The player color of the drawn units.
+     * The player colour of the drawn units.
      */
     private static final int PLAYER_COLOR = 1;
     /**
@@ -90,7 +90,7 @@ final class WorldRendererTest {
     private static final int UPPER_LEFT_NEIGHBOR = 0x80;
 
     /**
-     * The mining spark, a glow image of draw function {@code 9}, and an image whose color shift selects no lighting table.
+     * The mining spark, a glow image of draw function {@code 9}, and an image whose colour shift selects no lighting table.
      */
     private static final int MINING_SPARK = 520;
     private static final int UNLIT_IMAGE = 0;

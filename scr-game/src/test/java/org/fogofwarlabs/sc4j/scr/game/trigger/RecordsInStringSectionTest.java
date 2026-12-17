@@ -58,11 +58,11 @@ final class RecordsInStringSectionTest {
     }
 
     /**
-     * Writes a Set Deaths action whose operands address the supplied memory word.
+     * Writes a Set Deaths action whose operands address the DWORD at the supplied classic address.
      *
      * @param record   the record view
      * @param index    the action index
-     * @param target   the addressed memory word
+     * @param target   the classic address of the DWORD
      * @param modifier the write modifier
      * @param amount   the written amount
      */

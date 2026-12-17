@@ -4,14 +4,14 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Describes the turn rate of a network game in turns per second: the rate the game's room chose and the defaults of the network the game runs
- * on (its turns per second and the local turns it keeps in transit). The game speed derives its turn timing from them
+ * Describes the turns per second of a network game: the value the game's room chose and the defaults of the network the game runs on (its
+ * turns per second and the local turns it keeps in transit). The game speed derives its turn timing from them
  * ({@link GameSpeed#startSession}). A value of {@code 0} means none; the values are kept as the network
  * names them.
  */
 public final class TurnRate {
     /**
-     * The turn rate of a transport that names none.
+     * The value of a transport that names no turns per second.
      */
     public static final @NotNull TurnRate UNSPECIFIED = new TurnRate(0, 0, 0);
 
@@ -55,7 +55,7 @@ public final class TurnRate {
 
 
     /**
-     * @return the three rates, for diagnostics
+     * @return the turns per second, the network's turns per second and its turns in transit, for diagnostics
      */
     @Override
     public @NotNull String toString() {

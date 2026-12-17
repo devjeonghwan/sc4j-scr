@@ -127,7 +127,7 @@ public final class GlueEditPopup extends GluePopup {
 
 
     /**
-     * Releases the videos and the popup.
+     * Closes the open popup and releases the screen's timers, text input and videos.
      * <p>
      * Text input ends after the inherited resources are released.
      */

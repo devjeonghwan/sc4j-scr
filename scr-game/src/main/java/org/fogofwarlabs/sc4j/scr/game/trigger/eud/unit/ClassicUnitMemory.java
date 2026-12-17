@@ -48,14 +48,14 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
 
 
     /**
-     * Resolves the arithmetic address used by an extended Deaths operand.
+     * Resolves the classic address that the operands of an EUD Deaths condition or Set Deaths action select.
      * <p>
      * Both inputs are encoded values, not player selectors such as Current Player or All Players. Arithmetic wraps to 32
      * bits. Resolving the address does not grant read or write support.
      *
      * @param playerOperand the encoded player/index DWORD
      * @param unitOperand   the encoded unit operand, narrowed to its unsigned WORD
-     * @return the virtual 32-bit address
+     * @return the classic address
      */
     public static int getDeathsAddress(int playerOperand, int unitOperand) {
         return ClassicAddressSpace.DEATH_TABLE_ADDRESS + Integer.BYTES * ((unitOperand & WORD_MASK) * PlayerTable.PLAYER_SLOTS + playerOperand);
@@ -174,7 +174,7 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
     }
 
     /**
-     * Executes a Set To extended SetDeaths/SetMemory write into a supported DWORD field.
+     * Applies a Set Deaths action with Set To as an EUD write into a supported DWORD field.
      * <p>
      * This bounded operation accepts {@link TriggerModifiers#SET_TO} only. It does not resolve player selectors, advance an
      * action cursor or change trigger preservation flags.
@@ -198,7 +198,7 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
     /**
      * Reads a little-endian byte, WORD or DWORD wholly within a supported field.
      *
-     * @param address the virtual 32-bit address
+     * @param address the classic address
      * @param width   the byte width, one of {@code 1}, {@code 2} or {@code 4}
      * @return unsigned byte/WORD values, or all signed integer bits for a DWORD
      * @throws IllegalArgumentException      if the width is not supported
@@ -232,7 +232,7 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
      * Validation precedes mutation. No allocation, destruction, regeneration, display refresh or other gameplay operation
      * is implied. Resource writes affect the same WORD observed by larva-side state.
      *
-     * @param address the virtual 32-bit address
+     * @param address the classic address
      * @param width   the byte width, one of {@code 1}, {@code 2} or {@code 4}
      * @param value   the low bits to write
      * @throws IllegalArgumentException      if the width is not supported
@@ -253,7 +253,7 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
     /**
      * Replaces selected bits in a supported DWORD without maintaining a shadow memory image.
      *
-     * @param address the virtual address of a supported DWORD field
+     * @param address the classic address of a supported DWORD field
      * @param value   the bits selected by the mask
      * @param mask    the bits to replace; zero leaves the value unchanged but still validates the address
      * @throws UnsupportedOperationException if the interval is outside a supported DWORD field
@@ -265,7 +265,7 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
     }
 
     /**
-     * Tests an extended Deaths/Memory condition whose encoded operands resolve to a supported DWORD.
+     * Tests an EUD Deaths condition whose encoded operands resolve to a supported DWORD.
      * <p>
      * Player selection and trigger scheduling belong to the caller. The amount and observed value are compared as
      * unsigned DWORDs; normal death counters are outside this unit-only profile.

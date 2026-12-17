@@ -35,7 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies that every client of an in-memory melee LAN game of two, three or four sc4j clients that issue commands in the
+ * Verifies that every client of an in-memory melee LAN game of two, three or four SC4J clients that issue commands in the
  * same frames records the same commands in the same order and hashes every frame alike, with no Sync mismatch.
  */
 @RequiresInstallation
@@ -161,7 +161,7 @@ final class LanMeleeSameFrameGameTest {
      * from a joiner that has it, over the joiners' direct links), and every client passes the lobby and the countdown.
      * The joiners reach each other through the host's player information (subtype {@code 6}) with each player's provider
      * address ({@code ProviderSession.encodeAddress}). The executor runs the players' turns from player {@code 7} down to
-     * {@code 0}; the commands and hashes match whichever player id or start slot each client got.
+     * {@code 0}; the commands and hashes match whichever network player ID or start slot each client got.
      *
      * @param mapName the installed map's file name
      * @param players the number of human clients
@@ -369,7 +369,7 @@ final class LanMeleeSameFrameGameTest {
                 Assertions.assertEquals(0, client.live.getSyncMismatches());
             }
 
-            // One frame's commands run from the highest player id down (the executor's order).
+            // One frame's commands run from the highest network player ID down (the executor's order).
             long first = reference.getFirst().getFrame();
             List<Integer> order = reference.stream().filter(command -> command.getFrame() == first)
                                            .map(ReplayCommand::getPlayerId).distinct().toList();

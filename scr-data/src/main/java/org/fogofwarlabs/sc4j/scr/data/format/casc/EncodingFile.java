@@ -80,7 +80,7 @@ public final class EncodingFile {
      * Parses the given encoding file content.
      *
      * @param content the BLTE-decoded encoding file content
-     * @return the parsed {@link EncodingFile} instance
+     * @return the created {@link EncodingFile} instance
      * @throws IOException if the content is not a valid encoding file
      */
     public static @NotNull EncodingFile parse(byte @NotNull [] content) throws IOException {

@@ -194,7 +194,7 @@ public final class AllianceDialog {
     /**
      * Opens the dialog with the local player's alliances and vision.
      *
-     * @param rows                 the rows in list order
+     * @param rows                 the rows in list order, of which the first {@link #ROWS} are kept
      * @param alliances            the local player's alliance bytes of players {@code 0..11}
      * @param vision               the local player's shared vision mask
      * @param local                the local player's slot

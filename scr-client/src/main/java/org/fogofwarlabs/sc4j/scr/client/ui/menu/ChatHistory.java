@@ -13,7 +13,7 @@ import java.util.function.ToDoubleFunction;
 
 /**
  * Keeps formatted message records and appends wrapped rows while the history list is open.
- * Rows retain the message color and continuation color codes and fit the list's row width ({@link #getRowWidth}).
+ * Rows retain the message colour and continuation colour codes and fit the list's row width ({@link #getRowWidth}).
  * A full list drops its first row and keeps its shown rows in view.
  * Appending selects the new last row when the list was already at its end.
  * <p>
@@ -26,12 +26,12 @@ public final class ChatHistory {
      */
     public static final int MAXIMUM_ROWS = 0xFF;
     /**
-     * The pixels a row keeps clear before the list's right edge.
+     * The interface units a row keeps clear before the list's right edge.
      */
     private static final int ROW_RIGHT_MARGIN = 50;
 
     /**
-     * One kept message record: its sender prefix with its color codes, its shown text, its color code, its starting color, its index in the
+     * One kept message record: its sender prefix with its colour codes, its shown text, its colour code, its starting colour, its index in the
      * records and the text its rows were last wrapped from.
      */
     private static final class Entry {
@@ -76,14 +76,14 @@ public final class ChatHistory {
      * {@link #ROW_RIGHT_MARGIN}, for rows measured from a pen at {@code 0}.
      *
      * @param control the list control
-     * @return the row width in interface pixels
+     * @return the row width in interface units
      */
     public static float getRowWidth(@NotNull ControlDefinition control) {
         return control.getX() + control.getWidth() - 1 - ROW_RIGHT_MARGIN;
     }
 
     /**
-     * Wraps text before a code point exceeds the row width. Continuation rows retain the preceding row's last color code
+     * Wraps text before a code point exceeds the row width. Continuation rows retain the preceding row's last colour code
      * ({@link InterfaceFont#isColorCode}).
      *
      * @param text    the text
@@ -111,7 +111,7 @@ public final class ChatHistory {
 
             row.appendCodePoint(codePoint);
 
-            // A row keeps at least one code point after its carried color code.
+            // A row keeps at least one code point after its carried colour code.
             if (length > rowStart && measure.applyAsDouble(row.toString()) > width) {
                 row.setLength(length);
 
@@ -187,10 +187,10 @@ public final class ChatHistory {
 
 
     /**
-     * Keeps a message record without a starting color whose text shows as it is.
+     * Keeps a message record without a starting colour whose text shows as it is.
      *
      * @param text the formatted line
-     * @param code the line's color code
+     * @param code the line's colour code
      */
     public void add(@NotNull String text, int code) {
         this.add(text, code, ListBox.NO_COLOR);
@@ -200,8 +200,8 @@ public final class ChatHistory {
      * Keeps a message record whose text shows as it is.
      *
      * @param text  the formatted line
-     * @param code  the line's color code
-     * @param color the packed {@code 0xRRGGBBAA} starting color of the line (the sender's player color), or {@link ListBox#NO_COLOR}
+     * @param code  the line's colour code
+     * @param color the packed {@code 0xRRGGBBAA} starting colour of the line (the sender's player colour), or {@link ListBox#NO_COLOR}
      */
     public void add(@NotNull String text, int code, int color) {
         this.add("", ShownChatText.of(text), code, color);
@@ -210,10 +210,10 @@ public final class ChatHistory {
     /**
      * Keeps a message record and, while the dialog is open, appends its rows to the list.
      *
-     * @param prefix the sender prefix of the formatted line, color codes included, empty for a line without one
+     * @param prefix the sender prefix of the formatted line, colour codes included, empty for a line without one
      * @param text   the text of the line after the prefix, as it shows
-     * @param code   the line's color code
-     * @param color  the packed {@code 0xRRGGBBAA} starting color of the line (the sender's player color), or {@link ListBox#NO_COLOR}
+     * @param code   the line's colour code
+     * @param color  the packed {@code 0xRRGGBBAA} starting colour of the line (the sender's player colour), or {@link ListBox#NO_COLOR}
      */
     public void add(@NotNull String prefix, @NotNull ShownChatText text, int code, int color) {
         Entry entry = new Entry(prefix, text, code, color, this.entries.size());
@@ -230,7 +230,7 @@ public final class ChatHistory {
      * view.
      *
      * @param list    the dialog's list control (control {@code 1})
-     * @param measure measures a text in the list's font, in interface pixels
+     * @param measure measures a text in the list's font, in interface units
      * @param rows    the rows the list shows
      */
     public void open(@NotNull ListBox list, @NotNull ToDoubleFunction<String> measure, int rows) {

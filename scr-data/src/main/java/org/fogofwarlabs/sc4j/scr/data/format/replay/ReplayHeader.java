@@ -10,7 +10,7 @@ import java.util.List;
  */
 public final class ReplayHeader {
     /**
-     * Represents a single player slot of the game.
+     * Represents one player record of the replay header.
      */
     public static final class ReplayPlayer {
         private final int slotId;
@@ -24,11 +24,11 @@ public final class ReplayHeader {
         /**
          * Creates a {@link ReplayPlayer} instance.
          *
-         * @param slotId the stored command player index, preserving all 32 bits
-         * @param id     the recorded issuer comparison value, preserving all 32 bits
+         * @param slotId the stored player slot that recorded commands apply to, preserving all 32 bits
+         * @param id     the network player ID DWORD, preserving all 32 bits
          * @param type   the player type
          * @param race   the player race
-         * @param team   the player team
+         * @param team   the force
          * @param name   the player name
          */
         public ReplayPlayer(int slotId, int id, int type, int race, int team, @NotNull String name) {
@@ -44,16 +44,16 @@ public final class ReplayHeader {
         /**
          * Returns the first DWORD of the player record.
          * <p>
-         * The recorded-command path uses this value as its applying player index. It is not the record's position in the header list.
+         * Recorded commands apply to the player slot this value names. It is not the record's position in the header list.
          *
-         * @return the stored command player index, preserving all 32 bits
+         * @return the stored player slot that recorded commands apply to, preserving all 32 bits
          */
         public int getSlotId() {
             return this.slotId;
         }
 
         /**
-         * @return the second DWORD, compared with a command block's issuer byte without truncation
+         * @return the second DWORD, the network player ID, compared with a command block's issuer byte without truncation
          */
         public int getId() {
             return this.id;
@@ -74,7 +74,7 @@ public final class ReplayHeader {
         }
 
         /**
-         * @return the player team
+         * @return the force
          */
         public int getTeam() {
             return this.team;
@@ -325,7 +325,7 @@ public final class ReplayHeader {
      * <p>
      * The lookup reads only the header records; it does not check slot eligibility.
      *
-     * @param id the player ID
+     * @param id the network player ID DWORD
      * @return the matching player, or {@code null} if not found
      */
     public @Nullable ReplayPlayer findPlayer(int id) {

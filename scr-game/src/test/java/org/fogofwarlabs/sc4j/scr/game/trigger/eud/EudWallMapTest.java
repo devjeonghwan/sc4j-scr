@@ -47,7 +47,7 @@ final class EudWallMapTest {
     private static final int HUMAN_LOBBY_SLOT = 0;
 
     /**
-     * The Remastered function of the Protoss build button action, the action the map gives the SCV's Supply Depot button.
+     * The native function of the Protoss build button action, the action the map gives the SCV's Supply Depot button.
      */
     private static final long PROTOSS_BUILD_ACTION = 0x1403A9DE0L;
     /**

@@ -7,7 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * A tileset's foliage distribution ({@code tileset/<name>.fol}): for every megatile, the population probability and the
+ * Represents a tileset's foliage distribution ({@code tileset/<name>.fol}): for every megatile, the population probability and the
  * bit set of definitions that may grow on it.
  * <p>
  * The file is a header of three DWORDs (record count, definition count, selection bytes per record) followed by the

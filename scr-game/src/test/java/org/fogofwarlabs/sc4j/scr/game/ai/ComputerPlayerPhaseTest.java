@@ -128,15 +128,15 @@ final class ComputerPlayerPhaseTest {
      */
     private static final int UNIT_MARKER_OFFSET = 0x140;
     /**
-     * The marker value before the unit index is mixed into it.
+     * The marker value before the position of the unit in the case's unit array is mixed into it.
      */
     private static final int UNIT_MARKER = 0xFEDCBA82;
     /**
-     * The shift of the unit index that is mixed into the marker value.
+     * The shift of the array position of the unit that is mixed into the marker value.
      */
     private static final int UNIT_MARKER_SHIFT = 12;
     /**
-     * The elapsed clock ticks of the scheduler updates.
+     * The elapsed trigger clock ticks of the scheduler updates.
      */
     private static final int @NotNull [] SCHEDULER_CLOCKS = {0, 359, 360, 4500, -1};
     /**

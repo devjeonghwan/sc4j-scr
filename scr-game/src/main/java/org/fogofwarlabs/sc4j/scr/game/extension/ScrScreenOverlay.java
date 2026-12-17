@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A picture that a plugin draws over the game screen and its console: palette indices of a classic screen, rows from the top, each pixel shown
+ * A picture that a plugin draws over the game screen and its console: palette indices of an 8-bit screen, rows from the top, each pixel shown
  * once it is set. The change count grows with every change of a shown pixel.
  */
 public final class ScrScreenOverlay {

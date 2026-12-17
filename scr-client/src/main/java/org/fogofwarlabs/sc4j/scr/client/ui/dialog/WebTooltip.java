@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Draws the web pages' tooltip ({@code .ToolTip}): a black box with a {@code 1} px border in the pages' border color, corners rounded by
- * {@code 4} and a padding of {@code 5}, holding text in the pages' text color with its shadow. The sizes are CSS pixels; a scale gives the
- * interface pixels of one CSS pixel (the glue pages draw one CSS pixel as one interface pixel).
+ * Draws the web pages' tooltip ({@code .ToolTip}): a black box with a {@code 1} px border in the pages' border colour, corners rounded by
+ * {@code 4} and a padding of {@code 5}, holding text in the pages' text colour with its shadow. The sizes are CSS pixels; a scale gives the
+ * interface units of one CSS pixel (the glue pages draw one CSS pixel as one interface unit).
  * <p>
  * A plain text tooltip ({@link #draw}) holds the text wrapped at a maximum width ({@link #wrap}), left-aligned, in a box as wide as its widest
  * line; it stands above the text it belongs to, or below it when it does not fit above, inside the interface.
@@ -34,7 +34,7 @@ public final class WebTooltip {
      */
     public static final float FONT_SIZE = 8;
     /**
-     * The text color {@code #a2b1f5}.
+     * The text colour {@code #a2b1f5}.
      */
     public static final int TEXT = WebPanelStyleUtils.TEXT;
     /**
@@ -57,7 +57,7 @@ public final class WebTooltip {
     /**
      * Returns the font slot of the tooltip's own font.
      *
-     * @param scale the interface pixels of one CSS pixel
+     * @param scale the interface units of one CSS pixel
      * @return the font slot
      */
     public static int getFontSlot(float scale) {
@@ -67,8 +67,8 @@ public final class WebTooltip {
     /**
      * Returns the distance from the box's edge to its content: the border and the padding.
      *
-     * @param scale the interface pixels of one CSS pixel
-     * @return the inset in interface pixels
+     * @param scale the interface units of one CSS pixel
+     * @return the inset in interface units
      */
     public static float getInset(float scale) {
         return (PADDING + BORDER) * scale;
@@ -82,7 +82,7 @@ public final class WebTooltip {
      * @param top     the box's top
      * @param width   the box's width
      * @param height  the box's height
-     * @param scale   the interface pixels of one CSS pixel
+     * @param scale   the interface units of one CSS pixel
      */
     public static void drawBox(@NotNull DialogPainter painter, float left, float top, float width, float height, float scale) {
         WebPanelStyleUtils.drawBox(painter,

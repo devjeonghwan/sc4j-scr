@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 /**
  * Stores what each player sees of the map tiles: the storage the sight algorithm ({@link SightDescriptors#reveal}) writes. A tile's flags hold
- * one bit per player that does not see it now, at bit {@code playerIndex}, and may hold further bits that block sight (the terrain heights a
+ * one bit per player that does not see it now, at the bit of its player slot, and may hold further bits that block sight (the terrain heights a
  * ground viewer does not see past, {@link #getGroundBlockers}).
  * <p>
  * Tiles are numbered row by row from the top left: {@code row * getWidth() + column}.
@@ -36,7 +36,7 @@ public interface SightGrid {
      * Reveals a tile to players: they see it now and have explored it.
      *
      * @param tileIndex  the tile index
-     * @param playerMask the players, one bit per player index
+     * @param playerMask the players, one bit per player slot
      * @return the tile flags afterwards, which the sight test of the farther tiles reads
      */
     int revealTile(int tileIndex, int playerMask);

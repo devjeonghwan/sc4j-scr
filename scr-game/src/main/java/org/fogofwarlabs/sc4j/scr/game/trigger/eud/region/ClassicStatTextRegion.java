@@ -125,7 +125,7 @@ public final class ClassicStatTextRegion implements ClassicRegion {
     /**
      * Commits a written buffer as the game's {@code stat_txt} table; does nothing without a write.
      *
-     * @param world the world whose table the buffer becomes
+     * @param world the game whose table the buffer becomes
      */
     public void commit(@NotNull Game world) {
         if (!this.modified) {

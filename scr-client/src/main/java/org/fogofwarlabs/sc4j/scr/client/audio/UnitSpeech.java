@@ -84,7 +84,7 @@ public final class UnitSpeech {
         void talk(@NotNull Unit unit, long durationMilliseconds);
 
         /**
-         * Receives the single-player critter effect callback.
+         * Explodes a critter after repeated selection clicks in a single-player game. The default does nothing.
          *
          * @param unit the critter
          */
@@ -250,7 +250,7 @@ public final class UnitSpeech {
             this.alertCooldown--;
         }
 
-        // Attack-alert marks count down every second tick.
+        // Attack-alert marks count down every second interface tick.
         boolean due = this.markCounter == 0;
 
         this.markCounter--;

@@ -33,7 +33,7 @@ import java.util.function.Function;
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
  * <p>
- * An open dialog is a layer of the client's layer stack ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}) in the interface pixels
+ * An open dialog is a layer of the client's layer stack ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}) in the interface units
  * of its screen, a space that the screen places where it shows them ({@link org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace},
  * {@link DialogSpaceUtils#place}); the stack routes the pointer by its order and modality, and the screen places the dialog in its interface
  * ({@link #setAnchor}). The stack dispatches the dialog's input: the pointer, key and character events it hands the dialog and the moves of
@@ -78,15 +78,15 @@ public final class ScrDialog extends UiLayer {
          * Draws a plain control of the dialog.
          *
          * @param control the control
-         * @param x       the control's left edge in interface pixels, the shift included
-         * @param y       the control's top edge in interface pixels, the vertical shift included
+         * @param x       the control's left edge in interface units, the shift included
+         * @param y       the control's top edge in interface units, the vertical shift included
          * @throws IOException if a sheet frame or image the control draws cannot be read
          */
         void drawControl(@NotNull ScrControl control, float x, float y) throws IOException;
     }
 
     /**
-     * Places an open dialog where the screen that shows it puts it now, in interface pixels ({@link UiLayer#setPosition}): the glue centres
+     * Places an open dialog where the screen that shows it puts it now, in interface units ({@link UiLayer#setPosition}): the glue centres
      * its screens on the interface width, the console follows the console's placement.
      */
     @FunctionalInterface
@@ -378,8 +378,8 @@ public final class ScrDialog extends UiLayer {
      * Draws a plain control of the dialog through the procedure painter; nothing while none is set.
      *
      * @param control the control
-     * @param x       the control's left edge in interface pixels, the shift included
-     * @param y       the control's top edge in interface pixels, the vertical shift included
+     * @param x       the control's left edge in interface units, the shift included
+     * @param y       the control's top edge in interface units, the vertical shift included
      * @throws IOException if a sheet frame or image the control draws cannot be read
      */
     void drawControl(@NotNull ScrControl control, float x, float y) throws IOException {
@@ -666,7 +666,7 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
-     * Handles a pointer move while the layer holds a press and the hover goes on to another layer ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer.MoveRouting#HOVER_UNDER_POINTER}):
+     * Handles a pointer move while the layer holds a press and the hover goes on to another layer ({@link MoveRouting#HOVER_UNDER_POINTER}):
      * the move drags the pressed widget, and the layer's hover stays as the stack set it. The pointer position is relative to the layer's surface.
      *
      * @param event the pointer move

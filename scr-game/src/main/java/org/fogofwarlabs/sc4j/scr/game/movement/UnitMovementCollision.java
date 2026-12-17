@@ -170,7 +170,7 @@ public final class UnitMovementCollision {
     }
 
     /**
-     * Sets the unit immovable: stops it at its current position and clears its commanded user action flag.
+     * Sets the unit immovable: stops it at its current position, sets its immovable status and clears its commanded user action flag.
      *
      * @param unit the unit to make immovable
      */

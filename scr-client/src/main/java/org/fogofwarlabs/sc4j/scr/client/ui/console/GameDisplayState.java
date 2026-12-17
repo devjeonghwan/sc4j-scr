@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Retains the display controls, the local selection and the panel callback state of the HUD's native display panels, which the game's display
- * refreshes and the host display frames update ({@link ScrDisplayPanels}). Compatibility arrays are copied on input and produced as snapshots on
- * output; scalar fields are authoritative.
+ * refreshes and the host display frames update ({@link ScrDisplayPanels}). Supplied arrays are copied, and the getters return copies; the fields
+ * hold the state.
  */
 public final class GameDisplayState {
     /**
@@ -33,7 +33,7 @@ public final class GameDisplayState {
      */
     private static final int INITIAL_STATISTICS_IDENTITY = 16;
     /**
-     * The SHA-256 digest of the audited statistics panel definition.
+     * The SHA-256 digest of the supported statistics panel definition, whose fresh replay state this class holds.
      */
     private static final @NotNull String STATISTICS_DEFINITION_DIGEST = "91ab528ba760c255e970fe7b2e04c1ca311883ea6ee45c1f552492b7b9d93d09";
 
@@ -518,7 +518,8 @@ public final class GameDisplayState {
     }
 
     /**
-     * Refreshes the existing panel before publishing redraw flags and clearing the tooltip control identity and value.
+     * Refreshes the panel when a refresh panel identity is set, then sets the panel, portrait and statistics refresh flags and clears the tooltip
+     * control identity and value.
      *
      * @throws UnsupportedOperationException if the display refresh is not initialized
      */
@@ -564,14 +565,14 @@ public final class GameDisplayState {
     }
 
     /**
-     * Binds an initialized replay panel and the audited empty-selection statistics startup state.
+     * Binds an initialized replay panel and the empty-selection statistics state of a fresh replay.
      *
      * @param panel                the initialized replay panel
-     * @param statisticsDefinition the audited statistics resource
+     * @param statisticsDefinition the statistics panel definition
      * @param controls             the replay display controls
      * @param pointerX             the signed pointer horizontal coordinate
      * @param pointerY             the signed pointer vertical coordinate
-     * @throws UnsupportedOperationException if {@code statisticsDefinition} is not the audited statistics resource
+     * @throws UnsupportedOperationException if {@code statisticsDefinition} is not the supported statistics panel definition
      */
     public void initializeFreshReplayPanels(@NotNull StatusButtonPanel panel,
                                             byte @NotNull [] statisticsDefinition,
@@ -592,7 +593,8 @@ public final class GameDisplayState {
     }
 
     /**
-     * Refreshes replay buttons and labels before clearing the redraw flag.
+     * Refreshes the replay buttons, and the replay labels while the buttons are shown, then clears the panel redraw flag. Nothing happens outside
+     * replay mode or without a refresh panel identity.
      *
      * @param frame       the current replay frame
      * @param totalFrames the total replay frames
@@ -627,7 +629,7 @@ public final class GameDisplayState {
     }
 
     /**
-     * Supplies the statistics root and post-initialization child flags.
+     * Supplies the statistics root and the child flags after initialization.
      *
      * @param rootIdentity   the nonzero statistics root identity
      * @param childFlags     the retained child flags in sibling order
@@ -675,7 +677,7 @@ public final class GameDisplayState {
     }
 
     /**
-     * Computes a hash of the retained display state in its established contribution order.
+     * Computes a hash of the retained display state in a fixed field order.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including the retained display fields

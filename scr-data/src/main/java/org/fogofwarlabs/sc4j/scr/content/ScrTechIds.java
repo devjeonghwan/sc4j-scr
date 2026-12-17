@@ -196,18 +196,18 @@ public final class ScrTechIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is a tech ID, {@code false} otherwise
+     * @return {@code true} if the value is a tech ID or {@link #NONE}, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is a tech ID.
+     * Checks that a value is a tech ID or {@link #NONE}.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not a tech ID
+     * @throws IllegalArgumentException if the value is neither a tech ID nor {@link #NONE}
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {

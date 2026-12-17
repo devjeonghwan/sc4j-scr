@@ -85,9 +85,9 @@ final class LiveGamePauseTest {
     }
 
     /**
-     * Appends a TRIG section with one trigger for player 1: condition Always; actions Pause Game, Wait, Unpause Game.
+     * Appends a {@code TRIG} section with one trigger for player 1: condition Always; actions Pause Game, Wait, Unpause Game.
      *
-     * @param scenario the original scenario bytes
+     * @param scenario the map's scenario bytes
      * @return the scenario with the ordered pause, wait and unpause trigger
      */
     private static byte @NotNull [] appendPauseTrigger(byte @NotNull [] scenario) {

@@ -30,7 +30,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * Tests that the requirement indexes are machine state: an upgrade test of one machine's buttons, outside the ticks, builds the upgrade index
+ * Checks that the requirement indexes are machine state: an upgrade test of one machine's buttons, outside the ticks, builds the upgrade index
  * of that machine's game only, and the shared state hashes of both machines stay the same while the full state hashes and the index values
  * differ.
  */

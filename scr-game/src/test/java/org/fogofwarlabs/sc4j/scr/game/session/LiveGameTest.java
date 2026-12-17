@@ -482,7 +482,8 @@ final class LiveGameTest {
     private static LiveGame.@NotNull SavedGameHandler createSavedGameHandler(@NotNull List<byte[]> saved) {
         return new LiveGame.SavedGameHandler() {
             /**
-             * Captures the running game as a saved game on every machine executing the Save Game command.
+             * Captures the running game as a saved game on every machine executing the Save Game command, at the command's execution; the
+             * returned write stores it. The live game runs the write once the tick that executed the command is confirmed.
              * <p>
              * This fixture's write collects the name bytes.
              *
@@ -618,7 +619,7 @@ final class LiveGameTest {
         Assertions.assertFalse(counting.canDropWaitingPlayers(), "the native countdown still runs");
         Assertions.assertTrue(expired.canDropWaitingPlayers(), "the native countdown reached 0");
 
-        // A disconnected participant of the engine standard may be dropped at once, while the countdown runs to its automatic drop.
+        // Under the engine standard waiting times, a disconnected participant may be dropped at once while the countdown runs to its automatic drop.
         LiveGame disconnected = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
         WaitingPeers standard = new WaitingPeers(WaitingTimes.STANDARD, peer -> ConnectionState.DISCONNECTED);
 

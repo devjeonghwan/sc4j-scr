@@ -215,7 +215,7 @@ public final class ChatPrompt {
     }
 
     /**
-     * @return the mode the box last opened with, also after it closed (the line taken at Enter goes to these recipients)
+     * @return the mode the prompt last opened with, also after it closed (the line taken at Enter goes to these recipients)
      */
     int getLastMode() {
         return this.mode;

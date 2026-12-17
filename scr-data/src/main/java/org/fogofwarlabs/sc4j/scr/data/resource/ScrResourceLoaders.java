@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the loaders of the SC:R file formats: each reads one resource from the files of any store, the CASC storage of the installation or the
+ * Holds the loaders of the native file formats: each reads one resource from the files of any store, the CASC storage of the installation or the
  * loose files of a mod overlay. A path names the file of the resource; a loader whose resource spans several files takes the common path
  * without extension.
  */

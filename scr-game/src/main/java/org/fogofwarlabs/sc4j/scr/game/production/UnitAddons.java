@@ -92,9 +92,9 @@ public final class UnitAddons {
     /**
      * Cancels the selected building's incomplete add-on.
      *
-     * @param owner            the command player
+     * @param owner            the commanding player
      * @param instructionLimit the cancellation budget
-     * @return {@code true} if an add-on was canceled, {@code false} otherwise
+     * @return {@code true} if an add-on was cancelled, {@code false} otherwise
      * @throws UnsupportedOperationException if selection storage is absent
      */
     public boolean cancelSelected(int owner, int instructionLimit) {

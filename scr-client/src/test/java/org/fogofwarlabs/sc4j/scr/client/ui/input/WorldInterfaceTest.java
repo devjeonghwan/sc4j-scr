@@ -883,7 +883,10 @@ final class WorldInterfaceTest {
 
             game.getInterfaceLink().setLocalSelection(new LocalSelection() {
                 /**
-                 * Records the two offspring of a hatched egg.
+                 * Adds the second offspring of a hatched egg to the first free local selection slot when the egg was selected; leaves a full
+                 * selection unchanged and sends no sound.
+                 * <p>
+                 * The recording selection records the two offspring instead.
                  *
                  * @param egg    the unit that hatched (the first offspring keeps the egg's unit)
                  * @param second the second offspring
@@ -903,7 +906,9 @@ final class WorldInterfaceTest {
                 }
 
                 /**
-                 * Accepts a raw slot write without storing it.
+                 * Sets one local selection slot directly without a command or sound; the console shows it on the next refresh.
+                 * <p>
+                 * The recording selection does not store it.
                  *
                  * @param position  the slot from {@code 0} through {@code 11}
                  * @param poolIndex the pool index of the unit to store, or {@code 0} for an empty slot

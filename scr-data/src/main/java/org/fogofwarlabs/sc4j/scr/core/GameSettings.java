@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.core;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Represents established game setup values used by resource and unit initialization.
+ * Holds the game setup values that the resource and start unit setup read: victory condition, resource setting, starting minerals,
+ * initial unit setting, per-player melee start unit flags and tournament mode.
  */
 public class GameSettings {
     private final int victoryCondition;
@@ -77,7 +78,7 @@ public class GameSettings {
      * Checks whether the game setup requests melee starting units for a player slot.
      *
      * @param playerSlot the player slot ({@code 0}-{@code 7})
-     * @return {@code true} if melee starting units are requested, {@code false} otherwise
+     * @return {@code true} if the slot is inside the flag array and melee starting units are requested, {@code false} otherwise
      */
     public final boolean createsMeleeUnitsForPlayer(int playerSlot) {
         return playerSlot >= 0 && playerSlot < this.createMeleeUnitsForPlayer.length && this.createMeleeUnitsForPlayer[playerSlot];

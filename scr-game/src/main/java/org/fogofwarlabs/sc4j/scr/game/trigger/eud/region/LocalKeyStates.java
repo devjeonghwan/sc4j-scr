@@ -12,10 +12,10 @@ import java.util.Arrays;
 
 /**
  * Local keyboard input exposed through classic regions: unsigned key-state bytes indexed by virtual-key code, and
- * separately supplied pressed flags for asynchronous reads. The byte state is unknown until supplied; reads then fail.
- * These values belong to the local interface and are independent of simulation state.
+ * separately supplied pressed flags for asynchronous reads. The byte state is unknown until supplied, and a read before then throws
+ * {@link UnsupportedOperationException}. These values belong to the local interface and are independent of simulation state.
  * <p>
- * The key states are a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick reads the key states its first
+ * The key states are a per-frame machine input of the game ({@link #writeMachineInputs}): a rerun of a frame reads the key states its first
  * run read.
  */
 public final class LocalKeyStates implements MachineInputSource {
@@ -61,7 +61,7 @@ public final class LocalKeyStates implements MachineInputSource {
     }
 
     /**
-     * Sets the asynchronous pressed flag read for the keys {@code 0x30..0x3B}.
+     * Sets the asynchronous pressed flag of a key. The key-state region reads the flags of the keys {@code 0x30..0x3B}.
      *
      * @param key     the virtual-key code in {@code 0..0xFF}
      * @param pressed whether the key is down

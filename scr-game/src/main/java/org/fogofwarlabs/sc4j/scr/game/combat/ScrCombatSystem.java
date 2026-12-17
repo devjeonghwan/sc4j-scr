@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Serves the SC:R targeting rules ({@link UnitTargeting}) as the engine {@link CombatSystem}: attack gates, weapon range, the weapon of a target
  * kind, target acquisition, the pursuit of an attack target ({@link UnitAttack#tryFollowTarget}), weapon fire ({@link UnitAttack#fireWeapon}) and
- * damage after armor and shields ({@link UnitDamage#dealUnitDamage}). The view holds no state and is no state hash contributor.
+ * damage after armor and shields ({@link UnitDamage#dealUnitDamage}). The system holds no state and contributes nothing to the state hash.
  * <p>
  * The weapon mounts of a unit are its {@code units.dat} ground weapon and air weapon, in that order, each present only if the unit has it; a
  * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's hit points DWORD. The engine
@@ -58,7 +58,7 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the hit points of a unit. The standard combat system keeps
+     * Returns the hit points of a unit. {@link org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem} keeps
      * {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits.
      *
      * @param unit the unit
@@ -304,7 +304,7 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Deals damage to a unit without armor or damage layers; a unit whose hit points run out dies.
+     * Deals damage to a unit, ignoring armor and damage layers; a unit whose hit points run out dies.
      *
      * @param targetUnit   the damaged unit
      * @param amount       the damage, in the implementation's fixed-point unit

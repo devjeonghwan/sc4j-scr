@@ -7,8 +7,9 @@ import java.util.Arrays;
 
 /**
  * Fills the portrait canvas with procedural static from the shared portrait generator.
- * A restart keeps full noise until a clip becomes available. Showing the first clip frame clears the pending state.
- * Ticks raise the transparent-pixel threshold; redraws consume generator values only when the canvas is dirty.
+ * A restart draws full noise while the new clip is not ready, and the first frame of the new clip sets the level to {@code 50}.
+ * Every other {@link #tick} raises the level, the percent of transparent pixels, until {@link #CLEAR_LEVEL}.
+ * A redraw consumes generator values only when the canvas is dirty.
  */
 public final class PortraitStatic {
     /**
@@ -24,7 +25,7 @@ public final class PortraitStatic {
      */
     public static final int CLEAR_LEVEL = 80;
     /**
-     * The grays of the color table, white to black.
+     * The grays of the colour table, white to black.
      */
     public static final int @NotNull [] GRAYS = {
             0xFFFFFF, 0xE0E0E0, 0xD0D0D0, 0xC0C0C0, 0xB0B0B0, 0xA0A0A0, 0x909090, 0x808080,
@@ -102,9 +103,9 @@ public final class PortraitStatic {
     }
 
     /**
-     * Sets the color table: the palette entries nearest to {@link #GRAYS}.
+     * Sets the colour table: the palette entries nearest to {@link #GRAYS}.
      *
-     * @param colors the packed {@code 0xRRGGBBAA} colors in the order of {@link #GRAYS}
+     * @param colors the packed {@code 0xRRGGBBAA} colours in the order of {@link #GRAYS}
      */
     public void setColors(int @NotNull [] colors) {
         System.arraycopy(colors, 0, this.colors, 0, this.colors.length);
@@ -135,7 +136,7 @@ public final class PortraitStatic {
     }
 
     /**
-     * Advances the static by one firing of timer {@code 2}, which runs while the portrait control is visible and shows a portrait.
+     * Advances the static by one firing of {@link #TIMER}, which runs while the portrait control is visible and shows a portrait.
      * A pending static with the clip not ready is redrawn unchanged; otherwise the level rises by {@code 10} until {@code 80}.
      *
      * @param clipLoaded whether the clip is ready

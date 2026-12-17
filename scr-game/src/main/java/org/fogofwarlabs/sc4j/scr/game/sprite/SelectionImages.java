@@ -43,10 +43,10 @@ import java.util.List;
  * <p>
  * The nodes follow the local player only: the local selection array, the flash timer while the sprite is visible to the local comparison mask, and
  * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}), the flash timer and the selection index are the
- * view marks of the sprite, machine columns of the sprite pool ({@link SpriteViewMarks}), which the shared state hash leaves out. The colors come
+ * view marks of the sprite, machine columns of the sprite pool ({@link SpriteViewMarks}), which the shared state hash leaves out. The colours come
  * from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and {@link #COLOR_ENEMY}), which
  * {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking the nodes again in the new
- * colors.
+ * colours.
  * <p>
  * The local section of a snapshot holds the linked nodes: the sprite, the position in its image list, the image type, the offsets and the
  * drawing values of each ({@link #writeLocalSnapshot}). A restore that reads the local section links these nodes again as they were
@@ -63,15 +63,15 @@ public final class SelectionImages implements LocalSnapshotContributor {
      */
     public static final int HEALTH_BAR_CAPACITY = 12;
     /**
-     * The circle color of the local player's units, and of every player's units in a replay except the neutral player.
+     * The circle colour of the local player's units, and of every player's units in a replay except the neutral player.
      */
     public static final int COLOR_OWN = 0;
     /**
-     * The circle color of the units of a player the local player is allied to, and of the neutral player in a replay.
+     * The circle colour of the units of a player the local player is allied to, and of the neutral player in a replay.
      */
     public static final int COLOR_ALLIED = 1;
     /**
-     * The circle color of the other players' units.
+     * The circle colour of the other players' units.
      */
     public static final int COLOR_ENEMY = 2;
     /**
@@ -146,7 +146,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
          * @param offsetX       the x offset of the node in pixels
          * @param offsetY       the y offset of the node in pixels
          * @param modifier      the drawing function: {@link SpriteImage#MODIFIER_HEALTH_BAR} or {@link SpriteImage#MODIFIER_SELECTION_CIRCLE}
-         * @param modifierData1 the first value of the drawing function: the circle color or the unit pool index of the health bar
+         * @param modifierData1 the first value of the drawing function: the circle colour or the unit pool index of the health bar
          */
         private LinkedNode(@NotNull Sprite sprite, int position, int imageTypeId, int offsetX, int offsetY, int modifier, int modifierData1) {
             this.sprite   = sprite;
@@ -299,10 +299,10 @@ public final class SelectionImages implements LocalSnapshotContributor {
     }
 
     /**
-     * Reads the circle color of an owner from the local relation table ({@link #updateLocalRelations}).
+     * Reads the circle colour of an owner from the local relation table ({@link #updateLocalRelations}).
      *
      * @param owner the owner of the unit or sprite, from {@code 0} through {@code 11}
-     * @return the circle color
+     * @return the circle colour
      */
     public int getCircleColor(int owner) {
         return this.game.getGameContext().getLocalRelation(owner);
@@ -310,7 +310,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
 
 
     /**
-     * Rebuilds the local relation table and links the nodes again in its colors. In a replay every player is {@link #COLOR_OWN} but the neutral
+     * Rebuilds the local relation table and links the nodes again in its colours. In a replay every player is {@link #COLOR_OWN} but the neutral
      * player, who is {@link #COLOR_ALLIED}; in a game the local player is {@link #COLOR_OWN}, a player the local player's alliance row names
      * {@link #COLOR_ALLIED} and every other player {@link #COLOR_ENEMY}. Then every unit of the local selection array up to the first empty slot that
      * the local player does not own (every unit in a replay) is deselected and selected again in its slot, and in a team game every such unit of the
@@ -410,7 +410,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
 
     /**
      * Selects a unit of the local selection: an invincible unit shows only the solid circle, others the health bar and the solid circle, in the unit
-     * owner's circle color.
+     * owner's circle colour.
      *
      * @param unit           the selected unit
      * @param selectionIndex the slot of the unit in the local selection array
@@ -467,7 +467,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      *
      * @param sprite         the sprite
      * @param selectionIndex the slot in the local selection array
-     * @param color          the circle color
+     * @param color          the circle colour
      */
     public void select(@NotNull Sprite sprite, int selectionIndex, int color) {
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
@@ -485,7 +485,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      * Deselects a selected sprite: clears {@link Sprite#FLAG_SELECTED}, unlinks the first health bar from the head and then the solid circle.
      *
      * @param sprite the sprite
-     * @return the color of the removed solid circle, or {@code 0}
+     * @return the colour of the removed solid circle, or {@code 0}
      */
     public int deselect(@NotNull Sprite sprite) {
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) == 0) {
@@ -510,7 +510,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      * {@link Sprite#FLAG_SELECTION_CIRCLE} stays cleared.
      *
      * @param sprite the sprite
-     * @param color  the circle color
+     * @param color  the circle colour
      */
     public void showSelectionCircle(@NotNull Sprite sprite, int color) {
         if ((sprite.getFlags() & Sprite.FLAG_SELECTION_CIRCLE) == 0 && this.createCircle(sprite, color, ImageIds.SELECTION_CIRCLE_22PIXELS) != null) {
@@ -522,7 +522,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      * Hides the solid circle: clears {@link Sprite#FLAG_SELECTION_CIRCLE} and unlinks the first solid circle from the tail.
      *
      * @param sprite the sprite
-     * @return the color of the removed circle, or {@code 0}
+     * @return the colour of the removed circle, or {@code 0}
      */
     public int hideSelectionCircle(@NotNull Sprite sprite) {
         if ((sprite.getFlags() & Sprite.FLAG_SELECTION_CIRCLE) == 0) {
@@ -539,7 +539,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      * count to one, or wraps it to zero, links a dashed circle; when no circle node is free the count is cleared.
      *
      * @param sprite   the sprite
-     * @param color    the circle color
+     * @param color    the circle colour
      * @param teamSize the slots of a team, or {@code 0} outside a team game
      */
     public void addTeamMark(@NotNull Sprite sprite, int color, int teamSize) {
@@ -583,7 +583,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      * Clears every team mark and unlinks the first dashed circle from the tail.
      *
      * @param sprite the sprite
-     * @return the color of the removed circle, or {@code 0}
+     * @return the colour of the removed circle, or {@code 0}
      */
     public int clearTeamMarks(@NotNull Sprite sprite) {
         if ((sprite.getFlags() & TEAM_MARK_MASK) == 0) {
@@ -597,7 +597,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
 
     /**
      * Counts a running flash timer down by one frame and shows or hides the solid circle: the timer stops at once when the sprite is not visible to
-     * the local comparison mask ({@link LocalVision#getComparisonMask}); the circle shows in the owner's circle color while timer bit {@code 3} is
+     * the local comparison mask ({@link LocalVision#getComparisonMask}); the circle shows in the owner's circle colour while timer bit {@code 3} is
      * set, and at zero while the sprite is selected, and is hidden otherwise.
      *
      * @param sprite the sprite
@@ -658,7 +658,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
     /**
      * Replaces the images of a sprite around its selection nodes: unlinks the health bar and the circles, runs the replacement, then links the nodes
      * again. The health bar comes back with the solid circle only when both were shown; the team mark count is counted up again from zero with the
-     * color of the removed dashed circle.
+     * colour of the removed dashed circle.
      *
      * @param sprite      the sprite
      * @param replacement the replacement of the sprite's images, which leaves at least one image
@@ -915,10 +915,10 @@ public final class SelectionImages implements LocalSnapshotContributor {
 
     /**
      * Links a circle node: just above the tail image when it draws a shadow, otherwise below it as the new tail. The circle takes the sprite type's
-     * circle size and vertical offset, keeps its color in the modifier data and runs its Init script.
+     * circle size and vertical offset, keeps its colour in the modifier data and runs its Init script.
      *
      * @param sprite     the sprite
-     * @param color      the circle color
+     * @param color      the circle colour
      * @param firstImage {@link ImageIds#SELECTION_CIRCLE_22PIXELS} or {@link ImageIds#SELECTION_CIRCLE_DASHED_22PIXELS}
      * @return the linked circle, or {@code null} when no circle node is free
      * @throws IllegalStateException if the sprite has no image
@@ -1023,7 +1023,7 @@ public final class SelectionImages implements LocalSnapshotContributor {
      *
      * @param sprite     the sprite
      * @param firstImage the first image of the kind
-     * @return the color of the removed circle, or {@code 0} when the list holds none
+     * @return the colour of the removed circle, or {@code 0} when the list holds none
      */
     private int destroyCircle(@NotNull Sprite sprite, int firstImage) {
         SpriteImage circle = findCircle(sprite, firstImage);

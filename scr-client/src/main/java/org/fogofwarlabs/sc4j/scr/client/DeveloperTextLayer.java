@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Holds the developer text lines of the client frame (the replay load failure, the drop prompt, the loading caption, status lines), draws them
- * in interface-font text after the world frame and then forgets them.
+ * in interface-font text over the drawn world and then forgets them.
  */
 final class DeveloperTextLayer {
     /**
@@ -36,7 +36,7 @@ final class DeveloperTextLayer {
          * @param x      the left screen coordinate
          * @param y      the top screen coordinate
          * @param height the text height
-         * @param color  the packed color
+         * @param color  the packed colour
          */
         private Line(@NotNull String text, float x, float y, float height, int color) {
             this.text = text;
@@ -60,13 +60,13 @@ final class DeveloperTextLayer {
 
 
     /**
-     * Queues interface-font text to draw after the world frame.
+     * Queues interface-font text to draw over the world in this client frame.
      *
      * @param text  the displayed text
      * @param x     the left screen coordinate
      * @param y     the top screen coordinate
      * @param size  the scale multiplied by {@value #TEXT_UNITS} to obtain the text height
-     * @param color the packed color
+     * @param color the packed colour
      */
     void queue(@NotNull String text, float x, float y, float size, int color) {
         this.lines.add(new Line(text, x, y, size * TEXT_UNITS, color));

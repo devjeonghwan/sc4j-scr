@@ -19,7 +19,7 @@ import java.io.IOException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Checks that the Turn Rate and Dynamic Turn Rate commands set the turn rate, refill the turn timeouts and set the latency silently.
+ * Checks that the Turn Rate and Dynamic Turn Rate commands set the turns per second, refill the turn timeouts and set the latency silently.
  */
 @RequiresInstallation
 final class LiveGameNetworkTurnRateTest {

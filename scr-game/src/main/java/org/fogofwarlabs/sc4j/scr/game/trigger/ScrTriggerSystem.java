@@ -108,7 +108,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param replayMode        the replay flag DWORD: nonzero while replaying, {@code 0} in a live game
      * @param phaseGate         the game-paused DWORD
      * @param enabledWhileGated the trigger pause BYTE
-     * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or memory address is unsupported
+     * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or classic address is unsupported
      */
     public static void update(@NotNull ScrTriggerContext context, int frameDuration, int replayMode, int phaseGate, int enabledWhileGated) {
         update(context, frameDuration, replayMode, phaseGate, enabledWhileGated, null, 0);
@@ -131,8 +131,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param phaseGate         the game-paused DWORD
      * @param enabledWhileGated the trigger pause BYTE
      * @param world             the world whose players a trigger defeat removes and whose outcome a draw decides, or {@code null} when unavailable
-     * @param instructionLimit  the order and animation script budget for player removal
-     * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or memory address is unsupported
+     * @param instructionLimit  the order and iscript budget for player removal
+     * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or classic address is unsupported
      */
     public static void update(@NotNull ScrTriggerContext context,
                               int frameDuration,
@@ -375,7 +375,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      *
      * @param context          the trigger context
      * @param world            the world that commits the results and whose players a defeat removes, or {@code null} when unavailable
-     * @param instructionLimit the order and animation script budget for player removal
+     * @param instructionLimit the order and iscript budget for player removal
      * @throws UnsupportedOperationException if a player is defeated without a world
      */
     private static void propagateResults(@NotNull ScrTriggerContext context, @Nullable Game world, int instructionLimit) {
@@ -616,7 +616,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * Creates a unit as the trigger actions and the aiscript {@code create_unit} do
+     * Creates a unit as the trigger actions and the AI script opcode {@code create_unit} do
      * ({@link TriggerUnitActions#createUnit(int, int, int, int, int)}).
      *
      * @param unitType         the {@code units.dat} type

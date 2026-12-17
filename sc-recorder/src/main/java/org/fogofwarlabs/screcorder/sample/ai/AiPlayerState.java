@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Stores immutable AI route, player and region state for one owner slot.
+ * Stores immutable AI route, player and region state for one player slot.
  */
 public final class AiPlayerState {
     /**
@@ -32,7 +32,7 @@ public final class AiPlayerState {
     /**
      * Creates a {@link AiPlayerState} instance.
      *
-     * @param owner               the owner slot
+     * @param owner               the owner player slot
      * @param routeClock          the unsigned route cache clock
      * @param routeSource         the signed route cache source
      * @param routeMarks          the route marker bytes, copied on construction
@@ -61,7 +61,7 @@ public final class AiPlayerState {
 
 
     /**
-     * @return the owner slot
+     * @return the owner player slot
      */
     public int getOwner() {
         return this.owner;

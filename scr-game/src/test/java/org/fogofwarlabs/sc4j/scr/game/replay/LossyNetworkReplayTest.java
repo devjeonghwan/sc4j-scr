@@ -50,7 +50,7 @@ final class LossyNetworkReplayTest {
      */
     private static final int CORPUS_STRIDE = 40;
     /**
-     * The step in path order between the read original replays, until enough of each game type are found.
+     * The step in path order between the read STARDATA replays, until enough of each game type are found.
      */
     private static final int ORIGINAL_STRIDE = 1000;
     private static final int ORIGINAL_MELEE_COUNT = 2;
@@ -141,7 +141,7 @@ final class LossyNetworkReplayTest {
 
     /**
      * Picks the replays of the corpus run: every {@value #CORPUS_STRIDE}th replay of the replay corpus, the first {@value #ORIGINAL_MELEE_COUNT}
-     * melee and {@value #ORIGINAL_USE_MAP_SETTINGS_COUNT} Use Map Settings replays of every {@value #ORIGINAL_STRIDE}th original replay, and the
+     * melee and {@value #ORIGINAL_USE_MAP_SETTINGS_COUNT} Use Map Settings replays of every {@value #ORIGINAL_STRIDE}th STARDATA replay, and the
      * EUD replay of the test resources.
      *
      * @return the replays, each with its test name

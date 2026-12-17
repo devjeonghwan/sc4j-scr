@@ -507,7 +507,7 @@ final class HotkeyPanelModel {
         }
 
         /**
-         * @return the {@code units.dat} type: the {@code n} of the page's {@code FIRST_UNIT_STRING_n} and of its icon
+         * @return the unit type id: the {@code n} of the page's {@code FIRST_UNIT_STRING_n} and of its icon
          */
         int getUnitType() {
             return this.unitType;

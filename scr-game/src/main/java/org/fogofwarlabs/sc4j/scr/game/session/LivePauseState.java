@@ -158,7 +158,7 @@ final class LivePauseState implements PauseState, SnapshotContributor {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the network state, the human records, the present humans, the pausing slot, the turn steps, the frame and the turn rate.
+     * Writes the network state, the human records, the present humans, the pausing slot, the turn steps, the frame and the turns per second.
      *
      * @param writer the writer of the snapshot
      */

@@ -17,7 +17,7 @@ import java.util.Map;
  * takes its terrain from the native parts up to the map tile array ({@link SaveGameFile#readMapTiles}), so the game parts of a layout also start
  * with the terrain overlay, the creep recession and the map arrays in their native form.
  * <p>
- * A layout may add tagged parts of its own after the trailer parts of SC:R ({@link #createModParts}) and reads them back at two points of a
+ * A layout may add tagged parts of its own after the trailer's own parts ({@link #createModParts}) and reads them back at two points of a
  * load: before the pool parts ({@link #readLeadingModParts}) and after the trailer ({@link #readTrailingModParts}). The native layout adds none.
  */
 public interface SaveLayout {
@@ -34,8 +34,9 @@ public interface SaveLayout {
     @NotNull List<@NotNull SaveSection> createWorldParts();
 
     /**
-     * Creates the tagged parts the layout adds after the trailer parts of SC:R ({@link TrailerSection#isModPartTag}), before anything of the
-     * game is written or changed ({@link SaveGameUtils#write}); a failure fails the save after the game changed as a written save changes it.
+     * Creates the tagged parts the layout adds after the trailer's own parts ({@link TrailerSection#isModPartTag}). {@link SaveGameUtils#write}
+     * calls it before it writes or changes anything. When it throws, the file is written without the parts and the save then fails, so the game
+     * changes as on every save.
      *
      * @param context the running game
      * @return the parts by tag, in file order

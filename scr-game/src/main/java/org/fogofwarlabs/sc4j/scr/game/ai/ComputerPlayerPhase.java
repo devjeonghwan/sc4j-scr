@@ -44,7 +44,7 @@ import java.util.function.Consumer;
 import java.util.function.IntFunction;
 
 /**
- * Owns the computer-player records and executes their scheduler.
+ * Owns the computer-player records and runs their scheduler.
  * <p>
  * The phase owns the per-player records, the region records, the script records, and the town, worker and building
  * pools.
@@ -125,7 +125,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     static final int NO_REGION = REGION_CAPACITY;
 
     /**
-     * The retained scheduler DWORDs, in the order of the constructor's {@code counters}.
+     * The positions of the scheduler DWORDs in the constructor's {@code counters}.
      */
     private static final int COUNTER_PLAYER_UPDATE_COUNTDOWN = 0;
     private static final int COUNTER_UNIT_STATUS_REFRESH_COUNTDOWN = 1;
@@ -171,7 +171,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private static final int REGION_DEFENSE_START_CLOCK = 10;
 
     /**
-     * The elapsed clock after which the strength comparison runs ({@code 359} ticks).
+     * The elapsed clock after which the strength comparison runs ({@code 359} clock ticks).
      */
     private static final int STRENGTH_COMPARISON_START_CLOCK = 0x167;
     /**
@@ -223,7 +223,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      */
     private static final int EXPANSION_CHOKE_DEPTH = 2;
     /**
-     * The elapsed clock after which a new Bunker gets empty Siege Tank and Ghost guards ({@code 60} ticks).
+     * The elapsed clock after which a new Bunker gets empty Siege Tank and Ghost guards ({@code 60} clock ticks).
      */
     private static final int BUNKER_GUARD_START_CLOCK = 0x3C;
     /**
@@ -278,7 +278,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private static final int DEPOT_REGION_COOLDOWN = 0x2D;
 
     /**
-     * Marks a deferred production failure. Reading the last error derives its non-negative failure code from the retained
+     * Marks a deferred production failure. Reading the last error derives its non-negative failure code from the stored
      * producer and type.
      */
     private static final int UNREPRESENTED_PRODUCTION_ERROR = -1;
@@ -504,7 +504,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private int interceptorAlertFrame;
     /**
      * The forced argument stored by the Irradiate, Spawn Broodlings, Maelstrom and Psionic Storm searches; the Ensnare,
-     * Plague and Stasis callbacks read the stale value.
+     * Plague and Stasis searches read the value stored last.
      */
     private boolean spellSearchForced;
 
@@ -518,15 +518,15 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private @Nullable ComputerUnitRecord firstFreeBuildingRecord;
 
     /**
-     * Creates a {@link ComputerPlayerPhase} instance with the retained scheduler and regional strength fields.
+     * Creates a {@link ComputerPlayerPhase} instance with the given scheduler counters and regional strengths.
      * <p>
      * The counters are, in order: the player update countdown, the unit status refresh countdown, cycle and request,
      * the regional strength player and region cursors, the player update cursor and the town update player cursor.
      * Fresh initialization stores {@code 60, 15, 6, 0, 0, 0, 0, 0}, with zero regional strengths and empty lists.
      *
      * @param game              the game this phase belongs to
-     * @param regionCount       the original signed WORD region count
-     * @param counters          the eight retained scheduler DWORDs
+     * @param regionCount       the region count, {@code 1..2500}
+     * @param counters          the eight scheduler DWORDs
      * @param regionalStrengths the packed regional strengths, in player-major order
      * @throws IllegalArgumentException if the region count, the array lengths or a cursor is outside its range
      */
@@ -632,7 +632,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * @param playerIndex the player index in {@code 0..7}
+     * @param playerIndex the player slot in {@code 0..7}
      * @param regionIndex the region index below the configured region count
      * @return the packed regional ground and air strength values
      * @throws IndexOutOfBoundsException if either index is outside its domain
@@ -659,7 +659,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * @return the animation script instruction budget of the current update, used by orders issued from computer routines
+     * @return the iscript budget of the current update, used by orders issued from computer routines
      */
     public int getInstructionLimit() {
         return this.instructionLimit;
@@ -900,7 +900,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * Applies the technology-use test for the unit's owner, which stores its failure code (or {@code 0}) as the last
      * error.
      * <p>
-     * The last error changes only after requirement processing returns; invalid technology IDs return before the game-data read.
+     * The last error changes only when the test returns. An invalid technology ID fails the test without reading the game data.
      *
      * @param unit       the unit to use the technology
      * @param technology the technology
@@ -915,7 +915,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Returns whether the owner needs power: no Pylon is in construction and a live unit with
+     * Tests whether the owner needs power: no Pylon is in construction and a live unit with
      * {@link UnitStatusFlags#DISABLED} status stands in a quiet region.
      *
      * @param owner the owner in {@code 0..7}
@@ -957,7 +957,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Returns whether an enemy grounded building is reachable on the ground from the position.
+     * Tests whether an enemy grounded building is reachable on the ground from the position.
      *
      * @param owner     the owner
      * @param positionX the position x coordinate
@@ -997,7 +997,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * location; otherwise every player record gets the campaign flag and no script starts.
      *
      * @param meleeScripts whether the Melee scripts start
-     * @throws IOException                   if either original program cannot be read
+     * @throws IOException                   if either AI script program cannot be read
      * @throws IllegalStateException         if a Melee computer has no resolved race, no expansion mode, a start location of another player, or no startable script
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the game has no unit strength tables
@@ -1943,8 +1943,8 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * defends its chokes.
      *
      * @param owner            the owner
-     * @param positionX        the town horizontal pixel
-     * @param positionY        the town vertical pixel
+     * @param positionX        the town x coordinate in map pixels
+     * @param positionY        the town y coordinate in map pixels
      * @param resourceArea     the script flags shifted right by three
      * @param instructionLimit the iscript budget for issued orders
      * @return the created town, or {@code null} if the owner has no units or the pool is exhausted
@@ -2340,7 +2340,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Gives the computer AI a unit that no computer producer made: the unit creation wrapper (trigger Create Unit and
+     * Gives the computer player a unit that no computer producer made: the unit creation wrapper (trigger Create Unit and
      * aiscript {@code create_unit}) calls it for every created unit and the owner change for the new owner. For an owner
      * below {@link PlayerTable#PLAYABLE_PLAYER_SLOTS}, a Medic is tracked; a type with the {@code units.dat} AI Internal flag
      * {@link UnitComputerFlags#TOWN_UNIT} joins the first town of its computer owner; any other type of a computer owner
@@ -3067,10 +3067,10 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
 
     /**
      * Registers a preplaced map unit of a computer player as a guard, as the preplaced unit constructor does after a
-     * successful completion. Map units are created before this phase exists; replaying the registrations in creation
-     * order on the fresh guard pools gives the same records.
+     * successful completion. Map units are created before this phase exists. The caller registers them afterwards in creation order on
+     * the fresh guard pools, which gives the guard records of a registration at creation.
      * <p>
-     * A missing or noncomputer player returns before the data read.
+     * A unit of a missing or non-computer player adds no guard and reads no game data.
      *
      * @param unit the completed preplaced unit
      */

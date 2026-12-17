@@ -77,7 +77,7 @@ final class DdsGrpFileTest {
 
             Assertions.assertEquals(classicEdges.getFrameCount(), highResolutionEdges.getFrameCount());
 
-            // HD creep-edge frames cover the classic frame rectangle at four times the size, padded to block sizes and kept
+            // HD creep-edge frames cover the SD frame rectangle at four times the size, padded to block sizes and kept
             // inside the 128-pixel tile.
             for (int frameIndex = 0; frameIndex < highResolutionEdges.getFrameCount(); frameIndex++) {
                 Assertions.assertTrue(highResolutionEdges.getFrameWidth(frameIndex) <= HD_TILE_SIZE &&

@@ -14,7 +14,7 @@ import java.util.Arrays;
 /**
  * Writes the own byte storage of a region of the EUD emulation to state snapshots. Storage that holds the bytes it was created with is written
  * as the SHA-256 digest of those bytes ({@link DigestUtils#sha256}), which the reader checks against the bytes its own storage was created with;
- * storage that a write changed, and storage no longer than a digest, is written whole.
+ * storage that a write changed, and storage of at most the digest length, is written whole.
  * <p>
  * The region calls {@link #prepareWrite()} before each write, which keeps a copy of the created bytes before the first write changes them.
  * <p>

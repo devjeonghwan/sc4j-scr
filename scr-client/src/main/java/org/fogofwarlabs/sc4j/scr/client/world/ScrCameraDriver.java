@@ -47,7 +47,7 @@ public final class ScrCameraDriver implements CameraDriver {
     private static final int @NotNull [] NO_KEY_DIRECTION = {0, 0};
 
     /**
-     * The alignment of a Center View target in pixels.
+     * The alignment of a Center View target in map pixels.
      */
     private static final int CENTER_VIEW_ALIGNMENT = 8;
     /**
@@ -177,8 +177,7 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Moves the camera for one interface tick. The screen calls it once for each due interface tick before {@link #update}. The default moves
-     * nothing.
+     * Moves the camera for one interface tick. The screen calls it once for each due interface tick before {@link #update}.
      * <p>
      * The edge scroll runs on during a drag.
      *

@@ -38,7 +38,7 @@ final class LobbyTableTest {
     private static final int NO_SLOT = -1;
 
     /**
-     * The generated scenarios' tileset (platform, which hides the colors {@code 0x14} and {@code 0x15}) and size in tiles, as the recorded
+     * The generated scenarios' tileset (platform, which hides the colours {@code 0x14} and {@code 0x15}) and size in tiles, as the recorded
      * map's.
      */
     private static final int TILESET = 1;
@@ -90,7 +90,7 @@ final class LobbyTableTest {
     ));
 
     /**
-     * The {@code CRGB} section: eight RGB triples, then eight color modes.
+     * The {@code CRGB} section: eight RGB triples, then eight colour modes.
      */
     private static final int CRGB_SIZE = 32;
     private static final int CRGB_MODES = 24;
@@ -100,8 +100,8 @@ final class LobbyTableTest {
     private static final int CRGB_MAP_COLOR = 2;
     private static final int CRGB_COLOR_INDEX = 3;
     /**
-     * The slots of the generated {@code CRGB} section: the map's own color, a color index, a random color, the player's choice and a color
-     * index past the last color.
+     * The slots of the generated {@code CRGB} section: the map's own colour, a colour index, a random colour, the player's choice and a colour
+     * index past the last colour.
      */
     private static final int MAP_COLOR_SLOT = 0;
     private static final int COLOR_INDEX_SLOT = 1;
@@ -127,7 +127,7 @@ final class LobbyTableTest {
     private static final int BOTTOM_FORCE = 2;
 
     /**
-     * The colors of the color check: the reserved color, the platform's hidden colors, a color and its similar colors, and other free colors.
+     * The colours of the colour check: the reserved colour, the platform's hidden colours, a colour and its similar colours, and other free colours.
      */
     private static final int RESERVED_COLOR = 0xE;
     private static final int FIRST_HIDDEN_COLOR = 0x14;

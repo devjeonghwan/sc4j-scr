@@ -18,7 +18,7 @@ public final class TriggerEvents {
     /**
      * Display Text Message or the text of a Transmission: {@code first} is the map string index, {@code second} is
      * {@code 1} when {@link TriggerFlags#ACTION_ALWAYS_DISPLAY} forces display regardless of the subtitle option, {@code third} is a minimum
-     * display time in milliseconds ({@code 0} for Display Text).
+     * display time in milliseconds ({@code 0} for Display Text Message).
      */
     public static final int TEXT = 1;
     /**
@@ -50,7 +50,7 @@ public final class TriggerEvents {
      */
     public static final int GAME_PAUSE = 8;
     /**
-     * Transmission or Talking Portrait talking portrait: {@code first} is the unit type, {@code second} and {@code third}
+     * The talking portrait of a Transmission or Talking Portrait: {@code first} is the unit type, {@code second} and {@code third}
      * the speaking unit's sprite position ({@link #NO_POSITION} when no unit of the type is in the location, and for
      * Talking Portrait), {@code fourth} the duration in milliseconds.
      */
@@ -60,12 +60,12 @@ public final class TriggerEvents {
      */
     public static final int TRANSMISSION_SKIP = 10;
     /**
-     * Mute Unit Speech: for the local player ({@code first}, the current trigger player) and a record without the skip
-     * flag {@code 0x10}, silences unit-ready and work-done notifications.
+     * Mute Unit Speech: {@code first} is the player whose triggers ran it; for the local player it silences unit-ready and work-done
+     * notifications. A record with {@link TriggerFlags#EXECUTION_IGNORE_INTERFACE_ACTIONS} adds no event.
      */
     public static final int UNIT_SPEECH_MUTE = 11;
     /**
-     * Unmute Unit Speech: for the local player ({@code first}), clears the speech-mute DWORD.
+     * Unmute Unit Speech: {@code first} is the player whose triggers ran it; for the local player it clears the speech-mute DWORD.
      */
     public static final int UNIT_SPEECH_UNMUTE = 12;
     /**
@@ -80,7 +80,7 @@ public final class TriggerEvents {
     public static final int NO_POSITION = -1;
 
     /**
-     * The longest sound path the native {@code 0x104}-byte path buffer holds.
+     * The longest sound path in bytes, which a {@code 0x104}-byte path buffer holds with its terminating zero.
      */
     public static final int SOUND_PATH_LIMIT = 0x103;
 

@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The uploaded textures of one HD image with the frame placement of its anim: diffuse (bright in the lit path), team color and, for the lit
+ * The uploaded textures of one HD image with the frame placement of its anim: diffuse (bright in the lit path), team colour and, for the lit
  * path, emissive, normal, specular and AO/depth.
  */
 final class HdImageTextures {
@@ -19,7 +19,7 @@ final class HdImageTextures {
      */
     final @NotNull Texture diffuseTexture;
     /**
-     * The team color mask texture, or {@code null} when the anim has none.
+     * The team colour mask texture, or {@code null} when the anim has none.
      */
     final @Nullable Texture teamColorTexture;
     /**
@@ -60,7 +60,7 @@ final class HdImageTextures {
      *
      * @param geometry         the frame placement of the image's anim
      * @param diffuseTexture   the sprite texture
-     * @param teamColorTexture the team color mask texture, or {@code null}
+     * @param teamColorTexture the team colour mask texture, or {@code null}
      * @param lightingTextures the emissive, normal, specular and AO/depth textures
      * @param unlitTexture     the texture of lit-path frames without lighting data, or {@code null}
      * @param lightingData     whether the bright, normal, specular and AO/depth layers are all present

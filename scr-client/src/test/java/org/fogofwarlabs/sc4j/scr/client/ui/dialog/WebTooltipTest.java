@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Verifies how the web pages' tooltip wraps a plain text, where it stands next to the text it belongs to and that it draws every line in its
- * text color.
+ * text colour.
  */
 final class WebTooltipTest {
     /**

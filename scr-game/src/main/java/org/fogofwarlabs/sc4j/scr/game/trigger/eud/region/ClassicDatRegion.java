@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A classic DAT array of Remastered's EUD emulation: one column block of units, weapons, flingy, sprites, images, orders,
+ * A classic DAT array of the EUD emulation: one column block of units, weapons, flingy, sprites, images, orders,
  * upgrades or techdata, whose host is the game's own array. Each classic array has the element size and count of the
  * game's array; the layout is the file's block layout.
  * <ul>

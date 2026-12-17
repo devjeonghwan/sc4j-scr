@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.type.constant;
 
 /**
- * Names sprites.dat entries used by game and presentation code.
+ * Names {@code sprites.dat} entries used by game and presentation code.
  */
 public final class SpriteIds {
     /**

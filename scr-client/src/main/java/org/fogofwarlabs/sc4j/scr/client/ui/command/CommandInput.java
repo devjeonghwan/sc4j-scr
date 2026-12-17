@@ -27,10 +27,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Turns command-card actions and map clicks into native commands or local interface changes. The commands go as SC:R command types through
+ * Turns command card actions and map clicks into native commands or local interface changes. The commands go as SC:R command types through
  * the console's {@link ScrCommandIssuer}; a map click goes through the engine {@link CommandIssuer} that issues it.
- * Production and per-unit gates run before action dispatch and report local errors through the configured output.
- * Targeting and placement modes clear after submission.
+ * <p>
+ * The production gate and the unit gates run before an action is sent and report local errors through the feedback output
+ * ({@link #setFeedbackOutput}). A submitted targeting or placement click ends its mode.
  */
 public final class CommandInput {
     /**
@@ -38,7 +39,7 @@ public final class CommandInput {
      */
     public static final int NO_UNIT_TYPE = 0xe4;
     /**
-     * stat_txt {@code 874} "Not enough life remaining."
+     * The {@code stat_txt} id {@code 874}: "Not enough life remaining."
      */
     public static final int NOT_ENOUGH_LIFE = 874;
     /**
@@ -79,7 +80,7 @@ public final class CommandInput {
     private static final int UNIT_HANDLE_BYTES = Integer.BYTES;
 
     /**
-     * The Stim Packs test: more than {@code 10} hit points.
+     * The Stim Packs test: more than {@code 10} hit points ({@code 0xA00} in 1/256 hit points).
      */
     private static final int STIM_MINIMUM_HIT_POINTS = 0xA00;
 
@@ -294,7 +295,7 @@ public final class CommandInput {
      * Presses a command card slot with the mouse.
      *
      * @param slot   the slot from {@code 0} through {@code 8}
-     * @param queued whether the command is queued (shift)
+     * @param queued whether the command is queued (Shift)
      * @return the effect of the press
      */
     public @NotNull Result pressSlot(int slot, boolean queued) {
@@ -306,7 +307,7 @@ public final class CommandInput {
      * plugin consumes runs no action.
      *
      * @param slot   the slot from {@code 0} through {@code 8}
-     * @param queued whether the command is queued (shift)
+     * @param queued whether the command is queued (Shift)
      * @param hotkey whether a hotkey pressed the slot, else the mouse
      * @return the effect of the press
      */
@@ -332,8 +333,8 @@ public final class CommandInput {
     }
 
     /**
-     * Activates production-queue, research/upgrade and egg/add-on status controls through command-card actions.
-     * Replay input is ignored; queue slots choose their cancellation index and disabled eggs cannot cancel construction.
+     * Activates the production queue, research or upgrade and egg or add-on status controls through command card actions.
+     * A replay ignores the input; a queue slot cancels its queue index, and a disabled egg cannot cancel its morph.
      *
      * @param id         the status panel control id
      * @param statusMode the status view mode
@@ -384,8 +385,8 @@ public final class CommandInput {
     }
 
     /**
-     * Unloads one unit from the selected transport, bunker or Nydus canal: the cargo slot click of the status panel sends command
-     * {@code 0x62} with the loaded unit's handle (no sound, no queueing).
+     * Unloads one unit from the selected transport, bunker or Nydus canal: the cargo slot click of the status panel sends the Unload command
+     * ({@code 0x62}) with the loaded unit's handle (no sound, no queueing). A selection without an active unit of the shown player sends nothing.
      *
      * @param loaded the loaded unit
      * @return the effect
@@ -503,7 +504,7 @@ public final class CommandInput {
     }
 
     /**
-     * Sends a selection ({@code 0x63}) of up to twelve units; the local selection shows them at once
+     * Sends a Select command ({@code 0x63}) of up to twelve units; the local selection shows them at once
      * ({@link ConsoleModel#showPendingSelection}).
      *
      * @param units the units to select
@@ -614,7 +615,7 @@ public final class CommandInput {
      * Unloads the selected transports. A grounded building as the active unit sends Unload All at once; any other active unit
      * enters MoveUnload targeting for its unit, ground and obscured targets, and the targeting click sends the order.
      *
-     * @param queued whether the command is queued (shift)
+     * @param queued whether the command is queued (Shift)
      * @return {@link Result#COMMAND} for a grounded building, {@link Result#INTERFACE} otherwise
      */
     private @NotNull Result unloadAll(boolean queued) {

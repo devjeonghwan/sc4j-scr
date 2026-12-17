@@ -10,7 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Retains status-panel button and replay-label state with established callback inputs.
+ * Holds the state of the status-button panel or the replay panel: node flags and styles, sibling order, focus, button icons and data, the global
+ * node references, the tooltip values and the replay labels. It refreshes them for the replay buttons, the replay labels and an empty selection, and
+ * fails on a state it does not model.
  */
 public final class StatusButtonPanel {
     /**
@@ -26,11 +28,11 @@ public final class StatusButtonPanel {
      */
     public static final int SPEED_UP_BUTTON = 9;
     /**
-     * The number of retained global node identities.
+     * The number of global node references the panel keeps.
      */
     public static final int REFERENCE_COUNT = 29;
     /**
-     * The number of retained tooltip values.
+     * The number of tooltip values the panel keeps.
      */
     public static final int TOOLTIP_VALUE_COUNT = 7;
 
@@ -43,11 +45,11 @@ public final class StatusButtonPanel {
      */
     static final int BUTTON_SLOT_COUNT = 10;
     /**
-     * The default root node identity.
+     * The root node identity of the status-button panel.
      */
     static final int DEFAULT_ROOT_IDENTITY = 10;
     /**
-     * The replay root node identity.
+     * The root node identity of the replay panel.
      */
     static final int REPLAY_ROOT_IDENTITY = 15;
     /**
@@ -55,7 +57,7 @@ public final class StatusButtonPanel {
      */
     static final int VISIBLE_FLAG = 0x2;
     /**
-     * The retained control bit participating in tab focus.
+     * The node flag that makes a control a tab stop.
      */
     static final int TAB_STOP_FLAG = 0x4;
 
@@ -69,11 +71,11 @@ public final class StatusButtonPanel {
     private static final int @NotNull [] ASCENDING_CHILD_ORDER = {1, 2, 3, 4, 5, 6, 7, 8, 9};
 
     /**
-     * The SHA-256 digest of the audited installed status-button resource.
+     * The SHA-256 digest of the audited status-button panel definition.
      */
     private static final @NotNull String DEFAULT_DEFINITION_DIGEST = "45d884ca0a1c62c563c9a8ae9baff532508a1237189467ae9deceead451dc855";
     /**
-     * The SHA-256 digest of the audited installed replay resource.
+     * The SHA-256 digest of the audited replay panel definition.
      */
     private static final @NotNull String REPLAY_DEFINITION_DIGEST = "8df31d833042d1bbd10570c034a23526e1e9bc570522698f7c1823bd1d0b8568";
 
@@ -172,7 +174,7 @@ public final class StatusButtonPanel {
      */
     private static final int HOVER_STYLE = 0x4;
     /**
-     * The hover child before the replay labels supply the retained hover state.
+     * The hover child until the replay labels set the hover state.
      */
     private static final int UNKNOWN_HOVER_CHILD = -1;
 
@@ -238,7 +240,7 @@ public final class StatusButtonPanel {
      */
     private static final int MAXIMUM_REPLAY_MULTIPLIER = 16;
     /**
-     * The command state whose replay button presentation is not represented.
+     * The command state whose replay button presentation the panel does not model.
      */
     private static final int UNREPRESENTED_COMMAND_STATE = 21;
     /**
@@ -255,18 +257,21 @@ public final class StatusButtonPanel {
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
-     * The multiplier that combines each retained value into the state hash.
+     * The multiplier that combines each value into the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Creates a {@link StatusButtonPanel} instance after audited button startup callbacks.
+     * Creates a {@link StatusButtonPanel} instance for the status-button panel as it stands after its startup: every button a hidden tab stop
+     * without an icon, and no global reference to a button.
      *
-     * @param definition       the audited installed status-button resource
+     * @param definition       the installed status-button panel definition
      * @param horizontalOffset the signed horizontal placement offset
-     * @param references       the retained global node identities
-     * @param tooltipValues    the retained tooltip values
+     * @param references       the global node references
+     * @param tooltipValues    the tooltip values
      * @return the created {@link StatusButtonPanel} instance
+     * @throws IllegalArgumentException      if an array has the wrong length
+     * @throws UnsupportedOperationException if {@code definition} is not an audited panel definition
      */
     public static @NotNull StatusButtonPanel createAfterStartup(byte @NotNull [] definition,
                                                                 int horizontalOffset,
@@ -298,17 +303,19 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Creates a {@link StatusButtonPanel} instance after replay startup callbacks and progress resource loading.
+     * Creates a {@link StatusButtonPanel} instance for the replay panel as it stands after its startup: every button a hidden tab stop without an
+     * icon, no global reference to a button, the replay labels with their initial texts and the replay progress textures.
      *
-     * @param definition        the audited installed replay resource
+     * @param definition        the installed replay panel definition
      * @param horizontalOffset  the signed horizontal placement offset
-     * @param references        the retained global node identities
-     * @param tooltipValues     the retained tooltip values
-     * @param initialText       the actual localized label contents
-     * @param localization      the replay localization results
-     * @param progressResources the actual loaded progress resources
+     * @param references        the global node references
+     * @param tooltipValues     the tooltip values
+     * @param initialText       the initial texts of the four text labels
+     * @param localization      the localized texts of the replay labels ({@link ReplayStatusText})
+     * @param progressResources the replay progress textures
      * @return the created {@link StatusButtonPanel} instance
-     * @throws IllegalArgumentException if {@code progressResources} or one of its resources is empty
+     * @throws IllegalArgumentException      if {@code progressResources} or one of its resources is empty, or an array has the wrong length
+     * @throws UnsupportedOperationException if {@code definition} is not an audited panel definition
      */
     public static @NotNull StatusButtonPanel createReplayAfterStartup(byte @NotNull [] definition,
                                                                       int horizontalOffset,
@@ -363,14 +370,18 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Evaluates replay button visibility, enabled state and the controlling-player predicate.
+     * Evaluates whether a replay button is omitted, enabled or disabled.
+     * <p>
+     * In a network game only the controlling player, the lowest participating player slot, gets the buttons. The slow-down button is disabled at
+     * the slowest speed with a multiplier of at least {@code 1}, the speed-up button at the fastest speed with a multiplier of at least
+     * {@code 16}; both compare unsigned.
      *
      * @param id                      the replay button id
-     * @param replayMode              the replay mode
-     * @param networkGame             the network game flag
-     * @param localPlayer             the local player
-     * @param participatingPlayerMask the participating player mask
-     * @param speedSetting            the signed speed setting
+     * @param replayMode              the replay mode; {@code 0} omits every button
+     * @param networkGame             non-zero in its low BYTE for a network game
+     * @param localPlayer             the local player slot
+     * @param participatingPlayerMask the bit mask of the participating player slots
+     * @param speedSetting            the game speed setting
      * @param replaySpeed             the replay speed multiplier
      * @return {@code 0} if omitted, {@code 1} if enabled, or {@code -1} if disabled
      * @throws IllegalArgumentException if {@code id} is not a replay button id, {@code 7} through {@code 9}
@@ -435,9 +446,10 @@ public final class StatusButtonPanel {
     private int replayProgressResourceHash;
 
     /**
-     * Creates a {@link StatusButtonPanel} instance binding audited assets to explicit node and host state.
+     * Creates a {@link StatusButtonPanel} instance from explicit node and panel state. The digest of the definition selects the status-button
+     * panel or the replay panel.
      *
-     * @param definition    the audited installed status-button resource
+     * @param definition    the installed panel definition
      * @param flags         the node flags
      * @param styles        the node runtime styles
      * @param childOrder    the sibling order beginning with the first button
@@ -445,10 +457,10 @@ public final class StatusButtonPanel {
      * @param focusedChild  the focused child identity, or {@code 0}
      * @param icons         the button icons
      * @param buttonData    the button data identities
-     * @param references    the retained global node identities
-     * @param tooltipValues the retained tooltip values
+     * @param references    the global node references
+     * @param tooltipValues the tooltip values
      * @throws IllegalArgumentException      if an array has the wrong length, {@code childOrder} is not a button order or {@code focusedChild} is outside {@code 0..9}
-     * @throws UnsupportedOperationException if {@code definition} is not an audited installed status-button resource
+     * @throws UnsupportedOperationException if {@code definition} is neither the audited status-button nor the audited replay panel definition
      */
     public StatusButtonPanel(byte @NotNull [] definition,
                              int @NotNull [] flags,
@@ -506,7 +518,7 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * @param id the retained node identity
+     * @param id the node identity
      * @return the node flags
      */
     public int getFlags(int id) {
@@ -514,7 +526,7 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * @param id the retained node identity
+     * @param id the node identity
      * @return the node runtime style
      */
     public int getStyle(int id) {
@@ -529,16 +541,16 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * @param index the retained global reference index
-     * @return the retained global node identity
+     * @param index the reference index
+     * @return the global node identity at the index, or {@code 0} for none
      */
     public int getReference(int index) {
         return this.references[index];
     }
 
     /**
-     * @param index the retained tooltip index
-     * @return the retained tooltip value
+     * @param index the tooltip index
+     * @return the tooltip value
      */
     public long getTooltipValue(int index) {
         return this.tooltipValues[index];
@@ -554,7 +566,7 @@ public final class StatusButtonPanel {
 
     /**
      * @param id the child identity
-     * @return the retained button data identity
+     * @return the button data identity, or {@code 0} for none
      */
     public long getButtonData(int id) {
         return this.buttonData[id];
@@ -562,8 +574,8 @@ public final class StatusButtonPanel {
 
     /**
      * @param index the label index
-     * @return the retained node string
-     * @throws IllegalStateException if the replay label strings are not initialized
+     * @return a copy of the label's node string
+     * @throws IllegalStateException if the replay labels are not set
      */
     public byte @NotNull [] getReplayLabelText(int index) {
         if (this.labelText == null) {
@@ -575,23 +587,23 @@ public final class StatusButtonPanel {
 
 
     /**
-     * Refreshes replay buttons with represented focus, pointer and command state.
+     * Refreshes the replay buttons: their visibility, icons, button data and disabled style ({@link #evaluateReplayButtonCondition}).
      * <p>
-     * No child may have the focus, the pointer must be outside the panel, the buttons in ascending order and each button style the disabled one
-     * or one with a retained hover state.
+     * The panel models the refresh only while no child has the focus, the pointer is outside the panel, the buttons are in ascending order and
+     * each button style is zero or the disabled style, a non-zero style only once the replay labels set the hover state.
      *
-     * @param paused                  the pause state
-     * @param hideButtons             the button visibility control
-     * @param networkGame             the network game flag
-     * @param localPlayer             the local player
-     * @param participatingPlayerMask the participating player mask
-     * @param speedSetting            the signed speed setting
+     * @param paused                  non-zero while the replay is paused
+     * @param hideButtons             non-zero in its low BYTE to hide the buttons
+     * @param networkGame             non-zero in its low BYTE for a network game
+     * @param localPlayer             the local player slot
+     * @param participatingPlayerMask the bit mask of the participating player slots
+     * @param speedSetting            the game speed setting
      * @param replaySpeed             the replay speed multiplier
      * @param commandState            the command state
-     * @param visibilityCounters      the button visibility counters
-     * @param pointerX                the signed pointer horizontal coordinate
-     * @param pointerY                the signed pointer vertical coordinate
-     * @throws UnsupportedOperationException if {@code visibilityCounters} does not hold {@code 10} values or the panel or command state is not represented
+     * @param visibilityCounters      the visibility counters of the button slots; a button whose counter has a zero low WORD becomes visible
+     * @param pointerX                the pointer x, compared as a signed WORD
+     * @param pointerY                the pointer y, compared as a signed WORD
+     * @throws UnsupportedOperationException if {@code visibilityCounters} does not hold {@code 10} values, or the focus, the pointer, the button order, a style or the command state is one the panel does not model
      */
     public void refreshReplayButtons(int paused,
                                      int hideButtons,
@@ -667,15 +679,15 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Supplies retained replay label strings, visibility counters and hover identity.
+     * Sets the replay labels, the node strings of the text labels, the visibility counters of the label slots and the hover child.
      * <p>
-     * The inputs are validated and copied first; the panel state changes only after every copy is complete.
+     * The inputs are checked and copied first; the panel changes only after every copy is complete.
      *
-     * @param labels             the replay text buffers and localization results
-     * @param text               the existing node strings; a {@code null} string is rejected
-     * @param visibilityCounters the label visibility counters
+     * @param labels             the replay label texts and their localized texts
+     * @param text               the node strings of the four text labels; a {@code null} string is rejected
+     * @param visibilityCounters the visibility counters of the five label slots
      * @param hoverChild         the hover child identity, or {@code 0}
-     * @throws IllegalArgumentException if the panel is not the replay panel, an array has the wrong length, {@code hoverChild} is no label or a label has no node string
+     * @throws IllegalArgumentException if the panel is not the replay panel, an array has the wrong length, {@code hoverChild} lies outside {@code 0..14} or a label has no node string
      */
     public void initializeReplayLabels(@NotNull ReplayStatusText labels,
                                        byte @NotNull [] @Nullable [] text,
@@ -705,19 +717,20 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Refreshes replay progress and text with the pointer outside the panel and no focused child.
+     * Refreshes the replay progress bar and the texts of the replay labels ({@link ReplayStatusText#update}). The pause label shows only while
+     * the replay is paused.
      *
      * @param frame        the current replay frame
-     * @param totalFrames  the total replay frames
+     * @param totalFrames  the frame count of the replay
      * @param targetFrame  the target replay frame
-     * @param framePeriod  the selected frame duration
-     * @param paused       the pause state
-     * @param pauseMessage the pause message state
-     * @param speedSetting the signed speed setting
+     * @param framePeriod  the frame duration in milliseconds
+     * @param paused       non-zero while the replay is paused
+     * @param pauseMessage non-zero to show the pause message
+     * @param speedSetting the game speed setting
      * @param replaySpeed  the replay speed multiplier
-     * @param pointerX     the signed pointer horizontal coordinate
-     * @param pointerY     the signed pointer vertical coordinate
-     * @throws UnsupportedOperationException if the replay labels are not initialized, a child has the focus or the pointer is inside the panel
+     * @param pointerX     the pointer x, compared as a signed WORD
+     * @param pointerY     the pointer y, compared as a signed WORD
+     * @throws UnsupportedOperationException if the replay labels are not set, a child has the focus, the pointer is inside the panel or the label texts cannot be formatted
      */
     public void refreshReplayLabels(int frame, int totalFrames, int targetFrame,
                                     int framePeriod,
@@ -759,10 +772,11 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Refreshes zero-button empty selection, hidden children and tooltip state.
+     * Refreshes the status-button panel for an empty selection: hides every button and clears its icon and data. A pointer inside the panel or a
+     * focused child clears the tooltip values; a pointer outside the panel also clears the focus.
      *
-     * @param pointerX the signed pointer horizontal coordinate
-     * @param pointerY the signed pointer vertical coordinate
+     * @param pointerX the pointer x, compared as a signed WORD
+     * @param pointerY the pointer y, compared as a signed WORD
      * @return the root identity if the pointer is inside the root, or {@code 0} otherwise
      * @throws UnsupportedOperationException if the panel is the replay panel
      */
@@ -792,10 +806,10 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * Computes a hash of all retained panel state.
+     * Combines the panel state into a state hash.
      *
-     * @param hash the preceding deterministic state hash
-     * @return the hash including the retained panel state
+     * @param hash the state hash so far
+     * @return the hash including the panel state
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.focusedChild;

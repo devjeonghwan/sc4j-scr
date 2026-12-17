@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Retains the three replay overlay visibility controls cleared at startup.
+ * Holds the visibility bytes of the three replay overlay panels. The display panels create it with every panel hidden.
  */
 public final class ReplayOverlay {
     /**
@@ -11,7 +11,7 @@ public final class ReplayOverlay {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The multiplier that combines each retained value into the state hash.
+     * The multiplier that combines each visibility byte into the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -20,7 +20,7 @@ public final class ReplayOverlay {
     private final int thirdPanelVisible;
 
     /**
-     * Creates a {@link ReplayOverlay} instance with established visibility controls.
+     * Creates a {@link ReplayOverlay} instance with the given visibility bytes. Each value keeps its low byte.
      *
      * @param firstPanelVisible  the first panel visibility byte
      * @param secondPanelVisible the second panel visibility byte
@@ -33,7 +33,7 @@ public final class ReplayOverlay {
     }
 
     /**
-     * Checks that all three panels are hidden, so the represented overlay draws nothing.
+     * Checks that all three panels are hidden, so the overlay draws nothing.
      *
      * @throws UnsupportedOperationException if a panel is visible
      */
@@ -44,10 +44,10 @@ public final class ReplayOverlay {
     }
 
     /**
-     * Computes a hash of the retained visibility controls.
+     * Combines the three visibility bytes into a state hash.
      *
-     * @param hash the preceding deterministic state hash
-     * @return the hash including the established visibility bytes
+     * @param hash the state hash so far
+     * @return the hash including the three visibility bytes
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.firstPanelVisible;

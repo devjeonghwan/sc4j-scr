@@ -353,7 +353,7 @@ public final class SessionMapGameScenario {
      *
      * @param gameData  the installed game data, which every peer's game reads
      * @param mapPath   the map archive
-     * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
+     * @param playerIds the network player ID of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param inputMode the input mode of every session: {@link InputMode#DELAY} with the engine's delay policy, or {@link InputMode#ROLLBACK}
@@ -382,7 +382,7 @@ public final class SessionMapGameScenario {
      *
      * @param gameData  the installed game data, which every peer's game reads
      * @param mapPath   the map archive
-     * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
+     * @param playerIds the network player ID of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param choices   the delay and mode of each peer's session, in peer order
@@ -402,7 +402,7 @@ public final class SessionMapGameScenario {
      *
      * @param gameData  the installed game data, which every peer's game reads
      * @param mapPath   the map archive
-     * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
+     * @param playerIds the network player ID of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param rules     the rules of every peer's session
@@ -430,7 +430,7 @@ public final class SessionMapGameScenario {
      *
      * @param gameData  the installed game data, which every peer's game reads
      * @param mapPath   the map archive
-     * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
+     * @param playerIds the network player ID of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param choices   the delay and mode of each peer's session, in peer order
@@ -454,7 +454,7 @@ public final class SessionMapGameScenario {
      *
      * @param gameData  the installed game data, which every peer's game reads
      * @param mapPath   the map archive
-     * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
+     * @param playerIds the network player ID of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param rules     the rules of every peer's session
@@ -479,8 +479,8 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * @param playerId the network id of a human
-     * @return the human's name in the lobby table: {@value #PLAYER_NAME_PREFIX} and the network id plus one
+     * @param playerId the network player ID of a human
+     * @return the human's name in the lobby table: {@value #PLAYER_NAME_PREFIX} and the network player ID plus one
      */
     public static @NotNull String getPlayerName(int playerId) {
         return PLAYER_NAME_PREFIX + (playerId + 1);
@@ -553,7 +553,7 @@ public final class SessionMapGameScenario {
 
     /**
      * @param live a live game
-     * @return the history of the live game, one line per command: its frame, network id, type and payload
+     * @return the history of the live game, one line per command: its frame, network player ID, type and payload
      */
     private static @NotNull List<@NotNull String> describe(@NotNull LiveGame live) {
         List<String> lines = new ArrayList<>();
@@ -566,7 +566,7 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * Creates the roster of a peer's session: every peer plays the engine player of the slot its network id's record holds in the peer's game.
+     * Creates the roster of a peer's session: every peer plays the engine player of the slot its network player ID's record holds in the peer's game.
      */
     private static @NotNull SessionRoster createRoster(@NotNull LiveGame live, @NotNull Game game, @NotNull List<@NotNull LockstepPeer> peers,
                                                        @NotNull Map<@NotNull LockstepPeer, @NotNull Integer> ids,
@@ -584,7 +584,7 @@ public final class SessionMapGameScenario {
 
     /**
      * Creates the lobby table of a melee game: a human in each of the first start slots of the map, the human of the {@code n}th start slot with
-     * network id {@code n} and its name ({@link #getPlayerName}), playing Terran; the other start slots stay open and the
+     * network player ID {@code n} and its name ({@link #getPlayerName}), playing Terran; the other start slots stay open and the
      * other slots closed.
      *
      * @throws IllegalArgumentException if the map has fewer start slots than humans

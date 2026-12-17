@@ -52,7 +52,7 @@ import java.util.Map;
 
 /**
  * Verifies the commands that the command input encodes in live and replay games: Unload All of every transport, the unload of one cargo unit,
- * training, canceling, targeting, selection, plugin buttons and Select Larva, and the sound of an accepted placement.
+ * training, cancelling, targeting, selection, plugin buttons and Select Larva, and the sound of an accepted placement.
  */
 @RequiresInstallation
 final class CommandInputTest {
@@ -87,7 +87,7 @@ final class CommandInputTest {
     private static final int TARGET_COMMAND_LENGTH = 12;
     private static final int NO_TARGET_HANDLE = 0;
     /**
-     * The unit-type word of a target command without a remembered building under the click.
+     * The unit type WORD of a target command without a remembered building under the click.
      */
     private static final int NO_TARGET_UNIT_TYPE = 0xe4;
     /**
@@ -130,7 +130,7 @@ final class CommandInputTest {
     private static final int GROUND_TARGET_Y = 2000;
 
     /**
-     * Zerg mission {@code 2} has two local Hatcheries {@code 96} pixels apart.
+     * Zerg mission {@code 2} has two local Hatcheries {@code 96} map pixels apart.
      */
     private static final @NotNull String MISSION = "zerg-2";
     private static final @NotNull String HUMAN_NAME = "Tester";

@@ -36,7 +36,7 @@ import java.util.function.IntUnaryOperator;
  */
 final class HotkeyPressTest {
     /**
-     * A card whose refreshes canceled no press.
+     * A card whose refreshes cancelled no press.
      */
     private static final @NotNull IntUnaryOperator NONE = slot -> 0;
     private static final int NO_ACTIVATION = -1;
@@ -238,7 +238,7 @@ final class HotkeyPressTest {
 
             Assertions.assertTrue(commandCenter.getBuildQueueUnitType(commandCenter.getBuildQueueIndex()) == SCV_TYPE, "an SCV trains");
 
-            // Esc spam through the client's press / release path: each press matches the card of its time; a release
+            // Repeated Esc presses through the client's press / release path: each press matches the card of its time; a release
             // runs 20 ms later, after the frame that may have refreshed the card.
             HotkeyPress press = new HotkeyPress();
             CommandCard card = console.getCommandCard();

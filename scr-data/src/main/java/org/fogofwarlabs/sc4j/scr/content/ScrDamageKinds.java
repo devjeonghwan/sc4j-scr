@@ -12,7 +12,8 @@ import java.util.List;
  */
 public final class ScrDamageKinds {
     /**
-     * Independent damage (damage type {@code 0}): one point per hit, whatever the armor.
+     * Independent damage (damage type {@code 0}): the native damage multipliers scale it to {@code 0}, so a hit that the shields do not absorb
+     * deals the smallest damage, half a point, whatever the armor.
      */
     public static final @NotNull DamageKind INDEPENDENT = new DamageKind(ScrContentIds.of("Independent"));
     /**

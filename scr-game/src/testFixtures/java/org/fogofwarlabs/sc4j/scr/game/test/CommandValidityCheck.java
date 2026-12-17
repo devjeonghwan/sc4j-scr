@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * Counts, per player and per window of {@value #WINDOW_FRAMES} frames, the recorded commands that the simulated state does not explain.
  * <p>
- * The counted events are selections of missing, dead or foreign units, orders without a selection and targets that do not exist. The observer
+ * The counted events are selections of missing, dead or foreign units, order commands without a selection and targets that do not exist. The observer
  * reads the state before each command through the identities a recording uses (unit slot, generation and owner, the player's selection and
  * victory state) and changes nothing.
  */
@@ -67,11 +67,11 @@ public final class CommandValidityCheck implements ReplayCommandObserver {
          */
         SELECTED_FOREIGN,
         /**
-         * A unit order or production command, which the client only sends with a selection.
+         * A command that orders units or starts production, which the client only sends with a selection.
          */
         ORDERS,
         /**
-         * An order while the player's selection is empty.
+         * A command that orders units or starts production while the player's selection is empty.
          */
         ORDERS_WITHOUT_SELECTION,
         /**

@@ -75,7 +75,7 @@ final class EudOrderRequirementBuildTest {
     private static @Nullable GameData gameData;
 
     /**
-     * A live melee game of the human Terran player against a Terran computer on the installed Bottleneck.
+     * A live melee game of the human Terran player against a Terran computer player on the installed Bottleneck.
      */
     private static final class TerranGame {
         private final @NotNull LiveGame live;

@@ -18,7 +18,7 @@ final class LegacyTextUtilsTest {
      */
     private static final @NotNull String KOREAN_TEXT = "신 백두대간 2.4";
     /**
-     * The size of a force name field in the LAN lobby's force name message.
+     * The size of a force name field in the force name message of a LAN room.
      */
     private static final int FORCE_NAME_SIZE = 30;
 

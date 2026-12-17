@@ -119,7 +119,7 @@ public final class WebScrollBar extends ScrControl {
     }
 
     /**
-     * @return how far the content is scrolled up, in interface pixels
+     * @return how far the content is scrolled up, in interface units
      */
     public float getOffset() {
         return this.model.getOffset();
@@ -162,8 +162,8 @@ public final class WebScrollBar extends ScrControl {
      * Draws the control natively at a position: the bar at its definition's height ({@link #draw}).
      *
      * @param canvas the SC:R dialog painter
-     * @param left   the control's left edge in interface pixels, the shift included
-     * @param top    the control's top edge in interface pixels, the vertical shift included
+     * @param left   the control's left edge in interface units, the shift included
+     * @param top    the control's top edge in interface units, the vertical shift included
      * @throws IOException if an arrow image cannot be read
      */
     @Override

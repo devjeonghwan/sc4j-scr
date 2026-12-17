@@ -192,7 +192,7 @@ final class IscriptImageCreationTest {
      */
     private static final int MODIFIER_IMAGE_TYPE = 969;
     /**
-     * The sprite owner, which the player color draw function keeps as its modifier data.
+     * The sprite owner, which the player colour draw function keeps as its modifier data.
      */
     private static final int OWNER = 3;
     /**
@@ -216,7 +216,7 @@ final class IscriptImageCreationTest {
      */
     private static final int CLEARED_MODIFIER_DATA = 0;
     /**
-     * The draw function that copies the color remapping of the image type.
+     * The draw function that copies the colour remapping of the image type.
      */
     private static final int REMAPPING_DRAW_FUNCTION = 9;
     /**

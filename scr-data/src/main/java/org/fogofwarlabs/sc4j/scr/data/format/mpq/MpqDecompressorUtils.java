@@ -55,6 +55,8 @@ final class MpqDecompressorUtils {
 
     /**
      * Decompresses one sector.
+     * <p>
+     * A sector as long as its capacity is stored uncompressed and copied as it is.
      *
      * @param input    the stored sector, starting at the method mask byte
      * @param output   the destination buffer

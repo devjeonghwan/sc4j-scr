@@ -64,7 +64,7 @@ public final class UnitCommands {
     private static final int RIGHT_CLICK_STATE_MOVING = 1;
 
     /**
-     * The order animation budget of a rally command.
+     * The instruction limit of each iscript run of a rally command.
      */
     private static final int RALLY_INSTRUCTION_LIMIT = 1;
 
@@ -93,9 +93,10 @@ public final class UnitCommands {
     /**
      * The state of one selection command, which the player actions hand to the command's resolver and to the order system with the group order
      * ({@link GroupOrder#findState}). The command sets the form of its orders, the requested target unit type, whether the requested order can be
-     * obstructed and the order animation budget when it starts; while it runs, the state keeps the formation of the group, the rally target that the
-     * first rally producer of a rally on no unit sets, and whether a unit accepted the command. The requested order, the command position, the
-     * target unit and the player are the group order's. {@link UnitCommands} keeps one instance and starts it again for each command.
+     * obstructed and the instruction limit of each iscript run when it starts; while it runs, the state keeps the formation of the group, the
+     * rally target that the first rally producer of a rally on no unit sets, and whether a unit accepted the command. The requested order, the
+     * command position, the target unit and the player are the group order's. {@link UnitCommands} keeps one instance and starts it again for
+     * each command.
      */
     static final class CommandState {
         private @NotNull CommandForm form;
@@ -143,7 +144,7 @@ public final class UnitCommands {
         }
 
         /**
-         * @return the order animation budget of the command
+         * @return the instruction limit of each iscript run of the command
          */
         int getInstructionLimit() {
             return this.instructionLimit;
@@ -202,7 +203,7 @@ public final class UnitCommands {
          * @param form             the form in which the command gives its units their orders
          * @param targetUnitType   the requested target unit type, {@link ScrUnitIds#NONE} for none
          * @param canBeObstructed  whether the requested order can be obstructed
-         * @param instructionLimit the order animation budget
+         * @param instructionLimit the instruction limit of each iscript run
          */
         void start(@NotNull CommandForm form, int targetUnitType, boolean canBeObstructed, int instructionLimit) {
             this.form             = form;
@@ -446,7 +447,7 @@ public final class UnitCommands {
      * @param unitType         the requested building type
      * @param tileX            the unsigned horizontal tile coordinate
      * @param tileY            the unsigned vertical tile coordinate
-     * @param instructionLimit the order animation budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if the selected builder accepts the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing or the command's order is not a construction order
@@ -509,7 +510,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param queue            whether to append the command
-     * @param instructionLimit the order cleanup animation budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -526,7 +527,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param queue            whether to append a queueable order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -540,7 +541,7 @@ public final class UnitCommands {
      * ({@link PlayerActions#issueGroupOrder}): the order test decides for each unit and the empty-queue path issues the order.
      *
      * @param request          the request of the command
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit received the order, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -557,7 +558,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param queue            whether to append a queueable order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected worker accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -573,7 +574,7 @@ public final class UnitCommands {
      * @param request          the request of the command
      * @param siege            {@code true} for Siege Mode, {@code false} for Tank Mode
      * @param queue            whether to append the order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected tank accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -590,7 +591,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param queue            whether to append the order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -605,7 +606,7 @@ public final class UnitCommands {
      * at once ({@link UnitBurrowing#unburrowUnit}).
      *
      * @param request          the request of the command
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -621,7 +622,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param queue            whether to append the order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected transport accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -636,7 +637,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param orderId          {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP}
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the order is not a hangar stop order or the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -658,7 +659,7 @@ public final class UnitCommands {
      * @param request          the request of the command
      * @param positionX        the unsigned horizontal command coordinate
      * @param positionY        the unsigned vertical command coordinate
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if the building accepted the command, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -685,14 +686,15 @@ public final class UnitCommands {
     }
 
     /**
-     * Updates building rally targets using the explicit order command.
+     * Sets the rally points of the selected rally producers of the request's player through the explicit order command ({@link #order}), without
+     * queueing and with the instruction limit {@code 1}.
      *
      * @param request   the request of the command
      * @param orderId   the explicit rally order, {@link ScrOrderIds#RALLY_POINT_UNIT} or {@link ScrOrderIds#RALLY_POINT_TILE}
      * @param positionX the unsigned horizontal coordinate
      * @param positionY the unsigned vertical coordinate
      * @param target    the resolved target, or {@code null}
-     * @return {@code true} if a factory's rally target changed, {@code false} otherwise
+     * @return {@code true} if a selected rally producer set its rally point, {@code false} otherwise
      * @throws IllegalArgumentException if the order is not a rally order or the request is a preview
      */
     public boolean rally(@NotNull ActionRequest request, int orderId, int positionX, int positionY, @Nullable Unit target) {
@@ -721,7 +723,7 @@ public final class UnitCommands {
      * @param target           the resolved target, or {@code null}
      * @param targetUnitType   the requested target unit type, or {@link ScrUnitIds#NONE}
      * @param queue            whether to append a queueable order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepted the order or changed its rally target, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
@@ -773,7 +775,7 @@ public final class UnitCommands {
      * @param target           the resolved target, or {@code null}
      * @param targetUnitType   the fog target type, or {@link ScrUnitIds#NONE}
      * @param queue            whether to append rather than replace an eligible order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @return {@code true} if any selected unit accepts the command, {@code false} otherwise
      * @throws UnsupportedOperationException if the selection storage is missing
      * @throws NullPointerException          if the world was built without game data
@@ -910,7 +912,7 @@ public final class UnitCommands {
      * A start move that starts a computer transport pickup keeps the start state.
      *
      * @param unit             the unit executing the order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @throws NullPointerException  if the world was built without game data
      * @throws IllegalStateException if the target has no sprite
      */
@@ -1651,7 +1653,7 @@ public final class UnitCommands {
      * @param unitType         the requested building type
      * @param tileX            the unsigned horizontal tile coordinate
      * @param tileY            the unsigned vertical tile coordinate
-     * @param instructionLimit the order animation budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @throws NullPointerException if the world was built without game data
      */
     private void issueAtCommandSite(@NotNull Unit builder, int owner, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
@@ -1676,7 +1678,7 @@ public final class UnitCommands {
      * @param orderType        the requested order
      * @param form             the form in which the command gives its units their orders
      * @param queue            whether to append a queueable order
-     * @param instructionLimit the order activation script budget
+     * @param instructionLimit the instruction limit of each iscript run
      * @param resolver         the command's test of each unit and its order for the unit
      * @return {@code true} if any selected unit accepted the order, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview

@@ -95,7 +95,7 @@ public final class SpriteEffectPool {
 
     /**
      * Creates a {@link SpriteEffectPool} instance over an empty sprite effect pool of {@link SpriteEffectPoolLayout}, which grows to the capacity in
-     * the original free-list insertion order: entry {@code 0} becomes head and tail of the free list, then every further entry is inserted right
+     * the native free-list insertion order: entry {@code 0} becomes head and tail of the free list, then every further entry is inserted right
      * after the head, so the traversal is {@code 0, capacity - 1, ..., 1} and the tail stays entry {@code 1}.
      *
      * @param allocator the allocator of the empty pool, for example one of the game's ({@link SpriteEffectPoolLayout})
@@ -281,9 +281,9 @@ public final class SpriteEffectPool {
     }
 
     /**
-     * Removes the free head with the lifetime-write timing selected by the caller.
+     * Removes the free head and, when asked, stores life {@code 1} before sprite initialization.
      *
-     * @param initializeLife {@code true} to store life before sprite creation, {@code false} to leave it to the caller
+     * @param initializeLife {@code true} to store life {@code 1} before sprite initialization, {@code false} to leave it to the caller
      * @return the allocated slot, or {@code null} when exhausted
      */
     public @Nullable SpriteEffect allocate(boolean initializeLife) {

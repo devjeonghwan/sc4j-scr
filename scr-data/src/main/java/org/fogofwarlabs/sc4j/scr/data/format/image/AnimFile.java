@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Reads animation entries, frame rectangles and embedded texture layers while borrowing the source array.
+ * Represents a parsed anim file: its layer names and its image entries with frame rectangles and embedded layer textures.
+ * <p>
+ * The file reads from the source array without copying it.
  */
 public final class AnimFile {
     private static final int BYTE_MASK = 0xFF;
@@ -109,21 +111,21 @@ public final class AnimFile {
         }
 
         /**
-         * @return the referenced image, or {@code -1} when this entry stores its own frames
+         * @return the image id of the referenced entry, or {@code -1} when this entry stores its own frames
          */
         public int getReferenceImage() {
             return this.referenceImage;
         }
 
         /**
-         * @return the canvas width in HD pixels, or {@code 0} when the canvas is the classic GRP canvas
+         * @return the canvas width in HD pixels, or {@code 0} for a reference entry or when the canvas is the GRP canvas
          */
         public int getWidth() {
             return this.width;
         }
 
         /**
-         * @return the canvas height in HD pixels, or {@code 0} when the canvas is the classic GRP canvas
+         * @return the canvas height in HD pixels, or {@code 0} for a reference entry or when the canvas is the GRP canvas
          */
         public int getHeight() {
             return this.height;
@@ -237,7 +239,7 @@ public final class AnimFile {
      *
      * @param data the anim file content
      * @return the created {@link AnimFile} instance
-     * @throws IOException if the header, entry table, textures or frame table exceed the content
+     * @throws IOException if the header is invalid, the file type is unsupported, or an entry table, entry, texture or frame table exceeds the content
      */
     public static @NotNull AnimFile parse(byte @NotNull [] data) throws IOException {
         if (data.length < HEADER_SIZE || LittleEndianUtils.readInt32(data, 0) != MAGIC) {
@@ -286,7 +288,7 @@ public final class AnimFile {
     }
 
     /**
-     * Finds the size of the anim at the start of the given bytes: the last end of its header, its first entry's records, its frame table
+     * Finds the size of the anim at the start of the given bytes: the largest end of its header, its first entry's records, its frame table
      * and its layer textures.
      *
      * @param data   the bytes, from the anim's start

@@ -35,11 +35,11 @@ public final class HotkeyProfile {
     public static final int HOTKEYS_DISABLED_FLAG = 1;
 
     /**
-     * The highlight color code of the appended key (yellow).
+     * The highlight colour code of the appended key (yellow).
      */
     private static final char HIGHLIGHT_CODE = 0x03;
     /**
-     * The code that restores the default color.
+     * The code that restores the default colour.
      */
     private static final char RESTORE_CODE = 0x01;
 
@@ -69,7 +69,7 @@ public final class HotkeyProfile {
     }
 
     /**
-     * Replaces the button key, keeps its type byte, strips body color codes and appends the highlighted key label.
+     * Replaces the button key, keeps its type byte, strips body colour codes and appends the highlighted key label.
      *
      * @param value the plain button string
      * @param key   the replacement key code point
@@ -96,10 +96,10 @@ public final class HotkeyProfile {
     }
 
     /**
-     * Removes the four color-code ranges while preserving tabs, line breaks and other control characters.
+     * Removes the four colour-code ranges while preserving tabs, line breaks and other control characters.
      *
      * @param body the string body
-     * @return the body without color codes
+     * @return the body without colour codes
      */
     static @NotNull String stripColorCodes(@NotNull String body) {
         StringBuilder result = new StringBuilder(body.length());
@@ -230,7 +230,7 @@ public final class HotkeyProfile {
     }
 
     /**
-     * Returns the button name without its first code point, type byte or color codes.
+     * Returns the button name without its first code point, type byte or colour codes.
      * Returns the stored diagnostic text when the string is too short to contain that prefix.
      *
      * @param id the one-based {@code stat_txt} id

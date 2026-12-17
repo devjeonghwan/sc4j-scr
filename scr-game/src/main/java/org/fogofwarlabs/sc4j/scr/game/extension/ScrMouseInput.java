@@ -38,8 +38,8 @@ public final class ScrMouseInput {
      * @param button    the button
      * @param pressed   whether the button went down, else up
      * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
-     * @param mapX      the map X under the pointer in pixels
-     * @param mapY      the map Y under the pointer in pixels
+     * @param mapX      the map X under the pointer in map pixels
+     * @param mapY      the map Y under the pointer in map pixels
      */
     public ScrMouseInput(@NotNull Button button, boolean pressed, int modifiers, int mapX, int mapY) {
         this.button    = button;
@@ -72,14 +72,14 @@ public final class ScrMouseInput {
     }
 
     /**
-     * @return the map X under the pointer in pixels
+     * @return the map X under the pointer in map pixels
      */
     public int getMapX() {
         return this.mapX;
     }
 
     /**
-     * @return the map Y under the pointer in pixels
+     * @return the map Y under the pointer in map pixels
      */
     public int getMapY() {
         return this.mapY;

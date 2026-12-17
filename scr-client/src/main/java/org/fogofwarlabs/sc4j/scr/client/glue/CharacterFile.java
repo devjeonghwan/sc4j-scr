@@ -24,11 +24,11 @@ import java.util.List;
  * Stores the campaign progress of a player in a single-player ID file, encoded in replay sections: a record section, whose unrecognized
  * bytes are kept, and a UTF-8 name section. The file is named after the player's folder name ({@link
  * org.fogofwarlabs.sc4j.scr.client.ClientPlayer#getFolderName()}) and holds the player's name: an account's file is named after the
- * account id, a local ID's file after the ID's name. Files from before {@code 1.18} using the PKWare codec are unsupported.
+ * account id, a local ID's file after the ID's name. Files encoded with the PKWare codec are not read.
  */
 public final class CharacterFile {
     /**
-     * The extension of single player IDs ({@code .mpc} for multiplayer ones).
+     * The extension of single-player IDs ({@code .mpc} for multiplayer ones).
      */
     public static final @NotNull String EXTENSION = ".spc";
     /**

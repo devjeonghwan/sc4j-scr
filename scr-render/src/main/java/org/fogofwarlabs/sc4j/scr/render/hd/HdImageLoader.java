@@ -154,7 +154,7 @@ final class HdImageLoader {
         }
 
         /**
-         * @return the layer count: diffuse, team color, then the lighting layers and {@link #UNLIT_LAYER}
+         * @return the layer count: the sprite layer, team color, then in the lit path the lighting layers and {@link #UNLIT_LAYER}; {@code 0} without an HD anim
          */
         int getLayerCount() {
             return this.data.length;
@@ -618,7 +618,7 @@ final class HdImageLoader {
 
         layers[SPRITE_LAYER] = diffuse;
 
-        // Use the bright layer for lit sprites when it exists.
+        // Lit sprites use the bright layer when it exists.
         CompressedTexture bright = lighting ? sheet.findLayer(BRIGHT_LAYER_NAME) : null;
 
         if (bright != null) {

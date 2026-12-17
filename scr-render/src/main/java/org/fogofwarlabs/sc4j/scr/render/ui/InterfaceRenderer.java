@@ -12,7 +12,7 @@ import java.nio.ByteBuffer;
  * Draws RGBA images, solid rectangles and text in the shared interface fonts on a window's graphics device through the device's engine canvas
  * ({@link GraphicsDevice#createCanvas}).
  * <p>
- * Coordinates use a top-left framebuffer origin and colors use packed {@code 0xRRGGBBAA}. Drawing follows the end of the world renderer's frame.
+ * Coordinates use a top-left framebuffer origin and colours use packed {@code 0xRRGGBBAA}. Drawing follows the end of the world renderer's frame.
  */
 public final class InterfaceRenderer implements DeviceCanvas {
     private final @NotNull GraphicsDevice device;
@@ -160,14 +160,14 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * Begins drawing into colour target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
      * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
      * @throws UnsupportedOperationException if the canvas draws into no render target
-     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException      if the target belongs to another device or has no colour target {@code 0}
      * @throws IllegalStateException         if the renderer is closed
      */
     @Override
@@ -187,7 +187,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
      * @param clipWidth        the width of the drawing's clip, a negative width counting as none
      * @param clipHeight       the height of the drawing's clip, a negative height counting as none
      * @throws UnsupportedOperationException if the canvas draws into no render target
-     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException      if the target belongs to another device or has no colour target {@code 0}
      * @throws IllegalStateException         if the renderer is closed
      */
     @Override
@@ -250,7 +250,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
      * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
      * shadow. The field value {@value #DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
-     * The default draws the page as a picture.
+     * This renderer draws through the device's canvas.
      *
      * @param page         the page texture, of the canvas's device
      * @param x            the left coordinate
@@ -333,7 +333,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     /**
      * Fills a convex quadrilateral.
      * <p>
-     * An axis-aligned rectangle fills as {@link #fillRectangle}. The default fills other outlines row by row with one-pixel high rectangles.
+     * An axis-aligned rectangle fills as {@link #fillRectangle}. This renderer fills through the device's canvas.
      *
      * @param corners the x and y of the four corners in order around the outline, {@value QuadrilateralUtils#CORNER_VALUES} values
      * @param color   the packed colour
@@ -383,7 +383,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
      * @param x      the left coordinate
      * @param y      the top coordinate
      * @param height the text height in pixels
-     * @param color  the packed color
+     * @param color  the packed {@code 0xRRGGBBAA} colour
      * @return the pen position after the text
      */
     public float drawText(@NotNull String text, float x, float y, float height, int color) {

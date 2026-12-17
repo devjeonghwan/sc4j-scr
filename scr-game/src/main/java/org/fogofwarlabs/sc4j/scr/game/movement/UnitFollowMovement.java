@@ -59,7 +59,7 @@ public final class UnitFollowMovement {
      * A pickup keeps its order and queue changes before returning.
      *
      * @param unit             the following unit
-     * @param instructionLimit the script budget of order activation
+     * @param instructionLimit the iscript instruction budget of order activation
      * @throws IllegalStateException if player relations or the target controller are missing
      * @throws NullPointerException  if the world was built without game data
      */
@@ -72,7 +72,7 @@ public final class UnitFollowMovement {
         }
 
         if (stopFollowing) {
-            // A unit with a computer record stops following (its repairer) once at full hit points.
+            // A follower without a target, or with a computer record at full hit points, finishes the order.
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return;

@@ -15,9 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Collects replay statistics for human and computer player slots in slot order.
+ * Collects replay statistics for the human and computer players of the playable player slots in slot order.
  * <p>
- * Mineral and gas displays start at {@code 0} for a new game and approach the current values by one counting step per tick ({@link #tick},
+ * Mineral and gas displays start at {@code 0} for a new game and approach the current values by one counting step per interface tick ({@link #tick},
  * {@link ResourceBar#calculateShownValue}), never showing a negative count. Supply totals add the shown supply of each race
  * ({@link ResourceBar#calculateShownSupply}). Worker counts follow the player race, and APM comes from {@link ApmTracker}.
  */

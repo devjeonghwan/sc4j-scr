@@ -59,7 +59,7 @@ final class EudWallMapButtonTest {
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
     /**
-     * The distance in pixels from the SCV at which the Marine is created.
+     * The distance in map pixels from the SCV at which the Marine is created.
      */
     private static final int MARINE_OFFSET = 64;
     /**

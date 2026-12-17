@@ -55,7 +55,7 @@ final class UnitStorageConstructorTest {
     private static final int INITIALIZATION_RANDOM_SOURCE = 15;
 
     /**
-     * The units.dat hit points of the SCV and the starting hit points they give, a tenth of them unsigned.
+     * The {@code units.dat} hit points of the SCV and the starting hit points they give: a tenth of the unsigned value.
      */
     private static final int MAXIMUM_HIT_POINTS = 0xFFFFFFFF;
     private static final int STARTING_HIT_POINTS = 429496729;

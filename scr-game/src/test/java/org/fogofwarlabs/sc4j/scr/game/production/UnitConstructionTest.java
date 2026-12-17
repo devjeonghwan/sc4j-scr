@@ -46,7 +46,7 @@ final class UnitConstructionTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
 
     /**
-     * The pool index of the builder.
+     * The pool slot of the builder.
      */
     private static final int BUILDER_POOL_INDEX = 1;
 
@@ -55,7 +55,7 @@ final class UnitConstructionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player ID of the test player.
+     * The network player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**

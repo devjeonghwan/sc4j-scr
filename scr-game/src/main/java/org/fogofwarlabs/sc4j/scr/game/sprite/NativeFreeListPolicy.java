@@ -42,7 +42,7 @@ abstract class NativeFreeListPolicy implements SlotPolicy {
     }
 
     /**
-     * @return {@link GenerationTiming#ON_INITIALIZE}
+     * @return when the pool advances the generation of a slot: {@link GenerationTiming#ON_INITIALIZE}
      */
     @Override
     public final @NotNull GenerationTiming getGenerationTiming() {
