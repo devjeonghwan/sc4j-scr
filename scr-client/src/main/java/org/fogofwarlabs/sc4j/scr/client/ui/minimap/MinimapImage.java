@@ -23,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -196,9 +195,8 @@ public final class MinimapImage {
      * @param localPlayer the local player, whose own units a game draws last
      * @param showTerrain whether terrain and fog are drawn; Tab turns them off and leaves only the dots
      * @return the created {@link MinimapImage} instance
-     * @throws IOException if {@code dark.pcx} cannot be read
      */
-    public static @NotNull MinimapImage build(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int localPlayer, boolean showTerrain) throws IOException {
+    public static @NotNull MinimapImage build(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int localPlayer, boolean showTerrain) {
         return build(view, assets, localPlayer, showTerrain, List.of(), PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
     }
 
@@ -216,7 +214,6 @@ public final class MinimapImage {
      * @param blinkPhase  whether the {@code 200} ms blink phase is on
      * @param previous    the previous image of the same view, whose terrain samples are kept for unchanged tiles, or {@code null}
      * @return the created {@link MinimapImage} instance
-     * @throws IOException if {@code dark.pcx} cannot be read
      */
     public static @NotNull MinimapImage build(@NotNull ScrGameView view,
                                               @NotNull InterfaceAssets assets,
@@ -225,7 +222,7 @@ public final class MinimapImage {
                                               @NotNull List<RememberedBuildings.Ghost> ghosts,
                                               int colorMode,
                                               @NotNull Map<Integer, int[]> blinks, boolean blinkPhase,
-                                              @Nullable MinimapImage previous) throws IOException {
+                                              @Nullable MinimapImage previous) {
         GameMap map = view.getMap();
         LocalVision vision = view.getLocalVision();
         boolean replayOrObserver = vision.isReplayOrObserver();

@@ -2,11 +2,14 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
@@ -105,9 +108,9 @@ public final class ScrReplayPlayback implements GamePlayback {
      * <p>
      * The default creates a game from {@link #createSetup()}, brings it to the replay's start ({@link #restoreStart}) and returns it with
      * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#addTickListener}) before it runs setup ticks
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick()}, {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onSetupTick});
-     * inputs that compare checkpoints implement {@link org.fogofwarlabs.sc4j.engine.file.PlaybackInputs}. Resources held outside the simulation
+     * ({@link Simulation#addTickListener}) before it runs setup ticks
+     * ({@link Simulation#setupTick()}, {@link TickListener#onSetupTick});
+     * inputs that compare checkpoints implement {@link PlaybackInputs}. Resources held outside the simulation
      * are released by {@link ReplayStart#close()}, which the player calls for each start it stops running.
      *
      * @param games creates the game from its setup

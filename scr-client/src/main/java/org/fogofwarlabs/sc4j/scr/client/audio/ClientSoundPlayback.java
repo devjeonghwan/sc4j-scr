@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.ScrSoundValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.Arrays;
 
@@ -61,10 +62,10 @@ public final class ClientSoundPlayback implements AutoCloseable {
     private static final int PLUGIN_SOUND_MINIMUM_VOLUME = 0;
 
     /**
-     * SC:R sounds keep the centre: their stereo position does not follow the screen.
+     * SC:R sounds keep the center: their stereo position does not follow the screen.
      */
     private static final float NO_PANNING = 0.0f;
-    private static final float CENTRE = 0.0f;
+    private static final float CENTER = 0.0f;
 
     private static final long MILLISECONDS_PER_SECOND = 1000L;
 
@@ -694,7 +695,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
 
         ScrSoundCue cue = new ScrSoundCue(soundId, unitType, properties, priority);
 
-        return output.play(cue, buffer, false, ClientAudio.getGain(volume), CENTRE);
+        return output.play(cue, buffer, false, ClientAudio.getGain(volume), CENTER);
     }
 
     /**
@@ -730,7 +731,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
             }
 
             AudioBuffer buffer = output.getMixer().createBuffer(clip);
-            PlayingSound sound = channels.play(DATA_CUE, buffer, true, ClientAudio.getGain(volume), CENTRE);
+            PlayingSound sound = channels.play(DATA_CUE, buffer, true, ClientAudio.getGain(volume), CENTER);
             this.consecutiveDeviceFailures = 0;
 
             return sound;
@@ -835,8 +836,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
      *         method should not throw it.
      *
      *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
+     *         Note that unlike the {@link Closeable#close close}
+     *         method of {@link Closeable}, this {@code close} method
      *         is <em>not</em> required to be idempotent.  In other words,
      *         calling this {@code close} method more than once may have some
      *         visible side effect, unlike {@code Closeable.close} which is

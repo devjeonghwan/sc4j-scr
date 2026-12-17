@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.jetbrains.annotations.NotNull;
@@ -14,7 +15,7 @@ import java.nio.charset.StandardCharsets;
  * whose text is unknown; it matches through its hash.
  * <p>
  * The cipher key comes from four draws of a C runtime generator seeded with a fixed seed. A check in a game draws them from
- * the game's shared generator ({@link org.fogofwarlabs.sc4j.scr.game.state.Game#getRuntimeRandom}) and then reseeds it with
+ * the game's shared generator ({@link Game#getRuntimeRandom}) and then reseeds it with
  * the current time, so every checked line changes what the generator's other users draw next.
  */
 public final class CheatCodesUtils {

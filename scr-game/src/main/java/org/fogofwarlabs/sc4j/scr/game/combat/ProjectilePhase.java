@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.*;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
@@ -1047,7 +1048,7 @@ public final class ProjectilePhase {
          * hit, damage over time) from the next frame on; its sprite's tile visibility is still updated and it keeps its place in the active list.
          * The death of its target or source clears the reference as for every bullet, and the released bullet goes on without it. A created
          * bullet starts released. The native parts of a saved game do not keep the flag: an extension that holds bullets keeps it in the parts its
-         * saved-game layout adds ({@link org.fogofwarlabs.sc4j.scr.game.save.SaveLayout#createModParts}) or refuses the saves that would release
+         * saved-game layout adds ({@link SaveLayout#createModParts}) or refuses the saves that would release
          * them ({@link ScrSimulationPlugin#allowsSave()}).
          *
          * @param held {@code true} to hold the bullet, {@code false} to release it

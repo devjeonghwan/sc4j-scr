@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
@@ -222,7 +223,7 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * @return the sorted-edge index this finder serves, for the engine {@link org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex} view
+     * @return the sorted-edge index this finder serves, for the engine {@link SpatialIndex} view
      */
     public @NotNull SortedEdgeIndex<Unit> getEdges() {
         return this.edges;
@@ -721,7 +722,7 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
     }
 
     /**
-     * Finds the units whose bounds intersect a rectangle for the engine {@link org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex} view: the
+     * Finds the units whose bounds intersect a rectangle for the engine {@link SpatialIndex} view: the
      * candidates of {@link #findAllInRectangle} in its query order, accepted by the filter ({@link SortedEdgeIndex#findInRectangle}).
      *
      * @param units  the unit type table

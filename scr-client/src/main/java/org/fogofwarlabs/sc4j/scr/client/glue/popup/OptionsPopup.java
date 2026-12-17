@@ -585,7 +585,7 @@ public final class OptionsPopup extends GluePopup {
         }
 
         if (key.equals(ScrOptions.RENDERER)) {
-            return value != GraphicsChoice.CLASSIC;
+            return value != GraphicsChoice.SD;
         }
 
         if (key.equals(ScrOptions.AUDIO_SET)) {
@@ -1127,7 +1127,7 @@ public final class OptionsPopup extends GluePopup {
         } else if (key.equals(EngineSettings.VSYNC)) {
             settings.setOption(EngineSettings.VSYNC, (Boolean) value ? VSYNC_ON : VSYNC_OFF);
         } else if (key.equals(ScrOptions.RENDERER)) {
-            settings.setOption(ScrOptions.RENDERER, (Boolean) value ? GraphicsChoice.HD : GraphicsChoice.CLASSIC);
+            settings.setOption(ScrOptions.RENDERER, (Boolean) value ? GraphicsChoice.HD : GraphicsChoice.SD);
         } else if (key.equals(ScrOptions.AUDIO_SET)) {
             SoundPathResolver.AudioSet audioSet = (Boolean) value ? SoundPathResolver.AudioSet.REMASTERED : SoundPathResolver.AudioSet.CLASSIC;
 

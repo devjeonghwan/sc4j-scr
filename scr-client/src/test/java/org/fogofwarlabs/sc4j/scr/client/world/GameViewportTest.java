@@ -178,7 +178,7 @@ final class GameViewportTest {
 
     @Test
     void set_surface_should_fit_the_interface_to_the_framebuffer_at_one_pixel_per_unit() {
-        // At one pixel per logical unit the fit on the surface is the fit to the framebuffer, bit for bit: scale min(w / W, h / 480), centred
+        // At one pixel per logical unit the fit on the surface is the fit to the framebuffer, bit for bit: scale min(w / W, h / 480), centered
         // across, standing on the bottom edge.
         int[][] sizes = {{1280, 720}, {1600, 900}, {1280, 800}, {1001, 1400}, {1366, 2000}, {2560, 1080}, {640, 480}, {1920, 1080}};
 

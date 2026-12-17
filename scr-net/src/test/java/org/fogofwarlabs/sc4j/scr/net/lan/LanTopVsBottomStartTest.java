@@ -40,11 +40,11 @@ final class LanTopVsBottomStartTest {
     private static final int MAP_SIZE = 71818;
     private static final int MAP_CHECKSUM = 0xC2ED13D0;
 
-    private static final int HOST_LOBBY_SLOT = 0;
+    private static final int HOST_ROOM_SLOT = 0;
     /**
      * The joiner's lobby slot: the first slot of the bottom force.
      */
-    private static final int JOINER_LOBBY_SLOT = 4;
+    private static final int JOINER_ROOM_SLOT = 4;
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
     private static final int NO_PLAYER = -1;
@@ -124,8 +124,8 @@ final class LanTopVsBottomStartTest {
             lobby[index] = setup.getRecord(index);
         }
 
-        lobby[HOST_LOBBY_SLOT]   = new MeleeGameSetup.PlayerRecord(HOST_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, TOP_FORCE, "host");
-        lobby[JOINER_LOBBY_SLOT] = new MeleeGameSetup.PlayerRecord(JOINER_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, BOTTOM_FORCE, "joiner");
+        lobby[HOST_ROOM_SLOT]   = new MeleeGameSetup.PlayerRecord(HOST_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, TOP_FORCE, "host");
+        lobby[JOINER_ROOM_SLOT] = new MeleeGameSetup.PlayerRecord(JOINER_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, BOTTOM_FORCE, "joiner");
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
             lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;

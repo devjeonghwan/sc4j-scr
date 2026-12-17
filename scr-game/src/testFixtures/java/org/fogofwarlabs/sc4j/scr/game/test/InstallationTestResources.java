@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.ExtensionContext.Store.CloseableResource;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -116,7 +117,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
      *         More generally, if it would cause problems for an exception to be suppressed, the {@code AutoCloseable.close} method should not throw it.
      *
      *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close} method of {@link java.io.Closeable}, this {@code close} method is <em>not</em>
+     *         Note that unlike the {@link Closeable#close close} method of {@link Closeable}, this {@code close} method is <em>not</em>
      *         required to be idempotent. In other words, calling this {@code close} method more than once may have some visible side effect, unlike
      *         {@code Closeable.close} which is required to have no effect if called more than once.
      *         <p>

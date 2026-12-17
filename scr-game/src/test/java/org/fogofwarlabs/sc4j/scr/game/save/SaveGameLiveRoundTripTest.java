@@ -23,7 +23,7 @@ import java.nio.file.Path;
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class SaveGameLiveRoundTripTest {
     private static final int SEED = 0x6AB9B92E;
-    private static final int HUMAN_LOBBY_SLOT = 0;
+    private static final int HUMAN_ROOM_SLOT = 0;
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final @NotNull String SCENARIO_PATH = "staredit\\scenario.chk";
 
@@ -38,7 +38,7 @@ final class SaveGameLiveRoundTripTest {
 
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_PATH);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
-                                                  PLAYER_NAME, ScrRaceIds.ZERG, HUMAN_LOBBY_SLOT,
+                                                  PLAYER_NAME, ScrRaceIds.ZERG, HUMAN_ROOM_SLOT,
                                                   new int[]{ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, ScrRaceIds.ZERG},
                                                   GameSpeed.FASTEST);
 

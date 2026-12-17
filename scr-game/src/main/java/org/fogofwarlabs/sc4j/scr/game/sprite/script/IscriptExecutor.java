@@ -1015,7 +1015,7 @@ public final class IscriptExecutor {
 
     /**
      * Creates the hidden startup sprite effect ({@link SpriteIds#CURSOR_MARKER}) at {@code (0, 0)} and keeps it in the sprite system
-     * ({@link org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem#setStartupSpriteEffect}).
+     * ({@link SpriteSystem#setStartupSpriteEffect}).
      * <p>
      * Called once, after the sprite effect pool is established and before any sprite effect is allocated.
      *

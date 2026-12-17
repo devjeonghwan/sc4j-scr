@@ -106,7 +106,7 @@ final class ScrRoomSetupTest {
         for (int playerId = 0; playerId < NETWORK_IDS; playerId++) {
             int observerSlot = expected.getObserverSlot(playerId);
 
-            Assertions.assertEquals(expected.getLobbySlot(playerId), actual.getLobbySlot(playerId), "player " + playerId);
+            Assertions.assertEquals(expected.getRoomSlot(playerId), actual.getRoomSlot(playerId), "player " + playerId);
             Assertions.assertEquals(observerSlot, actual.getObserverSlot(playerId), "observer " + playerId);
 
             if (observerSlot >= PlayerTable.FIRST_OBSERVER_SLOT) {

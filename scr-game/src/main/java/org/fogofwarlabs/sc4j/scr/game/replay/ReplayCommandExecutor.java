@@ -22,8 +22,8 @@ import java.io.IOException;
 /**
  * Executes recorded commands at their frame boundary: the native command dispatcher. A command runs as the engine command type of its type byte
  * ({@link ScrCommandType}, created by {@link NativeCommandTable} and found in an engine {@link CommandRegistry}), for the player slot its issuer
- * resolves to. A selection command requires an initialized world and unit selection. A command with a malformed payload is not executed and
- * {@link #execute} throws. The executor does not validate live turns.
+ * resolves to. A selection command requires an initialized world and unit selection. A command with a malformed payload is not executed:
+ * {@link #execute} throws, so the commands after it do not run. The executor does not validate live turns.
  */
 public final class ReplayCommandExecutor implements ReplayCommandHandler {
     /**

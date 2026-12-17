@@ -1870,7 +1870,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * ({@link ReplayFile#readModSection}), and the setup of a game that plays the replay back offers it ({@link GameSetup#readReplaySection}).
      * Mods choose their own tags; a section of a tag set before is replaced. A replay played back writes no replay.
      *
-     * @param tag  the section tag: four printable ASCII characters other than SC:R's own tags ({@link ReplayFile#isModSectionTag})
+     * @param tag  the section tag: four printable ASCII characters other than the reserved tags ({@link ReplayFile#isModSectionTag})
      * @param data the section data, retained, not copied
      * @throws IllegalArgumentException if the tag is not a mod section tag
      */

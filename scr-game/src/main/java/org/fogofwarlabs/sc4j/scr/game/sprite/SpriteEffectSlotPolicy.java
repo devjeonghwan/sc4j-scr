@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.jetbrains.annotations.NotNull;
@@ -83,7 +84,7 @@ final class SpriteEffectSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default
      * they are linked after the last free slot, in ascending order.
      * <p>
      * The first added slot goes in front of the free list, then every further one is inserted right after it; an empty list then runs from the

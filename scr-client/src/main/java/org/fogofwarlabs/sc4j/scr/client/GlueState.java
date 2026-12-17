@@ -152,17 +152,17 @@ final class GlueState implements ClientState {
      */
     void selectGraphics(@NotNull GraphicsChoice choice) {
         this.selectQuality(choice.getQuality());
-        this.settings.setOption(ScrOptions.RENDERER, choice == GraphicsChoice.CLASSIC ? GraphicsChoice.CLASSIC : GraphicsChoice.HD);
+        this.settings.setOption(ScrOptions.RENDERER, choice == GraphicsChoice.SD ? GraphicsChoice.SD : GraphicsChoice.HD);
     }
 
     /**
      * Toggles SD and HD graphics, as F5 does: HD after SD, SD after HD and HD2. The choice is kept in the run's options and applied
      * at once, as the options popup's HD graphics are.
      *
-     * @return the selected graphics, {@link GraphicsChoice#CLASSIC} or {@link GraphicsChoice#HD}
+     * @return the selected graphics, {@link GraphicsChoice#SD} or {@link GraphicsChoice#HD}
      */
     @NotNull GraphicsChoice toggleGraphics() {
-        GraphicsChoice next = this.selection.getQuality() == null ? GraphicsChoice.HD : GraphicsChoice.CLASSIC;
+        GraphicsChoice next = this.selection.getQuality() == null ? GraphicsChoice.HD : GraphicsChoice.SD;
 
         this.settings.setOption(ScrOptions.RENDERER, next);
 
@@ -224,7 +224,7 @@ final class GlueState implements ClientState {
         SettingValues values = this.options.getOptionStore().getOptions();
 
         if (key.equals(ScrOptions.RENDERER)) {
-            if (values.get(ScrOptions.RENDERER) == GraphicsChoice.CLASSIC) {
+            if (values.get(ScrOptions.RENDERER) == GraphicsChoice.SD) {
                 this.selectQuality(null);
             } else if (this.selection.getQuality() == null) {
                 this.selection.select(this.selection.getDeviceQuality());

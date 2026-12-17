@@ -1105,7 +1105,7 @@ public final class UnitSelection implements SnapshotContributor {
 
         if (requestedCount > MAXIMUM_SELECTED) {
             if (command.getHandleWidthBytes() == Short.BYTES) {
-                throw Exceptions.newUnsupportedOperationException("A legacy selection of {0} WORD handles writes past the selection buffer.",
+                throw Exceptions.newUnsupportedOperationException("A selection request of {0} WORD handles writes past the selection buffer.",
                                                                   requestedCount);
             }
 

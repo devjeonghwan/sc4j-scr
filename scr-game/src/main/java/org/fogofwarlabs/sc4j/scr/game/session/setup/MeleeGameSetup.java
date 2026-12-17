@@ -321,16 +321,16 @@ public final class MeleeGameSetup {
      * @param mapData        the map's scenario bytes
      * @param humanName      the local player name
      * @param humanRace      the human race byte, used when the slot's race is selectable
-     * @param humanLobbySlot the index of the human among the map's human slots
+     * @param humanRoomSlot  the index of the human among the map's human slots
      * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map data is not a valid scenario
      * @throws IllegalArgumentException if the lobby does not fit the map
      */
     public static @NotNull MeleeGameSetup createUseMapSettings(byte @NotNull [] mapData,
-                                                               @NotNull String humanName, int humanRace, int humanLobbySlot,
+                                                               @NotNull String humanName, int humanRace, int humanRoomSlot,
                                                                int speed) throws IOException {
-        return new MeleeGameSetup(mapData, humanName, humanRace, humanLobbySlot, new int[0], speed, true, 0, true, false);
+        return new MeleeGameSetup(mapData, humanName, humanRace, humanRoomSlot, new int[0], speed, true, 0, true, false);
     }
 
     /**
@@ -617,7 +617,7 @@ public final class MeleeGameSetup {
     private final @NotNull String humanName;
     private final int humanRace;
     private final int @NotNull [] computerRaces;
-    private final int humanLobbySlot;
+    private final int humanRoomSlot;
 
     private final int speed;
 
@@ -633,17 +633,17 @@ public final class MeleeGameSetup {
      * @param mapData        the map's {@code staredit\scenario.chk} bytes, embedded unchanged in the replay
      * @param humanName      the local player name
      * @param humanRace      the human race byte ({@link #parseRace})
-     * @param humanLobbySlot the index of the human among the map's start slots, {@code 0} for the first
+     * @param humanRoomSlot  the index of the human among the map's start slots, {@code 0} for the first
      * @param computerRaces  the computer race bytes, in lobby order after the human
      * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @throws IOException              if the map data is not a valid scenario
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or the lobby does not fit the map
      */
     public MeleeGameSetup(byte @NotNull [] mapData,
-                          @NotNull String humanName, int humanRace, int humanLobbySlot,
+                          @NotNull String humanName, int humanRace, int humanRoomSlot,
                           int @NotNull [] computerRaces,
                           int speed) throws IOException {
-        this(mapData, humanName, humanRace, humanLobbySlot, computerRaces, speed, false, 0, true, false);
+        this(mapData, humanName, humanRace, humanRoomSlot, computerRaces, speed, false, 0, true, false);
     }
 
     private MeleeGameSetup(byte @NotNull [] mapData, byte @NotNull [] header) throws IOException {
@@ -696,7 +696,7 @@ public final class MeleeGameSetup {
         this.humanName      = human < 0 ? "" : readSavedRecord(header, human).getName();
         this.humanRace      = human < 0 ? ScrRaceIds.TERRAN : readSavedRecord(header, human).getRace();
         this.computerRaces  = new int[0];
-        this.humanLobbySlot = 0;
+        this.humanRoomSlot  = 0;
 
         this.speed = Byte.toUnsignedInt(header[SAVED_SPEED]);
 
@@ -704,7 +704,7 @@ public final class MeleeGameSetup {
     }
 
     private MeleeGameSetup(byte @NotNull [] mapData,
-                           @NotNull String humanName, int humanRace, int humanLobbySlot,
+                           @NotNull String humanName, int humanRace, int humanRoomSlot,
                            int @NotNull [] computerRaces,
                            int speed,
                            boolean useMapSettings,
@@ -752,7 +752,7 @@ public final class MeleeGameSetup {
         this.humanName      = humanName;
         this.humanRace      = humanRace;
         this.computerRaces  = computerRaces.clone();
-        this.humanLobbySlot = humanLobbySlot;
+        this.humanRoomSlot  = humanRoomSlot;
 
         this.speed = speed;
 
@@ -773,7 +773,7 @@ public final class MeleeGameSetup {
         if (useMapSettings) {
             int humanSlots = this.getSlotsOfType(LobbyResolution.TYPE_OPEN).size();
 
-            if (humanLobbySlot < 0 || humanLobbySlot >= humanSlots) {
+            if (humanRoomSlot < 0 || humanRoomSlot >= humanSlots) {
                 throw Exceptions.newIllegalArgumentException("The map has {0} human slots; the human slot must be 0 through {1}.", humanSlots,
                                                              (humanSlots - 1));
             }
@@ -792,7 +792,7 @@ public final class MeleeGameSetup {
                                                          (1 + computerRaces.length));
         }
 
-        if (humanLobbySlot < 0 || humanLobbySlot >= startSlots) {
+        if (humanRoomSlot < 0 || humanRoomSlot >= startSlots) {
             throw Exceptions.newIllegalArgumentException("The human slot must be 0 through {0}.", (startSlots - 1));
         }
 
@@ -878,7 +878,7 @@ public final class MeleeGameSetup {
      * @param playerId the network player ID
      * @return the room slot {@code 0..7} of the player, or {@link PlayerSlots#NO_SLOT} outside a network game or for an observer
      */
-    public int getLobbySlot(int playerId) {
+    public int getRoomSlot(int playerId) {
         LobbyResolution.Table table = this.networkTable;
 
         if (table == null) {
@@ -1407,7 +1407,7 @@ public final class MeleeGameSetup {
             for (int index = 0; index < humanSlots.size(); index++) {
                 int slot = humanSlots.get(index);
 
-                if (index == this.humanLobbySlot) {
+                if (index == this.humanRoomSlot) {
                     playerId[slot] = 0;
                     type[slot]     = TYPE_HUMAN;
                     race[slot]     = templateRace[slot] == ScrRaceIds.USER_SELECTABLE ? this.humanRace : templateRace[slot];
@@ -1430,7 +1430,7 @@ public final class MeleeGameSetup {
         for (int index = 0; !this.useMapSettings && index < startSlots.size(); index++) {
             int slot = startSlots.get(index);
 
-            if (index == this.humanLobbySlot) {
+            if (index == this.humanRoomSlot) {
                 playerId[slot] = 0;
                 type[slot]     = TYPE_HUMAN;
                 race[slot]     = this.humanRace;

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -294,7 +295,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
     /**
      * Adds a unit type to make at the end of a producer's queue for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which has checked that the request's player owns the producer. A preview
+     * ({@link PlayerActions#train}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
      * carries the request overrides this method.
      * <p>
@@ -352,7 +353,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}
+     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
      * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
      * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
      * command that carries the request overrides this method.

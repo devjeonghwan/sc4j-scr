@@ -27,8 +27,8 @@ import java.io.IOException;
  * table ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}; {@link PlayerProgressColumns#DEATHS},
  * {@link PlayerProgressColumns#KILLS}); the storage contains a per-player DWORD array for each of units lost, units killed, unit kill score,
  * buildings lost, buildings razed, razing score, factories lost, factories razed and custom score. The counters draw no random value. All
- * counters are machine state: the full state hash mixes the per-player counter arrays ({@link #contributeStateHash}) and the death and kill
- * columns of the unit type table.
+ * counters are machine state: the shared state hash leaves them out, and the full state hash mixes the per-player counter arrays
+ * ({@link #contributeStateHash}) and the death and kill columns of the unit type table.
  * <p>
  * The kill table is followed by the death table in the game context, so a kill index past its table addresses the death table
  * ({@link PlayerUnitCounts}).
@@ -414,7 +414,7 @@ public final class PlayerScores {
     }
 
     /**
-     * Mixes the score counters of every player into a state hash, in the order {@link #writeSnapshot} writes them. The death and kill tables are
+     * Mixes the score counters of every player into the full state hash, in the order {@link #writeSnapshot} writes them. The death and kill tables are
      * columns of the game's unit type player table, which the engine hashes.
      *
      * @param hash the hash being computed

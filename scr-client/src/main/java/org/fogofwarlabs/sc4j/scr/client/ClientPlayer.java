@@ -8,15 +8,16 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 
 /**
- * Names the player of the run: the run's account, a local ID chosen on the ID screen of a run without an account, or a guest.
+ * Names the player of the run: the run's account, a local ID chosen on the ID screen of a run without an account, or a guest account.
  * <p>
- * The menus show an account as {@code Name#tag}; games, lobbies and Beacon.Link show its name. The character file and the saved-game folder are
- * named after the account id, the local ID's file name or the guest folder name; those of the local IDs lie in the {@value #LOCAL_ID_FOLDER}
- * subfolder of the character folder and of the save folder. A guest plays as {@value #GUEST_NAME}; a local ID and a guest have no Beacon.Link.
+ * The menus show an account as {@code Name#tag}; games, lobbies and Beacon.Link show its name. The character file and the saved-game folder are named
+ * after the account id, the local ID's file name or the guest account's folder name; those of the local IDs lie in the {@value #LOCAL_ID_FOLDER}
+ * subfolder of the character folder and of the save folder. A guest account plays as {@value #GUEST_NAME}; a local ID and a guest account have no
+ * Beacon.Link.
  */
 public final class ClientPlayer {
     /**
-     * The name of a guest.
+     * The name of a guest account.
      */
     public static final @NotNull String GUEST_NAME = BeaconLink.GUEST_NAME;
     /**
@@ -29,7 +30,7 @@ public final class ClientPlayer {
     /**
      * Creates a {@link ClientPlayer} instance for the run's account.
      *
-     * @param account the run's account, or {@code null} for a guest
+     * @param account the run's account, or {@code null} for a guest account
      * @return the created {@link ClientPlayer} instance
      */
     public static @NotNull ClientPlayer of(@Nullable LinkAccount account) {
@@ -87,7 +88,7 @@ public final class ClientPlayer {
     }
 
     /**
-     * @return {@code true} if the player is a guest, {@code false} otherwise
+     * @return {@code true} if the player is a guest account, {@code false} otherwise
      */
     public boolean isGuest() {
         return this.guest;

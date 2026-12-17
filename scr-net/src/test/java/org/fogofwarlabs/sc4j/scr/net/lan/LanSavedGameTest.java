@@ -105,7 +105,7 @@ final class LanSavedGameTest {
     /**
      * The lobby slot the in-memory joiners name in their saved game identity.
      */
-    private static final int JOINER_LOBBY_SLOT = 1;
+    private static final int JOINER_ROOM_SLOT = 1;
     /**
      * The record slot the in-memory joiner of another saved game names.
      */
@@ -547,8 +547,8 @@ final class LanSavedGameTest {
             Assertions.assertNotNull(informationB);
             Assertions.assertEquals(informationA.getSaveGameId(), informationB.getSaveGameId(), "one save id on every machine");
             Assertions.assertEquals(informationA.getRandomState(), informationB.getRandomState(), "one random state on every machine");
-            Assertions.assertEquals(FIRST_PLAYER, informationA.getLobbySlot());
-            Assertions.assertEquals(SECOND_PLAYER, informationB.getLobbySlot());
+            Assertions.assertEquals(FIRST_PLAYER, informationA.getRoomSlot());
+            Assertions.assertEquals(SECOND_PLAYER, informationB.getRoomSlot());
             Assertions.assertEquals(originalA.live.getLocalSlot(), informationA.getRecordSlot());
             Assertions.assertEquals(originalB.live.getLocalSlot(), informationB.getRecordSlot());
 
@@ -689,7 +689,7 @@ final class LanSavedGameTest {
 
         // A joiner of another saved game: refusal 5.
         joinSavedGame(network, INVALID_SAVE_JOINER,
-                      new SaveGameInformation(information.getSaveGameId(), information.getRandomState() + 1, JOINER_LOBBY_SLOT, JOINER_RECORD_SLOT));
+                      new SaveGameInformation(information.getSaveGameId(), information.getRandomState() + 1, JOINER_ROOM_SLOT, JOINER_RECORD_SLOT));
 
         LanLobby invalidJoiner = network.lobbies[INVALID_SAVE_JOINER];
 
@@ -699,7 +699,7 @@ final class LanSavedGameTest {
         // A joiner naming the host's record slot: refusal 2.
         joinSavedGame(network, OCCUPIED_SLOT_JOINER,
                       new SaveGameInformation(information.getSaveGameId(), information.getRandomState(),
-                                              JOINER_LOBBY_SLOT, information.getRecordSlot()));
+                                              JOINER_ROOM_SLOT, information.getRecordSlot()));
 
         LanLobby occupiedSlotJoiner = network.lobbies[OCCUPIED_SLOT_JOINER];
 

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
@@ -377,7 +378,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     }
 
     /**
-     * Checks whether a unit may take an order by the system's {@link org.fogofwarlabs.sc4j.engine.order.OrderValidator}, without giving it.
+     * Checks whether a unit may take an order by the system's {@link OrderValidator}, without giving it.
      * <p>
      * The validator applies the native order rules ({@link ScrOrderValidator}).
      *

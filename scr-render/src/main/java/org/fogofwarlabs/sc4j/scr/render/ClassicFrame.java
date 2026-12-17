@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -9,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * frame rectangle at its place, zero elsewhere.
  * <p>
  * The coverage marks the nonzero pixels: in a sheet imported from a GRP, palette index {@code 0} is transparent
- * ({@link org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils}).
+ * ({@link GrpSheetUtils}).
  */
 public final class ClassicFrame {
     /**

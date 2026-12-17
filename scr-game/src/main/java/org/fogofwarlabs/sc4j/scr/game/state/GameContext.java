@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
@@ -153,7 +154,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private byte @Nullable [] lobbyTypes;
     private byte @Nullable [] lobbyRaces;
-    private int lobbySlot;
+    private int roomSlot;
 
     /**
      * The twelve lobby color bytes of the game context.
@@ -214,7 +215,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         this.lobbyTypes = null;
         this.lobbyRaces = null;
-        this.lobbySlot  = 0;
+        this.roomSlot   = 0;
 
         this.contextLobbyColors    = new byte[PlayerTable.PLAYER_SLOTS];
         this.contextPauses         = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -372,21 +373,21 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * @return the local machine's lobby slot of the network game
+     * @return the local machine's room slot of the network game
      */
-    public int getLobbySlot() {
-        return this.lobbySlot;
+    public int getRoomSlot() {
+        return this.roomSlot;
     }
 
     /**
      * Sets the lobby a network game starts from, which the game start copies into the game context.
      *
-     * @param lobbySlot  the local machine's lobby slot
+     * @param roomSlot   the local machine's room slot
      * @param lobbyTypes the lobby types of players 0..7, copied
      * @param lobbyRaces the lobby races of players 0..7, copied
      */
-    public void setLobby(int lobbySlot, byte @NotNull [] lobbyTypes, byte @NotNull [] lobbyRaces) {
-        this.lobbySlot  = lobbySlot;
+    public void setLobby(int roomSlot, byte @NotNull [] lobbyTypes, byte @NotNull [] lobbyRaces) {
+        this.roomSlot   = roomSlot;
         this.lobbyTypes = lobbyTypes.clone();
         this.lobbyRaces = lobbyRaces.clone();
     }
@@ -653,7 +654,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
      * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
      * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
      * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
@@ -707,7 +708,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
             writer.writeBytes(this.lobbyRaces);
         }
 
-        writer.writeInt(this.lobbySlot);
+        writer.writeInt(this.roomSlot);
 
         writer.writeBytes(this.contextLobbyColors);
         writer.writeBytes(this.contextPauses);
@@ -760,7 +761,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         this.lobbyTypes = reader.readBoolean() ? reader.readByteArray() : null;
         this.lobbyRaces = reader.readBoolean() ? reader.readByteArray() : null;
-        this.lobbySlot  = reader.readInt();
+        this.roomSlot   = reader.readInt();
 
         reader.readBytes(this.contextLobbyColors);
         reader.readBytes(this.contextPauses);

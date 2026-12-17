@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.UnitPickOrder;
@@ -36,7 +37,7 @@ import java.util.Map;
  * Rectangle collection retains spatial-finder order. Decoded image bounds are cached by image type and frame.
  * <p>
  * It is the SC:R pick order of the engine ({@link UnitPickOrder}) and the engine {@link TargetPicker} of the SC:R map input: the map input hands
- * the engine {@link org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer} its presses in map pixels, and the target is the pressed point
+ * the engine {@link CommandIssuer} its presses in map pixels, and the target is the pressed point
  * with the unit picked there.
  */
 public final class UnitPicker implements UnitPickOrder, TargetPicker {

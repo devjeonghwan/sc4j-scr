@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.command;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
+import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
@@ -74,7 +75,7 @@ public final class CommandCardButtons {
         }
 
         /**
-         * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; if it
+         * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
          * refuses the target, it keeps waiting for another.
          * <p>
          * A slot action presses its slot through the command input and always returns {@code true}.

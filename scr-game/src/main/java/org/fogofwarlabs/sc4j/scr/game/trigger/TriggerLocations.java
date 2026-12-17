@@ -145,13 +145,13 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Moves a region so that its centre lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
+     * Moves a region so that its center lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
      * <p>
      * The location is clamped as Move Location clamps it ({@link #moveLocation}).
      *
      * @param region  the region as the map names it
-     * @param centerX the x coordinate of the new centre
-     * @param centerY the y coordinate of the new centre
+     * @param centerX the x coordinate of the new center
+     * @param centerY the y coordinate of the new center
      * @throws IllegalArgumentException if the game does not move the region
      */
     @Override

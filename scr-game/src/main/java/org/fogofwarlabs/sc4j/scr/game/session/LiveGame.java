@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayInitialization;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
@@ -1316,7 +1317,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                 races[slot] = (byte) lobbyRaces[slot];
             }
 
-            game.getGameContext().setLobby(Math.max(this.setup.getLobbySlot(this.localPlayerId), 0), types, races);
+            game.getGameContext().setLobby(Math.max(this.setup.getRoomSlot(this.localPlayerId), 0), types, races);
         }
 
         this.game   = game;
@@ -2488,7 +2489,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Retains the first outcome screen presented to the local player, such as the outcome of a confirmed tick that the presentation sink takes
-     * ({@link org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink#presentOutcome}); a later one changes nothing.
+     * ({@link PresentationSink#presentOutcome}); a later one changes nothing.
      *
      * @param outcome the presented outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
      * @return the retained outcome

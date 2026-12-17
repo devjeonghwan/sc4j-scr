@@ -264,17 +264,16 @@ public final class SoundSettings {
     }
 
     /**
-     * @return {@code true} if the original campaign voice-overs are selected, {@code false} otherwise
+     * @return {@code true} if Original 1998 Campaign is selected, {@code false} otherwise
      */
     public boolean isOriginalCampaign() {
         return this.originalCampaign;
     }
 
     /**
-     * Sets the original campaign voice-overs ({@code originalCampaign}): the campaign establishing shots use their original scripts, not the HD
-     * ones.
+     * Sets Original 1998 Campaign ({@code originalCampaign}): the campaign establishing shots use their original scripts, not the HD ones.
      *
-     * @param originalCampaign whether the campaign plays its original voice-overs
+     * @param originalCampaign whether the campaign plays its original 1998 voice-overs
      */
     public void setOriginalCampaign(boolean originalCampaign) {
         this.originalCampaign = originalCampaign;

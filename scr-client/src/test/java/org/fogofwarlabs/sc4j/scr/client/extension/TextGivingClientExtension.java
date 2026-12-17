@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,8 +35,8 @@ public final class TextGivingClientExtension implements ScrClientExtension {
 
     /**
      * Finds a keyed text of the mod in a language, such as the text of a control that a dialog overlay of the mod adds
-     * ({@link org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils}) and names by its key
-     * ({@link org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils#getModTextKey}). The client asks for a key that its
+     * ({@link ScrDialogImportUtils}) and names by its key
+     * ({@link ScrDialogControlUtils#getModTextKey}). The client asks for a key that its
      * installed keyed text tables lack, each time it shows the text; the extensions are asked in extension order until one has the text.
      * <p>
      * A text whose first character is its hotkey marks the hotkey's letter with the code {@code 0x04}, as the installed page strings do

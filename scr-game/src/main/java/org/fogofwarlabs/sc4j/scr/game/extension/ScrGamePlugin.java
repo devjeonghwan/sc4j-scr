@@ -182,7 +182,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the HD graphics a sprite image draws instead of its installed anim, in the HD and HD2 graphics; the classic graphics keep
+     * Finds the HD graphics a sprite image draws instead of its installed anim, in the HD and HD2 graphics; the SD graphics keep
      * {@link #findImageSheet}. Selection circles, health bars and the selection tests keep the installed graphics.
      *
      * @param image an image of a drawn sprite
@@ -237,7 +237,7 @@ public interface ScrGamePlugin {
     /**
      * Finds the picture a terrain megatile draws instead of its installed one in the HD and HD2 graphics: a picture of any size, stretched over
      * the tile with linear filtering and drawn with its alpha over the installed HD tile, in place of the picture of {@link #findTerrainTile}. The
-     * classic graphics keep {@link #findTerrainTile}. The same instance is returned while the picture is unchanged.
+     * SD graphics keep {@link #findTerrainTile}. The same instance is returned while the picture is unchanged.
      *
      * @param megatile the megatile index of a drawn tile
      * @return the picture, or {@code null} for the picture of {@link #findTerrainTile} or the installed one

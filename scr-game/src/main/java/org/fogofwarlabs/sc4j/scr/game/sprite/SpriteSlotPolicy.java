@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,7 +154,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default
      * they are linked after the last free slot, in ascending order.
      * <p>
      * Replaces the free list with the added slots: the first added slot becomes head and tail without links, and every further one is linked

@@ -3,8 +3,10 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -189,7 +191,7 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a guest joins the
+     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a room guest joins the
      * room.
      * <p>
      * The data is the encoded {@link ScrRoomData} of the room's game type, speed and map size.
@@ -208,12 +210,12 @@ public final class ScrRoomRules implements RoomRules {
 
     /**
      * Names the room's map in the room's published description, which a room list shows, for example the title the map file holds. The host
-     * refuses a change whose listed name the directory's room listing does not take ({@link org.fogofwarlabs.sc4j.net.discovery.PublishedRoom#update}).
+     * refuses a change whose listed name the directory's room listing does not take ({@link PublishedRoom#update}).
      * <p>
      * Names the map title, else the name of the map reference, cut to fit a room listing ({@link #limitListedName}).
      *
      * @param room the room
-     * @return the listed map name, by default the name of the room's map reference ({@link org.fogofwarlabs.sc4j.engine.game.MapReference#getName()})
+     * @return the listed map name, by default the name of the room's map reference ({@link MapReference#getName()})
      */
     @Override
     public @NotNull String describeMap(@NotNull RoomState room) {

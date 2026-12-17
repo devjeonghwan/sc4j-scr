@@ -42,7 +42,7 @@ import java.util.function.BooleanSupplier;
 final class GameSceneTest {
     private static final @NotNull String MELEE_MAP = "(4)Blood Bath.scm";
     private static final @NotNull String COMPUTER_RACE = "zerg";
-    private static final @NotNull String GRAPHICS = "classic";
+    private static final @NotNull String GRAPHICS = "sd";
 
     private static final int FRAME_WIDTH = 1280;
     private static final int FRAME_HEIGHT = 720;

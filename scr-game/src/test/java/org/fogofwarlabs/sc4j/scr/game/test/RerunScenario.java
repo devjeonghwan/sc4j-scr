@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -166,7 +168,7 @@ public final class RerunScenario {
         /**
          * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
          *
-         * @param kind   the event kind ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents})
+         * @param kind   the event kind ({@link TriggerEvents})
          * @param first  the first value
          * @param second the second value
          * @param third  the third value
@@ -178,7 +180,7 @@ public final class RerunScenario {
         }
 
         /**
-         * Plays the sound of a trigger ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents#WAV}).
+         * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
          *
          * @param path the sound file path
          * @return the handle that stops the sound
@@ -193,11 +195,11 @@ public final class RerunScenario {
         }
 
         /**
-         * Shows the talking portrait of a transmission ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents#TRANSMISSION}).
+         * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
          *
          * @param unitType             the unit type of the portrait
-         * @param positionX            the horizontal position of the speaking unit, or {@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents#NO_POSITION}
-         * @param positionY            the vertical position of the speaking unit, or {@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents#NO_POSITION}
+         * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
+         * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
          * @param durationMilliseconds the duration of the transmission
          * @return the handle that ends the transmission
          */
@@ -281,7 +283,7 @@ public final class RerunScenario {
         /**
          * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
          *
-         * @param outcome the outcome screen ({@link org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
+         * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
          */
         @Override
         public void presentOutcome(int outcome) {

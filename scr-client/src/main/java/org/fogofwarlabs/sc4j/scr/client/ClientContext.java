@@ -187,7 +187,7 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull ReleaseStatus releaseStatus;
 
     /**
-     * The player of the run: the run's account, else the local ID chosen on the ID screen or a guest before one is chosen.
+     * The player of the run: the run's account, else the local ID chosen on the ID screen or a guest account before one is chosen.
      */
     private @NotNull ClientPlayer player;
 
@@ -338,7 +338,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the player of the run: the run's account, else the chosen local ID or a guest
+     * @return the player of the run: the run's account, else the chosen local ID or a guest account
      */
     public @NotNull ClientPlayer getPlayer() {
         return this.player;

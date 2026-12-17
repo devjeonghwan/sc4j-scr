@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
@@ -508,8 +509,8 @@ public final class Music implements AutoCloseable {
      *         method should not throw it.
      *
      *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
+     *         Note that unlike the {@link Closeable#close close}
+     *         method of {@link Closeable}, this {@code close} method
      *         is <em>not</em> required to be idempotent.  In other words,
      *         calling this {@code close} method more than once may have some
      *         visible side effect, unlike {@code Closeable.close} which is

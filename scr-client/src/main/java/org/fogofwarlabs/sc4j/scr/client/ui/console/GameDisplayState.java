@@ -579,7 +579,7 @@ public final class GameDisplayState {
                                             int @NotNull [] controls,
                                             int pointerX, int pointerY) {
         if (!DigestUtils.sha256Hex(statisticsDefinition).equals(STATISTICS_DEFINITION_DIGEST)) {
-            throw Exceptions.newUnsupportedOperationException("Statistics startup requires the audited statistics definition.");
+            throw Exceptions.newUnsupportedOperationException("Statistics startup requires the supported statistics panel definition.");
         }
 
         this.initializeDisplayRefresh(new long[]{StatusButtonPanel.REPLAY_ROOT_IDENTITY, FLAG_SET, 0, FLAG_SET, 0, 0});

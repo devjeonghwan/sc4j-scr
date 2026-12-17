@@ -3,9 +3,12 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSteps;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -318,7 +321,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     /**
      * Checks whether a worker may construct a building type at a site:
      * {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}, then the site by the placement rules with the worker as
-     * builder, as the placement of the building checks it ({@link org.fogofwarlabs.sc4j.engine.production.ConstructionSteps}).
+     * builder, as the placement of the building checks it ({@link ConstructionSteps}).
      * <p>
      * The site is the snapped footprint, checked by the native placement test as the native build command checks it; an add-on's site is
      * checked with the footprint of the unit's type at the add-on's offset after it.
@@ -515,13 +518,13 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
+     * Cancels the construction of a building for the request of an action ({@link PlayerActions#cancel} for
      * a building under construction), which has checked that the request's player owns the building. A preview request
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
      * the request overrides this method.
      * <p>
      * The default answers a preview by whether the building is under construction
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}) and cancels the construction of an executing request
+     * ({@link UnitLifecycleState#UNDER_CONSTRUCTION}) and cancels the construction of an executing request
      * ({@link #cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
      * <p>
      * A request of the native Cancel Build or Cancel Morph command cancels in the command's form: the native cancellation of the unit, also of

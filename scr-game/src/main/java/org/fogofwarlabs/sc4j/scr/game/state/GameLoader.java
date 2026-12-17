@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
@@ -30,7 +31,7 @@ import java.util.List;
  */
 public final class GameLoader {
     /**
-     * The Start Location unit type ({@link org.fogofwarlabs.sc4j.scr.content.ScrUnitIds#SPECIAL_START_LOCATION}).
+     * The Start Location unit type ({@link ScrUnitIds#SPECIAL_START_LOCATION}).
      */
     public static final int START_LOCATION_UNIT_ID = 214;
 

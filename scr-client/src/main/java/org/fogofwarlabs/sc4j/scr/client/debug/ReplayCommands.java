@@ -60,7 +60,7 @@ public final class ReplayCommands {
                                                                                   : "Nothing restarted: no replay loaded, or the reset failed.")
                                         .subcommand("fit",
                                                     "",
-                                                    "zoom out and centre the camera so that the whole map shows; " +
+                                                    "zoom out and center the camera so that the whole map shows; " +
                                                     "/zoom reset returns to the native scale",
                                                     arguments -> target.fitMap() ? "Map fitted." : "No map to fit.")
                                         .requires(() -> !target.isLiveGame(), DebugCommands.LIVE_GAME_REFUSAL)

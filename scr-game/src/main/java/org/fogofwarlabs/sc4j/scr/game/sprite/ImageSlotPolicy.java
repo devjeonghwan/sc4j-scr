@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.jetbrains.annotations.NotNull;
 
@@ -56,7 +57,7 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default
      * they are linked after the last free slot, in ascending order.
      * <p>
      * Replaces the free list with the added slots: the first one becomes the head without a link, then every further one is inserted right after

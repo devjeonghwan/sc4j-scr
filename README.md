@@ -15,7 +15,7 @@
 
 ---
 
-The SC:R mod runs StarCraft: Remastered on [SC4J](https://github.com/fogofwarlabs/sc4j). Its id is `scr` and its jar `scr.jar`. It reads the game data from the player's own StarCraft: Remastered installation.
+The SC:R mod runs StarCraft: Remastered on [SC4J](https://github.com/fogofwarlabs/sc4j). Its id is `scr` and its jar `scr.jar`. It reads the game data from the user's own StarCraft: Remastered installation.
 
 Supported game build: StarCraft: Remastered 1.23.10.13515.
 

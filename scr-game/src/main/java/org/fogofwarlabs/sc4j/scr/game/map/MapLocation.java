@@ -103,7 +103,7 @@ public final class MapLocation implements WorldRegion {
     }
 
     /**
-     * @return the x coordinate of the point units are created at in the region, usually its centre
+     * @return the x coordinate of the point units are created at in the region, usually its center
      */
     @Override
     public int getCenterX() {
@@ -111,7 +111,7 @@ public final class MapLocation implements WorldRegion {
     }
 
     /**
-     * @return the y coordinate of the point units are created at in the region, usually its centre
+     * @return the y coordinate of the point units are created at in the region, usually its center
      */
     @Override
     public int getCenterY() {

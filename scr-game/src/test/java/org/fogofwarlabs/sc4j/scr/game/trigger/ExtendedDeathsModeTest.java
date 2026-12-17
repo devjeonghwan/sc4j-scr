@@ -54,7 +54,7 @@ final class ExtendedDeathsModeTest {
     private static final int UNREPRESENTED_REGION_ADDRESS = 0x640B5C;
 
     private static final int SEED = 0x6AB9B92E;
-    private static final int HUMAN_LOBBY_SLOT = 0;
+    private static final int HUMAN_ROOM_SLOT = 0;
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final @NotNull String SCENARIO_PATH = "staredit\\scenario.chk";
 
@@ -314,7 +314,7 @@ final class ExtendedDeathsModeTest {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_PATH);
-        MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_LOBBY_SLOT, GameSpeed.FASTEST);
+        MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT, GameSpeed.FASTEST);
 
         SaveGameRoundTripScenario.assumeSelected(name);
 

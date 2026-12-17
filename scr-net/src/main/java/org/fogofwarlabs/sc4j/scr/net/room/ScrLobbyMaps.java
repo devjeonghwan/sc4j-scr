@@ -126,7 +126,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a guest receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
+     * Creates the receiver a room guest receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
      * bytes received so far, and keeps the map once its download is complete and matches the reference's size and digest.
      *
      * @param map the map reference

@@ -2,10 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
 
 /**
  * Counts down a waiting dialog in whole seconds while a lockstep transport waits for overdue participants, for a network whose dialog counts
- * on its own rule rather than to the drop time of the transport's {@link org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers}. The transport
+ * on its own rule rather than to the drop time of the transport's {@link WaitingPeers}. The transport
  * advances the countdown at every receive that waits for an overdue participant and closes it at the receive that takes every turn.
  * <p>
  * The first advance opens the dialog with the full count; when an earlier dialog closed at most the resume time before, the new one continues

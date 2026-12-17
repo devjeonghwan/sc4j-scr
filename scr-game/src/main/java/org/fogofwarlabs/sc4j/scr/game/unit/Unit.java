@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
@@ -19,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
+import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -3375,7 +3377,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * Stores the next speed of an iscript movement; a changed speed also updates the current speed and the velocity along the movement
      * direction.
      *
-     * @param speed the DWORD speed after the speed modifiers ({@link org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed#calculateModifiedSpeed}), in
+     * @param speed the DWORD speed after the speed modifiers ({@link UnitSpeed#calculateModifiedSpeed}), in
      *              units with eight fraction bits
      */
     public void applyIscriptMovementSpeed(int speed) {
@@ -3491,7 +3493,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Mixes this part of the simulation state into the hash: the position, the owner, the type
-     * ({@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#hashOf}), the lifecycle state and the release time.
+     * ({@link ContentType#hashOf}), the lifecycle state and the release time.
      * <p>
      * After them, mixes the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
      *

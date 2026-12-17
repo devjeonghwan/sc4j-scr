@@ -2,7 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -58,8 +61,8 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the hit points of a unit. {@link org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem} keeps
-     * {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits.
+     * Returns the hit points of a unit. {@link StandardCombatSystem} keeps
+     * {@link FixedPointUtils#FRACTION_BITS} fraction bits.
      *
      * @param unit the unit
      * @return the hit points in this system's fixed-point unit
@@ -324,7 +327,7 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
-     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
+     * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
      * <p>
      * The attacking unit must not be {@code null}.
      *

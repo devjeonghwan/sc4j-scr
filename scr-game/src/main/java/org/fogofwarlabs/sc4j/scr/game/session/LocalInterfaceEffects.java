@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  * Applies local interface effects directly, outside the command stream.
  * <p>
  * These effects are not recorded commands, so replaying the command stream does not reproduce them. The attack-alert marks run through the game's
- * local action journal ({@link org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink#runLocalAction}): a restore that undid them applies
+ * local action journal ({@link InterfaceLink#runLocalAction}): a restore that undid them applies
  * them again.
  */
 public final class LocalInterfaceEffects {

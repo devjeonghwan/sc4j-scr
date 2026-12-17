@@ -630,7 +630,7 @@ public final class UnitAccounting {
     }
 
     /**
-     * @return the death, kill and score counters, machine state that only the full state hash mixes
+     * @return the death, kill and score counters, machine state that the full state hash mixes and the shared state hash leaves out
      */
     public @NotNull PlayerScores getScores() {
         return this.scores;

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -13,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the bounds of SC:R units for the engine parts of an SC:R game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}): the
+ * Reads the bounds of SC:R units for the engine parts of an SC:R game ({@link Game#getUnitBounds()}): the
  * sprite position as signed WORDs and the collision shape of the unit's type in the game's content, which holds the {@code units.dat}
  * dimensions of the game; a unit whose type WORD lies outside the content has no extent. A unit with a hidden sprite is not placed. Every position
  * read requires the unit sprite.

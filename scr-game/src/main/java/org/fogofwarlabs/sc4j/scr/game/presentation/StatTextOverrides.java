@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,7 +15,7 @@ import java.util.TreeMap;
 /**
  * Holds the {@code stat_txt} strings a plugin shows instead of those of the game's table, by their 1-based ids. An overridden string wins over
  * the installed table and over the table the EUD emulation commits; an overridden unit name also wins over the map's name of the unit type
- * ({@link org.fogofwarlabs.sc4j.scr.game.state.Game#getUnitDisplayName}). The change count grows with every change.
+ * ({@link Game#getUnitDisplayName}). The change count grows with every change.
  * <p>
  * The strings are local state of the game that its frames may write: the local section of the game's snapshot holds them
  * ({@link #writeLocalSnapshot}).

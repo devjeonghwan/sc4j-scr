@@ -3,13 +3,14 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
  * Holds the C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from the simulation
- * generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
+ * generator {@link LcgRandom}.
  * <p>
  * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses draw from and reseed this one
  * state in the order they run. The state is local to this machine: it is not synchronized and replays do not record it.

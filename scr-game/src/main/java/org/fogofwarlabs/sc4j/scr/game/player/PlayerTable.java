@@ -622,7 +622,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
 
     /**
      * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
-     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * The machine state is the production statistics, the gathered resources, the score counters and the machine state of the unit accounting
      * ({@link #contributeStateHash}).

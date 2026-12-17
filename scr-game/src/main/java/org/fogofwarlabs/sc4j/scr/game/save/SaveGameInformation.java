@@ -14,7 +14,7 @@ public final class SaveGameInformation {
     /**
      * The offset of the room slot DWORD in the game structure.
      */
-    private static final int LOBBY_SLOT_OFFSET = 0xC0;
+    private static final int ROOM_SLOT_OFFSET = 0xC0;
 
     /**
      * Creates a {@link SaveGameInformation} instance from saved-game file contents.
@@ -34,16 +34,16 @@ public final class SaveGameInformation {
      * @return the created {@link SaveGameInformation} instance
      */
     public static @NotNull SaveGameInformation read(@NotNull SaveGameFile file) {
-        int lobbySlot = ByteBuffer.wrap(file.getGameStructure()).order(ByteOrder.LITTLE_ENDIAN).getInt(LOBBY_SLOT_OFFSET);
+        int roomSlot = ByteBuffer.wrap(file.getGameStructure()).order(ByteOrder.LITTLE_ENDIAN).getInt(ROOM_SLOT_OFFSET);
 
-        return new SaveGameInformation(file.getSaveGameId(), file.getRandomState(), lobbySlot, file.getRecordSlot());
+        return new SaveGameInformation(file.getSaveGameId(), file.getRandomState(), roomSlot, file.getRecordSlot());
     }
 
 
     private final int saveGameId;
     private final int randomState;
 
-    private final int lobbySlot;
+    private final int roomSlot;
     private final int recordSlot;
 
     /**
@@ -51,14 +51,14 @@ public final class SaveGameInformation {
      *
      * @param saveGameId  the save ID, the Save Game command's time DWORD
      * @param randomState the random generator state when the game was saved
-     * @param lobbySlot   the saving machine's room slot, or {@link PlayerSlots#NO_SLOT}
+     * @param roomSlot    the saving machine's room slot, or {@link PlayerSlots#NO_SLOT}
      * @param recordSlot  the saving machine's own record slot, or {@link PlayerSlots#NO_SLOT}
      */
-    public SaveGameInformation(int saveGameId, int randomState, int lobbySlot, int recordSlot) {
+    public SaveGameInformation(int saveGameId, int randomState, int roomSlot, int recordSlot) {
         this.saveGameId  = saveGameId;
         this.randomState = randomState;
 
-        this.lobbySlot  = lobbySlot;
+        this.roomSlot   = roomSlot;
         this.recordSlot = recordSlot;
     }
 
@@ -79,8 +79,8 @@ public final class SaveGameInformation {
     /**
      * @return the saving machine's room slot, or {@link PlayerSlots#NO_SLOT}
      */
-    public int getLobbySlot() {
-        return this.lobbySlot;
+    public int getRoomSlot() {
+        return this.roomSlot;
     }
 
     /**

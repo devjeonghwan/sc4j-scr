@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.image;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.ByteArrayOutputStream;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Writes the image files of a mod's added images ({@link org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics}) in the formats the readers of
+ * Writes the image files of a mod's added images ({@link ScrModGraphics}) in the formats the readers of
  * this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry anim files
  * ({@link AnimFile}) and interface sheets of DDS frames ({@link DdsGrpFile}).
  */

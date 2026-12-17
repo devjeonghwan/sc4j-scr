@@ -121,7 +121,7 @@ final class GameContextFields {
 
         // The game start copies the local lobby slot and the player table's types and races before the start placement: a
         // network game's lobby, otherwise the final records, which a single-player lobby keeps in place.
-        this.writeDword(GameStructureView.LOCAL_PLAYER_OFFSET, lobbyTypes == null ? Math.max(localPlayer, 0) : world.getGameContext().getLobbySlot());
+        this.writeDword(GameStructureView.LOCAL_PLAYER_OFFSET, lobbyTypes == null ? Math.max(localPlayer, 0) : world.getGameContext().getRoomSlot());
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             Player record = world.getPlayerTable().getPlayer(player);

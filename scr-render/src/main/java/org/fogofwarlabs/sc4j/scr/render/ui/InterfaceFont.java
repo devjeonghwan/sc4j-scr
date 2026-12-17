@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -23,7 +24,7 @@ import java.util.Arrays;
  * bitmap glyphs get a drop shadow above render scale {@code 1}.
  * <p>
  * The font is the engine {@link Font} of the SC:R interface, used by engine text users such as
- * {@link org.fogofwarlabs.sc4j.engine.client.text.TextLayout}. Its default {@link TextStyle} has the kerning and the game's {@code tfontgam}
+ * {@link TextLayout}. Its default {@link TextStyle} has the kerning and the game's {@code tfontgam}
  * code colours. {@link InterfaceText} draws every line through the engine form with the caller's style: the screen's code table
  * ({@link InterfaceCodeColors}), the kerning switch and the screen pixels per interface pixel as the scale, with the pen in screen pixels.
  * The glyphs live in the atlas of the {@link InterfaceRenderer} the font was loaded with.

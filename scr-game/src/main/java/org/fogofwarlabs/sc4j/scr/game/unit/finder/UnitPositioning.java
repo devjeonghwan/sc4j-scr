@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitPlacement;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.*;
@@ -24,7 +25,7 @@ import java.nio.charset.StandardCharsets;
  * Places and moves units: the free-position search for a unit being placed, relocation with its movement destination, the terrain walkability
  * tests of a placement, and the building footprint occupancy of the map tiles.
  * <p>
- * These are the generic placement mechanics; the building placement rules are {@link org.fogofwarlabs.sc4j.scr.game.production.UnitPlacement}.
+ * These are the generic placement mechanics; the building placement rules are {@link UnitPlacement}.
  */
 public final class UnitPositioning {
     /**

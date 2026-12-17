@@ -38,6 +38,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
@@ -3549,7 +3550,7 @@ public final class Main implements PresentationSink {
 
                 /**
                  * Handles a pointer move while a dialog holds a press and the hover goes on to another layer
-                 * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer.MoveRouting#HOVER_UNDER_POINTER}): the move drags the pressed control,
+                 * ({@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}): the move drags the pressed control,
                  * and the dialog's hover stays as the stack set it.
                  *
                  * @param dialog the dialog that holds the press
@@ -5254,7 +5255,7 @@ public final class Main implements PresentationSink {
     private void selectGraphicsQuality(HdRenderAssets.@Nullable Quality quality) {
         this.worldSkin.setQuality(quality);
 
-        LOGGER.debug("RENDERER: " + (quality == null ? "classic" : quality.name()));
+        LOGGER.debug("RENDERER: " + (quality == null ? "SD" : quality.name()));
         this.ensureImageSet();
     }
 
@@ -6391,8 +6392,8 @@ public final class Main implements PresentationSink {
             new ProfileCommands(client.getProfile()).register(registry);
         }
 
-        ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics at an exact resolution")
-                                                .describe("The image set of the chosen graphics loads. F5 and the options toggle classic " +
+        ConsoleCommand graphics = ConsoleCommand.of("/graphics", "sd|hd2|hd [file.png]", "select the graphics at an exact resolution")
+                                                .describe("The image set of the chosen graphics loads. F5 and the options toggle SD " +
                                                           "and HD; their HD resolution follows the video memory. A PNG file name captures " +
                                                           "the first loading frame there, for screenshot sequences.");
 
@@ -9413,7 +9414,7 @@ public final class Main implements PresentationSink {
         String message = "Lighting view: " + view.getName();
 
         if (this.worldSkin.getQuality() == null) {
-            message += " (no effect in classic graphics; /graphics hd2 switches)";
+            message += " (no effect in SD graphics; /graphics hd2 switches)";
         } else if (!this.options.isHdLighting()) {
             message += " (no effect: HD lighting is off, --hd-lighting on)";
         }
@@ -9468,11 +9469,11 @@ public final class Main implements PresentationSink {
         }
 
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
-        String rendererName = quality == null ? "classic" : quality.name() + (this.options.isHdLighting() ? " lit" : " forward");
+        String rendererName = quality == null ? "SD" : quality.name() + (this.options.isHdLighting() ? " lit" : " forward");
         int lightingView = Math.max(this.worldSkin.getLightingDebugView(), 0);
 
         performance.add("Renderer", rendererName + " (F5 next)");
-        performance.add("Lighting", (quality == null ? "classic (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
+        performance.add("Lighting", (quality == null ? "SD (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
                                     HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
 
         GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();

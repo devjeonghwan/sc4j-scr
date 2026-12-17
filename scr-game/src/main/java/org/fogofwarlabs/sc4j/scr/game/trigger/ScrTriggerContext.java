@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
+import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
@@ -1118,7 +1119,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the
-     * triggers ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}). The value may change from one update to the next.
+     * triggers ({@link WaitAction}). The value may change from one update to the next.
      * <p>
      * The default returns {@code 1}: waits in ticks, counted down every tick.
      * <p>

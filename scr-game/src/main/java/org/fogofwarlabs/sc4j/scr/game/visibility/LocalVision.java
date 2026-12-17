@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
@@ -192,7 +193,7 @@ public final class LocalVision implements LocalSnapshotContributor {
      * player's vision and forgets the unchecked players, an unchecked one ends the reveal, and every player out of the game
      * ({@link Player#isFinished}) leaves the vision; outside a replay the reveal stays as it is. A replay or observer view then updates the sprite
      * visibility of every unit ({@link SpriteVisibility#updateUnits}). The choice runs through the game's local action journal
-     * ({@link org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink#runLocalAction}).
+     * ({@link InterfaceLink#runLocalAction}).
      *
      * @param mask   the checked players, a bit for each player
      * @param reveal whether "Reveal Entire Map" is checked

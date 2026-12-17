@@ -430,7 +430,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return {@code true} if the run has a player to play as: the run's account or a chosen local ID, {@code false} for a guest
+     * @return {@code true} if the run has a player to play as: the run's account or a chosen local ID, {@code false} for a guest account
      */
     public boolean hasPlayer() {
         return !this.client.getPlayer().isGuest();
@@ -600,14 +600,14 @@ public final class GlueContext {
 
 
     /**
-     * @return the run player's name in games, lobbies and Beacon.Link: the account name, the local ID's name, or the guest name
+     * @return the run player's name in games, lobbies and Beacon.Link: the account name, the local ID's name, or the guest account's name
      */
     public @NotNull String getPlayerName() {
         return this.client.getPlayer().getName();
     }
 
     /**
-     * @return the run player's name as the menus show it: the account name with its tag, the local ID's name, or the guest name
+     * @return the run player's name as the menus show it: the account name with its tag, the local ID's name, or the guest account's name
      */
     public @NotNull String getTaggedPlayerName() {
         return this.client.getPlayer().getTaggedName();

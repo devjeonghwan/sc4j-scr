@@ -174,9 +174,9 @@ final class LanLobbyInMemoryTest {
      */
     private static final int SAVE_GAME_ID = 0x6A000190;
     private static final int RANDOM_STATE = 0x12345678;
-    private static final int HOST_LOBBY_SLOT = 0;
-    private static final int FIRST_JOINER_LOBBY_SLOT = 2;
-    private static final int SECOND_JOINER_LOBBY_SLOT = 1;
+    private static final int HOST_ROOM_SLOT = 0;
+    private static final int FIRST_JOINER_ROOM_SLOT = 2;
+    private static final int SECOND_JOINER_ROOM_SLOT = 1;
 
     /**
      * The Team Melee options of the team game test.
@@ -578,11 +578,11 @@ final class LanLobbyInMemoryTest {
         }
 
         Arrays.fill(savedSlots, (byte) LobbyTable.NO_SAVED_SLOT);
-        savedSlots[HOST_SLOT] = HOST_LOBBY_SLOT;
+        savedSlots[HOST_SLOT] = HOST_ROOM_SLOT;
 
-        savedRaces[HOST_LOBBY_SLOT]          = (byte) ScrRaceIds.PROTOSS;
-        savedRaces[SECOND_JOINER_LOBBY_SLOT] = (byte) ScrRaceIds.TERRAN;
-        savedRaces[FIRST_JOINER_LOBBY_SLOT]  = (byte) ScrRaceIds.ZERG;
+        savedRaces[HOST_ROOM_SLOT]          = (byte) ScrRaceIds.PROTOSS;
+        savedRaces[SECOND_JOINER_ROOM_SLOT] = (byte) ScrRaceIds.TERRAN;
+        savedRaces[FIRST_JOINER_ROOM_SLOT]  = (byte) ScrRaceIds.ZERG;
 
         LanLobby.Setup setup = new LanLobby.Setup(TILESET,
                                                   MAP_SIZE, MAP_SIZE,
@@ -594,7 +594,7 @@ final class LanLobbyInMemoryTest {
                                                   records,
                                                   "saved.scm", 1, 1);
 
-        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
+        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_ROOM_SLOT, HOST_ROOM_SLOT),
                                    savedSlots, savedRaces);
     }
 
@@ -623,7 +623,7 @@ final class LanLobbyInMemoryTest {
         }
 
         Arrays.fill(savedSlots, (byte) LobbyTable.NO_SAVED_SLOT);
-        savedSlots[HOST_SLOT] = HOST_LOBBY_SLOT;
+        savedSlots[HOST_SLOT] = HOST_ROOM_SLOT;
 
         savedRaces[HOST_SLOT]        = (byte) ScrRaceIds.PROTOSS;
         savedRaces[JOINER_SLOT]      = (byte) ScrRaceIds.TERRAN;
@@ -639,7 +639,7 @@ final class LanLobbyInMemoryTest {
                                                   records,
                                                   "saved-team.scm", 1, 1);
 
-        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
+        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_ROOM_SLOT, HOST_ROOM_SLOT),
                                    savedSlots, savedRaces);
     }
 
@@ -1576,9 +1576,9 @@ final class LanLobbyInMemoryTest {
     @Test
     void saved_game_joiners_take_their_saved_lobby_races_in_any_join_order() {
         SaveGameInformation zergPlayer = new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE,
-                                                                 FIRST_JOINER_LOBBY_SLOT, FIRST_JOINER_LOBBY_SLOT);
+                                                                 FIRST_JOINER_ROOM_SLOT, FIRST_JOINER_ROOM_SLOT);
         SaveGameInformation terranPlayer = new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE,
-                                                                   SECOND_JOINER_LOBBY_SLOT, SECOND_JOINER_LOBBY_SLOT);
+                                                                   SECOND_JOINER_ROOM_SLOT, SECOND_JOINER_ROOM_SLOT);
 
         assertSavedLobbyRaces(zergPlayer, ZERG_RACE, terranPlayer, TERRAN_RACE);
         assertSavedLobbyRaces(terranPlayer, TERRAN_RACE, zergPlayer, ZERG_RACE);

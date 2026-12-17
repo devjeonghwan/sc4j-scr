@@ -18,7 +18,7 @@ public enum LightingView {
     /**
      * The scene with each point light's radius ring and center.
      */
-    LIGHTS("the scene with each point light's radius ring (in its colour) and centre"),
+    LIGHTS("the scene with each point light's radius ring (in its colour) and center"),
     /**
      * The light a white surface receives.
      */

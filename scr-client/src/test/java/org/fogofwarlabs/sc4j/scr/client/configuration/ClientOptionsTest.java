@@ -340,7 +340,7 @@ final class ClientOptionsTest {
     @Test
     void create_should_default_audio_to_remastered_independent_of_renderer() throws SettingValuesException {
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions().getAudioSet());
-        Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions("--renderer", "classic").getAudioSet());
+        Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions("--renderer", "sd").getAudioSet());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC,
                                 ClientLaunchScenario.createOptions("--audio", "classic", "--renderer", "hd2").getAudioSet());
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions("--audio", "remastered").getAudioSet());
@@ -357,7 +357,7 @@ final class ClientOptionsTest {
 
         Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions().getSceneQuality(videoMemory));
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientLaunchScenario.createOptions().getSceneQuality(videoMemory - 1));
-        Assertions.assertNull(ClientLaunchScenario.createOptions("--renderer", "classic").getSceneQuality(videoMemory));
+        Assertions.assertNull(ClientLaunchScenario.createOptions("--renderer", "sd").getSceneQuality(videoMemory));
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientLaunchScenario.createOptions("--renderer", "hd2").getSceneQuality(videoMemory));
         Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions("--renderer", "hd").getSceneQuality(0));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--renderer", "carbot"));
@@ -500,7 +500,7 @@ final class ClientOptionsTest {
         Assertions.assertNull(fromOptions.getFrameRateLimitOverride());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
-                                                                      "--hd-skin", "default", "--renderer", "classic",
+                                                                      "--hd-skin", "default", "--renderer", "sd",
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 

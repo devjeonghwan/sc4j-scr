@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -60,7 +61,7 @@ public final class ScrCollisionSystem implements CollisionSystem {
     /**
      * Finds a free position for a unit near a position, within the implementation's search area: the requested position if the unit can stand
      * there, else the nearest free one found. The unit lifecycle calls it for a new unit
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement}) before the unit is in the spatial index.
+     * ({@link UnitPlacement}) before the unit is in the spatial index.
      * <p>
      * The search area is the rectangle of {@code 128} pixels around the position ({@link UnitPositioning#find}). A failed search sets the
      * exit-blocked command error.

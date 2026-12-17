@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -346,7 +347,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
 
     /**
      * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
-     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#createRecording}). The start holds the members of the room in peer number order with
+     * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with
      * their names and players, and the session's rules ({@link NetworkGameStart#createRecordingStart}).
      *
      * @param start the start of this machine's game, created from the start's setup, before its first tick

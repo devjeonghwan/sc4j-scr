@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -23,7 +24,7 @@ import java.util.List;
 /**
  * Stores the campaign progress of a player in a single-player ID file, encoded in replay sections: a record section, whose unrecognized
  * bytes are kept, and a UTF-8 name section. The file is named after the player's folder name ({@link
- * org.fogofwarlabs.sc4j.scr.client.ClientPlayer#getFolderName()}) and holds the player's name: an account's file is named after the
+ * ClientPlayer#getFolderName()}) and holds the player's name: an account's file is named after the
  * account id, a local ID's file after the ID's name. Files encoded with the PKWare codec are not read.
  */
 public final class CharacterFile {

@@ -48,7 +48,7 @@ import java.util.HexFormat;
  * are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to the mod identity.
  * <p>
  * The text language is the locale of the setting {@value #LOCALE_SETTING} when the installation has it, else English; the setting's default is
- * the option of the player's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
+ * the option of the user's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
  * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}); the mod's command line tools are those of its tool
  * extensions ({@link ScrToolExtensionUtils}). The game and simulation extensions of the mod's jar hear the run open with the run's work scope
  * and close ({@link ScrExtensionRunUtils}).
@@ -60,7 +60,7 @@ public final class ScrMod implements Mod {
     public static final @NotNull String GAME_FOLDER_SETTING = "gameFolder";
 
     /**
-     * The setting naming the text language, such as {@code koKR}; its default follows the player's locale ({@link ModContext#getLocale}).
+     * The setting naming the text language, such as {@code koKR}; its default follows the user's locale ({@link ModContext#getLocale}).
      */
     public static final @NotNull String LOCALE_SETTING = "locale";
     /**

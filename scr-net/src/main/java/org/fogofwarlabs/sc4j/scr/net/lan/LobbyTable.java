@@ -1070,7 +1070,7 @@ public final class LobbyTable {
      * @param savedRaces   the saved game's lobby races by saved lobby slot, or {@code null} for a new game
      * @param playerId     the player's network player ID
      * @param name         the player's name
-     * @param lobbySlot    the player's saved lobby slot {@code 0..7}, unused in a new game
+     * @param roomSlot     the player's saved room slot {@code 0..7}, unused in a new game
      * @param recordSlot   the player's saved record slot {@code 0..7}, unused in a new game
      * @return the record index the player took, or {@code -1} when no slot is free
      */
@@ -1078,8 +1078,8 @@ public final class LobbyTable {
                            boolean @NotNull [] pendingSlots,
                            byte @Nullable [] savedSlots, byte @Nullable [] savedRaces,
                            int playerId, @NotNull String name,
-                           int lobbySlot, int recordSlot) {
-        int index = this.chooseSlot(options, pendingSlots, savedRaces != null, lobbySlot);
+                           int roomSlot, int recordSlot) {
+        int index = this.chooseSlot(options, pendingSlots, savedRaces != null, roomSlot);
 
         for (int heldIndex = 0; heldIndex < RECORDS; heldIndex++) {
             MeleeGameSetup.PlayerRecord record = this.records[heldIndex];
@@ -1111,7 +1111,7 @@ public final class LobbyTable {
 
         MeleeGameSetup.PlayerRecord open = this.records[index];
         int type = index < PlayerTable.PLAYABLE_PLAYER_SLOTS ? PlayerTypes.HUMAN : TYPE_OBSERVER;
-        int race = savedRaces != null ? savedRaces[lobbySlot] & BYTE_MASK : open.getRace();
+        int race = savedRaces != null ? savedRaces[roomSlot] & BYTE_MASK : open.getRace();
 
         this.records[index] = new MeleeGameSetup.PlayerRecord(playerId, type, race, open.getTeam(), name);
 
@@ -1132,10 +1132,10 @@ public final class LobbyTable {
      * @param options      the game options
      * @param pendingSlots the twelve pending slot flags, updated in place
      * @param saved        {@code true} if the lobby loads a saved game, {@code false} otherwise
-     * @param lobbySlot    the player's saved lobby slot {@code 0..7}, unused in a new game
+     * @param roomSlot     the player's saved room slot {@code 0..7}, unused in a new game
      * @return the record index {@code 0..7}, or {@code -1} when the search found no slot
      */
-    private int chooseSlot(@NotNull RoomGameOptions options, boolean @NotNull [] pendingSlots, boolean saved, int lobbySlot) {
+    private int chooseSlot(@NotNull RoomGameOptions options, boolean @NotNull [] pendingSlots, boolean saved, int roomSlot) {
         int slot;
 
         if (options.isUseMapSettings() && !saved) {
@@ -1159,7 +1159,7 @@ public final class LobbyTable {
 
             slot = bestForce == 0 ? -1 : this.reserveOpenSlot(pendingSlots, bestForce);
         } else if (saved && isSavedInPlace(options)) {
-            slot = lobbySlot;
+            slot = roomSlot;
         } else {
             slot = this.reserveFirstOpenSlot(options, pendingSlots);
         }

@@ -297,7 +297,7 @@ public final class ReplayFile {
      */
     static int encodeModSectionTag(@NotNull String tag) {
         if (!isModSectionTag(tag)) {
-            throw Exceptions.newIllegalArgumentException("\"{0}\" is not a mod section tag: four printable ASCII characters other than SC:R's own tags.",
+            throw Exceptions.newIllegalArgumentException("\"{0}\" is not a mod section tag: four printable ASCII characters other than the reserved tags.",
                                                          tag);
         }
 

@@ -177,7 +177,7 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * The joined-game command layout: lobby slot, record slot, random state, flags WORD, WORD, version WORD, flag byte, block.
      */
-    private static final int JOIN_LOBBY_SLOT_OFFSET = 1;
+    private static final int JOIN_ROOM_SLOT_OFFSET = 1;
     private static final int JOIN_RECORD_SLOT_OFFSET = 2;
     private static final int JOIN_RANDOM_STATE_OFFSET = 3;
     private static final int JOIN_FLAGS_OFFSET = 7;
@@ -461,7 +461,7 @@ public final class LanLobby implements ScrGameRoom {
                                              new boolean[LobbyTable.RECORDS],
                                              savedSlots, savedRaces,
                                              LobbyTable.HOST_PLAYER_ID, hostName,
-                                             information.getLobbySlot(), information.getRecordSlot());
+                                             information.getRoomSlot(), information.getRecordSlot());
 
             if (hostSlot < 0) {
                 throw Exceptions.newIllegalArgumentException("The saved game has no slot for the host (record slot {0}).",
@@ -2260,12 +2260,12 @@ public final class LanLobby implements ScrGameRoom {
      */
     private byte @NotNull [] createJoinCommand() {
         SaveGameInformation saved = this.savedGame;
-        int lobbySlot = saved == null ? 0 : saved.getLobbySlot();
+        int roomSlot = saved == null ? 0 : saved.getRoomSlot();
         int recordSlot = saved == null ? 0 : saved.getRecordSlot();
         int randomState = saved == null ? 0 : saved.getRandomState();
         ByteBuffer command = ByteBuffer.allocate(JOIN_COMMAND_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-        command.put((byte) ReplayCommandIds.JOINED_GAME).put((byte) lobbySlot).put((byte) recordSlot).putInt(randomState);
+        command.put((byte) ReplayCommandIds.JOINED_GAME).put((byte) roomSlot).put((byte) recordSlot).putInt(randomState);
         command.putShort((short) 0).putShort((short) 1).putShort((short) JOIN_VERSION).put((byte) 0);
         command.put(this.localBlock);
 
@@ -2936,10 +2936,10 @@ public final class LanLobby implements ScrGameRoom {
         // With a saved game the joiner's lobby slot and record slot must be player slots and its file's random state the
         // host's, otherwise refusal 5 (chatINVALIDSAVE).
         SaveGameInformation saved = this.savedGame;
-        int lobbySlot = command[JOIN_LOBBY_SLOT_OFFSET] & BYTE_MASK;
+        int roomSlot = command[JOIN_ROOM_SLOT_OFFSET] & BYTE_MASK;
         int recordSlot = command[JOIN_RECORD_SLOT_OFFSET] & BYTE_MASK;
 
-        if (saved != null && (lobbySlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS || recordSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS ||
+        if (saved != null && (roomSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS || recordSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS ||
                               fields.getInt(JOIN_RANDOM_STATE_OFFSET) != saved.getRandomState())) {
             LOGGER.info("LAN LOBBY JOIN REFUSED: player " + player + ", another saved game (0x4e 5)");
             this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) LobbyError.INVALID_SAVE.getCode()});
@@ -2951,7 +2951,7 @@ public final class LanLobby implements ScrGameRoom {
                                            this.pendingSlots,
                                            saved == null ? null : this.startBytes, saved == null ? null : this.savedRaces,
                                            player, this.getPlayerName(player),
-                                           lobbySlot, recordSlot);
+                                           roomSlot, recordSlot);
 
         if (index < 0) {
             LOGGER.info("LAN LOBBY JOIN REFUSED: player " + player + ", no slot (0x4e 2)");

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.modifier;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -43,8 +44,8 @@ public final class ScrWeaponRangeModifier extends ScrStatModifier {
      * Applies this modifier to a value, on the native values.
      *
      * @param player          the player DWORD of the owner, its slot index or any value EUD wrote
-     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry#NO_INDEX} for a weapon stat without a unit
-     * @param weaponTypeIndex the weapons.dat entry of the weapon, or {@link org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry#NO_INDEX} for a weapon stat without a weapon
+     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
+     * @param weaponTypeIndex the weapons.dat entry of the weapon, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a weapon
      * @param value           the weapon range before the upgrade, in pixels
      * @return the weapon range with the upgrade bonus
      * @throws UnsupportedOperationException if the unit type has a range upgrade and the player upgrade levels are missing

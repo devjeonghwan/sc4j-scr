@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.ProjectileView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
@@ -220,7 +222,7 @@ public final class ScrGameView implements GameView {
 
         /**
          * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-         * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
+         * ({@link DamageLayer}).
          * <p>
          * An SC:R unit has one, its shields ({@link ScrShieldLayer}).
          *
@@ -1298,7 +1300,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the dying units ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) in the order they died. They keep their owner,
+     * Returns the dying units ({@link UnitLifecycleState#DYING}) in the order they died. They keep their owner,
      * type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
      * {@link #findUnitAt}. A view may refill the same list at the next call.
      *

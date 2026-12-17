@@ -76,7 +76,7 @@ public final class DebugOverlay {
         /**
          * Terrain region bounds and centers.
          */
-        REGIONS("terrain region bounds and centres"),
+        REGIONS("terrain region bounds and centers"),
         /**
          * Unwalkable and occupied tiles.
          */

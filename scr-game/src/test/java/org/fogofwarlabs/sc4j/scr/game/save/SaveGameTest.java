@@ -71,7 +71,7 @@ final class SaveGameTest {
     private static final int ENEMY_ALLIANCE = 0;
 
     private static final int LIVE_LOBBY_SEED = 0x6AB9B92E;
-    private static final int HUMAN_LOBBY_SLOT = 0;
+    private static final int HUMAN_ROOM_SLOT = 0;
 
     /**
      * The random state DWORD of the game information part.
@@ -352,7 +352,7 @@ final class SaveGameTest {
 
             for (int alliance : new int[]{PlayerRelations.ALLIED, PlayerRelations.ALLIED_VICTORY}) {
                 MeleeGameSetup setup = new MeleeGameSetup(mapData,
-                                                          "live local relations", ScrRaceIds.TERRAN, HUMAN_LOBBY_SLOT,
+                                                          "live local relations", ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT,
                                                           new int[]{ScrRaceIds.TERRAN},
                                                           GameSpeed.FASTEST);
                 LiveGame savedLive = new LiveGame(setup, LIVE_LOBBY_SEED);

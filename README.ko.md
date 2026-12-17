@@ -15,7 +15,7 @@
 
 ---
 
-SC:R 모드는 스타크래프트: 리마스터를 [SC4J](https://github.com/fogofwarlabs/sc4j/blob/main/README.ko.md)에서 실행합니다. 모드 id는 `scr`, jar는 `scr.jar`입니다. 게임 데이터는 플레이어 본인의 스타크래프트: 리마스터 설치본에서 읽습니다.
+SC:R 모드는 스타크래프트: 리마스터를 [SC4J](https://github.com/fogofwarlabs/sc4j/blob/main/README.ko.md)에서 실행합니다. 모드 id는 `scr`, jar는 `scr.jar`입니다. 게임 데이터는 사용자 본인의 스타크래프트: 리마스터 설치본에서 읽습니다.
 
 지원하는 게임 빌드: 스타크래프트: 리마스터 1.23.10.13515.
 

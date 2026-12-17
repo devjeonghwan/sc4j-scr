@@ -120,7 +120,7 @@ final class MinimapPlayerColorTest {
     /**
      * Draws the minimap of the game with every player's dots in its own colour.
      */
-    private static @NotNull MinimapImage draw(@NotNull Game game, @NotNull InterfaceAssets assets) throws IOException {
+    private static @NotNull MinimapImage draw(@NotNull Game game, @NotNull InterfaceAssets assets) {
         return MinimapImage.build(new ScrGameView(game), assets, NO_LOCAL_PLAYER, true);
     }
 

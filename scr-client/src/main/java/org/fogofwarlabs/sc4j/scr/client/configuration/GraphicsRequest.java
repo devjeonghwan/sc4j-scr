@@ -55,7 +55,7 @@ abstract class GraphicsRequest {
          */
         @Override
         HdRenderAssets.@Nullable Quality resolveQuality(long videoMemory) {
-            return super.choice == GraphicsChoice.CLASSIC ? null : GraphicsChoice.selectHdQuality(videoMemory);
+            return super.choice == GraphicsChoice.SD ? null : GraphicsChoice.selectHdQuality(videoMemory);
         }
     }
 

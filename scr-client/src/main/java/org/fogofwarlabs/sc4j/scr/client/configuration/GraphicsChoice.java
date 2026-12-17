@@ -17,7 +17,7 @@ public enum GraphicsChoice {
     /**
      * The SD graphics.
      */
-    CLASSIC(null, "the classic (SD) graphics"),
+    SD(null, "the SD graphics"),
     /**
      * The HD2 graphics: the HD graphics at half resolution.
      */

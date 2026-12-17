@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -68,9 +70,9 @@ final class ScrTriggerTimers implements TriggerTimers {
 
     /**
      * Returns the elapsed time of a game in the time unit of the timers
-     * ({@link org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition}).
+     * ({@link ElapsedTimeCondition}).
      * <p>
-     * The default returns the game time in ticks ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getGameTime()}).
+     * The default returns the game time in ticks ({@link GameClock#getGameTime()}).
      * <p>
      * Returns the native elapsed game seconds ({@link ScrTriggerContext#getElapsedClockTicks()}).
      *

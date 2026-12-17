@@ -322,7 +322,7 @@ public final class ScrOptions {
             flag(GAME_SUBTITLES, "Game subtitles", SOUND_DEFAULTS.isGameSubtitles()),
             flag(CINEMATIC_SUBTITLES, "Cinematic subtitles", SOUND_DEFAULTS.isCinematicSubtitles()),
             flag(ORIGINAL_UNIT_VOICES, "Original unit voices", SOUND_DEFAULTS.isOriginalUnitVoices()),
-            flag(ORIGINAL_CAMPAIGN, "Original campaign", SOUND_DEFAULTS.isOriginalCampaign()),
+            flag(ORIGINAL_CAMPAIGN, "Original 1998 Campaign", SOUND_DEFAULTS.isOriginalCampaign()),
             flag(MOUSE_CONFINE, "Mouse confine", ClientOptions.DEFAULT_MOUSE_CONFINE),
             flag(MOUSE_SENSITIVITY_ENABLED, "Mouse sensitivity", INTERFACE_DEFAULTS.isMouseSensitivityEnabled()),
             number(MOUSE_SENSITIVITY, "Mouse sensitivity", 0, InterfaceSettings.MAXIMUM_MOUSE_SENSITIVITY, null),

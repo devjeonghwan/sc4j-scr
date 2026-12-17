@@ -33,7 +33,7 @@ public final class GlueAudio implements AutoCloseable {
      * The cue of every glue sound, without channel rules.
      */
     private static final @NotNull SoundCue GLUE_CUE = SoundCue.of(0);
-    private static final float CENTRE = 0.0f;
+    private static final float CENTER = 0.0f;
     /**
      * The gain of a silent sound effect group.
      */
@@ -214,7 +214,7 @@ public final class GlueAudio implements AutoCloseable {
             this.channels = current;
         }
 
-        return current.play(GLUE_CUE, output.getMixer().createBuffer(wave.toSoundClip()), true, ClientAudio.getGain(FULL_VOLUME), CENTRE);
+        return current.play(GLUE_CUE, output.getMixer().createBuffer(wave.toSoundClip()), true, ClientAudio.getGain(FULL_VOLUME), CENTER);
     }
 
     /**

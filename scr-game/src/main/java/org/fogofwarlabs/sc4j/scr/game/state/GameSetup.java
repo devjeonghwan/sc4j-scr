@@ -391,7 +391,7 @@ public final class GameSetup {
      * ({@link Game#setReplaySection}). Each call decodes the section anew. A live game, whose own recording holds no mod section, and a setup
      * without a replay read none.
      *
-     * @param tag the section tag: four printable ASCII characters other than SC:R's own tags ({@link ReplayFile#isModSectionTag})
+     * @param tag the section tag: four printable ASCII characters other than the reserved tags ({@link ReplayFile#isModSectionTag})
      * @return the section data, or {@code null} if the replay has no section of the tag
      * @throws IOException              if the section is malformed or fails its checksum
      * @throws IllegalArgumentException if the tag is not a mod section tag

@@ -84,7 +84,7 @@ public final class ScrLaunchOptions {
     static final @NotNull StringSetting SPEED = text("speed", "Replay speed", SPEED_PATTERN);
     static final @NotNull ListSetting<Integer> SEEK = new ListSetting<>("seek", label("Replay frames to reach"), null, false, null, null,
                                                                         number("seek", "Replay frame", 0, null), 0, Integer.MAX_VALUE);
-    static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y world pixels)"), null,
+    static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y map pixels)"), null,
                                                                              false, null, null, COORDINATE_SEPARATOR, null, null);
     static final @NotNull DecimalSetting ZOOM = decimal("zoom", "Zoom");
     static final @NotNull StringSetting CONSOLE = text("console", "Console player (N or N:replay)", CONSOLE_PATTERN);

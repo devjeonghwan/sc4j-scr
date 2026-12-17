@@ -7,7 +7,9 @@ import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,8 +18,8 @@ import java.io.IOException;
 
 /**
  * Describes the {@code .rep} replay files of StarCraft: Remastered, the SC:R mod's replay {@link GameFileFormat}: {@link ReplayFile} reads them,
- * {@link org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter} writes them (the live game's replay,
- * {@link org.fogofwarlabs.sc4j.scr.game.session.LiveGame#writeReplay}) with the native bytes, and the replay runtime plays them back with the
+ * {@link ReplayWriter} writes them (the live game's replay,
+ * {@link LiveGame#writeReplay}) with the native bytes, and the replay runtime plays them back with the
  * native command dispatcher, also for the engine's playback ({@link #readPlayback}, {@link ScrReplayPlayback}) over the installed data of the
  * run. The SC:R mod records no engine replay: its replays stay the native files.
  */
@@ -43,7 +45,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the name of the format for people, such as {@code SC4J engine replay}
+     * @return the name of the format for people, {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -51,7 +53,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the file name extension of the format's files, without the dot, such as {@code sc4r}
+     * @return the file name extension of the format's files, without the dot, {@value #FILE_EXTENSION}
      */
     @Override
     public @NotNull String getFileExtension() {

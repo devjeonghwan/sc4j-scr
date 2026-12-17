@@ -269,12 +269,12 @@ public final class DesyncReport {
         SyncState.appendLine(header, "map %s", this.mapName);
         SyncState.appendLine(header, "local player id %d slot %d \"%s\"", this.localPlayerId, this.localPlayer, this.localName);
 
-        for (int lobbySlot = 0; lobbySlot < PlayerTable.PLAYABLE_PLAYER_SLOTS; lobbySlot++) {
-            MeleeGameSetup.PlayerRecord record = this.records[lobbySlot];
+        for (int roomSlot = 0; roomSlot < PlayerTable.PLAYABLE_PLAYER_SLOTS; roomSlot++) {
+            MeleeGameSetup.PlayerRecord record = this.records[roomSlot];
 
             if (record.getType() != PlayerTypes.NONE) {
                 SyncState.appendLine(header, "player id %d slot %d type %d race %d team %d \"%s\"",
-                                     record.getPlayerId(), this.commandSlots[lobbySlot], record.getType(), record.getRace(), record.getTeam(),
+                                     record.getPlayerId(), this.commandSlots[roomSlot], record.getType(), record.getRace(), record.getTeam(),
                                      record.getName());
             }
         }

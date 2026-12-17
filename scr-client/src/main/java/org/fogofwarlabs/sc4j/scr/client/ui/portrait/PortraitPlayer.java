@@ -253,9 +253,8 @@ public final class PortraitPlayer {
      * @param unit     the unit object, or {@code null} for a transmission
      * @param portrait the {@code portdata.dat} entry or added portrait id, or a negative value for none
      * @param now      a monotonic clock in milliseconds
-     * @throws IOException if the clip cannot be read
      */
-    public void show(@Nullable Object unit, int portrait, long now) throws IOException {
+    public void show(@Nullable Object unit, int portrait, long now) {
         if (!this.isPortrait(portrait)) {
             this.shownUnit     = null;
             this.shownPortrait = -1;
@@ -388,9 +387,8 @@ public final class PortraitPlayer {
      *
      * @param now                  a monotonic clock in milliseconds
      * @param durationMilliseconds the talking duration
-     * @throws IOException if the clip cannot be read
      */
-    public void talk(long now, long durationMilliseconds) throws IOException {
+    public void talk(long now, long durationMilliseconds) {
         if (this.portrait < 0) {
             return;
         }

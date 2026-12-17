@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
@@ -270,7 +271,7 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Starts researching a tech at a producer for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}),
+     * Starts researching a tech at a producer for the request of an action ({@link PlayerActions#research}),
      * which has checked that the request's player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and
      * changes nothing. A game whose research rules depend on the command that carries the request overrides this method.
      * <p>
@@ -348,7 +349,7 @@ public final class ScrResearchSystem implements ResearchSystem {
 
     /**
      * Starts the next level of an upgrade at a producer for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
+     * ({@link PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command that
      * carries the request overrides this method.
      * <p>
@@ -435,7 +436,7 @@ public final class ScrResearchSystem implements ResearchSystem {
 
     /**
      * Cancels the research of a producer, a tech or an upgrade, for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
+     * ({@link PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
      * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command
      * that carries the request overrides this method.
      * <p>

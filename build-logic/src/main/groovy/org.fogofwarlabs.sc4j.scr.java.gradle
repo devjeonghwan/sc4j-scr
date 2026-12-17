@@ -162,12 +162,13 @@ plugins.withType(JavaLibraryPlugin).configureEach {
     // lint category; javadoc and javac lift their default limit of 100 printed warnings per task.
     // Javadoc leaves out the doclint group "missing" by default: it reports the getters documented
     // with @return only as "no main description". Missing comments and tags are checked by the style checker
-    // instead; -Psc4j.javadoc.doclint=all restores the full javadoc default for a raw count.
+    // instead; -Psc4j.javadoc.doclint=all restores the full javadoc default for a raw count. A javadoc warning fails the task.
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs += ['-Xlint:all', '-Xmaxwarns', '100000']
     }
     tasks.withType(Javadoc).configureEach {
         options.addBooleanOption('Xdoclint:' + providers.gradleProperty('sc4j.javadoc.doclint').getOrElse('all,-missing'), true)
+        options.addBooleanOption('Werror', true)
         options.addStringOption('Xmaxwarns', '100000')
         options.addStringOption('Xmaxerrs', '100000')
         options.tags('apiNote:a:API Note:', 'implSpec:a:Implementation Requirements:')

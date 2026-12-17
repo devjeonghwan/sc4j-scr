@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.jetbrains.annotations.NotNull;
@@ -144,7 +145,7 @@ final class OrderSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default
      * they are linked after the last free slot, in ascending order.
      * <p>
      * Replaces the free list with the added slots: the first added slot becomes head and tail without links, and every further one is linked

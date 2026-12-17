@@ -35,7 +35,7 @@ final class CloakNearbyUnitsMapTest {
 
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 0x1234;
-    private static final int HUMAN_LOBBY_SLOT = 0;
+    private static final int HUMAN_ROOM_SLOT = 0;
 
     /**
      * The frame the run reaches.
@@ -67,7 +67,7 @@ final class CloakNearbyUnitsMapTest {
     void play_should_run_the_cloak_nearby_order_of_units_without_an_air_weapon() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(MAP_NAME);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
-        MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.PROTOSS, HUMAN_LOBBY_SLOT, GameSpeed.FASTEST);
+        MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.PROTOSS, HUMAN_ROOM_SLOT, GameSpeed.FASTEST);
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(setup, GAME_SEED);

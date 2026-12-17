@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * rows used by camera limits, edge scrolling and map-view conversion.
  * <p>
  * The window is the frame's interface surface ({@link UiSurface}); screen coordinates are its framebuffer pixels. The interface ({@code 640} or
- * wider by {@code 480}) is fitted into the surface's logical area ({@link LetterboxFit}), centred across and standing on the bottom edge, and
+ * wider by {@code 480}) is fitted into the surface's logical area ({@link LetterboxFit}), centered across and standing on the bottom edge, and
  * mapped to framebuffer pixels; pointer positions in framebuffer pixels map back to interface pixels through the same fit.
  * <p>
  * As an {@link InterfaceTransform} it places the game screen's interface pixels from the game view's top edge: the interface's columns and scale,
@@ -64,7 +64,7 @@ public final class GameViewport implements InterfaceTransform {
     private static final float UPPER_HALF_ROWS = INTERFACE_HEIGHT / 2f;
 
     /**
-     * Places an interface of a width on an interface surface: fitted into the surface's logical area, centred across and standing on its bottom
+     * Places an interface of a width on an interface surface: fitted into the surface's logical area, centered across and standing on its bottom
      * edge, in framebuffer pixels.
      *
      * @param interfaceWidth the interface width

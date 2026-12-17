@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrGameExtension;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Provides regions of a game's EUD address space that the SC:R mod does not serve: memory a mod adds to the simulation
- * ({@link org.fogofwarlabs.sc4j.scr.game.extension.ScrGameExtension#createMemorySource}). The regions change EUD read values and stored bytes, so
+ * ({@link ScrGameExtension#createMemorySource}). The regions change EUD read values and stored bytes, so
  * they are game state: the state hash includes their bytes, and replays and network games need every machine to run the same sources.
  * <p>
  * A source serves memory only where the SC:R mod serves no game state ({@link ClassicMemorySink#add}): over addresses no region serves and that

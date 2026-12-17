@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
@@ -60,7 +61,7 @@ final class UnitSlotPolicy implements SlotPolicy {
 
     /**
      * Returns the generation that follows a generation. The pool keeps all {@code 32} bits of the result
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}).
+     * ({@link EntityRef#encode()}).
      * <p>
      * The unit generation counts up by one modulo {@code 32} ({@link UnitHandle#nextGeneration(int)}).
      *

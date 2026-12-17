@@ -61,7 +61,7 @@ final class OptionStoreTest {
 
         options.set(ScrOptions.CREATE_GAME_TYPE, WRITTEN_GAME_TYPE);
         options.set(ScrOptions.CREATE_GAME_SPEED, WRITTEN_GAME_SPEED);
-        options.set(ScrOptions.RENDERER, GraphicsChoice.CLASSIC);
+        options.set(ScrOptions.RENDERER, GraphicsChoice.SD);
         options.set(ScrOptions.HD_LIGHTING, false);
         options.set(ScrOptions.FRAME_RATE_LIMIT, WRITTEN_FRAME_RATE_LIMIT);
         options.set(ScrOptions.GAME_SPEED, WRITTEN_GAME_SPEED);
@@ -80,7 +80,7 @@ final class OptionStoreTest {
 
         Assertions.assertEquals(WRITTEN_GAME_TYPE, saved.get(ScrOptions.CREATE_GAME_TYPE));
         Assertions.assertEquals(WRITTEN_GAME_SPEED, saved.get(ScrOptions.CREATE_GAME_SPEED));
-        Assertions.assertEquals(GraphicsChoice.CLASSIC, saved.get(ScrOptions.RENDERER));
+        Assertions.assertEquals(GraphicsChoice.SD, saved.get(ScrOptions.RENDERER));
         Assertions.assertFalse(saved.get(ScrOptions.HD_LIGHTING));
         Assertions.assertEquals(WRITTEN_FRAME_RATE_LIMIT, saved.get(ScrOptions.FRAME_RATE_LIMIT));
         Assertions.assertEquals(WRITTEN_GAME_SPEED, saved.get(ScrOptions.GAME_SPEED));
