@@ -428,7 +428,6 @@ public final class LanDiscovery implements AutoCloseable {
     /**
      * Publishes or updates an instance. An instance name longer than {@link MulticastDnsMessage#MAXIMUM_LABEL_LENGTH} UTF-8 bytes does not fit
      * one label and is not published.
-
      *
      * @param instanceName the instance name
      * @param subtype      the subtype the instance is browsed under

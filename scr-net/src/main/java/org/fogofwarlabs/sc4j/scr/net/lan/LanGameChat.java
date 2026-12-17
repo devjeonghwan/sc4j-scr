@@ -103,7 +103,6 @@ public final class LanGameChat implements ScrGameChat {
 
     /**
      * @return the local player and the provider session's peers with a known network player ID, or {@code 0} without a provider session
-
      */
     @Override
     public int getPlayerCount() {

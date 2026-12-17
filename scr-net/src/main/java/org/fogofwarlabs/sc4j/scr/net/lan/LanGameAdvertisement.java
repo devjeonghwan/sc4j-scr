@@ -78,7 +78,7 @@ public final class LanGameAdvertisement {
      * ({@link ProviderSession#getCurrentPlayers()}), and the player slots are its maximum players or the players when
      * there are more; the observers and the observer slots are the session's observers present and observer limit. The
      * host name, the game type and subtype, the speed, the turns per second, the closed slots, the replay flag, the saved game ID,
-
+     * <p>
      * the map name, the tileset and the map size come from the session's game statistics, which carry no computer count:
      * the advertised computer players are {@code 0}.
      *

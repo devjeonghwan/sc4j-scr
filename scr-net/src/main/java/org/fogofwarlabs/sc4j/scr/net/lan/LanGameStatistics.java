@@ -409,7 +409,6 @@ public final class LanGameStatistics {
 
     /**
      * @return the turns per second
-
      */
     public int getTurnRate() {
         return this.turnRate;

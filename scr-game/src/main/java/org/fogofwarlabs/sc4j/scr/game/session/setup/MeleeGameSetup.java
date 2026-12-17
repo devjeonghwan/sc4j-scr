@@ -318,11 +318,11 @@ public final class MeleeGameSetup {
      * the forces ({@code FORC}); the human takes one of the human slots ({@code OWNR} {@code 6}), the other human slots are
      * closed unless {@link #setHumanSlotComputers} gives them computers.
      *
-     * @param mapData        the map's scenario bytes
-     * @param humanName      the local player name
-     * @param humanRace      the human race byte, used when the slot's race is selectable
-     * @param humanRoomSlot  the index of the human among the map's human slots
-     * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
+     * @param mapData       the map's scenario bytes
+     * @param humanName     the local player name
+     * @param humanRace     the human race byte, used when the slot's race is selectable
+     * @param humanRoomSlot the index of the human among the map's human slots
+     * @param speed         the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map data is not a valid scenario
      * @throws IllegalArgumentException if the lobby does not fit the map
@@ -630,12 +630,12 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance.
      *
-     * @param mapData        the map's {@code staredit\scenario.chk} bytes, embedded unchanged in the replay
-     * @param humanName      the local player name
-     * @param humanRace      the human race byte ({@link #parseRace})
-     * @param humanRoomSlot  the index of the human among the map's start slots, {@code 0} for the first
-     * @param computerRaces  the computer race bytes, in lobby order after the human
-     * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
+     * @param mapData       the map's {@code staredit\scenario.chk} bytes, embedded unchanged in the replay
+     * @param humanName     the local player name
+     * @param humanRace     the human race byte ({@link #parseRace})
+     * @param humanRoomSlot the index of the human among the map's start slots, {@code 0} for the first
+     * @param computerRaces the computer race bytes, in lobby order after the human
+     * @param speed         the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @throws IOException              if the map data is not a valid scenario
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or the lobby does not fit the map
      */
@@ -693,10 +693,10 @@ public final class MeleeGameSetup {
             }
         }
 
-        this.humanName      = human < 0 ? "" : readSavedRecord(header, human).getName();
-        this.humanRace      = human < 0 ? ScrRaceIds.TERRAN : readSavedRecord(header, human).getRace();
-        this.computerRaces  = new int[0];
-        this.humanRoomSlot  = 0;
+        this.humanName     = human < 0 ? "" : readSavedRecord(header, human).getName();
+        this.humanRace     = human < 0 ? ScrRaceIds.TERRAN : readSavedRecord(header, human).getRace();
+        this.computerRaces = new int[0];
+        this.humanRoomSlot = 0;
 
         this.speed = Byte.toUnsignedInt(header[SAVED_SPEED]);
 
@@ -749,10 +749,10 @@ public final class MeleeGameSetup {
 
         this.extendedDeathsTriggers = campaignMission <= 0 && ScrTriggerSystem.usesExtendedDeaths(this.map);
 
-        this.humanName      = humanName;
-        this.humanRace      = humanRace;
-        this.computerRaces  = computerRaces.clone();
-        this.humanRoomSlot  = humanRoomSlot;
+        this.humanName     = humanName;
+        this.humanRace     = humanRace;
+        this.computerRaces = computerRaces.clone();
+        this.humanRoomSlot = humanRoomSlot;
 
         this.speed = speed;
 

@@ -118,7 +118,6 @@ public final class LiveMapGameScenario {
      * The runtime plays the recorded commands. It gets the local interface state a client supplies before session startup and its own unit
      * finder search counter ({@link #separateSearchCounter}), so several runtimes in one process stand for several machines. A source file
      * that is not {@code null} is set before the game starts ({@link ReplayRuntime#setSourceFile}).
-
      *
      * @param gameData    the installed game data
      * @param replay      the recording, which holds its map
