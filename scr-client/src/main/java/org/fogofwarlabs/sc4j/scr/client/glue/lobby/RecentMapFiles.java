@@ -6,7 +6,10 @@ import org.fogofwarlabs.sc4j.base.file.RecentItems;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Holds the map files a client hosted last, newest first, for the map drop-down of the create game page: a {@link RecentItems} list that names

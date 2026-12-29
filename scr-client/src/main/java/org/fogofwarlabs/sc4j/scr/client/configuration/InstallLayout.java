@@ -85,7 +85,7 @@ public final class InstallLayout {
 
         /**
          * @return {@code true} if the directory holds a StarCraft: Remastered installation ({@link InstallLayout#isDataDirectory}), {@code false}
-         * otherwise
+         *         otherwise
          */
         public boolean isPresent() {
             return isDataDirectory(this.path);

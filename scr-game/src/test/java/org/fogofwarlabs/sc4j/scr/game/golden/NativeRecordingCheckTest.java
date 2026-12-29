@@ -87,7 +87,7 @@ final class NativeRecordingCheckTest {
 
     @Test
     void compare_should_refuse_a_recording_that_did_not_select_every_comparison_sample(@TempDir @NotNull Path folder) throws IOException,
-                                                                                                                              NoSuchAlgorithmException {
+                                                                                                                             NoSuchAlgorithmException {
         String message = compare(folder, List.of(SampleDefinitions.RANDOM), CaptureConsistency.MARKER_STABLE, 1);
 
         Assertions.assertEquals("The recording game.screc holds only the comparison samples [" + SampleDefinitions.RANDOM.getName() + "].", message);

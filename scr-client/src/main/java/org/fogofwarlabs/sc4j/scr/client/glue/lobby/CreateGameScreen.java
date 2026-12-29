@@ -1468,7 +1468,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         }
 
         LocalFile map = saved.findMapFile();
-        Permission @NotNull [] permissions = map == null ? new Permission[0] : new Permission[] {Permission.ofReadFile(map.getLocation())};
+        Permission @NotNull [] permissions = map == null ? new Permission[0] : new Permission[]{Permission.ofReadFile(map.getLocation())};
 
         this.hostedSave = saved;
         this.mapAnswer  = glueContext.getPermissions().request(permissions);
