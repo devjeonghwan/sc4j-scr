@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr;
 
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
@@ -27,12 +30,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Represents the SC:R mod over the player's StarCraft: Remastered installation, the folder of its setting
- * {@value #GAME_FOLDER_SETTING}.
+ * Represents the SC:R mod over the player's StarCraft: Remastered installation (setting {@value #GAME_FOLDER_SETTING}). The first read of the
+ * folder asks the player for it.
  * <p>
  * The mod refuses every build other than {@value #SUPPORTED_BUILD}, opens the installation ({@link ScrInstallation}) and registers the SC:R
  * client ({@link ScrClientScene} on the engine client shell), the installation's resources ({@link ScrResourceProvider}), the SC:R simulation
@@ -55,7 +57,7 @@ import java.util.HexFormat;
  */
 public final class ScrMod implements Mod {
     /**
-     * The setting naming the StarCraft: Remastered folder, which every mod that declares its shared name uses.
+     * The setting naming the StarCraft: Remastered folder.
      */
     public static final @NotNull String GAME_FOLDER_SETTING = "gameFolder";
 
@@ -73,7 +75,7 @@ public final class ScrMod implements Mod {
      */
     public static final @NotNull String SUPPORTED_BUILD = "1.23.10.13515";
 
-    private static final @NotNull SettingKey<Path> GAME_FOLDER_KEY = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
+    private static final @NotNull SettingKey<String> GAME_FOLDER_KEY = SettingKey.of(GAME_FOLDER_SETTING, String.class);
     private static final @NotNull String BUILD_INFO_FILE = ".build.info";
 
     /**
@@ -104,8 +106,11 @@ public final class ScrMod implements Mod {
 
         registration.addIdentityData(buildInfo.getVersion().getBytes(StandardCharsets.UTF_8));
         registration.registerResourceProvider(installation.getResources());
-        registration.registerClient(client -> ScrClientScene.create(client, installation, locale, textPresenter,
-                                                                    describeBuild(client.getRun().getIdentity())));
+        registration.registerClient(client -> {
+            ScrExtensionRunUtils.startClient(client.getRun());
+
+            return ScrClientScene.create(client, installation, locale, textPresenter, describeBuild(client.getRun().getIdentity()));
+        });
         registration.registerOptions(ScrOptions.SCHEMA);
         registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES);
 
@@ -165,12 +170,14 @@ public final class ScrMod implements Mod {
                                       context.getManifest().getId(), GAME_FOLDER_SETTING);
         }
 
-        Path installation = settings.get(GAME_FOLDER_KEY);
-        Path buildInfoFile = installation.resolve(BUILD_INFO_FILE);
+        LocalFolder installation = context.getFiles().getFolder(settings.get(GAME_FOLDER_KEY));
+        LocalFile buildInfoFile = installation.getFile(BUILD_INFO_FILE);
         BuildInfo buildInfo;
 
         try {
             buildInfo = BuildInfo.readFrom(buildInfoFile);
+        } catch (PermissionDeniedException exception) {
+            throw ModException.create(exception, "The StarCraft: Remastered folder {0} was not allowed.", installation);
         } catch (IOException | IllegalArgumentException exception) {
             throw ModException.create(exception, "The StarCraft: Remastered installation {0} has no readable {1}: {2}",
                                       installation, BUILD_INFO_FILE, exception.getMessage());
@@ -185,7 +192,7 @@ public final class ScrMod implements Mod {
 
         String chosenLocale = settings.get(LOCALE_KEY);
         String locale = GameLocaleUtils.selectInstalled(chosenLocale, installation);
-        ScrTextPresenter textPresenter = ScrClientExtensionUtils.createTextPresenter(context);
+        ScrTextPresenter textPresenter = ScrClientExtensionUtils.createTextPresenter(context, installation);
 
         context.getLogger().info("SC:R LOCALE: {0} for {1} in {2}", locale, chosenLocale, installation);
 
@@ -202,7 +209,7 @@ public final class ScrMod implements Mod {
             this.installation = opened;
 
             register(registration, opened, buildInfo, locale, textPresenter);
-            ScrExtensionRunUtils.openRun(context.getWork());
+            ScrExtensionRunUtils.openRun(context);
         } catch (RuntimeException | Error exception) {
             this.installation = null;
 

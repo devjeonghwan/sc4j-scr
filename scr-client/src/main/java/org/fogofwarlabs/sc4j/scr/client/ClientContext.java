@@ -3,16 +3,17 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
@@ -49,6 +50,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -207,6 +209,8 @@ public final class ClientContext implements AutoCloseable {
      * The client window, or {@code null} while it does not exist (an offscreen test).
      */
     private @Nullable HostWindow window;
+    private @NotNull SettingValues launchOptions = SettingValues.createEmpty();
+    private @Nullable org.fogofwarlabs.sc4j.net.access.NetworkAccess network;
     private final @NotNull TextClipboard clipboard;
 
     /**
@@ -306,6 +310,7 @@ public final class ClientContext implements AutoCloseable {
         this.cheatFlags = 0;
 
         this.window    = null;
+        this.network   = null;
         this.clipboard = new WindowClipboard(() -> this.window);
 
         this.hdImages        = null;
@@ -450,6 +455,36 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull WorkScope getWork() {
         return this.work;
+    }
+
+    /**
+     * @return the network of the run
+     */
+    public @NotNull org.fogofwarlabs.sc4j.net.access.NetworkAccess getNetwork() {
+        return Objects.requireNonNull(this.network);
+    }
+
+    /**
+     * Sets the network of the run ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getNetwork}).
+     */
+    public void setNetwork(@NotNull org.fogofwarlabs.sc4j.net.access.NetworkAccess network) {
+        this.network = network;
+    }
+
+    /**
+     * @return the values of the launch options, empty until the client sets them
+     */
+    public @NotNull SettingValues getLaunchOptions() {
+        return this.launchOptions;
+    }
+
+    /**
+     * Sets the values of the launch options.
+     *
+     * @param launchOptions the values, of {@link org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions#SCHEMA}
+     */
+    public void setLaunchOptions(@NotNull SettingValues launchOptions) {
+        this.launchOptions = launchOptions;
     }
 
     /**

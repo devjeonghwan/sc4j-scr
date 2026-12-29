@@ -126,6 +126,19 @@ public final class ScrLaunchOptions {
     static final @NotNull BooleanSetting LAN = flag("lan", "LAN game");
 
     /**
+     * The local UDP port of a join ({@code --lan-join-port}), such as for two clients on one computer.
+     */
+    public static final @NotNull IntegerSetting LAN_JOIN_PORT = number("lan-join-port", "Local port of a LAN join", 1, 65535);
+    /**
+     * The replay whose commands play the local player of a LAN game ({@code --command-feed}).
+     */
+    public static final @NotNull StringSetting COMMAND_FEED = text("command-feed", "Command feed replay", PATH_PATTERN);
+    /**
+     * The turn latency of the command feed in frames ({@code --command-feed-latency}).
+     */
+    public static final @NotNull IntegerSetting COMMAND_FEED_LATENCY = number("command-feed-latency", "Command feed latency", 0, null);
+
+    /**
      * The launch options schema of the SC:R client.
      */
     public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(
@@ -136,7 +149,8 @@ public final class ScrLaunchOptions {
             RENDERER, HD_LIGHTING, HD_SKIN, HD_CONSOLE, VSYNC, MAXIMUM_FPS, SMOOTH_TURNING, SHADOW_STACKING, ENVIRONMENT_EFFECTS, SD_FILTER,
             ORIGINAL_ASPECT_RATIO, GAMMA, AUDIO,
             NO_GRAB, POINTER, DEBUG, WINDOW, COMMAND,
-            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, NAME, SAVE, LAN
+            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, NAME, SAVE, LAN,
+            LAN_JOIN_PORT, COMMAND_FEED, COMMAND_FEED_LATENCY
     ));
     /**
      * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.

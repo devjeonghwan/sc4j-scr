@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
@@ -14,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -155,7 +156,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @return the root folder of the list
      */
     @Override
-    protected @NotNull Path getRoot(@NotNull GlueContext glueContext) {
+    protected @NotNull LocalFolder getRoot(@NotNull GlueContext glueContext) {
         return glueContext.getFolders().getMapDirectory();
     }
 
@@ -164,7 +165,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @return the file to show selected when the screen opens (its folder is opened), or {@code null} for the root
      */
     @Override
-    protected @Nullable Path getRememberedFile(@NotNull GlueContext glueContext) {
+    protected @Nullable LocalFile getRememberedFile(@NotNull GlueContext glueContext) {
         return glueContext.getLastMap();
     }
 
@@ -176,7 +177,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @param file the selected file, or {@code null} for a folder or no selection
      */
     @Override
-    protected void onFileSelected(@Nullable Path file) {
+    protected void onFileSelected(@Nullable LocalFile file) {
         if (file != null) {
             this.getContext().setLastMap(file);
         }
@@ -266,7 +267,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @param file the file
      */
     @Override
-    protected void onFileChosen(@NotNull Path file) {
+    protected void onFileChosen(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
 
         if (this.startSlots == 0) {

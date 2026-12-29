@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -88,7 +89,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -663,7 +663,7 @@ public final class ClientSession implements AutoCloseable {
          */
         @Override
         public void loadGame(int time, byte @NotNull [] name) {
-            Path directory = ClientSession.this.saveDirectory;
+            LocalFolder directory = ClientSession.this.saveDirectory;
 
             if (directory == null || !ClientSession.this.isValidSavedGameName(name)) {
                 return;
@@ -675,9 +675,9 @@ public final class ClientSession implements AutoCloseable {
                 return;
             }
 
-            Path file = directory.resolve(fileName + ClientSession.this.getSaveGameKind().getExtension());
+            LocalFile file = directory.getFile(fileName + ClientSession.this.getSaveGameKind().getExtension());
 
-            if (Files.isRegularFile(file)) {
+            if (file.exists()) {
                 ClientSession.this.requestedLoad = file;
             }
         }
@@ -754,7 +754,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance
      * @throws IOException if the assets, replay, or embedded map cannot be loaded
      */
-    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull Path replayPath) throws IOException {
+    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull LocalFile replayPath) throws IOException {
         return load(work, gameDirectory, replayPath, null);
     }
 
@@ -768,7 +768,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance
      * @throws IOException if the assets, replay, or embedded map cannot be loaded
      */
-    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull Path replayPath, @Nullable String locale) throws IOException {
+    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull LocalFile replayPath, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
 
         try {
@@ -796,11 +796,11 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance
      * @throws IOException if the replay or its embedded map cannot be loaded
      */
-    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                              @NotNull Path replayPath,
+    public static @NotNull ClientSession load(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                              @NotNull LocalFile replayPath,
                                               @Nullable String locale) throws IOException {
-        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(replayPath));
-        ClientSession session = new ClientSession(work, installation, replay, replayPath.toAbsolutePath().normalize());
+        ReplayFile replay = ReplayFile.parse(replayPath.readAllBytes());
+        ClientSession session = new ClientSession(work, installation, replay, replayPath);
 
         try {
             session.applyLocale(locale, gameDirectory);
@@ -834,8 +834,8 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the assets or the map cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory,
-                                                    @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
+    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
                                                     @Nullable String locale) throws IOException {
         return startMelee(work, gameDirectory, mapPath, setup, false, 0, locale);
     }
@@ -854,8 +854,8 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the installation or embedded map assets cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory,
-                                                    @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
+    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
                                                     @Nullable String locale) throws IOException {
         return startMelee(work, gameDirectory, mapPath, setup, true, gameSeed, locale);
     }
@@ -873,8 +873,8 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the map cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                    @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
+    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
                                                     @Nullable String locale) throws IOException {
         return startMelee(work, gameDirectory, installation, mapPath, setup, false, 0, locale);
     }
@@ -894,14 +894,14 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if installed assets or the embedded map cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                    @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
+    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
                                                     @Nullable String locale) throws IOException {
         return startMelee(work, gameDirectory, installation, mapPath, setup, true, gameSeed, locale);
     }
 
-    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory,
-                                                     @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
+    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                     @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
                                                      boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
 
@@ -918,13 +918,13 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                     @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
+    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                     @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
                                                      boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, setup, hasGameSeed, gameSeed, locale);
 
         if (FileBrowserScreen.isMapFile(mapPath)) {
-            session.mapArchive       = mapPath.toAbsolutePath().normalize();
+            session.mapArchive       = mapPath;
             session.mapCompatibility = setup.isMapCompatibility();
             session.openedMapArchive = setup.getMapArchive();
         }
@@ -947,7 +947,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the mission is unknown or its assets cannot be loaded
      */
-    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull Path gameDirectory,
+    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
                                                        @NotNull String mission, @NotNull String humanName, int speed, int gameSeed,
                                                        @Nullable String locale) throws IOException {
         return startCampaign(work, gameDirectory, mission, humanName, speed, true, gameSeed, locale);
@@ -967,13 +967,13 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the mission is unknown or its scenario cannot be loaded
      */
-    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
                                                        @NotNull String mission, @NotNull String humanName, int speed,
                                                        @Nullable String locale) throws IOException {
         return startCampaign(work, gameDirectory, installation, mission, humanName, speed, false, 0, locale);
     }
 
-    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull Path gameDirectory,
+    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
                                                         @NotNull String mission, @NotNull String humanName, int speed,
                                                         boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
@@ -991,7 +991,7 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
                                                         @NotNull String mission, @NotNull String humanName, int speed,
                                                         boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
         ScrResourceProvider resources = installation.getResources();
@@ -1004,7 +1004,7 @@ public final class ClientSession implements AutoCloseable {
 
         byte[] scenario = missions.readScenario(resources, index, resources.selectLocale(locale, gameDirectory));
         MeleeGameSetup setup = MeleeGameSetup.createCampaign(scenario, humanName, index, speed, missions.isExpansion(index));
-        ClientSession session = startLive(work, gameDirectory, installation, Path.of(missions.getName(index)), setup, hasGameSeed, gameSeed, locale);
+        ClientSession session = startLive(work, gameDirectory, installation, gameDirectory.getFile(missions.getName(index)), setup, hasGameSeed, gameSeed, locale);
 
         session.campaignDirectory = missions.getDirectory(index);
 
@@ -1023,15 +1023,15 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the file is not a supported saved game or holds a network game
      */
-    public static @NotNull ClientSession startSavedGame(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                        @NotNull Path file,
+    public static @NotNull ClientSession startSavedGame(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                        @NotNull LocalFile file,
                                                         @Nullable String locale) throws IOException {
-        SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
+        SaveGameFile saved = SaveGameFile.parse(file.readAllBytes());
         SaveGameSession savedSession = SaveGameSession.read(saved);
         MeleeGameSetup setup = savedSession.getSetup();
 
         if (setup.isNetwork()) {
-            throw Exceptions.newIOException("The saved game {0} is a network game, which loads from a multiplayer lobby.", file.getFileName());
+            throw Exceptions.newIOException("The saved game {0} is a network game, which loads from a multiplayer lobby.", file.getName());
         }
 
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
@@ -1066,19 +1066,19 @@ public final class ClientSession implements AutoCloseable {
      * @throws IOException if the file is not a network saved game of this client
      */
     public static @NotNull ClientSession startNetworkSavedGame(@NotNull WorkScope work,
-                                                               @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                               @NotNull Path file, @NotNull SavedGamePlayers players,
+                                                               @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                               @NotNull LocalFile file, @NotNull SavedGamePlayers players,
                                                                @NotNull String gameName, int turnRate,
                                                                int localPlayerId,
                                                                @NotNull LockstepTransport transport,
                                                                int turnsInTransit,
                                                                @Nullable String locale) throws IOException {
-        SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
+        SaveGameFile saved = SaveGameFile.parse(file.readAllBytes());
         SaveGameSession savedSession = SaveGameSession.read(saved);
         MeleeGameSetup setup = savedSession.getSetup();
 
         if (!setup.isNetwork()) {
-            throw Exceptions.newIOException("The saved game {0} is not a network game.", file.getFileName());
+            throw Exceptions.newIOException("The saved game {0} is not a network game.", file.getName());
         }
 
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
@@ -1087,7 +1087,7 @@ public final class ClientSession implements AutoCloseable {
         LiveGame liveGame = savedSession.createLiveGame(players, localPlayerId);
 
         liveGame.attachNetwork(transport, turnsInTransit);
-        LOGGER.info("LAN SAVED GAME RESOLVED: " + file.getFileName() + ", local slot " + liveGame.getLocalPlayer() + ", " + players);
+        LOGGER.info("LAN SAVED GAME RESOLVED: " + file.getName() + ", local slot " + liveGame.getLocalPlayer() + ", " + players);
 
         return startRestored(work, gameDirectory, installation, file, saved, liveGame, locale);
     }
@@ -1106,21 +1106,21 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the live game's replay has no embedded map or it cannot be parsed
      */
-    private static @NotNull ClientSession startRestored(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                        @NotNull Path file, @NotNull SaveGameFile saved, @NotNull LiveGame liveGame,
+    private static @NotNull ClientSession startRestored(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                        @NotNull LocalFile file, @NotNull SaveGameFile saved, @NotNull LiveGame liveGame,
                                                         @Nullable String locale) throws IOException {
         MeleeGameSetup setup = liveGame.getSetup();
-        Path mapPath = setup.getMapPath();
-        ClientSession session = startLive(work, gameDirectory, installation, mapPath == null ? file : mapPath, liveGame, locale);
+        LocalFile mapPath = null;
+        ClientSession session = startLive(work, gameDirectory, installation, file, liveGame, locale);
 
         if (mapPath != null && FileBrowserScreen.isMapFile(mapPath)) {
-            session.mapArchive       = mapPath.toAbsolutePath().normalize();
+            session.mapArchive       = mapPath;
             session.mapCompatibility = setup.isMapCompatibility();
         }
 
         session.restoredGame  = saved;
         session.savedGame     = true;
-        session.saveDirectory = file.toAbsolutePath().normalize().getParent();
+        session.saveDirectory = file.findFolder();
 
         return session;
     }
@@ -1143,8 +1143,8 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the header cannot be decoded
      */
-    public static @NotNull ClientSession startNetwork(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                      @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
+    public static @NotNull ClientSession startNetwork(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                      @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int seed,
                                                       int localPlayerId,
                                                       @NotNull LockstepTransport transport,
                                                       int turnsInTransit,
@@ -1171,7 +1171,7 @@ public final class ClientSession implements AutoCloseable {
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath.toAbsolutePath().normalize();
+        session.mapArchive       = mapPath;
         session.mapCompatibility = setup.isMapCompatibility();
         session.openedMapArchive = setup.getMapArchive();
 
@@ -1197,8 +1197,8 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the header cannot be decoded
      */
-    public static <A> @NotNull ClientSession startSession(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                          @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
+    public static <A> @NotNull ClientSession startSession(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                          @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int seed,
                                                           @NotNull EngineRoomClient<A> client, @NotNull NativePeerIds peerIds,
                                                           @Nullable String locale) throws IOException {
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
@@ -1213,7 +1213,7 @@ public final class ClientSession implements AutoCloseable {
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath.toAbsolutePath().normalize();
+        session.mapArchive       = mapPath;
         session.mapCompatibility = setup.isMapCompatibility();
         session.openedMapArchive = setup.getMapArchive();
 
@@ -1226,18 +1226,18 @@ public final class ClientSession implements AutoCloseable {
         return session;
     }
 
-    private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                    @NotNull Path sessionPath, @NotNull MeleeGameSetup setup,
+    private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull LocalFile sessionPath, @NotNull MeleeGameSetup setup,
                                                     boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
         return startLive(work, gameDirectory, installation, sessionPath, new LiveGame(setup, hasGameSeed ? gameSeed : readUnixTime()), locale);
     }
 
-    private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull Path gameDirectory, @NotNull ScrInstallation installation,
-                                                    @NotNull Path sessionPath, @NotNull LiveGame liveGame,
+    private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull LocalFile sessionPath, @NotNull LiveGame liveGame,
                                                     @Nullable String locale) throws IOException {
-        ClientSession session = new ClientSession(work, installation, liveGame.getReplay(), sessionPath.toAbsolutePath().normalize());
+        ClientSession session = new ClientSession(work, installation, liveGame.getReplay(), sessionPath);
 
         try {
             session.applyLocale(locale, gameDirectory);
@@ -1262,7 +1262,7 @@ public final class ClientSession implements AutoCloseable {
      * @param locale        the requested locale, or {@code null} for the installed locale
      */
     private static void nameComputers(@NotNull MeleeGameSetup setup,
-                                      @NotNull ScrResourceProvider resources, @NotNull Path gameDirectory,
+                                      @NotNull ScrResourceProvider resources, @NotNull LocalFolder gameDirectory,
                                       @Nullable String locale) {
         try {
             GluText network = GluText.load(resources, resources.selectLocale(locale, gameDirectory), NETWORK_TEXT_FILE);
@@ -1365,7 +1365,7 @@ public final class ClientSession implements AutoCloseable {
     private final @NotNull WorkScope work;
 
     private final @NotNull ReplayFile replay;
-    private final @NotNull Path replayPath;
+    private final @NotNull LocalFile replayPath;
     private final @NotNull ChkFile mapFile;
     private final @NotNull List<ChkUnit> placements;
     private final @NotNull List<GameLoader.InitializationRequest> initializationRequests;
@@ -1397,7 +1397,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull SoundCodecs soundCodecs;
 
-    private @Nullable HostTiming hostTiming;
+    private @Nullable HostTickSource hostTiming;
     /**
      * The client's watchdog of the frames, or {@code null} when the frames are not watched.
      */
@@ -1511,7 +1511,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private @Nullable PaletteAnimation displayPalette;
 
-    private @Nullable Path mapArchive;
+    private @Nullable LocalFile mapArchive;
     private boolean mapCompatibility;
     private @Nullable String campaignDirectory;
     /**
@@ -1536,11 +1536,11 @@ public final class ClientSession implements AutoCloseable {
      * The folder this game's saved games are written into and listed from: the restored saved game's own folder, else the folder the client sets
      * ({@link #setSaveDirectory}), or {@code null} without one.
      */
-    private @Nullable Path saveDirectory;
+    private @Nullable LocalFolder saveDirectory;
     /**
      * The saved game an executed Load Game command asked for, until the client takes it ({@link #takeRequestedLoad}).
      */
-    private @Nullable Path requestedLoad;
+    private @Nullable LocalFile requestedLoad;
     /**
      * The {@code network.json} key of the last failed Save Game command, until the interface takes it.
      */
@@ -1590,7 +1590,7 @@ public final class ClientSession implements AutoCloseable {
      * @param replayPath   the absolute session path
      * @throws IOException if the replay has no embedded map or it cannot be parsed
      */
-    private ClientSession(@NotNull WorkScope work, @NotNull ScrInstallation installation, @NotNull ReplayFile replay, @NotNull Path replayPath) throws IOException {
+    private ClientSession(@NotNull WorkScope work, @NotNull ScrInstallation installation, @NotNull ReplayFile replay, @NotNull LocalFile replayPath) throws IOException {
         byte[] mapData = replay.getMapData();
 
         if (mapData == null || mapData.length == 0) {
@@ -1861,7 +1861,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the absolute local replay path
      */
-    public @NotNull Path getReplayPath() {
+    public @NotNull LocalFile getReplayPath() {
         return this.replayPath;
     }
 
@@ -2922,7 +2922,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the folder this game's saved games are written into and listed from, or {@code null} without one
      */
-    public @Nullable Path getSaveDirectory() {
+    public @Nullable LocalFolder getSaveDirectory() {
         return this.saveDirectory;
     }
 
@@ -2931,8 +2931,8 @@ public final class ClientSession implements AutoCloseable {
      *
      * @param saveDirectory the folder, or {@code null} without one (Save Game and Load Game are then unavailable)
      */
-    public void setSaveDirectory(@Nullable Path saveDirectory) {
-        this.saveDirectory = saveDirectory == null ? null : saveDirectory.toAbsolutePath().normalize();
+    public void setSaveDirectory(@Nullable LocalFolder saveDirectory) {
+        this.saveDirectory = saveDirectory == null ? null : saveDirectory;
     }
 
     /**
@@ -3017,7 +3017,7 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Starts the common replay runtime with the measured host timing ({@link HostTiming}).
+     * Starts the common replay runtime with the measured host timing ({@link HostTickClock#readElapsedTicks}).
      * Retains startup failures for inspection without publishing an executable world.
      *
      * @throws IllegalStateException if the session is closed or startup was already requested
@@ -3066,7 +3066,7 @@ public final class ClientSession implements AutoCloseable {
         this.selectedPlacement = null;
 
         try {
-            this.hostTiming = HostTiming.create(this.hostTickClock);
+            this.hostTiming = this.hostTickClock::readElapsedTicks;
 
             // One set of sound channels per session; a restart reuses it.
             if (this.soundPlayback == null) {
@@ -3173,7 +3173,7 @@ public final class ClientSession implements AutoCloseable {
      * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
      * @throws IOException if the terrain palette or the source file cannot be read
      */
-    private void prepareRuntime(@NotNull ReplayRuntime created, @NotNull HostTiming timing, @Nullable LocalVision previousVision) throws IOException {
+    private void prepareRuntime(@NotNull ReplayRuntime created, @NotNull HostTickSource timing, @Nullable LocalVision previousVision) throws IOException {
         Game game = created.getGame();
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
@@ -3218,10 +3218,8 @@ public final class ClientSession implements AutoCloseable {
 
         // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
         // session keeps the local copy of the map.
-        Path sourcePath = this.liveGame == null ? this.replayPath
-                                                : this.liveGame.getSetup().getMapPath() != null
-                                                  ? this.liveGame.getSetup().getMapPath()
-                                                  : this.mapArchive;
+        LocalFile sourcePath = this.liveGame == null ? this.replayPath
+                                                : this.mapArchive;
 
         if (sourcePath != null) {
             created.setSourceFile(GameSourceFile.read(sourcePath));
@@ -3336,13 +3334,13 @@ public final class ClientSession implements AutoCloseable {
      * @param requested     the requested locale, or {@code null} for the installed locale
      * @param gameDirectory the game installation directory
      */
-    private void applyLocale(@Nullable String requested, @NotNull Path gameDirectory) {
+    private void applyLocale(@Nullable String requested, @NotNull LocalFolder gameDirectory) {
         // The game data read the executable once; each new game state copies the parsed constants.
         this.codeConstants = this.gameData.getCodeConstants();
 
         if (!this.codeConstants.isKnown()) {
             LOGGER.warning("NATIVE CODE CONSTANTS unknown: " +
-                           gameDirectory.resolve(GameData.EXECUTABLE_DIRECTORY).resolve(GameData.EXECUTABLE_FILE_NAME));
+                           gameDirectory.getFolder(GameData.EXECUTABLE_DIRECTORY).getFile(GameData.EXECUTABLE_FILE_NAME));
         }
 
         this.attachCodeConstants(this.state);
@@ -4847,13 +4845,13 @@ public final class ClientSession implements AutoCloseable {
      * @param file the listed saved game
      * @throws IllegalStateException if this session has no live game
      */
-    public void requestLoadGame(@NotNull Path file) {
-        String fileName = file.getFileName() == null ? "" : file.getFileName().toString();
+    public void requestLoadGame(@NotNull LocalFile file) {
+        String fileName = file.getName();
         String name = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
         int time;
 
         try {
-            time = (int) (Files.getLastModifiedTime(file).toMillis() / MILLISECONDS_PER_SECOND);
+            time = (int) (file.getModifiedTime().toEpochMilli() / MILLISECONDS_PER_SECOND);
         } catch (IOException exception) {
             time = 0;
         }
@@ -4866,8 +4864,8 @@ public final class ClientSession implements AutoCloseable {
      *
      * @return the saved game file, or {@code null} when none was asked for since the last call
      */
-    public @Nullable Path takeRequestedLoad() {
-        Path load = this.requestedLoad;
+    public @Nullable LocalFile takeRequestedLoad() {
+        LocalFile load = this.requestedLoad;
 
         this.requestedLoad = null;
 
@@ -4897,7 +4895,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the write of the captured saved game
      */
     private @NotNull Runnable captureSavedGame(byte @NotNull [] name, int time) {
-        Path directory = this.saveDirectory;
+        LocalFolder directory = this.saveDirectory;
         ReplayRuntime running = this.runtime;
         LiveGame game = this.liveGame;
 
@@ -4918,7 +4916,7 @@ public final class ClientSession implements AutoCloseable {
             };
         }
 
-        Path target = directory.resolve(baseName + this.getSaveGameKind().getExtension());
+        LocalFile target = directory.getFile(baseName + this.getSaveGameKind().getExtension());
         int frame = this.state.getCurrentFrame();
         byte[] data;
 
@@ -4933,7 +4931,7 @@ public final class ClientSession implements AutoCloseable {
 
         return () -> {
             try {
-                AtomicFileUtils.write(target, data);
+                target.write(data);
                 LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + frame + ")");
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
@@ -4975,7 +4973,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         ScrTriggerContext triggers = this.state.getTriggerContext();
-        Path mapPath = setup.getMapPath();
+        String mapPath = setup.getMapPath();
 
         return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
                                        game.isNetworkGame(),
@@ -4983,7 +4981,7 @@ public final class ClientSession implements AutoCloseable {
                                        humans,
                                        gameType,
                                        setup.getScenarioName(),
-                                       mapPath == null ? "" : mapPath.toString(),
+                                       mapPath == null ? "" : mapPath,
                                        triggers == null ? 0 : triggers.getExtendedDeathsMode());
     }
 
@@ -5012,7 +5010,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if the saved game was written, {@code false} otherwise
      */
     private boolean saveReplayGame(@NotNull String name, int playerSlot) {
-        Path directory = this.saveDirectory;
+        LocalFolder directory = this.saveDirectory;
         ReplayRuntime running = this.runtime;
         byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
 
@@ -5035,7 +5033,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         ReplayHeader header = this.replay.getHeader();
-        Path target = directory.resolve(baseName + SaveGameKind.of(header.getEngine() != 0, false).getExtension());
+        LocalFile target = directory.getFile(baseName + SaveGameKind.of(header.getEngine() != 0, false).getExtension());
         StateSnapshot before = StateSnapshot.capture(engineGame);
         boolean written = false;
 
@@ -5043,7 +5041,7 @@ public final class ClientSession implements AutoCloseable {
             int saveGameId = (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
             byte[] data = SaveGameUtils.write(new SaveGameContext(running, playerSlot), this.describeReplaySave(nameBytes), saveGameId).toByteArray();
 
-            AtomicFileUtils.write(target, data);
+            target.write(data);
             LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + this.state.getCurrentFrame() + ", replay)");
 
             written = true;
@@ -5099,11 +5097,11 @@ public final class ClientSession implements AutoCloseable {
      * @throws IOException           if the file cannot be written
      * @throws IllegalStateException if this session has no live game
      */
-    public synchronized void saveReplay(@NotNull Path path) throws IOException {
+    public synchronized byte @NotNull [] writeReplay() throws IOException {
         LiveGame game = this.requireLiveGame();
         long frames = Math.max(0, this.getLastCompletedFrame());
 
-        AtomicFileUtils.write(path, game.writeReplay(frames, System.currentTimeMillis() / MILLISECONDS_PER_SECOND));
+        return game.writeReplay(frames, System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
     }
 
 

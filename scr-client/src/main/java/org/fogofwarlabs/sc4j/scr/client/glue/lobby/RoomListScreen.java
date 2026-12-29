@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -34,7 +35,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
@@ -789,7 +789,7 @@ public final class RoomListScreen extends GlueScreen {
             return;
         }
 
-        InetSocketAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
+        NetworkAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
         ListedGame game = null;
 
         for (ListedGame listedGame : client.getGames()) {

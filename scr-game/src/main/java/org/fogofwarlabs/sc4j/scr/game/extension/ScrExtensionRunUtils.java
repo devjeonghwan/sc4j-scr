@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -27,25 +28,25 @@ public final class ScrExtensionRunUtils {
      * Tells every extension that a run of the mod opens ({@link ScrRunListener#onRunOpened}). When an extension fails, the extensions told
      * before hear the run close in reverse order ({@link ScrRunListener#onRunClosed()}), their failures suppressed in the extension's failure.
      *
-     * @param work the work scope of the run
+     * @param context the run
      */
-    public static void openRun(@NotNull WorkScope work) {
-        openRun(work, LISTENERS);
+    public static void openRun(@NotNull ModContext context) {
+        openRun(context, LISTENERS);
     }
 
     /**
      * Tells every listener that a run of the mod opens ({@link ScrRunListener#onRunOpened}), in list order. When a listener fails, the listeners
      * told before hear the run close in reverse order ({@link ScrRunListener#onRunClosed()}), their failures suppressed in the listener's failure.
      *
-     * @param work      the work scope of the run
+     * @param context      the run
      * @param listeners the listeners
      */
-    static void openRun(@NotNull WorkScope work, @NotNull List<@NotNull ScrRunListener> listeners) {
+    static void openRun(@NotNull ModContext context, @NotNull List<@NotNull ScrRunListener> listeners) {
         int opened = 0;
 
         try {
             for (ScrRunListener listener : listeners) {
-                listener.onRunOpened(work);
+                listener.onRunOpened(context);
                 opened++;
             }
         } catch (RuntimeException | Error failure) {
@@ -59,6 +60,15 @@ public final class ScrExtensionRunUtils {
 
             throw failure;
         }
+    }
+
+    /**
+     * Tells every extension that the client of the run starts ({@link ScrRunListener#onClientStarted}).
+     *
+     * @param run the run
+     */
+    public static void startClient(@NotNull ModRun run) {
+        LISTENERS.forEach(listener -> listener.onClientStarted(run));
     }
 
     /**

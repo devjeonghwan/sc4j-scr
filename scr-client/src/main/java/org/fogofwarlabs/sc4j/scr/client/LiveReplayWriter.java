@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.app.ReplayLibrary;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.engine.file.AutomaticReplay;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
@@ -8,7 +10,6 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -26,7 +27,8 @@ final class LiveReplayWriter {
     static final @NotNull String LAST_REPLAY_FILE = "LastReplay." + ScrReplayFormat.FILE_EXTENSION;
 
     private final @NotNull ClientOptions options;
-    private final @NotNull ReplayLibrary library;
+
+    private @Nullable AutomaticReplay automatic;
 
     /**
      * Creates a {@link LiveReplayWriter} instance.
@@ -35,20 +37,21 @@ final class LiveReplayWriter {
      */
     LiveReplayWriter(@NotNull ClientOptions options) {
         this.options = options;
-        this.library = new ReplayLibrary(options.getInstallLayout().getReplayDirectory(), List.of());
+
+        this.automatic = null;
     }
 
     /**
      * @return the replay file written at the end of the running live game, or {@code null} if none was written since its session started
      */
-    @Nullable Path getLastWritten() {
-        return this.library.getLastWritten();
+    @Nullable LocalFile getLastWritten() {
+        return this.automatic == null ? null : this.automatic.findStored();
     }
 
     /**
      * @return the install layout's replay folder ({@link InstallLayout#getReplayDirectory()})
      */
-    @NotNull Path getReplayDirectory() {
+    @NotNull LocalFolder getReplayDirectory() {
         return this.options.getInstallLayout().getReplayDirectory();
     }
 
@@ -64,23 +67,33 @@ final class LiveReplayWriter {
     /**
      * @return the launch's explicit save file, else {@value #LAST_REPLAY_FILE} in the replay folder, or {@code null} for a campaign mission
      */
-    private @Nullable Path getAutomaticFile() {
+    private @Nullable LocalFile getAutomaticFile() {
         ClientOptions.Melee melee = this.options.getMelee();
-        Path explicit = melee == null ? null : melee.getSave();
+        LocalFile explicit = melee == null ? null : melee.getSave();
 
         if (explicit != null) {
             return explicit;
         }
 
-        return this.isCampaignGame() ? null : this.getReplayDirectory().resolve(LAST_REPLAY_FILE);
+        return this.isCampaignGame() ? null : this.getReplayDirectory().getFile(LAST_REPLAY_FILE);
     }
 
 
+    private synchronized @Nullable AutomaticReplay findAutomaticReplay(@NotNull ClientSession session) {
+        LocalFile file = this.getAutomaticFile();
+
+        if (this.automatic == null && file != null) {
+            this.automatic = new AutomaticReplay(file, session::writeReplay);
+        }
+
+        return this.automatic;
+    }
+
     /**
-     * Marks a new session's game as not yet written and forgets the file written in the last game.
+     * Starts the replay of the next game.
      */
     void startSession() {
-        this.library.startGame();
+        this.automatic = null;
     }
 
     /**
@@ -93,7 +106,11 @@ final class LiveReplayWriter {
             return;
         }
 
-        this.library.saveAtEnd(this.getAutomaticFile(), session::saveReplay);
+        AutomaticReplay replay = this.findAutomaticReplay(session);
+
+        if (replay != null) {
+            replay.storeAtEnd();
+        }
     }
 
     /**
@@ -107,6 +124,10 @@ final class LiveReplayWriter {
             return;
         }
 
-        this.library.saveStalled(this.getAutomaticFile(), running::saveReplay);
+        AutomaticReplay replay = this.findAutomaticReplay(running);
+
+        if (replay != null) {
+            replay.storeStalled();
+        }
     }
 }

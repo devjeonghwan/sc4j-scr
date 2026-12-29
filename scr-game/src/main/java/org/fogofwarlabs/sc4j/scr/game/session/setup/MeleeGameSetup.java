@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -22,8 +23,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -215,7 +214,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
@@ -237,7 +236,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
@@ -260,7 +259,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
                                                @NotNull String humanName, int humanRace,
                                                int @NotNull [] computerRaces,
                                                int humanSlot,
@@ -277,7 +276,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath;
+        setup.mapPath    = mapPath.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -295,7 +294,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed) throws IOException {
         return loadUseMapSettings(mapPath, humanName, humanRace, humanSlot, speed, false);
@@ -315,7 +314,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
@@ -336,7 +335,7 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
                                                              @NotNull String humanName, int humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
@@ -350,7 +349,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath;
+        setup.mapPath    = mapPath.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -523,8 +522,8 @@ public final class MeleeGameSetup {
      * @return the opened archive, or {@code null} for a raw scenario file
      * @throws IOException if the archive cannot be read
      */
-    private static @Nullable MpqArchive openMapArchive(@NotNull Path mapPath, boolean mapCompatibility) throws IOException {
-        String fileName = mapPath.getFileName().toString().toLowerCase(Locale.ROOT);
+    private static @Nullable MpqArchive openMapArchive(@NotNull LocalFile mapPath, boolean mapCompatibility) throws IOException {
+        String fileName = mapPath.getName().toLowerCase(Locale.ROOT);
 
         return fileName.endsWith(RAW_SCENARIO_EXTENSION) ? null : MpqArchive.open(mapPath, mapCompatibility);
     }
@@ -537,8 +536,8 @@ public final class MeleeGameSetup {
      * @return the scenario bytes
      * @throws IOException if the scenario cannot be read
      */
-    private static byte @NotNull [] readScenario(@NotNull Path mapPath, @Nullable MpqArchive mapArchive) throws IOException {
-        return mapArchive == null ? Files.readAllBytes(mapPath) : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
+    private static byte @NotNull [] readScenario(@NotNull LocalFile mapPath, @Nullable MpqArchive mapArchive) throws IOException {
+        return mapArchive == null ? mapPath.readAllBytes() : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
     }
 
     /**
@@ -596,7 +595,7 @@ public final class MeleeGameSetup {
     /**
      * The map file the game was loaded from, or {@code null} for scenario bytes without a file.
      */
-    private @Nullable Path mapPath;
+    private @Nullable String mapPath;
     /**
      * The archive of the map file a live game starts from, or {@code null} for none.
      */
@@ -1027,7 +1026,7 @@ public final class MeleeGameSetup {
     /**
      * @return the map file the game was loaded from, or {@code null} for scenario bytes without a file
      */
-    public @Nullable Path getMapPath() {
+    public @Nullable String getMapPath() {
         return this.mapPath;
     }
 

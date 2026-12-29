@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -18,7 +20,6 @@ import org.fogofwarlabs.sc4j.scr.net.room.NetworkTimingUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -116,9 +117,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             return "";
         }
 
-        long delay = channel.getDelayMillis();
+        LatencyEstimate delay = channel.getLatencyEstimate();
 
-        return (channel.isRelayed() ? " relayed " : " direct ") + (delay == ParticipantChannel.UNKNOWN_DELAY ? "-" : delay + " ms");
+        return (channel.isRelayed() ? " relayed " : " direct ") + (delay.isKnown() ? delay.getRoundTripMillis() + " ms" : "-");
     }
 
 
@@ -775,7 +776,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         }
 
         for (ProviderPeer providerPeer : this.session.getPeers()) {
-            InetSocketAddress address = providerPeer.getAddress();
+            NetworkAddress address = providerPeer.getAddress();
 
             if (providerPeer.getId() == peer.getNumber() && address != null) {
                 return owner.getNetwork().getConnectionState(address);
@@ -869,7 +870,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerId()), kind, DepartureReason.of(reason)));
 
                 LanClient owner = this.client;
-                InetSocketAddress address = event.getAddress();
+                NetworkAddress address = event.getAddress();
 
                 if (owner != null && address != null) {
                     owner.getNetwork().onPlayerDeparted(address);
@@ -903,7 +904,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
             for (ProviderPeer peer : this.session.getPeers()) {
                 ProviderChannel turns = peer.getChannel(ProviderPacket.TURN);
-                InetSocketAddress address = peer.getAddress();
+                NetworkAddress address = peer.getAddress();
                 ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
 
                 peers.append(String.format("%nplayer %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends out %d in %d%s",

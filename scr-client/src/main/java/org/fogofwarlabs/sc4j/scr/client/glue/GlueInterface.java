@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -33,7 +34,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -1025,7 +1025,7 @@ public final class GlueInterface implements AutoCloseable {
             return this.resume(resume);
         }
 
-        Path watched = score.getWatchedReplay();
+        LocalFile watched = score.getWatchedReplay();
         Runnable watch = watched == null
                          ? () -> this.screenSwitch.replace(this.resume(resume))
                          : () -> this.gameRequest = GlueGameRequest.createReplayWithReturnDestination(watched,

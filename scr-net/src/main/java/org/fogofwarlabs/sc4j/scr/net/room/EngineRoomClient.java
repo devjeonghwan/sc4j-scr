@@ -1,47 +1,47 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
-import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
-import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
-import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
-import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
-import org.fogofwarlabs.sc4j.engine.net.lobby.*;
-import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.PeerReachability;
-import org.fogofwarlabs.sc4j.net.Reachability;
-import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
-import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
-import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
-import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.Reachability;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
+import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Path;
-import java.security.SecureRandom;
-import java.util.List;
-import java.util.Locale;
 import java.util.function.IntSupplier;
+import java.util.Locale;
+import java.util.List;
+import java.security.SecureRandom;
+import java.io.UncheckedIOException;
+import java.io.IOException;
 
 /**
  * The multiplayer client of SC:R game rooms on the engine lobby, for a network whose session rules an extension gives
@@ -282,7 +282,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
     private @Nullable GameInformation hostedGame;
     private @Nullable ListedGame joinedGame;
-    private @Nullable Path mapPath;
+    private @Nullable LocalFile mapPath;
 
     private @NotNull State state;
     private ProviderSession.@Nullable JoinState joinFailure;
@@ -497,15 +497,15 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
                 continue;
             }
 
-            long roundTrip = lobby.getRoundTripMillis(member.getPeer());
+            LatencyEstimate latency = lobby.getLatencyEstimate(member.getPeer());
 
-            if (roundTrip == PeerReachability.UNKNOWN_ROUND_TRIP) {
+            if (!latency.isKnown()) {
                 return 1;
             }
 
             GameInformation game = this.getGameInformation();
 
-            return NetworkTimingUtils.getLatencyBars((int) Math.min(roundTrip, Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
+            return NetworkTimingUtils.getLatencyBars((int) Math.min(latency.getRoundTripMillis(), Integer.MAX_VALUE), game == null ? 0 : game.getNetworkTurnRate());
         }
 
         return 0;
@@ -542,7 +542,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * @return the map file, or {@code null} before the map exchange holds it
      */
     @Override
-    public synchronized @Nullable Path getMapPath() {
+    public synchronized @Nullable LocalFile getMapPath() {
         ScrGameStartSource<A> current = this.source;
         RoomState room = current == null ? null : current.getLobby().getRoom();
         RoomMember local = current == null ? null : current.getLobby().getLocalMember();
@@ -672,7 +672,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
                                               options.getTypeId(), options.getSubTypeId(), speed, DEFAULT_TURN_RATE,
                                               1, countOpenPlayerSlots(room), 0, 0, PlayerTable.OBSERVER_SLOTS, 0,
                                               0, flags, 0, false, false, 0L,
-                                              map.getName(), map.getPath().getFileName().toString(), map.getFileSize(), map.getCrc(), map.getMd5(),
+                                              map.getName(), map.getPath().getName(), map.getFileSize(), map.getCrc(), map.getMd5(),
                                               scenario.getTileset(), scenario.getWidth(), scenario.getHeight());
         this.mapPath    = map.getPath();
         this.state      = State.LOBBY;
@@ -690,7 +690,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      */
     @Override
     public void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException {
-        throw Exceptions.newIOException("An engine room loads no saved game: {0}", saved.getFile().getFileName());
+        throw Exceptions.newIOException("An engine room loads no saved game: {0}", saved.getFile().getName());
     }
 
     /**

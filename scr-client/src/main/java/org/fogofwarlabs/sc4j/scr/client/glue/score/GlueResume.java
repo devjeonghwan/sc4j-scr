@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
@@ -8,7 +10,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 
 /**
  * Stores post-game navigation, campaign continuation, optional score data and replay-saving callbacks.
@@ -31,8 +32,8 @@ public final class GlueResume {
          * @return the folder the dialog lists and writes into
          */
         @Override
-        public @NotNull Path getDirectory() {
-            return Path.of("");
+        public @Nullable LocalFolder getDirectory() {
+            return null;
         }
 
         /**
@@ -61,7 +62,7 @@ public final class GlueResume {
          * @return the folder the dialog lists and writes into
          */
         @Override
-        @NotNull Path getDirectory();
+        @Nullable LocalFolder getDirectory();
 
         /**
          * Returns the file name extension with its dot.
@@ -298,13 +299,14 @@ public final class GlueResume {
             return this;
         }
 
-        Path map = played.getPath();
+        LocalFile map = played.getPath();
+        LocalFolder folder = map == null ? null : map.findFolder();
 
-        if (map == null || map.getParent() == null) {
+        if (folder == null) {
             return this;
         }
 
-        this.nextScenario = played.createWithMap(map.resolveSibling(fileName));
+        this.nextScenario = played.createWithMap(folder.getFile(fileName));
 
         return this;
     }

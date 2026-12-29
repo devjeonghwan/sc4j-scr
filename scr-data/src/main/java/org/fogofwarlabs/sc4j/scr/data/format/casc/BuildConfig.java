@@ -1,13 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,13 +31,9 @@ public final class BuildConfig {
      * @return the created {@link BuildConfig} instance
      * @throws IOException if the file cannot be read
      */
-    public static @NotNull BuildConfig readFrom(@NotNull Path configurationDirectory, @NotNull String configurationKey) throws IOException {
-        Path configurationFile = configurationDirectory
-                .resolve(configurationKey.substring(0, KEY_DIRECTORY_LENGTH))
-                .resolve(configurationKey.substring(KEY_DIRECTORY_LENGTH, 2 * KEY_DIRECTORY_LENGTH))
-                .resolve(configurationKey);
-
-        return readFrom(configurationFile);
+    public static @NotNull BuildConfig readFrom(@NotNull LocalFolder configurationDirectory, @NotNull String configurationKey) throws IOException {
+        return readFrom(configurationDirectory.getFile(configurationKey.substring(0, KEY_DIRECTORY_LENGTH) + "/" +
+                                                       configurationKey.substring(KEY_DIRECTORY_LENGTH, 2 * KEY_DIRECTORY_LENGTH) + "/" + configurationKey));
     }
 
     /**
@@ -48,8 +43,8 @@ public final class BuildConfig {
      * @return the created {@link BuildConfig} instance
      * @throws IOException if the file cannot be read
      */
-    public static @NotNull BuildConfig readFrom(@NotNull Path configurationFile) throws IOException {
-        List<String> lines = Files.readAllLines(configurationFile, StandardCharsets.UTF_8);
+    public static @NotNull BuildConfig readFrom(@NotNull LocalFile configurationFile) throws IOException {
+        List<String> lines = configurationFile.readText().lines().toList();
         Map<String, String> values = new LinkedHashMap<>();
 
         for (String line : lines) {

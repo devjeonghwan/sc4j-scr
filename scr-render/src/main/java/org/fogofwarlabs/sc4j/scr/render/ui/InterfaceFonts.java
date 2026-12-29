@@ -226,7 +226,7 @@ public final class InterfaceFonts implements AutoCloseable {
      */
     public InterfaceFonts(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull OutlineFontReader fontReader,
                           @NotNull String locale) throws IOException {
-        this(resources, renderer, fontReader, locale, Set.GAME, new PlatformFonts(List.of()));
+        this(resources, renderer, fontReader, locale, Set.GAME, PlatformFonts.ofNone());
     }
 
     /**

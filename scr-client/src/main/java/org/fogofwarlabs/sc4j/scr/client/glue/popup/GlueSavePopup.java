@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
@@ -16,10 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -95,7 +94,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
         /**
          * @return the folder the dialog lists and writes into
          */
-        @NotNull Path getDirectory();
+        @Nullable LocalFolder getDirectory();
 
         /**
          * @return the file name extension with its dot
@@ -124,16 +123,16 @@ public final class GlueSavePopup extends GlueFramedPopup {
      * @param extension the file name extension with its dot
      * @return the names without the extension; empty for a missing folder, retaining entries read before a listing failure
      */
-    public static @NotNull List<String> listNames(@NotNull Path directory, @NotNull String extension) {
-        List<Path> found = new ArrayList<>();
+    public static @NotNull List<String> listNames(@Nullable LocalFolder directory, @NotNull String extension) {
+        List<LocalFile> found = new ArrayList<>();
 
-        if (!Files.isDirectory(directory)) {
+        if (directory == null || !directory.exists()) {
             return List.of();
         }
 
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, ANY_NAME_PATTERN + extension)) {
-            for (Path file : files) {
-                if (Files.isRegularFile(file)) {
+        try {
+            for (LocalFile file : directory.getFiles()) {
+                if (file.getName().endsWith(extension)) {
                     found.add(file);
                 }
             }
@@ -142,12 +141,12 @@ public final class GlueSavePopup extends GlueFramedPopup {
         }
 
         found.sort(Comparator.comparing(GlueSavePopup::getModifiedTime)
-                             .thenComparing(file -> file.getFileName().toString(), String.CASE_INSENSITIVE_ORDER));
+                             .thenComparing(file -> file.getName(), String.CASE_INSENSITIVE_ORDER));
 
         List<String> names = new ArrayList<>(found.size());
 
-        for (Path file : found) {
-            String name = file.getFileName().toString();
+        for (LocalFile file : found) {
+            String name = file.getName();
 
             names.add(name.substring(0, name.length() - extension.length()));
         }
@@ -155,11 +154,11 @@ public final class GlueSavePopup extends GlueFramedPopup {
         return names;
     }
 
-    private static @NotNull FileTime getModifiedTime(@NotNull Path file) {
+    private static @NotNull Instant getModifiedTime(@NotNull LocalFile file) {
         try {
-            return Files.getLastModifiedTime(file);
+            return file.getModifiedTime();
         } catch (IOException exception) {
-            return FileTime.fromMillis(0);
+            return Instant.EPOCH;
         }
     }
 
@@ -426,7 +425,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
         }
 
         String name = this.names.get(selection);
-        Path file = this.target.getDirectory().resolve(name + this.target.getExtension());
+        LocalFile file = this.target.getDirectory().getFile(name + this.target.getExtension());
         String question = this.getContext().getNetworkText().get(CONFIRM_DELETE_KEY).replace(NAME_PLACEHOLDER, name);
 
         this.showPopup(new GlueMessagePopup(GlueMessagePopup.Kind.OK_CANCEL,
@@ -439,7 +438,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
                                                 }
 
                                                 try {
-                                                    Files.delete(file);
+                                                    file.delete();
                                                 } catch (IOException exception) {
                                                     LOGGER.warning("SAVE DIALOG: " + file + " cannot be deleted: " + exception.getMessage());
                                                     this.showError(this.getContext().getNetworkText().get(DELETE_ERROR_KEY)

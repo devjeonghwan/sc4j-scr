@@ -657,7 +657,7 @@ public final class ScrDialog extends UiLayer {
         if (event.getType() == InputEvent.Type.FILES_DROPPED) {
             Widget target = this.findWidgetAt(event.getX() - this.getX(), event.getY() - this.getY());
 
-            if (target != null && target.handleFilesDropped(event.getFiles())) {
+            if (target != null && target.handleFilesDropped(event.getFiles(), event.getFolders())) {
                 return true;
             }
         }

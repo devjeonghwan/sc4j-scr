@@ -123,7 +123,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
     private final @NotNull Deque<@NotNull Chat> chats;
     private final @NotNull Deque<@NotNull Notice> notices;
-    private @Nullable LobbyChatLine lastChatLine;
+    private @Nullable RoomChatLine lastChatLine;
 
     private boolean countdownStarted;
     private long countdownStartMillis;
@@ -750,7 +750,7 @@ public final class EngineGameRoom implements ScrGameRoom {
      * Adds the lobby's chat lines after the last one taken.
      */
     private void readChat() {
-        List<LobbyChatLine> lines = this.lobby.getChat();
+        List<RoomChatLine> lines = this.lobby.getChat();
         int start = 0;
 
         for (int index = lines.size() - 1; index >= 0 && this.lastChatLine != null; index--) {
@@ -761,7 +761,7 @@ public final class EngineGameRoom implements ScrGameRoom {
             }
         }
 
-        for (LobbyChatLine line : lines.subList(start, lines.size())) {
+        for (RoomChatLine line : lines.subList(start, lines.size())) {
             this.chats.add(new Chat(line.getPeer().getNumber(), line.getText()));
         }
 

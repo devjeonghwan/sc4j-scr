@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
@@ -17,8 +19,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -84,7 +84,7 @@ public final class ClientOptions {
      * or a built-in campaign mission ({@code --campaign}); with {@code --lan} a melee or Use Map Settings game is hosted as a LAN game instead.
      */
     public static final class Melee {
-        private final @NotNull Path map;
+        private final @NotNull LocalFile map;
         private final @Nullable String campaign;
         private final boolean usingMapSettings;
         private final boolean lan;
@@ -95,7 +95,7 @@ public final class ClientOptions {
         private final @NotNull String computers;
 
         private final int speed;
-        private final @Nullable Path save;
+        private final @Nullable LocalFile save;
 
         /**
          * Creates a {@link Melee} instance.
@@ -114,11 +114,11 @@ public final class ClientOptions {
          * @param speed            the game speed {@code 0..6}, {@code 6 = Fastest} ({@code --game-speed})
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
-        Melee(@NotNull Path map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
+        Melee(@NotNull LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
               @NotNull String name, @NotNull String race, int slot,
               @NotNull String computers,
               int speed,
-              @Nullable Path save) {
+              @Nullable LocalFile save) {
             this.map              = map;
             this.campaign         = campaign;
             this.usingMapSettings = usingMapSettings;
@@ -136,7 +136,7 @@ public final class ClientOptions {
         /**
          * @return the map path
          */
-        public @NotNull Path getMap() {
+        public @NotNull LocalFile getMap() {
             return this.map;
         }
 
@@ -209,7 +209,7 @@ public final class ClientOptions {
         /**
          * @return the replay destination, or {@code null} to use the default path
          */
-        public @Nullable Path getSave() {
+        public @Nullable LocalFile getSave() {
             return this.save;
         }
     }
@@ -264,7 +264,7 @@ public final class ClientOptions {
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted,
                                                 @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
@@ -275,10 +275,10 @@ public final class ClientOptions {
 
         String data = launchOptions.find(ScrLaunchOptions.DATA.getKey());
         InstallLayout.DataDirectory dataDirectory = data == null ? null
-                                                                 : new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(data)), "--data");
-        Path replayPath = replay == null ? null : layout.resolveUserPath(replay);
+                                                                 : new InstallLayout.DataDirectory(layout.getFolder(data), "--data");
+        LocalFile replayPath = replay;
         String screenshot = launchOptions.find(ScrLaunchOptions.SCREENSHOT.getKey());
-        Path screenshotPath = screenshot == null ? null : layout.resolveUserPath(Path.of(screenshot));
+        LocalFile screenshotPath = screenshot == null ? null : layout.resolveUserPath(screenshot);
 
         int previewSteps = readInteger(launchOptions, ScrLaunchOptions.PREVIEW_STEPS, 0);
         int focusUnit = readInteger(launchOptions, ScrLaunchOptions.FOCUS_UNIT, -1);
@@ -344,22 +344,22 @@ public final class ClientOptions {
         String ums = launchOptions.find(ScrLaunchOptions.UMS.getKey());
         String campaign = launchOptions.find(ScrLaunchOptions.CAMPAIGN.getKey());
         String save = launchOptions.find(ScrLaunchOptions.SAVE.getKey());
-        Path meleeMap = null;
+        LocalFile meleeMap = null;
 
         if ((melee != null ? 1 : 0) + (ums != null ? 1 : 0) + (campaign != null ? 1 : 0) > 1) {
             throw Exceptions.newIllegalArgumentException("--melee, --ums and --campaign exclude each other.");
         }
 
         if (melee != null) {
-            meleeMap = layout.resolveUserPath(Path.of(melee));
+            meleeMap = layout.resolveUserPath(melee);
         }
 
         if (ums != null) {
-            meleeMap = layout.resolveUserPath(Path.of(ums));
+            meleeMap = layout.resolveUserPath(ums);
         }
 
         if (campaign != null) {
-            meleeMap = Path.of(campaign);
+            meleeMap = layout.getRoot().getFile(campaign);
         }
 
         boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
@@ -498,7 +498,7 @@ public final class ClientOptions {
                                                               readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
                                                               readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
                                                               readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
-                                                              save == null ? null : layout.resolveUserPath(Path.of(save)));
+                                                              save == null ? null : layout.resolveUserPath(save));
 
         // Check the races of a LAN game before its room opens.
         if (meleeGame != null && meleeGame.isLan() && !help) {
@@ -506,7 +506,8 @@ public final class ClientOptions {
             meleeGame.parseComputerRaces();
         }
 
-        ClientOptions created = new ClientOptions(layout,
+        ClientOptions created = new ClientOptions(launchOptions,
+                                                  layout,
                                                   dataDirectory,
                                                   replayPath,
                                                   screenshotPath,
@@ -666,14 +667,6 @@ public final class ClientOptions {
     private static @Nullable String readDataFolder(@NotNull SettingValues values) {
         String folder = values.find(ScrOptions.DATA_FOLDER);
 
-        if (folder != null) {
-            try {
-                Path.of(folder);
-            } catch (InvalidPathException exception) {
-                throw Exceptions.newIllegalArgumentException(exception, "{0} is not a valid path: {1}", ScrOptions.DATA_FOLDER, folder);
-            }
-        }
-
         return folder;
     }
 
@@ -731,6 +724,8 @@ public final class ClientOptions {
         return scale;
     }
 
+    private final @NotNull SettingValues launchOptions;
+
     private final @NotNull InstallLayout installLayout;
 
     private @NotNull String hotkeyProfile;
@@ -754,8 +749,8 @@ public final class ClientOptions {
 
     private final @NotNull InstallLayout.DataDirectory dataDirectory;
 
-    private final @Nullable Path replayPath;
-    private final @Nullable Path screenshotPath;
+    private final @Nullable LocalFile replayPath;
+    private final @Nullable LocalFile screenshotPath;
 
     private final int frameLimit;
     private final int previewSteps;
@@ -845,10 +840,11 @@ public final class ClientOptions {
      * @param melee                 the game creation options, or {@code null} when absent
      * @param optionStore           the store of the run's options and engine settings
      */
-    private ClientOptions(@NotNull InstallLayout installLayout,
+    private ClientOptions(@NotNull SettingValues launchOptions,
+                          @NotNull InstallLayout installLayout,
                           @NotNull InstallLayout.DataDirectory dataDirectory,
-                          @Nullable Path replayPath,
-                          @Nullable Path screenshotPath,
+                          @Nullable LocalFile replayPath,
+                          @Nullable LocalFile screenshotPath,
                           int frameLimit,
                           int previewSteps,
                           int focusUnit, int unitFrame, boolean mirrorUnit,
@@ -871,6 +867,8 @@ public final class ClientOptions {
                           @NotNull List<String> commands,
                           @Nullable Melee melee,
                           @NotNull OptionStore optionStore) {
+        this.launchOptions = launchOptions;
+
         this.installLayout = installLayout;
 
         this.hotkeyProfile = HotkeyProfile.DEVICE;
@@ -951,7 +949,7 @@ public final class ClientOptions {
     /**
      * @return the data directory: {@code --data}, else the option {@code paths.data}, the JVM property {@code sc4j.data} or the default folder
      */
-    public @NotNull Path getGameDirectory() {
+    public @NotNull LocalFolder getGameDirectory() {
         return this.dataDirectory.getPath();
     }
 
@@ -972,14 +970,14 @@ public final class ClientOptions {
     /**
      * @return the requested replay path, or {@code null}
      */
-    public @Nullable Path getReplayPath() {
+    public @Nullable LocalFile getReplayPath() {
         return this.replayPath;
     }
 
     /**
      * @return the screenshot output path, or {@code null}
      */
-    public @Nullable Path getScreenshotPath() {
+    public @Nullable LocalFile getScreenshotPath() {
         return this.screenshotPath;
     }
 
@@ -1399,7 +1397,7 @@ public final class ClientOptions {
      * @return the data directory
      * @throws IOException if the data directory holds no installation; the message names the path tried and how to set it
      */
-    public @NotNull Path requireGameDirectory() throws IOException {
+    public @NotNull LocalFolder requireGameDirectory() throws IOException {
         if (!this.dataDirectory.isPresent()) {
             throw Exceptions.newIOException(this.dataDirectory.describeMissing());
         }
@@ -1459,5 +1457,12 @@ public final class ClientOptions {
         if (noGrab != null) {
             this.noGrab = noGrab;
         }
+    }
+
+    /**
+     * @return the values of the launch options the instance was created from
+     */
+    public @NotNull SettingValues getLaunchOptions() {
+        return this.launchOptions;
     }
 }

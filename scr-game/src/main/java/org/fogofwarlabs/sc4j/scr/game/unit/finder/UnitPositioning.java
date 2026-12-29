@@ -723,6 +723,24 @@ public final class UnitPositioning {
      * @throws NullPointerException          if the world was built without game data
      */
     public void move(@NotNull Unit unit, int positionX, int positionY) {
+        this.relocate(unit, positionX, positionY, true);
+    }
+
+    /**
+     * Puts a unit at a position clamped to the map as {@link #move} does and leaves its movement destination and its direction target as they are.
+     * No native routine does this; it serves the engine's {@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#place}.
+     *
+     * @param unit      the unit being placed
+     * @param positionX the horizontal WORD coordinate
+     * @param positionY the vertical WORD coordinate
+     * @throws UnsupportedOperationException if the unit has no sprite, the sprite pool is missing or the unit finder is not initialized
+     * @throws NullPointerException          if the world was built without game data
+     */
+    public void place(@NotNull Unit unit, int positionX, int positionY) {
+        this.relocate(unit, positionX, positionY, false);
+    }
+
+    private void relocate(@NotNull Unit unit, int positionX, int positionY, boolean settingDestination) {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         int unitType = unit.getUnitId();
         int horizontal = clampCoordinate(positionX,
@@ -748,7 +766,7 @@ public final class UnitPositioning {
         unit.setPositionY(vertical);
         this.game.getSpriteSystem().getSpritePool().relocate(sprite, horizontal, vertical, this.game.getMap().getHeight());
 
-        if (unit.getPrimaryOrder() != ScrOrderIds.DIE) {
+        if (settingDestination && unit.getPrimaryOrder() != ScrOrderIds.DIE) {
             this.setMovementDestination(unit, (short) horizontal, (short) vertical);
             unit.setDirectionTargetX(horizontal);
             unit.setDirectionTargetY(vertical);

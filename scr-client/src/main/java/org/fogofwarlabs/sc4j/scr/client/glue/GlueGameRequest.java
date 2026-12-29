@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -8,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 
 /**
  * Describes a game the glue asks the window to start, and the glue screen to return to after it.
@@ -64,7 +64,7 @@ public final class GlueGameRequest {
      * @param expansion  whether Brood War was chosen
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createReplay(@NotNull Path replay, @NotNull String playerName, boolean expansion) {
+    public static @NotNull GlueGameRequest createReplay(@NotNull LocalFile replay, @NotNull String playerName, boolean expansion) {
         return new GlueGameRequest(Kind.REPLAY, replay, playerName, expansion, 0, null, 0, new int[0]);
     }
 
@@ -77,7 +77,7 @@ public final class GlueGameRequest {
      * @param returnDestination the screen to continue at after the replay
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createReplayWithReturnDestination(@NotNull Path replay,
+    public static @NotNull GlueGameRequest createReplayWithReturnDestination(@NotNull LocalFile replay,
                                                                              @NotNull String playerName,
                                                                              boolean expansion,
                                                                              GlueNavigator.@NotNull Destination returnDestination) {
@@ -99,7 +99,7 @@ public final class GlueGameRequest {
      * @param computerRaces the computer race bytes: melee in slot order, Use Map Settings by the map's human slots ({@link MeleeGameSetup#setHumanSlotComputers})
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createCustom(@NotNull Path map,
+    public static @NotNull GlueGameRequest createCustom(@NotNull LocalFile map,
                                                         @NotNull String playerName,
                                                         boolean expansion,
                                                         @NotNull GameTemplate template,
@@ -127,7 +127,7 @@ public final class GlueGameRequest {
      * @param returnDestination the screen to continue at after the game: the multiplayer screens' home
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createNetwork(@NotNull Path map,
+    public static @NotNull GlueGameRequest createNetwork(@NotNull LocalFile map,
                                                          @NotNull String playerName,
                                                          boolean expansion,
                                                          @NotNull ScrRoomClient roomClient,
@@ -154,7 +154,7 @@ public final class GlueGameRequest {
      * @param campaignMission the saved game's campaign mission index, {@code 0} for none
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createSavedGame(@NotNull Path file, @NotNull String playerName, boolean expansion, int campaignMission) {
+    public static @NotNull GlueGameRequest createSavedGame(@NotNull LocalFile file, @NotNull String playerName, boolean expansion, int campaignMission) {
         GlueGameRequest request = new GlueGameRequest(Kind.SAVED_GAME, file, playerName, expansion, campaignMission, null, 0, new int[0]);
 
         request.returnDestination = GlueNavigator.Destination.CAMPAIGN;
@@ -163,7 +163,7 @@ public final class GlueGameRequest {
     }
 
     private final @NotNull Kind kind;
-    private final @Nullable Path path;
+    private final @Nullable LocalFile path;
 
     private final @NotNull String playerName;
     private final boolean expansion;
@@ -181,7 +181,7 @@ public final class GlueGameRequest {
     private GlueNavigator.@Nullable Destination returnDestination;
 
     private GlueGameRequest(@NotNull Kind kind,
-                            @Nullable Path path,
+                            @Nullable LocalFile path,
                             @NotNull String playerName,
                             boolean expansion,
                             int campaignMission,
@@ -217,7 +217,7 @@ public final class GlueGameRequest {
     /**
      * @return the replay, map or saved-game file, or {@code null} for a campaign mission
      */
-    public @Nullable Path getPath() {
+    public @Nullable LocalFile getPath() {
         return this.path;
     }
 
@@ -305,7 +305,7 @@ public final class GlueGameRequest {
      * @param map the map file
      * @return the created {@link GlueGameRequest} instance
      */
-    public @NotNull GlueGameRequest createWithMap(@NotNull Path map) {
+    public @NotNull GlueGameRequest createWithMap(@NotNull LocalFile map) {
         return new GlueGameRequest(this.kind,
                                    map,
                                    this.playerName,

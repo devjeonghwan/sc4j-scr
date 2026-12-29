@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 
 /**
  * Loads the game that waits for its load ({@link Main#loadPendingGame}) as one step.
@@ -23,9 +23,9 @@ final class GameLoadTask implements LoadingTask {
      * @param main the client that loads the game
      * @param path the replay, map or saved game to load, or the path that names the glue's game
      */
-    GameLoadTask(@NotNull Main main, @NotNull Path path) {
+    GameLoadTask(@NotNull Main main, @NotNull LocalFile path) {
         this.main  = main;
-        this.title = "Loading " + path.getFileName();
+        this.title = "Loading " + path.getName();
 
         this.finished = false;
     }

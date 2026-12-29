@@ -1,54 +1,51 @@
 package org.fogofwarlabs.sc4j.scr.client.debug;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.function.LongConsumer;
 
 /**
  * Submits the recorded commands of a replay as the local player's commands of a live LAN game, for profiling. Set with
- * {@code -Dsc4j.commandFeed=<replay>}; the game takes the replay's seed. A command recorded at frame {@code f} is queued into the turn exchanged at
- * frame {@code f - latency} ({@code -Dsc4j.commandFeedLatency}, default {@code 3}) and executes at its recorded frame.
+ * {@code --command-feed=<replay>}; the game takes the replay's seed. A command recorded at frame {@code f} is queued into the turn exchanged at
+ * frame {@code f - latency} ({@code --command-feed-latency}, default {@code 3}) and executes at its recorded frame.
  */
 public final class CommandFeed implements LongConsumer {
-    /**
-     * The system property naming the replay.
-     */
-    public static final @NotNull String PROPERTY = "sc4j.commandFeed";
-
     private static final @NotNull Logger LOGGER = Logger.of(CommandFeed.class);
-    private static final @NotNull String LATENCY_PROPERTY = "sc4j.commandFeedLatency";
     private static final int DEFAULT_FEED_LATENCY = 3;
 
     /**
-     * Creates a {@link CommandFeed} instance from the replay named by the system property.
+     * Creates a {@link CommandFeed} instance from the replay the launch options name.
      *
      * @param installLayout the selected client directories
-     * @return the created {@link CommandFeed} instance, or {@code null} when the property is not set
+     * @param launchOptions the values of the launch options
+     * @return the created {@link CommandFeed} instance, or {@code null} when the options name none
      * @throws IOException if the replay cannot be read
      */
-    public static @Nullable CommandFeed fromProperty(@NotNull InstallLayout installLayout) throws IOException {
-        String path = System.getProperty(PROPERTY);
+    public static @Nullable CommandFeed find(@NotNull InstallLayout installLayout, @NotNull SettingValues launchOptions) throws IOException {
+        String path = launchOptions.find(ScrLaunchOptions.COMMAND_FEED.getKey());
 
         if (path == null || path.isBlank()) {
             return null;
         }
 
-        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(installLayout.resolveUserPath(Path.of(path))));
+        ReplayFile replay = ReplayFile.parse(installLayout.resolveUserPath(path).readAllBytes());
 
         LOGGER.info("COMMAND FEED: " + path + ", " + replay.getCommands().size() + " commands, seed 0x" +
                     Long.toHexString(replay.getHeader().getRandomSeed()));
 
-        return new CommandFeed(replay, Integer.getInteger(LATENCY_PROPERTY, DEFAULT_FEED_LATENCY));
+        Integer latency = launchOptions.find(ScrLaunchOptions.COMMAND_FEED_LATENCY.getKey());
+
+        return new CommandFeed(replay, latency != null ? latency : DEFAULT_FEED_LATENCY);
     }
 
     private final @NotNull ReplayFile replay;

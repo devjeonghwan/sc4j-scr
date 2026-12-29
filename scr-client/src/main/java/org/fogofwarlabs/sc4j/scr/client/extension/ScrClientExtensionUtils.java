@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -29,9 +30,9 @@ public final class ScrClientExtensionUtils {
      * @param context the context of the mod
      * @return the created presenter, or {@link ScrTextPresenter#UNCHANGED} when no extension creates one
      */
-    public static @NotNull ScrTextPresenter createTextPresenter(@NotNull ModContext context) {
+    public static @NotNull ScrTextPresenter createTextPresenter(@NotNull ModContext context, @NotNull LocalFolder installation) {
         for (ScrClientExtension extension : EXTENSIONS) {
-            ScrTextPresenter presenter = extension.createTextPresenter(context);
+            ScrTextPresenter presenter = extension.createTextPresenter(context, installation);
 
             if (presenter != null) {
                 return presenter;

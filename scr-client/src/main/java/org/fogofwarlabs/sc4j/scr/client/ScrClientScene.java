@@ -86,7 +86,7 @@ public abstract class ScrClientScene implements ClientScene {
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(client.getRun().getContext().getFiles());
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                replay == null ? null : replay.getFile(), request.getInputScript() != null);
+                                replay == null ? null : replay.getFile(), request.isInputScripted());
 
         return new GameScene(main);
     }

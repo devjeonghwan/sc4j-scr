@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
@@ -30,7 +31,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -154,7 +154,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @throws IOException if the request has no map or the map cannot be read
      */
     public static @NotNull ReadyRoomScreen createForCustomGame(@NotNull GlueGameRequest request, boolean mapCompatibility) throws IOException {
-        Path path = request.getPath();
+        LocalFile path = request.getPath();
 
         if (path == null) {
             throw Exceptions.newIOException("The custom game has no map.");
@@ -163,8 +163,8 @@ public final class ReadyRoomScreen extends GlueScreen {
         MpqArchive archive = null;
         byte[] scenario;
 
-        if (path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(SCENARIO_EXTENSION)) {
-            scenario = Files.readAllBytes(path);
+        if (path.getName().toLowerCase(Locale.ROOT).endsWith(SCENARIO_EXTENSION)) {
+            scenario = path.readAllBytes();
         } else {
             archive  = MpqArchive.open(path, mapCompatibility);
             scenario = archive.readFile(ChkFile.ARCHIVE_ENTRY);

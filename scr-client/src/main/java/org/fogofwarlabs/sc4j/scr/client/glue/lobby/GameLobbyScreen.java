@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -35,7 +36,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
@@ -671,7 +671,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @param client the room client, or {@code null} without one
      */
     private void loadMap(@Nullable ScrRoomClient client) {
-        Path mapPath = client == null || this.map != null ? null : client.getMapPath();
+        LocalFile mapPath = client == null || this.map != null ? null : client.getMapPath();
 
         if (mapPath == null) {
             return;
@@ -702,7 +702,7 @@ public final class GameLobbyScreen extends GlueScreen {
         ScrRoomClient client;
 
         try {
-            client = ScrRoomClients.open(work, glueContext.getPlayerName(), LocalNetworkProvider.open(work), mapFolders);
+            client = ScrRoomClients.open(work, glueContext.getPlayerName(), LocalNetworkProvider.open(work, glueContext.getNetwork()), mapFolders);
         } catch (IOException | IllegalArgumentException exception) {
             LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
 
@@ -1319,7 +1319,7 @@ public final class GameLobbyScreen extends GlueScreen {
         glueContext.setLanLaunch(null);
         // A saved game starts from the local player's own file, whose map it holds (no map transfer).
         SavedGame saved = client.getSavedGame();
-        Path mapPath = saved != null ? saved.getFile() : client.getMapPath();
+        LocalFile mapPath = saved != null ? saved.getFile() : client.getMapPath();
 
         if (mapPath == null) {
             this.fail(glueContext.getNetworkText().get(GameListScreen.JOIN_ERROR_KEY));
