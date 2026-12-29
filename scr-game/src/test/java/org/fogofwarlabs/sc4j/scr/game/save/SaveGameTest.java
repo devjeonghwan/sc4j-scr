@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -315,7 +316,7 @@ final class SaveGameTest {
 
     @Test
     void read_should_rebuild_the_local_relation_table_when_the_saved_bytes_differ() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE));
             ReplayRuntime saved = SaveGameRoundTripScenario.startReplay(gameData, replay);
 
@@ -344,7 +345,7 @@ final class SaveGameTest {
 
     @Test
     void read_should_rebuild_live_local_relations_from_saved_outgoing_alliances() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayFile fixture = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_TERRAN_VS_COMPUTER));
             byte[] mapData = fixture.getMapData();
 
@@ -463,7 +464,7 @@ final class SaveGameTest {
         int frame = SaveGameLayoutCheck.readGameFrame(file.getGameStructure());
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.getSaveReplay(saveName))));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime loaded = SaveGameRoundTripScenario.startSavedGame(gameData, file, replay, frame);
 
             SaveGameUtils.read(file, new SaveGameContext(loaded, null));
@@ -500,7 +501,7 @@ final class SaveGameTest {
         int frame = SaveGameLayoutCheck.readGameFrame(recordedGame);
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(replayPath));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = SaveGameRoundTripScenario.startReplay(gameData, replay);
 
             SaveGameRoundTripScenario.advanceToFrame(runtime, frame);
@@ -860,7 +861,7 @@ final class SaveGameTest {
         Set<String> asserted = saveName.equals(GameTestResources.SAVE_LEVEL_COMPUTER) ? TRIGGERS_AND_SETTINGS : ALL_PARTS;
         List<String> differing = new ArrayList<>();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = SaveGameRoundTripScenario.startReplay(gameData, replay);
 
             SaveGameRoundTripScenario.advanceToFrame(runtime, frame);

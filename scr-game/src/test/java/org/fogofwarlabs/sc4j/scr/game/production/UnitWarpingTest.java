@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -115,7 +116,7 @@ final class UnitWarpingTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -228,7 +229,7 @@ final class UnitWarpingTest {
         game.getUnitOrders().updatePrimary(building, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(TEXTURE_STATE, building.getPrimaryOrderState());
-        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().getValues(0).getSoundId());
+        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().findValues(0).getSoundId());
         Assertions.assertEquals(PRIMARY_ORDER_COUNTDOWN, building.getPrimaryOrderCountdown());
     }
 

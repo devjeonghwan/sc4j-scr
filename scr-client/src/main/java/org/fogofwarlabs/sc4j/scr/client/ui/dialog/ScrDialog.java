@@ -396,14 +396,14 @@ public final class ScrDialog extends UiLayer {
      * @return the hovered control's id, or {@link #NONE}: the native form the procedures compare with their control ids
      */
     public int getHoveredId() {
-        return getId(this.getHovered());
+        return getId(this.findHovered());
     }
 
     /**
      * @return the pressed control's id, or {@link #NONE}: the native form the procedures compare with their control ids
      */
     public int getPressedId() {
-        return getId(this.getPressed());
+        return getId(this.findPressed());
     }
 
     /**
@@ -412,7 +412,7 @@ public final class ScrDialog extends UiLayer {
      * @return the id of the control with the keyboard focus, or {@link #NONE}
      */
     public int getFocusedId() {
-        return getId(this.getFocused());
+        return getId(this.findFocused());
     }
 
     /**
@@ -474,7 +474,7 @@ public final class ScrDialog extends UiLayer {
      */
     public boolean isButtonFocused(@NotNull ControlDefinition control) {
         ScrControl button = this.requireControl(control);
-        Widget focused = this.getFocused();
+        Widget focused = this.findFocused();
 
         if (!button.isActive()) {
             return false;
@@ -628,7 +628,7 @@ public final class ScrDialog extends UiLayer {
             return procedure != null && procedure.isTakingText() && procedure.handleInput(this, event);
         }
 
-        TextComposition composition = event.getComposition();
+        TextComposition composition = event.findComposition();
 
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && control.handleCompositionChanged(composition);
@@ -657,7 +657,7 @@ public final class ScrDialog extends UiLayer {
         if (event.getType() == InputEvent.Type.FILES_DROPPED) {
             Widget target = this.findWidgetAt(event.getX() - this.getX(), event.getY() - this.getY());
 
-            if (target != null && target.handleFilesDropped(event.getFiles())) {
+            if (target != null && target.handleFilesDropped(event.getFiles(), event.getFolders())) {
                 return true;
             }
         }
@@ -756,7 +756,7 @@ public final class ScrDialog extends UiLayer {
      * @return {@code true} if something handled the key, {@code false} otherwise
      */
     public boolean enter(@NotNull Activator activator) {
-        ScrControl focus = (ScrControl) this.getFocused();
+        ScrControl focus = (ScrControl) this.findFocused();
 
         if (focus != null && focus.isActive() && (focus.getType() == ScrControlType.PUSHBUTTON || focus.getType() == ScrControlType.DEFPUSHBUTTON)) {
             return activator.activate(focus.getId());

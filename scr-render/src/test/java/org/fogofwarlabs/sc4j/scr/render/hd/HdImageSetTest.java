@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogSink;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
@@ -163,7 +164,7 @@ final class HdImageSetTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "HD texture budget verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  HdImageSet images = new HdImageSet(TestWorkUtils.getScope(),
                                                     HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null),
                                                     true, device)) {
@@ -201,7 +202,7 @@ final class HdImageSetTest {
         ImageGraphicsDevice device = new ImageGraphicsDevice(1, 1);
         AtomicInteger flushes = new AtomicInteger();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              ContentReadContext context = ContentReadContext.open()) {
             HdAnimations animations = HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null);
             SpriteSheet override = animations.loadSheet(MARINE_IMAGE, context);
@@ -259,7 +260,7 @@ final class HdImageSetTest {
     void load_should_keep_every_image_until_it_is_cancelled_and_start_again_for_the_other_path() throws IOException {
         BlockTextureDevice device = new BlockTextureDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             HdAnimations animations = HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null);
 
             try (HdImageSet images = new HdImageSet(TestWorkUtils.getScope(), animations, false, device.getDevice())) {
@@ -345,7 +346,7 @@ final class HdImageSetTest {
 
         Logging.addSink(sink);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              UploadService uploads = openUploads();
              HdImageSet images = createSet(storage, uploads)) {
             long deadline = System.currentTimeMillis() + WAIT_MILLISECONDS;
@@ -378,7 +379,7 @@ final class HdImageSetTest {
             sheets.add(HdImageEntryTest.createSheet(new HeldContent(readable), 0, LayerRoles.COLOR));
         }
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              UploadService uploads = openUploads();
              HdImageSet images = createSet(storage, uploads)) {
             try {

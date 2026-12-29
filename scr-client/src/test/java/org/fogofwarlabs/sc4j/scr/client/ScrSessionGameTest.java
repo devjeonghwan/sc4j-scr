@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logging;
@@ -57,7 +59,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -192,7 +193,7 @@ final class ScrSessionGameTest {
      * Shows a local network as a network that authenticates its datagrams itself, as Beacon.Link does: the room's start then carries no room
      * key.
      */
-    private static final class AuthenticatedNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class AuthenticatedNetwork implements GameNetwork<NetworkAddress> {
         private final @NotNull LanNetwork network;
 
         private AuthenticatedNetwork(@NotNull LanNetwork network) {
@@ -200,17 +201,17 @@ final class ScrSessionGameTest {
         }
 
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return this.network.getReachability();
         }
 
@@ -225,7 +226,7 @@ final class ScrSessionGameTest {
         }
 
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             return this.network.openPort(port);
         }
 
@@ -276,19 +277,19 @@ final class ScrSessionGameTest {
     /**
      * Publishes a room nowhere and joins a room at its host's address.
      */
-    private static final class DirectRoomDirectory implements RoomDirectory<InetSocketAddress> {
+    private static final class DirectRoomDirectory implements RoomDirectory<NetworkAddress> {
         @Override
         public @NotNull PublishedRoom publish(@NotNull RoomDescription description, @NotNull String password) {
             return new UnlistedRoom(description);
         }
 
         @Override
-        public @NotNull RoomSearch<InetSocketAddress> search() {
+        public @NotNull RoomSearch<NetworkAddress> search() {
             throw Exceptions.newUnsupportedOperationException("The test directory searches no rooms.");
         }
 
         @Override
-        public @NotNull RoomJoin<InetSocketAddress> join(@NotNull FoundRoom<InetSocketAddress> room, @NotNull String password) {
+        public @NotNull RoomJoin<NetworkAddress> join(@NotNull FoundRoom<NetworkAddress> room, @NotNull String password) {
             return RoomJoin.direct(room.getHost(), password);
         }
 
@@ -304,25 +305,25 @@ final class ScrSessionGameTest {
     /**
      * Holds the rooms of one machine's network: its network, a direct directory and the room at a listed game's address.
      */
-    private static final class TestRoomNetwork implements EngineRoomClient.RoomNetwork<InetSocketAddress> {
-        private final @NotNull GameNetwork<InetSocketAddress> network;
+    private static final class TestRoomNetwork implements EngineRoomClient.RoomNetwork<NetworkAddress> {
+        private final @NotNull GameNetwork<NetworkAddress> network;
 
-        private TestRoomNetwork(@NotNull GameNetwork<InetSocketAddress> network) {
+        private TestRoomNetwork(@NotNull GameNetwork<NetworkAddress> network) {
             this.network = network;
         }
 
         @Override
-        public @NotNull GameNetwork<InetSocketAddress> getNetwork() {
+        public @NotNull GameNetwork<NetworkAddress> getNetwork() {
             return this.network;
         }
 
         @Override
-        public @NotNull RoomDirectory<InetSocketAddress> openDirectory() {
+        public @NotNull RoomDirectory<NetworkAddress> openDirectory() {
             return new DirectRoomDirectory();
         }
 
         @Override
-        public @NotNull FoundRoom<InetSocketAddress> findRoom(@NotNull ListedGame game) {
+        public @NotNull FoundRoom<NetworkAddress> findRoom(@NotNull ListedGame game) {
             GameInformation information = game.getInformation();
 
             return new FoundRoom<>(game.getAddress(), game.getRevision(),
@@ -372,7 +373,7 @@ final class ScrSessionGameTest {
     private static final class Machine {
         private final @NotNull String name;
         private final @NotNull LanNetwork network;
-        private final @NotNull EngineRoomClient<InetSocketAddress> client;
+        private final @NotNull EngineRoomClient<NetworkAddress> client;
 
         private @Nullable ClientSession session;
         private @Nullable NativePeerIds peerIds;
@@ -385,7 +386,7 @@ final class ScrSessionGameTest {
         private long leaveMillis;
         private long closeMillis;
 
-        private Machine(@NotNull String name, @NotNull LanNetwork network, @NotNull EngineRoomClient<InetSocketAddress> client) {
+        private Machine(@NotNull String name, @NotNull LanNetwork network, @NotNull EngineRoomClient<NetworkAddress> client) {
             this.name    = name;
             this.network = network;
             this.client  = client;
@@ -431,9 +432,9 @@ final class ScrSessionGameTest {
         }
 
         private boolean hasStart() {
-            NetworkGame<InetSocketAddress> game = this.client.getNetworkGame();
+            NetworkGame<NetworkAddress> game = this.client.getNetworkGame();
 
-            return game != null && game.getStart() != null && game.getStartBarrier() != null;
+            return game != null && game.findStart() != null && game.findStartBarrier() != null;
         }
 
         private boolean isLeft() {
@@ -505,7 +506,7 @@ final class ScrSessionGameTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        this.installation  = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        this.installation  = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         this.previousLevel = Logging.getLevel();
 
         Logging.setLevel(LogLevel.INFO);
@@ -552,7 +553,7 @@ final class ScrSessionGameTest {
         this.play(null);
         this.assertSameGame(2);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanReferenceGame reference = this.playLanReference(gameData, mapPath);
 
             for (int index = 0; index < this.machines.size(); index++) {
@@ -568,7 +569,7 @@ final class ScrSessionGameTest {
         Machine host = this.machines.getFirst();
         Path replay = folder.resolve(REPLAY_FILE_NAME);
 
-        host.requireSession().saveReplay(replay);
+        Files.write(replay, host.requireSession().writeReplay());
         assertSameFrames(host.sharedHashes, this.playBack(replay), host.name + " and its replay");
     }
 
@@ -665,7 +666,7 @@ final class ScrSessionGameTest {
         this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
 
         Machine host = this.machines.getFirst();
-        Path hostMap = host.client.getMapPath();
+        LocalFile hostMap = host.client.getMapPath();
 
         Assertions.assertNotNull(hostMap);
 
@@ -797,7 +798,7 @@ final class ScrSessionGameTest {
     private void openRoom(@NotNull Path folder, @NotNull Path mapPath, @NotNull String mapName, @NotNull RoomGameOptions options,
                           int players) throws IOException {
         Machine host = this.open(folder, 0);
-        Path hostMap = Files.copy(mapPath, folder.resolve(host.name).resolve(mapPath.getFileName().toString()));
+        LocalFile hostMap = LocalFile.of(Files.copy(mapPath, folder.resolve(host.name).resolve(mapPath.getFileName().toString())));
         ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(hostMap).readFile(ChkFile.ARCHIVE_ENTRY));
 
         host.client.host(ROOM_NAME, ScrRoomClient.HostedMap.read(hostMap, scenario, mapName), options, GameSpeed.FASTEST);
@@ -839,16 +840,17 @@ final class ScrSessionGameTest {
     private @NotNull Machine open(@NotNull Path folder, int index) throws IOException {
         String name = PLAYER_NAME_PREFIX + index;
         Path maps = Files.createDirectories(folder.resolve(name));
+        MapFolders mapFolders = new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps));
         DatagramEndpoint endpoint = this.memory.open();
-        DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, () -> this.millis, LINK_SEED + index,
-                                                                         new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
+        DatagramLink<NetworkAddress> link = new DelayedDatagramLink<>(endpoint, () -> this.millis, LINK_SEED + index,
+                                                                      new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
-        EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(TestWorkUtils.getScope(), name, new TestProvider(),
-                                                                            new TestRoomNetwork(new AuthenticatedNetwork(network)),
-                                                                            IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
-                                                                            new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
-                                                                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
-                                                                            () -> this.millis, () -> SEED);
+        EngineRoomClient<NetworkAddress> client = new EngineRoomClient<>(TestWorkUtils.getScope(), name, new TestProvider(),
+                                                                         new TestRoomNetwork(new AuthenticatedNetwork(network)),
+                                                                         IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
+                                                                         new ScrLobbyMaps(mapFolders,
+                                                                                          FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
+                                                                         () -> this.millis, () -> SEED);
         Machine machine = new Machine(name, network, client);
 
         this.machines.add(machine);
@@ -868,8 +870,8 @@ final class ScrSessionGameTest {
         Assertions.assertNotNull(opened);
 
         for (Machine machine : this.machines) {
-            ScrGameStartSource<InetSocketAddress> source = machine.client.getStartSource();
-            Path mapPath = machine.client.getMapPath();
+            ScrGameStartSource<NetworkAddress> source = machine.client.getStartSource();
+            LocalFile mapPath = machine.client.getMapPath();
 
             Assertions.assertNotNull(source);
             Assertions.assertNotNull(mapPath);
@@ -885,8 +887,8 @@ final class ScrSessionGameTest {
 
             setup.setMapArchive(mapArchive);
 
-            ClientSession session = ClientSession.startSession(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened,
-                                                               mapPath, setup, resolution.getSeed(),
+            ClientSession session = ClientSession.startSession(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                               opened, mapPath, setup, resolution.getSeed(),
                                                                machine.client, peerIds, null);
 
             machine.session    = session;
@@ -1171,7 +1173,7 @@ final class ScrSessionGameTest {
         List<MeleeGameSetup> setups = new ArrayList<>();
         List<List<LanReferenceGame.Command>> commands = new ArrayList<>();
         int[] playerIds = new int[this.machines.size()];
-        byte[] mapData = MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY);
         int seed = 0;
 
         for (int index = 0; index < this.machines.size(); index++) {
@@ -1210,7 +1212,8 @@ final class ScrSessionGameTest {
 
         Assertions.assertNotNull(opened);
 
-        try (ClientSession viewer = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), opened, replay, null)) {
+        try (ClientSession viewer = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                       opened, LocalFile.of(replay), null)) {
             viewer.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             viewer.startReplay();
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -64,7 +65,7 @@ final class TerrainRegionsTest {
         int[] expectedCounts = {447, 362};
         int[] expectedPartialCounts = {1702, 1337};
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int caseIndex = 0; caseIndex < replayFiles.length; caseIndex++) {
                 ReplayMapScenario replayMap = ReplayMapScenario.load(storage, replayFiles[caseIndex]);
                 TerrainTileset terrain = replayMap.getTerrain();

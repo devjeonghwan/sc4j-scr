@@ -371,8 +371,8 @@ public final class OptionsPopup extends GluePopup {
                                       int enabledBy,
                                       @NotNull String minimumCaption, @NotNull String maximumCaption) {
             IntegerSetting definition = OptionsPopup.this.getIntegerDefinition(key);
-            Integer minimum = definition.getMinimum();
-            Integer maximum = definition.getMaximum();
+            Integer minimum = definition.findMinimum();
+            Integer maximum = definition.findMaximum();
 
             if (minimum == null || maximum == null) {
                 throw Exceptions.newIllegalArgumentException("The option {0} has no range.", key);
@@ -678,7 +678,7 @@ public final class OptionsPopup extends GluePopup {
             return PointerSpeed.DEFAULT_SENSITIVITY;
         }
 
-        Object value = toPageValue(key, this.getContext().getSettings().getDefinition(key).getDefaultValue());
+        Object value = toPageValue(key, this.getContext().getSettings().getDefinition(key).findDefaultValue());
 
         if (value == null) {
             throw Exceptions.newIllegalArgumentException("The option {0} has no default.", key);

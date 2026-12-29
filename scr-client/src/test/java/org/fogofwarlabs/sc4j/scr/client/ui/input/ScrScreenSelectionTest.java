@@ -156,7 +156,7 @@ final class ScrScreenSelectionTest {
                                                               camera.worldToScreenY(commandCenter.getPositionY()));
 
             Assertions.assertNotNull(target);
-            Assertions.assertSame(commandCenter, target.getUnit());
+            Assertions.assertSame(commandCenter, target.findUnit());
         }
     }
 

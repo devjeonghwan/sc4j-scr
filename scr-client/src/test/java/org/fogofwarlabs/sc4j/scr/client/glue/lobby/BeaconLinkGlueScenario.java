@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink;
-import org.fogofwarlabs.sc4j.catalog.ReleaseState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -27,18 +26,20 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -229,6 +230,28 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                                        int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                                        @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
+        return open(TestModAccess.createAllowing(root), locale, width, height, qualityPrefix, community, rooms, accountName, releaseStatus);
+    }
+
+    /**
+     * Creates a {@link BeaconLinkGlueScenario} instance whose run has the given files, permissions and network, and opens the glue.
+     *
+     * @param access        the files, the permissions and the network of the run
+     * @param locale        the text locale, for example {@code koKR}
+     * @param width         the frame width in pixels
+     * @param height        the frame height in pixels
+     * @param qualityPrefix the glue's asset set ({@link GlueCanvas#SD_PREFIX}, ...)
+     * @param community     the community part of the Beacon.Link session
+     * @param rooms         the rooms every search finds; those with a join refusal are another version's
+     * @param accountName   the name of the run's account, or {@code null} for a run without an account (a guest)
+     * @param releaseStatus the running SC4J version and the latest SC4J release
+     * @return the created {@link BeaconLinkGlueScenario} instance
+     * @throws IOException if an installed asset cannot be read
+     */
+    public static @NotNull BeaconLinkGlueScenario open(@NotNull TestModAccess access, @NotNull String locale,
+                                                       int width, int height, @NotNull String qualityPrefix,
+                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
+                                                       @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
         ClientHost host = platform.createHost();
 
@@ -237,7 +260,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                                                 .build());
 
             return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(),
-                                              root, locale,
+                                              access, locale,
                                               width, height, qualityPrefix,
                                               community, rooms,
                                               accountName, releaseStatus);
@@ -268,7 +291,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private @Nullable InputEvent pendingInput;
 
     private BeaconLinkGlueScenario(@NotNull ClientPlatform platform, @NotNull ClientHost host, @NotNull GraphicsDevice device,
-                                   @NotNull Path root, @NotNull String locale,
+                                   @NotNull TestModAccess access, @NotNull String locale,
                                    int width, int height, @NotNull String qualityPrefix,
                                    @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                    @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
@@ -282,15 +305,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
         this.beaconLink = new RecordingBeaconLink(community, rooms, null, accountName);
 
-        InstallLayout layout = ClientLaunchScenario.createLayout(root);
+        InstallLayout layout = InstallLayout.of(access.getFiles());
         GlueFolders folders = GlueFolders.of(layout);
 
-        this.installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        this.installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         this.mixer        = new AudioMixer(new SilentAudioDevice(System::nanoTime));
 
         try {
             this.client = ClientContext.open(platform, TestWorkUtils.getScope(), device,
-                                             layout, this.installation, locale,
+                                             layout, access.getPermissions(), access.getNetwork(), this.installation, locale,
                                              new UiLayerStack(), () -> null,
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundCodecs()),
                                              new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,

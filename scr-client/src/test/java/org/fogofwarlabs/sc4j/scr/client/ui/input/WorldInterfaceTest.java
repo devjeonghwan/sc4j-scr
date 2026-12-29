@@ -298,7 +298,7 @@ final class WorldInterfaceTest {
             UnitPicker picker = new UnitPicker(new ScrGameView(game));
 
             Assertions.assertSame(commandCenter, picker.pickUnit(commandCenter.getPositionX(), commandCenter.getPositionY()));
-            Assertions.assertSame(commandCenter, picker.pick(commandCenter.getPositionX(), commandCenter.getPositionY()).getUnit(),
+            Assertions.assertSame(commandCenter, picker.pick(commandCenter.getPositionX(), commandCenter.getPositionY()).findUnit(),
                                   "the engine target of the press is the picked unit");
 
             world.handlePointerMove(commandCenter.getPositionX(), commandCenter.getPositionY(), CURSOR_SCREEN_X, -1);

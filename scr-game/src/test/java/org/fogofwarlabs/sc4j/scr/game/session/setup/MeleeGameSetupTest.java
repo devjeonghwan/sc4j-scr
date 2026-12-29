@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -171,9 +173,9 @@ final class MeleeGameSetupTest {
     @Test
     void header_templates_equal_installed_melee_and_use_map_settings_templates() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             String[] templates = {"Melee(1).got", "Use Map Settings(1).got"};
             boolean[] useMapSettings = {false, true};
 
@@ -269,7 +271,7 @@ final class MeleeGameSetupTest {
      */
     @Test
     void load_should_refuse_a_melee_game_without_a_computer_opponent() {
-        Path map = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+        LocalFile map = LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON));
 
         Assertions.assertFalse(MeleeGameSetup.hasComputerOpponent(new int[0]));
         Assertions.assertTrue(MeleeGameSetup.hasComputerOpponent(new int[]{ScrRaceIds.RANDOM}));

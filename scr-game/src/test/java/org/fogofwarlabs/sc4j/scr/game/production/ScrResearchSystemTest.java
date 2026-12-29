@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
@@ -116,14 +117,14 @@ final class ScrResearchSystemTest {
      */
     private static void assertSameAnswer(@NotNull ActionVerdict expected, @NotNull ActionVerdict actual) {
         Assertions.assertSame(expected.getReason(), actual.getReason());
-        Assertions.assertSame(expected.getRequirement(), actual.getRequirement());
-        Assertions.assertSame(expected.getResourceKind(), actual.getResourceKind());
+        Assertions.assertSame(expected.findRequirement(), actual.findRequirement());
+        Assertions.assertSame(expected.findResourceKind(), actual.findResourceKind());
     }
 
 
     @Test
     void start_research_should_give_the_preview_of_the_tech_command_the_verdict_of_its_execution() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createResearchGame(data, ScrUnitIds.ZERG_HATCHERY);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -132,7 +133,7 @@ final class ScrResearchSystemTest {
             ActionVerdict poorPreview = actions.checkResearch(request, hatchery, ScrTechs.BURROWING);
 
             Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, poorPreview.getReason());
-            Assertions.assertSame(ScrResources.MINERALS, poorPreview.getResourceKind());
+            Assertions.assertSame(ScrResources.MINERALS, poorPreview.findResourceKind());
             Assertions.assertEquals(ScrTechIds.NONE, hatchery.getResearchType());
             assertSameAnswer(poorPreview, actions.research(request, hatchery, ScrTechs.BURROWING));
             Assertions.assertEquals(ScrTechIds.NONE, hatchery.getResearchType());
@@ -156,7 +157,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void start_upgrade_should_give_the_preview_of_the_upgrade_command_the_verdict_of_its_execution() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createResearchGame(data, ScrUnitIds.ZERG_EVOLUTION_CHAMBER);
             Unit chamber = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -190,7 +191,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void cancel_research_should_cancel_only_the_research_kind_of_the_native_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createCancelGame(data);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
@@ -233,7 +234,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void cancel_research_should_refuse_another_player_and_cancel_whichever_runs_without_command() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createCancelGame(data);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             PlayerActions actions = game.getEngineGame().getPlayerActions();
@@ -251,7 +252,7 @@ final class ScrResearchSystemTest {
 
     @Test
     void set_research_remaining_time_should_change_only_a_running_research() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createResearchGame(data, ScrUnitIds.ZERG_HATCHERY);
             Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             ResearchSystem research = game.getEngineGame().getSystem(ResearchSystem.KEY);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -103,7 +104,7 @@ final class GameContextTest {
     @Test
     @RequiresInstallation
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, Game::getGameContext, runtime -> {
                 GameContext context = runtime.getGame().getGameContext();
 

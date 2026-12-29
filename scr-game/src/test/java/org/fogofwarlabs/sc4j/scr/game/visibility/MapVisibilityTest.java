@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -382,7 +383,7 @@ final class MapVisibilityTest {
 
         Assertions.assertEquals(CASE_COUNT * output.capacity(), nativeOutput.length);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int caseIndex = 0; caseIndex < CASE_COUNT; caseIndex++) {
                 int[] tiles = new int[TILE_COUNT];
                 int[] overlay = new int[TILE_COUNT];

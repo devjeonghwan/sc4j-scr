@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -15,27 +16,30 @@ import java.util.List;
 
 /**
  * Holds the local network of LAN games: the LAN discovery ({@link LanDiscovery}) lists, publishes and withdraws the games and presences, the
- * game socket is a UDP socket ({@link GameProxySocket#open(int)}), and the host of a listed game is reachable at once at its advertised
- * address.
+ * game socket is a UDP socket ({@link GameProxySocket#open(NetworkAccess, int)}), and the host of a listed game is reachable at once at its
+ * advertised address.
  */
 public final class LocalNetworkProvider implements NetworkProvider {
     /**
      * Creates a {@link LocalNetworkProvider} instance with an opened LAN discovery.
      *
-     * @param work the scope the discovery's work scope is opened in, such as the client's scope
+     * @param work    the scope the discovery's work scope is opened in, such as the client's scope
+     * @param network the network of the run
      * @return the created {@link LocalNetworkProvider} instance
      * @throws IOException if the discovery cannot be opened
      */
-    public static @NotNull LocalNetworkProvider open(@NotNull WorkScope work) throws IOException {
-        return new LocalNetworkProvider(LanDiscovery.open(work));
+    public static @NotNull LocalNetworkProvider open(@NotNull WorkScope work, @NotNull NetworkAccess network) throws IOException {
+        return new LocalNetworkProvider(network, LanDiscovery.open(work, network));
     }
 
 
+    private final @NotNull NetworkAccess network;
     private final @NotNull LanDiscovery discovery;
 
     private @Nullable ListedGame connectedGame;
 
-    private LocalNetworkProvider(@NotNull LanDiscovery discovery) {
+    private LocalNetworkProvider(@NotNull NetworkAccess network, @NotNull LanDiscovery discovery) {
+        this.network   = network;
         this.discovery = discovery;
 
         this.connectedGame = null;
@@ -127,7 +131,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
      */
     @Override
     public @NotNull GameProxySocket openGameSocket(int port) throws IOException {
-        return GameProxySocket.open(port);
+        return GameProxySocket.open(this.network, port);
     }
 
     /**

@@ -2,13 +2,20 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
+import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.catalog.ReleaseState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
-import org.fogofwarlabs.sc4j.engine.app.*;
+import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
@@ -45,6 +52,7 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -56,6 +64,8 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -117,10 +127,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
-import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
+import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -143,7 +150,6 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
-import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdAnimations;
@@ -156,16 +162,10 @@ import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.imageio.ImageIO;
-import java.awt.*;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntBinaryOperator;
 import java.util.function.IntPredicate;
@@ -200,8 +200,6 @@ public final class Main implements PresentationSink {
     private static final int ATTACK_UNIT_BLINK_COLOR = 174;
     private static final int ATTACK_AREA_BLINK_COUNT = 8;
     private static final int ATTACK_AREA_BLINK_COLOR = 0x10;
-
-    private static final int OPAQUE_ARGB = 0xFF000000;
 
     /**
      * The Zerg race byte of {@link MeleeGameSetup}.
@@ -418,11 +416,6 @@ public final class Main implements PresentationSink {
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
 
-    /**
-     * The colour target of the window's target, which holds the drawn frame.
-     */
-    private static final int WINDOW_COLOR_TARGET = 0;
-
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
     /**
@@ -577,9 +570,7 @@ public final class Main implements PresentationSink {
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted) {
-        ConsoleOutputUtils.install();
-
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted) {
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
         ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
@@ -608,14 +599,14 @@ public final class Main implements PresentationSink {
      */
     private static @NotNull ClientSession startNetworkGame(@NotNull ClientContext clientContext,
                                                            @NotNull GlueGameRequest request,
-                                                           @NotNull Path gameDirectory,
+                                                           @NotNull LocalFolder gameDirectory,
                                                            @Nullable String locale, @NotNull String build) throws IOException {
         if (request.getRoomClient() instanceof EngineRoomClient<?> engineClient) {
             return startSessionGame(clientContext, request, engineClient, gameDirectory, locale, build);
         }
 
         LanClient lanClient = request.getLanClient();
-        Path mapPath = request.getPath();
+        LocalFile mapPath = request.getPath();
         LanLobby lobby = lanClient == null ? null : lanClient.getLobby();
         ProviderSession providerSession = lanClient == null ? null : lanClient.getSession();
 
@@ -627,7 +618,7 @@ public final class Main implements PresentationSink {
 
         if (saved != null) {
             ClientSession started = ClientSession.startNetworkSavedGame(clientContext.getWork(), gameDirectory, clientContext.getInstallation(),
-                                                                        saved.getFile(), lobby.createSavedGamePlayers(),
+                                                                        saved.getFile(), saved.findMapFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalId(),
                                                                         lanClient.createTurnTransport(),
@@ -688,9 +679,9 @@ public final class Main implements PresentationSink {
     private static <A> @NotNull ClientSession startSessionGame(@NotNull ClientContext clientContext,
                                                                @NotNull GlueGameRequest request,
                                                                @NotNull EngineRoomClient<A> client,
-                                                               @NotNull Path gameDirectory,
+                                                               @NotNull LocalFolder gameDirectory,
                                                                @Nullable String locale, @NotNull String build) throws IOException {
-        Path mapPath = request.getPath();
+        LocalFile mapPath = request.getPath();
         ScrRoomResolution resolution;
         NativePeerIds peerIds;
 
@@ -746,27 +737,39 @@ public final class Main implements PresentationSink {
         }
     }
 
-    private static void setDesyncDumpTarget(@NotNull ClientSession started, @NotNull ClientContext clientContext, @NotNull Path mapPath,
+    private static void setDesyncDumpTarget(@NotNull ClientSession started, @NotNull ClientContext clientContext, @NotNull LocalFile mapPath,
                                             @NotNull String build) {
         LiveGame liveGame = started.getLiveGame();
-        Path mapName = mapPath.getFileName();
-        Path folder = clientContext.getInstallLayout().getDesyncDirectory();
+        String mapName = mapPath.getName();
+        LocalFolder folder = clientContext.getInstallLayout().getDesyncDirectory();
 
         if (liveGame != null) {
-            liveGame.getDesyncReport().setTarget(started.getWork(), folder, mapName == null ? "" : mapName.toString(), build);
+            liveGame.getDesyncReport().setTarget(started.getWork(), folder, mapName, build);
         }
     }
 
     /**
-     * Returns the path that names the session of a glue game: the map or the saved game, or {@code campaign-<mission>} for a campaign mission.
+     * Names a glue game that waits for its load: by the map or the saved game, or {@code campaign-<mission>} for a campaign mission.
      *
      * @param request the glue's game
-     * @return the session path
+     * @return the waiting game
      */
-    private static @NotNull Path getSessionPath(@NotNull GlueGameRequest request) {
-        Path path = request.getPath();
+    private static @NotNull PendingGame createPendingGame(@NotNull GlueGameRequest request) {
+        LocalFile path = request.getPath();
 
-        return path != null ? path : Path.of("campaign-" + request.getCampaignMission());
+        return path != null ? PendingGame.ofFile(path) : PendingGame.ofMission("campaign-" + request.getCampaignMission());
+    }
+
+    /**
+     * Names the game of the launch options that waits for its load.
+     *
+     * @param melee the game creation options
+     * @return the waiting game
+     */
+    private static @NotNull PendingGame createPendingGame(ClientOptions.@NotNull Melee melee) {
+        LocalFile map = melee.getMap();
+
+        return map != null ? PendingGame.ofFile(map) : PendingGame.ofMission(String.valueOf(melee.getCampaign()));
     }
 
     /**
@@ -891,7 +894,7 @@ public final class Main implements PresentationSink {
     volatile @Nullable ClientSession session;
 
     /**
-     * The game the glue asked for; {@link #loadReplay} starts it instead of reading {@link #pendingReplay}.
+     * The game the glue asked for; {@link #loadReplay} starts it instead of reading {@link #pendingGame}.
      */
     private @Nullable GlueGameRequest glueRequest;
 
@@ -953,11 +956,11 @@ public final class Main implements PresentationSink {
      */
     private long pendingCommandFrame;
 
-    private @Nullable Path pendingShot;
+    private @Nullable LocalFile pendingShot;
     /**
      * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
      */
-    private @Nullable Path pendingLoadingShot;
+    private @Nullable LocalFile pendingLoadingShot;
 
     /**
      * The supplied local-interface mouse-button word.
@@ -1277,9 +1280,9 @@ public final class Main implements PresentationSink {
     private int appliedGameSpeedOption;
 
     /**
-     * The replay or map that waits for its load, or the path that names the waiting game of the glue, else {@code null}.
+     * The game that waits for its load, else {@code null}.
      */
-    private @Nullable Path pendingReplay;
+    private @Nullable PendingGame pendingGame;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1600,10 +1603,12 @@ public final class Main implements PresentationSink {
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
-        // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
         ClientOptions.Melee melee = options.getMelee();
+        LocalFile replay = options.getReplayPath();
 
-        this.pendingReplay = melee == null ? options.getReplayPath() : melee.isLan() ? null : melee.getMap();
+        // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
+        this.pendingGame = melee == null ? replay == null ? null : PendingGame.ofFile(replay)
+                                         : melee.isLan() ? null : createPendingGame(melee);
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -1760,7 +1765,7 @@ public final class Main implements PresentationSink {
      * @return {@code true} if a game waits for its load, which the next pass runs ({@link #loadPendingGame}), {@code false} otherwise
      */
     boolean isLoadPending() {
-        return this.pendingReplay != null;
+        return this.pendingGame != null;
     }
 
     /**
@@ -1854,7 +1859,7 @@ public final class Main implements PresentationSink {
             return false;
         }
 
-        HudPart plate = screen.getHud().getConsolePlate();
+        HudPart plate = screen.getHud().findConsolePlate();
 
         return plate == null || !plate.getWidget().isAt(this.pointerHorizontal, this.pointerVertical);
     }
@@ -2054,7 +2059,7 @@ public final class Main implements PresentationSink {
      * @return {@code true} if the applied display mode is fullscreen, {@code false} otherwise
      */
     private boolean isFullScreen() {
-        DisplayMode mode = this.hostWindow == null ? null : this.hostWindow.getDisplayMode();
+        DisplayMode mode = this.hostWindow == null ? null : this.hostWindow.findDisplayMode();
 
         return mode != null && mode != DisplayMode.WINDOWED;
     }
@@ -2344,8 +2349,8 @@ public final class Main implements PresentationSink {
             return null;
         }
 
-        ClientScene covered = client.getScenes().getCoveredScene();
-        ClientScene shown = covered != null ? covered : client.getScenes().getScene();
+        ClientScene covered = client.getScenes().findCoveredScene();
+        ClientScene shown = covered != null ? covered : client.getScenes().findScene();
 
         return shown instanceof ScrClientScene scene ? scene : null;
     }
@@ -2538,18 +2543,18 @@ public final class Main implements PresentationSink {
      * @throws IOException if the load fails in a run with a frame limit
      */
     void loadPendingGame() throws IOException {
-        Path replayPath = this.pendingReplay;
+        PendingGame game = this.pendingGame;
 
-        if (replayPath == null) {
+        if (game == null) {
             return;
         }
 
-        this.pendingReplay = null;
+        this.pendingGame = null;
 
         // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
         // screen after the map loads below, with the images the game data's mods add.
         this.ensureImageSet(this.loading);
-        this.loadReplay(replayPath);
+        this.loadReplay(game);
 
         this.interfaceClockStale = true;
         this.passClockStale      = true;
@@ -2616,6 +2621,21 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Ends a screenshot run without a frame limit with one more frame, whose screenshot {@link #renderFrame} saves.
+     *
+     * @return {@code true} if the client ends after that frame, {@code false} if the run saves no such screenshot and ends at once
+     */
+    boolean requestLastFrame() {
+        if (this.options.getScreenshotPath() == null || this.options.getFrameLimit() > 0) {
+            return false;
+        }
+
+        this.requireSceneClient().requestQuit();
+
+        return true;
+    }
+
+    /**
      * @return {@code true} if the window's framebuffer has a size to draw into, {@code false} otherwise
      */
     boolean hasFramebuffer() {
@@ -2628,9 +2648,8 @@ public final class Main implements PresentationSink {
      *
      * @param shown the scene whose frame shows ({@link ScrClientScene#drawFrame})
      * @return {@code true} for the frame that ends the run, {@code false} otherwise
-     * @throws IOException if a screenshot cannot be written
      */
-    boolean renderFrame(@NotNull ScrClientScene shown) throws IOException {
+    boolean renderFrame(@NotNull ScrClientScene shown) {
         shown.drawFrame();
         this.renderedFrames++;
 
@@ -2644,8 +2663,9 @@ public final class Main implements PresentationSink {
         boolean lastFrame = this.options.getFrameLimit() > 0 && this.renderedFrames >= this.options.getFrameLimit() ||
                             this.automaticPlaybackStarted && !this.playing && this.playback.getSeekTarget() < 0 ||
                             this.seekSequenceEnded && !this.options.isPlayRequested();
+        boolean quitting = this.options.getFrameLimit() <= 0 && this.requireSceneClient().isQuitRequested();
 
-        if (lastFrame && this.options.getScreenshotPath() != null) {
+        if ((lastFrame || quitting) && this.options.getScreenshotPath() != null) {
             this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
 
@@ -2694,13 +2714,11 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Finishes a run whose frame loop ended normally: saves the live game's replay, reports the automatic playback's end and the smoke result, and
-     * captures the final screenshot of a screenshot run.
+     * Finishes a run whose frame loop ended normally: saves the live game's replay and reports the automatic playback's end and the smoke result.
      *
-     * @param shown the scene the window shows, whose frame the final screenshot captures ({@link ScrClientScene#drawFrame})
-     * @throws IOException if a screenshot cannot be written or a smoke run could not load unit images
+     * @throws IOException if a smoke run could not load unit images
      */
-    void finishRun(@NotNull ScrClientScene shown) throws IOException {
+    void finishRun() throws IOException {
         this.replayWriter.saveAtEnd(this.session);
 
         ClientSession finished = this.session;
@@ -2726,9 +2744,6 @@ public final class Main implements PresentationSink {
 
             LOGGER.info("SMOKE OK: " + this.renderedFrames + " frames rendered" +
                         (this.session == null ? ", no replay loaded" : ", " + this.getExitStatus()));
-        } else if (this.options.getScreenshotPath() != null) {
-            shown.drawFrame();
-            this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
     }
 
@@ -2770,10 +2785,8 @@ public final class Main implements PresentationSink {
     /**
      * Reports each completed command-line seek, captures a screenshot when the screenshot path contains {@code %d}, and requests the next target,
      * which may lie before the current frame.
-     *
-     * @throws IOException if a screenshot cannot be written
      */
-    private void advanceSeekSequence() throws IOException {
+    private void advanceSeekSequence() {
         if (this.seekSequenceIndex < 0 || this.session == null || this.playback.getSeekTarget() >= 0) {
             return;
         }
@@ -2789,9 +2802,9 @@ public final class Main implements PresentationSink {
             LOGGER.info("COMMAND: " + command + " -> " + this.runPromptCommand(command));
         }
 
-        Path screenshot = this.options.getScreenshotPath();
+        LocalFile screenshot = this.options.getScreenshotPath();
 
-        if (screenshot != null && screenshot.getFileName().toString().contains("%d")) {
+        if (screenshot != null && screenshot.getName().contains("%d")) {
             this.captureScreenshot(this.resolveScreenshotPath(screenshot));
         }
 
@@ -2811,16 +2824,18 @@ public final class Main implements PresentationSink {
      * @param path the command-line screenshot path, whose file name may contain {@code %d}
      * @return the path with {@code %d} replaced by the last completed replay frame
      */
-    private @NotNull Path resolveScreenshotPath(@NotNull Path path) {
-        String name = path.getFileName().toString();
+    private @NotNull LocalFile resolveScreenshotPath(@NotNull LocalFile path) {
+        String name = path.getName();
 
         if (!name.contains("%d")) {
             return path;
         }
 
         long frame = this.session == null ? -1 : this.requireSession().getLastCompletedFrame();
+        String location = path.getLocation();
+        String folder = location.substring(0, location.length() - name.length());
 
-        return path.resolveSibling(name.replace("%d", Long.toString(frame)));
+        return this.options.getInstallLayout().resolveUserPath(folder + name.replace("%d", Long.toString(frame)));
     }
 
     /**
@@ -3082,7 +3097,7 @@ public final class Main implements PresentationSink {
      * @return the event, or {@code null} for dropped files, which go to no client state, and for a button event that names no button
      */
     private @Nullable InputEvent toStateEvent(@NotNull InputEvent event) {
-        PointerButton button = event.getButton();
+        PointerButton button = event.findButton();
 
         return switch (event.getType()) {
             case POINTER_MOVED -> InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical);
@@ -3121,7 +3136,7 @@ public final class Main implements PresentationSink {
      */
     private @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
         SceneClient client = this.sceneClient;
-        UiSurface surface = client == null ? null : client.getSurface();
+        UiSurface surface = client == null ? null : client.findSurface();
 
         if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
             return event;
@@ -3146,7 +3161,7 @@ public final class Main implements PresentationSink {
         }
 
         SceneClient client = this.sceneClient;
-        UiSurface surface = client == null ? null : client.getSurface();
+        UiSurface surface = client == null ? null : client.findSurface();
 
         if (surface == null || surface.isPixelExact()) {
             return clip;
@@ -3257,7 +3272,7 @@ public final class Main implements PresentationSink {
      * @param event the button event
      */
     private void recordButton(@NotNull InputEvent event) {
-        PointerButton button = event.getButton();
+        PointerButton button = event.findButton();
 
         if (button == null) {
             return;
@@ -3295,9 +3310,9 @@ public final class Main implements PresentationSink {
      *
      * @param files the dropped files in the platform's order
      */
-    private void dropFiles(@NotNull List<@NotNull Path> files) {
+    private void dropFiles(@NotNull List<@NotNull LocalFile> files) {
         if (!files.isEmpty()) {
-            this.pendingReplay = files.getFirst();
+            this.pendingGame = PendingGame.ofFile(files.getFirst());
         }
     }
 
@@ -3350,10 +3365,10 @@ public final class Main implements PresentationSink {
         }
 
         if (request != null) {
-            // A replay loads as any replay; for the other games loadReplay starts the request, and the pending path only names the session (the map,
+            // A replay loads as any replay; for the other games loadReplay starts the request, and the pending game only names the session (the map,
             // or the mission index).
             this.glueRequest        = request.getKind() == GlueGameRequest.Kind.REPLAY ? null : request;
-            this.pendingReplay      = getSessionPath(request);
+            this.pendingGame        = createPendingGame(request);
             this.sessionGlueRequest = request;
         }
     }
@@ -3497,6 +3512,7 @@ public final class Main implements PresentationSink {
     private @NotNull ClientContext requireClientContext() throws IOException {
         if (this.clientContext == null) {
             SceneClient client = this.requireSceneClient();
+            ModContext context = client.getRun().getContext();
             GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
             ScrInstallation opened = this.installation != null
                                      ? this.installation
@@ -3509,8 +3525,9 @@ public final class Main implements PresentationSink {
 
             try {
                 this.clientContext = ClientContext.open(this.platform, client.getWork(), device,
-                                                        this.options.getInstallLayout(), opened, this.getTextLocale(),
-                                                        client.getLayers(), client::getSurface,
+                                                        this.options.getInstallLayout(), context.getPermissions(), context.getNetwork(),
+                                                        opened, this.getTextLocale(),
+                                                        client.getLayers(), client::findSurface,
                                                         audio,
                                                         this.beaconLink, this.textPresenter,
                                                         release);
@@ -4097,11 +4114,11 @@ public final class Main implements PresentationSink {
      * Loads a replay, a map of the launch options or the game the glue asked for into a new session and renderer, which replace the running ones. A
      * failed load closes what it created and shows the load error; it fails only a run with a frame limit.
      *
-     * @param replayPath the replay or map to load, or the path that names the glue's game
+     * @param game the game to load
      * @throws IOException           if the load fails in a run with a frame limit
      * @throws IllegalStateException if the client is not open yet
      */
-    private void loadReplay(@NotNull Path replayPath) throws IOException {
+    private void loadReplay(@NotNull PendingGame game) throws IOException {
         SimulationWatchdog watchdog = this.requireSimulationWatchdog();
         ClientSession loadedSession = null;
         WorldRenderer loadedRenderer = null;
@@ -4117,21 +4134,22 @@ public final class Main implements PresentationSink {
 
         try {
             ClientOptions.Melee melee = this.options.getMelee();
+            LocalFile file = game.findFile();
 
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
-            } else if (melee != null && melee.getCampaign() != null && replayPath.equals(melee.getMap())) {
+            } else if (melee != null && melee.getCampaign() != null && file == null) {
                 loadedSession = ClientSession.startCampaign(this.requireClientContext().getWork(),
                                                             this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                             melee.getCampaign(), melee.getName(), melee.getSpeed(),
                                                             this.options.getLocale());
-            } else if (melee != null && replayPath.equals(melee.getMap())) {
+            } else if (melee != null && file != null && file.equals(melee.getMap())) {
                 MeleeGameSetup setup = melee.isUsingMapSettings()
-                                       ? MeleeGameSetup.loadUseMapSettings(melee.getMap(),
+                                       ? MeleeGameSetup.loadUseMapSettings(file,
                                                                            melee.getName(), melee.getRace(), melee.getSlot(),
                                                                            melee.getSpeed(),
                                                                            this.options.isMapCompatibility())
-                                       : MeleeGameSetup.load(melee.getMap(),
+                                       : MeleeGameSetup.load(file,
                                                              melee.getName(), melee.getRace(),
                                                              melee.getComputers(),
                                                              melee.getSlot(),
@@ -4140,13 +4158,15 @@ public final class Main implements PresentationSink {
 
                 loadedSession = ClientSession.startMelee(this.requireClientContext().getWork(),
                                                          this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                         melee.getMap(), setup,
+                                                         file, setup,
                                                          this.options.getLocale());
-            } else {
+            } else if (file != null) {
                 loadedSession = ClientSession.load(this.requireClientContext().getWork(),
                                                    this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                   replayPath,
+                                                   file,
                                                    this.options.getLocale());
+            } else {
+                throw Exceptions.newIOException("The game {0} has no file.", game);
             }
 
             loadedSession.setAudioSet(this.options.getAudioSet());
@@ -4158,7 +4178,8 @@ public final class Main implements PresentationSink {
                 if (!player.isEmpty()) {
                     GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
                     ClientPlayer clientPlayer = this.requireClientContext().getPlayer();
-                    Path saveDirectory = loadedSession.isNetworkGame() ? folders.getNetworkSaveDirectory() : folders.getSaveDirectory(clientPlayer);
+                    LocalFolder saveDirectory = loadedSession.isNetworkGame() ? folders.getNetworkSaveDirectory()
+                                                                              : folders.getSaveDirectory(clientPlayer);
 
                     loadedSession.setSaveDirectory(saveDirectory);
                 }
@@ -4371,7 +4392,7 @@ public final class Main implements PresentationSink {
                 loadedCamera.centerOn(this.options.getCameraX(), this.options.getCameraY());
             }
 
-            LOGGER.info((this.requireSession().isLive() ? "MAP LOADED: " : "REPLAY LOADED: ") + replayPath + " | " + map.getWidth() + "x" +
+            LOGGER.info((this.requireSession().isLive() ? "MAP LOADED: " : "REPLAY LOADED: ") + game + " | " + map.getWidth() + "x" +
                         map.getHeight() + " tiles | " + this.requireSession().getPlacements().size() + " map placements");
             LOGGER.debug("INITIALIZATION INPUTS: " + this.requireSession().getInitializationRequests().size() +
                          " THG2/UNIT records; " + this.requireSession().getStatus());
@@ -4403,7 +4424,7 @@ public final class Main implements PresentationSink {
      * @throws IOException if the request has no map or file, the data directory holds no data pack, the client resources cannot be opened or the game cannot be loaded
      */
     private @NotNull ClientSession startGlueGame(@NotNull GlueGameRequest request) throws IOException {
-        Path map = request.getPath();
+        LocalFile map = request.getPath();
 
         this.sessionClassicLimits = false;
 
@@ -4442,7 +4463,7 @@ public final class Main implements PresentationSink {
                                                 this.options.getLocale());
             }
             case NETWORK -> {
-                Path gameDirectory = this.options.requireGameDirectory();
+                LocalFolder gameDirectory = this.options.requireGameDirectory();
                 ClientContext context = this.requireClientContext();
 
                 return startNetworkGame(context, request, gameDirectory, this.options.getLocale(), this.build);
@@ -4454,7 +4475,7 @@ public final class Main implements PresentationSink {
 
                 return ClientSession.startSavedGame(this.requireClientContext().getWork(),
                                                     this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                    map,
+                                                    map, this.options.getInstallLayout().getFiles(),
                                                     this.options.getLocale());
             }
             default -> {
@@ -4478,25 +4499,16 @@ public final class Main implements PresentationSink {
             return false;
         }
 
-        FileDialog dialog = new FileDialog((Frame) null, "Open StarCraft replay", FileDialog.LOAD);
+        InstallLayout layout = this.options.getInstallLayout();
+        FileChoice choice = new FileChoice.Builder().addExtension(ScrReplayFormat.FILE_EXTENSION)
+                                                    .setStartFolder(layout.getReplayDirectory().getLocation())
+                                                    .build();
 
-        try {
-            dialog.setFile("*.rep");
-
-            Path replays = this.options.getInstallLayout().getReplayDirectory();
-
-            if (Files.isDirectory(replays)) {
-                dialog.setDirectory(replays.toString());
+        layout.getFiles().chooseFile(choice).thenAcceptAsync(replay -> {
+            if (replay != null) {
+                this.pendingGame = PendingGame.ofFile(replay);
             }
-
-            dialog.setVisible(true);
-
-            if (dialog.getFile() != null) {
-                this.pendingReplay = Path.of(dialog.getDirectory(), dialog.getFile());
-            }
-        } finally {
-            dialog.dispose();
-        }
+        }, this.requireSceneClient().getFrameLane());
 
         return true;
     }
@@ -4857,11 +4869,11 @@ public final class Main implements PresentationSink {
             this.appliedFrameRateLimit = limit;
         }
 
-        if (!Objects.equals(display.getVsyncOverride(), vsyncOverride)) {
+        if (!Objects.equals(display.findVsyncOverride(), vsyncOverride)) {
             display.setVsyncOverride(vsyncOverride);
         }
 
-        if (!Objects.equals(display.getFrameLimitOverride(), frameLimitOverride)) {
+        if (!Objects.equals(display.findFrameLimitOverride(), frameLimitOverride)) {
             display.setFrameLimitOverride(frameLimitOverride);
         }
     }
@@ -4891,7 +4903,7 @@ public final class Main implements PresentationSink {
     private int findDefaultFrameLimit(@NotNull FrameContext context) {
         SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
         SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
-        Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
+        Integer defaultLimit = definition == null ? null : definition.findDefaultValue();
 
         return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
     }
@@ -5160,10 +5172,10 @@ public final class Main implements PresentationSink {
      * @param loading the loading service of the loading scene
      */
     void prepareLoading(@NotNull LoadingService loading) {
-        Path pending = this.pendingReplay;
+        PendingGame game = this.pendingGame;
 
-        if (pending != null) {
-            loading.enqueue(new GameLoadTask(this, pending));
+        if (game != null) {
+            loading.enqueue(new GameLoadTask(this, game));
 
             return;
         }
@@ -5185,6 +5197,20 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Asks the user for the files that the load of a waiting game reads ({@link PendingGame#findFiles}) as far as they lie outside the folders of
+     * the mod.
+     *
+     * @param game the waiting game
+     * @return the future of the answer, complete if there was nothing to ask
+     */
+    @NotNull CompletableFuture<@NotNull PermissionStatus> requestFiles(@NotNull PendingGame game) {
+        List<LocalFile> files = game.findFiles(this.glueRequest, this.options.getInstallLayout().getFiles());
+        Permissions permissions = this.requireSceneClient().getRun().getContext().getPermissions();
+
+        return permissions.request(files.stream().map(file -> Permission.ofReadFile(file.getLocation())).toArray(Permission[]::new));
+    }
+
+    /**
      * Makes the next pass restart the pass clock at its own scene time, after a loading step that ran once the scene time of its pass was taken.
      */
     void restartPassClock() {
@@ -5203,23 +5229,13 @@ public final class Main implements PresentationSink {
 
         if (this.pendingLoadingShot != null) {
             // The first loading frame after /graphics <quality> <file>.
-            try {
-                this.captureScreenshot(this.pendingLoadingShot);
-            } catch (IOException exception) {
-                this.setAssetWarning("Screenshot: " + exception.getMessage());
-            }
-
+            this.captureScreenshot(this.pendingLoadingShot);
             this.pendingLoadingShot = null;
         }
 
         if (this.pendingShot != null) {
             // An input script's shot is the next client frame, a loading frame included.
-            try {
-                this.captureScreenshot(this.pendingShot);
-            } catch (IOException exception) {
-                this.setAssetWarning("Screenshot: " + exception.getMessage());
-            }
-
+            this.captureScreenshot(this.pendingShot);
             this.pendingShot = null;
         }
 
@@ -5232,14 +5248,14 @@ public final class Main implements PresentationSink {
     void drawLoadingScreen() {
         if (this.session != null && this.glueState.isOverGame()) {
             // The one loading panel of the glue (LoadingPanel) over the game frame.
-            this.drawFrame(this.loading.getTitle() == null ? "Loading" : this.loading.getTitle());
+            this.drawFrame(this.loading.findTitle() == null ? "Loading" : this.loading.findTitle());
 
             return;
         }
 
         this.loadingProgress = this.loading.getProgress();
 
-        String title = this.loading.getTitle();
+        String title = this.loading.findTitle();
 
         this.drawFrame((title == null ? "Loading" : title) + " " + Math.round(this.loadingProgress * PERCENT_SCALE) + "%");
         this.loadingProgress = -1;
@@ -5926,7 +5942,7 @@ public final class Main implements PresentationSink {
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
 
             GameScreen screen = this.getGameScreen();
-            CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
+            CommandDisplay commands = screen != null ? screen.getHud().findCommandDisplay() : null;
 
             this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, commands);
 
@@ -6395,7 +6411,7 @@ public final class Main implements PresentationSink {
         for (GraphicsChoice choice : GraphicsChoice.values()) {
             graphics.subcommand(choice.getName(), "[file.png]", choice.getDescription(), arguments -> {
                 if (arguments.length > 0) {
-                    this.pendingLoadingShot = this.options.getInstallLayout().resolveUserPath(Path.of(arguments[0]));
+                    this.pendingLoadingShot = this.options.getInstallLayout().resolveUserPath(arguments[0]);
                 }
 
                 this.glueState.selectGraphics(choice);
@@ -6407,7 +6423,7 @@ public final class Main implements PresentationSink {
         registry.register(graphics.availability("everywhere; the choice is local.").example("/graphics hd2"));
         registry.register(ConsoleCommand.of("/shot", "<file.png>", "capture the next rendered frame to a PNG file")
                                         .otherwise("<file.png>", "write the next rendered frame to that file (screenshot sequences)", arguments -> {
-                                            this.pendingShot = this.options.getInstallLayout().resolveUserPath(Path.of(arguments[0]));
+                                            this.pendingShot = this.options.getInstallLayout().resolveUserPath(arguments[0]);
 
                                             return "Shot " + arguments[0] + " at " + this.getSceneTime() + " ms.";
                                         })
@@ -8074,7 +8090,7 @@ public final class Main implements PresentationSink {
      */
     void openSaveGameDialog(boolean fromMenu) {
         ClientSession game = this.session;
-        Path directory = game == null ? null : game.getSaveDirectory();
+        LocalFolder directory = game == null ? null : game.getSaveDirectory();
 
         if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(this.getSceneTime())) {
             return;
@@ -8095,7 +8111,7 @@ public final class Main implements PresentationSink {
              * @return the folder the dialog lists and writes into
              */
             @Override
-            public @NotNull Path getDirectory() {
+            public @NotNull LocalFolder getDirectory() {
                 return directory;
             }
 
@@ -8137,7 +8153,7 @@ public final class Main implements PresentationSink {
      */
     void openLoadGameDialog(boolean fromMenu) {
         ClientSession game = this.session;
-        Path directory = game == null ? null : game.getSaveDirectory();
+        LocalFolder directory = game == null ? null : game.getSaveDirectory();
 
         if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenLoadDialog()) {
             return;
@@ -8158,7 +8174,7 @@ public final class Main implements PresentationSink {
              * @return the folder the dialog lists
              */
             @Override
-            public @NotNull Path getDirectory() {
+            public @NotNull LocalFolder getDirectory() {
                 return directory;
             }
 
@@ -8176,7 +8192,7 @@ public final class Main implements PresentationSink {
              * @param file the picked file, in {@link #getDirectory()}
              */
             @Override
-            public void load(@NotNull Path file) {
+            public void load(@NotNull LocalFile file) {
                 game.requestLoadGame(file);
             }
         }, this.consoleModel == null ? 0 : this.consoleModel.getRace(), loaded -> this.returnToGameMenu(fromMenu && !loaded));
@@ -8213,7 +8229,7 @@ public final class Main implements PresentationSink {
             );
         }
 
-        Path load = game.takeRequestedLoad();
+        LocalFile load = game.takeRequestedLoad();
 
         if (load == null) {
             return false;
@@ -8237,7 +8253,7 @@ public final class Main implements PresentationSink {
 
         this.glueRequest        = request;
         this.sessionGlueRequest = request;
-        this.pendingReplay      = load;
+        this.pendingGame        = PendingGame.ofFile(load);
         this.playing            = false;
 
         return true;
@@ -8250,7 +8266,7 @@ public final class Main implements PresentationSink {
     private void restartLiveGame() {
         GlueGameRequest played = this.sessionGlueRequest;
         ClientOptions.Melee melee = this.options.getMelee();
-        Path restarted = played != null ? getSessionPath(played) : melee != null ? melee.getMap() : null;
+        PendingGame restarted = played != null ? createPendingGame(played) : melee != null ? createPendingGame(melee) : null;
 
         if (restarted == null) {
             this.endWithoutScore();
@@ -8267,9 +8283,9 @@ public final class Main implements PresentationSink {
         this.stopTriggerSounds();
         this.replayWriter.saveAtEnd(this.session);
 
-        this.glueRequest   = played;
-        this.pendingReplay = restarted;
-        this.playing       = false;
+        this.glueRequest = played;
+        this.pendingGame = restarted;
+        this.playing     = false;
     }
 
     /**
@@ -8673,10 +8689,11 @@ public final class Main implements PresentationSink {
         this.replayWriter.saveAtEnd(this.session);
 
         // A live game whose replay is not recorded has no replay to watch or copy.
-        Path written = !replayRecorded ? null
-                                       : this.requireSession().isLive() ? this.replayWriter.getLastWritten() : this.requireSession().getReplayPath();
+        LocalFile written = !replayRecorded ? null
+                                            : this.requireSession().isLive() ? this.replayWriter.getLastWritten()
+                                                                             : this.requireSession().getReplayPath();
 
-        if (multiplayer && !this.replayWriter.isCampaignGame() && written != null && Files.isRegularFile(written)) {
+        if (multiplayer && !this.replayWriter.isCampaignGame() && written != null && written.exists()) {
             score.setWatchedReplay(written);
         }
 
@@ -8690,7 +8707,7 @@ public final class Main implements PresentationSink {
                                          * @return the folder the dialog lists and writes into
                                          */
                                         @Override
-                                        public @NotNull Path getDirectory() {
+                                        public @NotNull LocalFolder getDirectory() {
                                             return Main.this.replayWriter.getReplayDirectory();
                                         }
 
@@ -8707,16 +8724,28 @@ public final class Main implements PresentationSink {
                                         public boolean save(byte @NotNull [] name) {
                                             String fileName = FileNameUtils.readFileName(name);
 
-                                            if (fileName == null) {
+                                            if (fileName == null || written == null) {
                                                 return false;
                                             }
 
-                                            Path target = this.getDirectory().resolve(fileName + this.getExtension());
+                                            LocalFile target;
 
-                                            return ReplayLibrary.saveCopy(written, target);
+                                            try {
+                                                target = this.getDirectory().getFile(fileName + this.getExtension());
+                                                written.copyTo(target);
+                                            } catch (IOException | IllegalArgumentException exception) {
+                                                LOGGER.warning("LIVE REPLAY SAVE FAILED: " + exception.getMessage());
+
+                                                return false;
+                                            }
+
+                                            LOGGER.info("LIVE REPLAY SAVED: " + target);
+
+                                            return true;
                                         }
                                     })
-                                    .withNextScenario(multiplayer ? null : this.getNextScenario()));
+                                    .withNextScenario(multiplayer ? null : this.getNextScenario(),
+                                                      this.options.getInstallLayout().getFiles()));
     }
 
     /**
@@ -8836,7 +8865,7 @@ public final class Main implements PresentationSink {
         DisplayMode displayMode = toDisplayMode(mode);
         HostWindow current = this.requireHostWindow();
 
-        if (displayMode == current.getDisplayMode()) {
+        if (displayMode == current.findDisplayMode()) {
             return;
         }
 
@@ -9451,7 +9480,7 @@ public final class Main implements PresentationSink {
                                                                                                                        : DebugPanel.ERROR_COLOR);
 
         ClientProfile profile = this.requireClientProfile();
-        ProfileReport report = profile.getProfile().getLastReport();
+        ProfileReport report = profile.getProfile().findLastReport();
 
         performance.add("Frame", String.format(Locale.ROOT, "%.1f ms", profile.getRecentFrameMilliseconds()));
         performance.add("Sections", profile.describeRecentSections());
@@ -9902,42 +9931,18 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Saves the drawn frame as it is presented, composed with the status overlay and the cursor, to a PNG file.
+     * Saves the frame that is being drawn as it is presented, composed with the status overlay and the cursor, to a PNG file
+     * ({@link SceneClient#captureFrame}). A file that cannot be written shows as a warning.
      *
      * @param path the PNG file
-     * @throws IOException if the file cannot be written
      */
-    private void captureScreenshot(@NotNull Path path) throws IOException {
-        this.composeFrame();
+    private void captureScreenshot(@NotNull LocalFile path) {
+        SceneClient client = this.requireSceneClient();
 
-        ByteBuffer pixels = ByteBuffer.allocateDirect(
-                Math.multiplyExact(Math.multiplyExact(this.framebufferWidth, this.framebufferHeight), OverlayPass.RGBA_BYTES)
-        );
-
-        RenderTarget target = this.requireRenderer().getDevice().getWindowTarget();
-
-        target.readPixels(WINDOW_COLOR_TARGET, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
-
-        BufferedImage image = new BufferedImage(this.framebufferWidth, this.framebufferHeight, BufferedImage.TYPE_INT_ARGB);
-
-        for (int vertical = 0; vertical < this.framebufferHeight; vertical++) {
-            for (int horizontal = 0; horizontal < this.framebufferWidth; horizontal++) {
-                int offset = (vertical * this.framebufferWidth + horizontal) * OverlayPass.RGBA_BYTES;
-                int color = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
-                            Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_GREEN)) << Byte.SIZE |
-                            Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_BLUE));
-
-                image.setRGB(horizontal, vertical, color);
+        client.captureFrame(path).whenCompleteAsync((saved, failure) -> {
+            if (failure != null) {
+                this.setAssetWarning("Screenshot: " + failure.getMessage());
             }
-        }
-
-        Path parent = path.toAbsolutePath().getParent();
-
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-
-        ImageIO.write(image, "png", path.toFile());
-        LOGGER.info("SCREENSHOT: " + path.toAbsolutePath());
+        }, client.getFrameLane());
     }
 }

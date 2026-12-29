@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
@@ -43,7 +44,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
@@ -135,7 +135,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * @return the created {@link GameData} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
      */
-    public static @NotNull GameData loadFrom(@NotNull Path gameRoot, @NotNull ComputeLane compute) throws IOException {
+    public static @NotNull GameData loadFrom(@NotNull LocalFolder gameRoot, @NotNull ComputeLane compute) throws IOException {
         CascStorage storage = CascStorage.open(gameRoot, compute);
 
         try {
@@ -375,7 +375,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
 
         this.codeConstants = new NativeCodeConstants();
 
-        this.codeConstants.loadExecutable(storage.getInstallRoot().resolve(EXECUTABLE_DIRECTORY).resolve(EXECUTABLE_FILE_NAME));
+        this.codeConstants.loadExecutable(storage.getInstallRoot().getFolder(EXECUTABLE_DIRECTORY).getFile(EXECUTABLE_FILE_NAME));
 
         this.imageDamageOverlayCounts = new int[ImagesDat.IMAGE_COUNT];
         this.imageDamageOverlayBase   = null;

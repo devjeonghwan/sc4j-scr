@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -11,7 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * A LAN game the launch options host and start without a person in the lobby ({@code --lan} with {@code --melee} or {@code --ums}): the lobby
@@ -26,7 +26,7 @@ public final class LanLaunch {
 
     private static final @NotNull Logger LOGGER = Logger.of(LanLaunch.class);
 
-    private final @NotNull Path map;
+    private final @NotNull LocalFile map;
     private final boolean usingMapSettings;
     private final int race;
     private final int @NotNull [] computerRaces;
@@ -41,7 +41,7 @@ public final class LanLaunch {
      * @param computerRaces    the races of the computer slots of a melee game ({@link MeleeGameSetup#parseRace}), in slot order
      * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      */
-    public LanLaunch(@NotNull Path map, boolean usingMapSettings, int race, int @NotNull [] computerRaces, int speed) {
+    public LanLaunch(@NotNull LocalFile map, boolean usingMapSettings, int race, int @NotNull [] computerRaces, int speed) {
         this.map              = map;
         this.usingMapSettings = usingMapSettings;
         this.race             = race;
@@ -71,7 +71,7 @@ public final class LanLaunch {
         try {
             information = MapInformation.read(this.map, mapCompatibility);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LAN LAUNCH MAP UNREADABLE: " + this.map.getFileName() + ": " + exception.getMessage());
+            LOGGER.warning("LAN LAUNCH MAP UNREADABLE: " + this.map.getName() + ": " + exception.getMessage());
 
             return CreateGameScreen.INVALID_MAP_KEY;
         }

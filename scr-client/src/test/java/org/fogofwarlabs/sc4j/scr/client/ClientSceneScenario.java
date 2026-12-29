@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
@@ -9,15 +10,10 @@ import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
-import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
-import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -29,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -46,12 +43,8 @@ final class ClientSceneScenario implements AutoCloseable {
     private static final int LOADING_FRAME_LIMIT = 1500;
 
     private static @NotNull ModHost openHost(@NotNull Path directory) throws IOException, ManifestException, SettingValuesException, ModException {
-        ModManifest manifest = ScrModTestResources.readManifest();
-        SettingValues values = SettingValues.resolve(manifest.getRunSettings(),
-                                                     Map.of(ScrMod.GAME_FOLDER_SETTING, ExternalInput.INSTALLATION.getPath().toString()));
-        ModHostOptions options = TestModHost.createOptions(directory.resolve("install")).setSettings(values).build();
-
-        return ModHost.open(InstanceModSource.of(manifest, new ScrMod()), options);
+        return ScrModTestResources.openHost(directory.resolve("install"), ExternalInput.INSTALLATION.getPath().toString(),
+                                            CompletableFuture::completedFuture);
     }
 
 
@@ -106,7 +99,7 @@ final class ClientSceneScenario implements AutoCloseable {
      * @return the covered scene, or {@code null} if no scene covers the current scene
      */
     @Nullable ClientScene getCoveredScene() {
-        return this.client.getScenes().getCoveredScene();
+        return this.client.getScenes().findCoveredScene();
     }
 
     /**
@@ -122,7 +115,7 @@ final class ClientSceneScenario implements AutoCloseable {
      * @param file the file
      */
     void dropFile(@NotNull Path file) {
-        this.client.handleInput(InputEvent.createFilesDropped(List.of(file), 0, 0));
+        this.client.handleInput(InputEvent.createFilesDropped(List.of(LocalFile.of(file)), List.of(), 0, 0));
     }
 
     /**

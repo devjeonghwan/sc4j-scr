@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -326,7 +327,7 @@ final class UnitSelectionTest {
     @RequiresInstallation
     @Test
     void execute_control_group_should_append_a_type_228_unit_whose_flags_hold_the_building_bit(@NotNull InstallationTestResources resources) throws IOException {
-        try (GameData gameData = GameData.loadFrom(resources.getGamePath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(resources.getGamePath()), TestWorkUtils.getCompute())) {
             DatTable units = gameData.getUnits();
 
             // The building bit is in the first flags byte of type 228: the Target Acquisition Range byte of type 0.

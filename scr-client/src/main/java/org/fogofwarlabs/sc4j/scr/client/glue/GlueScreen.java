@@ -1743,7 +1743,7 @@ public abstract class GlueScreen {
             }
             case POINTER_MOVED -> this.handlePointerMoved(event.getX(), event.getY());
             case BUTTON_PRESSED -> {
-                if (event.getButton() == PointerButton.RIGHT) {
+                if (event.findButton() == PointerButton.RIGHT) {
                     if (this.openComboBox != null) {
                         this.closeComboBox();
                     } else if (this.isInteractive()) {
@@ -1844,16 +1844,16 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof ListBox pressedList) {
+        if (this.requireDialogState().findPressed() instanceof ListBox pressedList) {
             pressedList.dragTo(this.getContext().getCanvas(), y - this.getDialogTop() - pressedList.getDefinition().getY());
         }
 
-        if (this.requireDialogState().getPressed() instanceof Slider pressedSlider && this.slide(pressedSlider, x, false)) {
+        if (this.requireDialogState().findPressed() instanceof Slider pressedSlider && this.slide(pressedSlider, x, false)) {
             this.onSelectionChanged(pressedSlider.getDefinition().getId());
         }
 
         // A drag from a press on the focused edit control extends its selection; a drag after a double press keeps the word.
-        if (this.requireDialogState().getPressed() instanceof EditControl pressedEdit && pressedEdit == this.getFocusedEdit() && !this.doublePress) {
+        if (this.requireDialogState().findPressed() instanceof EditControl pressedEdit && pressedEdit == this.getFocusedEdit() && !this.doublePress) {
             pressedEdit.getEditText().moveCaret(this.findEditIndex(pressedEdit, x), true, this.now);
         }
 
@@ -1886,7 +1886,7 @@ public abstract class GlueScreen {
         int hovered = this.requireDialogState().getHoveredId();
 
         // Play hover sound when entering a flic button, including a disabled one.
-        if (hovered != before && this.requireDialogState().getHovered() instanceof GlueFlicButton) {
+        if (hovered != before && this.requireDialogState().findHovered() instanceof GlueFlicButton) {
             this.playMouseOver();
         }
     }
@@ -1960,7 +1960,7 @@ public abstract class GlueScreen {
             dialog.pressControl(dialogEvent);
         }
 
-        if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().getPressed() instanceof GlueFlicButton) {
+        if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().findPressed() instanceof GlueFlicButton) {
             this.playMouseOver();
             this.getContext().getAudio().play(GlueAudio.Sound.MOUSE_DOWN);
 
@@ -1969,7 +1969,7 @@ public abstract class GlueScreen {
 
         // A pressed edit control takes the keyboard focus and puts its caret under the press: Shift extends the selection to it, a double
         // press selects the word there.
-        if (this.requireDialogState().getPressed() instanceof EditControl edit) {
+        if (this.requireDialogState().findPressed() instanceof EditControl edit) {
             int index = this.findEditIndex(edit, x);
 
             this.setFocusedEdit(edit);
@@ -1981,7 +1981,7 @@ public abstract class GlueScreen {
             }
         }
 
-        if (this.requireDialogState().getPressed() instanceof ListBox list) {
+        if (this.requireDialogState().findPressed() instanceof ListBox list) {
             ControlDefinition control = list.getDefinition();
             int before = list.getSelection();
 
@@ -2008,7 +2008,7 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof ComboBox comboBox) {
+        if (this.requireDialogState().findPressed() instanceof ComboBox comboBox) {
             try {
                 float controlTop = this.getDialogTop() + comboBox.getDefinition().getY();
 
@@ -2022,7 +2022,7 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof Slider slider) {
+        if (this.requireDialogState().findPressed() instanceof Slider slider) {
             if (this.slide(slider, x, true)) {
                 this.onSelectionChanged(slider.getDefinition().getId());
             }

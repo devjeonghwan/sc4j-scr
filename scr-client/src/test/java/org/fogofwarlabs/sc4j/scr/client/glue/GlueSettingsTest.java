@@ -80,7 +80,7 @@ final class GlueSettingsTest {
     void set_option_should_not_keep_a_refused_value() {
         OptionStore store = OptionStore.createDefaults();
         GlueSettings settings = new GlueSettings(store);
-        Integer defaultLimit = settings.getDefinition(ScrOptions.FRAME_RATE_LIMIT).getDefaultValue();
+        Integer defaultLimit = settings.getDefinition(ScrOptions.FRAME_RATE_LIMIT).findDefaultValue();
 
         settings.setOption(ScrOptions.FRAME_RATE_LIMIT, TOO_HIGH_FRAME_RATE_LIMIT);
 

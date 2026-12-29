@@ -4,10 +4,10 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNode;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.OptionsPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
@@ -211,7 +211,7 @@ public final class MainMenuScreen extends GlueScreen {
             return glueContext.getBeaconLink().isAvailable() ? OwnText.READY : OwnText.OFFLINE;
         }
 
-        if (session.getFailure() != null) {
+        if (session.findFailure() != null) {
             return OwnText.OFFLINE;
         }
 
@@ -345,7 +345,7 @@ public final class MainMenuScreen extends GlueScreen {
         String locale = glueContext.getLocale();
         ReleaseStatus release = glueContext.getReleaseStatus();
         ReleaseState state = release.getState();
-        SemanticVersion latest = release.getLatestVersion();
+        SemanticVersion latest = release.findLatestVersion();
         OwnText update = getUpdateText(state);
 
         values[VERSION_ROW].setReplacedText(release.getRunningVersion().toString());

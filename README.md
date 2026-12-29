@@ -33,7 +33,7 @@ Supported game build: StarCraft: Remastered 1.23.10.13515.
 
 In the SC4J launcher, install the mod from the repository `fogofwarlabs/sc4j-scr`; the mod catalog lists it as StarCraft: Remastered.
 
-The mod setting "StarCraft: Remastered folder" names the installation: the folder with `.build.info` and `x86_64/StarCraft.exe` (Windows) or `x86_64/StarCraft.app` (macOS). The launcher looks for it in the usual install locations and asks for it when it finds none.
+The mod setting "StarCraft: Remastered folder" names the installation: the folder with `.build.info` and `x86_64/StarCraft.exe` (Windows) or `x86_64/StarCraft.app` (macOS). The launcher looks for it in the usual install locations and asks for it when it finds none. When the mod first reads the folder, SC4J asks whether it may; with "Always allow" it does not ask again.
 
 StarCraft: Remastered has no Linux version. On Linux, use an installation made with Wine, Proton or Lutris, or a copy of an installation folder. SC4J reads the folder itself and needs no Wine to run.
 

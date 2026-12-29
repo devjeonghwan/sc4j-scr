@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -926,7 +927,7 @@ final class ReplaySessionTest {
 
         Assertions.assertNotNull(mapData);
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = new ReplayRuntime(replay,
                                                       ChkFile.parseTolerant(mapData),
                                                       gameData,
@@ -991,7 +992,7 @@ final class ReplaySessionTest {
     void replay_playback_queues_the_sync_commands_of_native_replay_playback() throws IOException {
         Path installation = ExternalInput.INSTALLATION.getPath();
 
-        try (GameData gameData = GameData.load(CascStorage.open(installation, TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(installation), TestWorkUtils.getCompute()))) {
             List<String> worm = new ArrayList<>(readSyncCommands(gameData, installation, GameTestResources.REPLAY_EUD_WORM_GROWING, WORM_SYNC_FRAMES));
 
             worm.remove(WORM_TORN_SAMPLE_INDEX);

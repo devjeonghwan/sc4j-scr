@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -72,7 +73,7 @@ final class InterfaceFontTest {
                                        .build();
 
         HiddenContextScenario.run(SIZE, SIZE, "Interface font as engine font", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  InterfaceRenderer renderer = new InterfaceRenderer(device)) {
                 ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
 
@@ -94,7 +95,7 @@ final class InterfaceFontTest {
     @RequiresInstallation
     @Test
     void get_line_height_should_follow_the_face_the_line_takes() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              InterfaceRenderer renderer = new InterfaceRenderer(new ImageGraphicsDevice(SIZE, SIZE));
              InterfaceFonts fonts = new InterfaceFonts(ScrResourceProvider.borrow(storage), renderer,
                                                        new HeadlessPlatform().getOutlineFontReader(),

@@ -132,7 +132,7 @@ public final class ScrShieldLayer implements DamageLayer {
 
         int damage = hit.getDamage();
 
-        if (hit.getDamageKind() != ScrDamageKinds.IGNORE_ARMOR) {
+        if (hit.findDamageKind() != ScrDamageKinds.IGNORE_ARMOR) {
             int shieldArmor = game.applyModifiers(ScrStats.SHIELD_ARMOR, target.getOwnerIndex(), targetType, TypeRegistry.NO_INDEX, 0);
 
             if (damage > shieldArmor) {

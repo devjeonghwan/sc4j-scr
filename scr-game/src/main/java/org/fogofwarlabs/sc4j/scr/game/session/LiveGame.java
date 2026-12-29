@@ -520,7 +520,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private @Nullable TurnExchange turnExchange;
     /**
-     * The local participant's departure from the network session ({@link LockstepTransport#getLocalDeparture()}), kept once a receive found
+     * The local participant's departure from the network session ({@link LockstepTransport#findLocalDeparture()}), kept once a receive found
      * it; {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
@@ -1102,10 +1102,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         SessionStatus status = this.sessionStatus;
 
         if (network != null) {
-            return network.getWaitingState();
+            return network.findWaitingState();
         }
 
-        return status == null ? null : status.getWaitingState();
+        return status == null ? null : status.findWaitingState();
     }
 
     /**
@@ -1301,9 +1301,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * records from this game. The game takes its pause rule here: the first one of its simulation plugins
      * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
-     * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#getWaitingState()}) takes
+     * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#findWaitingState()}) takes
      * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
-     * ({@link SessionStatus#getWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
+     * ({@link SessionStatus#findWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
      * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without the Dynamic Turn Rate
      * rules.
      *
@@ -1364,7 +1364,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.updatePauseState();
 
-        WaitingState waiting = network == null ? null : network.getWaitingState();
+        WaitingState waiting = network == null ? null : network.findWaitingState();
         WaitPolicy waitPolicy = findWaitPolicy(game);
 
         if (waiting != null && waitPolicy != null) {
@@ -2139,7 +2139,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return {@code true} if the local participant left the network session, {@code false} while it takes part
      */
     private boolean takeLocalDeparture(@NotNull TurnExchange exchange) {
-        PeerDeparture departure = exchange.getTransport().getLocalDeparture();
+        PeerDeparture departure = exchange.getTransport().findLocalDeparture();
 
         if (departure == null) {
             return false;

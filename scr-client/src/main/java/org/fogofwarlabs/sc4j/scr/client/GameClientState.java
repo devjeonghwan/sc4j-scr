@@ -170,7 +170,7 @@ final class GameClientState implements ClientState {
     private static @Nullable PointerButton findButton(@NotNull InputEvent event) {
         InputEvent.Type type = event.getType();
 
-        return type == InputEvent.Type.BUTTON_PRESSED || type == InputEvent.Type.BUTTON_RELEASED ? event.getButton() : null;
+        return type == InputEvent.Type.BUTTON_PRESSED || type == InputEvent.Type.BUTTON_RELEASED ? event.findButton() : null;
     }
 
 
@@ -320,7 +320,7 @@ final class GameClientState implements ClientState {
      */
     boolean isPointerConfined() {
         PointerCapture capture = this.findCapture();
-        PointerDrag drag = capture == null ? null : capture.getDrag();
+        PointerDrag drag = capture == null ? null : capture.findDrag();
 
         return drag == this.minimapDrag || drag == this.selectionBoxDrag;
     }
@@ -331,7 +331,7 @@ final class GameClientState implements ClientState {
     void cancelPointerCapture() {
         PointerCapture capture = this.findCapture();
 
-        if (capture != null && this.isInterfaceDrag(capture.getDrag())) {
+        if (capture != null && this.isInterfaceDrag(capture.findDrag())) {
             capture.cancel();
         }
     }
@@ -462,7 +462,7 @@ final class GameClientState implements ClientState {
             dialog.setHovered(null);
         }
 
-        Widget control = dialog.getHovered();
+        Widget control = dialog.findHovered();
         ConsoleDialog hovered = this.consoleDialogs.get(dialog);
 
         if (hovered != null && hovered.getLayout() == layout.getCommandButtons() && control != null && control.getId() >= 1 &&
@@ -553,7 +553,7 @@ final class GameClientState implements ClientState {
                 yield false;
             }
             case BUTTON_PRESSED, BUTTON_RELEASED -> {
-                PointerButton button = event.getButton();
+                PointerButton button = event.findButton();
                 boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
                 yield button != null && (this.handleInterfaceButton(button, pressed, event.getModifiers()) || this.handleViewButton(button, pressed));
@@ -1018,7 +1018,7 @@ final class GameClientState implements ClientState {
     private void beginDrag(@NotNull PointerDrag drag) {
         PointerCapture capture = this.findCapture();
 
-        if (capture != null && capture.getDrag() != drag) {
+        if (capture != null && capture.findDrag() != drag) {
             capture.begin(drag);
         }
     }
@@ -1031,7 +1031,7 @@ final class GameClientState implements ClientState {
     private void cancelDrag(@NotNull PointerDrag drag) {
         PointerCapture capture = this.findCapture();
 
-        if (capture != null && capture.getDrag() == drag) {
+        if (capture != null && capture.findDrag() == drag) {
             capture.cancel();
         }
     }
@@ -1155,7 +1155,7 @@ final class GameClientState implements ClientState {
      * @return {@code true} if a plugin consumed the button's press, the seek bar or the Messaging list took the button, {@code false} otherwise
      */
     private boolean handleLeadingButton(@NotNull InputEvent event) {
-        PointerButton button = event.getButton();
+        PointerButton button = event.findButton();
 
         if (button == null) {
             return false;

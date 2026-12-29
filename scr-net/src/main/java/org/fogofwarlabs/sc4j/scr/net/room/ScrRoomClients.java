@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
@@ -32,16 +33,17 @@ public final class ScrRoomClients {
      * @param playerName the player's name
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
+     * @param files      the files of the mod, among which the map of a joiner's saved game is found
      * @return the created {@link ScrRoomClient} instance
      */
     public static @NotNull ScrRoomClient open(@NotNull WorkScope work,
                                               @NotNull String playerName,
                                               @NotNull NetworkProvider network,
-                                              @NotNull MapFolders mapFolders) {
+                                              @NotNull MapFolders mapFolders, @NotNull ModFiles files) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
 
         if (rules == null) {
-            return LanClient.open(work, playerName, network, mapFolders);
+            return LanClient.open(work, playerName, network, mapFolders, files);
         }
 
         if (network instanceof BeaconLinkProvider provider) {
@@ -58,7 +60,7 @@ public final class ScrRoomClients {
 
         LOGGER.warning("ENGINE ROOM: the network {0} plays no engine rooms; its games use the native lobby.", network);
 
-        return LanClient.open(work, playerName, network, mapFolders);
+        return LanClient.open(work, playerName, network, mapFolders, files);
     }
 
 

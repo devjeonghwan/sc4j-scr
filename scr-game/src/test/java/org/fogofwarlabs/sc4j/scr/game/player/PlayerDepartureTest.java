@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
@@ -302,7 +303,7 @@ final class PlayerDepartureTest {
     @RequiresInstallation
     @Test
     void remove_player_should_set_departed_types_under_every_victory_condition() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int victoryCondition : new int[]{
                     VictoryCondition.MELEE.getValue(),
                     VictoryCondition.ONE_ON_ONE.getValue(),
@@ -438,7 +439,7 @@ final class PlayerDepartureTest {
     void replay_awards_the_remaining_player_victory_and_continues_to_its_end() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);
@@ -502,7 +503,7 @@ final class PlayerDepartureTest {
     void replay_applies_relation_commands_and_neutralizes_the_leaving_player() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);

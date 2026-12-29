@@ -313,7 +313,7 @@ public final class ScrRoomRules implements RoomRules {
      * Applies the pending follow-ups to a room as the host.
      */
     private @NotNull RoomState applyFollowUps(@NotNull RoomState room) {
-        RoomMember host = room.getHost();
+        RoomMember host = room.findHost();
         RoomState changed = room;
 
         if (host == null) {
@@ -416,7 +416,7 @@ public final class ScrRoomRules implements RoomRules {
     private @Nullable RoomChange applyFaction(@NotNull LobbyTable changedTable, @NotNull RoomState room, int ownIndex,
                                               @NotNull RoomChange.SetFaction change) {
         RoomSlot slot = room.findSlot(change.getSlotIndex());
-        int race = ScrRoomTable.getRace(change.getFaction());
+        int race = ScrRoomTable.getRace(change.findFaction());
 
         if (slot == null || ownIndex < 0 || !changedTable.isRaceChangeAllowed(this.table.getOptions(), slot.getIndex(), race, ownIndex, false)) {
             return null;
@@ -424,7 +424,7 @@ public final class ScrRoomRules implements RoomRules {
 
         changedTable.applyRaceRequest(this.table.getOptions(), slot.getIndex(), race);
 
-        return RoomChange.faction(slot, change.getFaction());
+        return RoomChange.faction(slot, change.findFaction());
     }
 
     /**
@@ -498,7 +498,7 @@ public final class ScrRoomRules implements RoomRules {
 
             Faction faction = ScrRoomTable.findFaction(record.getRace());
 
-            if (!Objects.equals(faction, slot.getFaction())) {
+            if (!Objects.equals(faction, slot.findFaction())) {
                 changes.add(RoomChange.faction(slot, faction));
             }
 

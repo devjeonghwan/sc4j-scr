@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -8,7 +9,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Holds an opened StarCraft: Remastered installation: its CASC storage, its game data ({@link GameData}: the DAT tables, the iscript and the
@@ -28,7 +28,7 @@ public final class ScrInstallation implements AutoCloseable {
      * @return the created {@link ScrInstallation} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
      */
-    public static @NotNull ScrInstallation open(@NotNull Path directory, @NotNull ComputeLane compute) throws IOException {
+    public static @NotNull ScrInstallation open(@NotNull LocalFolder directory, @NotNull ComputeLane compute) throws IOException {
         CascStorage storage = CascStorage.open(directory, compute);
 
         try {
@@ -45,7 +45,7 @@ public final class ScrInstallation implements AutoCloseable {
     }
 
 
-    private final @NotNull Path directory;
+    private final @NotNull LocalFolder directory;
 
     private final @NotNull CascStorage storage;
     private final @NotNull GameData gameData;
@@ -53,7 +53,7 @@ public final class ScrInstallation implements AutoCloseable {
 
     private boolean closed;
 
-    private ScrInstallation(@NotNull Path directory, @NotNull CascStorage storage, @NotNull GameData gameData) {
+    private ScrInstallation(@NotNull LocalFolder directory, @NotNull CascStorage storage, @NotNull GameData gameData) {
         this.directory = directory;
 
         this.storage   = storage;
@@ -66,7 +66,7 @@ public final class ScrInstallation implements AutoCloseable {
     /**
      * @return the installation folder
      */
-    public @NotNull Path getDirectory() {
+    public @NotNull LocalFolder getDirectory() {
         return this.directory;
     }
 

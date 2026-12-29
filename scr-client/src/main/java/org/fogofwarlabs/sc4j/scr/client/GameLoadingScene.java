@@ -31,21 +31,26 @@ final class GameLoadingScene extends LoadingScene {
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
      * @return {@code true} if the loading scene goes on showing, {@code false} once it makes way for the scene
-     * @implSpec Prepares the scene, presents the frame of the queued load and runs it whole.
+     * @implSpec Prepares the scene, presents the frame of the queued load and runs it whole. While the load waits for the user's answer about
+     *         its files ({@link GameLoadTask}), the scene goes on showing that frame.
      */
     @Override
     protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
-        scene.prepare(this.getLoading());
+        LoadingService loading = this.getLoading();
 
-        try {
-            this.requireClient().presentFrame();
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
+        if (!loading.isLoading()) {
+            scene.prepare(loading);
+
+            try {
+                this.requireClient().presentFrame();
+            } catch (IOException exception) {
+                throw Exceptions.newUncheckedIOException(exception);
+            }
         }
 
-        this.getLoading().advance(LOADING_BUDGET_NANOSECONDS);
+        loading.advance(LOADING_BUDGET_NANOSECONDS);
 
-        return false;
+        return loading.isLoading();
     }
 
     /**
@@ -65,7 +70,7 @@ final class GameLoadingScene extends LoadingScene {
      */
     @Override
     void renderFrame() {
-        String title = this.getLoading().getTitle();
+        String title = this.getLoading().findTitle();
 
         if (title != null) {
             this.getMain().renderCaption(title);

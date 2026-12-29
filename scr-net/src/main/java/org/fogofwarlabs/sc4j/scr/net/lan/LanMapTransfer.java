@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
@@ -14,8 +16,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -184,11 +184,11 @@ public final class LanMapTransfer {
         private final int id;
         private final int size;
         private final int checksum;
-        private final @NotNull Path path;
+        private final @NotNull LocalFile path;
 
         private final @NotNull List<PlayerState> players;
 
-        private SharedFile(int id, int size, int checksum, @NotNull Path path) {
+        private SharedFile(int id, int size, int checksum, @NotNull LocalFile path) {
             this.id       = id;
             this.size     = size;
             this.checksum = checksum;
@@ -221,7 +221,7 @@ public final class LanMapTransfer {
         /**
          * @return the file
          */
-        public @NotNull Path getPath() {
+        public @NotNull LocalFile getPath() {
             return this.path;
         }
     }
@@ -262,7 +262,7 @@ public final class LanMapTransfer {
         private int bytes;
 
         private final byte @NotNull [] data;
-        private @Nullable Path file;
+        private @Nullable LocalFile file;
         private boolean downloading;
 
         private Transfer(int id, int owner, int size, int checksum) {
@@ -337,7 +337,7 @@ public final class LanMapTransfer {
         /**
          * @return the local file: the one found in the map folders, the shared one, or the downloaded one once written; {@code null} before
          */
-        public @Nullable Path getFile() {
+        public @Nullable LocalFile getFile() {
             return this.file;
         }
     }
@@ -357,12 +357,6 @@ public final class LanMapTransfer {
         return (int) ~crc.getValue();
     }
 
-    private static @NotNull String getFileName(@NotNull Path path) {
-        Path name = path.getFileName();
-
-        return name == null ? path.toString() : name.toString();
-    }
-
     /**
      * Creates a {@link MapFileMatch} instance that accepts a file of the given size whose {@link #calculateChecksum} is the given checksum,
      * whatever its name.
@@ -373,11 +367,11 @@ public final class LanMapTransfer {
      */
     public static @NotNull MapFileMatch createFileMatch(int size, int checksum) {
         return file -> {
-            if (Files.size(file) != Integer.toUnsignedLong(size)) {
+            if (file.getSize() != Integer.toUnsignedLong(size)) {
                 return false;
             }
 
-            byte[] contents = Files.readAllBytes(file);
+            byte[] contents = file.readAllBytes();
 
             return calculateChecksum(contents, contents.length) == checksum;
         };
@@ -396,12 +390,11 @@ public final class LanMapTransfer {
             return true;
         }
 
-        for (Path folder : folders.getReadFolders()) {
-            String separator = folder.getFileSystem().getSeparator();
-            String path = folder.toAbsolutePath().toString();
-            String folderPath = path.endsWith(separator) ? path : path + separator;
+        for (LocalFolder folder : folders.getReadFolders()) {
+            String path = folder.getLocation();
+            int separatorLength = path.endsWith("/") || path.endsWith("\\") ? 0 : 1;
 
-            if (folderPath.getBytes(StandardCharsets.UTF_8).length + nameLength < PATH_LIMIT) {
+            if (path.getBytes(StandardCharsets.UTF_8).length + separatorLength + nameLength < PATH_LIMIT) {
                 return true;
             }
         }
@@ -513,8 +506,8 @@ public final class LanMapTransfer {
      * @param path the file
      * @return the shared file, or {@code null} if it cannot be shared
      */
-    public @Nullable SharedFile share(@NotNull Path path) {
-        String name = getFileName(path);
+    public @Nullable SharedFile share(@NotNull LocalFile path) {
+        String name = path.getName();
 
         if (name.getBytes(StandardCharsets.UTF_8).length >= NAME_LIMIT || this.localPlayer == ProviderPeer.UNKNOWN_ID) {
             return null;
@@ -523,7 +516,7 @@ public final class LanMapTransfer {
         byte[] contents;
 
         try {
-            contents = Files.readAllBytes(path);
+            contents = path.readAllBytes();
         } catch (IOException exception) {
             LOGGER.warning("LAN MAP SHARE FAILED: " + exception.getMessage());
 
@@ -562,7 +555,7 @@ public final class LanMapTransfer {
 
         shared.players.addFirst(new PlayerState(player));
 
-        String name = getFileName(shared.path);
+        String name = shared.path.getName();
         byte[] encoded = name.getBytes(StandardCharsets.UTF_8);
 
         // The name and its NUL within 0x80 bytes, else nothing is sent.
@@ -789,11 +782,11 @@ public final class LanMapTransfer {
 
         this.transfers.addFirst(transfer);
 
-        Path local = this.findLocalFile(transfer);
+        LocalFile local = this.findLocalFile(transfer);
 
         if (local != null) {
             try {
-                byte[] contents = Files.readAllBytes(local);
+                byte[] contents = local.readAllBytes();
                 int length = Math.min(contents.length, size);
 
                 System.arraycopy(contents, 0, transfer.data, 0, length);
@@ -1112,7 +1105,7 @@ public final class LanMapTransfer {
      * @param transfer the transfer
      * @return the local copy, or {@code null} if none is found
      */
-    private @Nullable Path findLocalFile(@NotNull Transfer transfer) {
+    private @Nullable LocalFile findLocalFile(@NotNull Transfer transfer) {
         if (transfer.owner == this.localPlayer) {
             SharedFile shared = this.findShared(transfer.id);
 
@@ -1131,7 +1124,7 @@ public final class LanMapTransfer {
      * @return {@code true} if the file was written or found, {@code false} otherwise
      */
     private boolean writeDownloadedFile(@NotNull Transfer transfer) {
-        Path written;
+        LocalFile written;
 
         try {
             written = this.folders.saveFile(transfer.name, transfer.data);

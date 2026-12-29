@@ -249,7 +249,7 @@ final class ClientProfile implements ProfileSource {
         StringBuilder description = new StringBuilder();
 
         for (ProfileSection section : this.profile.getSections()) {
-            if (section.getParent() != null) {
+            if (section.findParent() != null) {
                 continue;
             }
 
@@ -350,7 +350,7 @@ final class ClientProfile implements ProfileSource {
     private void detachPacer() {
         SimulationPacer current = this.pacer;
 
-        if (current != null && current.getObserver() == this.pacerProfile) {
+        if (current != null && current.findObserver() == this.pacerProfile) {
             current.setObserver(null);
         }
 

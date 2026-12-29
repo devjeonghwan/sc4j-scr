@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -222,7 +223,7 @@ final class ScrTriggerSystemTest {
     void matches_native_melee_trigger_evaluation_cases() throws Exception {
         byte[] resource;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             resource = storage.readFile(MELEE_TRIGGERS_PATH);
         }
 
@@ -292,7 +293,7 @@ final class ScrTriggerSystemTest {
     void matches_native_all_players_record_registration_cases() throws Exception {
         byte[] resource;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             resource = storage.readFile(MELEE_TRIGGERS_PATH);
         }
 

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -14,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
@@ -85,6 +87,8 @@ public final class ClientContext implements AutoCloseable {
      * @param work          the client's work scope, which the engine client owns
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
+     * @param permissions   the permissions of the run
+     * @param network       the network of the run
      * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
      * @param locale        the text locale, for example {@code koKR}
      * @param layers        the client's layer stack, which holds the open dialogs
@@ -97,7 +101,8 @@ public final class ClientContext implements AutoCloseable {
      * @throws IOException if the renderer or the fonts cannot be loaded
      */
     public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull WorkScope work, @NotNull GraphicsDevice device,
-                                              @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation, @NotNull String locale,
+                                              @NotNull InstallLayout installLayout, @NotNull Permissions permissions, @NotNull NetworkAccess network,
+                                              @NotNull ScrInstallation installation, @NotNull String locale,
                                               @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
                                               @Nullable ClientAudio audio,
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
@@ -115,7 +120,7 @@ public final class ClientContext implements AutoCloseable {
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(platform, work, installLayout, installation, renderer, gameFonts, glueFonts,
+            return new ClientContext(platform, work, installLayout, permissions, network, installation, renderer, gameFonts, glueFonts,
                                      new GameCursor(resources, renderer), layers, surface, audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
@@ -137,6 +142,8 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull ClientPlatform platform;
     private final @NotNull WorkScope work;
     private final @NotNull InstallLayout installLayout;
+    private final @NotNull Permissions permissions;
+    private final @NotNull NetworkAccess network;
 
     private final @NotNull Map<Integer, InterfaceAssets> tilesetAssets;
 
@@ -245,6 +252,8 @@ public final class ClientContext implements AutoCloseable {
      * @param platform          the client platform the client runs on
      * @param work              the client's work scope, which the engine client owns
      * @param installLayout     the selected client directories
+     * @param permissions       the permissions of the run
+     * @param network           the network of the run
      * @param installation      the opened installation
      * @param interfaceRenderer the shared interface renderer
      * @param gameFonts         the game font set
@@ -258,7 +267,7 @@ public final class ClientContext implements AutoCloseable {
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
     private ClientContext(@NotNull ClientPlatform platform, @NotNull WorkScope work,
-                          @NotNull InstallLayout installLayout,
+                          @NotNull InstallLayout installLayout, @NotNull Permissions permissions, @NotNull NetworkAccess network,
                           @NotNull ScrInstallation installation,
                           @NotNull InterfaceRenderer interfaceRenderer,
                           @NotNull InterfaceFonts gameFonts, @NotNull InterfaceFonts glueFonts,
@@ -270,6 +279,8 @@ public final class ClientContext implements AutoCloseable {
         this.platform      = platform;
         this.work          = work;
         this.installLayout = installLayout;
+        this.permissions   = permissions;
+        this.network       = network;
 
         this.tilesetAssets = new HashMap<>();
 
@@ -366,6 +377,20 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull InstallLayout getInstallLayout() {
         return this.installLayout;
+    }
+
+    /**
+     * @return the permissions of the run, for asking ahead of a use
+     */
+    public @NotNull Permissions getPermissions() {
+        return this.permissions;
+    }
+
+    /**
+     * @return the network of the run, for the LAN
+     */
+    public @NotNull NetworkAccess getNetwork() {
+        return this.network;
     }
 
     /**

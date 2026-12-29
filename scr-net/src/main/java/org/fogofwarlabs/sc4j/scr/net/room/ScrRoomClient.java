@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -11,8 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -91,8 +90,8 @@ public interface ScrRoomClient extends AutoCloseable {
          * @return the created {@link HostedMap} instance
          * @throws IOException if the file cannot be read
          */
-        public static @NotNull HostedMap read(@NotNull Path path, @NotNull ChkFile scenario, @NotNull String name) throws IOException {
-            byte[] contents = Files.readAllBytes(path);
+        public static @NotNull HostedMap read(@NotNull LocalFile path, @NotNull ChkFile scenario, @NotNull String name) throws IOException {
+            byte[] contents = path.readAllBytes();
             long checksum = Integer.toUnsignedLong(LanMapTransfer.calculateChecksum(contents, contents.length));
             String md5;
 
@@ -106,7 +105,7 @@ public interface ScrRoomClient extends AutoCloseable {
         }
 
 
-        private final @NotNull Path path;
+        private final @NotNull LocalFile path;
         private final @NotNull ChkFile scenario;
 
         private final long fileSize;
@@ -125,7 +124,7 @@ public interface ScrRoomClient extends AutoCloseable {
          * @param md5      the file MD5 in upper case hex ({@code map_md5})
          * @param name     the scenario name
          */
-        public HostedMap(@NotNull Path path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
+        public HostedMap(@NotNull LocalFile path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
             this.path     = path;
             this.scenario = scenario;
 
@@ -139,7 +138,7 @@ public interface ScrRoomClient extends AutoCloseable {
         /**
          * @return the map file
          */
-        public @NotNull Path getPath() {
+        public @NotNull LocalFile getPath() {
             return this.path;
         }
 
@@ -265,7 +264,7 @@ public interface ScrRoomClient extends AutoCloseable {
      *
      * @return the map file, or {@code null} before the room's map transfer holds it
      */
-    @Nullable Path getMapPath();
+    @Nullable LocalFile getMapPath();
 
     /**
      * Sets the kind of the files a joiner searches its map folders for when an advertisement names a saved game. Takes effect for the next join.

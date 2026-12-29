@@ -1,8 +1,25 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
@@ -14,10 +31,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
@@ -27,6 +44,11 @@ import java.util.Map;
  */
 final class ClientOptionsTest {
     private static final int SMOKE_FRAME_LIMIT = 120;
+
+    private static final @NotNull String MANIFEST = """
+                                                    {"format": 1, "id": "options", "name": {"en": "Options"}, "version": "1.0.0", "engine": "%s",
+                                                     "entry": "org.example.EmptyMod"}
+                                                    """.formatted(EngineVersion.CURRENT);
 
     /**
      * The speed index of {@code x2}.
@@ -76,6 +98,20 @@ final class ClientOptionsTest {
      * The frame rate limit of {@code --max-fps 60}.
      */
     private static final int RUN_FRAME_RATE_LIMIT = 60;
+
+    /**
+     * Registers nothing.
+     */
+    private static final class EmptyMod implements Mod {
+        @Override
+        public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
 
     @Test
     void create_should_inspect_map_only_with_inspect_map_or_focus_unit() throws SettingValuesException {
@@ -131,9 +167,9 @@ final class ClientOptionsTest {
                                                                    "--hidden", "--frames", "3",
                                                                    "--screenshot", "test output/frame.png", "--focus-unit", "14");
 
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("game data"), options.getGameDirectory());
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("recordings/test game.rep"), options.getReplayPath());
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("test output/frame.png"), options.getScreenshotPath());
+        Assertions.assertEquals(options.getInstallLayout().getRoot().getFolder("game data"), options.getGameDirectory());
+        Assertions.assertEquals(options.getInstallLayout().getRoot().getFile("recordings/test game.rep"), options.getReplayPath());
+        Assertions.assertEquals(options.getInstallLayout().getRoot().getFile("test output/frame.png"), options.getScreenshotPath());
         Assertions.assertEquals(3, options.getFrameLimit());
         Assertions.assertEquals(14, options.getFocusUnit());
         Assertions.assertTrue(options.isHidden());
@@ -270,13 +306,44 @@ final class ClientOptionsTest {
         ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
                                                                    "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png");
 
-        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
-        Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
-        Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("game data")), options.getGameDirectory());
+        Assertions.assertEquals(LocalFile.of(Path.of("recordings/game.rep")), options.getReplayPath(), "the file of the launch request");
+        Assertions.assertEquals(LocalFile.of(root.resolve("captures/frame.png")), options.getScreenshotPath());
 
         ClientOptions absolute = ClientLaunchScenario.createOptions(layout, null, "--replay", absoluteReplay.toString());
 
-        Assertions.assertEquals(absoluteReplay, absolute.getReplayPath());
+        Assertions.assertEquals(LocalFile.of(absoluteReplay), absolute.getReplayPath());
+    }
+
+    @Test
+    void settle_permissions_should_allow_typed_files_and_ask_only_for_the_network_of_a_lan_game(@TempDir @NotNull Path folder) throws Exception {
+        String map = folder.resolve("outside").resolve("game.scm").toString();
+        String screenshot = folder.resolve("outside").resolve("frame.png").toString();
+        String notTyped = folder.resolve("outside").resolve("game.rep").toString();
+        List<Permission> asked = new ArrayList<>();
+        PermissionPrompt prompt = permissions -> {
+            asked.addAll(permissions);
+
+            return CompletableFuture.completedFuture(permissions);
+        };
+        ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
+        ModHostOptions options = ScrModTestResources.createOptions(folder.resolve("install"), manifest, prompt)
+                                                    .setArguments(List.of("--melee", map, "--lan", "--screenshot", screenshot))
+                                                    .setArgumentsTyped(true).build();
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(manifest, new EmptyMod()), options)) {
+            SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, Map.of("melee", map, "lan", true, "screenshot", screenshot,
+                                                                                                "save", notTyped));
+
+            ClientOptions.settlePermissions(launchOptions, host.getRun().getContext());
+
+            Permissions permissions = host.getRun().getContext().getPermissions();
+
+            Assertions.assertEquals(List.of(Permission.ofNetwork()), asked);
+            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofReadFile(map)));
+            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofWriteFile(screenshot)));
+            Assertions.assertEquals(PermissionStatus.UNDECIDED, permissions.getStatus(Permission.ofWriteFile(notTyped)), "an option nobody typed");
+        }
     }
 
     @Test
@@ -287,10 +354,10 @@ final class ClientOptionsTest {
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertSame(layout, options.getInstallLayout());
-        Assertions.assertEquals(layout.getRoot().resolve("game data"), options.getGameDirectory());
+        Assertions.assertEquals(layout.getRoot().getFolder("game data"), options.getGameDirectory());
         Assertions.assertTrue(options.getOptionStore().getOptions().toSavedValues().isEmpty(), "a run without options starts from the defaults");
         Assertions.assertNotNull(melee);
-        Assertions.assertEquals(layout.getMapDirectory().resolve("game.scm"), melee.getMap());
+        Assertions.assertEquals(layout.getMapDirectory().getFile("game.scm"), melee.getMap());
     }
 
     @Test
@@ -301,16 +368,16 @@ final class ClientOptionsTest {
                                                                    "--save", "replays/game.rep");
         ClientOptions.Melee melee = options.getMelee();
 
-        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("game data")), options.getGameDirectory());
         Assertions.assertNotNull(melee);
-        Assertions.assertEquals(root.resolve("maps/game.scx"), melee.getMap());
-        Assertions.assertEquals(root.resolve("replays/game.rep"), melee.getSave());
+        Assertions.assertEquals(LocalFile.of(root.resolve("maps/game.scx")), melee.getMap());
+        Assertions.assertEquals(LocalFile.of(root.resolve("replays/game.rep")), melee.getSave());
 
         ClientOptions campaign = ClientLaunchScenario.createOptions(layout, null, "--campaign", "bw-terran-1");
         ClientOptions.Melee campaignGame = campaign.getMelee();
 
         Assertions.assertNotNull(campaignGame);
-        Assertions.assertEquals(Path.of("bw-terran-1"), campaignGame.getMap());
+        Assertions.assertNull(campaignGame.getMap(), "a mission has no map file");
         Assertions.assertEquals("bw-terran-1", campaignGame.getCampaign());
     }
 
@@ -553,24 +620,20 @@ final class ClientOptionsTest {
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(fromOptions.getInstallLayout().getRoot().resolve("games").resolve("SC"), fromOptions.getGameDirectory());
+        Assertions.assertEquals(fromOptions.getInstallLayout().getRoot().getFolder("games/SC"), fromOptions.getGameDirectory());
         Assertions.assertEquals("option paths.data", fromOptions.getDataDirectory().getSource());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--data", "other");
 
-        Assertions.assertEquals(overridden.getInstallLayout().getRoot().resolve("other"), overridden.getGameDirectory());
+        Assertions.assertEquals(overridden.getInstallLayout().getRoot().getFolder("other"), overridden.getGameDirectory());
         Assertions.assertEquals("--data", overridden.getDataDirectory().getSource());
 
         // Without --data or paths.data: -Dsc4j.data (set by the build for tests) or <install root>/data.
         ClientOptions none = ClientLaunchScenario.createOptions(layout, null);
         String property = System.getProperty(InstallLayout.DATA_PROPERTY, "");
-        Path expectedDirectory = property.isBlank() ? none.getInstallLayout().getRoot().resolve("data") : Path.of(property);
+        Path expectedDirectory = Path.of("").toAbsolutePath().resolve(property.isBlank() ? "data" : property).normalize();
 
-        if (!expectedDirectory.isAbsolute()) {
-            expectedDirectory = none.getInstallLayout().getRoot().resolve(expectedDirectory).normalize();
-        }
-
-        Assertions.assertEquals(expectedDirectory, none.getGameDirectory());
+        Assertions.assertEquals(LocalFolder.of(expectedDirectory), none.getGameDirectory());
     }
 
     @Test

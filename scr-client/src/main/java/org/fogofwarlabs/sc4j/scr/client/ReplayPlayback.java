@@ -305,7 +305,7 @@ public final class ReplayPlayback {
             current.setMaximumTicksPerUpdate(maximumTicksPerUpdate);
         }
 
-        if (current.getUntimedTicks() != null) {
+        if (current.findUntimedTicks() != null) {
             current.setUntimedTicks(null);
         }
 

@@ -15,7 +15,6 @@ import org.fogofwarlabs.screcorder.sample.Sample;
 import org.fogofwarlabs.screcorder.sample.SampleDefinition;
 import org.fogofwarlabs.screcorder.sample.SampleDefinitions;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,8 +28,9 @@ import java.util.*;
  * <p>
  * The pair is consistent when the replay digest that the recording requested (its metadata) equals the SHA-256 of the replay next to it. The replay
  * is simulated once (the shared run of {@link InstallationTestResources#getReplayRun(Path)}); at every recorded marker-stable frame the comparison
- * samples present in the recording are projected ({@link GameSampleCheck}) and their digests compared. Frames missing from the recording (thinning,
- * missed or inconsistent frames) are not compared, nor is frame {@code 0}, which the native game shows while it is still loading. The replay session
+ * samples ({@link SampleDefinitions#getComparisonDefinitions()}) are projected ({@link GameSampleCheck}) and their digests compared. Frames missing
+ * from the recording (thinning, missed or inconsistent frames) are not compared, nor is frame {@code 0}, which the native game shows while it is
+ * still loading. A recording without a frame to compare, or without one of the comparison samples in such a frame, is invalid. The replay session
  * values of the {@code triggers} sample are those observed in native replay playback: local and storm player {@code 0}, multiplayer flag {@code 0},
  * replay flag {@code 1}. The result is the first differing frame of every sample that differs; the pseudo-sample {@value #SIMULATION} names the frame
  * where the simulation stopped before the recording did.
@@ -106,9 +106,9 @@ final class NativeRecordingCheck {
 
     private static final class RecordedFrame {
         private final long frame;
-        private final byte @NotNull [] @Nullable [] digests;
+        private final byte @NotNull [] @NotNull [] digests;
 
-        private RecordedFrame(long frame, byte @NotNull [] @Nullable [] digests) {
+        private RecordedFrame(long frame, byte @NotNull [] @NotNull [] digests) {
             this.frame   = frame;
             this.digests = digests;
         }
@@ -121,9 +121,9 @@ final class NativeRecordingCheck {
         }
 
         /**
-         * @return the recorded digest of every comparison sample in definition order, {@code null} where the sample was not available
+         * @return the recorded digest of every comparison sample in definition order
          */
-        private byte @NotNull [] @Nullable [] getDigests() {
+        private byte @NotNull [] @NotNull [] getDigests() {
             return this.digests;
         }
     }
@@ -152,10 +152,6 @@ final class NativeRecordingCheck {
         String stop = NONE;
 
         for (RecordedFrame recorded : frames) {
-            if (recorded.getFrame() < FIRST_COMPARED_FRAME) {
-                continue;
-            }
-
             if (recorded.getFrame() > lastFrame) {
                 break;
             }
@@ -163,16 +159,10 @@ final class NativeRecordingCheck {
             try {
                 run.inspect((int) recorded.getFrame(), game -> {
                     for (int index = 0; index < definitions.size(); index++) {
-                        byte[] expected = recorded.getDigests()[index];
-
-                        if (expected == null) {
-                            continue;
-                        }
-
                         SampleDefinition<?> definition = definitions.get(index);
                         byte[] actual = sampleCheck.digest(definition, game);
 
-                        if (actual == null || !Arrays.equals(expected, actual)) {
+                        if (actual == null || !Arrays.equals(recorded.getDigests()[index], actual)) {
                             first.putIfAbsent(definition.getName(), recorded.getFrame());
                             differing.merge(definition.getName(), 1L, Long::sum);
 
@@ -222,11 +212,16 @@ final class NativeRecordingCheck {
                 }
             }
 
+            if (!definitions.containsAll(SampleDefinitions.getComparisonDefinitions())) {
+                throw Exceptions.newIllegalStateException("The recording {0} holds only the comparison samples {1}.",
+                                                          recording.getFileName(), definitions.stream().map(SampleDefinition::getName).toList());
+            }
+
             SampleDigester digester = new SampleDigester();
             Frame frame;
 
             while ((frame = reader.readNextFrame()) != null) {
-                if (frame.getConsistency() != CaptureConsistency.MARKER_STABLE) {
+                if (frame.getConsistency() != CaptureConsistency.MARKER_STABLE || frame.getFrameNumber() < FIRST_COMPARED_FRAME) {
                     continue;
                 }
 
@@ -236,13 +231,22 @@ final class NativeRecordingCheck {
                     SampleDefinition<?> definition = definitions.get(index);
                     SampleObservation observation = frame.getSampleObservation(definition.getSampleClass());
 
-                    if (observation.getStatus() == SampleStatus.AVAILABLE) {
-                        // A VALUES recording (local diagnosis) is digested here exactly as a DIGEST recording stores it.
-                        digests[index] = observation.getDigest() != null ? observation.getDigest() : digestValue(digester, definition, frame);
+                    if (observation.getStatus() != SampleStatus.AVAILABLE) {
+                        String frameNumber = Long.toString(frame.getFrameNumber());
+
+                        throw Exceptions.newIllegalStateException("Frame {0} of the recording {1} has no {2} sample.",
+                                                                  frameNumber, recording.getFileName(), definition.getName());
                     }
+
+                    // A VALUES recording (local diagnosis) is digested here exactly as a DIGEST recording stores it.
+                    digests[index] = observation.getDigest() != null ? observation.getDigest() : digestValue(digester, definition, frame);
                 }
 
                 frames.add(new RecordedFrame(frame.getFrameNumber(), digests));
+            }
+
+            if (frames.isEmpty()) {
+                throw Exceptions.newIllegalStateException("The recording {0} has no stable frame to compare.", recording.getFileName());
             }
 
             RecordSummary summary = reader.getSummary();

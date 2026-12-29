@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
@@ -222,7 +223,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void a_leave_records_leave_game_at_the_same_frame_on_every_other_peer() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 2, 1}, GAME_NAME);
             int leaving = 1;
             int leavingId = scenario.getLiveGame(leaving).getLocalPlayerId();
@@ -260,7 +261,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void a_pause_and_its_resume_hold_every_peer_at_the_same_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{1, 0}, GAME_NAME);
 
             scenario.runTicks(PAUSE_TICK);
@@ -290,7 +291,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void a_speed_override_runs_the_turn_steps_of_the_native_turn_wait_budget() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 1}, OVERRIDE_GAME_NAME);
 
             scenario.runTicks(LAST_TICK);
@@ -323,7 +324,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void the_waiting_dialog_shows_a_silent_peer_until_drop_players_drops_it() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 1}, GAME_NAME);
             LiveGame waiting = scenario.getLiveGame(0);
             int silentId = scenario.getLiveGame(1).getLocalPlayerId();
@@ -373,7 +374,7 @@ final class ScrSessionLoopTest {
      * @throws IOException if the installation cannot be read
      */
     private void playMoves(int @NotNull [] playerIds) throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, playerIds, GAME_NAME);
 
             scenario.runTicks(COMMAND_TICK);

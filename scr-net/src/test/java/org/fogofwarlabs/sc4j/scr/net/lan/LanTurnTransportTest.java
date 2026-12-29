@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -15,13 +16,15 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -29,9 +32,9 @@ import java.util.*;
  * countdown, dropping and leaving, the wait rule holds and the game's keep-alive interval.
  */
 final class LanTurnTransportTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress SECOND_JOINER = new InetSocketAddress("192.168.0.3", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress SECOND_JOINER = NetworkAddress.parse("192.168.0.3", GameProxySocket.GAME_PORT);
 
     private static final int CLOCK_BASE = 10_000_000;
     private static final int HOST_PLAYER = 0;
@@ -90,10 +93,10 @@ final class LanTurnTransportTest {
     private static final byte DROPPED_REASON = 6;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final @NotNull ProviderPacket packet;
 
-        private Datagram(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet) {
+        private Datagram(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -169,7 +172,7 @@ final class LanTurnTransportTest {
          * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
          */
         @Override
-        public @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+        public @NotNull ConnectionState getConnectionState(@NotNull NetworkAddress address) {
             return this.connectionState;
         }
 
@@ -257,6 +260,11 @@ final class LanTurnTransportTest {
      * @param waiting the waiting state
      * @return {@code true} if an awaited participant's connection is {@link ConnectionState#CONNECTING}, {@code false} otherwise
      */
+    private static @NotNull LanClient openClient(@NotNull NetworkProvider network, @NotNull Path folder) {
+        return LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER),
+                              TestModAccess.createAllowing(folder).getFiles());
+    }
+
     private static boolean isConnecting(@NotNull WaitingState waiting) {
         for (LockstepPeer peer : waiting.getAwaitedPeers()) {
             if (waiting.getConnectionState(peer) == ConnectionState.CONNECTING) {
@@ -280,11 +288,11 @@ final class LanTurnTransportTest {
     /**
      * The datagrams waiting at each machine's address.
      */
-    private final @NotNull Map<@NotNull InetSocketAddress, @NotNull ArrayDeque<Datagram>> inboxes;
+    private final @NotNull Map<@NotNull NetworkAddress, @NotNull ArrayDeque<Datagram>> inboxes;
     /**
      * The machines whose datagrams are lost.
      */
-    private final @NotNull Set<@NotNull InetSocketAddress> silent;
+    private final @NotNull Set<@NotNull NetworkAddress> silent;
 
     private final @NotNull List<@NotNull Integer> hostPings;
     private final @NotNull List<@NotNull Integer> joinerPings;
@@ -307,7 +315,7 @@ final class LanTurnTransportTest {
         this.secondJoiner = this.createSession(SECOND_JOINER, new ArrayList<>());
     }
 
-    private @NotNull ProviderSession createSession(@NotNull InetSocketAddress source, @NotNull List<@NotNull Integer> pings) {
+    private @NotNull ProviderSession createSession(@NotNull NetworkAddress source, @NotNull List<@NotNull Integer> pings) {
         this.inboxes.put(source, new ArrayDeque<>());
 
         return new ProviderSession((address, packet) -> {
@@ -327,10 +335,10 @@ final class LanTurnTransportTest {
     }
 
     private void deliver() {
-        Map<InetSocketAddress, ProviderSession> sessions = Map.of(HOST, this.host, JOINER, this.joiner, SECOND_JOINER, this.secondJoiner);
+        Map<NetworkAddress, ProviderSession> sessions = Map.of(HOST, this.host, JOINER, this.joiner, SECOND_JOINER, this.secondJoiner);
 
         while (this.inboxes.values().stream().anyMatch(inbox -> !inbox.isEmpty())) {
-            for (Map.Entry<InetSocketAddress, ProviderSession> session : sessions.entrySet()) {
+            for (Map.Entry<NetworkAddress, ProviderSession> session : sessions.entrySet()) {
                 ArrayDeque<Datagram> inbox = this.inboxes.get(session.getKey());
 
                 for (Datagram datagram = inbox.poll(); datagram != null; datagram = inbox.poll()) {
@@ -470,7 +478,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(HOST_PLAYER, turns.get(1).getPeer().getNumber());
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
         Assertions.assertFalse(transport.hasLeft());
-        Assertions.assertNull(transport.getLocalDeparture(), "a press of the responding majority keeps the local player in the game");
+        Assertions.assertNull(transport.findLocalDeparture(), "a press of the responding majority keeps the local player in the game");
     }
 
     @Test
@@ -484,12 +492,12 @@ final class LanTurnTransportTest {
 
         this.waitForSilentJoiners(transport, List.of(this.joiner, this.secondJoiner));
 
-        Assertions.assertNull(transport.getLocalDeparture());
+        Assertions.assertNull(transport.findLocalDeparture());
 
         // One of three players responds: the press leaves instead of dropping the two others.
         transport.dropWaitingPeers();
 
-        PeerDeparture departure = transport.getLocalDeparture();
+        PeerDeparture departure = transport.findLocalDeparture();
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -503,12 +511,12 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void drop_press_while_the_local_network_is_offline_leaves_the_game() {
+    void drop_press_while_the_local_network_is_offline_leaves_the_game(@TempDir @NotNull Path folder) {
         this.joinClients();
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = openClient(network, folder)) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             this.waitForSilentJoiners(transport, List.of(this.joiner));
@@ -518,7 +526,7 @@ final class LanTurnTransportTest {
 
             transport.dropWaitingPeers();
 
-            PeerDeparture departure = transport.getLocalDeparture();
+            PeerDeparture departure = transport.findLocalDeparture();
 
             Assertions.assertNotNull(departure);
             Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -528,12 +536,12 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void native_wait_policy_counts_down_while_an_awaited_player_connects() {
+    void native_wait_policy_counts_down_while_an_awaited_player_connects(@TempDir @NotNull Path folder) {
         this.joinClients();
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = openClient(network, folder)) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             network.connectionState = ConnectionState.CONNECTING;
@@ -546,12 +554,12 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void wait_policy_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap() {
+    void wait_policy_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap(@TempDir @NotNull Path folder) {
         this.joinClients();
 
         OfflineNetwork network = new OfflineNetwork();
 
-        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (LanClient client = openClient(network, folder)) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
             network.connectionState = ConnectionState.CONNECTING;
@@ -625,7 +633,7 @@ final class LanTurnTransportTest {
 
         Assertions.assertTrue(joinerTransport.hasLeft());
 
-        PeerDeparture departure = joinerTransport.getLocalDeparture();
+        PeerDeparture departure = joinerTransport.findLocalDeparture();
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -658,7 +666,7 @@ final class LanTurnTransportTest {
         this.joinClients();
 
         LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
-        WaitingState waiting = transport.getWaitingState();
+        WaitingState waiting = transport.findWaitingState();
         LockstepPeer joinerPeer = NetworkPeerUtils.getPeer(JOINER_PLAYER);
 
         this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});

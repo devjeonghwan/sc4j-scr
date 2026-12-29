@@ -114,7 +114,7 @@ public final class InputMethod implements CompositionState {
             return 0;
         }
 
-        Locale locale = binding.method.getCompositionLocale();
+        Locale locale = binding.method.findCompositionLocale();
 
         return locale == null ? 0 : getInputLanguage(locale);
     }
@@ -170,7 +170,7 @@ public final class InputMethod implements CompositionState {
      * @return {@code true} if an edit control took the event, {@code false} without a bound input method, while no edit control takes text and for another event
      */
     public static boolean handleComposition(@NotNull InputEvent event) {
-        TextComposition composition = event.getComposition();
+        TextComposition composition = event.findComposition();
 
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && showComposition(composition);

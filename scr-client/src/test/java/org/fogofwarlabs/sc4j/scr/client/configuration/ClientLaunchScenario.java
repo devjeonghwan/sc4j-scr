@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,7 +23,6 @@ import java.util.Map;
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
-    private static final @NotNull String MOD_ID = "scr";
 
     /**
      * Creates the client's folders in the files of the mod whose storage folder is given.
@@ -31,9 +31,7 @@ public final class ClientLaunchScenario {
      * @return the created {@link InstallLayout} instance
      */
     public static @NotNull InstallLayout createLayout(@NotNull Path storage) {
-        ModFiles files = org.fogofwarlabs.sc4j.install.InstallLayout.of(storage).getModFiles(MOD_ID).withStorageDirectory(storage);
-
-        return InstallLayout.of(files);
+        return InstallLayout.of(TestModAccess.createAllowing(storage).getFiles());
     }
 
     /**
@@ -88,7 +86,7 @@ public final class ClientLaunchScenario {
         Map<String, Object> values = SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES, optionArguments);
         SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, values);
 
-        return ClientOptions.create(launchOptions, replay, inputScripted, layout, run);
+        return ClientOptions.create(launchOptions, replay == null ? null : LocalFile.of(replay), inputScripted, layout, run);
     }
 
     private ClientLaunchScenario() {

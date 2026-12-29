@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
@@ -35,8 +38,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -404,6 +407,10 @@ public final class GameLobbyScreen extends GlueScreen {
 
     private final @NotNull MapPreviewTexture preview;
     private @Nullable MapInformation map;
+    /**
+     * The user's answer to the question whether the client may read the map file, or {@code null} before the file is known.
+     */
+    private @Nullable CompletableFuture<@NotNull PermissionStatus> mapAnswer;
 
     private long countdownStart;
     /**
@@ -458,8 +465,9 @@ public final class GameLobbyScreen extends GlueScreen {
         this.lineKinds     = new int[TEAM_LINES];
         this.lineCount     = 0;
 
-        this.preview = new MapPreviewTexture();
-        this.map     = null;
+        this.preview   = new MapPreviewTexture();
+        this.map       = null;
+        this.mapAnswer = null;
 
         this.countdownStart   = -1;
         this.startRequested   = false;
@@ -666,18 +674,27 @@ public final class GameLobbyScreen extends GlueScreen {
 
     /**
      * Reads the lobby's map information once the map file is known: at once for the host, for a joiner when the map transfer found the map in the map
-     * folders or finished downloading it ({@link ScrRoomClient#getMapPath()}).
+     * folders or finished downloading it ({@link ScrRoomClient#getMapPath()}). The map of a saved game may lie outside the map folders: it is
+     * read once the user allowed it.
      *
      * @param client the room client, or {@code null} without one
      */
     private void loadMap(@Nullable ScrRoomClient client) {
-        Path mapPath = client == null || this.map != null ? null : client.getMapPath();
+        LocalFile mapPath = client == null || this.map != null ? null : client.getMapPath();
 
         if (mapPath == null) {
             return;
         }
 
         GlueContext glueContext = this.getContext();
+
+        if (this.mapAnswer == null) {
+            this.mapAnswer = glueContext.getPermissions().request(Permission.ofReadFile(mapPath.getLocation()));
+        }
+
+        if (this.mapAnswer.getNow(PermissionStatus.UNDECIDED) != PermissionStatus.GRANTED) {
+            return;
+        }
 
         try {
             this.map = MapInformation.read(mapPath, glueContext.isMapCompatibility());
@@ -702,7 +719,8 @@ public final class GameLobbyScreen extends GlueScreen {
         ScrRoomClient client;
 
         try {
-            client = ScrRoomClients.open(work, glueContext.getPlayerName(), LocalNetworkProvider.open(work), mapFolders);
+            client = ScrRoomClients.open(work, glueContext.getPlayerName(), LocalNetworkProvider.open(work, glueContext.getNetwork()),
+                                         mapFolders, glueContext.getInstallLayout().getFiles());
         } catch (IOException | IllegalArgumentException exception) {
             LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
 
@@ -1319,7 +1337,7 @@ public final class GameLobbyScreen extends GlueScreen {
         glueContext.setLanLaunch(null);
         // A saved game starts from the local player's own file, whose map it holds (no map transfer).
         SavedGame saved = client.getSavedGame();
-        Path mapPath = saved != null ? saved.getFile() : client.getMapPath();
+        LocalFile mapPath = saved != null ? saved.getFile() : client.getMapPath();
 
         if (mapPath == null) {
             this.fail(glueContext.getNetworkText().get(GameListScreen.JOIN_ERROR_KEY));

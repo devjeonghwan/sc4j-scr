@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
@@ -39,7 +42,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,7 +52,7 @@ import java.util.*;
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class LanEudSessionMapsTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
     /**
      * The options of a Use Map Settings LAN game.
      */
@@ -227,7 +229,7 @@ final class LanEudSessionMapsTest {
     void map_runs_as_a_one_human_lan_game_with_lan_session_values_and_no_eud_failure(@NotNull String name) throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             LiveGame live = lanGame.live;
             ReplayRuntime runtime = lanGame.runtime;
@@ -284,7 +286,7 @@ final class LanEudSessionMapsTest {
     void snake_map_choice_squares_stay_on_the_centered_screen() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(SNAKE_MAP);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             Game game = lanGame.game;
             LocalView view = game.getInterfaceLink().getLocalView();
@@ -385,7 +387,7 @@ final class LanEudSessionMapsTest {
     void snow_map_starts_its_first_stage_as_a_one_human_lan_game() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(SNOW_MAP);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             Game game = lanGame.game;
             LocalView view = game.getInterfaceLink().getLocalView();
@@ -447,12 +449,12 @@ final class LanEudSessionMapsTest {
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         LiveGame live = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, "player", ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST),
                                      SINGLE_PLAYER_SEED);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                                  data,
                                                                  live.getLocalPlayer(), false,
@@ -461,7 +463,7 @@ final class LanEudSessionMapsTest {
             Game game = runtime.getGame();
 
             this.prepareLocalInterface(game);
-            runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+            runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
             live.startSession(game, runtime.getFrameTiming());
             runtime.start(0);
 
@@ -514,7 +516,7 @@ final class LanEudSessionMapsTest {
      */
     private @NotNull LanGame startLanGame(@NotNull GameData data, @NotNull Path mapPath) throws Exception {
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
@@ -580,7 +582,7 @@ final class LanEudSessionMapsTest {
         Game game = runtime.getGame();
 
         this.prepareLocalInterface(game);
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
         runtime.start(0);

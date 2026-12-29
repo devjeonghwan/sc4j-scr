@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange;
@@ -38,7 +39,6 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.function.IntSupplier;
 
@@ -1248,7 +1248,7 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * @return the local map file of the game: the host's shared map, or the joiner's copy once its transfer from the host holds the whole file (found in the map folders or downloaded), or {@code null} otherwise
      */
-    public @Nullable Path getMapFile() {
+    public @Nullable LocalFile getMapFile() {
         LanMapTransfer.SharedFile shared = this.sharedMap;
 
         if (shared != null) {
@@ -1836,7 +1836,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param file the map file
      * @return {@code true} if the file is shared, {@code false} otherwise
      */
-    public boolean shareMap(@NotNull Path file) {
+    public boolean shareMap(@NotNull LocalFile file) {
         if (!this.host || this.sharedMap != null) {
             return false;
         }

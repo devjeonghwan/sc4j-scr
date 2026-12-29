@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -18,7 +20,6 @@ import org.fogofwarlabs.sc4j.scr.net.room.NetworkTimingUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -38,14 +39,14 @@ import java.util.List;
  * in and out and the slots a waiting receive misses. It logs every departure with its reason. A peer that sends nothing for more than
  * {@value #SILENCE_MILLISECONDS} milliseconds is logged ({@code LAN GAME PEER SILENT}).
  * <p>
- * The transport is its own waiting state ({@link #getWaitingState()}). The players a waiting receive misses are its awaited participants,
+ * The transport is its own waiting state ({@link #findWaitingState()}). The players a waiting receive misses are its awaited participants,
  * whose wait counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds.
  * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at {@value #WAIT_COUNTDOWN_SECONDS} seconds, or two
  * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second. At zero the dialog enables
  * its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or leaves when fewer players
  * respond than stall or the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant
  * by itself and refuses the drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure
- * ({@link #getLocalDeparture()}) ends the game.
+ * ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
@@ -116,9 +117,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             return "";
         }
 
-        long delay = channel.getDelayMillis();
+        LatencyEstimate delay = channel.getLatencyEstimate();
 
-        return (channel.isRelayed() ? " relayed " : " direct ") + (delay == ParticipantChannel.UNKNOWN_DELAY ? "-" : delay + " ms");
+        return (channel.isRelayed() ? " relayed " : " direct ") + (delay.isKnown() ? delay.getRoundTripMillis() + " ms" : "-");
     }
 
 
@@ -175,7 +176,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
     private boolean left;
     /**
-     * The local participant's departure once it left the session ({@link #getLocalDeparture()}), or {@code null} while it takes part.
+     * The local participant's departure once it left the session ({@link #findLocalDeparture()}), or {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
     /**
@@ -288,7 +289,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * @implSpec Returns this transport, which keeps the native countdown of the waiting dialog.
      */
     @Override
-    public @NotNull WaitingState getWaitingState() {
+    public @NotNull WaitingState findWaitingState() {
         return this;
     }
 
@@ -388,7 +389,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      *         dialog's drop left because fewer players respond than stall or the local network is offline ({@link #dropWaitingPeers()}).
      */
     @Override
-    public @Nullable PeerDeparture getLocalDeparture() {
+    public @Nullable PeerDeparture findLocalDeparture() {
         synchronized (this.lock) {
             return this.localDeparture;
         }
@@ -775,7 +776,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         }
 
         for (ProviderPeer providerPeer : this.session.getPeers()) {
-            InetSocketAddress address = providerPeer.getAddress();
+            NetworkAddress address = providerPeer.getAddress();
 
             if (providerPeer.getId() == peer.getNumber() && address != null) {
                 return owner.getNetwork().getConnectionState(address);
@@ -786,7 +787,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Records the local participant's own leave: the game ends at its next receive ({@link #getLocalDeparture()}).
+     * Records the local participant's own leave: the game ends at its next receive ({@link #findLocalDeparture()}).
      *
      * @param reason the departure reason, its code the session's own
      */
@@ -869,7 +870,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerId()), kind, DepartureReason.of(reason)));
 
                 LanClient owner = this.client;
-                InetSocketAddress address = event.getAddress();
+                NetworkAddress address = event.getAddress();
 
                 if (owner != null && address != null) {
                     owner.getNetwork().onPlayerDeparted(address);
@@ -903,7 +904,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
             for (ProviderPeer peer : this.session.getPeers()) {
                 ProviderChannel turns = peer.getChannel(ProviderPacket.TURN);
-                InetSocketAddress address = peer.getAddress();
+                NetworkAddress address = peer.getAddress();
                 ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
 
                 peers.append(String.format("%nplayer %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends out %d in %d%s",

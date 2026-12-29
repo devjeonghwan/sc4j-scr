@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -23,10 +24,11 @@ public interface ScrClientExtension {
     /**
      * Creates the presenter of the client's texts, once, when the mod registers its client.
      *
-     * @param context the context of the mod, with its settings and the run's translator
+     * @param context      the context of the mod, with its settings and the run's translator
+     * @param installation the folder of the SC:R installation, which the client opened
      * @return the created presenter, or {@code null} if the extension does not change how texts are shown
      */
-    default @Nullable ScrTextPresenter createTextPresenter(@NotNull ModContext context) {
+    default @Nullable ScrTextPresenter createTextPresenter(@NotNull ModContext context, @NotNull LocalFolder installation) {
         return null;
     }
 

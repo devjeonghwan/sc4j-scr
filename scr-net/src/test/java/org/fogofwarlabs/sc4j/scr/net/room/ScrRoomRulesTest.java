@@ -208,7 +208,7 @@ final class ScrRoomRulesTest {
             room.getNativeTable().applySlotState(room.getOptions(), PROTOSS_SLOT, LobbyTable.SLOT_COMPUTER, room.getSlotIndex(HOST));
 
             Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(PROTOSS_SLOT), SlotState.COMPUTER)));
-            Assertions.assertEquals(computersInHumanSlots ? ScrRaces.PROTOSS : null, room.getSlot(PROTOSS_SLOT).getFaction());
+            Assertions.assertEquals(computersInHumanSlots ? ScrRaces.PROTOSS : null, room.getSlot(PROTOSS_SLOT).findFaction());
             room.assertSameTable();
         }
     }

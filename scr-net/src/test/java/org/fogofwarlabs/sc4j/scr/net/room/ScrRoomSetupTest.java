@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -41,7 +42,7 @@ final class ScrRoomSetupTest {
     private static byte @NotNull [] readScenario(@NotNull String mapName) throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, mapName);
 
-        return MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY);
+        return MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY);
     }
 
     /**

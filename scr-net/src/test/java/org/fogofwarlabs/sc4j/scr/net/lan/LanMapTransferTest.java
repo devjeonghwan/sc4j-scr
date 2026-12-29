@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -240,11 +242,11 @@ final class LanMapTransferTest {
 
         Assertions.assertTrue(host.isMapTransferComplete());
 
-        Path downloaded = joiner.getMapFile();
+        LocalFile downloaded = joiner.getMapFile();
 
-        Assertions.assertEquals(maps.resolve("Download").resolve(source.getFileName().toString()), downloaded);
+        Assertions.assertEquals(LocalFile.of(maps.resolve("Download").resolve(source.getFileName().toString())), downloaded);
         Assertions.assertNotNull(downloaded);
-        Assertions.assertArrayEquals(contents, Files.readAllBytes(downloaded));
+        Assertions.assertArrayEquals(contents, downloaded.readAllBytes());
         Assertions.assertEquals(COMPLETE_PERCENT, host.getDownloadPercent(JOINER_PLAYER), "the host sees the joiner's 0x3d");
         Assertions.assertEquals(COMPLETE_PERCENT, joiner.getDownloadPercent(HOST_PLAYER), "the joiner sees the host's 0x3d");
         Assertions.assertEquals(COMPLETE_PERCENT, percents.getLast());
@@ -293,7 +295,7 @@ final class LanMapTransferTest {
         LanMapTransfer receiver = createSilentReceiver();
         ByteBuffer chunk = ByteBuffer.allocate(LanMapTransfer.CHUNK_HEADER + contents.length).order(ByteOrder.LITTLE_ENDIAN);
 
-        receiver.setFolders(new MapFolders(List.of(), download));
+        receiver.setFolders(new MapFolders(List.of(), LocalFolder.of(download)));
         receiver.receive(HOST_PLAYER, createMapInformation(name, contents.length, LanMapTransfer.calculateChecksum(contents, contents.length)));
         chunk.put((byte) CHUNK_TYPE).put((byte) 0).put((byte) 0).putInt(0).putShort((short) contents.length).put(contents);
         receiver.receive(HOST_PLAYER, chunk.array());
@@ -349,9 +351,9 @@ final class LanMapTransferTest {
 
         Path maps = Files.createDirectories(folder.resolve("maps"));
 
-        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
+        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER));
 
-        LanMapTransfer.SharedFile shared = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile shared = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(shared);
         Assertions.assertEquals(CHUNK, transfers[HOST_PLAYER].getChunkSize());
@@ -426,7 +428,7 @@ final class LanMapTransferTest {
         for (String name : new String[]{"..\\x.scm", "/abs.scm", "a/b.scm"}) {
             LanMapTransfer receiver = createSilentReceiver();
 
-            receiver.setFolders(new MapFolders(List.of(Files.createDirectories(folder.resolve("maps"))), download));
+            receiver.setFolders(new MapFolders(List.of(LocalFolder.of(Files.createDirectories(folder.resolve("maps")))), LocalFolder.of(download)));
             receiver.receive(HOST_PLAYER, createMapInformation(name, contents.length, checksum));
 
             Assertions.assertTrue(receiver.getTransfers().isEmpty(), name);
@@ -434,7 +436,7 @@ final class LanMapTransferTest {
 
         LanMapTransfer receiver = createSilentReceiver();
 
-        receiver.setFolders(new MapFolders(List.of(folder.resolve("maps")), download));
+        receiver.setFolders(new MapFolders(List.of(LocalFolder.of(folder.resolve("maps"))), LocalFolder.of(download)));
         receiver.receive(HOST_PLAYER, createMapInformation("C:evil.scm", contents.length, checksum));
 
         Assertions.assertEquals(1, receiver.getTransfers().size(), "the check skips the drive prefix");
@@ -450,7 +452,7 @@ final class LanMapTransferTest {
             Assertions.assertEquals(FLAG_FAILED, transfer.getFlags());
             Assertions.assertNull(transfer.getFile());
         } else {
-            Assertions.assertEquals(download.toAbsolutePath().normalize().resolve("C:evil.scm"), transfer.getFile());
+            Assertions.assertEquals(LocalFile.of(download.toAbsolutePath().normalize().resolve("C:evil.scm")), transfer.getFile());
         }
 
         try (Stream<Path> files = Files.walk(folder)) {
@@ -481,13 +483,13 @@ final class LanMapTransferTest {
         LanMapTransfer.Transfer moved = receiveWhole(download, "held.scm", contents);
 
         Assertions.assertArrayEquals(other, Files.readAllBytes(existing), "the existing file keeps its bytes");
-        Assertions.assertEquals(download.resolve("held (2).scm"), moved.getFile());
+        Assertions.assertEquals(LocalFile.of(download.resolve("held (2).scm")), moved.getFile());
         Assertions.assertArrayEquals(contents, Files.readAllBytes(download.resolve("held (2).scm")));
 
         long modified = Files.getLastModifiedTime(twin).toMillis();
         LanMapTransfer.Transfer found = receiveWhole(download, "twin.scm", contents);
 
-        Assertions.assertEquals(twin, found.getFile());
+        Assertions.assertEquals(LocalFile.of(twin), found.getFile());
         Assertions.assertEquals(modified, Files.getLastModifiedTime(twin).toMillis(), "the same file is not written again");
 
         try (Stream<Path> files = Files.list(download)) {
@@ -533,7 +535,7 @@ final class LanMapTransferTest {
         LanLobby joiner = network.lobbies[JOINER_PLAYER];
 
         Assertions.assertNotNull(joiner);
-        Assertions.assertEquals(topCopy, joiner.getMapFile());
+        Assertions.assertEquals(LocalFile.of(topCopy), joiner.getMapFile());
     }
 
     /**
@@ -580,7 +582,7 @@ final class LanMapTransferTest {
         LanLobby firstJoiner = network.lobbies[JOINER_PLAYER];
 
         Assertions.assertNotNull(firstJoiner);
-        Assertions.assertEquals(feederMaps.resolve("sub").resolve("renamed.scm"), firstJoiner.getMapFile());
+        Assertions.assertEquals(LocalFile.of(feederMaps.resolve("sub").resolve("renamed.scm")), firstJoiner.getMapFile());
 
         network.join(SECOND_JOINER_PLAYER, neederMaps, neederMaps.resolve("Download"));
 
@@ -622,10 +624,10 @@ final class LanMapTransferTest {
 
         Assertions.assertNotNull(completedJoiner);
 
-        Path downloaded = completedJoiner.getMapFile();
+        LocalFile downloaded = completedJoiner.getMapFile();
 
         Assertions.assertNotNull(downloaded);
-        Assertions.assertArrayEquals(contents, Files.readAllBytes(downloaded));
+        Assertions.assertArrayEquals(contents, downloaded.readAllBytes());
 
         network.runUntil(MAP_CHECK_LIMIT_MILLISECONDS, lan -> {
             LanLobby currentHost = lan.lobbies[HOST_PLAYER];
@@ -658,8 +660,8 @@ final class LanMapTransferTest {
         Files.write(otherFile, new byte[]{1});
         Files.write(lobbyFile, new byte[]{2});
 
-        LanMapTransfer.SharedFile other = transfer.share(otherFile);
-        LanMapTransfer.SharedFile lobbyMap = transfer.share(lobbyFile);
+        LanMapTransfer.SharedFile other = transfer.share(LocalFile.of(otherFile));
+        LanMapTransfer.SharedFile lobbyMap = transfer.share(LocalFile.of(lobbyFile));
 
         Assertions.assertNotNull(other);
         Assertions.assertNotNull(lobbyMap);
@@ -747,9 +749,9 @@ final class LanMapTransferTest {
             }
         };
 
-        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
+        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER));
 
-        LanMapTransfer.SharedFile map = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile map = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(map);
         Assertions.assertEquals(List.of(map), shared);
@@ -778,13 +780,13 @@ final class LanMapTransferTest {
         Assertions.assertArrayEquals(contents, Files.readAllBytes(maps.resolve("Download").resolve(RANDOM_MAP)));
         Assertions.assertFalse(transfers[JOINER_PLAYER].completeDownload(taken.getFirst(), contents), "a saved map stays");
 
-        LanMapTransfer.SharedFile second = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile second = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(second);
 
         Path secondMaps = Files.createDirectories(folder.resolve("second"));
 
-        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(secondMaps), LanMapTransfer.DOWNLOAD_FOLDER));
+        transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(LocalFolder.of(secondMaps)), LanMapTransfer.DOWNLOAD_FOLDER));
         transfers[HOST_PLAYER].addPlayer(second, JOINER_PLAYER);
         deliver.run();
 
@@ -810,13 +812,13 @@ final class LanMapTransferTest {
         new Random(MAP_COPY_SEED + 1).nextBytes(other);
 
         int checksum = LanMapTransfer.calculateChecksum(contents, contents.length);
-        MapFolders folders = MapFolders.of(List.of(folder), LanMapTransfer.DOWNLOAD_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), LanMapTransfer.DOWNLOAD_FOLDER);
 
         Files.write(folder.resolve("a same size.scm"), other);
 
         Path renamed = Files.write(folder.resolve("renamed.scx"), contents);
 
-        Assertions.assertEquals(renamed, folders.findFile(LanMapTransfer.createFileMatch(contents.length, checksum)));
+        Assertions.assertEquals(LocalFile.of(renamed), folders.findFile(LanMapTransfer.createFileMatch(contents.length, checksum)));
         Assertions.assertNull(folders.findFile(LanMapTransfer.createFileMatch(contents.length, checksum + 1)));
         Assertions.assertNull(folders.findFile(LanMapTransfer.createFileMatch(contents.length + 1, checksum)));
     }
@@ -824,8 +826,8 @@ final class LanMapTransferTest {
     @Test
     void can_hold_name_should_accept_a_name_that_fits_any_folder() {
         Path longFolder = Path.of("x".repeat(LONG_FOLDER_LENGTH));
-        MapFolders longOnly = MapFolders.of(List.of(longFolder), LanMapTransfer.DOWNLOAD_FOLDER);
-        MapFolders longAndShort = MapFolders.of(List.of(longFolder, Path.of("maps")), LanMapTransfer.DOWNLOAD_FOLDER);
+        MapFolders longOnly = MapFolders.of(List.of(LocalFolder.of(longFolder)), LanMapTransfer.DOWNLOAD_FOLDER);
+        MapFolders longAndShort = MapFolders.of(List.of(LocalFolder.of(longFolder), LocalFolder.of(Path.of("maps"))), LanMapTransfer.DOWNLOAD_FOLDER);
 
         Assertions.assertFalse(LanMapTransfer.canHoldName(longOnly, NAME_LENGTH));
         Assertions.assertTrue(LanMapTransfer.canHoldName(longAndShort, NAME_LENGTH));
@@ -838,7 +840,7 @@ final class LanMapTransferTest {
         Path maps = folder.resolve(MULTI_BYTE_FOLDER);
         String nativeFolder = maps.toAbsolutePath() + maps.getFileSystem().getSeparator();
         int folderLength = nativeFolder.getBytes(StandardCharsets.UTF_8).length;
-        MapFolders folders = MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER);
 
         Assertions.assertTrue(LanMapTransfer.canHoldName(folders, LONGEST_PATH - folderLength - 1), "the longest name that fits");
         Assertions.assertFalse(LanMapTransfer.canHoldName(folders, LONGEST_PATH - folderLength), "one byte longer");

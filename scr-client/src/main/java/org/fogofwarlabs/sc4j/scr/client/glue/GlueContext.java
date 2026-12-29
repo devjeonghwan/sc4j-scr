@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -30,7 +34,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -59,7 +62,7 @@ public final class GlueContext {
     private boolean pointerInside;
 
     private boolean expansion;
-    private @Nullable Path lastMap;
+    private @Nullable LocalFile lastMap;
     private boolean mapCompatibility;
 
     private @Nullable CharacterFile character;
@@ -159,6 +162,20 @@ public final class GlueContext {
      */
     public @NotNull InstallLayout getInstallLayout() {
         return this.client.getInstallLayout();
+    }
+
+    /**
+     * @return the permissions of the run, for asking ahead of a use
+     */
+    public @NotNull Permissions getPermissions() {
+        return this.client.getPermissions();
+    }
+
+    /**
+     * @return the network of the run, for the LAN
+     */
+    public @NotNull NetworkAccess getNetwork() {
+        return this.client.getNetwork();
     }
 
     /**
@@ -323,7 +340,7 @@ public final class GlueContext {
     /**
      * @return the folder of the local IDs ({@link GlueFolders#getLocalIdDirectory()})
      */
-    public @NotNull Path getLocalIdDirectory() {
+    public @NotNull LocalFolder getLocalIdDirectory() {
         return this.folders.getLocalIdDirectory();
     }
 
@@ -369,7 +386,7 @@ public final class GlueContext {
     /**
      * @return the map last selected on the create screen in this run, or {@code null}
      */
-    public @Nullable Path getLastMap() {
+    public @Nullable LocalFile getLastMap() {
         return this.lastMap;
     }
 
@@ -378,7 +395,7 @@ public final class GlueContext {
      *
      * @param map the map, or {@code null} to clear the selection
      */
-    public void setLastMap(@Nullable Path map) {
+    public void setLastMap(@Nullable LocalFile map) {
         this.lastMap = map;
     }
 
@@ -616,7 +633,7 @@ public final class GlueContext {
     /**
      * @return the folder of the run player's single-player saved games
      */
-    public @NotNull Path getSaveDirectory() {
+    public @NotNull LocalFolder getSaveDirectory() {
         return this.folders.getSaveDirectory(this.client.getPlayer());
     }
 }

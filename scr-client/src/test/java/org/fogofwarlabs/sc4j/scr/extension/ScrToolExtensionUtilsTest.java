@@ -39,8 +39,8 @@ final class ScrToolExtensionUtilsTest {
         }
 
         @Override
-        public int run(@NotNull ModRun run, @NotNull List<@NotNull String> arguments) {
-            return arguments.size();
+        public int run(@NotNull ModRun run, @NotNull ProgramArguments arguments) {
+            return arguments.getTexts().size();
         }
     }
 
@@ -64,8 +64,8 @@ final class ScrToolExtensionUtilsTest {
 
     @Test
     void register_tools_should_let_the_mod_host_run_the_tool_of_an_extension(@TempDir @NotNull Path directory) throws Exception {
-        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new ToolMod(), directory)) {
-            Assertions.assertEquals(3, host.runTool("count", List.of("a", "b", "c")));
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new ToolMod(), directory, "a", "b", "c")) {
+            Assertions.assertEquals(3, host.runTool("count"));
         }
     }
 

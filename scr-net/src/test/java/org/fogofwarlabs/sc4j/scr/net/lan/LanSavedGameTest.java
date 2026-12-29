@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -20,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -154,6 +157,13 @@ final class LanSavedGameTest {
         }
     }
 
+    private static @NotNull LanClient openClient(@NotNull String playerName, @NotNull Path maps) throws IOException {
+        TestModAccess access = TestModAccess.createAllowing(maps);
+
+        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(),
+                              MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER), access.getFiles());
+    }
+
     /**
      * Creates a client's map folder holding a copy of the map.
      *
@@ -177,7 +187,7 @@ final class LanSavedGameTest {
      * @throws Exception if a file cannot be read or written
      */
     private static @NotNull Path writeSavedGame(@NotNull Path mapPath, @NotNull Path folder) throws Exception {
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(SAVED_GAME_CLIENTS);
@@ -208,7 +218,7 @@ final class LanSavedGameTest {
 
         Path file = folder.resolve(SAVE_NAME + SaveGameKind.MULTIPLAYER.getExtension());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanLobby startedHost = network.lobbies[FIRST_PLAYER];
 
             Assertions.assertNotNull(startedHost);
@@ -324,7 +334,7 @@ final class LanSavedGameTest {
                                                 @NotNull ChkFile scenario,
                                                 @NotNull Path mapPath, byte @NotNull [] mapFile,
                                                 @NotNull Path saves) throws IOException {
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ProviderSession session = client.getSession();
 
         Assertions.assertNotNull(session);
@@ -394,7 +404,7 @@ final class LanSavedGameTest {
         Assertions.assertNotNull(saved);
         Assertions.assertNotNull(session);
 
-        SaveGameFile file = SaveGameFile.parse(Files.readAllBytes(saved.getFile()));
+        SaveGameFile file = SaveGameFile.parse(saved.getFile().readAllBytes());
         LiveGame live = SaveGameSession.read(file).createLiveGame(lobby.createSavedGamePlayers(), session.getLocalId());
         Player player = startGame(data, client, live, ChkFile.parseTolerant(live.getSetup().getMapData()), mapPath, mapFile);
 
@@ -418,7 +428,7 @@ final class LanSavedGameTest {
                                                              INSTRUCTION_LIMIT);
         Game game = runtime.getGame();
 
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
         runtime.start(0);
@@ -458,7 +468,7 @@ final class LanSavedGameTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
         Path mapsA = copyMap(mapPath, folders.resolve("a"));
         Path mapsB = copyMap(mapPath, folders.resolve("b"));
         Path savesA = mapsA.resolve(SAVE_FOLDER);
@@ -466,15 +476,16 @@ final class LanSavedGameTest {
         long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
         Map<Integer, Integer> originalHashes = new HashMap<>();
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             LanClient clientA = LanClient.open(TestWorkUtils.getScope(), "playera", MapFolders.of(List.of(mapsA), LanMapTransfer.DOWNLOAD_FOLDER));
-             LanClient clientB = LanClient.open(TestWorkUtils.getScope(), "playerb", MapFolders.of(List.of(mapsB), LanMapTransfer.DOWNLOAD_FOLDER))) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             LanClient clientA = openClient("playera", mapsA);
+             LanClient clientB = openClient("playerb", mapsB)) {
             clientA.setSaveGameKind(SaveGameKind.MULTIPLAYER);
             clientB.setSaveGameKind(SaveGameKind.MULTIPLAYER);
 
             // The first game: A hosts, B joins, two computers.
             int originalPort = LanTestPortUtils.bindFreePort(port -> clientA.host("s4joriginal",
-                                                                                  ScrRoomClient.HostedMap.read(mapPath, scenario, "Blood Bath"),
+                                                                                  ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), scenario,
+                                                                                                               "Blood Bath"),
                                                                                   RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
             ListedGame listed = discover(clientA, clientB, "s4joriginal", originalPort, deadline);
 
@@ -558,7 +569,7 @@ final class LanSavedGameTest {
             clientB.leave();
 
             // The saved game: B hosts it from its file, A joins with its own file of the advertised save id.
-            SavedGame savedB = SavedGame.read(fileB);
+            SavedGame savedB = SavedGame.read(LocalFile.of(fileB), TestModAccess.createAllowing(mapsB).getFiles());
 
             int savedPort = LanTestPortUtils.bindFreePort(port -> clientB.hostSaved("s4jsaved", savedB, port));
             ListedGame savedListing = discover(clientB, clientA, "s4jsaved", savedPort, deadline);
@@ -575,7 +586,7 @@ final class LanSavedGameTest {
             SavedGame savedA = clientA.getSavedGame();
 
             Assertions.assertNotNull(savedA, "A found its own file of the save id");
-            Assertions.assertEquals(fileA, savedA.getFile());
+            Assertions.assertEquals(LocalFile.of(fileA), savedA.getFile());
             Assertions.assertEquals(HUMAN_TYPE, hostLobby.getRecord(FIRST_PLAYER).getType(), "the host takes the first open slot");
             Assertions.assertEquals(informationB.getRecordSlot(), hostLobby.getSavedSlot(FIRST_PLAYER));
             Assertions.assertEquals(SECOND_PLAYER, hostLobby.getRecord(SECOND_PLAYER).getPlayerId(), "A takes the next open slot");
@@ -671,7 +682,7 @@ final class LanSavedGameTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         Path file = writeSavedGame(mapPath, folders);
-        SavedGame saved = SavedGame.read(file);
+        SavedGame saved = SavedGame.read(LocalFile.of(file), TestModAccess.createAllowing(folders).getFiles());
         SaveGameInformation information = saved.getInformation();
         LanLobby.Setup setup = LanLobby.Setup.createSaved(saved, "host");
         InMemoryLanScenario network = new InMemoryLanScenario(REFUSAL_CLIENTS);

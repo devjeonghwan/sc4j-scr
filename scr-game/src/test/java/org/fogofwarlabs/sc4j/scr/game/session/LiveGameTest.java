@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -36,7 +38,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -283,7 +284,7 @@ final class LiveGameTest {
         }
 
         @Override
-        public @NotNull WaitingState getWaitingState() {
+        public @NotNull WaitingState findWaitingState() {
             return this.waiting;
         }
 
@@ -349,7 +350,7 @@ final class LiveGameTest {
     }
 
     private static byte @NotNull [] readMapData() throws IOException {
-        return MpqArchive.open(GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON)).readFile(SCENARIO);
+        return MpqArchive.open(LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON))).readFile(SCENARIO);
     }
 
     /**
@@ -710,7 +711,7 @@ final class LiveGameTest {
     void player_who_joined_again_issues_commands_from_the_slot_it_holds() throws IOException {
         LiveGame live = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(live.getSetup().getMapData()), gameData,
                                                                  live.getLocalPlayer(),
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
@@ -737,7 +738,7 @@ final class LiveGameTest {
         MeleeGameSetup setup = new MeleeGameSetup(mapData, HOST_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                                  live.getLocalPlayer(),
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
@@ -819,14 +820,14 @@ final class LiveGameTest {
 
     @Test
     void a_game_loaded_from_a_saved_game_offers_the_saved_game_through_its_recording() throws IOException {
-        SavedGameStart start = new InMemorySavedGameStart(Map.of(SAVED_PART_TAG, SAVED_PART), Path.of(SAVED_MAP_PATH));
+        SavedGameStart start = new InMemorySavedGameStart(Map.of(SAVED_PART_TAG, SAVED_PART), SAVED_MAP_PATH);
         MeleeGameSetup setup = createSavedSetup(SPLIT_NAME, start);
         LiveGame live = new LiveGame(setup, SEED);
 
         Assertions.assertSame(start, setup.getSavedGameStart());
         Assertions.assertTrue(live.getReplay().isSavedGameStart());
         Assertions.assertSame(start, live.getReplay().getSavedGameStart());
-        Assertions.assertEquals(Path.of(SAVED_MAP_PATH), setup.getMapPath());
+        Assertions.assertEquals(SAVED_MAP_PATH, setup.getMapPath());
         Assertions.assertArrayEquals(SAVED_PART, start.readModSection(SAVED_PART_TAG));
     }
 

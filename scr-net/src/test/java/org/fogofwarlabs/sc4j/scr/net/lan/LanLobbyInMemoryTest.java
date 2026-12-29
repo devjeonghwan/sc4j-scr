@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -30,7 +33,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,8 +44,8 @@ import java.util.*;
  * departures, force, race and slot changes, the placement of joining players, download percents and the game name's speed override.
  */
 final class LanLobbyInMemoryTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
     private static final byte @NotNull [] GAME_DATA = new byte[RoomGameOptions.SIZE];
     /**
      * The maximum players of the two-client network's game.
@@ -274,10 +276,10 @@ final class LanLobbyInMemoryTest {
     private static final int RANDOM_RACE = 6;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -1473,7 +1475,7 @@ final class LanLobbyInMemoryTest {
     @Test
     void started_game_refuses_a_late_join() {
         int[] now = {CLOCK_BASE};
-        InetSocketAddress late = new InetSocketAddress("192.168.0.3", GameProxySocket.GAME_PORT);
+        NetworkAddress late = NetworkAddress.parse("192.168.0.3", GameProxySocket.GAME_PORT);
         ArrayDeque<Datagram> toHost = new ArrayDeque<>();
         ArrayDeque<Datagram> toLate = new ArrayDeque<>();
         ProviderSession hostSession = new ProviderSession((address, packet) -> toLate.add(new Datagram(HOST, packet.getEncodedBytes())),
@@ -1838,7 +1840,7 @@ final class LanLobbyInMemoryTest {
     void every_client_runs_the_game_and_writes_the_replay_with_the_speed_override_of_the_game_name(@TempDir @NotNull Path maps) throws Exception {
         Path mapPath = Files.copy(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME),
                                   maps.resolve(LanTestResources.CAPTURED_MAP_FILE_NAME));
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_ENTRY);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host");
@@ -1873,7 +1875,7 @@ final class LanLobbyInMemoryTest {
             return true;
         });
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int client = 0; client < TWO_CLIENTS; client++) {
                 LanLobby lobby = network.lobbies[client];
                 ProviderSession session = network.sessions[client];

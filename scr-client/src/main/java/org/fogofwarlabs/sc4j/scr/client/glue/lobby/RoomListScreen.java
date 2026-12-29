@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -34,7 +35,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
@@ -589,7 +589,7 @@ public final class RoomListScreen extends GlueScreen {
             return "";
         }
 
-        PlayerPresence host = session.getCommunity().getPresence(participant.getPlayer());
+        PlayerPresence host = session.getCommunity().findPresence(participant.getPlayer());
 
         return host == null ? "" : host.getTaggedName();
     }
@@ -601,10 +601,10 @@ public final class RoomListScreen extends GlueScreen {
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
         FoundRoom<LinkParticipant> room = entry.getRoom();
-        SessionIdentity identity = room.getIdentity();
+        SessionIdentity identity = room.findIdentity();
         String mod = identity == null ? CommunityText.UNKNOWN.get(locale) : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
-        return room.getJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
+        return room.findJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
     }
 
     private void updateJoin() {
@@ -789,7 +789,7 @@ public final class RoomListScreen extends GlueScreen {
             return;
         }
 
-        InetSocketAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
+        NetworkAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
         ListedGame game = null;
 
         for (ListedGame listedGame : client.getGames()) {

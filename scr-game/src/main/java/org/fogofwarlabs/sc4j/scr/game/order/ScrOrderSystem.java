@@ -140,7 +140,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the target unit is not an SC:R unit
      */
     static @Nullable Unit toUnit(@NotNull OrderTarget target) {
-        org.fogofwarlabs.sc4j.engine.entity.Unit unit = target.getUnit();
+        org.fogofwarlabs.sc4j.engine.entity.Unit unit = target.findUnit();
 
         return unit != null ? Unit.of(unit) : null;
     }
@@ -283,7 +283,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
-    public @Nullable OrderType getOrderType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public @Nullable OrderType findOrderType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         return Unit.of(unit).getOrderType();
     }
 
@@ -319,12 +319,12 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         return Unit.of(unit).getOrderTargetUnit();
     }
 
     /**
-     * Finds the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Finds the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      * <p>
      * The default returns {@code null}.
      * <p>

@@ -314,7 +314,7 @@ public final class SpriteImage extends Entity {
      * @return the visual type of the {@code images.dat} ID, or {@code null} for a free slot or an ID outside {@code images.dat}
      */
     public @Nullable VisualType getType() {
-        return this.visualState.getVisualType(this);
+        return this.visualState.findVisualType(this);
     }
 
     /**

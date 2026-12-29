@@ -257,7 +257,8 @@ public final class GameListScreen extends GlueScreen {
             MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
             try {
-                glueContext.setRoomClient(ScrRoomClients.open(work, playerName, LocalNetworkProvider.open(work), mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(work, playerName, LocalNetworkProvider.open(work, glueContext.getNetwork()),
+                                                              mapFolders, glueContext.getInstallLayout().getFiles()));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
                 this.showError(glueContext.getGluText().get("gameNETWORKERROR"));

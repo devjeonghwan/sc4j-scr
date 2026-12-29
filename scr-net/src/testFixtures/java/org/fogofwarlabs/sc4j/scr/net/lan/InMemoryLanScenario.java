@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
@@ -11,7 +14,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Predicate;
@@ -45,13 +47,13 @@ final class InMemoryLanScenario {
     private static final int DEPARTURE_MILLISECONDS = 2000;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
         private final int due;
         private final long order;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet, int due, long order) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet, int due, long order) {
             this.source = source;
             this.packet = packet;
 
@@ -60,7 +62,7 @@ final class InMemoryLanScenario {
         }
     }
 
-    final @NotNull InetSocketAddress @NotNull [] addresses;
+    final @NotNull NetworkAddress @NotNull [] addresses;
     final @NotNull ProviderSession @NotNull [] sessions;
     final @Nullable LanLobby @NotNull [] lobbies;
 
@@ -69,7 +71,7 @@ final class InMemoryLanScenario {
      */
     final @NotNull List<List<ProviderPacket>> sentPackets;
 
-    private final @NotNull Map<InetSocketAddress, PriorityQueue<Datagram>> queues;
+    private final @NotNull Map<NetworkAddress, PriorityQueue<Datagram>> queues;
     private final boolean @NotNull [] silent;
     private long sentDatagrams;
 
@@ -108,7 +110,7 @@ final class InMemoryLanScenario {
      * @param clients the number of clients, the host first
      */
     InMemoryLanScenario(int clients) {
-        this.addresses = new InetSocketAddress[clients];
+        this.addresses = new NetworkAddress[clients];
         this.sessions  = new ProviderSession[clients];
         this.lobbies   = new LanLobby[clients];
 
@@ -131,7 +133,7 @@ final class InMemoryLanScenario {
         };
 
         for (int index = 0; index < clients; index++) {
-            InetSocketAddress source = new InetSocketAddress(ADDRESS_PREFIX + (FIRST_HOST_NUMBER + index), GameProxySocket.GAME_PORT);
+            NetworkAddress source = NetworkAddress.parse(ADDRESS_PREFIX + (FIRST_HOST_NUMBER + index), GameProxySocket.GAME_PORT);
             int sender = index;
 
             this.addresses[index] = source;
@@ -280,7 +282,7 @@ final class InMemoryLanScenario {
         this.lobbies[HOST] = new LanLobby(this.sessions[HOST], () -> this.now, setup, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
 
         if (map != null) {
-            this.lobbies[HOST].shareMap(map);
+            this.lobbies[HOST].shareMap(LocalFile.of(map));
         }
     }
 
@@ -294,7 +296,8 @@ final class InMemoryLanScenario {
     void join(int index, @Nullable Path maps, @Nullable Path download) {
         LanLobby lobby = this.openLobby(index, null);
 
-        lobby.setMapFolders(new MapFolders(maps == null ? List.of() : List.of(maps), download));
+        lobby.setMapFolders(new MapFolders(maps == null ? List.of() : List.of(LocalFolder.of(maps)),
+                                           download == null ? null : LocalFolder.of(download)));
         this.waitForSlot(index);
     }
 
