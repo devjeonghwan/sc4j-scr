@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
@@ -62,7 +63,7 @@ final class ScrGameExtensionTest {
      * @throws Exception if the map cannot be read or the game cannot run
      */
     private static @NotNull List<Long> runStateHashes(@NotNull InstallationTestResources resources, @NotNull Path map, @NotNull List<Game> games) throws Exception {
-        byte[] scenario = MpqArchive.open(map).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] scenario = MpqArchive.open(LocalFile.of(map)).readFile(ChkFile.ARCHIVE_ENTRY);
         ChkFile chk = ChkFile.parseTolerant(scenario);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
@@ -75,7 +76,7 @@ final class ScrGameExtensionTest {
         games.add(game);
         NetworkReplayScenario.copyCodeConstants(game, resources.getGamePath());
         NetworkReplayScenario.prepare(game);
-        runtime.setSourceFile(GameSourceFile.read(map));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(map)));
         runtime.start(0);
 
         new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> {

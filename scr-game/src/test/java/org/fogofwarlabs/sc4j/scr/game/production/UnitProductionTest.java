@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
@@ -127,7 +128,7 @@ final class UnitProductionTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll

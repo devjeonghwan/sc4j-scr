@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -98,7 +99,7 @@ final class CreepFieldTest {
         byte[] fixture = GameTestResources.readAllBytes(GameTestResources.CAPTURE_CREEP_FILL);
         ByteBuffer input = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int count = input.getInt();
 
             for (int caseIndex = 0; caseIndex < count; caseIndex++) {
@@ -238,7 +239,7 @@ final class CreepFieldTest {
 
     @Test
     void graphics_cache_should_keep_the_live_prefix_and_read_the_retained_saved_tail() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             GameMap map = runtime.getGame().getMap();
             CreepField creep = runtime.getGame().getCreepField();
@@ -264,7 +265,7 @@ final class CreepFieldTest {
 
     @Test
     void fill_tile_should_add_creep_once_to_a_tile_that_can_take_it() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = RunningGameScenario.start(data).getGame();
             GameMap map = game.getMap();
             CreepField creep = game.getCreepField();

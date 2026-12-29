@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -206,7 +207,7 @@ final class UnitPositioningTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -322,7 +323,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_id() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -361,7 +362,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_divide_signed_miniature_coordinates_toward_zero() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -398,7 +399,7 @@ final class UnitPositioningTest {
 
     @Test
     void fixed_saved_tail_flags_should_decide_walkability_before_any_graphics_cache_query() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             GameMap map = game.getMap();

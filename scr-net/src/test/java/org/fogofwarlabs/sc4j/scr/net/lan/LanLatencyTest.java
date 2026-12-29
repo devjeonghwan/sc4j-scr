@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.NetworkTimingUtils;
@@ -50,7 +51,7 @@ final class LanLatencyTest {
 
         network.latency = LATENCY;
         network.host(LanMapTransferTest.createOpenLobbySetup(TWO_CLIENTS), RoomGameOptions.MELEE.encode(), null);
-        network.sessions[JOINER_CLIENT].beginJoin(network.addresses[HOST_CLIENT], "joiner", "", "");
+        network.sessions[JOINER_CLIENT].beginJoin(NetworkAddress.of(network.addresses[HOST_CLIENT]), "joiner", "", "");
 
         Assertions.assertEquals(0, NetworkTimingUtils.getLatencyBars(network.sessions[HOST_CLIENT], JOINER_PLAYER, TURN_RATE), "no player 1 yet");
 

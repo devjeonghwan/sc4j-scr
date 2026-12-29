@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -678,7 +680,7 @@ final class GameTest {
 
     @Test
     void create_should_offer_the_map_archive_and_the_replay_sections_when_the_simulation_plugins_are_created() throws Throwable {
-        MpqArchive archive = MpqArchive.open(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER));
+        MpqArchive archive = MpqArchive.open(LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER)));
         ReplayFile replay = createReplay(Map.of(REPLAY_SECTION_TAG, REPLAY_SECTION_DATA));
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         Game[] games = new Game[3];
@@ -764,7 +766,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
         }
     }
@@ -772,7 +774,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_with_computer_players_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         }
     }
@@ -780,7 +782,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_on_an_eud_map_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_EUD_WORM_GROWING);
         }
     }
@@ -788,7 +790,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void write_snapshot_should_change_no_psi_provider_selection_image_or_later_tick() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkCapture(() -> startWithProvidersAndSelection(gameData), GameTest::describeProvidersAndSelectionImages);
         }
     }

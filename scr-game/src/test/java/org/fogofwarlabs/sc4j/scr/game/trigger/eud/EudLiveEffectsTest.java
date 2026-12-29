@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -214,7 +215,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void context_tail_and_expansion_byte_are_served_in_a_replay() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(gameData);
 
             runUntilFrame(runtime, SETUP_FRAME);
@@ -248,7 +249,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void written_frame_counter_skips_the_loaded_command_block() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(gameData);
             Game game = runtime.getGame();
             ReplaySession session = runtime.getSession();
@@ -300,7 +301,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void unit_created_after_a_dat_write_uses_the_written_values() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(gameData);
 
             runUntilFrame(runtime, SETUP_FRAME);
@@ -353,7 +354,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void owner_written_past_the_players_reads_its_upgrade_level_from_the_game_context() throws Exception {
-        try (GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
             runUntilFrame(runtime, SETUP_FRAME);
@@ -380,7 +381,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void owner_written_past_the_players_completes_its_upgrade_on_the_game_context_bytes_its_rows_address() throws Exception {
-        try (GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
             runUntilFrame(runtime, SETUP_FRAME);
@@ -408,7 +409,7 @@ final class EudLiveEffectsTest {
 
     @Test
     void owner_written_past_the_players_completes_its_research_on_the_game_context_bytes_its_rows_address() throws Exception {
-        try (GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
             runUntilFrame(runtime, SETUP_FRAME);

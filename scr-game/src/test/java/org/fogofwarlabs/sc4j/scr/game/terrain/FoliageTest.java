@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -143,7 +144,7 @@ final class FoliageTest {
     @RequiresInstallation
     @Test
     void create_foliage_should_return_cleared_context_for_every_installed_tileset() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
                 Foliage foliage = gameData.createFoliage(FOLIAGE_MAP_WIDTH, tileset);
 
@@ -162,7 +163,7 @@ final class FoliageTest {
     @RequiresInstallation
     @Test
     void matches_native_foliage_population_cases() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             byte[] fixture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_FOLIAGE_POPULATION);
             ByteBuffer cases = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
             int caseCount = cases.getInt();

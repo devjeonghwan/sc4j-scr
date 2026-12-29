@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -68,7 +69,7 @@ final class InterfaceAssetsTest {
                                                                new ScrModSheetFrame.Builder(mod, GROUP_WIREFRAME).build(),
                                                                new ScrModSheetFrame.Builder(mod, TRANSPORT_WIREFRAME).build()));
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage, added), TILESET);
             int nativeIcons = assets.getSheetFrameCount(ScrAddedGraphics.COMMAND_ICON_SHEET);
             int nativeWidth = assets.getClassicCommandIconWidth(0);

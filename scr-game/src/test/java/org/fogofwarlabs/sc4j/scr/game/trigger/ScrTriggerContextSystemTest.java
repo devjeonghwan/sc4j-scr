@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
@@ -305,14 +306,14 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, PART, SnapshotRoundTripScenario.copyFromLaterGame(gameData, PART));
         }
     }
 
     @Test
     void read_snapshot_should_restore_the_eud_emulation_of_a_later_game() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.GameStarter starter = createWormStarter(gameData);
             SnapshotRoundTripScenario.Change later = SnapshotRoundTripScenario.copyFromLaterGame(starter, PART);
 
@@ -325,7 +326,7 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_restore_written_eud_storage_and_released_trigger_lists() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createWormStarter(gameData), PART, runtime -> {
                 ClassicAddressSpace space = requireAddressSpace(runtime);
                 ClassicTriggerMirror mirror = requireMirror(runtime);
@@ -347,7 +348,7 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void compute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createWormStarter(gameData).start();
             ScrTriggerContext context = requireContext(runtime);
             ClassicAddressSpace space = requireAddressSpace(runtime);
@@ -369,7 +370,7 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_restore_trigger_nodes_whose_running_triggers_were_discarded() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.GameStarter starter = createDiscardingStarter(gameData, false);
 
             SnapshotRoundTripScenario.checkRoundTrip(starter, PART, SnapshotRoundTripScenario.copyFromLaterGame(starter, PART));
@@ -378,7 +379,7 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_give_every_eud_address_the_bytes_of_the_written_game() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.GameStarter starter = createWormStarter(gameData);
 
             // Both games stamp the unit finder query markers from the same search count.
@@ -414,14 +415,14 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_create_the_eud_address_space_the_context_has_not_made() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createWormStarter(gameData), PART, ScrTriggerContextSystemTest::dropAddressSpace);
         }
     }
 
     @Test
     void read_snapshot_should_create_the_eud_address_space_around_released_trigger_lists() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createDiscardingStarter(gameData, true), PART, runtime -> {
                 Assertions.assertNotNull(requireAddressSpace(runtime).findRegion(ClassicStormArchives.HEAD_BASE),
                                          "The game has a Storm archive list.");
@@ -433,14 +434,14 @@ final class ScrTriggerContextSystemTest {
 
     @Test
     void read_snapshot_should_create_the_eud_address_space_around_nodes_of_discarded_running_triggers() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createDiscardingStarter(gameData, false), PART, ScrTriggerContextSystemTest::dropAddressSpace);
         }
     }
 
     @Test
     void read_snapshot_should_drop_the_eud_address_space_the_snapshot_does_not_hold() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime source = RunningGameScenario.start(gameData);
             ReplayRuntime target = RunningGameScenario.start(gameData);
             ScrTriggerContext context = requireContext(target);
@@ -461,7 +462,7 @@ final class ScrTriggerContextSystemTest {
      */
     @Test
     void game_snapshot_restores_what_every_eud_region_reads() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createWormStarter(gameData).start();
             ClassicAddressSpace space = requireAddressSpace(runtime);
             Simulation simulation = runtime.getSimulation();

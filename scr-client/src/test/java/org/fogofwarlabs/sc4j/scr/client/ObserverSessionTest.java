@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -105,7 +106,7 @@ final class ObserverSessionTest {
     void observer_starts_and_runs_a_network_game_with_an_observer_view() throws IOException {
         Path gameDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_FILE);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY);
         MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, HOST_NAME, createTable(), MELEE, GameTemplate.MELEE, GameSpeed.FASTEST, true);
         ObserverTransport transport = new ObserverTransport();
 

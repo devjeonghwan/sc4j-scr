@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -63,7 +65,7 @@ final class ReadyRoomScreenTest {
         MpqArchive archive = MpqArchive.open(map, true);
         ChkFile scenario = ChkFile.parseTolerant(archive.readFile(SCENARIO));
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE));
             Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
             int localPlayer = ReadyRoomScreen.readPlayers(scenario, players);
@@ -110,7 +112,7 @@ final class ReadyRoomScreenTest {
         Path map = GameTestResources.getPath(NO_PORTRAIT_MAP);
         ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(map, true).readFile(SCENARIO));
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE));
             Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
             int localPlayer = ReadyRoomScreen.readPlayers(scenario, players);
@@ -143,7 +145,7 @@ final class ReadyRoomScreenTest {
     @Test
     void use_map_settings_game_opens_ready_room_without_campaign_entry() throws IOException {
         Path map = GameTestResources.getPath(MAP);
-        GlueGameRequest request = GlueGameRequest.createCustom(map, PLAYER_NAME, true, GameTemplate.USE_MAP_SETTINGS, RANDOM_RACE, new int[0]);
+        GlueGameRequest request = GlueGameRequest.createCustom(LocalFile.of(map), PLAYER_NAME, true, GameTemplate.USE_MAP_SETTINGS, RANDOM_RACE, new int[0]);
         ReadyRoomScreen room = ReadyRoomScreen.createForCustomGame(request, true);
 
         Assertions.assertNull(room.getEntry());

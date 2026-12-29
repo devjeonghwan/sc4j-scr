@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.minimap;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -204,8 +205,8 @@ final class MinimapPlayerColorTest {
         MeleeGameSetup setup = MeleeGameSetup.load(getMapPath(), HOST_NAME, "terran", "zerg,protoss,terran", HOST_SLOT, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = start(live, gameData, false);
             InterfaceAssets assets = loadAssets(storage, game);
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
@@ -252,8 +253,8 @@ final class MinimapPlayerColorTest {
                                                             GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(setup, SEED, HOST_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = start(live, gameData, true);
             InterfaceAssets assets = loadAssets(storage, game);
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();

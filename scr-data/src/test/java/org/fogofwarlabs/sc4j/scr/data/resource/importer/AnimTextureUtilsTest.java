@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
@@ -181,7 +182,7 @@ final class AnimTextureUtilsTest {
     void every_installed_single_entry_hd_anim_imports_with_its_frames_and_flags() throws IOException {
         int checked = 0;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (String path : storage.getFileNames()) {
                 if (!path.endsWith(ANIM_SUFFIX) || !storage.isLocallyAvailable(path)) {
                     continue;
@@ -224,7 +225,7 @@ final class AnimTextureUtilsTest {
         Set<TexelFormat> formats = EnumSet.noneOf(TexelFormat.class);
         int checked = 0;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (String path : storage.getFileNames()) {
                 if (!path.endsWith(ANIM_SUFFIX) || !storage.isLocallyAvailable(path)) {
                     continue;

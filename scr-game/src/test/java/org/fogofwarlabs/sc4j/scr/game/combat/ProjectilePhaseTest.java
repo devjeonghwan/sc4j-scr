@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -235,7 +236,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void get_miss_chance_should_read_the_cover_tile_under_a_target_sprite_off_the_map() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameMap map = game.getMap();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -277,7 +278,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void update_bullets_should_brake_when_the_wrapped_halt_distance_reaches_the_waypoint_unsigned() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -315,7 +316,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void a_created_bullet_takes_the_next_generation_and_its_field_writes_keep_the_native_widths() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -364,7 +365,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void create_with_the_source_inputs_should_create_the_bullet_the_source_gives() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             long[] hashes = new long[2];
 
             for (int run = 0; run < hashes.length; run++) {
@@ -396,7 +397,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void create_should_take_the_given_target_flingy_and_heading() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 
@@ -430,7 +431,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void detonate_should_start_the_death_and_apply_the_hit_at_once() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 
@@ -466,7 +467,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void update_bullets_should_skip_the_image_script_and_the_order_of_a_held_bullet() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -524,7 +525,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void a_held_bullet_is_game_state_that_the_snapshot_keeps_and_a_new_bullet_of_its_entry_drops() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();

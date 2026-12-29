@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -213,7 +216,7 @@ final class LanGameCaptureTest {
     void host_game_start_sends_the_packets_of_the_captured_native_host() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
         List<ProviderTestResources.CapturedPacket> capture = ProviderTestResources.readGameStart();
         Map<Integer, Integer> turnTimes = findGameTurnTimes(capture);
         byte[] commandTurn = findRecordedTurn(capture, HOST_COMMAND_TURN);
@@ -234,7 +237,7 @@ final class LanGameCaptureTest {
 
         lobby.setSeedSource(() -> SEED);
 
-        Assertions.assertTrue(lobby.shareMap(mapPath));
+        Assertions.assertTrue(lobby.shareMap(LocalFile.of(mapPath)));
 
         // The host's recorded turn window before the join.
         for (int time = -HOST_ALONE_MILLISECONDS; time < 0; time++) {
@@ -243,7 +246,7 @@ final class LanGameCaptureTest {
             lobby.update();
         }
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame live = null;
             ReplayRuntime runtime = null;
             boolean raceRequested = false;
@@ -257,7 +260,7 @@ final class LanGameCaptureTest {
 
                 for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                     if (!capture.get(next).isFromHost()) {
-                        session.receive(JOINER, capture.get(next).getPacket().getEncodedBytes());
+                        session.receive(NetworkAddress.of(JOINER), capture.get(next).getPacket().getEncodedBytes());
                     }
                 }
 

@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
@@ -168,7 +171,7 @@ final class InMemoryLanScenario {
                     Datagram datagram = queue.poll();
 
                     if (!this.silent[index]) {
-                        this.sessions[index].receive(datagram.source, datagram.packet);
+                        this.sessions[index].receive(NetworkAddress.of(datagram.source), datagram.packet);
                     }
 
                     delivered = true;
@@ -280,7 +283,7 @@ final class InMemoryLanScenario {
         this.lobbies[HOST] = new LanLobby(this.sessions[HOST], () -> this.now, setup, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
 
         if (map != null) {
-            this.lobbies[HOST].shareMap(map);
+            this.lobbies[HOST].shareMap(LocalFile.of(map));
         }
     }
 
@@ -294,7 +297,7 @@ final class InMemoryLanScenario {
     void join(int index, @Nullable Path maps, @Nullable Path download) {
         LanLobby lobby = this.openLobby(index, null);
 
-        lobby.setMapFolders(new MapFolders(maps == null ? List.of() : List.of(maps), download));
+        lobby.setMapFolders(new MapFolders(maps == null ? List.of() : List.of(LocalFolder.of(maps)), download == null ? null : LocalFolder.of(download)));
         this.waitForSlot(index);
     }
 
@@ -307,7 +310,7 @@ final class InMemoryLanScenario {
      * @return the client's lobby
      */
     @NotNull LanLobby openLobby(int index, @Nullable SaveGameInformation savedGame) {
-        this.sessions[index].beginJoin(this.addresses[HOST], "joiner" + index, "", "");
+        this.sessions[index].beginJoin(NetworkAddress.of(this.addresses[HOST]), "joiner" + index, "", "");
 
         for (int step = 0; step < JOIN_LIMIT_MILLISECONDS && this.lobbies[index] == null; step++) {
             this.step();

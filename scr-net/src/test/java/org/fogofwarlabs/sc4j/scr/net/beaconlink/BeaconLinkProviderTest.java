@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
@@ -8,6 +10,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -364,7 +367,7 @@ final class BeaconLinkProviderTest {
                                                              VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                              INSTRUCTION_LIMIT);
 
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.setSyncSource(runtime.getGame(), () -> 0);
         runtime.start(0);
 
@@ -496,9 +499,9 @@ final class BeaconLinkProviderTest {
             LinkOverlay joinerOverlay = joiner.getSession().getOverlay();
 
             runProviders(link, providers, () -> isOpen(hostOverlay, joinerParticipant), "the host's channel to the joiner opens");
-            Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
-            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(joinerAddress));
-            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(UNKNOWN_ADDRESS), "an address of no participant");
+            Assertions.assertEquals(joinerParticipant, host.findParticipant(NetworkAddress.of(joinerAddress)));
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(NetworkAddress.of(joinerAddress)));
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(NetworkAddress.of(UNKNOWN_ADDRESS)), "an address of no participant");
 
             host.onGameStarted();
             joiner.onGameStarted();
@@ -509,13 +512,13 @@ final class BeaconLinkProviderTest {
 
             Assertions.assertNotNull(lost);
             lost.close();
-            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress), "a closed channel is no connection");
+            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(NetworkAddress.of(joinerAddress)), "a closed channel is no connection");
             runProviders(link, providers, () -> hostOverlay.getChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
                                                 joinerOverlay.getChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
                          "both sides open new channels to the kept participant");
             Assertions.assertNull(host.pollDeparture(), "a closed channel of a running game is no departure");
-            Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
-            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(joinerAddress));
+            Assertions.assertEquals(joinerParticipant, host.findParticipant(NetworkAddress.of(joinerAddress)));
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(NetworkAddress.of(joinerAddress)));
             Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
 
             // The game reports the joiner's departure: the host opens no new channel to the departed joiner.
@@ -523,11 +526,11 @@ final class BeaconLinkProviderTest {
             int[] steps = {0};
 
             Assertions.assertNotNull(released);
-            host.onPlayerDeparted(joinerAddress);
+            host.onPlayerDeparted(NetworkAddress.of(joinerAddress));
             joiner.close();
             providers.remove(joiner);
             runProviders(link, providers, () -> released.getState() == ChannelState.CLOSED, "the departed joiner's channel closes");
-            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress));
+            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(NetworkAddress.of(joinerAddress)));
             runProviders(link, providers, () -> ++steps[0] > REOPEN_WAIT_STEPS, "the reopen intervals pass");
             Assertions.assertSame(released, hostOverlay.getChannel(joinerParticipant), "a departed member gets no new channel");
         }
@@ -633,7 +636,7 @@ final class BeaconLinkProviderTest {
 
             GameProxySocket socket = joiner.openGameSocket(GameProxySocket.GAME_PORT);
 
-            joiner.connect(new ListedGame(information, UNKNOWN_ADDRESS, record.getRevision()));
+            joiner.connect(new ListedGame(information, NetworkAddress.of(UNKNOWN_ADDRESS), record.getRevision()));
 
             Assertions.assertEquals(ProviderSession.JoinState.TIMED_OUT, joiner.getConnectionFailure(), "a game of no listed room");
 
@@ -723,7 +726,7 @@ final class BeaconLinkProviderTest {
     void a_run_of_the_same_install_joins_with_the_map_the_host_has_open(@TempDir @NotNull Path maps) throws Exception {
         Path installed = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, SHARED_MAP);
         Path mapPath = Files.copy(installed, maps.resolve(SHARED_MAP));
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
         MapFolders mapFolders = MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER);
         List<Player> players = new ArrayList<>();
 
@@ -737,7 +740,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
                 ListedGame[] listed = new ListedGame[1];
@@ -788,7 +791,7 @@ final class BeaconLinkProviderTest {
     void host_loses_the_first_player_at_once_when_a_joiner_joins_again_from_the_lobby(@TempDir @NotNull Path maps) throws Exception {
         Path installed = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, SHARED_MAP);
         Path mapPath = Files.copy(installed, maps.resolve(SHARED_MAP));
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
         MapFolders mapFolders = MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER);
         List<Player> players = new ArrayList<>();
 
@@ -801,7 +804,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
                 ListedGame[] listed = new ListedGame[1];
@@ -867,7 +870,7 @@ final class BeaconLinkProviderTest {
     private void play(@NotNull String mapName, @NotNull NatType hostType, @NotNull NatType @NotNull [] joinerTypes, boolean relayExpected) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, mapName);
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         MapFolders mapFolders = MapFolders.of(List.of(mapPath.getParent()), LanMapTransfer.DOWNLOAD_FOLDER);
         List<Player> players = new ArrayList<>();
@@ -881,7 +884,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, hostType, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, mapName), RoomGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), scenario, mapName), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 for (NatType joinerType : joinerTypes) {
                     Player joiner = openPlayer(link, node, joinerType, identity, "joiner" + players.size(), mapFolders);
@@ -937,7 +940,7 @@ final class BeaconLinkProviderTest {
                     Assertions.assertEquals(hostLobby.getSeed(), player.requireLobby().getSeed());
                 }
 
-                try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+                try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
                     for (Player player : players) {
                         startGame(player, scenario, mapData, mapPath, mapFile, data);
                     }

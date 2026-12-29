@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -135,7 +136,7 @@ final class UnitTest {
     @RequiresInstallation
     @Test
     void set_unit_id_should_move_a_unit_in_the_game_to_no_engine_type_for_a_value_outside_units_dat() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Unit unit = findUnitInGame(RunningGameScenario.start(data).getGame());
             int unitId = unit.getUnitId();
 

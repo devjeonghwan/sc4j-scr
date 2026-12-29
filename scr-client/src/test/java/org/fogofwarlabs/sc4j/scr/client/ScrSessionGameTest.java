@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logging;
@@ -552,7 +554,7 @@ final class ScrSessionGameTest {
         this.play(null);
         this.assertSameGame(2);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanReferenceGame reference = this.playLanReference(gameData, mapPath);
 
             for (int index = 0; index < this.machines.size(); index++) {
@@ -879,7 +881,7 @@ final class ScrSessionGameTest {
 
             Assertions.assertNotNull(resolution);
 
-            MpqArchive mapArchive = MpqArchive.open(mapPath);
+            MpqArchive mapArchive = MpqArchive.open(LocalFile.of(mapPath));
             MeleeGameSetup setup = resolution.createGameSetup(mapArchive.readFile(ChkFile.ARCHIVE_ENTRY), peerIds.getLocalPeer(),
                                                               ScrRoomClient.DEFAULT_TURN_RATE, true);
 
@@ -1171,7 +1173,7 @@ final class ScrSessionGameTest {
         List<MeleeGameSetup> setups = new ArrayList<>();
         List<List<LanReferenceGame.Command>> commands = new ArrayList<>();
         int[] playerIds = new int[this.machines.size()];
-        byte[] mapData = MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY);
         int seed = 0;
 
         for (int index = 0; index < this.machines.size(); index++) {

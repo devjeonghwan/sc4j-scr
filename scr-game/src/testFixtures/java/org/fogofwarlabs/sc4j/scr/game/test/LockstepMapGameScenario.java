@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -64,7 +65,7 @@ public final class LockstepMapGameScenario {
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull LockstepMapGameScenario startUseMapSettings(@NotNull GameData gameData, @NotNull Path mapPath, int humanCount, int seed) throws IOException {
-        MpqArchive mapArchive = MpqArchive.open(mapPath);
+        MpqArchive mapArchive = MpqArchive.open(LocalFile.of(mapPath));
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), humanCount);
         List<LockstepPeer> peers = new ArrayList<>();

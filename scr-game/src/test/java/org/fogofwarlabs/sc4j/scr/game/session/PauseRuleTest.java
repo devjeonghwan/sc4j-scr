@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -135,7 +136,7 @@ final class PauseRuleTest {
 
         recording.setPauseRules(TimedPauseRule::new);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 for (int index = 0; index < GAME_COUNT; index++) {
                     outcomes.add(this.playTimedPause(mapData, gameData));
@@ -155,7 +156,7 @@ final class PauseRuleTest {
         recording.setPluginCreated(false);
         recording.setCreatedPauseRules(TimedPauseRule::new);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> outcomes.add(this.playTimedPause(mapData, gameData)));
         }
 
@@ -171,7 +172,7 @@ final class PauseRuleTest {
 
         recording.setPauseRules(() -> rule);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                              GAME_SEED);

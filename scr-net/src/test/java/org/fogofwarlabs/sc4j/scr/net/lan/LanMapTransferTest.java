@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -293,7 +295,7 @@ final class LanMapTransferTest {
         LanMapTransfer receiver = createSilentReceiver();
         ByteBuffer chunk = ByteBuffer.allocate(LanMapTransfer.CHUNK_HEADER + contents.length).order(ByteOrder.LITTLE_ENDIAN);
 
-        receiver.setFolders(new MapFolders(List.of(), download));
+        receiver.setFolders(new MapFolders(List.of(), LocalFolder.of(download)));
         receiver.receive(HOST_PLAYER, createMapInformation(name, contents.length, LanMapTransfer.calculateChecksum(contents, contents.length)));
         chunk.put((byte) CHUNK_TYPE).put((byte) 0).put((byte) 0).putInt(0).putShort((short) contents.length).put(contents);
         receiver.receive(HOST_PLAYER, chunk.array());
@@ -351,7 +353,7 @@ final class LanMapTransferTest {
 
         transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
 
-        LanMapTransfer.SharedFile shared = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile shared = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(shared);
         Assertions.assertEquals(CHUNK, transfers[HOST_PLAYER].getChunkSize());
@@ -658,8 +660,8 @@ final class LanMapTransferTest {
         Files.write(otherFile, new byte[]{1});
         Files.write(lobbyFile, new byte[]{2});
 
-        LanMapTransfer.SharedFile other = transfer.share(otherFile);
-        LanMapTransfer.SharedFile lobbyMap = transfer.share(lobbyFile);
+        LanMapTransfer.SharedFile other = transfer.share(LocalFile.of(otherFile));
+        LanMapTransfer.SharedFile lobbyMap = transfer.share(LocalFile.of(lobbyFile));
 
         Assertions.assertNotNull(other);
         Assertions.assertNotNull(lobbyMap);
@@ -749,7 +751,7 @@ final class LanMapTransferTest {
 
         transfers[JOINER_PLAYER].setFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
 
-        LanMapTransfer.SharedFile map = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile map = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(map);
         Assertions.assertEquals(List.of(map), shared);
@@ -778,7 +780,7 @@ final class LanMapTransferTest {
         Assertions.assertArrayEquals(contents, Files.readAllBytes(maps.resolve("Download").resolve(RANDOM_MAP)));
         Assertions.assertFalse(transfers[JOINER_PLAYER].completeDownload(taken.getFirst(), contents), "a saved map stays");
 
-        LanMapTransfer.SharedFile second = transfers[HOST_PLAYER].share(source);
+        LanMapTransfer.SharedFile second = transfers[HOST_PLAYER].share(LocalFile.of(source));
 
         Assertions.assertNotNull(second);
 

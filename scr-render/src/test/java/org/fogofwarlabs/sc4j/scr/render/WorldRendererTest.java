@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -108,7 +109,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Renderer verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 int marine = ScrUnitIds.TERRAN_MARINE;
 
@@ -147,7 +148,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 renderer.setPaletteGrayscale(true);
 
@@ -181,7 +182,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
@@ -241,7 +242,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Renderer effect verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 int center = TerrainTileset.TILE_SIZE / 2;
 
@@ -265,7 +266,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 

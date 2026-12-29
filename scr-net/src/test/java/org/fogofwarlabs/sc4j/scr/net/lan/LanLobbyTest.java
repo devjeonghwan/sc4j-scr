@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -206,14 +208,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(HOST, JOINER_NAME, "", "");
+        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
 
         for (int time = 0; time <= capture.getLast().getTime(); time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -284,7 +286,7 @@ final class LanLobbyTest {
 
         lobby.setSeedSource(() -> SEED);
 
-        Assertions.assertTrue(lobby.shareMap(LanTestResources.writeCapturedMap(maps)));
+        Assertions.assertTrue(lobby.shareMap(LocalFile.of(LanTestResources.writeCapturedMap(maps))));
 
         // Seed the host's recorded turn window before the join.
         for (int time = -HOST_ALONE_MILLISECONDS; time < 0; time++) {
@@ -302,7 +304,7 @@ final class LanLobbyTest {
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (!capture.get(next).isFromHost()) {
-                    session.receive(JOINER, capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(NetworkAddress.of(JOINER), capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -417,14 +419,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(HOST, JOINER_NAME, "", "");
+        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
 
         for (int time = 0; time <= JOIN_MILLISECONDS; time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -460,7 +462,7 @@ final class LanLobbyTest {
     void host_first_command_is_recorded_at_the_native_replay_frame() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(2)Bottleneck.scm");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         List<ProviderTestResources.CapturedPacket> capture = ProviderTestResources.readGameStart();
         Clock clock = new Clock();
         ProviderSession session = new ProviderSession((address, packet) -> {
@@ -471,14 +473,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(HOST, JOINER_NAME, "", "");
+        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
 
         for (int time = 0; time <= capture.getLast().getTime(); time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 

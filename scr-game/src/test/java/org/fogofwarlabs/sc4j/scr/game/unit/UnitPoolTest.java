@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -549,7 +550,7 @@ final class UnitPoolTest {
     @RequiresInstallation
     @Test
     void resolve_handle_should_check_full_generation_death_state_and_retained_sprite() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = WorkerCommandScenario.createGame(gameData, ScrUnitIds.ZERG_DRONE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 

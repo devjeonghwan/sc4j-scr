@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -158,7 +160,7 @@ final class LanUseMapSettingsEudTest {
         Path mapPath = GameTestResources.getPath(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.parse(HexFormat.of().parseHex(OPTIONS));
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
@@ -180,7 +182,7 @@ final class LanUseMapSettingsEudTest {
                                                                 GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(gameSetup, SEED, HUMAN_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                                  gameData,
                                                                  live.getLocalPlayer(), true,
@@ -189,7 +191,7 @@ final class LanUseMapSettingsEudTest {
             Game game = runtime.getGame();
 
             // As the client: the game loads from the local map copy, whose path builds the Storm archive list.
-            runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+            runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
             game.getInterfaceLink().getLocalKeyStates().setAllReleased();
             this.installReferenceDisplay(game);
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -373,7 +374,7 @@ final class ScrSimulationExtensionTest {
     @Test
     void plugin_creation_sees_the_scenario_of_live_replayed_and_saved_games(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
-        byte[] mapData = MpqArchive.open(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER)).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER))).readFile(ChkFile.ARCHIVE_ENTRY);
         LiveGame live = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, HUMAN_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), SEED);
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT));
         byte[] saveData = GameTestResources.readAllBytes(GameTestResources.SAVE_SINGLE_PLAYER_WITH_COMPUTER);
@@ -728,7 +729,7 @@ final class ScrSimulationExtensionTest {
     @Test
     void mod_command_reaches_the_plugins_and_is_kept_in_the_written_replay(@NotNull InstallationTestResources resources) throws Throwable {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        byte[] scenario = MpqArchive.open(map).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] scenario = MpqArchive.open(LocalFile.of(map)).readFile(ChkFile.ARCHIVE_ENTRY);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -743,7 +744,7 @@ final class ScrSimulationExtensionTest {
             games[0] = runtime.getGame();
             NetworkReplayScenario.copyCodeConstants(runtime.getGame(), resources.getGamePath());
             NetworkReplayScenario.prepare(runtime.getGame());
-            runtime.setSourceFile(GameSourceFile.read(map));
+            runtime.setSourceFile(GameSourceFile.read(LocalFile.of(map)));
             runtime.start(0);
 
             Assertions.assertTrue(live.submitModCommand(MOD_COMMAND_DATA));
@@ -768,7 +769,7 @@ final class ScrSimulationExtensionTest {
     @Test
     void mod_command_submitter_of_a_live_session_queues_commands_of_the_local_player(@NotNull InstallationTestResources resources) throws Throwable {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        byte[] scenario = MpqArchive.open(map).readFile(ChkFile.ARCHIVE_ENTRY);
+        byte[] scenario = MpqArchive.open(LocalFile.of(map)).readFile(ChkFile.ARCHIVE_ENTRY);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -784,7 +785,7 @@ final class ScrSimulationExtensionTest {
             games[0] = runtime.getGame();
             NetworkReplayScenario.copyCodeConstants(runtime.getGame(), resources.getGamePath());
             NetworkReplayScenario.prepare(runtime.getGame());
-            runtime.setSourceFile(GameSourceFile.read(map));
+            runtime.setSourceFile(GameSourceFile.read(LocalFile.of(map)));
             runtime.start(0);
 
             submitters[0] = runtime.getGame().getInterfaceLink().getModCommandSubmitter();
@@ -812,8 +813,8 @@ final class ScrSimulationExtensionTest {
     void plugin_creation_sees_the_map_archive_of_a_live_game_started_from_a_map_file(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        MeleeGameSetup loaded = MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST);
-        MpqArchive networkArchive = MpqArchive.open(map);
+        MeleeGameSetup loaded = MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST);
+        MpqArchive networkArchive = MpqArchive.open(LocalFile.of(map));
         MeleeGameSetup network = MeleeGameSetup.createUseMapSettings(networkArchive.readFile(ChkFile.ARCHIVE_ENTRY), HUMAN_NAME, ScrRaceIds.TERRAN, 0,
                                                                      GameSpeed.FASTEST);
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT));
@@ -849,7 +850,7 @@ final class ScrSimulationExtensionTest {
     void replay_section_a_live_game_sets_is_offered_when_its_replay_plays_back(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         byte[] data = new byte[REPLAY_SECTION_SIZE];
         RecordingSimulationPluginSource.Recording writing = new RecordingSimulationPluginSource.Recording();
         RecordingSimulationPluginSource.Recording reading = new RecordingSimulationPluginSource.Recording();
@@ -885,7 +886,7 @@ final class ScrSimulationExtensionTest {
     void save_and_load_are_refused_while_a_simulation_plugin_does_not_allow_a_save(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -923,7 +924,7 @@ final class ScrSimulationExtensionTest {
     void a_game_is_saved_and_loaded_in_the_layout_a_simulation_extension_creates(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -948,7 +949,7 @@ final class ScrSimulationExtensionTest {
     void a_game_is_saved_and_loaded_with_the_parts_its_layout_adds(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -987,7 +988,7 @@ final class ScrSimulationExtensionTest {
     void a_save_is_refused_when_its_layout_adds_parts_it_cannot_add(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -1010,8 +1011,8 @@ final class ScrSimulationExtensionTest {
     void a_save_whose_layout_cannot_create_its_parts_changes_the_game_as_a_written_save(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame writtenLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
-        LiveGame refusedLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame writtenLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame refusedLive = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -1040,7 +1041,7 @@ final class ScrSimulationExtensionTest {
     void mod_parts_are_created_before_the_save_changes_the_game_and_read_around_the_pool_parts(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         SaveGameDescription description = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION, false, SAVED_GAME_NAME, List.of(HUMAN_NAME),
                                                                   SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -1073,7 +1074,7 @@ final class ScrSimulationExtensionTest {
     void the_replay_of_a_live_game_is_refused_while_a_simulation_plugin_does_not_allow_it(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         RecordingSimulationPluginSource.record(recording, () -> {

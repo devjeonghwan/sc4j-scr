@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
@@ -309,7 +310,7 @@ final class ScrGameStartSourceTest {
         ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
         ScrRoomRules rules = new ScrRoomRules(table, "");
-        RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(mapFile), table);
+        RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(LocalFile.of(mapFile)), table);
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
         LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
                                                              maps, rules, room, HOST_NAME, "");

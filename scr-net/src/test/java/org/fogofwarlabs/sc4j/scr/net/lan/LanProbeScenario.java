@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -245,7 +246,7 @@ public final class LanProbeScenario {
 
         try {
             if (Files.isRegularFile(map)) {
-                byte[] scenario = MpqArchive.open(map).readFile("staredit\\scenario.chk");
+                byte[] scenario = MpqArchive.open(LocalFile.of(map)).readFile("staredit\\scenario.chk");
 
                 System.out.println("LAN PROBE: lobby built from " + map);
 

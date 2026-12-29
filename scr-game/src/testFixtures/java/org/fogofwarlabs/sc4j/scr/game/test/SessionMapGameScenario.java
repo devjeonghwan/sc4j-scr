@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
@@ -534,7 +535,7 @@ public final class SessionMapGameScenario {
         LiveMapGameScenario.prepareInterface(runtime.getGame());
         LiveMapGameScenario.separateSearchCounter(runtime.getGame());
 
-        runtime.setSourceFile(GameSourceFile.read(mapPath));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(mapPath)));
         runtime.setSimulationDriver(driver);
         setup.prepare(peer, runtime);
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
@@ -1014,7 +1015,7 @@ public final class SessionMapGameScenario {
     private void addPeers(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed, @NotNull String gameName,
                           @NotNull List<@NotNull LockstepPeer> peers, @NotNull Function<@NotNull LockstepPeer, @NotNull TickInputTransport> transports,
                           @NotNull SessionRules rules, @NotNull List<@NotNull DelayPolicy> policies, @NotNull PeerSetup peerSetup) throws IOException {
-        MpqArchive mapArchive = MpqArchive.open(mapPath);
+        MpqArchive mapArchive = MpqArchive.open(LocalFile.of(mapPath));
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), playerIds.length);
         Map<LockstepPeer, Integer> ids = new IdentityHashMap<>();

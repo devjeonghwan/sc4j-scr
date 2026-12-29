@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.proxy;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.discovery.ProtobufUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.jetbrains.annotations.NotNull;
@@ -114,7 +115,7 @@ final class GameProxySocketTest {
             ByteArrayOutputStream addressInformation = new ByteArrayOutputStream();
             ByteArrayOutputStream expected = new ByteArrayOutputStream();
 
-            socket.send(new InetSocketAddress(InetAddress.getLoopbackAddress(), peer.getLocalPort()), packet);
+            socket.send(NetworkAddress.of(new InetSocketAddress(InetAddress.getLoopbackAddress(), peer.getLocalPort())), packet);
             peer.setSoTimeout(PROBE_TIMEOUT_MILLISECONDS);
             peer.receive(received);
 

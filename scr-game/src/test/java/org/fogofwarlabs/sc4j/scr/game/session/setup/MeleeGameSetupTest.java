@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -171,9 +173,9 @@ final class MeleeGameSetupTest {
     @Test
     void header_templates_equal_installed_melee_and_use_map_settings_templates() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             String[] templates = {"Melee(1).got", "Use Map Settings(1).got"};
             boolean[] useMapSettings = {false, true};
 
@@ -273,8 +275,8 @@ final class MeleeGameSetupTest {
 
         Assertions.assertFalse(MeleeGameSetup.hasComputerOpponent(new int[0]));
         Assertions.assertTrue(MeleeGameSetup.hasComputerOpponent(new int[]{ScrRaceIds.RANDOM}));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", " ", 0, GameSpeed.FASTEST));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(LocalFile.of(map), PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(LocalFile.of(map), PLAYER_NAME, "terran", " ", 0, GameSpeed.FASTEST));
     }
 
     @Test

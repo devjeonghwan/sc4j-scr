@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -334,7 +335,7 @@ final class LanTurnTransportTest {
                 ArrayDeque<Datagram> inbox = this.inboxes.get(session.getKey());
 
                 for (Datagram datagram = inbox.poll(); datagram != null; datagram = inbox.poll()) {
-                    session.getValue().receive(datagram.source, datagram.packet.getEncodedBytes());
+                    session.getValue().receive(NetworkAddress.of(datagram.source), datagram.packet.getEncodedBytes());
                 }
             }
         }
@@ -348,13 +349,13 @@ final class LanTurnTransportTest {
 
     private void joinClients() {
         this.host.createGame("game", "statistics", "", MAXIMUM_PLAYERS, 0, 0, 0, new byte[]{1}, "host", "");
-        this.joiner.beginJoin(HOST, "joiner", "", "");
+        this.joiner.beginJoin(NetworkAddress.of(HOST), "joiner", "", "");
 
         this.runJoinSteps();
     }
 
     private void joinSecondClient() {
-        this.secondJoiner.beginJoin(HOST, "second", "", "");
+        this.secondJoiner.beginJoin(NetworkAddress.of(HOST), "second", "", "");
 
         this.runJoinSteps();
     }

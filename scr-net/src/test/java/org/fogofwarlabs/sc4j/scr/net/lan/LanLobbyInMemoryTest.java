@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -336,7 +339,7 @@ final class LanLobbyInMemoryTest {
             this.joiner       = null;
             this.joinerSilent = false;
 
-            this.joinerSession.beginJoin(HOST, joinerName, "", "");
+            this.joinerSession.beginJoin(NetworkAddress.of(HOST), joinerName, "", "");
             this.run(JOIN_MILLISECONDS);
 
             Assertions.assertTrue(this.requireJoinerLobby().getPlayerSlot(JOINER_PLAYER) >= 0, "the joiner holds a slot");
@@ -358,11 +361,11 @@ final class LanLobbyInMemoryTest {
 
                 while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                     for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                        this.hostSession.receive(datagram.source, datagram.packet);
+                        this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                     }
 
                     for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                        this.joinerSession.receive(datagram.source, datagram.packet);
+                        this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                     }
                 }
 
@@ -386,12 +389,12 @@ final class LanLobbyInMemoryTest {
                 while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                     for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
                         if (!this.joinerSilent) {
-                            this.hostSession.receive(datagram.source, datagram.packet);
+                            this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                         }
                     }
 
                     for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                        this.joinerSession.receive(datagram.source, datagram.packet);
+                        this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                     }
                 }
 
@@ -1492,7 +1495,7 @@ final class LanLobbyInMemoryTest {
         Assertions.assertTrue(host.startGame());
         Assertions.assertEquals(STATE_STARTED, hostSession.getGameState() & STATE_STARTED);
 
-        lateSession.beginJoin(HOST, "late", "", "");
+        lateSession.beginJoin(NetworkAddress.of(HOST), "late", "", "");
 
         ProviderSession.JoinState state = ProviderSession.JoinState.CONNECTING;
 
@@ -1503,11 +1506,11 @@ final class LanLobbyInMemoryTest {
 
             while (!toHost.isEmpty() || !toLate.isEmpty()) {
                 for (Datagram datagram = toHost.poll(); datagram != null; datagram = toHost.poll()) {
-                    hostSession.receive(datagram.source, datagram.packet);
+                    hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                 }
 
                 for (Datagram datagram = toLate.poll(); datagram != null; datagram = toLate.poll()) {
-                    lateSession.receive(datagram.source, datagram.packet);
+                    lateSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                 }
             }
 
@@ -1838,7 +1841,7 @@ final class LanLobbyInMemoryTest {
     void every_client_runs_the_game_and_writes_the_replay_with_the_speed_override_of_the_game_name(@TempDir @NotNull Path maps) throws Exception {
         Path mapPath = Files.copy(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME),
                                   maps.resolve(LanTestResources.CAPTURED_MAP_FILE_NAME));
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_ENTRY);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host");
@@ -1873,7 +1876,7 @@ final class LanLobbyInMemoryTest {
             return true;
         });
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int client = 0; client < TWO_CLIENTS; client++) {
                 LanLobby lobby = network.lobbies[client];
                 ProviderSession session = network.sessions[client];

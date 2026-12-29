@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -79,9 +80,9 @@ final class GlueFoldersTest {
         SaveGameKind kind = SaveGameKind.MULTIPLAYER;
         SaveGameKind originalKind = SaveGameKind.MULTIPLAYER_ORIGINAL;
 
-        Assertions.assertTrue(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), kind));
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), originalKind), "another edition's extension");
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(SINGLE_PLAYER_SAVED_GAME), kind), "a single player saved game");
+        Assertions.assertTrue(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(NETWORK_SAVED_GAME)), kind));
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(NETWORK_SAVED_GAME)), originalKind), "another edition's extension");
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(SINGLE_PLAYER_SAVED_GAME)), kind), "a single player saved game");
         Assertions.assertFalse(folders.isNetworkSavedGame(playerSaves.resolve(NETWORK_SAVED_GAME), kind), "a file in a player's folder");
         Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(NETWORK_SAVED_GAME), kind), "a file in the map folder");
         Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(REPLAY_FOLDER).resolve(NETWORK_SAVED_GAME), kind), "a file in the replays");

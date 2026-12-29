@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -149,11 +152,11 @@ final class LanUseMapSettingsGameTest {
         private void deliver() {
             while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                 for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                    this.hostSession.receive(datagram.source, datagram.packet);
+                    this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                 }
 
                 for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                    this.joinerSession.receive(datagram.source, datagram.packet);
+                    this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
                 }
             }
 
@@ -235,7 +238,7 @@ final class LanUseMapSettingsGameTest {
                                                              INSTRUCTION_LIMIT);
         Game game = runtime.getGame();
 
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.setSyncSource(game, () -> 0);
         runtime.start(0);
 
@@ -262,7 +265,7 @@ final class LanUseMapSettingsGameTest {
         Path mapPath = GameTestResources.getPath(GameTestResources.MAP_ZERGLING_BLOOD);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
@@ -274,7 +277,7 @@ final class LanUseMapSettingsGameTest {
         LanLobby host = new LanLobby(network.hostSession, () -> network.now, setup, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         LanLobby joiner = null;
 
-        network.joinerSession.beginJoin(HOST, "joiner", "", "");
+        network.joinerSession.beginJoin(NetworkAddress.of(HOST), "joiner", "", "");
 
         for (int step = 0; step < JOIN_STEPS; step++) {
             network.now++;
@@ -339,7 +342,7 @@ final class LanUseMapSettingsGameTest {
 
         Assertions.assertEquals(roomEnd, network.joinerSession.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Client hostClient = startGame(data, network, host, network.hostSession, scenario, mapData, mapPath, mapFile);
             Client joinerClient = startGame(data, network, joiner, network.joinerSession, scenario, mapData, mapPath, mapFile);
             Client[] clients = {hostClient, joinerClient};

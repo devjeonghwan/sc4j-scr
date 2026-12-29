@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -97,7 +98,7 @@ public final class LiveMapGameScenario {
 
         prepareInterface(runtime.getGame());
 
-        runtime.setSourceFile(GameSourceFile.read(mapPath));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(mapPath)));
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
         runtime.start(0);
 

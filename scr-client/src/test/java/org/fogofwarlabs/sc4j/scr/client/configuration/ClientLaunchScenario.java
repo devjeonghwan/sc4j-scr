@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
@@ -88,7 +89,7 @@ public final class ClientLaunchScenario {
         Map<String, Object> values = SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES, optionArguments);
         SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, values);
 
-        return ClientOptions.create(launchOptions, replay, inputScripted, layout, run);
+        return ClientOptions.create(launchOptions, LocalFile.of(replay), inputScripted, layout, run);
     }
 
     private ClientLaunchScenario() {

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -318,7 +319,7 @@ final class LocalStateRerunTest {
      * @throws IOException if the installed data or the replay cannot be read, or the capture does not fit the game
      */
     private static void checkCreepRerun(@NotNull Function<@NotNull Game, int @NotNull []> reader) throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, CREEP_REPLAY);
             RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
             Game game = runtime.getGame();

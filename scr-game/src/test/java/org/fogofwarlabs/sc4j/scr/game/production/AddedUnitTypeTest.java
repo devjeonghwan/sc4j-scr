@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
@@ -90,7 +91,7 @@ final class AddedUnitTypeTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         ScrAddedUnitType trooper = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(ADDED_NAME)), ADDED_NAME, ScrUnits.TERRAN_MARINE,
                                                                 installedData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)

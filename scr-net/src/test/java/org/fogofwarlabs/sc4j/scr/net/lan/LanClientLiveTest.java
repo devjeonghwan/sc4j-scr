@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -74,7 +75,7 @@ final class LanClientLiveTest {
     void host_and_joiner_download_the_map_and_play_their_first_frames(@TempDir @NotNull Path joinerMaps) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
-        byte[] scenario = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] scenario = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile map = ChkFile.parseTolerant(scenario);
 
         try (LanClient host = LanClient.open(TestWorkUtils.getScope(), "hostplayer", NO_MAP_FOLDERS);
@@ -82,7 +83,7 @@ final class LanClientLiveTest {
                                                MapFolders.of(List.of(joinerMaps), LanMapTransfer.DOWNLOAD_FOLDER))) {
             host.setTurnRate(HOST_TURN_RATE);
 
-            int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), map, "Bottleneck"),
                                                                            RoomGameOptions.TOP_VS_BOTTOM_1, GameSpeed.FASTEST, port));
             long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
             ListedGame listed = null;
@@ -206,16 +207,16 @@ final class LanClientLiveTest {
         Path meleePath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
         try (LanClient host = LanClient.open(TestWorkUtils.getScope(), "hostplayer", NO_MAP_FOLDERS)) {
-            ChkFile eud = ChkFile.parseTolerant(MpqArchive.open(eudPath).readFile(SCENARIO));
+            ChkFile eud = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(eudPath)).readFile(SCENARIO));
 
-            LanTestPortUtils.bindFreePort(port -> host.host("s4jeudgame", ScrRoomClient.HostedMap.read(eudPath, eud, "eud_com"),
+            LanTestPortUtils.bindFreePort(port -> host.host("s4jeudgame", ScrRoomClient.HostedMap.read(LocalFile.of(eudPath), eud, "eud_com"),
                                                             RoomGameOptions.USE_MAP_SETTINGS, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(ORIGINAL_LIMITS_FLAG | EUD_MAP_FLAG, host.getGameFlags());
 
-            ChkFile melee = ChkFile.parseTolerant(MpqArchive.open(meleePath).readFile(SCENARIO));
+            ChkFile melee = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(meleePath)).readFile(SCENARIO));
 
-            LanTestPortUtils.bindFreePort(port -> host.host("s4jmeleegame", ScrRoomClient.HostedMap.read(meleePath, melee, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host("s4jmeleegame", ScrRoomClient.HostedMap.read(LocalFile.of(meleePath), melee, "Bottleneck"),
                                                             RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(0, host.getGameFlags());
@@ -230,12 +231,12 @@ final class LanClientLiveTest {
     void dynamic_turn_rate_advertises_the_default_rate_and_its_flag() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
-        ChkFile map = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
+        ChkFile map = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
 
         try (LanClient host = LanClient.open(TestWorkUtils.getScope(), "hostplayer", NO_MAP_FOLDERS)) {
             host.setTurnRate(ScrRoomClient.DYNAMIC_TURN_RATE);
 
-            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), map, "Bottleneck"),
                                                             RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             GameInformation hosted = host.getGameInformation();
@@ -260,10 +261,10 @@ final class LanClientLiveTest {
     void host_advertises_the_slot_counts_of_its_lobby() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
-        ChkFile map = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
+        ChkFile map = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
 
         try (LanClient host = LanClient.open(TestWorkUtils.getScope(), "hostplayer", NO_MAP_FOLDERS)) {
-            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), map, "Bottleneck"),
                                                             RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             LanLobby lobby = host.getLobby();

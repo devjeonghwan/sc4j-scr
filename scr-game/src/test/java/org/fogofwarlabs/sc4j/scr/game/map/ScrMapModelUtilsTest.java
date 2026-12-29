@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
@@ -83,7 +84,7 @@ final class ScrMapModelUtilsTest {
 
     @Test
     void create_should_name_the_neutral_slot_and_the_resource_amounts_of_the_records() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MapModel model = RunningGameScenario.start(data).getGame().getEngineGame().getMap();
             Iterator<PreplacedUnit> preplaced = model.getPreplacedUnits().iterator();
             int mineralFields = 0;
@@ -136,7 +137,7 @@ final class ScrMapModelUtilsTest {
         putRecord(buffer, ScrUnitIds.RESOURCE_MINERAL_FIELD, 0, 0);
         putRecord(buffer, ScrUnitIds.RESOURCE_VESPENE_GEYSER, ChkUnit.ELEMENT_RESOURCE_AMOUNT, GEYSER_AMOUNT);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrTerrainGrid terrain = RunningGameScenario.start(data).getGame().getTerrain();
             List<PreplacedUnit> units = ScrMapModelUtils.create(ChkFile.parse(buffer.array()), terrain).getPreplacedUnits();
 

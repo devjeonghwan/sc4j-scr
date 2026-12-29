@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.provider;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -109,11 +110,11 @@ final class ProviderSessionTest {
 
             while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                 for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                    this.host.receive(datagram.source, datagram.packet.getEncodedBytes());
+                    this.host.receive(NetworkAddress.of(datagram.source), datagram.packet.getEncodedBytes());
                 }
 
                 for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                    this.joiner.receive(datagram.source, datagram.packet.getEncodedBytes());
+                    this.joiner.receive(NetworkAddress.of(datagram.source), datagram.packet.getEncodedBytes());
                 }
             }
 
@@ -124,7 +125,7 @@ final class ProviderSessionTest {
 
         private @NotNull Network joinClients() {
             this.host.createGame("game", "statistics", "", PLAYER_COUNT, 0, 0, 0, new byte[]{1}, "host", "");
-            this.joiner.beginJoin(HOST, "joiner", "", "");
+            this.joiner.beginJoin(NetworkAddress.of(HOST), "joiner", "", "");
 
             for (int step = 0; step < JOIN_STEPS; step++) {
                 this.step();
@@ -275,7 +276,7 @@ final class ProviderSessionTest {
                 ProviderPacket packet = capture.get(next).getPacket();
 
                 if (!capture.get(next).isFromHost()) {
-                    host.receive(JOINER, packet.getEncodedBytes());
+                    host.receive(NetworkAddress.of(JOINER), packet.getEncodedBytes());
                 } else if (packet.getType() != ProviderPacket.CONTROL && packet.getFlags() == 0 &&
                            produce.add(createPacketKey(packet.getType(), packet.getSequence())) ||
                            packet.getType() == ProviderPacket.TURN && packet.getFlags() == ProviderPacket.FLAG_RESEND_REQUEST) {
@@ -329,7 +330,7 @@ final class ProviderSessionTest {
         }, () -> clock.now);
 
         clock.now = CLOCK_BASE;
-        joiner.beginJoin(HOST, "A", "", "");
+        joiner.beginJoin(NetworkAddress.of(HOST), "A", "", "");
 
         Set<Integer> produce = new HashSet<>();
         int next = 0;
@@ -343,7 +344,7 @@ final class ProviderSessionTest {
                 ProviderPacket packet = capture.get(next).getPacket();
 
                 if (capture.get(next).isFromHost()) {
-                    joiner.receive(HOST, packet.getEncodedBytes());
+                    joiner.receive(NetworkAddress.of(HOST), packet.getEncodedBytes());
                 } else if (packet.getType() != ProviderPacket.CONTROL && packet.getFlags() == 0 &&
                            produce.add(createPacketKey(packet.getType(), packet.getSequence()))) {
                     produced.add(packet);

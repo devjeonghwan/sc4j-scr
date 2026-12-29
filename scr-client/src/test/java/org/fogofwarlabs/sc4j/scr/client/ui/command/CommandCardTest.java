@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -513,7 +514,7 @@ final class CommandCardTest {
 
     @Test
     void train_button_of_an_added_unit_type_follows_the_producer_buttons_of_its_position() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
             Game game = RunningGameScenario.start(gameData).getGame();
             Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -545,7 +546,7 @@ final class CommandCardTest {
 
     @Test
     void train_button_of_an_added_unit_type_shows_its_own_command_icon() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             AddedGraphicsScenario added = AddedGraphicsScenario.registerWithInterfaceArt(gameData);
             Game game = RunningGameScenario.start(gameData).getGame();
             Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -573,7 +574,7 @@ final class CommandCardTest {
 
     @Test
     void morph_button_of_an_added_unit_type_issues_a_building_morph() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrAddedUnitType.TrainButton button = new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, MORPH_BUTTON_POSITION,
                                                                                    ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                                    MORPH_BUTTON_HOTKEY, MORPH_BUTTON_TEXT);
@@ -619,8 +620,8 @@ final class CommandCardTest {
 
     @Test
     void button_of_an_added_unit_type_shows_its_texts_in_the_client_language() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrAddedUnitType.TrainButton.Text open = new ScrAddedUnitType.TrainButton.Text(MORPH_BUTTON_TEXT, null);
             ScrAddedUnitType.TrainButton.Text locked = new ScrAddedUnitType.TrainButton.Text(LOCKED_BUTTON_TEXT, LOCKED_BUTTON_DISABLED_TEXT);
             ScrAddedUnitType.TrainButton.Text koreanLocked = new ScrAddedUnitType.TrainButton.Text(KOREAN_LOCKED_BUTTON_TEXT,

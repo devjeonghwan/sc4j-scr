@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -78,7 +79,7 @@ final class InstallLayoutTest {
     @Test
     void data_directory_recognizes_data_pack_and_describes_missing_one(@TempDir @NotNull Path root) throws IOException {
         Path data = root.resolve("data");
-        InstallLayout.DataDirectory directory = new InstallLayout.DataDirectory(data, DEFAULT_SOURCE);
+        InstallLayout.DataDirectory directory = new InstallLayout.DataDirectory(LocalFolder.of(data), DEFAULT_SOURCE);
 
         Assertions.assertFalse(directory.isPresent());
 
@@ -91,7 +92,7 @@ final class InstallLayoutTest {
         Files.writeString(data.resolve(".build.info"), "Branch!STRING:0\n");
 
         Assertions.assertTrue(directory.isPresent());
-        Assertions.assertTrue(InstallLayout.isDataDirectory(data.resolve("Data")));
+        Assertions.assertTrue(InstallLayout.isDataDirectory(LocalFolder.of(data.resolve("Data"))));
     }
 
     @Test

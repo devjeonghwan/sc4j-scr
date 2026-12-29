@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -282,7 +283,7 @@ final class EngineRoomClientTest {
                                                               ScrRoomTestUtils.MELEE_FORCES);
         Path mapFile = Files.write(folder.resolve(HOST_NAME).resolve(MAP_FILE_NAME), scenario);
 
-        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(mapFile, ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
+        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapFile), ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
                   GameSpeed.FASTEST);
     }
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -38,22 +39,22 @@ final class StormAddressBookTest {
         InetSocketAddress hostAddress = BeaconLinkProvider.getAddress(host);
         InetSocketAddress victimFirst = StormAddressBook.deriveAddress(victim, 0);
 
-        Assertions.assertEquals(victimFirst, book.findFreeAddress(victim, hostAddress));
+        Assertions.assertEquals(victimFirst, book.findFreeAddress(victim, NetworkAddress.of(hostAddress)));
 
         // The attacker holds the victim's first address, as a ground key would: the victim gets another one, not none.
-        Assertions.assertTrue(book.put(attacker, victimFirst));
+        Assertions.assertTrue(book.put(attacker, NetworkAddress.of(victimFirst)));
 
-        InetSocketAddress victimAddress = book.findFreeAddress(victim, hostAddress);
+        InetSocketAddress victimAddress = book.findFreeAddress(victim, NetworkAddress.of(hostAddress));
 
         Assertions.assertNotNull(victimAddress);
         Assertions.assertNotEquals(victimFirst, victimAddress);
         Assertions.assertEquals(StormAddressBook.deriveAddress(victim, 1), victimAddress);
         Assertions.assertEquals(SHARED_ADDRESS_FIRST_OCTET, victimAddress.getAddress().getAddress()[0]);
         Assertions.assertEquals(SHARED_ADDRESS_SECOND_OCTET, victimAddress.getAddress().getAddress()[1] & SHARED_ADDRESS_SECOND_OCTET_MASK);
-        Assertions.assertTrue(book.put(victim, victimAddress));
-        Assertions.assertFalse(book.put(host, victimFirst));
-        Assertions.assertEquals(attacker, book.findParticipant(victimFirst));
-        Assertions.assertEquals(victimAddress, book.findFreeAddress(victim, hostAddress));
+        Assertions.assertTrue(book.put(victim, NetworkAddress.of(victimAddress)));
+        Assertions.assertFalse(book.put(host, NetworkAddress.of(victimFirst)));
+        Assertions.assertEquals(attacker, book.findParticipant(NetworkAddress.of(victimFirst)));
+        Assertions.assertEquals(victimAddress, book.findFreeAddress(victim, NetworkAddress.of(hostAddress)));
 
         // A key ground to collide with the host's own address does not get it either.
         LinkParticipant other = createParticipant(4);

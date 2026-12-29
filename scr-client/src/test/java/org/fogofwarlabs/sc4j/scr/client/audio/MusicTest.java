@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
@@ -156,7 +157,7 @@ final class MusicTest {
     private static float playTitle(@NotNull SettingValues options) throws IOException {
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
              Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
             music.play(Music.findTrack(TITLE_TRACK));
@@ -242,7 +243,7 @@ final class MusicTest {
         SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
              Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
             int title = Music.findTrack(TITLE_TRACK);

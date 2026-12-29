@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
@@ -66,7 +67,7 @@ final class ScrLobbyMapsTest {
             channel.write(ByteBuffer.wrap(new byte[1]));
         }
 
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(LARGE_FILE_NAME, map.getName());
@@ -79,7 +80,7 @@ final class ScrLobbyMapsTest {
         Path replays = Files.createDirectories(folder.resolve(REPLAY_FOLDER));
         Path replay = Files.write(replays.resolve(REPLAY_FILE_NAME), new byte[scenario.length + 1]);
         Path file = Files.write(Files.createDirectories(folder.resolve(MAP_FOLDER)).resolve(MAP_FILE_NAME), scenario);
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(scenario.length, map.getSize());
@@ -92,7 +93,7 @@ final class ScrLobbyMapsTest {
     void the_host_sends_a_map_from_its_file(@TempDir @NotNull Path folder) throws IOException {
         byte[] scenario = createScenario();
         Path file = Files.write(folder.resolve(MAP_FILE_NAME), scenario);
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertTrue(MapReference.create(MAP_FILE_NAME, scenario).isSameMap(map));
