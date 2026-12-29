@@ -566,13 +566,14 @@ public final class Main implements PresentationSink {
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA}), those of the client extensions included
      * @param replay        the replay of the launch request, or {@code null} for none
      * @param inputScripted whether an input script of the launch request feeds the client's input
+     * @param hidden        whether the launch request hides the client's window
      * @return the created {@link Main} instance
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted) {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted, boolean hidden) {
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
-        ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, layout, store);
+        ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, hidden, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(launchOptions.getSchema(), launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
@@ -4844,7 +4845,7 @@ public final class Main implements PresentationSink {
      * only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown frame context, as the options' limit turned
      * off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a throttled live game turn VSync off by an
      * override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no limit; the options
-     * keep their values.
+     * keep their values. A hidden client leaves the saved vertical sync and frame limits as they are.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
@@ -4858,11 +4859,11 @@ public final class Main implements PresentationSink {
                                      ? Integer.valueOf(NO_FRAME_LIMIT)
                                      : this.options.findFrameLimitOverride(this.findDefaultFrameLimit(display.getFrameContext()));
 
-        if (display.getVsync() != vsync) {
+        if (!this.options.isHidden() && display.getVsync() != vsync) {
             display.setVsync(vsync);
         }
 
-        if (limit != this.appliedFrameRateLimit) {
+        if (!this.options.isHidden() && limit != this.appliedFrameRateLimit) {
             this.applyFrameRateLimit(display, FrameContext.MENU, limit);
             this.applyFrameRateLimit(display, FrameContext.GAME, limit);
 
