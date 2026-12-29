@@ -240,7 +240,7 @@ public final class LanDiscovery implements AutoCloseable {
         this.work   = work.openChild(WORK_SCOPE_NAME);
         this.closed = false;
 
-        this.work.getBlocking().execute(RECEIVER_LABEL, this::receiveDatagrams);
+        this.work.getBlocking().execute(RECEIVER_LABEL, this::runReceiver);
         this.work.getBlocking().scheduleRepeating(TICK_LABEL, Duration.ZERO, TICK_INTERVAL, this::onTick);
     }
 
@@ -603,10 +603,23 @@ public final class LanDiscovery implements AutoCloseable {
         }
     }
 
+    /**
+     * Receives until the discovery is closed or its work scope interrupts the task, then closes the endpoint.
+     */
+    private void runReceiver() {
+        try {
+            this.receiveDatagrams();
+        } finally {
+            IgnoreException.execute(
+                    this.endpoint::close
+            );
+        }
+    }
+
     private void receiveDatagrams() {
         ByteBuffer buffer = ByteBuffer.allocate(MAXIMUM_DATAGRAM);
 
-        while (!this.closed) {
+        while (!this.closed && !Thread.currentThread().isInterrupted()) {
             NetworkAddress source;
 
             buffer.clear();
