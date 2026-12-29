@@ -99,7 +99,7 @@ final class ClientSceneScenario implements AutoCloseable {
      * @return the covered scene, or {@code null} if no scene covers the current scene
      */
     @Nullable ClientScene getCoveredScene() {
-        return this.client.getScenes().getCoveredScene();
+        return this.client.getScenes().findCoveredScene();
     }
 
     /**

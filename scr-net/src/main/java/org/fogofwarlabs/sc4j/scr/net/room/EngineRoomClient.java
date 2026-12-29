@@ -234,7 +234,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private static @NotNull GameInformation createJoinedInformation(@NotNull GameInformation listed, @NotNull RoomState room) {
         ScrLobbyOptions options = ScrLobbyOptions.read(room.getOptions());
         RoomGameOptions gameOptions = options.getGameOptions();
-        RoomMember host = room.getHost();
+        RoomMember host = room.findHost();
 
         return new GameInformation(listed.getName(), host == null ? listed.getHostName() : host.getName(),
                                    gameOptions.getTypeId(), gameOptions.getSubTypeId(), options.getSpeed(), DEFAULT_TURN_RATE,
@@ -485,8 +485,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     public synchronized int getLatencyBars(int player) {
         ScrGameStartSource<A> current = this.source;
         GameLobby<A> lobby = current == null ? null : current.getLobby();
-        RoomState room = lobby == null ? null : lobby.getRoom();
-        RoomMember local = lobby == null ? null : lobby.getLocalMember();
+        RoomState room = lobby == null ? null : lobby.findRoom();
+        RoomMember local = lobby == null ? null : lobby.findLocalMember();
 
         if (lobby == null || room == null || player < 0 || local != null && local.getPeer().getNumber() == player) {
             return 0;
@@ -545,8 +545,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     @Override
     public synchronized @Nullable LocalFile getMapPath() {
         ScrGameStartSource<A> current = this.source;
-        RoomState room = current == null ? null : current.getLobby().getRoom();
-        RoomMember local = current == null ? null : current.getLobby().getLocalMember();
+        RoomState room = current == null ? null : current.getLobby().findRoom();
+        RoomMember local = current == null ? null : current.getLobby().findLocalMember();
 
         if (this.mapPath != null || room == null || local == null || local.getMapState() != LobbyMapState.PRESENT) {
             return this.mapPath;
@@ -589,7 +589,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     @Override
     public synchronized int getSpeed() {
         ScrGameStartSource<A> current = this.source;
-        RoomState room = current == null ? null : current.getLobby().getRoom();
+        RoomState room = current == null ? null : current.getLobby().findRoom();
         GameInformation information = this.getGameInformation();
 
         if (room != null) {
@@ -822,13 +822,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         }
 
         GameLobby<A> lobby = currentSource.getLobby();
-        LobbyFailure failure = lobby.getFailure();
+        LobbyFailure failure = lobby.findFailure();
 
         room.update();
 
         if (this.state == State.JOINING) {
             this.updateJoin(lobby);
-        } else if (failure != null && lobby.getStart() == null) {
+        } else if (failure != null && lobby.findStart() == null) {
             this.endRoom(room, failure);
         }
     }
@@ -872,8 +872,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * ({@link #createJoinedInformation}); a refused or unanswered join fails.
      */
     private void updateJoin(@NotNull GameLobby<A> lobby) {
-        LobbyFailure failure = lobby.getFailure();
-        RoomState room = lobby.getRoom();
+        LobbyFailure failure = lobby.findFailure();
+        RoomState room = lobby.findRoom();
 
         if (failure != null) {
             LOGGER.info("ENGINE ROOM JOIN FAILED: {0}", failure);
@@ -900,7 +900,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     public synchronized void beginBriefing() {
         NetworkGame<A> current = this.game;
 
-        if (current != null && current.getStartBarrier() != null) {
+        if (current != null && current.findStartBarrier() != null) {
             this.briefing = Briefing.RUNNING;
         }
     }
@@ -911,7 +911,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     @Override
     public synchronized void readyBriefing() {
         NetworkGame<A> current = this.game;
-        StartBarrier barrier = current == null ? null : current.getStartBarrier();
+        StartBarrier barrier = current == null ? null : current.findStartBarrier();
 
         if (this.briefing != Briefing.RUNNING || barrier == null) {
             return;
@@ -933,7 +933,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.update();
 
         NetworkGame<A> current = this.game;
-        StartBarrier barrier = current == null ? null : current.getStartBarrier();
+        StartBarrier barrier = current == null ? null : current.findStartBarrier();
 
         if (this.briefing == Briefing.NONE || current == null || barrier == null) {
             return false;
@@ -955,8 +955,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * Removes from the messages every participant the ready room awaits whose connection the network reports lost.
      */
     private void removeLostPeers(@NotNull NetworkGame<A> current, @NotNull StartBarrier barrier) {
-        NetworkGameStart<A> started = current.getStart();
-        PeerMessages<A> messages = current.getMessages();
+        NetworkGameStart<A> started = current.findStart();
+        PeerMessages<A> messages = current.findMessages();
 
         if (started == null || messages == null) {
             return;
@@ -999,7 +999,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     public synchronized @NotNull NetworkGame<A> takeNetworkGame() {
         NetworkGame<A> current = this.game;
 
-        if (current == null || current.getStart() == null || this.gameTaken) {
+        if (current == null || current.findStart() == null || this.gameTaken) {
             throw Exceptions.newIllegalStateException("The room's game has not started or was taken already.");
         }
 

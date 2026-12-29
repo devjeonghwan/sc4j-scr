@@ -255,10 +255,10 @@ public final class SessionMapGameScenario {
          * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
          */
         @Override
-        public @Nullable WaitingState getWaitingState() {
+        public @Nullable WaitingState findWaitingState() {
             RollbackSession current = this.session;
 
-            return current == null ? null : current.getWaitingState();
+            return current == null ? null : current.findWaitingState();
         }
 
         /**

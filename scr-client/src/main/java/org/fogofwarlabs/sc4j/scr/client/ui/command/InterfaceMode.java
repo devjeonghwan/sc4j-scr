@@ -211,7 +211,7 @@ public final class InterfaceMode {
     }
 
     private boolean isWaiting() {
-        return this.targeting.getAction() == this.action;
+        return this.targeting.findAction() == this.action;
     }
 
 

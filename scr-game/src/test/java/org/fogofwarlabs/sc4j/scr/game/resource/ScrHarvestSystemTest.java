@@ -63,16 +63,16 @@ final class ScrHarvestSystemTest {
         worker.setCarriedResourceAmount(CARRIED_AMOUNT);
         worker.setCarryingFlags(CarryingFlags.MINERALS);
 
-        Assertions.assertSame(ScrResources.MINERALS, harvest.getCarriedKind(worker));
+        Assertions.assertSame(ScrResources.MINERALS, harvest.findCarriedKind(worker));
         Assertions.assertEquals(CARRIED_AMOUNT, harvest.getCarriedAmount(worker));
 
         worker.setCarryingFlags(CarryingFlags.GAS);
 
-        Assertions.assertSame(ScrResources.GAS, harvest.getCarriedKind(worker));
+        Assertions.assertSame(ScrResources.GAS, harvest.findCarriedKind(worker));
 
         worker.setCarryingFlags(CarryingFlags.POWERUP);
 
-        Assertions.assertNull(harvest.getCarriedKind(worker));
+        Assertions.assertNull(harvest.findCarriedKind(worker));
         Assertions.assertEquals(0, harvest.getCarriedAmount(worker));
     }
 

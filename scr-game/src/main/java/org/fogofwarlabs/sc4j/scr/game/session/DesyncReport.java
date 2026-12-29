@@ -93,7 +93,7 @@ public final class DesyncReport {
 
         for (int index = partsStart; index < checks.size(); index++) {
             StateHashHistory.Entry check = checks.get(index);
-            StateHashBreakdown parts = check.getBreakdown();
+            StateHashBreakdown parts = check.findBreakdown();
 
             if (parts != null) {
                 appendHashParts(text, String.format("hash parts tick %d", check.getTick()), parts);

@@ -70,7 +70,7 @@ final class GameLoadingScene extends LoadingScene {
      */
     @Override
     void renderFrame() {
-        String title = this.getLoading().getTitle();
+        String title = this.getLoading().findTitle();
 
         if (title != null) {
             this.getMain().renderCaption(title);

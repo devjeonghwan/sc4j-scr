@@ -494,7 +494,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     public synchronized @Nullable ParticipantChannel findChannel(@NotNull NetworkAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
-        return participant == null ? null : this.session.getOverlay().getChannel(participant);
+        return participant == null ? null : this.session.getOverlay().findChannel(participant);
     }
 
     /**
@@ -558,7 +558,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     public synchronized @Nullable JoinRefusal getJoinRefusal() {
         LinkRoomJoin join = this.hostJoin;
 
-        return this.connectionFailure == ProviderSession.JoinState.REJECTED && join != null ? join.getRefusal() : null;
+        return this.connectionFailure == ProviderSession.JoinState.REJECTED && join != null ? join.findRefusal() : null;
     }
 
     /**
@@ -610,7 +610,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     @Override
     public synchronized @Nullable LinkFailure getFailure() {
-        return this.session.getFailure();
+        return this.session.findFailure();
     }
 
 
@@ -864,7 +864,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         for (LinkParticipant participant : this.book.getParticipants()) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+            ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
             if (channel != null && channel.getState() == ChannelState.OPEN) {
                 return false;
@@ -892,7 +892,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
             return ConnectionState.CONNECTED;
         }
 
-        ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+        ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
         if (channel == null) {
             return ConnectionState.DISCONNECTED;
@@ -933,7 +933,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                 continue;
             }
 
-            if (room.getJoinRefusal() == null) {
+            if (room.findJoinRefusal() == null) {
                 joinable.add(room);
             } else {
                 other.add(room);
@@ -979,7 +979,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         boolean changed = false;
 
         for (LinkParticipant member : List.copyOf(this.members)) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(member);
+            ParticipantChannel channel = this.session.getOverlay().findChannel(member);
 
             if (channel != null && channel.getState() != ChannelState.CLOSED) {
                 continue;
@@ -1061,7 +1061,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         LinkRoomJoin join = this.hostJoin;
         // A started game's channel to the host is the overlay's, which the overlay opens again when it closes.
-        ParticipantChannel channel = this.gameRunning || join == null ? this.session.getOverlay().getChannel(room.getHost()) : join.getChannel();
+        ParticipantChannel channel = this.gameRunning || join == null ? this.session.getOverlay().findChannel(room.getHost()) : join.getChannel();
 
         if (channel == null) {
             return;
@@ -1082,7 +1082,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         GameInformation information = record == null ? null : GameInformation.of(record);
 
         if (channel.getState() == ChannelState.CLOSED) {
-            ChannelFailure failure = join != null ? join.getFailure() : channel.getFailure();
+            ChannelFailure failure = join != null ? join.findFailure() : channel.findFailure();
 
             LOGGER.warning("BEACON.LINK JOIN FAILED: " + (failure == null ? "the channel closed" : failure.getTranslationKey()));
 
@@ -1261,7 +1261,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param participant the member
      */
     private void reopenChannel(@NotNull LinkParticipant participant) {
-        ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+        ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
         if (channel != null && channel.getState() != ChannelState.CLOSED) {
             return;

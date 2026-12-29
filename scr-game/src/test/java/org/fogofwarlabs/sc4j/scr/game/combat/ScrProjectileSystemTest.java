@@ -167,8 +167,8 @@ final class ScrProjectileSystemTest {
                 Projectile bullet = projectiles.launch(resolveGeminiMissiles(game), source, target);
 
                 Assertions.assertNotNull(bullet);
-                Assertions.assertNotNull(source.getOwner());
-                Assertions.assertSame(source.getOwner(), projectiles.findSourcePlayer(bullet));
+                Assertions.assertNotNull(source.findOwner());
+                Assertions.assertSame(source.findOwner(), projectiles.findSourcePlayer(bullet));
                 Assertions.assertSame(source, projectiles.findSourceUnit(bullet));
                 Assertions.assertSame(target, projectiles.findTargetUnit(bullet));
             });

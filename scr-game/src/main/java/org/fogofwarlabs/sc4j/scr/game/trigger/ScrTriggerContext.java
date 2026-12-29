@@ -1101,7 +1101,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
+    public org.fogofwarlabs.sc4j.engine.player.@Nullable Player findCurrentPlayer() {
         int player = this.currentPlayer;
 
         if (!this.currentPlayerInitialized || player < 0 || player >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {

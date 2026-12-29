@@ -168,11 +168,11 @@ final class ScrGameStartSourceTest {
         }
 
         private boolean hasStart() {
-            return this.game.getStart() != null && this.game.getStartBarrier() != null;
+            return this.game.findStart() != null && this.game.findStartBarrier() != null;
         }
 
         private @NotNull StartBarrier getBarrier() {
-            StartBarrier barrier = this.game.getStartBarrier();
+            StartBarrier barrier = this.game.findStartBarrier();
 
             Assertions.assertNotNull(barrier);
 
@@ -185,12 +185,12 @@ final class ScrGameStartSourceTest {
      * slot whose resolved record names its id, the observers in none.
      */
     private static @NotNull Map<@NotNull Integer, @NotNull Integer> assertResolvedStart(@NotNull Machine machine, int localPlayerId) {
-        NetworkGameStart<NetworkAddress> start = machine.source.getStart();
+        NetworkGameStart<NetworkAddress> start = machine.source.findStart();
         ScrRoomResolution resolution = machine.source.getResolution();
 
         Assertions.assertNotNull(start);
         Assertions.assertNotNull(resolution);
-        Assertions.assertSame(start, machine.game.getStart());
+        Assertions.assertSame(start, machine.game.findStart());
         Assertions.assertFalse(start.isAuthenticatedByRoomKey());
 
         NativePeerIds peerIds = machine.source.createPeerIds();
@@ -301,7 +301,7 @@ final class ScrGameStartSourceTest {
         this.pollUntil(((LobbyHost<?>) host.source.getLobby())::isReadyToStart);
 
         Assertions.assertTrue(host.room.startGame());
-        Assertions.assertThrows(IllegalStateException.class, host.source::getStart);
+        Assertions.assertThrows(IllegalStateException.class, host.source::findStart);
     }
 
     private @NotNull Machine host(@NotNull Path folder, boolean authenticated) throws IOException {

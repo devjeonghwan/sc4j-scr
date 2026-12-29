@@ -1033,7 +1033,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     private @NotNull CommandInput.Result clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
         InterfaceMode mode = this.console.getMode();
-        Unit unit = (Unit) target.getUnit();
+        Unit unit = (Unit) target.findUnit();
         int mapX = target.getX();
         int mapY = target.getY();
         int order = unit != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
@@ -1288,7 +1288,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the click
      */
     private @NotNull CommandInput.Result rightClick(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
-        Unit unit = (Unit) target.getUnit();
+        Unit unit = (Unit) target.findUnit();
         int mapX = target.getX();
         int mapY = target.getY();
         SpriteEffect remembered = this.markClick(mapX, mapY, unit, -1);

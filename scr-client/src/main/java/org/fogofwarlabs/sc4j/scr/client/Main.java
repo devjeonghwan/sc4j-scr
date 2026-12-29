@@ -1860,7 +1860,7 @@ public final class Main implements PresentationSink {
             return false;
         }
 
-        HudPart plate = screen.getHud().getConsolePlate();
+        HudPart plate = screen.getHud().findConsolePlate();
 
         return plate == null || !plate.getWidget().isAt(this.pointerHorizontal, this.pointerVertical);
     }
@@ -2350,8 +2350,8 @@ public final class Main implements PresentationSink {
             return null;
         }
 
-        ClientScene covered = client.getScenes().getCoveredScene();
-        ClientScene shown = covered != null ? covered : client.getScenes().getScene();
+        ClientScene covered = client.getScenes().findCoveredScene();
+        ClientScene shown = covered != null ? covered : client.getScenes().findScene();
 
         return shown instanceof ScrClientScene scene ? scene : null;
     }
@@ -3098,7 +3098,7 @@ public final class Main implements PresentationSink {
      * @return the event, or {@code null} for dropped files, which go to no client state, and for a button event that names no button
      */
     private @Nullable InputEvent toStateEvent(@NotNull InputEvent event) {
-        PointerButton button = event.getButton();
+        PointerButton button = event.findButton();
 
         return switch (event.getType()) {
             case POINTER_MOVED -> InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical);
@@ -3137,7 +3137,7 @@ public final class Main implements PresentationSink {
      */
     private @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
         SceneClient client = this.sceneClient;
-        UiSurface surface = client == null ? null : client.getSurface();
+        UiSurface surface = client == null ? null : client.findSurface();
 
         if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
             return event;
@@ -3162,7 +3162,7 @@ public final class Main implements PresentationSink {
         }
 
         SceneClient client = this.sceneClient;
-        UiSurface surface = client == null ? null : client.getSurface();
+        UiSurface surface = client == null ? null : client.findSurface();
 
         if (surface == null || surface.isPixelExact()) {
             return clip;
@@ -3273,7 +3273,7 @@ public final class Main implements PresentationSink {
      * @param event the button event
      */
     private void recordButton(@NotNull InputEvent event) {
-        PointerButton button = event.getButton();
+        PointerButton button = event.findButton();
 
         if (button == null) {
             return;
@@ -3528,7 +3528,7 @@ public final class Main implements PresentationSink {
                 this.clientContext = ClientContext.open(this.platform, client.getWork(), device,
                                                         this.options.getInstallLayout(), context.getPermissions(), context.getNetwork(),
                                                         opened, this.getTextLocale(),
-                                                        client.getLayers(), client::getSurface,
+                                                        client.getLayers(), client::findSurface,
                                                         audio,
                                                         this.beaconLink, this.textPresenter,
                                                         release);
@@ -4870,11 +4870,11 @@ public final class Main implements PresentationSink {
             this.appliedFrameRateLimit = limit;
         }
 
-        if (!Objects.equals(display.getVsyncOverride(), vsyncOverride)) {
+        if (!Objects.equals(display.findVsyncOverride(), vsyncOverride)) {
             display.setVsyncOverride(vsyncOverride);
         }
 
-        if (!Objects.equals(display.getFrameLimitOverride(), frameLimitOverride)) {
+        if (!Objects.equals(display.findFrameLimitOverride(), frameLimitOverride)) {
             display.setFrameLimitOverride(frameLimitOverride);
         }
     }
@@ -4904,7 +4904,7 @@ public final class Main implements PresentationSink {
     private int findDefaultFrameLimit(@NotNull FrameContext context) {
         SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
         SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
-        Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
+        Integer defaultLimit = definition == null ? null : definition.findDefaultValue();
 
         return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
     }
@@ -5249,14 +5249,14 @@ public final class Main implements PresentationSink {
     void drawLoadingScreen() {
         if (this.session != null && this.glueState.isOverGame()) {
             // The one loading panel of the glue (LoadingPanel) over the game frame.
-            this.drawFrame(this.loading.getTitle() == null ? "Loading" : this.loading.getTitle());
+            this.drawFrame(this.loading.findTitle() == null ? "Loading" : this.loading.findTitle());
 
             return;
         }
 
         this.loadingProgress = this.loading.getProgress();
 
-        String title = this.loading.getTitle();
+        String title = this.loading.findTitle();
 
         this.drawFrame((title == null ? "Loading" : title) + " " + Math.round(this.loadingProgress * PERCENT_SCALE) + "%");
         this.loadingProgress = -1;
@@ -5943,7 +5943,7 @@ public final class Main implements PresentationSink {
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
 
             GameScreen screen = this.getGameScreen();
-            CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
+            CommandDisplay commands = screen != null ? screen.getHud().findCommandDisplay() : null;
 
             this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, commands);
 
@@ -9480,7 +9480,7 @@ public final class Main implements PresentationSink {
                                                                                                                        : DebugPanel.ERROR_COLOR);
 
         ClientProfile profile = this.requireClientProfile();
-        ProfileReport report = profile.getProfile().getLastReport();
+        ProfileReport report = profile.getProfile().findLastReport();
 
         performance.add("Frame", String.format(Locale.ROOT, "%.1f ms", profile.getRecentFrameMilliseconds()));
         performance.add("Sections", profile.describeRecentSections());

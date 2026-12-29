@@ -434,7 +434,7 @@ final class ScrSessionGameTest {
         private boolean hasStart() {
             NetworkGame<NetworkAddress> game = this.client.getNetworkGame();
 
-            return game != null && game.getStart() != null && game.getStartBarrier() != null;
+            return game != null && game.findStart() != null && game.findStartBarrier() != null;
         }
 
         private boolean isLeft() {

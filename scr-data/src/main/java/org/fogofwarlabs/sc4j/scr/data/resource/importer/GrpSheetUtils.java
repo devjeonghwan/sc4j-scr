@@ -95,7 +95,7 @@ public final class GrpSheetUtils {
             int atlasX = plan.getX(frameIndex);
             int atlasY = plan.getY(frameIndex);
 
-            if (copiedKeys.add(requests.get(frameIndex).getContentKey())) {
+            if (copiedKeys.add(requests.get(frameIndex).findContentKey())) {
                 byte[] canvas = file.decodeFrame(frameIndex).getPixels();
 
                 for (int row = 0; row < height; row++) {

@@ -61,7 +61,7 @@ final class MainMenuScreenTest {
 
         try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX,
                                                                            createCommunity())) {
-            LinkAccount account = scenario.getBeaconLink().getAccount();
+            LinkAccount account = scenario.getBeaconLink().findAccount();
 
             Assertions.assertNotNull(account);
 

@@ -187,7 +187,7 @@ public final class ScrDialogControlUtils {
      * @return the content: a string key, an image or video path, or an empty string
      */
     public static @NotNull String getContent(@NotNull ControlDefinition control) {
-        String text = control.getText();
+        String text = control.findText();
 
         return text == null ? "" : text;
     }

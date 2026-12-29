@@ -62,7 +62,7 @@ public final class ScrStatModifierUtils {
      */
     private static int applyUnitStat(@NotNull Stat<UnitType> stat, @NotNull StatQuery<UnitType> query, int value) {
         UnitType subject = query.findSubject();
-        UnitType unitType = subject != null ? subject : query.getUnitType();
+        UnitType unitType = subject != null ? subject : query.findUnitType();
 
         if (unitType == null) {
             return value;
@@ -92,7 +92,7 @@ public final class ScrStatModifierUtils {
         }
 
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
-        UnitType unitType = query.getUnitType();
+        UnitType unitType = query.findUnitType();
         int unitTypeIndex = unitType != null ? UnitTypeIdUtils.toUnitTypeId(query.getContent().getDefinition(), unitType)
                                              : TypeRegistry.NO_INDEX;
         int weaponTypeIndex = weaponType != null ? ScrNativeIds.toNativeWeapon(query.getContent().getDefinition().requireIndex(weaponType))

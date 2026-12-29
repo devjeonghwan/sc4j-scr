@@ -284,7 +284,7 @@ final class LiveGameTest {
         }
 
         @Override
-        public @NotNull WaitingState getWaitingState() {
+        public @NotNull WaitingState findWaitingState() {
             return this.waiting;
         }
 

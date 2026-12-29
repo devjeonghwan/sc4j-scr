@@ -70,20 +70,20 @@ final class ScrModTest {
         Assertions.assertEquals(ScrMod.class.getName(), manifest.getEntry());
         Assertions.assertTrue(manifest.checkEngine(EngineVersion.CURRENT).isValid());
         Assertions.assertNotNull(folder);
-        Assertions.assertEquals("starcraft-remastered", folder.getSharedName());
+        Assertions.assertEquals("starcraft-remastered", folder.findSharedName());
         Assertions.assertEquals(List.of("StarCraft"), folder.getUninstallEntries());
         Assertions.assertEquals(List.of("StarCraft"), folder.getProgramFolders());
         Assertions.assertTrue(folder.isRequired());
         Assertions.assertEquals(List.of(".build.info"), folder.getContainedPaths());
         Assertions.assertEquals(List.of(EXECUTABLE, MACOS_EXECUTABLE), folder.getAnyContainedPaths());
-        Assertions.assertNotNull(folder.getMessage());
+        Assertions.assertNotNull(folder.findMessage());
         Assertions.assertNotNull(locale);
         Assertions.assertTrue(locale.isLocaleDefault());
-        Assertions.assertEquals("enUS", locale.getDefaultValue());
+        Assertions.assertEquals("enUS", locale.findDefaultValue());
         Assertions.assertTrue(locale.getOptions().containsAll(List.of("enUS", "koKR", "deDE", "zhTW")), () -> locale.getOptions().toString());
         Assertions.assertEquals("koKR", locale.findOption(Locale.KOREA));
-        Assertions.assertEquals("koKR", locale.withLocale(Locale.KOREA).getDefaultValue());
-        Assertions.assertEquals("enUS", locale.withLocale(Locale.of("fi", "FI")).getDefaultValue());
+        Assertions.assertEquals("koKR", locale.withLocale(Locale.KOREA).findDefaultValue());
+        Assertions.assertEquals("enUS", locale.withLocale(Locale.of("fi", "FI")).findDefaultValue());
 
         for (String image : manifest.getImages().getEntries()) {
             try (InputStream input = ScrModTest.class.getClassLoader().getResourceAsStream(image)) {
@@ -151,7 +151,7 @@ final class ScrModTest {
             Assertions.assertNotNull(host.findClient(), "the client");
             Assertions.assertArrayEquals(expected.getDataDigest(), run.getIdentity().getDataDigest(), "the build is the identity data");
             Assertions.assertEquals(ImagesDat.IMAGE_COUNT, content.getTypes(VisualType.KIND).getCount(), "the installed images are the content");
-            Assertions.assertInstanceOf(ScrResourceProvider.class, run.getResourceProvider());
+            Assertions.assertInstanceOf(ScrResourceProvider.class, run.findResourceProvider());
             Assertions.assertInstanceOf(LcgRandom.class, run.getGameDefinition().getRandomFactory().create(1L));
             Assertions.assertEquals(1, run.getReplays().getFormats().size());
             Assertions.assertEquals(SaveGameKind.values().length, run.getSaves().getFormats().size());

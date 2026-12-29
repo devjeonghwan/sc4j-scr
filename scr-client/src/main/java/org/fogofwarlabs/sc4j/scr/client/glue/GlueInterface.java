@@ -918,15 +918,15 @@ public final class GlueInterface implements AutoCloseable {
      */
     private void routeInput(@NotNull GlueScreen target, @NotNull InputEvent event, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         if (event.getType() == InputEvent.Type.BUTTON_PRESSED || event.getType() == InputEvent.Type.BUTTON_RELEASED) {
-            boolean contextPress = event.getButton() == PointerButton.RIGHT && event.getType() == InputEvent.Type.BUTTON_PRESSED;
+            boolean contextPress = event.findButton() == PointerButton.RIGHT && event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
-            if (event.getButton() != PointerButton.LEFT && !contextPress) {
+            if (event.findButton() != PointerButton.LEFT && !contextPress) {
                 return;
             }
         }
 
         if (event.getType() == InputEvent.Type.POINTER_MOVED ||
-            event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT) {
+            event.getType() == InputEvent.Type.BUTTON_PRESSED && event.findButton() == PointerButton.LEFT) {
             this.pointerX = event.getX();
             this.pointerY = event.getY();
         }

@@ -256,7 +256,7 @@ final class EngineRoomClientTest {
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
         Path maps = Files.createDirectories(folder.resolve(name));
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
 
         ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), name, new BeaconLinkProvider(session, identity),
                                                    new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps)),
@@ -273,7 +273,7 @@ final class EngineRoomClientTest {
         SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, ScrRoomTestExtension.ENGINE_MOD_ID, "1.0.0");
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
 
         return new FailingRoomNetwork(new BeaconLinkProvider(session, identity));
     }
@@ -376,7 +376,7 @@ final class EngineRoomClientTest {
     private static boolean hasStart(@NotNull EngineRoomClient<?> client) {
         NetworkGame<?> game = client.getNetworkGame();
 
-        return game != null && game.getStart() != null && game.getStartBarrier() != null;
+        return game != null && game.findStart() != null && game.findStartBarrier() != null;
     }
 
     /**
@@ -387,7 +387,7 @@ final class EngineRoomClientTest {
 
         Assertions.assertNotNull(source);
 
-        NetworkGameStart<?> start = source.getStart();
+        NetworkGameStart<?> start = source.findStart();
         ScrRoomResolution resolution = source.getResolution();
         NativePeerIds peerIds = source.createPeerIds();
 

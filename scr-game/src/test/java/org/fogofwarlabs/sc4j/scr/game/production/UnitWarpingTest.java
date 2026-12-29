@@ -229,7 +229,7 @@ final class UnitWarpingTest {
         game.getUnitOrders().updatePrimary(building, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(TEXTURE_STATE, building.getPrimaryOrderState());
-        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().getValues(0).getSoundId());
+        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().findValues(0).getSoundId());
         Assertions.assertEquals(PRIMARY_ORDER_COUNTDOWN, building.getPrimaryOrderCountdown());
     }
 

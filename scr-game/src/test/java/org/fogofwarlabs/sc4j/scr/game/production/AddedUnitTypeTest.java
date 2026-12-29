@@ -450,16 +450,16 @@ final class AddedUnitTypeTest {
             Unit added = createUnit(game, addedId, base.getX(), base.getY() + FIGHT_OFFSET_Y, RunningGameScenario.HUMAN);
 
             Assertions.assertTrue(added.isInGame());
-            Assertions.assertSame(addedType, added.getType());
-            Assertions.assertSame(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN), added.getOwner());
+            Assertions.assertSame(addedType, added.findType());
+            Assertions.assertSame(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN), added.findOwner());
 
             added.setUnitId(ScrUnitIds.TERRAN_MARINE);
 
-            Assertions.assertSame(ScrUnits.TERRAN_MARINE, added.getType());
+            Assertions.assertSame(ScrUnits.TERRAN_MARINE, added.findType());
 
             added.setUnitId(addedId);
 
-            Assertions.assertSame(addedType, added.getType());
+            Assertions.assertSame(addedType, added.findType());
         });
     }
 

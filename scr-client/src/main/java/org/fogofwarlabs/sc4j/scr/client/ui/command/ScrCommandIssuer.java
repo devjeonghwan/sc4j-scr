@@ -45,7 +45,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
         this.console      = console;
         this.commandTypes = commandTypes;
 
-        this.issuer = StandardCommandIssuer.ofPlayerSupplier(this::getPlayer,
+        this.issuer = StandardCommandIssuer.ofPlayerSupplier(this::findPlayer,
                                                              sink,
                                                              console.getSelection(),
                                                              new KeyBindingTable<>(),
@@ -58,7 +58,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      * @implSpec The engine player of the console's shown player slot, or {@code null} if the game has no player in the slot.
      */
     @Override
-    public @Nullable Player getPlayer() {
+    public @Nullable Player findPlayer() {
         return this.console.getView().findPlayer(this.console.getPlayer());
     }
 
@@ -82,8 +82,8 @@ public final class ScrCommandIssuer implements CommandIssuer {
      * @return the action of a right press on the map, or {@code null} if a right press issues nothing
      */
     @Override
-    public @Nullable CommandAction getDefaultAction() {
-        return this.issuer.getDefaultAction();
+    public @Nullable CommandAction findDefaultAction() {
+        return this.issuer.findDefaultAction();
     }
 
     /**
@@ -121,8 +121,8 @@ public final class ScrCommandIssuer implements CommandIssuer {
      * @return the targeted action waiting for its target, or {@code null} if none
      */
     @Override
-    public @Nullable CommandAction getPendingAction() {
-        return this.console.getMode().getTargeting().getAction();
+    public @Nullable CommandAction findPendingAction() {
+        return this.console.getMode().getTargeting().findAction();
     }
 
     /**

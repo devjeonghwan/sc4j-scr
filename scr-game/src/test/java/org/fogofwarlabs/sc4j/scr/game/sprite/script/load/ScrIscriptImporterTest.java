@@ -238,7 +238,7 @@ final class ScrIscriptImporterTest {
                     if (offset == 0) {
                         Assertions.assertFalse(set.contains(kind), context);
                     } else {
-                        Assertions.assertSame(gameData.getIscriptProgram(), set.getProgram(kind), context);
+                        Assertions.assertSame(gameData.getIscriptProgram(), set.findProgram(kind), context);
                         Assertions.assertEquals(gameData.getIscriptOffsets().getPosition(offset), set.getStartPosition(kind), context);
                     }
                 }

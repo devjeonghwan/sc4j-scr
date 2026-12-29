@@ -811,14 +811,14 @@ final class UnitZergConstructionTest {
         int placementSounds = 0;
 
         for (int index = 0; index < sounds.getCount(); index++) {
-            if (sounds.getValues(index).getSoundId() != SoundIds.ZERG_BUILDING_PLACEMENT) {
+            if (sounds.findValues(index).getSoundId() != SoundIds.ZERG_BUILDING_PLACEMENT) {
                 continue;
             }
 
             placementSounds++;
 
-            Assertions.assertSame(canal, sounds.getSource(index));
-            Assertions.assertEquals(NYDUS_CANAL_TYPE, sounds.getValues(index).getVoice(), "the sound plays before the building turns into the Drone");
+            Assertions.assertSame(canal, sounds.findSource(index));
+            Assertions.assertEquals(NYDUS_CANAL_TYPE, sounds.findValues(index).getVoice(), "the sound plays before the building turns into the Drone");
         }
 
         Assertions.assertEquals(1, placementSounds);

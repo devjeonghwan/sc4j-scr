@@ -156,11 +156,11 @@ final class IscriptSoundTest {
 
         int soundId = instruction.getOperands()[0];
 
-        Assertions.assertEquals(soundId, sounds.getValues(FIRST_EVENT).getSoundId());
+        Assertions.assertEquals(soundId, sounds.findValues(FIRST_EVENT).getSoundId());
         Assertions.assertSame(ScrSounds.get(soundId), sounds.getSound(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_X, sounds.getX(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_Y, sounds.getY(FIRST_EVENT));
-        Assertions.assertSame(sprite, sounds.getSource(FIRST_EVENT));
+        Assertions.assertSame(sprite, sounds.findSource(FIRST_EVENT));
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
         byte[] wave;

@@ -399,7 +399,7 @@ final class UnitProductionTest {
 
             Assertions.assertFalse(fullPreview.isAllowed());
             Assertions.assertSame(fullPreview.getReason(), fullExecution.getReason());
-            Assertions.assertSame(fullPreview.getRequirement(), fullExecution.getRequirement());
+            Assertions.assertSame(fullPreview.findRequirement(), fullExecution.findRequirement());
             Assertions.assertFalse(game.getUnitProduction().train(train, workerType));
 
             Assertions.assertEquals(MINERALS_WITH_FULL_QUEUE, player.getMinerals());
@@ -500,7 +500,7 @@ final class UnitProductionTest {
 
         Assertions.assertSame(ActionVerdict.BUSY, actions.checkTraining(morph, second, ScrUnits.ZERG_DRONE));
         Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, poorPreview.getReason());
-        Assertions.assertSame(ScrResources.MINERALS, poorPreview.getResourceKind());
+        Assertions.assertSame(ScrResources.MINERALS, poorPreview.findResourceKind());
         Assertions.assertFalse(game.getUnitProduction().morph(morph, ScrUnitIds.ZERG_DRONE));
 
         player.setMinerals(WORKER_MINERAL_COST);
@@ -585,7 +585,7 @@ final class UnitProductionTest {
         ActionVerdict poorPreview = actions.checkTraining(train, producer, ScrUnits.PROTOSS_PROBE);
 
         Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, poorPreview.getReason());
-        Assertions.assertSame(ScrResources.MINERALS, poorPreview.getResourceKind());
+        Assertions.assertSame(ScrResources.MINERALS, poorPreview.findResourceKind());
         Assertions.assertFalse(game.getUnitProduction().train(train, ScrUnitIds.PROTOSS_PROBE));
         Assertions.assertEquals(EMPTY_QUEUE_TYPE, producer.getFirstBuildQueueType());
 
@@ -608,7 +608,7 @@ final class UnitProductionTest {
         ActionVerdict supplyPreview = actions.checkTraining(train, producer, ScrUnits.PROTOSS_PROBE);
 
         Assertions.assertSame(ActionVerdict.Reason.MISSING_CAPACITY, supplyPreview.getReason());
-        Assertions.assertSame(ScrCapacityKinds.SUPPLY, supplyPreview.getCapacityKind());
+        Assertions.assertSame(ScrCapacityKinds.SUPPLY, supplyPreview.findCapacityKind());
         Assertions.assertFalse(game.getUnitProduction().train(train, ScrUnitIds.PROTOSS_PROBE));
 
         Assertions.assertEquals(WORKER_MINERAL_COST, player.getMinerals());

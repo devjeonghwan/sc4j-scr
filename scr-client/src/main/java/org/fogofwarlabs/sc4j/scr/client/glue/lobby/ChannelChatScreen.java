@@ -495,7 +495,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
     private void openChat(@NotNull BeaconLinkSession session) {
         GlueContext glueContext = this.getContext();
-        LinkFailure failure = session.getFailure();
+        LinkFailure failure = session.findFailure();
 
         if (failure != null) {
             this.fail(failure.get(glueContext.getTextLocale()));
@@ -1162,7 +1162,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
         if (player == null) {
             GluText text = this.getContext().getGluText();
-            ChatChannel channel = current.getChannel();
+            ChatChannel channel = current.findChannel();
             String name = switch (row.group) {
                 case CHANNEL -> channel == null ? CommunityText.NO_CHANNEL.get(this.getContext().getTextLocale()) : channel.getName();
                 case ONLINE -> text.get(ONLINE_KEY);

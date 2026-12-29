@@ -270,7 +270,7 @@ final class BeaconLinkProviderTest {
     }
 
     private static boolean isOpen(@NotNull LinkOverlay overlay, @NotNull LinkParticipant participant) {
-        ParticipantChannel channel = overlay.getChannel(participant);
+        ParticipantChannel channel = overlay.findChannel(participant);
 
         return channel != null && channel.getState() == ChannelState.OPEN;
     }
@@ -283,7 +283,7 @@ final class BeaconLinkProviderTest {
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
         BeaconLinkProvider provider = new BeaconLinkProvider(session);
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
         providers.add(provider);
 
         return provider;
@@ -341,7 +341,7 @@ final class BeaconLinkProviderTest {
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                    link.openNat(type).openEndpoint());
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
 
         Path storage = Path.of(mapFolders.getReadFolders().getFirst().getLocation());
 
@@ -474,11 +474,11 @@ final class BeaconLinkProviderTest {
 
             runProviders(link, providers, () -> isOpen(firstOverlay, secondParticipant), "the first joiner's channel to the second opens");
 
-            ParticipantChannel lost = firstOverlay.getChannel(secondParticipant);
+            ParticipantChannel lost = firstOverlay.findChannel(secondParticipant);
 
             Assertions.assertNotNull(lost);
             lost.close();
-            runProviders(link, providers, () -> firstOverlay.getChannel(secondParticipant) != lost && isOpen(firstOverlay, secondParticipant),
+            runProviders(link, providers, () -> firstOverlay.findChannel(secondParticipant) != lost && isOpen(firstOverlay, secondParticipant),
                          "the mesh check of the host's next member list opens a new channel");
             Assertions.assertEquals(secondParticipant, first.findParticipant(BeaconLinkProvider.getAddress(secondParticipant)));
         }
@@ -510,14 +510,14 @@ final class BeaconLinkProviderTest {
             joiner.onGameStarted();
 
             // The channel closes in the running game: both sides keep each other and open new channels, and nobody leaves.
-            ParticipantChannel lost = hostOverlay.getChannel(joinerParticipant);
-            ParticipantChannel joinerLost = joinerOverlay.getChannel(hostParticipant);
+            ParticipantChannel lost = hostOverlay.findChannel(joinerParticipant);
+            ParticipantChannel joinerLost = joinerOverlay.findChannel(hostParticipant);
 
             Assertions.assertNotNull(lost);
             lost.close();
             Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress), "a closed channel is no connection");
-            runProviders(link, providers, () -> hostOverlay.getChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
-                                                joinerOverlay.getChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
+            runProviders(link, providers, () -> hostOverlay.findChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
+                                                joinerOverlay.findChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
                          "both sides open new channels to the kept participant");
             Assertions.assertNull(host.pollDeparture(), "a closed channel of a running game is no departure");
             Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
@@ -525,7 +525,7 @@ final class BeaconLinkProviderTest {
             Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
 
             // The game reports the joiner's departure: the host opens no new channel to the departed joiner.
-            ParticipantChannel released = hostOverlay.getChannel(joinerParticipant);
+            ParticipantChannel released = hostOverlay.findChannel(joinerParticipant);
             int[] steps = {0};
 
             Assertions.assertNotNull(released);
@@ -535,7 +535,7 @@ final class BeaconLinkProviderTest {
             runProviders(link, providers, () -> released.getState() == ChannelState.CLOSED, "the departed joiner's channel closes");
             Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress));
             runProviders(link, providers, () -> ++steps[0] > REOPEN_WAIT_STEPS, "the reopen intervals pass");
-            Assertions.assertSame(released, hostOverlay.getChannel(joinerParticipant), "a departed member gets no new channel");
+            Assertions.assertSame(released, hostOverlay.findChannel(joinerParticipant), "a departed member gets no new channel");
         }
     }
 
@@ -559,9 +559,9 @@ final class BeaconLinkProviderTest {
             GameInformation hosted = GameInformation.of(createRecord(GAME_NAME));
 
             Assertions.assertEquals(GAME_NAME, joinable.getDescription().getRoomName());
-            Assertions.assertNull(joinable.getJoinRefusal());
+            Assertions.assertNull(joinable.findJoinRefusal());
             Assertions.assertEquals(OTHER_GAME_NAME, other.getDescription().getRoomName());
-            Assertions.assertNotNull(other.getJoinRefusal(), "a room of another version");
+            Assertions.assertNotNull(other.findJoinRefusal(), "a room of another version");
             Assertions.assertEquals(1, searcher.getGames().size(), "only the joinable room is a game");
             Assertions.assertNotNull(data);
             Assertions.assertNotNull(hosted);
@@ -599,7 +599,7 @@ final class BeaconLinkProviderTest {
 
             Assertions.assertTrue(listed.isPrivate());
 
-            SessionIdentity listedIdentity = listed.getIdentity();
+            SessionIdentity listedIdentity = listed.findIdentity();
 
             Assertions.assertNotNull(listedIdentity);
             Assertions.assertEquals(identity.getModId(), listedIdentity.getModId());

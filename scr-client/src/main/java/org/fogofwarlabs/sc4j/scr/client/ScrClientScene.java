@@ -65,9 +65,9 @@ public abstract class ScrClientScene implements ClientScene {
                                                  @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
         LaunchRequest request = client.getLaunchRequest();
 
-        if (request.getJoin() != null) {
+        if (request.findJoin() != null) {
             throw ModException.create("The SC:R mod cannot join {0} from the command line; join a LAN or Beacon.Link game from the Multiplayer menu.",
-                                      request.getJoin());
+                                      request.findJoin());
         }
 
         Map<String, Object> savedValues = new LinkedHashMap<>();
@@ -88,7 +88,7 @@ public abstract class ScrClientScene implements ClientScene {
 
         ClientOptions.settlePermissions(launchOptions, context);
 
-        ReplayRequest replay = request.getReplay();
+        ReplayRequest replay = request.findReplay();
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
@@ -311,7 +311,7 @@ public abstract class ScrClientScene implements ClientScene {
      * @return {@code true} if another scene ran the rest of the pass, {@code false} if this scene is still current
      */
     final boolean handOver(long time) {
-        ClientScene current = this.requireClient().getScenes().getScene();
+        ClientScene current = this.requireClient().getScenes().findScene();
 
         if (current instanceof ScrClientScene next && next != this) {
             next.runPass(time);

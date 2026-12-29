@@ -71,7 +71,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
      * @return the controller that plays the player, or {@code null} if no computer plays it
      */
     @Override
-    public @Nullable ComputerController getController(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
+    public @Nullable ComputerController findController(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
         Game attached = this.requireGame();
         ComputerPlayerPhase phase = attached.getComputerPlayerPhase();
         int index = player.getIndex();

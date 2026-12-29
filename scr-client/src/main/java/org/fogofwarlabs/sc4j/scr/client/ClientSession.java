@@ -376,7 +376,7 @@ public final class ClientSession implements AutoCloseable {
         private @Nullable NetworkSession findSession() {
             NetworkGame<A> current = this.game;
 
-            return current == null ? null : current.getNetworkSession();
+            return current == null ? null : current.findNetworkSession();
         }
 
         /**
@@ -385,7 +385,7 @@ public final class ClientSession implements AutoCloseable {
         private @Nullable SimulationPacer findPacer() {
             NetworkGame<A> current = this.game;
 
-            return current == null ? null : current.getPacer();
+            return current == null ? null : current.findPacer();
         }
 
         /**
@@ -459,7 +459,7 @@ public final class ClientSession implements AutoCloseable {
                 return 0;
             }
 
-            SimulationPacer pacer = current.getPacer();
+            SimulationPacer pacer = current.findPacer();
 
             if (pacer != null && pacer.isUnpaced() != unpaced) {
                 pacer.setUnpaced(unpaced);
@@ -565,10 +565,10 @@ public final class ClientSession implements AutoCloseable {
          * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
          */
         @Override
-        public @Nullable WaitingState getWaitingState() {
+        public @Nullable WaitingState findWaitingState() {
             NetworkSession session = this.findSession();
 
-            return session == null ? null : session.getWaitingState();
+            return session == null ? null : session.findWaitingState();
         }
 
         /**
@@ -2393,7 +2393,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the pacer of a session game's network game ({@link NetworkGame#getPacer()}), or {@code null} for any other game and before the network session exists
+     * @return the pacer of a session game's network game ({@link NetworkGame#findPacer()}), or {@code null} for any other game and before the network session exists
      */
     public @Nullable SimulationPacer findSessionPacer() {
         SessionNetwork<?> network = this.sessionNetwork;

@@ -589,7 +589,7 @@ public final class RoomListScreen extends GlueScreen {
             return "";
         }
 
-        PlayerPresence host = session.getCommunity().getPresence(participant.getPlayer());
+        PlayerPresence host = session.getCommunity().findPresence(participant.getPlayer());
 
         return host == null ? "" : host.getTaggedName();
     }
@@ -601,10 +601,10 @@ public final class RoomListScreen extends GlueScreen {
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
         FoundRoom<LinkParticipant> room = entry.getRoom();
-        SessionIdentity identity = room.getIdentity();
+        SessionIdentity identity = room.findIdentity();
         String mod = identity == null ? CommunityText.UNKNOWN.get(locale) : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
-        return room.getJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
+        return room.findJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
     }
 
     private void updateJoin() {

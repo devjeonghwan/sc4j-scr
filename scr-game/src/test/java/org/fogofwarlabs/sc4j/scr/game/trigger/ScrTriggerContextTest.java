@@ -362,7 +362,7 @@ final class ScrTriggerContextTest {
              * @return the player whose triggers run, or {@code null} outside the triggers of a player
              */
             @Override
-            public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
+            public org.fogofwarlabs.sc4j.engine.player.@Nullable Player findCurrentPlayer() {
                 return null;
             }
         };

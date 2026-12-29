@@ -90,7 +90,7 @@ final class GameScene extends ScrClientScene {
     @Nullable MinimapDisplay findMinimapDisplay() {
         GameScreen built = this.screen;
 
-        return built != null ? built.getHud().getMinimapDisplay() : null;
+        return built != null ? built.getHud().findMinimapDisplay() : null;
     }
 
 

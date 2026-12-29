@@ -140,7 +140,7 @@ final class ScrConstructionSystemTest {
             Assertions.assertSame(ActionVerdict.UNSUPPORTED, construction.checkConstruction(drone, ScrUnits.TERRAN_MACHINE_SHOP));
             Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
                                   construction.checkConstruction(drone, ScrUnits.ZERG_SPAWNING_POOL).getReason());
-            Assertions.assertSame(ScrResources.MINERALS, construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY).getResourceKind());
+            Assertions.assertSame(ScrResources.MINERALS, construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY).findResourceKind());
 
             player.setMinerals(RICH_AMOUNT);
             player.setGas(RICH_AMOUNT);
@@ -253,7 +253,7 @@ final class ScrConstructionSystemTest {
                                                                  startBuild, false).getReason());
             Assertions.assertSame(ScrResources.MINERALS,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 startBuild, false).getResourceKind());
+                                                                 startBuild, false).findResourceKind());
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
             Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
 
@@ -287,7 +287,7 @@ final class ScrConstructionSystemTest {
             int addonY = factory.getPositionY() - attached.getOffsetY();
             int primaryOrder = factory.getPrimaryOrder();
 
-            Assertions.assertSame(ScrResources.MINERALS, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP).getResourceKind());
+            Assertions.assertSame(ScrResources.MINERALS, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP).findResourceKind());
 
             player.setMinerals(RICH_AMOUNT);
             player.setGas(RICH_AMOUNT);
@@ -390,7 +390,7 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(addonX, addon.getPositionX());
             Assertions.assertEquals(addonY, addon.getPositionY());
             Assertions.assertEquals(0, addon.getStatus() & UnitStatusFlags.COMPLETED);
-            Assertions.assertSame(addon, construction.getConstructedBuilding(factory));
+            Assertions.assertSame(addon, construction.findConstructedBuilding(factory));
             Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
             Assertions.assertEquals(RICH_AMOUNT - units.getGasCost(ScrUnitIds.TERRAN_MACHINE_SHOP), player.getGas(),
                                     "the cost is spent when the add-on is placed");
@@ -412,14 +412,14 @@ final class ScrConstructionSystemTest {
             factory.setAddonBuildType(ScrUnitIds.TERRAN_MACHINE_SHOP);
 
             Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
-            Assertions.assertNull(construction.getConstructedBuilding(factory));
+            Assertions.assertNull(construction.findConstructedBuilding(factory));
 
             factory.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
             factory.setSecondaryOrder(ScrOrderIds.BUILD_ADDON);
             factory.setCurrentBuildUnit(machineShop);
 
             Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
-            Assertions.assertSame(machineShop, construction.getConstructedBuilding(factory));
+            Assertions.assertSame(machineShop, construction.findConstructedBuilding(factory));
         }
     }
 
@@ -433,19 +433,19 @@ final class ScrConstructionSystemTest {
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
 
             Assertions.assertNull(construction.findConstructionType(scv));
-            Assertions.assertNull(construction.getConstructedBuilding(scv));
+            Assertions.assertNull(construction.findConstructedBuilding(scv));
 
             scv.setPrimaryOrder(ScrOrderIds.PLACE_BUILDING);
             scv.setBuildQueueUnitType(scv.getBuildQueueIndex(), ScrUnitIds.TERRAN_SUPPLY_DEPOT);
 
             Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.findConstructionType(scv));
-            Assertions.assertNull(construction.getConstructedBuilding(scv));
+            Assertions.assertNull(construction.findConstructedBuilding(scv));
 
             scv.setPrimaryOrder(ScrOrderIds.CONSTRUCTING_BUILDING);
             scv.setOrderTargetUnit(depot);
 
             Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.findConstructionType(scv));
-            Assertions.assertSame(depot, construction.getConstructedBuilding(scv));
+            Assertions.assertSame(depot, construction.findConstructedBuilding(scv));
         }
     }
 

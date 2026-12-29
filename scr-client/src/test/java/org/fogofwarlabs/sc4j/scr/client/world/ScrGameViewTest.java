@@ -150,7 +150,7 @@ final class ScrGameViewTest {
             Player owner = game.getEngineGame().getPlayer(PLAYER);
 
             Assertions.assertTrue(view.shows(game));
-            Assertions.assertNull(view.getLocalPlayer(), "a replay viewer plays no player");
+            Assertions.assertNull(view.findLocalPlayer(), "a replay viewer plays no player");
             Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
             Assertions.assertEquals(game.getTerrain().getWidth(), view.getTerrain().getTileGrid().getColumnCount());
@@ -159,7 +159,7 @@ final class ScrGameViewTest {
             ScrGameView.ScrUnitView workerView = view.getUnitView(worker);
 
             Assertions.assertSame(workerView, view.getUnitView(worker), "one view per unit");
-            Assertions.assertSame(owner, workerView.getOwner());
+            Assertions.assertSame(owner, workerView.findOwner());
             Assertions.assertEquals((short) sprite.getX(), workerView.getX());
             Assertions.assertEquals((short) sprite.getY(), workerView.getY());
             Assertions.assertTrue(workerView.isPlaced());
@@ -226,8 +226,8 @@ final class ScrGameViewTest {
             int right = (commandCenter.getPositionX() + width / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
             int top = (commandCenter.getPositionY() - height / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
 
-            Assertions.assertSame(game.getEngineGame().getPlayer(player), view.getLocalPlayer());
-            Assertions.assertSame(view.getLocalPlayer(), view.findViewedPlayer(), "a game shows the sight of its local player");
+            Assertions.assertSame(game.getEngineGame().getPlayer(player), view.findLocalPlayer());
+            Assertions.assertSame(view.findLocalPlayer(), view.findViewedPlayer(), "a game shows the sight of its local player");
             Assertions.assertInstanceOf(ScrPlacementRules.class, view.findPlacementRules());
             Assertions.assertEquals(PlacementResult.VALID, checkAgainstPreview(game, view, player, right, top), "the site beside the Command Center");
             Assertions.assertEquals(PlacementResult.BLOCKED, checkAgainstPreview(game, view, player, left, top), "the site on the Command Center");

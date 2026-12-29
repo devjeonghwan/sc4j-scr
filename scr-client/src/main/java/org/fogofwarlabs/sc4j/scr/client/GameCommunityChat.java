@@ -111,9 +111,9 @@ public final class GameCommunityChat {
      * @param entry the entry
      */
     private void addEntry(@NotNull ChatEntry entry) {
-        String name = entry.getPlayerName();
+        String name = entry.findPlayerName();
 
-        if (entry.getPlayer() == null || name == null) {
+        if (entry.findPlayer() == null || name == null) {
             byte[] text = (entry.getPrefix() + entry.getText()).getBytes(StandardCharsets.UTF_8);
 
             if (entry.getKind() == ChatEntryKind.ERROR) {

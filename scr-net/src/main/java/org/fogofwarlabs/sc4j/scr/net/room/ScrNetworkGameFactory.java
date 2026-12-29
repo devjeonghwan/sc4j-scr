@@ -241,7 +241,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
 
     /**
      * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
-     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
+     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#findStartBarrier()})
      * run from the start on. A game that loads later returns {@code null} until it is ready.
      *
      * @param start the started game
@@ -300,7 +300,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     @Override
-    public synchronized @Nullable StateHashHistory getStateHashHistory() {
+    public synchronized @Nullable StateHashHistory findStateHashHistory() {
         return this.hashHistory;
     }
 

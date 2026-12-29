@@ -241,11 +241,11 @@ public final class ScrRoomTable {
                 continue;
             }
 
-            LockstepPeer peer = slot.getMember();
+            LockstepPeer peer = slot.findMember();
             RoomMember member = peer == null ? null : room.findMember(peer);
             int playerId = member == null ? -1 : playerIds.applyAsInt(member.getPeer());
             String name = member == null ? "" : member.getName();
-            int race = this.getRecordRace(index, slot.getFaction());
+            int race = this.getRecordRace(index, slot.findFaction());
             int team = slot.getTeam().getNumber();
 
             table.setRecord(index, new MeleeGameSetup.PlayerRecord(playerId, this.getRecordType(index, slot.getState()), race, team, name));

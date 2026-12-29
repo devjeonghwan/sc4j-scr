@@ -478,7 +478,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(HOST_PLAYER, turns.get(1).getPeer().getNumber());
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
         Assertions.assertFalse(transport.hasLeft());
-        Assertions.assertNull(transport.getLocalDeparture(), "a press of the responding majority keeps the local player in the game");
+        Assertions.assertNull(transport.findLocalDeparture(), "a press of the responding majority keeps the local player in the game");
     }
 
     @Test
@@ -492,12 +492,12 @@ final class LanTurnTransportTest {
 
         this.waitForSilentJoiners(transport, List.of(this.joiner, this.secondJoiner));
 
-        Assertions.assertNull(transport.getLocalDeparture());
+        Assertions.assertNull(transport.findLocalDeparture());
 
         // One of three players responds: the press leaves instead of dropping the two others.
         transport.dropWaitingPeers();
 
-        PeerDeparture departure = transport.getLocalDeparture();
+        PeerDeparture departure = transport.findLocalDeparture();
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -526,7 +526,7 @@ final class LanTurnTransportTest {
 
             transport.dropWaitingPeers();
 
-            PeerDeparture departure = transport.getLocalDeparture();
+            PeerDeparture departure = transport.findLocalDeparture();
 
             Assertions.assertNotNull(departure);
             Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -633,7 +633,7 @@ final class LanTurnTransportTest {
 
         Assertions.assertTrue(joinerTransport.hasLeft());
 
-        PeerDeparture departure = joinerTransport.getLocalDeparture();
+        PeerDeparture departure = joinerTransport.findLocalDeparture();
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
@@ -666,7 +666,7 @@ final class LanTurnTransportTest {
         this.joinClients();
 
         LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
-        WaitingState waiting = transport.getWaitingState();
+        WaitingState waiting = transport.findWaitingState();
         LockstepPeer joinerPeer = NetworkPeerUtils.getPeer(JOINER_PLAYER);
 
         this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});

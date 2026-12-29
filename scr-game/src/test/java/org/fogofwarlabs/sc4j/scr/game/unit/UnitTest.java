@@ -126,9 +126,9 @@ final class UnitTest {
         unit.setPositionY(-1);
 
         Assertions.assertEquals(ScrUnitIds.TERRAN_MARINE, unit.getUnitId());
-        Assertions.assertNull(unit.getType(), "A unit outside the engine unit lifecycle gets its engine type when it is announced.");
+        Assertions.assertNull(unit.findType(), "A unit outside the engine unit lifecycle gets its engine type when it is announced.");
         Assertions.assertEquals(OWNER_WITHOUT_PLAYER, unit.getOwnerIndex());
-        Assertions.assertNull(unit.getOwner());
+        Assertions.assertNull(unit.findOwner());
         Assertions.assertEquals((short) TRUNCATED_POSITION, unit.getPositionX());
         Assertions.assertEquals(-1, unit.getPositionY());
     }
@@ -140,18 +140,18 @@ final class UnitTest {
             Unit unit = findUnitInGame(RunningGameScenario.start(data).getGame());
             int unitId = unit.getUnitId();
 
-            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.getType());
+            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.findType());
 
             unit.setUnitId(UNIT_ID_OUTSIDE_UNITS_DAT);
 
             Assertions.assertEquals(UNIT_ID_OUTSIDE_UNITS_DAT, unit.getUnitId());
-            Assertions.assertNull(unit.getType());
+            Assertions.assertNull(unit.findType());
             Assertions.assertEquals(TypeRegistry.NO_INDEX, unit.getTypeIndex());
             Assertions.assertTrue(unit.isInGame());
 
             unit.setUnitId(unitId);
 
-            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.getType());
+            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.findType());
         }
     }
 

@@ -84,7 +84,7 @@ final class ScrResourceProviderTest {
             Assertions.assertEquals(stored.getY(), provided.getY(), name);
             Assertions.assertEquals(stored.getWidth(), provided.getWidth(), name);
             Assertions.assertEquals(stored.getHeight(), provided.getHeight(), name);
-            Assertions.assertEquals(stored.getText(), provided.getText(), name);
+            Assertions.assertEquals(stored.findText(), provided.findText(), name);
             assertSameControls(stored.getChildren(), provided.getChildren(), name);
         }
     }

@@ -104,13 +104,13 @@ final class ScrMapModelUtilsTest {
                 int amount = (int) record.getResourceAmount() & WORD_MASK;
 
                 if (kind == null || (record.getValidElementsFlags() & ChkUnit.ELEMENT_RESOURCE_AMOUNT) == 0) {
-                    Assertions.assertNull(unit.getResourceKind());
+                    Assertions.assertNull(unit.findResourceKind());
                     Assertions.assertEquals(0, unit.getResourceAmount());
 
                     continue;
                 }
 
-                Assertions.assertSame(kind, unit.getResourceKind());
+                Assertions.assertSame(kind, unit.findResourceKind());
                 Assertions.assertEquals(amount, unit.getResourceAmount());
 
                 if (kind == ScrResources.MINERALS) {
@@ -142,10 +142,10 @@ final class ScrMapModelUtilsTest {
             List<PreplacedUnit> units = ScrMapModelUtils.create(ChkFile.parse(buffer.array()), terrain).getPreplacedUnits();
 
             Assertions.assertEquals(RECORD_COUNT, units.size());
-            Assertions.assertSame(ScrResources.MINERALS, units.get(0).getResourceKind(), "an emptied mineral field");
+            Assertions.assertSame(ScrResources.MINERALS, units.get(0).findResourceKind(), "an emptied mineral field");
             Assertions.assertEquals(0, units.get(0).getResourceAmount());
-            Assertions.assertNull(units.get(1).getResourceKind(), "a mineral field without a valid amount");
-            Assertions.assertSame(ScrResources.GAS, units.get(2).getResourceKind());
+            Assertions.assertNull(units.get(1).findResourceKind(), "a mineral field without a valid amount");
+            Assertions.assertSame(ScrResources.GAS, units.get(2).findResourceKind());
             Assertions.assertEquals(GEYSER_AMOUNT, units.get(2).getResourceAmount());
         }
     }

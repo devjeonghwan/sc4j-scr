@@ -836,7 +836,7 @@ public final class RenderAssets {
         if (sprite == null) {
             VisualType type = this.content.getTypes(VisualType.KIND).get(imageIndex);
             String sheet = this.content.getDefinition(type).get(VisualProperties.SPRITE_SHEET);
-            ResourceKey key = VisualProperties.getSpriteSheetKey(type, sheet == null ? VisualProperties.SPRITE_SHEET.getDefaultValue() : sheet);
+            ResourceKey key = VisualProperties.getSpriteSheetKey(type, sheet == null ? VisualProperties.SPRITE_SHEET.findDefaultValue() : sheet);
 
             sprite                       = this.resources.load(ResourceTypes.SPRITE_SHEET, key);
             this.imageSheets[imageIndex] = sprite;

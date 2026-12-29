@@ -202,7 +202,7 @@ final class ScrRulesRoom {
 
     private void applyFollowUps() {
         for (RoomChange followUp = this.rules.pollFollowUp(); followUp != null; followUp = this.rules.pollFollowUp()) {
-            RoomMember host = this.room.getHost();
+            RoomMember host = this.room.findHost();
 
             Assertions.assertNotNull(host);
             Assertions.assertTrue(this.rules.allows(this.room, host, followUp));

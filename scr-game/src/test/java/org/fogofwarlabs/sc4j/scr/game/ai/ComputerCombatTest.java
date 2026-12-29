@@ -135,8 +135,8 @@ final class ComputerCombatTest {
             Assertions.assertEquals(hitPoints - STIM_PACK_HIT_POINT_COST, marine.getHitPoints());
 
             Assertions.assertEquals(1, game.getUnitSounds().getCount());
-            Assertions.assertTrue(game.getUnitSounds().getValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
-                                  game.getUnitSounds().getValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
+            Assertions.assertTrue(game.getUnitSounds().findValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
+                                  game.getUnitSounds().findValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
 
             Sprite stimSprite = marine.getSpriteOrNull();
 

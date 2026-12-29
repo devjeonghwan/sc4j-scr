@@ -82,7 +82,7 @@ final class InputMethodTest {
         }
 
         @Override
-        public @Nullable Locale getCompositionLocale() {
+        public @Nullable Locale findCompositionLocale() {
             return Locale.KOREA;
         }
 

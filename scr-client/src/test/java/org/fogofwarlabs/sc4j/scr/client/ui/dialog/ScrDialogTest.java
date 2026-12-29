@@ -189,7 +189,7 @@ final class ScrDialogTest {
         Widget released = dialog.releaseControl(release(INSIDE_BUTTON, INSIDE_BUTTON));
 
         Assertions.assertSame(dialog.requireControl(BUTTON), released);
-        Assertions.assertNull(dialog.getFocused(), "a press does not move the focus");
+        Assertions.assertNull(dialog.findFocused(), "a press does not move the focus");
     }
 
     @Test
@@ -242,11 +242,11 @@ final class ScrDialogTest {
         button.setEnabled(false);
         dialog.hoverControl(InputEvent.createPointerMoved(INSIDE_BUTTON, INSIDE_BUTTON));
 
-        Assertions.assertSame(button, dialog.getHovered());
+        Assertions.assertSame(button, dialog.findHovered());
 
         dialog.hoverControl(InputEvent.createPointerMoved(OUTSIDE_BUTTON, OUTSIDE_BUTTON));
 
-        Assertions.assertNull(dialog.getHovered());
+        Assertions.assertNull(dialog.findHovered());
     }
 
     @Test
@@ -272,11 +272,11 @@ final class ScrDialogTest {
         ListBox list = dialog.attach(new ListBox(built.getDefinition(), "dlg"));
 
         Assertions.assertSame(list, dialog.requireControl(LIST));
-        Assertions.assertSame(list, dialog.getHovered());
+        Assertions.assertSame(list, dialog.findHovered());
         Assertions.assertTrue(list.isHighlighted());
         Assertions.assertEquals(SHIFT, list.getShift());
         Assertions.assertSame(list, dialog.findControlAt(INSIDE_BUTTON + SHIFT, LIST_TOP));
-        Assertions.assertNull(built.getLayer());
+        Assertions.assertNull(built.findLayer());
     }
 
     @Test

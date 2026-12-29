@@ -94,7 +94,7 @@ final class EngineGameRoomTest {
     }
 
     private static boolean hasMember(@NotNull LobbyHost<?> lobby, @NotNull String name) {
-        return lobby.getRoom().getMembers().stream().anyMatch(member -> member.getName().equals(name));
+        return lobby.findRoom().getMembers().stream().anyMatch(member -> member.getName().equals(name));
     }
 
 
@@ -220,7 +220,7 @@ final class EngineGameRoomTest {
         }
 
         this.pollUntil(host::isMapTransferComplete);
-        ScrRoomTestUtils.assertSameTable(nativeTable, hosted.rules.getTable().createTable(hosted.lobby.getRoom()));
+        ScrRoomTestUtils.assertSameTable(nativeTable, hosted.rules.getTable().createTable(hosted.lobby.findRoom()));
 
         EngineGameRoom observer = guests.getFirst();
         int observerSource = observer.getLocalPlayerSlot();
@@ -233,7 +233,7 @@ final class EngineGameRoomTest {
         observer.requestObserver();
         nativeTable.swapSlots(observerSource, nativeTable.reserveObserverMoveSlot(observerSource, new boolean[LobbyTable.RECORDS]));
         this.pollUntil(() -> observer.getLocalPlayerSlot() == OBSERVER_SLOT);
-        ScrRoomTestUtils.assertSameTable(nativeTable, hosted.rules.getTable().createTable(hosted.lobby.getRoom()));
+        ScrRoomTestUtils.assertSameTable(nativeTable, hosted.rules.getTable().createTable(hosted.lobby.findRoom()));
 
         for (EngineGameRoom guest : guests) {
             this.pollUntil(() -> guest.getLocalPlayerSlot() == host.getPlayerSlot(getLocalNumber(guest)));

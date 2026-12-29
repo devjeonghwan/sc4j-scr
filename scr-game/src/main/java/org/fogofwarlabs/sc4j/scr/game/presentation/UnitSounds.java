@@ -179,7 +179,7 @@ public final class UnitSounds implements SoundEffects {
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
-    public @Nullable Entity getSource(int index) {
+    public @Nullable Entity findSource(int index) {
         return this.sounds.get(index).source;
     }
 
@@ -229,7 +229,7 @@ public final class UnitSounds implements SoundEffects {
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
-    public @NotNull ScrSoundValues getValues(int index) {
+    public @NotNull ScrSoundValues findValues(int index) {
         return this.sounds.get(index).values;
     }
 

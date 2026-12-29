@@ -70,7 +70,7 @@ final class ScrRoomClientsTest {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(new ScrRoomTestProvider(true));
 
         Assertions.assertNotNull(rules);
-        Assertions.assertNotNull(rules.getTurnSchedule());
+        Assertions.assertNotNull(rules.findTurnSchedule());
         Assertions.assertFalse(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
     }
 

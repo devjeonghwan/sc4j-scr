@@ -117,8 +117,8 @@ final class ScrResearchSystemTest {
      */
     private static void assertSameAnswer(@NotNull ActionVerdict expected, @NotNull ActionVerdict actual) {
         Assertions.assertSame(expected.getReason(), actual.getReason());
-        Assertions.assertSame(expected.getRequirement(), actual.getRequirement());
-        Assertions.assertSame(expected.getResourceKind(), actual.getResourceKind());
+        Assertions.assertSame(expected.findRequirement(), actual.findRequirement());
+        Assertions.assertSame(expected.findResourceKind(), actual.findResourceKind());
     }
 
 
@@ -133,7 +133,7 @@ final class ScrResearchSystemTest {
             ActionVerdict poorPreview = actions.checkResearch(request, hatchery, ScrTechs.BURROWING);
 
             Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, poorPreview.getReason());
-            Assertions.assertSame(ScrResources.MINERALS, poorPreview.getResourceKind());
+            Assertions.assertSame(ScrResources.MINERALS, poorPreview.findResourceKind());
             Assertions.assertEquals(ScrTechIds.NONE, hatchery.getResearchType());
             assertSameAnswer(poorPreview, actions.research(request, hatchery, ScrTechs.BURROWING));
             Assertions.assertEquals(ScrTechIds.NONE, hatchery.getResearchType());

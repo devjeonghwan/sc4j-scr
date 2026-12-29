@@ -132,7 +132,7 @@ final class ScrRoomResolutionTest {
 
         for (RoomSlot slot : resolved.getSlots()) {
             MeleeGameSetup.PlayerRecord record = expected.getRecords()[slot.getIndex()];
-            LockstepPeer member = slot.getMember();
+            LockstepPeer member = slot.findMember();
 
             Assertions.assertEquals(record.getType() == PlayerTypes.HUMAN, member != null);
             Assertions.assertEquals(record.getTeam(), slot.getTeam().getNumber());
@@ -140,7 +140,7 @@ final class ScrRoomResolutionTest {
 
             if (member != null) {
                 Assertions.assertEquals(record.getPlayerId(), resolution.getPlayerId(member));
-                Assertions.assertEquals(ScrRoomTable.findFaction(record.getRace()), slot.getFaction());
+                Assertions.assertEquals(ScrRoomTable.findFaction(record.getRace()), slot.findFaction());
             }
         }
 

@@ -123,7 +123,7 @@ final class LiveGameNetworkTest {
          * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
          */
         @Override
-        public @Nullable PeerDeparture getLocalDeparture() {
+        public @Nullable PeerDeparture findLocalDeparture() {
             return this.localDeparture;
         }
 

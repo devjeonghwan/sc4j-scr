@@ -211,7 +211,7 @@ public final class MainMenuScreen extends GlueScreen {
             return glueContext.getBeaconLink().isAvailable() ? OwnText.READY : OwnText.OFFLINE;
         }
 
-        if (session.getFailure() != null) {
+        if (session.findFailure() != null) {
             return OwnText.OFFLINE;
         }
 
@@ -345,7 +345,7 @@ public final class MainMenuScreen extends GlueScreen {
         String locale = glueContext.getLocale();
         ReleaseStatus release = glueContext.getReleaseStatus();
         ReleaseState state = release.getState();
-        SemanticVersion latest = release.getLatestVersion();
+        SemanticVersion latest = release.findLatestVersion();
         OwnText update = getUpdateText(state);
 
         values[VERSION_ROW].setReplacedText(release.getRunningVersion().toString());

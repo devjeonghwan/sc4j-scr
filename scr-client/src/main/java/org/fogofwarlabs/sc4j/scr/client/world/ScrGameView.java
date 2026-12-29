@@ -122,15 +122,15 @@ public final class ScrGameView implements GameView {
          * @return the unit's type, or {@code null} for a free pool slot
          */
         @Override
-        public @Nullable UnitType getType() {
-            return this.unit.getType();
+        public @Nullable UnitType findType() {
+            return this.unit.findType();
         }
 
         /**
          * @return the owner, or {@code null} for a free pool slot
          */
         @Override
-        public @Nullable Player getOwner() {
+        public @Nullable Player findOwner() {
             return ScrGameView.this.findPlayer(this.unit.getOwnerIndex());
         }
 
@@ -200,7 +200,7 @@ public final class ScrGameView implements GameView {
          * @return the current order type, or {@code null} if the unit has no order
          */
         @Override
-        public @Nullable OrderType getOrderType() {
+        public @Nullable OrderType findOrderType() {
             return this.unit.getOrderType();
         }
 
@@ -208,7 +208,7 @@ public final class ScrGameView implements GameView {
          * @return the unit the current order aims at, or {@code null} if the order has no target unit
          */
         @Override
-        public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getOrderTarget() {
+        public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findOrderTarget() {
             return this.unit.getOrderTargetUnit();
         }
 
@@ -234,7 +234,7 @@ public final class ScrGameView implements GameView {
          * @return {@code null}
          */
         @Override
-        public @Nullable VisualType getVisualType() {
+        public @Nullable VisualType findVisualType() {
             return null;
         }
 
@@ -1071,7 +1071,7 @@ public final class ScrGameView implements GameView {
      * @implSpec The player of the local slot of the game's selection.
      */
     @Override
-    public @Nullable Player getLocalPlayer() {
+    public @Nullable Player findLocalPlayer() {
         UnitSelection selection = this.game.getSelection();
 
         return selection != null && !this.getLocalVision().isReplayOrObserver() ? this.findPlayer(selection.getLocalPlayerIndex()) : null;
@@ -1165,7 +1165,7 @@ public final class ScrGameView implements GameView {
             int color = colorIndex >= 0 && colorIndex < PLAYER_COLORS.length ? PLAYER_COLORS[colorIndex]
                                                                              : PLAYER_COLORS[Math.floorMod(index, PLAYER_COLORS.length)];
 
-            view = new PlayerView(player, slot != null ? slot.getFaction() : null, slot != null ? slot.getTeam() : Team.of(0),
+            view = new PlayerView(player, slot != null ? slot.findFaction() : null, slot != null ? slot.getTeam() : Team.of(0),
                                   slot != null ? slot.getControllerKind() : ControllerKind.NEUTRAL, colorIndex, color);
 
             this.playerViews[index] = view;
@@ -1274,7 +1274,7 @@ public final class ScrGameView implements GameView {
 
         this.dyingUnits.clear();
 
-        for (org.fogofwarlabs.sc4j.engine.entity.Unit unit = pool.getFirstRetired(); unit != null; unit = pool.getNextRetired(unit)) {
+        for (org.fogofwarlabs.sc4j.engine.entity.Unit unit = pool.findFirstRetired(); unit != null; unit = pool.findNextRetired(unit)) {
             this.dyingUnits.add(unit);
         }
 
@@ -1444,7 +1444,7 @@ public final class ScrGameView implements GameView {
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getEngineGame().getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getPlayerView(player).getFaction());
+        return this.game.getEngineGame().getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getPlayerView(player).findFaction());
     }
 
     /**
@@ -1457,7 +1457,7 @@ public final class ScrGameView implements GameView {
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getEngineGame().getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).getFaction());
+        return this.game.getEngineGame().getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).findFaction());
     }
 
     private @NotNull ScrUnitTypeView getUnitTypes() {
