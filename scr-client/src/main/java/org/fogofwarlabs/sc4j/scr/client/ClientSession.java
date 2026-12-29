@@ -1055,7 +1055,7 @@ public final class ClientSession implements AutoCloseable {
      * @param gameDirectory  the game installation directory
      * @param installation   the client's installation
      * @param file           the local player's own saved game file
-     * @param mapFile        the map file the saved game names ({@link SavedGame#getMapFile}), or {@code null} if it names none
+     * @param mapFile        the map file the saved game names ({@link SavedGame#findMapFile}), or {@code null} if it names none
      * @param players        the new game's players of the saved slots
      * @param gameName       the full name of the lobby's game, whose speed override the game takes
      * @param turnRate       the turns per second of the lobby's game information
