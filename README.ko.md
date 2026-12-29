@@ -33,7 +33,7 @@ SC:R 모드는 스타크래프트: 리마스터를 [SC4J](https://github.com/fog
 
 SC4J 런처에서 저장소 `fogofwarlabs/sc4j-scr`의 모드를 설치합니다. 모드 카탈로그에는 스타크래프트: 리마스터로 올라 있습니다.
 
-모드 설정 "스타크래프트: 리마스터 폴더"는 설치본을 가리킵니다. `.build.info`와 `x86_64/StarCraft.exe`(Windows) 또는 `x86_64/StarCraft.app`(macOS)이 있는 폴더입니다. 런처는 보통 설치되는 위치에서 이 폴더를 찾고, 찾지 못하면 묻습니다.
+모드 설정 "스타크래프트: 리마스터 폴더"는 설치본을 가리킵니다. `.build.info`와 `x86_64/StarCraft.exe`(Windows) 또는 `x86_64/StarCraft.app`(macOS)이 있는 폴더입니다. 런처는 보통 설치되는 위치에서 이 폴더를 찾고, 찾지 못하면 묻습니다. 모드가 이 폴더를 처음 읽을 때 SC4J가 허용할지 묻고, "항상 허용"을 켜면 다시 묻지 않습니다.
 
 스타크래프트: 리마스터는 Linux 버전이 없습니다. Linux에서는 Wine, Proton 또는 Lutris로 만든 설치본이나 설치 폴더의 복사본을 씁니다. SC4J는 폴더를 직접 읽으므로 실행에 Wine이 필요하지 않습니다.
 

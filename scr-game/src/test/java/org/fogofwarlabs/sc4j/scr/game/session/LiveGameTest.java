@@ -38,7 +38,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -821,14 +820,14 @@ final class LiveGameTest {
 
     @Test
     void a_game_loaded_from_a_saved_game_offers_the_saved_game_through_its_recording() throws IOException {
-        SavedGameStart start = new InMemorySavedGameStart(Map.of(SAVED_PART_TAG, SAVED_PART), Path.of(SAVED_MAP_PATH));
+        SavedGameStart start = new InMemorySavedGameStart(Map.of(SAVED_PART_TAG, SAVED_PART), SAVED_MAP_PATH);
         MeleeGameSetup setup = createSavedSetup(SPLIT_NAME, start);
         LiveGame live = new LiveGame(setup, SEED);
 
         Assertions.assertSame(start, setup.getSavedGameStart());
         Assertions.assertTrue(live.getReplay().isSavedGameStart());
         Assertions.assertSame(start, live.getReplay().getSavedGameStart());
-        Assertions.assertEquals(Path.of(SAVED_MAP_PATH), setup.getMapPath());
+        Assertions.assertEquals(SAVED_MAP_PATH, setup.getMapPath());
         Assertions.assertArrayEquals(SAVED_PART, start.readModSection(SAVED_PART_TAG));
     }
 

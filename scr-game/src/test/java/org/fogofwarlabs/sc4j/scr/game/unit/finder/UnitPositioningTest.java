@@ -666,6 +666,50 @@ final class UnitPositioningTest {
     }
 
     @Test
+    void place_should_relocate_a_marine_and_keep_its_destination_and_direction_target() {
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
+
+        game.getUnitSystem().initializeUnitPool(MOVE_UNIT_CAPACITY);
+        game.getSpriteSystem().initializeSpritePool(MOVE_SPRITE_CAPACITY);
+        game.getSpriteSystem().initializeImagePool(MOVE_IMAGE_CAPACITY);
+        game.initializeUnitSpatialIndex();
+
+        Unit unit = game.getUnitStorageConstructor()
+                        .createStorage(new UnitCreationContext(false, false, false, false, CREATION_LOCAL_PLAYER),
+                                       PlayerProgressTestUtils.createUnitAccounting(),
+                                       ScrUnitIds.TERRAN_MARINE,
+                                       CREATION_POSITION_X, CREATION_POSITION_Y,
+                                       CREATION_OWNER,
+                                       0,
+                                       CREATION_INSTRUCTION_LIMIT);
+
+        Assertions.assertNotNull(unit);
+
+        UnitMemoryScenario memory = UnitMemoryScenario.of(unit);
+
+        memory.writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, DESTINATION_X);
+        memory.writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, DESTINATION_Y);
+        memory.writeMemoryWord(DIRECTION_TARGET_X_OFFSET, DESTINATION_X);
+        memory.writeMemoryWord(DIRECTION_TARGET_Y_OFFSET, DESTINATION_Y);
+
+        game.getUnitPositioning().place(unit, MOVED_X, MOVED_Y);
+
+        Sprite sprite = unit.getSpriteOrNull();
+
+        Assertions.assertNotNull(sprite);
+        Assertions.assertEquals(MOVED_X, unit.getPositionX());
+        Assertions.assertEquals(MOVED_Y, unit.getPositionY());
+        Assertions.assertEquals(MOVED_X, sprite.getX());
+        Assertions.assertEquals(MOVED_Y, sprite.getY());
+        Assertions.assertEquals(MOVED_X << FIXED_POINT_SHIFT, memory.readMemoryInteger(FIXED_POSITION_X_OFFSET));
+        Assertions.assertEquals(MOVED_Y << FIXED_POINT_SHIFT, memory.readMemoryInteger(FIXED_POSITION_Y_OFFSET));
+        Assertions.assertEquals(DESTINATION_X, memory.readMemoryUnsignedWord(MOVEMENT_DESTINATION_X_OFFSET));
+        Assertions.assertEquals(DESTINATION_Y, memory.readMemoryUnsignedWord(MOVEMENT_DESTINATION_Y_OFFSET));
+        Assertions.assertEquals(DESTINATION_X, memory.readMemoryUnsignedWord(DIRECTION_TARGET_X_OFFSET));
+        Assertions.assertEquals(DESTINATION_Y, memory.readMemoryUnsignedWord(DIRECTION_TARGET_Y_OFFSET));
+    }
+
+    @Test
     void is_terrain_point_walkable_should_keep_tile_flag_precedence_and_signed_division() {
         int[] flags = new int[MAP_TILE_COUNT];
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);

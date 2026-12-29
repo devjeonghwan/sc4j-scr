@@ -96,8 +96,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Test and build the mod jar
-        run: ./gradlew test :jar
+      - name: Check and build the mod jar
+        run: ./gradlew check :jar
 
       - name: Upload the mod jar
         uses: actions/upload-artifact@v7

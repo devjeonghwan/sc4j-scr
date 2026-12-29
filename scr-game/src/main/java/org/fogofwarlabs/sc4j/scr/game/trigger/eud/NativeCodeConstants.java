@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicCodeConstantRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

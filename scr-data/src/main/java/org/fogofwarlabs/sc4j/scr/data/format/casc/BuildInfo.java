@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -27,7 +27,7 @@ public final class BuildInfo {
     /**
      * Reads the active entry of the given {@code .build.info} file.
      *
-     * @param buildInfoFile the path to the {@code .build.info} file
+     * @param buildInfoFile the {@code .build.info} file
      * @return the created {@link BuildInfo} instance
      * @throws IOException              if the file cannot be read
      * @throws IllegalArgumentException if the file has no usable entry

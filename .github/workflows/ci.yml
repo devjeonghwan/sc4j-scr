@@ -19,7 +19,7 @@ concurrency:
 jobs:
   tests:
     name: test (${{ matrix.os }})
-    # The unit tier needs no SC:R data and no display; it runs on every supported platform.
+    # The unit tier and the boundary checks need no SC:R data and no display; they run on every supported platform.
     strategy:
       fail-fast: false
       matrix:
@@ -35,8 +35,11 @@ jobs:
         if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
 
+      # The scheduled run starts on the default branch and checks develop.
       - name: Check out
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
 
       - name: Set up the JDK
         uses: actions/setup-java@v6
@@ -49,8 +52,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Test
-        run: ./gradlew test
+      - name: Check
+        run: ./gradlew check
 
       - name: Upload the reports
         if: failure()

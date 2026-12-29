@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
@@ -204,7 +204,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values.
      *
-     * @param mapPath       a map file or a raw {@code .chk} scenario
+     * @param mapFile       a map file or a raw {@code .chk} scenario
      * @param humanName     the local player name
      * @param humanRace     the human race name ({@link #parseRace})
      * @param computerRaces the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -214,18 +214,18 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
                                                int speed) throws IOException {
-        return load(mapPath, humanName, humanRace, computerRaces, humanSlot, speed, false);
+        return load(mapFile, humanName, humanRace, computerRaces, humanSlot, speed, false);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values, optionally in the map compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace})
      * @param computerRaces    the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -236,19 +236,19 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
                                                int speed,
                                                boolean mapCompatibility) throws IOException {
-        return load(mapPath, humanName, parseRace(humanRace), parseRaces(computerRaces), humanSlot, speed, mapCompatibility);
+        return load(mapFile, humanName, parseRace(humanRace), parseRaces(computerRaces), humanSlot, speed, mapCompatibility);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance from race bytes, optionally in the map compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race byte
      * @param computerRaces    the computer race bytes, in lobby order after the human
@@ -259,14 +259,14 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, int humanRace,
                                                int @NotNull [] computerRaces,
                                                int humanSlot,
                                                int speed,
                                                boolean mapCompatibility) throws IOException {
-        MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
-        byte[] mapData = readScenario(mapPath, mapArchive);
+        MpqArchive mapArchive = openMapArchive(mapFile, mapCompatibility);
+        byte[] mapData = readScenario(mapFile, mapArchive);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   humanName, humanRace, humanSlot,
                                                   computerRaces,
@@ -276,7 +276,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath.getLocation();
+        setup.mapPath    = mapFile.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -285,7 +285,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from command-line style values.
      *
-     * @param mapPath   a map file or a raw {@code .chk} scenario
+     * @param mapFile   a map file or a raw {@code .chk} scenario
      * @param humanName the local player name
      * @param humanRace the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot the human's index among the map's human slots
@@ -294,17 +294,17 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed) throws IOException {
-        return loadUseMapSettings(mapPath, humanName, humanRace, humanSlot, speed, false);
+        return loadUseMapSettings(mapFile, humanName, humanRace, humanSlot, speed, false);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game, optionally in the map
      * compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot        the human's index among the map's human slots
@@ -314,18 +314,18 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
-        return loadUseMapSettings(mapPath, humanName, parseRace(humanRace), humanSlot, speed, mapCompatibility);
+        return loadUseMapSettings(mapFile, humanName, parseRace(humanRace), humanSlot, speed, mapCompatibility);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from the human race byte, optionally in the map
      * compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race byte, used for a selectable slot race
      * @param humanSlot        the human's index among the map's human slots
@@ -335,12 +335,12 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, int humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
-        MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
-        MeleeGameSetup setup = new MeleeGameSetup(readScenario(mapPath, mapArchive),
+        MpqArchive mapArchive = openMapArchive(mapFile, mapCompatibility);
+        MeleeGameSetup setup = new MeleeGameSetup(readScenario(mapFile, mapArchive),
                                                   humanName, humanRace, humanSlot,
                                                   new int[0],
                                                   speed,
@@ -349,7 +349,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath.getLocation();
+        setup.mapPath    = mapFile.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -517,27 +517,27 @@ public final class MeleeGameSetup {
     /**
      * Opens a map file as a map archive unless it is a raw scenario file ({@code .chk}).
      *
-     * @param mapPath          the map file
+     * @param mapFile          the map file
      * @param mapCompatibility whether the archive opens in the map compatibility mode
      * @return the opened archive, or {@code null} for a raw scenario file
      * @throws IOException if the archive cannot be read
      */
-    private static @Nullable MpqArchive openMapArchive(@NotNull LocalFile mapPath, boolean mapCompatibility) throws IOException {
-        String fileName = mapPath.getName().toLowerCase(Locale.ROOT);
+    private static @Nullable MpqArchive openMapArchive(@NotNull LocalFile mapFile, boolean mapCompatibility) throws IOException {
+        String fileName = mapFile.getName().toLowerCase(Locale.ROOT);
 
-        return fileName.endsWith(RAW_SCENARIO_EXTENSION) ? null : MpqArchive.open(mapPath, mapCompatibility);
+        return fileName.endsWith(RAW_SCENARIO_EXTENSION) ? null : MpqArchive.open(mapFile, mapCompatibility);
     }
 
     /**
      * Reads the scenario of a map file: the archive's {@code staredit\scenario.chk}, or the raw scenario file.
      *
-     * @param mapPath    the map file
+     * @param mapFile    the map file
      * @param mapArchive the map file opened as an archive, or {@code null} for a raw scenario file
      * @return the scenario bytes
      * @throws IOException if the scenario cannot be read
      */
-    private static byte @NotNull [] readScenario(@NotNull LocalFile mapPath, @Nullable MpqArchive mapArchive) throws IOException {
-        return mapArchive == null ? mapPath.readAllBytes() : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
+    private static byte @NotNull [] readScenario(@NotNull LocalFile mapFile, @Nullable MpqArchive mapArchive) throws IOException {
+        return mapArchive == null ? mapFile.readAllBytes() : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
     }
 
     /**
@@ -593,7 +593,7 @@ public final class MeleeGameSetup {
     private @NotNull GameTemplate template;
 
     /**
-     * The map file the game was loaded from, or {@code null} for scenario bytes without a file.
+     * The path of the map file the game was loaded from, or {@code null} for scenario bytes without a file.
      */
     private @Nullable String mapPath;
     /**
@@ -1024,7 +1024,7 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return the map file the game was loaded from, or {@code null} for scenario bytes without a file
+     * @return the path of the map file the game was loaded from, or {@code null} for scenario bytes without a file
      */
     public @Nullable String getMapPath() {
         return this.mapPath;

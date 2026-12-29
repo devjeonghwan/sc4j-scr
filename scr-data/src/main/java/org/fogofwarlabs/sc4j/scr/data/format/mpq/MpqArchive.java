@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.data.format.mpq;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrDataExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -689,7 +689,7 @@ public final class MpqArchive {
     /**
      * Creates a {@link MpqArchive} instance from the given MPQ archive file of a map ({@link #open(LocalFile, boolean)}).
      *
-     * @param archiveFile the path to the archive file
+     * @param archiveFile the archive file
      * @return the created {@link MpqArchive} instance
      * @throws IOException if the file cannot be read, no acceptable header is found or the {@code (attributes)} file fails validation
      */
@@ -704,7 +704,7 @@ public final class MpqArchive {
      * contents. The file is open only while the archive reads it, here and in each {@link #readFile} or {@link #getEntries()} call; a read
      * after the file's size or modification time changed fails.
      *
-     * @param archiveFile   the path to the archive file
+     * @param archiveFile   the archive file
      * @param compatibility whether an {@code (attributes)} file that fails validation is ignored (logged) instead
      * @return the created {@link MpqArchive} instance
      * @throws IOException if the file cannot be read or the reader finds no acceptable header or rejects the {@code (attributes)} file
@@ -726,7 +726,7 @@ public final class MpqArchive {
      * Reads one file of an archive file without holding the archive in memory: the header, the tables and the file's sectors are read from
      * the archive file, with the same results as {@link #open(LocalFile)} and {@link #readFile(String)}.
      *
-     * @param archiveFile the path to the archive file
+     * @param archiveFile the archive file
      * @param fileName    the file name; both slash directions and any letter case are accepted
      * @return the file content
      * @throws IOException if the archive cannot be opened ({@link #open(LocalFile)}) or the file cannot be read from it ({@link #readFile(String)})

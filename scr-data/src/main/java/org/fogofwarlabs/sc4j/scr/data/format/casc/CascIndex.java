@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.binary.BigEndianUtils;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,9 +27,9 @@ public final class CascIndex {
      * The length of an index file name {@code BBVVVVVVVV.idx}: bucket, version and extension.
      */
     private static final int FILE_NAME_LENGTH = 14;
-    private static final @NotNull String FILE_EXTENSION = ".idx";
     private static final int FILE_NAME_BUCKET_END = 2;
     private static final int FILE_NAME_VERSION_END = 10;
+    private static final @NotNull String FILE_NAME_EXTENSION = ".idx";
     private static final int HEXADECIMAL_RADIX = 16;
 
     private static final int GUARDED_BLOCK_SIZE = 8;
@@ -108,7 +108,7 @@ public final class CascIndex {
         for (LocalFile indexFile : indexDirectory.getFiles()) {
             String fileName = indexFile.getName();
 
-            if (fileName.length() != FILE_NAME_LENGTH || !fileName.endsWith(FILE_EXTENSION)) {
+            if (fileName.length() != FILE_NAME_LENGTH || !fileName.endsWith(FILE_NAME_EXTENSION)) {
                 continue;
             }
 

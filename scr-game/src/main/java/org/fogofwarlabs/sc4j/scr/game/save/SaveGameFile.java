@@ -344,7 +344,7 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none or no valid path
+     * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none
      */
     @Override
     public @Nullable String getMapPath() {

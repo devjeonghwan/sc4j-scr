@@ -727,8 +727,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Puts a unit at a position clamped to the map as {@link #move} does and leaves its movement destination and its direction target as they are.
-     * No native routine does this; it serves the engine's {@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#place}.
+     * Places a unit at a position clamped to the map: changes what {@link #move} changes except the movement destination and the direction target,
+     * which stay.
      *
      * @param unit      the unit being placed
      * @param positionX the horizontal WORD coordinate
@@ -740,6 +740,9 @@ public final class UnitPositioning {
         this.relocate(unit, positionX, positionY, false);
     }
 
+    /**
+     * Relocates a unit to a position clamped to the map, and sets the movement destination of a unit that is not dying if asked.
+     */
     private void relocate(@NotNull Unit unit, int positionX, int positionY, boolean settingDestination) {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         int unitType = unit.getUnitId();

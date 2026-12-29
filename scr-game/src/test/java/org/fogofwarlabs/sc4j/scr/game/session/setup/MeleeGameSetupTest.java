@@ -271,12 +271,12 @@ final class MeleeGameSetupTest {
      */
     @Test
     void load_should_refuse_a_melee_game_without_a_computer_opponent() {
-        Path map = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+        LocalFile map = LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON));
 
         Assertions.assertFalse(MeleeGameSetup.hasComputerOpponent(new int[0]));
         Assertions.assertTrue(MeleeGameSetup.hasComputerOpponent(new int[]{ScrRaceIds.RANDOM}));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(LocalFile.of(map), PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(LocalFile.of(map), PLAYER_NAME, "terran", " ", 0, GameSpeed.FASTEST));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", " ", 0, GameSpeed.FASTEST));
     }
 
     @Test

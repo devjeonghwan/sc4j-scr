@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.io.ChannelUtils;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.jetbrains.annotations.NotNull;
@@ -301,8 +301,9 @@ public final class CascStorage implements AutoCloseable {
             SeekableByteChannel dataFile = this.dataFiles.get(dataFileIndex);
 
             if (dataFile == null) {
-                dataFile = this.gameRoot.getFolder(DATA_DIRECTORY_NAME + "/" + DATA_FILES_DIRECTORY_NAME)
-                                        .getFile(String.format(DATA_FILE_NAME_FORMAT, dataFileIndex)).openChannel();
+                LocalFolder dataFolder = this.gameRoot.getFolder(DATA_DIRECTORY_NAME).getFolder(DATA_FILES_DIRECTORY_NAME);
+
+                dataFile = dataFolder.getFile(String.format(DATA_FILE_NAME_FORMAT, dataFileIndex)).openChannel();
                 this.dataFiles.put(dataFileIndex, dataFile);
             }
 

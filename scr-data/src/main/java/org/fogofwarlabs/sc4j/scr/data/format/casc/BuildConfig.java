@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,14 +32,18 @@ public final class BuildConfig {
      * @throws IOException if the file cannot be read
      */
     public static @NotNull BuildConfig readFrom(@NotNull LocalFolder configurationDirectory, @NotNull String configurationKey) throws IOException {
-        return readFrom(configurationDirectory.getFile(configurationKey.substring(0, KEY_DIRECTORY_LENGTH) + "/" +
-                                                       configurationKey.substring(KEY_DIRECTORY_LENGTH, 2 * KEY_DIRECTORY_LENGTH) + "/" + configurationKey));
+        LocalFile configurationFile = configurationDirectory
+                .getFolder(configurationKey.substring(0, KEY_DIRECTORY_LENGTH))
+                .getFolder(configurationKey.substring(KEY_DIRECTORY_LENGTH, 2 * KEY_DIRECTORY_LENGTH))
+                .getFile(configurationKey);
+
+        return readFrom(configurationFile);
     }
 
     /**
      * Creates a {@link BuildConfig} instance from the given build configuration file.
      *
-     * @param configurationFile the path to the build configuration file
+     * @param configurationFile the build configuration file
      * @return the created {@link BuildConfig} instance
      * @throws IOException if the file cannot be read
      */

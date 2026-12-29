@@ -130,7 +130,8 @@ final class AddedBuildingMorphTest {
         private final int player;
 
         private ZergGame() throws IOException {
-            byte[] mapData = MpqArchive.open(LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME))).readFile(SCENARIO_FILE);
+            LocalFile mapFile = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME));
+            byte[] mapData = MpqArchive.open(mapFile).readFile(SCENARIO_FILE);
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.ZERG, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
 
             this.live    = new LiveGame(setup, GAME_SEED);
