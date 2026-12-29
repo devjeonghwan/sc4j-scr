@@ -563,7 +563,7 @@ public final class Main implements PresentationSink {
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
-     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
+     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA}), those of the client extensions included
      * @param replay        the replay of the launch request, or {@code null} for none
      * @param inputScripted whether an input script of the launch request feeds the client's input
      * @return the created {@link Main} instance
@@ -573,7 +573,7 @@ public final class Main implements PresentationSink {
                                 @NotNull String build, @NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted) {
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
         ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, layout, store);
-        List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
+        List<String> arguments = SettingArgumentsUtils.toArguments(launchOptions.getSchema(), launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
