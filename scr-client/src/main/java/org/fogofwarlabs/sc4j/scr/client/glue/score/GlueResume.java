@@ -278,7 +278,7 @@ public final class GlueResume {
      * Retains a campaign scenario name or creates a custom-game continuation beside the played map.
      * Unsupported requests, empty names, names that are no path and maps without folders retain the current continuation.
      *
-     * @param fileName the next scenario file name, or {@code null} when none was set
+     * @param fileName the next scenario file name with either path separator, or {@code null} when none was set
      * @param files    the mod's files
      * @return this instance for chaining
      */
@@ -308,7 +308,7 @@ public final class GlueResume {
         }
 
         try {
-            this.nextScenario = played.createWithMap(files.getFile(folder.getLocation() + "/" + fileName));
+            this.nextScenario = played.createWithMap(files.getFile(folder.getLocation() + "/" + fileName.replace('\\', '/')));
         } catch (IllegalArgumentException exception) {
             return this;
         }
