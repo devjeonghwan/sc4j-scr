@@ -47,8 +47,7 @@ public final class SavedGame {
      * @param file  the saved game file
      * @param files the files of the mod, among which the map of the saved game is found
      * @return the created {@link SavedGame} instance
-     * @throws IOException              if the file cannot be parsed as a multiplayer saved game
-     * @throws IllegalArgumentException if the text of the map's path names no file
+     * @throws IOException if the file cannot be parsed as a multiplayer saved game
      */
     public static @NotNull SavedGame read(@NotNull LocalFile file, @NotNull ModFiles files) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(file.readAllBytes());
@@ -70,13 +69,20 @@ public final class SavedGame {
      *
      * @param setup the lobby the saved game started from
      * @param files the files of the mod
-     * @return the map file, which need not exist, or {@code null} if the lobby names none
-     * @throws IllegalArgumentException if the text of the path names no file
+     * @return the map file, which need not exist, or {@code null} if the lobby names none or no valid path
      */
     public static @Nullable LocalFile findMapFile(@NotNull MeleeGameSetup setup, @NotNull ModFiles files) {
         String path = setup.getMapPath();
 
-        return path == null ? null : files.getFile(path);
+        if (path == null) {
+            return null;
+        }
+
+        try {
+            return files.getFile(path);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     /**
@@ -213,9 +219,9 @@ public final class SavedGame {
     }
 
     /**
-     * @return the map file the saved game names ({@link #findMapFile}), or {@code null} if it names none
+     * @return the map file the saved game names ({@link #findMapFile(MeleeGameSetup, ModFiles)}), or {@code null} if it names none
      */
-    public @Nullable LocalFile getMapFile() {
+    public @Nullable LocalFile findMapFile() {
         return this.mapFile;
     }
 }

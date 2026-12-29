@@ -204,7 +204,13 @@ public final class CharacterFile {
             throw Exceptions.newIOException("The character name {0} is no file name.", TerminatedStringUtils.readText(sectionName));
         }
 
-        CharacterFile character = createNew(directory, fileName, sectionName);
+        CharacterFile character;
+
+        try {
+            character = createNew(directory, fileName, sectionName);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "The character name {0} is no file name.", fileName);
+        }
 
         if (!character.path.writeNew(character.encode())) {
             throw Exceptions.newIOException("The character file {0} exists.", character.path);

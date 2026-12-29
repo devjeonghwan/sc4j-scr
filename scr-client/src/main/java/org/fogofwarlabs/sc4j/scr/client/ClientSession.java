@@ -669,15 +669,9 @@ public final class ClientSession implements AutoCloseable {
                 return;
             }
 
-            String fileName = FileNameUtils.readFileName(name);
+            LocalFile file = findSavedGameFile(directory, name, ClientSession.this.getSaveGameKind());
 
-            if (fileName == null) {
-                return;
-            }
-
-            LocalFile file = directory.getFile(fileName + ClientSession.this.getSaveGameKind().getExtension());
-
-            if (file.exists()) {
+            if (file != null && file.exists()) {
                 ClientSession.this.requestedLoad = file;
             }
         }
@@ -1327,6 +1321,28 @@ public final class ClientSession implements AutoCloseable {
      */
     private static int readUnixTime() {
         return (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
+    }
+
+    /**
+     * Finds the file of a saved game name in the save folder.
+     *
+     * @param directory the save folder
+     * @param name      the name bytes without terminator: the file name without extension
+     * @param kind      the kind of the saved game, whose extension the file has
+     * @return the file, which need not exist, or {@code null} if the name is no file name
+     */
+    private static @Nullable LocalFile findSavedGameFile(@NotNull LocalFolder directory, byte @NotNull [] name, @NotNull SaveGameKind kind) {
+        String fileName = FileNameUtils.readFileName(name);
+
+        if (fileName == null) {
+            return null;
+        }
+
+        try {
+            return directory.getFile(fileName + kind.getExtension());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     /**
@@ -4920,16 +4936,15 @@ public final class ClientSession implements AutoCloseable {
             return () -> this.saveFailure = GlueSavePopup.RESERVED_FILE_NAME_KEY;
         }
 
-        String baseName = FileNameUtils.readFileName(name);
+        LocalFile target = findSavedGameFile(directory, name, this.getSaveGameKind());
 
-        if (baseName == null) {
+        if (target == null) {
             return () -> {
                 LOGGER.warning("SAVE GAME FAILED: the name " + TerminatedStringUtils.readText(name) + " is no file name");
                 this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
             };
         }
 
-        LocalFile target = directory.getFile(baseName + this.getSaveGameKind().getExtension());
         int frame = this.state.getCurrentFrame();
         byte[] data;
 
@@ -5032,9 +5047,9 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        String baseName = FileNameUtils.readFileName(nameBytes);
+        LocalFile target = findSavedGameFile(directory, nameBytes, SaveGameKind.of(this.replay.getHeader().getEngine() != 0, false));
 
-        if (baseName == null || playerSlot < 0 || playerSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+        if (target == null || playerSlot < 0 || playerSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return false;
         }
 
@@ -5045,8 +5060,6 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        ReplayHeader header = this.replay.getHeader();
-        LocalFile target = directory.getFile(baseName + SaveGameKind.of(header.getEngine() != 0, false).getExtension());
         StateSnapshot before = StateSnapshot.capture(engineGame);
         boolean written = false;
 

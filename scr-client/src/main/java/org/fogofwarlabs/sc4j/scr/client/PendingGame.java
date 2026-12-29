@@ -51,7 +51,7 @@ final class PendingGame {
         if (client != null) {
             SavedGame saved = client.getSavedGame();
 
-            return saved == null ? null : saved.getMapFile();
+            return saved == null ? null : saved.findMapFile();
         }
 
         LocalFile file = request.getPath();
@@ -86,7 +86,7 @@ final class PendingGame {
     /**
      * @return the replay, map or saved game, or {@code null} for a campaign mission
      */
-    @Nullable LocalFile getFile() {
+    @Nullable LocalFile findFile() {
         return this.file;
     }
 

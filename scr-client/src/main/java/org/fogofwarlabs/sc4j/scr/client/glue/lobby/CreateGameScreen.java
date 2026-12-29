@@ -1467,7 +1467,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             return;
         }
 
-        LocalFile map = saved.getMapFile();
+        LocalFile map = saved.findMapFile();
         Permission @NotNull [] permissions = map == null ? new Permission[0] : new Permission[] {Permission.ofReadFile(map.getLocation())};
 
         this.hostedSave = saved;

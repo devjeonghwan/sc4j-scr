@@ -415,7 +415,7 @@ public final class LanClient implements ScrRoomClient {
         SavedGame saved = this.savedGame;
 
         if (saved != null) {
-            return saved.getMapFile();
+            return saved.findMapFile();
         }
 
         LanLobby current = this.lobby;
@@ -579,7 +579,7 @@ public final class LanClient implements ScrRoomClient {
 
         MeleeGameSetup setup = saved.getSetup();
         RoomGameOptions options = saved.getOptions();
-        LocalFile savedMap = saved.getMapFile();
+        LocalFile savedMap = saved.findMapFile();
         HostedMap map = savedMap != null && savedMap.exists() ? HostedMap.read(savedMap, setup.getMap(), setup.getScenarioName()) : null;
         String mapFileName = savedMap == null ? "" : savedMap.getName();
         long mapFileSize = map == null ? 0 : map.getFileSize();

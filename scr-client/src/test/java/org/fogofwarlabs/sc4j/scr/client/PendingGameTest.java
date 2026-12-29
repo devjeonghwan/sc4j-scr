@@ -74,7 +74,7 @@ final class PendingGameTest {
         PendingGame game = PendingGame.ofMission(MISSION);
 
         Assertions.assertEquals(MISSION, game.getName());
-        Assertions.assertNull(game.getFile());
+        Assertions.assertNull(game.findFile());
         Assertions.assertEquals(List.of(), game.findFiles(null, TestModAccess.createAsking(storage).getFiles()));
     }
 }

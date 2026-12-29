@@ -619,7 +619,7 @@ public final class Main implements PresentationSink {
 
         if (saved != null) {
             ClientSession started = ClientSession.startNetworkSavedGame(clientContext.getWork(), gameDirectory, clientContext.getInstallation(),
-                                                                        saved.getFile(), saved.getMapFile(), lobby.createSavedGamePlayers(),
+                                                                        saved.getFile(), saved.findMapFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalId(),
                                                                         lanClient.createTurnTransport(),
@@ -4135,7 +4135,7 @@ public final class Main implements PresentationSink {
 
         try {
             ClientOptions.Melee melee = this.options.getMelee();
-            LocalFile file = game.getFile();
+            LocalFile file = game.findFile();
 
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
@@ -8729,11 +8729,12 @@ public final class Main implements PresentationSink {
                                                 return false;
                                             }
 
-                                            LocalFile target = this.getDirectory().getFile(fileName + this.getExtension());
+                                            LocalFile target;
 
                                             try {
+                                                target = this.getDirectory().getFile(fileName + this.getExtension());
                                                 written.copyTo(target);
-                                            } catch (IOException exception) {
+                                            } catch (IOException | IllegalArgumentException exception) {
                                                 LOGGER.warning("LIVE REPLAY SAVE FAILED: " + exception.getMessage());
 
                                                 return false;
