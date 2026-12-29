@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -72,10 +74,6 @@ public final class GlueSavePopup extends GlueFramedPopup {
      * The number of listed saved games at which a new saved game is refused.
      */
     private static final int MAXIMUM_SAVED_GAMES = 0x80;
-    /**
-     * The file name pattern that matches any name before the extension.
-     */
-    private static final @NotNull String ANY_NAME_PATTERN = "*";
 
     private static final @NotNull String EMPTY_NAME = "";
     private static final @NotNull String NO_REJECTED_CHARACTERS = "";
@@ -92,7 +90,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
      */
     public interface Target {
         /**
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
         @Nullable LocalFolder getDirectory();
 
@@ -119,8 +117,8 @@ public final class GlueSavePopup extends GlueFramedPopup {
     /**
      * Lists saved files by modification time, oldest first, with case-insensitive name ordering for equal times.
      *
-     * @param directory the folder
-     * @param extension the file name extension with its dot
+     * @param directory the folder, or {@code null} for none
+     * @param extension the file name extension with its dot, in lower case; the file names may have it in any case
      * @return the names without the extension; empty for a missing folder, retaining entries read before a listing failure
      */
     public static @NotNull List<String> listNames(@Nullable LocalFolder directory, @NotNull String extension) {
@@ -132,7 +130,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
         try {
             for (LocalFile file : directory.getFiles()) {
-                if (file.getName().endsWith(extension)) {
+                if (file.getName().toLowerCase(Locale.ROOT).endsWith(extension)) {
                     found.add(file);
                 }
             }
@@ -141,7 +139,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
         }
 
         found.sort(Comparator.comparing(GlueSavePopup::getModifiedTime)
-                             .thenComparing(file -> file.getName(), String.CASE_INSENSITIVE_ORDER));
+                             .thenComparing(LocalFile::getName, String.CASE_INSENSITIVE_ORDER));
 
         List<String> names = new ArrayList<>(found.size());
 
@@ -419,13 +417,14 @@ public final class GlueSavePopup extends GlueFramedPopup {
     private void confirmDelete() {
         ListBox files = this.list;
         int selection = files == null ? ListBox.NO_SELECTION : files.getSelection();
+        LocalFolder directory = this.target.getDirectory();
 
-        if (selection < 0 || selection >= this.names.size()) {
+        if (directory == null || selection < 0 || selection >= this.names.size()) {
             return;
         }
 
         String name = this.names.get(selection);
-        LocalFile file = this.target.getDirectory().getFile(name + this.target.getExtension());
+        LocalFile file = directory.getFile(name + this.target.getExtension());
         String question = this.getContext().getNetworkText().get(CONFIRM_DELETE_KEY).replace(NAME_PLACEHOLDER, name);
 
         this.showPopup(new GlueMessagePopup(GlueMessagePopup.Kind.OK_CANCEL,
@@ -438,7 +437,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
                                                 }
 
                                                 try {
-                                                    file.delete();
+                                                    if (!file.delete()) {
+                                                        throw Exceptions.newIOException("The file is missing.");
+                                                    }
                                                 } catch (IOException exception) {
                                                     LOGGER.warning("SAVE DIALOG: " + file + " cannot be deleted: " + exception.getMessage());
                                                     this.showError(this.getContext().getNetworkText().get(DELETE_ERROR_KEY)
@@ -447,7 +448,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
                                                     return;
                                                 }
 
-                                                this.names = listNames(this.target.getDirectory(), this.target.getExtension());
+                                                this.names = listNames(directory, this.target.getExtension());
 
                                                 ListBox current = this.list;
 

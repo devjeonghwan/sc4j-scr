@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
@@ -38,7 +39,7 @@ final class ScrLobbyMapsTest {
     private static final long MAXIMUM_MAP_LENGTH = 1L << 20;
 
     private static @NotNull ScrLobbyMaps createMaps(@NotNull Path folder) {
-        return new ScrLobbyMaps(new MapFolders(List.of(folder), folder), MAXIMUM_MAP_LENGTH);
+        return new ScrLobbyMaps(new MapFolders(List.of(LocalFolder.of(folder)), LocalFolder.of(folder)), MAXIMUM_MAP_LENGTH);
     }
 
     private static byte @NotNull [] createScenario() {
@@ -71,7 +72,7 @@ final class ScrLobbyMapsTest {
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(LARGE_FILE_NAME, map.getName());
-        Assertions.assertEquals(file, maps.findFile(map));
+        Assertions.assertEquals(LocalFile.of(file), maps.findFile(map));
     }
 
     @Test
@@ -84,7 +85,7 @@ final class ScrLobbyMapsTest {
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(scenario.length, map.getSize());
-        Assertions.assertEquals(file, maps.findFile(map));
+        Assertions.assertEquals(LocalFile.of(file), maps.findFile(map));
         Assertions.assertNull(maps.findFile(new MapReference(MAP_FILE_NAME, Files.size(replay), map.getDigest())),
                               "a file of the reference's size is a copy only with the reference's digest");
     }
@@ -123,10 +124,10 @@ final class ScrLobbyMapsTest {
 
         receive(maps, map, scenario);
 
-        Path file = maps.findFile(map);
+        LocalFile file = maps.findFile(map);
 
         Assertions.assertNotNull(file);
-        Assertions.assertEquals(MAP_FILE_NAME, file.getFileName().toString());
+        Assertions.assertEquals(MAP_FILE_NAME, file.getName());
         Assertions.assertArrayEquals(scenario, maps.readScenarioData(map));
     }
 

@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.loading;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
-import org.fogofwarlabs.sc4j.catalog.ReleaseState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
@@ -12,10 +11,12 @@ import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
+import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSceneExtraction;
@@ -34,6 +35,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.AddedGraphicsScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdAnimations;
@@ -119,7 +121,7 @@ final class AddedImageLoadingTest {
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
 
         try (ClientHost host = platform.createHost();
-             ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+             ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
                                                                 .build());
 
@@ -127,9 +129,11 @@ final class AddedImageLoadingTest {
             GameData gameData = installation.getGameData();
             AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
             ScrAddedGraphics graphics = gameData.getAddedGraphics();
+            TestModAccess access = TestModAccess.createAllowing(root);
 
             try (ClientContext client = ClientContext.open(platform, TestWorkUtils.getScope(), window.getGraphicsDevice(),
-                                                           ClientLaunchScenario.createLayout(root), installation, LOCALE,
+                                                           InstallLayout.of(access.getFiles()), access.getPermissions(), access.getNetwork(),
+                                                           installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
                                                            null,
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,

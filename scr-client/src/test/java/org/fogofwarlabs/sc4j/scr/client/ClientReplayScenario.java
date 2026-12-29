@@ -31,7 +31,8 @@ public final class ClientReplayScenario {
      * @throws IllegalStateException if the installation is not configured or names no directory
      */
     public static @NotNull ClientSession start(@NotNull String replay, long frame) throws IOException {
-        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()), LocalFile.of(GameTestResources.getPath(replay)));
+        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                   LocalFile.of(GameTestResources.getPath(replay)));
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

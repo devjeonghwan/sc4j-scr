@@ -6,7 +6,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
@@ -16,8 +15,8 @@ import java.util.*;
  */
 final class ProviderSessionTest {
     private static final int CLOCK_BASE = 10_000_000;
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     private static final byte @NotNull [] GAME_DATA = HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000");
@@ -70,10 +69,10 @@ final class ProviderSessionTest {
     }
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final @NotNull ProviderPacket packet;
 
-        private Datagram(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet) {
+        private Datagram(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -110,11 +109,11 @@ final class ProviderSessionTest {
 
             while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                 for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                    this.host.receive(NetworkAddress.of(datagram.source), datagram.packet.getEncodedBytes());
+                    this.host.receive(datagram.source, datagram.packet.getEncodedBytes());
                 }
 
                 for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                    this.joiner.receive(NetworkAddress.of(datagram.source), datagram.packet.getEncodedBytes());
+                    this.joiner.receive(datagram.source, datagram.packet.getEncodedBytes());
                 }
             }
 
@@ -125,7 +124,7 @@ final class ProviderSessionTest {
 
         private @NotNull Network joinClients() {
             this.host.createGame("game", "statistics", "", PLAYER_COUNT, 0, 0, 0, new byte[]{1}, "host", "");
-            this.joiner.beginJoin(NetworkAddress.of(HOST), "joiner", "", "");
+            this.joiner.beginJoin(HOST, "joiner", "", "");
 
             for (int step = 0; step < JOIN_STEPS; step++) {
                 this.step();
@@ -276,7 +275,7 @@ final class ProviderSessionTest {
                 ProviderPacket packet = capture.get(next).getPacket();
 
                 if (!capture.get(next).isFromHost()) {
-                    host.receive(NetworkAddress.of(JOINER), packet.getEncodedBytes());
+                    host.receive(JOINER, packet.getEncodedBytes());
                 } else if (packet.getType() != ProviderPacket.CONTROL && packet.getFlags() == 0 &&
                            produce.add(createPacketKey(packet.getType(), packet.getSequence())) ||
                            packet.getType() == ProviderPacket.TURN && packet.getFlags() == ProviderPacket.FLAG_RESEND_REQUEST) {
@@ -330,7 +329,7 @@ final class ProviderSessionTest {
         }, () -> clock.now);
 
         clock.now = CLOCK_BASE;
-        joiner.beginJoin(NetworkAddress.of(HOST), "A", "", "");
+        joiner.beginJoin(HOST, "A", "", "");
 
         Set<Integer> produce = new HashSet<>();
         int next = 0;
@@ -344,7 +343,7 @@ final class ProviderSessionTest {
                 ProviderPacket packet = capture.get(next).getPacket();
 
                 if (capture.get(next).isFromHost()) {
-                    joiner.receive(NetworkAddress.of(HOST), packet.getEncodedBytes());
+                    joiner.receive(HOST, packet.getEncodedBytes());
                 } else if (packet.getType() != ProviderPacket.CONTROL && packet.getFlags() == 0 &&
                            produce.add(createPacketKey(packet.getType(), packet.getSequence()))) {
                     produced.add(packet);

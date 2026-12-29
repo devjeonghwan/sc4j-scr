@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr;
 
-import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -33,8 +33,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 
 /**
- * Represents the SC:R mod over the player's StarCraft: Remastered installation (setting {@value #GAME_FOLDER_SETTING}). The first read of the
- * folder asks the player for it.
+ * Represents the SC:R mod over the player's StarCraft: Remastered installation, the folder of its setting
+ * {@value #GAME_FOLDER_SETTING}. The first read of the folder asks the player to allow it.
  * <p>
  * The mod refuses every build other than {@value #SUPPORTED_BUILD}, opens the installation ({@link ScrInstallation}) and registers the SC:R
  * client ({@link ScrClientScene} on the engine client shell), the installation's resources ({@link ScrResourceProvider}), the SC:R simulation
@@ -52,12 +52,12 @@ import java.util.HexFormat;
  * The text language is the locale of the setting {@value #LOCALE_SETTING} when the installation has it, else English; the setting's default is
  * the option of the user's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
  * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}); the mod's command line tools are those of its tool
- * extensions ({@link ScrToolExtensionUtils}). The game and simulation extensions of the mod's jar hear the run open with the run's work scope
- * and close ({@link ScrExtensionRunUtils}).
+ * extensions ({@link ScrToolExtensionUtils}). The game and simulation extensions of the mod's jar hear the run open with the run's context,
+ * the client start and the run close ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
     /**
-     * The setting naming the StarCraft: Remastered folder.
+     * The setting naming the StarCraft: Remastered folder, which every mod that declares its shared name uses.
      */
     public static final @NotNull String GAME_FOLDER_SETTING = "gameFolder";
 
@@ -88,6 +88,22 @@ public final class ScrMod implements Mod {
         return identity.getModId() + " " + identity.getModVersion() + " (engine " + identity.getEngineVersion() +
                ", content " + HexFormat.of().formatHex(identity.getContentDigest()) +
                ", data " + HexFormat.of().formatHex(identity.getDataDigest()) + ")";
+    }
+
+    /**
+     * Finds the folder that the setting {@value #GAME_FOLDER_SETTING} names.
+     *
+     * @param context the context of the run
+     * @param text    the text of the setting
+     * @return the folder, which may be missing
+     * @throws ModException if the text is no path
+     */
+    private static @NotNull LocalFolder findInstallation(@NotNull ModContext context, @NotNull String text) throws ModException {
+        try {
+            return context.getFiles().getFolder(text);
+        } catch (IllegalArgumentException exception) {
+            throw ModException.create(exception, "The StarCraft: Remastered folder {0} is not a folder path.", text);
+        }
     }
 
     /**
@@ -170,14 +186,14 @@ public final class ScrMod implements Mod {
                                       context.getManifest().getId(), GAME_FOLDER_SETTING);
         }
 
-        LocalFolder installation = context.getFiles().getFolder(settings.get(GAME_FOLDER_KEY));
+        LocalFolder installation = findInstallation(context, settings.get(GAME_FOLDER_KEY));
         LocalFile buildInfoFile = installation.getFile(BUILD_INFO_FILE);
         BuildInfo buildInfo;
 
         try {
             buildInfo = BuildInfo.readFrom(buildInfoFile);
         } catch (PermissionDeniedException exception) {
-            throw ModException.create(exception, "The StarCraft: Remastered folder {0} was not allowed.", installation);
+            throw ModException.create(exception, "SC4J is not allowed to read the StarCraft: Remastered folder {0}.", installation);
         } catch (IOException | IllegalArgumentException exception) {
             throw ModException.create(exception, "The StarCraft: Remastered installation {0} has no readable {1}: {2}",
                                       installation, BUILD_INFO_FILE, exception.getMessage());

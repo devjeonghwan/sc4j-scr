@@ -206,13 +206,13 @@ final class LanMeleeSameFrameGameTest {
             Assertions.assertNotNull(lobby);
             Assertions.assertEquals(ScrGameRoom.State.LOBBY, lobby.getState(), "every client reached the lobby state");
 
-            Path local = lobby.getMapFile();
+            LocalFile local = lobby.getMapFile();
 
             Assertions.assertNotNull(local, "client " + index + " holds the map");
-            Assertions.assertArrayEquals(mapFile, Files.readAllBytes(local), "client " + index + "'s map is the host's");
+            Assertions.assertArrayEquals(mapFile, local.readAllBytes(), "client " + index + "'s map is the host's");
 
             if (index > MAP_HOLDER) {
-                Assertions.assertEquals(folder.resolve("joiner" + index).resolve("Download").resolve(mapName), local,
+                Assertions.assertEquals(LocalFile.of(folder.resolve("joiner" + index).resolve("Download").resolve(mapName)), local,
                                         "client " + index + " downloaded the map");
             }
 

@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -20,10 +22,12 @@ import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -191,8 +195,8 @@ final class LanLaunchTest {
 
     @Test
     void prepare_should_ask_the_lobby_for_the_local_race_and_the_computer_slots_in_slot_order() {
-        LanLobby lobby = this.prepare(new LanLaunch(Path.of("melee.scm"), false, ScrRaceIds.ZERG, new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.TERRAN},
-                                                    GameSpeed.FASTEST));
+        LanLobby lobby = this.prepare(new LanLaunch(LocalFile.of(Path.of("melee.scm")), false, ScrRaceIds.ZERG,
+                                                    new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.TERRAN}, GameSpeed.FASTEST));
 
         Assertions.assertEquals(ScrRaceIds.ZERG, lobby.getRecord(HOST_SLOT).getRace());
         Assertions.assertEquals(MeleeGameSetup.TYPE_COMPUTER, lobby.getRecord(FIRST_OPEN_SLOT).getType());
@@ -204,12 +208,14 @@ final class LanLaunchTest {
     }
 
     @Test
-    void host_should_answer_the_create_game_errors_of_an_unreadable_map_and_a_game_port_that_cannot_open() throws IOException {
+    void host_should_answer_the_create_game_errors_of_an_unreadable_map_and_a_game_port_that_cannot_open(@TempDir @NotNull Path folder) throws IOException {
         Path melee = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
-        LanLaunch absent = new LanLaunch(melee.resolveSibling("absent.scm"), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
-        LanLaunch taken = new LanLaunch(melee, false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+        LanLaunch absent = new LanLaunch(LocalFile.of(melee.resolveSibling("absent.scm")), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+        LanLaunch taken = new LanLaunch(LocalFile.of(melee), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
 
-        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", new NoGamePortNetwork(), new MapFolders(List.of(), null))) {
+        ModFiles files = TestModAccess.createAllowing(folder).getFiles();
+
+        try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", new NoGamePortNetwork(), new MapFolders(List.of(), null), files)) {
             Assertions.assertEquals(CreateGameScreen.INVALID_MAP_KEY, absent.host(client, true));
             Assertions.assertEquals(CreateGameScreen.CREATE_ERROR_KEY, taken.host(client, true));
             Assertions.assertNull(client.getLobby(), "no game was created");
@@ -218,8 +224,8 @@ final class LanLaunchTest {
 
     @Test
     void launch_should_host_melee_or_use_map_settings_on_a_port_other_than_the_game_port() {
-        LanLaunch melee = new LanLaunch(Path.of("melee.scm"), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
-        LanLaunch ums = new LanLaunch(Path.of("ums.scx"), true, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+        LanLaunch melee = new LanLaunch(LocalFile.of(Path.of("melee.scm")), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+        LanLaunch ums = new LanLaunch(LocalFile.of(Path.of("ums.scx")), true, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
 
         Assertions.assertSame(RoomGameOptions.MELEE, melee.getOptions());
         Assertions.assertSame(RoomGameOptions.USE_MAP_SETTINGS, ums.getOptions());

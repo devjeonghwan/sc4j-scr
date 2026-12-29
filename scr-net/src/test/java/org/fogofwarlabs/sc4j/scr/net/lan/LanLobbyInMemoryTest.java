@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,8 +44,8 @@ import java.util.*;
  * departures, force, race and slot changes, the placement of joining players, download percents and the game name's speed override.
  */
 final class LanLobbyInMemoryTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
     private static final byte @NotNull [] GAME_DATA = new byte[RoomGameOptions.SIZE];
     /**
      * The maximum players of the two-client network's game.
@@ -277,10 +276,10 @@ final class LanLobbyInMemoryTest {
     private static final int RANDOM_RACE = 6;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -339,7 +338,7 @@ final class LanLobbyInMemoryTest {
             this.joiner       = null;
             this.joinerSilent = false;
 
-            this.joinerSession.beginJoin(NetworkAddress.of(HOST), joinerName, "", "");
+            this.joinerSession.beginJoin(HOST, joinerName, "", "");
             this.run(JOIN_MILLISECONDS);
 
             Assertions.assertTrue(this.requireJoinerLobby().getPlayerSlot(JOINER_PLAYER) >= 0, "the joiner holds a slot");
@@ -361,11 +360,11 @@ final class LanLobbyInMemoryTest {
 
                 while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                     for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                        this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                        this.hostSession.receive(datagram.source, datagram.packet);
                     }
 
                     for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                        this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                        this.joinerSession.receive(datagram.source, datagram.packet);
                     }
                 }
 
@@ -389,12 +388,12 @@ final class LanLobbyInMemoryTest {
                 while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                     for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
                         if (!this.joinerSilent) {
-                            this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                            this.hostSession.receive(datagram.source, datagram.packet);
                         }
                     }
 
                     for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                        this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                        this.joinerSession.receive(datagram.source, datagram.packet);
                     }
                 }
 
@@ -1476,7 +1475,7 @@ final class LanLobbyInMemoryTest {
     @Test
     void started_game_refuses_a_late_join() {
         int[] now = {CLOCK_BASE};
-        InetSocketAddress late = new InetSocketAddress("192.168.0.3", GameProxySocket.GAME_PORT);
+        NetworkAddress late = NetworkAddress.parse("192.168.0.3", GameProxySocket.GAME_PORT);
         ArrayDeque<Datagram> toHost = new ArrayDeque<>();
         ArrayDeque<Datagram> toLate = new ArrayDeque<>();
         ProviderSession hostSession = new ProviderSession((address, packet) -> toLate.add(new Datagram(HOST, packet.getEncodedBytes())),
@@ -1495,7 +1494,7 @@ final class LanLobbyInMemoryTest {
         Assertions.assertTrue(host.startGame());
         Assertions.assertEquals(STATE_STARTED, hostSession.getGameState() & STATE_STARTED);
 
-        lateSession.beginJoin(NetworkAddress.of(HOST), "late", "", "");
+        lateSession.beginJoin(HOST, "late", "", "");
 
         ProviderSession.JoinState state = ProviderSession.JoinState.CONNECTING;
 
@@ -1506,11 +1505,11 @@ final class LanLobbyInMemoryTest {
 
             while (!toHost.isEmpty() || !toLate.isEmpty()) {
                 for (Datagram datagram = toHost.poll(); datagram != null; datagram = toHost.poll()) {
-                    hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                    hostSession.receive(datagram.source, datagram.packet);
                 }
 
                 for (Datagram datagram = toLate.poll(); datagram != null; datagram = toLate.poll()) {
-                    lateSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                    lateSession.receive(datagram.source, datagram.packet);
                 }
             }
 

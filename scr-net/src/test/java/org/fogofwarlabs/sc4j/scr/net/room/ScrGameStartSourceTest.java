@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -66,7 +66,7 @@ final class ScrGameStartSourceTest {
     /**
      * Wraps a local network as a network that authenticates its datagrams itself.
      */
-    private static final class AuthenticatedNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class AuthenticatedNetwork implements GameNetwork<NetworkAddress> {
         private final @NotNull LanNetwork network;
 
         private AuthenticatedNetwork(@NotNull LanNetwork network) {
@@ -77,7 +77,7 @@ final class ScrGameStartSourceTest {
          * @return this machine's address on the network
          */
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
@@ -85,7 +85,7 @@ final class ScrGameStartSourceTest {
          * @return the wire form of the network's addresses
          */
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
@@ -93,7 +93,7 @@ final class ScrGameStartSourceTest {
          * @return whether the peers can be reached, and the connections to them
          */
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return this.network.getReachability();
         }
 
@@ -128,7 +128,7 @@ final class ScrGameStartSourceTest {
          * @throws IllegalStateException    if the port is open already or the network is closed
          */
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             return this.network.openPort(port);
         }
 
@@ -157,11 +157,11 @@ final class ScrGameStartSourceTest {
      */
     private static final class Machine {
         private final @NotNull EngineGameRoom room;
-        private final @NotNull ScrGameStartSource<InetSocketAddress> source;
-        private final @NotNull NetworkGame<InetSocketAddress> game;
+        private final @NotNull ScrGameStartSource<NetworkAddress> source;
+        private final @NotNull NetworkGame<NetworkAddress> game;
 
-        private Machine(@NotNull EngineGameRoom room, @NotNull ScrGameStartSource<InetSocketAddress> source,
-                        @NotNull NetworkGame<InetSocketAddress> game) {
+        private Machine(@NotNull EngineGameRoom room, @NotNull ScrGameStartSource<NetworkAddress> source,
+                        @NotNull NetworkGame<NetworkAddress> game) {
             this.room   = room;
             this.source = source;
             this.game   = game;
@@ -185,7 +185,7 @@ final class ScrGameStartSourceTest {
      * slot whose resolved record names its id, the observers in none.
      */
     private static @NotNull Map<@NotNull Integer, @NotNull Integer> assertResolvedStart(@NotNull Machine machine, int localPlayerId) {
-        NetworkGameStart<InetSocketAddress> start = machine.source.getStart();
+        NetworkGameStart<NetworkAddress> start = machine.source.getStart();
         ScrRoomResolution resolution = machine.source.getResolution();
 
         Assertions.assertNotNull(start);
@@ -307,23 +307,25 @@ final class ScrGameStartSourceTest {
     private @NotNull Machine host(@NotNull Path folder, boolean authenticated) throws IOException {
         Path hostFolder = Files.createDirectories(folder.resolve(HOST_NAME));
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(LocalFolder.of(hostFolder)), LocalFolder.of(hostFolder)),
+                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
         ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(LocalFile.of(mapFile)), table);
-        GameNetwork<InetSocketAddress> network = this.open(authenticated);
-        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
-                                                             maps, rules, room, HOST_NAME, "");
+        GameNetwork<NetworkAddress> network = this.open(authenticated);
+        LobbyHost<NetworkAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
+                                                          maps, rules, room, HOST_NAME, "");
 
         return this.add(lobby, network, EngineGameRoom.createHost(lobby, () -> this.millis, rules, () -> SEED));
     }
 
     private @NotNull Machine join(@NotNull Path folder, @NotNull Machine host, @NotNull String name, boolean authenticated) throws IOException {
         Path guestFolder = Files.createDirectories(folder.resolve(name));
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
-        GameNetwork<InetSocketAddress> network = this.open(authenticated);
-        LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.source.getNetwork().getLocalAddress(), ""),
-                                                               () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, name);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(LocalFolder.of(guestFolder)), LocalFolder.of(guestFolder)),
+                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        GameNetwork<NetworkAddress> network = this.open(authenticated);
+        LobbyGuest<NetworkAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.source.getNetwork().getLocalAddress(), ""),
+                                                            () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, name);
         Machine guest = this.add(lobby, network, EngineGameRoom.createGuest(lobby, () -> this.millis, maps, false));
 
         this.pollUntil(() -> guest.room.getState() == ScrGameRoom.State.LOBBY && guest.room.getLocalPlayerSlot() >= 0 &&
@@ -332,10 +334,10 @@ final class ScrGameStartSourceTest {
         return guest;
     }
 
-    private @NotNull Machine add(@NotNull GameLobby<InetSocketAddress> lobby, @NotNull GameNetwork<InetSocketAddress> network,
+    private @NotNull Machine add(@NotNull GameLobby<NetworkAddress> lobby, @NotNull GameNetwork<NetworkAddress> network,
                                  @NotNull EngineGameRoom room) {
-        ScrGameStartSource<InetSocketAddress> source = new ScrGameStartSource<>(lobby, network, room);
-        ScrNetworkGameFactory<InetSocketAddress> factory = new ScrNetworkGameFactory<>(ScrNetworkGameFactory.WAITING_TIMES);
+        ScrGameStartSource<NetworkAddress> source = new ScrGameStartSource<>(lobby, network, room);
+        ScrNetworkGameFactory<NetworkAddress> factory = new ScrNetworkGameFactory<>(ScrNetworkGameFactory.WAITING_TIMES);
         Machine machine = new Machine(room, source,
                                       new NetworkGame<>(TestWorkUtils.getScope(), source, () -> this.millis, factory.getGames(), factory));
 
@@ -344,7 +346,7 @@ final class ScrGameStartSourceTest {
         return machine;
     }
 
-    private @NotNull GameNetwork<InetSocketAddress> open(boolean authenticated) throws IOException {
+    private @NotNull GameNetwork<NetworkAddress> open(boolean authenticated) throws IOException {
         LanNetwork network = new LanNetwork(this.memory.open());
 
         this.networks.add(network);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,14 +37,14 @@ final class InstallLayoutTest {
         Path root = Path.of("install").toAbsolutePath();
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
-        Assertions.assertEquals(root, layout.getRoot());
-        Assertions.assertEquals(root.resolve("data"), layout.getDefaultDataDirectory());
-        Assertions.assertEquals(root.resolve("maps"), layout.getMapDirectory());
-        Assertions.assertEquals(root.resolve("maps").resolve("Replays"), layout.getReplayDirectory());
-        Assertions.assertEquals(root.resolve("maps").resolve("Save"), layout.getSaveDirectory());
-        Assertions.assertEquals(root.resolve("desyncs"), layout.getDesyncDirectory());
-        Assertions.assertEquals(root.resolve("characters"), layout.getCharacterDirectory());
-        Assertions.assertEquals(root.resolve("recent-maps.txt"), layout.getRecentMapsFile());
+        Assertions.assertEquals(LocalFolder.of(root), layout.getRoot());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("data")), layout.getDefaultDataDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("maps")), layout.getMapDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("maps").resolve("Replays")), layout.getReplayDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("maps").resolve("Save")), layout.getSaveDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("desyncs")), layout.getDesyncDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("characters")), layout.getCharacterDirectory());
+        Assertions.assertEquals(LocalFile.of(root.resolve("recent-maps.txt")), layout.getRecentMapsFile());
     }
 
     @Test
@@ -51,11 +52,11 @@ final class InstallLayoutTest {
         Path root = Path.of("install").toAbsolutePath();
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
-        Assertions.assertEquals(root.resolve("games").resolve("SC"), layout.resolveDataDirectory("games/SC").getPath());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("games").resolve("SC")), layout.resolveDataDirectory("games/SC").getPath());
 
         Path absolute = Path.of("elsewhere", "StarCraft").toAbsolutePath();
 
-        Assertions.assertEquals(absolute, layout.resolveDataDirectory(absolute.toString()).getPath());
+        Assertions.assertEquals(LocalFolder.of(absolute), layout.resolveDataDirectory(absolute.toString()).getPath());
 
         String previous = System.getProperty(InstallLayout.DATA_PROPERTY);
 
@@ -64,13 +65,13 @@ final class InstallLayoutTest {
 
             InstallLayout.DataDirectory fallback = layout.resolveDataDirectory(null);
 
-            Assertions.assertEquals(root.resolve("data"), fallback.getPath());
+            Assertions.assertEquals(LocalFolder.of(root.resolve("data")), fallback.getPath());
             Assertions.assertEquals(DEFAULT_SOURCE, fallback.getSource());
 
             System.setProperty(InstallLayout.DATA_PROPERTY, absolute.toString());
 
-            Assertions.assertEquals(absolute, layout.resolveDataDirectory(null).getPath());
-            Assertions.assertEquals(root.resolve("games").resolve("SC"), layout.resolveDataDirectory("games/SC").getPath());
+            Assertions.assertEquals(LocalFolder.of(absolute), layout.resolveDataDirectory(null).getPath());
+            Assertions.assertEquals(LocalFolder.of(root.resolve("games").resolve("SC")), layout.resolveDataDirectory("games/SC").getPath());
         } finally {
             restoreProperty(InstallLayout.DATA_PROPERTY, previous);
         }
@@ -92,7 +93,7 @@ final class InstallLayoutTest {
         Files.writeString(data.resolve(".build.info"), "Branch!STRING:0\n");
 
         Assertions.assertTrue(directory.isPresent());
-        Assertions.assertTrue(InstallLayout.isDataDirectory(LocalFolder.of(data.resolve("Data"))));
+        Assertions.assertFalse(InstallLayout.isDataDirectory(LocalFolder.of(data.resolve("Data"))), "the Data folder in it is no installation");
     }
 
     @Test
@@ -103,7 +104,7 @@ final class InstallLayoutTest {
         try {
             System.setProperty(InstallLayout.DATA_PROPERTY, "game data/../StarCraft");
 
-            Assertions.assertEquals(layout.getRoot().resolve("StarCraft"), layout.resolveDataDirectory(null).getPath());
+            Assertions.assertEquals(layout.getRoot().getFolder("StarCraft"), layout.resolveDataDirectory(null).getPath());
         } finally {
             restoreProperty(InstallLayout.DATA_PROPERTY, previous);
         }
@@ -114,7 +115,7 @@ final class InstallLayoutTest {
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of("chosen root"));
         Path absolute = Path.of("outside", "..", "chosen file.rep").toAbsolutePath();
 
-        Assertions.assertEquals(layout.getRoot().resolve("game.rep"), layout.resolveUserPath(Path.of("replays", "..", "game.rep")));
-        Assertions.assertEquals(absolute, layout.resolveUserPath(absolute));
+        Assertions.assertEquals(layout.getRoot().getFile("game.rep"), layout.resolveUserPath("replays/../game.rep"));
+        Assertions.assertEquals(LocalFile.of(absolute), layout.resolveUserPath(absolute.toString()));
     }
 }

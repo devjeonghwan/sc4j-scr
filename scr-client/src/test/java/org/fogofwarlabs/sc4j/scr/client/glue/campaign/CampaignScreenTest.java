@@ -99,7 +99,8 @@ final class CampaignScreenTest {
 
             Assertions.assertNotNull(characterDirectory);
 
-            CharacterFile character = CharacterFile.create(LocalFolder.of(characterDirectory), PLAYER_NAME, PLAYER_NAME.getBytes(StandardCharsets.UTF_8));
+            CharacterFile character = CharacterFile.create(LocalFolder.of(characterDirectory), PLAYER_NAME,
+                                                           PLAYER_NAME.getBytes(StandardCharsets.UTF_8));
             int before = character.getCampaignProgress(true, CharacterFile.Race.TERRAN);
             CampaignEpisodes.Entry won = CampaignEpisodes.findMissionEntry(missions.isExpansion(mission),
                                                                            game.getReplay().getHeader().getCampaignMission());

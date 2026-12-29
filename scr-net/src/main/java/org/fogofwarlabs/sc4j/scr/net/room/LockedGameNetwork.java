@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.net.*;
-import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

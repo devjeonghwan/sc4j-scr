@@ -62,7 +62,7 @@ final class ReadyRoomScreenTest {
     @Test
     void briefing_sounds_come_from_map_archive() throws IOException {
         Path map = GameTestResources.getPath(MAP);
-        MpqArchive archive = MpqArchive.open(map, true);
+        MpqArchive archive = MpqArchive.open(LocalFile.of(map), true);
         ChkFile scenario = ChkFile.parseTolerant(archive.readFile(SCENARIO));
 
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
@@ -110,7 +110,7 @@ final class ReadyRoomScreenTest {
     @Test
     void briefing_shows_unit_without_portrait_with_absent_portrait_index() throws IOException {
         Path map = GameTestResources.getPath(NO_PORTRAIT_MAP);
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(map, true).readFile(SCENARIO));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(map), true).readFile(SCENARIO));
 
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE));
@@ -145,7 +145,8 @@ final class ReadyRoomScreenTest {
     @Test
     void use_map_settings_game_opens_ready_room_without_campaign_entry() throws IOException {
         Path map = GameTestResources.getPath(MAP);
-        GlueGameRequest request = GlueGameRequest.createCustom(LocalFile.of(map), PLAYER_NAME, true, GameTemplate.USE_MAP_SETTINGS, RANDOM_RACE, new int[0]);
+        GlueGameRequest request = GlueGameRequest.createCustom(LocalFile.of(map), PLAYER_NAME, true, GameTemplate.USE_MAP_SETTINGS, RANDOM_RACE,
+                                                               new int[0]);
         ReadyRoomScreen room = ReadyRoomScreen.createForCustomGame(request, true);
 
         Assertions.assertNull(room.getEntry());

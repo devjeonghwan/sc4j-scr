@@ -1,37 +1,37 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
-import org.fogofwarlabs.sc4j.scr.net.room.*;
-import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
-import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
-import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
-import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
-import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
+import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
+import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
-import java.util.List;
-import java.util.HexFormat;
-import java.security.SecureRandom;
 import java.io.IOException;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Holds the parts of one LAN multiplayer client: the network it lists, hosts and joins games on ({@link NetworkProvider}: the LAN discovery
@@ -80,15 +80,16 @@ public final class LanClient implements ScrRoomClient {
      * Creates a {@link LanClient} instance that opens the LAN protocol for a player: the discovery starts and publishes the player's presence.
      *
      * @param work       the scope the discovery's and the games' work scopes are opened in, such as the client's scope
-     * @param network    the mod's own sockets
      * @param playerName the player's name
+     * @param network    the network of the run
      * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
+     * @param files      the files of the mod, among which the map of a joiner's saved game is found
      * @return the created {@link LanClient} instance
      * @throws IOException if the multicast socket cannot be opened
      */
-    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull NetworkAccess network, @NotNull String playerName,
-                                          @NotNull MapFolders mapFolders) throws IOException {
-        return open(work, playerName, LocalNetworkProvider.open(work, network), mapFolders);
+    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkAccess network,
+                                          @NotNull MapFolders mapFolders, @NotNull ModFiles files) throws IOException {
+        return open(work, playerName, LocalNetworkProvider.open(work, network), mapFolders, files);
     }
 
     /**
@@ -99,13 +100,14 @@ public final class LanClient implements ScrRoomClient {
      * @param playerName the player's name
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
+     * @param files      the files of the mod, among which the map of a joiner's saved game is found
      * @return the created {@link LanClient} instance
      */
     public static @NotNull LanClient open(@NotNull WorkScope work,
                                           @NotNull String playerName,
                                           @NotNull NetworkProvider network,
-                                          @NotNull MapFolders mapFolders) {
-        LanClient client = new LanClient(work, playerName, network, mapFolders);
+                                          @NotNull MapFolders mapFolders, @NotNull ModFiles files) {
+        LanClient client = new LanClient(work, playerName, network, mapFolders, files);
 
         client.network.setPresence(LanPresenceInformation.create(playerName, null, client.guid).toRecord(PRESENCE_REVISION_BROWSING));
 
@@ -155,6 +157,7 @@ public final class LanClient implements ScrRoomClient {
 
     private @Nullable LocalFile mapPath;
     private final @NotNull MapFolders mapFolders;
+    private final @NotNull ModFiles files;
 
     /**
      * The saved game the hosted or joined lobby loads, or {@code null} for a new game.
@@ -181,7 +184,8 @@ public final class LanClient implements ScrRoomClient {
     private int packetsIn;
     private int packetsOut;
 
-    private LanClient(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
+    private LanClient(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders,
+                      @NotNull ModFiles files) {
         this.playerName = playerName;
         this.network    = network;
         this.guid       = new byte[GUID_SIZE];
@@ -204,6 +208,7 @@ public final class LanClient implements ScrRoomClient {
 
         this.mapPath    = null;
         this.mapFolders = mapFolders;
+        this.files      = files;
 
         this.savedGame        = null;
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
@@ -410,7 +415,7 @@ public final class LanClient implements ScrRoomClient {
         SavedGame saved = this.savedGame;
 
         if (saved != null) {
-            return this.findSavedMap(saved.getSetup());
+            return saved.getMapFile();
         }
 
         LanLobby current = this.lobby;
@@ -421,27 +426,6 @@ public final class LanClient implements ScrRoomClient {
         }
 
         return file;
-    }
-
-    /**
-     * Finds the map of a saved game by the path the save holds, only in the map folders: the path may come from another computer.
-     */
-    private @Nullable LocalFile findSavedMap(@NotNull MeleeGameSetup setup) {
-        String path = setup.getMapPath();
-
-        if (path == null) {
-            return null;
-        }
-
-        for (LocalFolder folder : this.mapFolders.getReadFolders()) {
-            LocalFile file = folder.findFile(path);
-
-            if (file != null) {
-                return file;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -595,7 +579,7 @@ public final class LanClient implements ScrRoomClient {
 
         MeleeGameSetup setup = saved.getSetup();
         RoomGameOptions options = saved.getOptions();
-        LocalFile savedMap = this.findSavedMap(setup);
+        LocalFile savedMap = saved.getMapFile();
         HostedMap map = savedMap != null && savedMap.exists() ? HostedMap.read(savedMap, setup.getMap(), setup.getScenarioName()) : null;
         String mapFileName = savedMap == null ? "" : savedMap.getName();
         long mapFileSize = map == null ? 0 : map.getFileSize();
@@ -739,7 +723,7 @@ public final class LanClient implements ScrRoomClient {
                 SavedGame saved = null;
 
                 if (listed != null && listed.getSaveGameId() != 0) {
-                    saved = SavedGame.find(this.mapFolders, this.saveFormat, (int) listed.getSaveGameId());
+                    saved = SavedGame.find(this.mapFolders, this.saveFormat, (int) listed.getSaveGameId(), this.files);
 
                     if (saved == null) {
                         LOGGER.warning("LAN JOIN: no saved game of save id 0x" + Long.toHexString(listed.getSaveGameId()) + " in " +

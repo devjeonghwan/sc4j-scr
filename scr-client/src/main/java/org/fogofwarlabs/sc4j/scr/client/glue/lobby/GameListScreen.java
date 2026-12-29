@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
@@ -71,6 +70,10 @@ public final class GameListScreen extends GlueScreen {
 
     private static final int DISCOVERY_PORT = 5353;
 
+    /**
+     * The system property of another local UDP port for a join ({@code -Dsc4j.lanJoinPort=<port>}, two clients on one PC).
+     */
+    private static final @NotNull String JOIN_PORT_PROPERTY = "sc4j.lanJoinPort";
 
     /**
      * Gets the localized name of a supported game speed.
@@ -254,7 +257,8 @@ public final class GameListScreen extends GlueScreen {
             MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
             try {
-                glueContext.setRoomClient(ScrRoomClients.open(work, playerName, LocalNetworkProvider.open(work, glueContext.getNetwork()), mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(work, playerName, LocalNetworkProvider.open(work, glueContext.getNetwork()),
+                                                              mapFolders, glueContext.getInstallLayout().getFiles()));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
                 this.showError(glueContext.getGluText().get("gameNETWORKERROR"));
@@ -412,10 +416,8 @@ public final class GameListScreen extends GlueScreen {
                     return;
                 }
 
-                Integer joinPort = glueContext.getLaunchOptions().find(ScrLaunchOptions.LAN_JOIN_PORT.getKey());
-
                 try {
-                    client.join(game, joinPort != null ? joinPort : GameProxySocket.GAME_PORT);
+                    client.join(game, Integer.getInteger(JOIN_PORT_PROPERTY, GameProxySocket.GAME_PORT));
                     this.joining = true;
                     requireBound(this.okButton).setEnabled(false);
                 } catch (IOException | RuntimeException exception) {

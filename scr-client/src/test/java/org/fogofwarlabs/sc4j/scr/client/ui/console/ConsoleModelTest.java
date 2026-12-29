@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
@@ -107,7 +109,8 @@ final class ConsoleModelTest {
      * @throws IOException if the installed data or replay cannot be read
      */
     private static @NotNull ClientSession loadReplayAtFrame(@NotNull String replay, long frame) throws IOException {
-        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), GameTestResources.getPath(replay));
+        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                   LocalFile.of(GameTestResources.getPath(replay)));
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();

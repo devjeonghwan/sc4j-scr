@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ProgramArguments;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
@@ -24,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Holds the client's launch options ({@link ScrLaunchOptions}) over the run's options and engine display settings, and checks the rules between
@@ -84,7 +88,7 @@ public final class ClientOptions {
      * or a built-in campaign mission ({@code --campaign}); with {@code --lan} a melee or Use Map Settings game is hosted as a LAN game instead.
      */
     public static final class Melee {
-        private final @NotNull LocalFile map;
+        private final @Nullable LocalFile map;
         private final @Nullable String campaign;
         private final boolean usingMapSettings;
         private final boolean lan;
@@ -100,10 +104,9 @@ public final class ClientOptions {
         /**
          * Creates a {@link Melee} instance.
          * <p>
-         * With a campaign mission the map is the {@code --campaign} argument, used only as the session and replay file name. With the map's own
-         * settings the slot is the index among the map's human slots.
+         * A campaign mission has no map file. With the map's own settings the slot is the index among the map's human slots.
          *
-         * @param map              the map file or raw {@code .chk}
+         * @param map              the map file or raw {@code .chk}, or {@code null} for a campaign mission
          * @param campaign         the built-in campaign mission ({@code --campaign}: index or launch name such as {@code bw-terran-1})
          * @param usingMapSettings whether the map's own settings fix players, races and forces ({@code --ums})
          * @param lan              whether the game is hosted as a LAN game ({@code --lan})
@@ -114,7 +117,7 @@ public final class ClientOptions {
          * @param speed            the game speed {@code 0..6}, {@code 6 = Fastest} ({@code --game-speed})
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
-        Melee(@NotNull LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
+        Melee(@Nullable LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
               @NotNull String name, @NotNull String race, int slot,
               @NotNull String computers,
               int speed,
@@ -134,9 +137,9 @@ public final class ClientOptions {
         }
 
         /**
-         * @return the map path
+         * @return the map file, or {@code null} for a campaign mission
          */
-        public @NotNull LocalFile getMap() {
+        public @Nullable LocalFile getMap() {
             return this.map;
         }
 
@@ -257,14 +260,14 @@ public final class ClientOptions {
      * the menus change later to its live values.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
-     * @param replay        the replay of the launch request, or {@code null} for none
+     * @param replayPath    the replay of the launch request, or {@code null} for none
      * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replay, boolean inputScripted,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replayPath, boolean inputScripted,
                                                 @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
@@ -275,8 +278,7 @@ public final class ClientOptions {
 
         String data = launchOptions.find(ScrLaunchOptions.DATA.getKey());
         InstallLayout.DataDirectory dataDirectory = data == null ? null
-                                                                 : new InstallLayout.DataDirectory(layout.getFolder(data), "--data");
-        LocalFile replayPath = replay;
+                                                                 : new InstallLayout.DataDirectory(layout.resolveUserFolder(data), "--data");
         String screenshot = launchOptions.find(ScrLaunchOptions.SCREENSHOT.getKey());
         LocalFile screenshotPath = screenshot == null ? null : layout.resolveUserPath(screenshot);
 
@@ -358,10 +360,6 @@ public final class ClientOptions {
             meleeMap = layout.resolveUserPath(ums);
         }
 
-        if (campaign != null) {
-            meleeMap = layout.getRoot().getFile(campaign);
-        }
-
         boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
 
         if (lan && melee == null && ums == null && !help) {
@@ -426,7 +424,7 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--console requires --replay without map or unit inspection.");
         }
 
-        if (!Float.isNaN(pointerX) && replayPath == null && meleeMap == null && !help) {
+        if (!Float.isNaN(pointerX) && replayPath == null && meleeMap == null && campaign == null && !help) {
             throw Exceptions.newIllegalArgumentException("--pointer requires --replay, --melee, --ums or --campaign.");
         }
 
@@ -447,7 +445,7 @@ public final class ClientOptions {
 
         try {
             // The data folder is checked before any option is used: a folder that is not a path ignores all options.
-            dataFolder = readDataFolder(values);
+            dataFolder = readDataFolder(values, layout);
 
             if (!isGiven(launchOptions, ScrLaunchOptions.RENDERER)) {
                 renderer = values.get(ScrOptions.RENDERER);
@@ -492,13 +490,17 @@ public final class ClientOptions {
             dataDirectory = layout.resolveDataDirectory(dataFolder);
         }
 
-        Melee meleeGame = meleeMap == null ? null : new Melee(meleeMap, campaign, ums != null, lan,
-                                                              readText(launchOptions, ScrLaunchOptions.NAME, DEFAULT_PLAYER_NAME),
-                                                              readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_MELEE_RACE),
-                                                              readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
-                                                              readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
-                                                              readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
-                                                              save == null ? null : layout.resolveUserPath(save));
+        Melee meleeGame = null;
+
+        if (meleeMap != null || campaign != null) {
+            meleeGame = new Melee(meleeMap, campaign, ums != null, lan,
+                                  readText(launchOptions, ScrLaunchOptions.NAME, DEFAULT_PLAYER_NAME),
+                                  readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_MELEE_RACE),
+                                  readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
+                                  readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
+                                  readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
+                                  save == null ? null : layout.resolveUserPath(save));
+        }
 
         // Check the races of a LAN game before its room opens.
         if (meleeGame != null && meleeGame.isLan() && !help) {
@@ -506,8 +508,7 @@ public final class ClientOptions {
             meleeGame.parseComputerRaces();
         }
 
-        ClientOptions created = new ClientOptions(launchOptions,
-                                                  layout,
+        ClientOptions created = new ClientOptions(layout,
                                                   dataDirectory,
                                                   replayPath,
                                                   screenshotPath,
@@ -649,6 +650,48 @@ public final class ClientOptions {
         return Collections.unmodifiableMap(byKey);
     }
 
+    /**
+     * Settles what the client needs the user's permission for before it starts, while the thread may still wait for him: the files and folders
+     * that he typed as launch options are allowed without a question ({@link ProgramArguments}), and a LAN game asks for the network.
+     *
+     * @param launchOptions the values of the launch options
+     * @param context       the context of the run
+     */
+    public static void settlePermissions(@NotNull SettingValues launchOptions, @NotNull ModContext context) {
+        ProgramArguments arguments = context.getArguments();
+
+        allowTyped(launchOptions, ScrLaunchOptions.DATA, arguments::getFolder);
+        allowTyped(launchOptions, ScrLaunchOptions.MELEE, arguments::getFile);
+        allowTyped(launchOptions, ScrLaunchOptions.UMS, arguments::getFile);
+        allowTyped(launchOptions, ScrLaunchOptions.SCREENSHOT, arguments::getSaveFile);
+        allowTyped(launchOptions, ScrLaunchOptions.SAVE, arguments::getSaveFile);
+
+        if (isSet(launchOptions, ScrLaunchOptions.LAN)) {
+            context.getPermissions().request(Permission.ofNetwork()).join();
+        }
+    }
+
+    /**
+     * Allows the path of a launch option; a value that is no argument of the run, such as the mod's own data folder, changes nothing.
+     *
+     * @param launchOptions the values of the launch options
+     * @param option        the option of the path
+     * @param place         finds the place of an argument, which allows it
+     */
+    private static void allowTyped(@NotNull SettingValues launchOptions, @NotNull StringSetting option, @NotNull Consumer<@NotNull String> place) {
+        String path = launchOptions.find(option.getKey());
+
+        if (path == null) {
+            return;
+        }
+
+        try {
+            place.accept(path);
+        } catch (IllegalArgumentException exception) {
+            LOGGER.debug("LAUNCH OPTION {0} NOT TYPED: {1}", option.getName(), path);
+        }
+    }
+
     private static boolean isSet(@NotNull SettingValues launchOptions, @NotNull BooleanSetting option) {
         return Boolean.TRUE.equals(launchOptions.find(option.getKey()));
     }
@@ -661,11 +704,20 @@ public final class ClientOptions {
      * Reads the data folder of the options ({@link ScrOptions#DATA_FOLDER}).
      *
      * @param values the run's options
+     * @param layout the client root and its folders
      * @return the folder as written, or {@code null} without a value
      * @throws IllegalArgumentException if the folder is not a valid path
      */
-    private static @Nullable String readDataFolder(@NotNull SettingValues values) {
+    private static @Nullable String readDataFolder(@NotNull SettingValues values, @NotNull InstallLayout layout) {
         String folder = values.find(ScrOptions.DATA_FOLDER);
+
+        if (folder != null) {
+            try {
+                layout.resolveUserFolder(folder);
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIllegalArgumentException(exception, "{0} is not a valid path: {1}", ScrOptions.DATA_FOLDER, folder);
+            }
+        }
 
         return folder;
     }
@@ -723,8 +775,6 @@ public final class ClientOptions {
 
         return scale;
     }
-
-    private final @NotNull SettingValues launchOptions;
 
     private final @NotNull InstallLayout installLayout;
 
@@ -840,8 +890,7 @@ public final class ClientOptions {
      * @param melee                 the game creation options, or {@code null} when absent
      * @param optionStore           the store of the run's options and engine settings
      */
-    private ClientOptions(@NotNull SettingValues launchOptions,
-                          @NotNull InstallLayout installLayout,
+    private ClientOptions(@NotNull InstallLayout installLayout,
                           @NotNull InstallLayout.DataDirectory dataDirectory,
                           @Nullable LocalFile replayPath,
                           @Nullable LocalFile screenshotPath,
@@ -867,8 +916,6 @@ public final class ClientOptions {
                           @NotNull List<String> commands,
                           @Nullable Melee melee,
                           @NotNull OptionStore optionStore) {
-        this.launchOptions = launchOptions;
-
         this.installLayout = installLayout;
 
         this.hotkeyProfile = HotkeyProfile.DEVICE;
@@ -1457,12 +1504,5 @@ public final class ClientOptions {
         if (noGrab != null) {
             this.noGrab = noGrab;
         }
-    }
-
-    /**
-     * @return the values of the launch options the instance was created from
-     */
-    public @NotNull SettingValues getLaunchOptions() {
-        return this.launchOptions;
     }
 }

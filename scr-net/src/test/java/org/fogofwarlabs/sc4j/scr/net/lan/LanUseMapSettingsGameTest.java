@@ -34,7 +34,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -50,8 +49,8 @@ import java.util.List;
  */
 @RequiresInstallation
 final class LanUseMapSettingsGameTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     /**
      * The options of a Use Map Settings LAN game.
@@ -116,10 +115,10 @@ final class LanUseMapSettingsGameTest {
     private static final int JOINER_COMMANDS = 2;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -152,11 +151,11 @@ final class LanUseMapSettingsGameTest {
         private void deliver() {
             while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
                 for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                    this.hostSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                    this.hostSession.receive(datagram.source, datagram.packet);
                 }
 
                 for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                    this.joinerSession.receive(NetworkAddress.of(datagram.source), datagram.packet);
+                    this.joinerSession.receive(datagram.source, datagram.packet);
                 }
             }
 
@@ -277,7 +276,7 @@ final class LanUseMapSettingsGameTest {
         LanLobby host = new LanLobby(network.hostSession, () -> network.now, setup, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         LanLobby joiner = null;
 
-        network.joinerSession.beginJoin(NetworkAddress.of(HOST), "joiner", "", "");
+        network.joinerSession.beginJoin(HOST, "joiner", "", "");
 
         for (int step = 0; step < JOIN_STEPS; step++) {
             network.now++;

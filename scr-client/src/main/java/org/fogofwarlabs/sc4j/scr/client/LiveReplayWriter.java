@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.file.AutomaticReplay;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
@@ -10,15 +10,13 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-
 /**
- * Chooses the replay files of the client's live games and writes them through an engine {@link ReplayLibrary} of the replay folder.
+ * Chooses the replay files of the client's live games and writes each through an engine {@link AutomaticReplay}.
  * <p>
  * The automatic file (the launch's explicit save file, else {@value #LAST_REPLAY_FILE} in the replay folder; none for a campaign mission) is
  * written at the end of a game and from the stall watchdog's thread while a frame stalls ({@link SimulationWatchdog}); a game whose replay is not
  * recorded ({@link ClientSession#isReplayRecorded()}) writes none. The replays are written in the SC:R mod's replay format
- * ({@link ClientSession#saveReplay}); the score screen's Save Replay copies the file written in the game ({@link ReplayLibrary#saveCopy}).
+ * ({@link ClientSession#writeReplay}); the score screen's Save Replay copies the file written in the game ({@link #getLastWritten}).
  */
 final class LiveReplayWriter {
     /**
@@ -28,7 +26,10 @@ final class LiveReplayWriter {
 
     private final @NotNull ClientOptions options;
 
-    private @Nullable AutomaticReplay automatic;
+    /**
+     * The automatic replay of the running game, or {@code null} until it is first written; the stall watchdog's thread also writes it.
+     */
+    private volatile @Nullable AutomaticReplay automatic;
 
     /**
      * Creates a {@link LiveReplayWriter} instance.
@@ -45,7 +46,9 @@ final class LiveReplayWriter {
      * @return the replay file written at the end of the running live game, or {@code null} if none was written since its session started
      */
     @Nullable LocalFile getLastWritten() {
-        return this.automatic == null ? null : this.automatic.findStored();
+        AutomaticReplay written = this.automatic;
+
+        return written == null ? null : written.findStored();
     }
 
     /**
@@ -79,20 +82,28 @@ final class LiveReplayWriter {
     }
 
 
+    /**
+     * Finds the automatic replay of the running game, created at the first call after {@link #startSession}.
+     *
+     * @param session the running session
+     * @return the automatic replay, or {@code null} for a campaign mission
+     */
     private synchronized @Nullable AutomaticReplay findAutomaticReplay(@NotNull ClientSession session) {
+        AutomaticReplay current = this.automatic;
         LocalFile file = this.getAutomaticFile();
 
-        if (this.automatic == null && file != null) {
-            this.automatic = new AutomaticReplay(file, session::writeReplay);
+        if (current == null && file != null) {
+            current        = new AutomaticReplay(file, session::writeReplay);
+            this.automatic = current;
         }
 
-        return this.automatic;
+        return current;
     }
 
     /**
-     * Starts the replay of the next game.
+     * Forgets the replay of the previous game at the start of the next one.
      */
-    void startSession() {
+    synchronized void startSession() {
         this.automatic = null;
     }
 

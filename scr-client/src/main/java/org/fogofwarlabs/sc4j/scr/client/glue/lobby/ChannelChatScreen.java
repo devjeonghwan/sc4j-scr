@@ -388,7 +388,8 @@ public final class ChannelChatScreen extends GlueScreen {
                 WorkScope work = glueContext.getWork();
                 MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
-                glueContext.setRoomClient(ScrRoomClients.open(work, glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(work, glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders,
+                                                              glueContext.getInstallLayout().getFiles()));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("BEACON.LINK UNAVAILABLE: " + exception.getMessage());
                 this.fail(text.get(NETWORK_ERROR_KEY));

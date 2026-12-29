@@ -27,7 +27,8 @@ public final class ScrClientExtensionUtils {
     /**
      * Creates the text presenter of the client: that of the first extension that creates one ({@link ScrClientExtension#createTextPresenter}).
      *
-     * @param context the context of the mod
+     * @param context      the context of the mod
+     * @param installation the folder of the SC:R installation, which the client opened
      * @return the created presenter, or {@link ScrTextPresenter#UNCHANGED} when no extension creates one
      */
     public static @NotNull ScrTextPresenter createTextPresenter(@NotNull ModContext context, @NotNull LocalFolder installation) {

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
@@ -16,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -150,7 +149,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Reads the scenario of a map this machine has ({@link #readScenarioData(String, Path)}).
+     * Reads the scenario of a map this machine has ({@link #readScenarioData(String, LocalFile)}).
      *
      * @param map the map reference
      * @return the scenario bytes

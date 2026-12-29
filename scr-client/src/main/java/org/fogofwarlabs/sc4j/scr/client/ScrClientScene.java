@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -82,9 +84,13 @@ public abstract class ScrClientScene implements ClientScene {
                                       savedValues, exception.getMessage());
         }
 
+        ModContext context = client.getRun().getContext();
+
+        ClientOptions.settlePermissions(launchOptions, context);
+
         ReplayRequest replay = request.getReplay();
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
-        InstallLayout layout = InstallLayout.of(client.getRun().getContext().getFiles());
+        InstallLayout layout = InstallLayout.of(context.getFiles());
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
                                 replay == null ? null : replay.getFile(), request.isInputScripted());
 
@@ -345,7 +351,7 @@ public abstract class ScrClientScene implements ClientScene {
      */
     abstract void drawLoadingFrame();
 
-    private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) throws IOException {
+    private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) {
         if (!this.main.hasFramebuffer()) {
             return;
         }
@@ -355,6 +361,19 @@ public abstract class ScrClientScene implements ClientScene {
         if (this.main.renderFrame(this) && current != null) {
             current.requestQuit();
         }
+    }
+
+    /**
+     * Called when the user closes the window or something asks it to close ({@link HostWindow#requestClose}). The default lets the client end.
+     * A scene that returns {@code true} asks the player itself and then ends the client with {@link SceneClient#requestQuit}; the client keeps
+     * running until then, and each new request comes here again.
+     *
+     * @return {@code true} to keep the client open, {@code false} to let it end
+     * @implSpec Keeps a screenshot run open for the frame of its last screenshot ({@link Main#requestLastFrame}).
+     */
+    @Override
+    public final boolean handleCloseRequest() {
+        return this.main.requestLastFrame();
     }
 
     /**
@@ -368,7 +387,7 @@ public abstract class ScrClientScene implements ClientScene {
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      *
      * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene, the scene the window shows, first finishes the SC:R client's
-     *         run (the live game's replay, the end report, the final screenshot of its frame) and then releases the client's resources
+     *         run (the live game's replay and the end report) and then releases the client's resources
      *         ({@link Main#closeScene}), also when leaving what it shows failed.
      */
     @Override
@@ -383,7 +402,7 @@ public abstract class ScrClientScene implements ClientScene {
 
         if (last) {
             try {
-                this.main.finishRun(this);
+                this.main.finishRun();
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
             }

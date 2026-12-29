@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-
 /**
  * Describes a game the glue asks the window to start, and the glue screen to return to after it.
  */
@@ -154,7 +153,8 @@ public final class GlueGameRequest {
      * @param campaignMission the saved game's campaign mission index, {@code 0} for none
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createSavedGame(@NotNull LocalFile file, @NotNull String playerName, boolean expansion, int campaignMission) {
+    public static @NotNull GlueGameRequest createSavedGame(@NotNull LocalFile file, @NotNull String playerName, boolean expansion,
+                                                           int campaignMission) {
         GlueGameRequest request = new GlueGameRequest(Kind.SAVED_GAME, file, playerName, expansion, campaignMission, null, 0, new int[0]);
 
         request.returnDestination = GlueNavigator.Destination.CAMPAIGN;

@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
@@ -9,7 +10,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
 
 /**
  * Stores post-game navigation, campaign continuation, optional score data and replay-saving callbacks.
@@ -27,9 +27,9 @@ public final class GlueResume {
         /**
          * Returns the folder the dialog lists and writes into.
          * <p>
-         * This saver writes no files and returns the empty path.
+         * This saver writes no files and has no folder.
          *
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
         @Override
         public @Nullable LocalFolder getDirectory() {
@@ -59,7 +59,7 @@ public final class GlueResume {
          * <p>
          * A replay saver returns the replay folder the Save Replay dialog lists and writes into.
          *
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
         @Override
         @Nullable LocalFolder getDirectory();
@@ -276,12 +276,13 @@ public final class GlueResume {
 
     /**
      * Retains a campaign scenario name or creates a custom-game continuation beside the played map.
-     * Unsupported requests, empty names and maps without parent folders retain the current continuation.
+     * Unsupported requests, empty names, names that are no path and maps without folders retain the current continuation.
      *
      * @param fileName the next scenario file name, or {@code null} when none was set
+     * @param files    the mod's files
      * @return this instance for chaining
      */
-    public @NotNull GlueResume withNextScenario(@Nullable String fileName) {
+    public @NotNull GlueResume withNextScenario(@Nullable String fileName, @NotNull ModFiles files) {
         GlueGameRequest played = this.request;
 
         if (played == null || fileName == null || fileName.isEmpty() || played.getReturnDestination() != null) {
@@ -306,7 +307,11 @@ public final class GlueResume {
             return this;
         }
 
-        this.nextScenario = played.createWithMap(folder.getFile(fileName));
+        try {
+            this.nextScenario = played.createWithMap(files.getFile(folder.getLocation() + "/" + fileName));
+        } catch (IllegalArgumentException exception) {
+            return this;
+        }
 
         return this;
     }

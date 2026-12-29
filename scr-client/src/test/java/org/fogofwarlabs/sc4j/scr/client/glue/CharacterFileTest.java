@@ -186,7 +186,8 @@ final class CharacterFileTest {
 
         created.setCampaignProgress(false, CharacterFile.Race.TERRAN, NEXT_MISSION);
 
-        Assertions.assertThrows(IOException.class, () -> CharacterFile.createNamed(LocalFolder.of(directory), "Raynor".getBytes(StandardCharsets.UTF_8)));
+        Assertions.assertThrows(IOException.class,
+                                () -> CharacterFile.createNamed(LocalFolder.of(directory), "Raynor".getBytes(StandardCharsets.UTF_8)));
 
         CharacterFile read = CharacterFile.read(LocalFile.of(directory.resolve("Raynor" + EXTENSION)));
 
@@ -228,7 +229,8 @@ final class CharacterFileTest {
             }
 
             if (sameSecond) {
-                Assertions.assertEquals(FILE_NAME_ORDER, CharacterFile.list(LocalFolder.of(folder)).stream().map(CharacterFile::getFileName).toList());
+                Assertions.assertEquals(FILE_NAME_ORDER,
+                                        CharacterFile.list(LocalFolder.of(folder)).stream().map(CharacterFile::getFileName).toList());
 
                 return;
             }

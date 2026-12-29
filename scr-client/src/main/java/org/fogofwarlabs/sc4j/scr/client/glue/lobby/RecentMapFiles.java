@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.RecentItems;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +16,6 @@ import java.util.*;
  * name that leads out of the map folder and a name whose file is gone or is no map are not listed.
  */
 final class RecentMapFiles {
-
     /**
      * Reads the list from its file.
      *
@@ -109,6 +108,6 @@ final class RecentMapFiles {
     private @Nullable LocalFile resolve(@NotNull String name) {
         LocalFile file = this.mapDirectory.findFile(name);
 
-        return file != null && FileBrowserScreen.isMapFile(file) && file.exists() ? file : null;
+        return file != null && FileBrowserScreen.isMapFile(file) ? file : null;
     }
 }

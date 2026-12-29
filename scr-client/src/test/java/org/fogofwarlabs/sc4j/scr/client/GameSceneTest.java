@@ -12,15 +12,10 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
-import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
-import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
@@ -36,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -71,12 +67,8 @@ final class GameSceneTest {
     private static final long CLOSE_MARGIN_MILLISECONDS = 1000L;
 
     private static @NotNull ModHost openHost(@NotNull Path directory) throws IOException, ManifestException, SettingValuesException, ModException {
-        ModManifest manifest = ScrModTestResources.readManifest();
-        SettingValues values = SettingValues.resolve(manifest.getRunSettings(),
-                                                     Map.of(ScrMod.GAME_FOLDER_SETTING, ExternalInput.INSTALLATION.getPath().toString()));
-        ModHostOptions options = TestModHost.createOptions(directory.resolve("install")).setSettings(values).build();
-
-        return ModHost.open(InstanceModSource.of(manifest, new ScrMod()), options);
+        return ScrModTestResources.openHost(directory.resolve("install"), ExternalInput.INSTALLATION.getPath().toString(),
+                                            CompletableFuture::completedFuture);
     }
 
     /**
@@ -152,28 +144,28 @@ final class GameSceneTest {
 
             this.runFrame(client);
 
-            assertClip(screen, window.getPointerClip(), "the confinement keeps the pointer in the game screen");
+            assertClip(screen, window.findPointerClip(), "the confinement keeps the pointer in the game screen");
 
             this.drag(client, minimap, "a confined minimap drag");
 
-            assertClip(screen, window.getPointerClip(), "the game screen's clip comes back after the minimap drag");
+            assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the minimap drag");
 
             this.drag(client, play, "a confined selection box");
 
-            assertClip(screen, window.getPointerClip(), "the game screen's clip comes back after the selection box");
+            assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the selection box");
 
             main.toggleMouseConfine();
             this.runFrame(client);
 
-            Assertions.assertNull(window.getPointerClip(), "the pointer is free without confinement");
+            Assertions.assertNull(window.findPointerClip(), "the pointer is free without confinement");
 
             this.drag(client, minimap, "a minimap drag without confinement");
 
-            Assertions.assertNull(window.getPointerClip(), "the pointer is free after the minimap drag");
+            Assertions.assertNull(window.findPointerClip(), "the pointer is free after the minimap drag");
 
             this.drag(client, play, "a selection box without confinement");
 
-            Assertions.assertNull(window.getPointerClip(), "the pointer is free after the selection box");
+            Assertions.assertNull(window.findPointerClip(), "the pointer is free after the selection box");
         }
     }
 
@@ -222,7 +214,7 @@ final class GameSceneTest {
         client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false));
         this.runFrame(client);
 
-        assertClip(area, client.getDisplay().getWindow().getPointerClip(), name + " keeps the pointer in its area");
+        assertClip(area, client.getDisplay().getWindow().findPointerClip(), name + " keeps the pointer in its area");
 
         client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
         this.runFrame(client);

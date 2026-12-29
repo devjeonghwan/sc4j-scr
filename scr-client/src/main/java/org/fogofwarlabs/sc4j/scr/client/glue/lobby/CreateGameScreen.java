@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -28,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Lists maps and network saved games with game type, subtype and speed choices, then hosts the selected game.
@@ -506,6 +509,12 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable LocalFile formFile;
 
     /**
+     * The saved game that is hosted once the user answered whether the client may read its map, or {@code null} for none.
+     */
+    private @Nullable SavedGame hostedSave;
+    private @Nullable CompletableFuture<@NotNull PermissionStatus> mapAnswer;
+
+    /**
      * Creates a {@link CreateGameScreen} instance.
      */
     public CreateGameScreen() {
@@ -546,6 +555,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.browserShown = false;
         this.selectedFile = null;
         this.formFile     = null;
+
+        this.hostedSave = null;
+        this.mapAnswer  = null;
     }
 
     /**
@@ -1142,7 +1154,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * Called by {@link #update} for screen-specific timers.
      * <p>
      * Keeps the stored speed and turn rate and their labels current, over Beacon.Link the slider rows' values too; over Beacon.Link polls the
-     * network, which hands the channel's lines to the chat.
+     * network, which hands the channel's lines to the chat. Hosts a saved game that waits for the user's answer once he gave it.
      *
      * @param time the time in milliseconds
      */
@@ -1156,6 +1168,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
         this.updateSpeed();
         this.updateTurnRate();
+        this.hostAnsweredGame();
 
         if (this.gameName != null) {
             this.bindControl(SPEED_VALUE).setReplacedText(GameListScreen.getSpeedName(this.getContext(), this.getSpeed()));
@@ -1430,33 +1443,75 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Hosts a multiplayer saved game with its saved speed and game type.
+     * Hosts a multiplayer saved game with its saved speed and game type. Its map may lie outside the map folders: the game is hosted once the
+     * user answered whether the client may read it ({@link #hostAnsweredGame}).
      *
      * @param file the saved game file
      */
     private void hostSavedGame(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
-        ScrRoomClient client = glueContext.getRoomClient();
 
-        if (client == null) {
+        if (glueContext.getRoomClient() == null) {
             this.showError(glueContext.getGluText().get(NETWORK_ERROR_KEY));
 
             return;
         }
 
+        SavedGame saved;
+
+        try {
+            saved = SavedGame.read(file, glueContext.getInstallLayout().getFiles());
+        } catch (IOException | RuntimeException exception) {
+            this.showHostSavedError(file, exception);
+
+            return;
+        }
+
+        LocalFile map = saved.getMapFile();
+        Permission @NotNull [] permissions = map == null ? new Permission[0] : new Permission[] {Permission.ofReadFile(map.getLocation())};
+
+        this.hostedSave = saved;
+        this.mapAnswer  = glueContext.getPermissions().request(permissions);
+
+        this.hostAnsweredGame();
+    }
+
+    /**
+     * Hosts the saved game that waits for the user's answer once he gave it. Without its map the game is hosted as one whose map is missing.
+     */
+    private void hostAnsweredGame() {
+        GlueContext glueContext = this.getContext();
+        ScrRoomClient client = glueContext.getRoomClient();
+        SavedGame saved = this.hostedSave;
+
+        if (client == null || saved == null || this.mapAnswer == null || !this.mapAnswer.isDone()) {
+            return;
+        }
+
+        this.forgetHostedSave();
+
         try {
             client.setGameFlags(this.gameFlags);
             client.setTurnRate(this.getTurnRate());
             client.getNetwork().setPassword(this.getPassword());
-            client.hostSaved(this.getGameName(client), SavedGame.read(file), GameProxySocket.GAME_PORT);
+            client.hostSaved(this.getGameName(client), saved, GameProxySocket.GAME_PORT);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LAN CREATE SAVED GAME FAILED: " + file.getName() + ": " + exception.getMessage());
-            this.showError(glueContext.getGluText().get(CREATE_ERROR_KEY));
+            this.showHostSavedError(saved.getFile(), exception);
 
             return;
         }
 
         this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
+    }
+
+    private void showHostSavedError(@NotNull LocalFile file, @NotNull Exception exception) {
+        LOGGER.warning("LAN CREATE SAVED GAME FAILED: " + file.getName() + ": " + exception.getMessage());
+        this.showError(this.getContext().getGluText().get(CREATE_ERROR_KEY));
+    }
+
+    private void forgetHostedSave() {
+        this.hostedSave = null;
+        this.mapAnswer  = null;
     }
 
     /**
@@ -1690,10 +1745,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Called when Cancel is chosen: returns to the campaign screen (the single player screens).
      * <p>
-     * Returns to the game list instead, or over Beacon.Link to the channel chat.
+     * Returns to the game list instead, or over Beacon.Link to the channel chat, and hosts no saved game that still waits for an answer.
      */
     @Override
     protected void onCancel() {
+        this.forgetHostedSave();
         this.leave(() -> this.getContext().getNavigator().show(this.getContext().getMultiplayerHome()));
     }
 
