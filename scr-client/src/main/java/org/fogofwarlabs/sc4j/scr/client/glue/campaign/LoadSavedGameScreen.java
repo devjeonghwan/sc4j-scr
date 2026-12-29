@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -228,7 +229,9 @@ public final class LoadSavedGameScreen extends GlueScreen {
      */
     private void deleteSavedGame(@NotNull LocalFile file, @NotNull String fileName) {
         try {
-            file.delete();
+            if (!file.delete()) {
+                throw Exceptions.newIOException("The file is missing.");
+            }
         } catch (IOException exception) {
             LOGGER.warning("LOAD SAVED GAME: " + file + " cannot be deleted: " + exception.getMessage());
             this.showError(this.getContext().getNetworkText().get(DELETE_ERROR_KEY).replace(NAME_PLACEHOLDER, fileName));

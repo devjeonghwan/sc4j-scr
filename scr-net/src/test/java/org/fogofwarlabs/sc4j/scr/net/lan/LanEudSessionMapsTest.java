@@ -42,7 +42,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +52,7 @@ import java.util.*;
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class LanEudSessionMapsTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
     /**
      * The options of a Use Map Settings LAN game.
      */
@@ -525,7 +524,7 @@ final class LanEudSessionMapsTest {
         ProviderSession session = new ProviderSession((address, packet) -> loopback.add(packet.getEncodedBytes()), () -> this.now);
         Runnable deliver = () -> {
             for (byte[] packet = loopback.poll(); packet != null; packet = loopback.poll()) {
-                session.receive(NetworkAddress.of(HOST), packet);
+                session.receive(HOST, packet);
             }
 
             session.update();

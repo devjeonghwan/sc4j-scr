@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -23,7 +24,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -35,8 +35,8 @@ import java.util.*;
 final class LanLobbyTest {
     private static final int CLOCK_BASE = 10_000_000;
 
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     /**
@@ -208,14 +208,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
+        session.beginJoin(HOST, JOINER_NAME, "", "");
 
         for (int time = 0; time <= capture.getLast().getTime(); time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -224,7 +224,7 @@ final class LanLobbyTest {
 
             if (time == JOINER_LOBBY_START) {
                 lobby = new LanLobby(session, () -> clock.now, null, JOINER_NAME, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
-                lobby.setMapFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
+                lobby.setMapFolders(MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER));
             }
 
             if (lobby != null) {
@@ -304,7 +304,7 @@ final class LanLobbyTest {
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (!capture.get(next).isFromHost()) {
-                    session.receive(NetworkAddress.of(JOINER), capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(JOINER, capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -419,14 +419,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
+        session.beginJoin(HOST, JOINER_NAME, "", "");
 
         for (int time = 0; time <= JOIN_MILLISECONDS; time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 
@@ -473,14 +473,14 @@ final class LanLobbyTest {
         int next = 0;
 
         clock.now = CLOCK_BASE;
-        session.beginJoin(NetworkAddress.of(HOST), JOINER_NAME, "", "");
+        session.beginJoin(HOST, JOINER_NAME, "", "");
 
         for (int time = 0; time <= capture.getLast().getTime(); time++) {
             clock.now = CLOCK_BASE + time;
 
             for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                 if (capture.get(next).isFromHost()) {
-                    session.receive(NetworkAddress.of(HOST), capture.get(next).getPacket().getEncodedBytes());
+                    session.receive(HOST, capture.get(next).getPacket().getEncodedBytes());
                 }
             }
 

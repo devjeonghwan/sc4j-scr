@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
@@ -43,11 +44,13 @@ public final class SavedGame {
     /**
      * Creates a {@link SavedGame} instance from a multiplayer saved game file.
      *
-     * @param file the saved game file
+     * @param file  the saved game file
+     * @param files the files of the mod, among which the map of the saved game is found
      * @return the created {@link SavedGame} instance
-     * @throws IOException if the file cannot be parsed as a multiplayer saved game
+     * @throws IOException              if the file cannot be parsed as a multiplayer saved game
+     * @throws IllegalArgumentException if the text of the map's path names no file
      */
-    public static @NotNull SavedGame read(@NotNull LocalFile file) throws IOException {
+    public static @NotNull SavedGame read(@NotNull LocalFile file, @NotNull ModFiles files) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(file.readAllBytes());
         SaveGameInformation information = SaveGameInformation.read(saved);
         SaveGameSession session = SaveGameSession.read(saved);
@@ -59,7 +62,21 @@ public final class SavedGame {
 
         MeleeGameSetup.PlayerRecord[] records = setup.resolve(session.getSeed(), new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
 
-        return new SavedGame(file, information, setup, records);
+        return new SavedGame(file, information, setup, records, findMapFile(setup, files));
+    }
+
+    /**
+     * Finds the map file that the lobby of a saved game names. It may lie anywhere, also where the user has not let the mod read yet.
+     *
+     * @param setup the lobby the saved game started from
+     * @param files the files of the mod
+     * @return the map file, which need not exist, or {@code null} if the lobby names none
+     * @throws IllegalArgumentException if the text of the path names no file
+     */
+    public static @Nullable LocalFile findMapFile(@NotNull MeleeGameSetup setup, @NotNull ModFiles files) {
+        String path = setup.getMapPath();
+
+        return path == null ? null : files.getFile(path);
     }
 
     /**
@@ -73,9 +90,10 @@ public final class SavedGame {
      * @param folders    the map folders
      * @param format     the multiplayer save format of the client's product ({@code mlx} or {@code mlt} files)
      * @param saveGameId the save ID
+     * @param files      the files of the mod, among which the map of the saved game is found
      * @return the saved game, or {@code null} when no file holds the save ID or the file of its name is no readable multiplayer saved game
      */
-    public static @Nullable SavedGame find(@NotNull MapFolders folders, @NotNull GameFileFormat<?> format, int saveGameId) {
+    public static @Nullable SavedGame find(@NotNull MapFolders folders, @NotNull GameFileFormat<?> format, int saveGameId, @NotNull ModFiles files) {
         byte[] extension = ("." + format.getFileExtension()).getBytes(StandardCharsets.UTF_8);
         LocalFile matched = folders.findFile(file -> hasSaveGameId(file, extension, saveGameId));
 
@@ -95,7 +113,7 @@ public final class SavedGame {
         }
 
         try {
-            return read(named);
+            return read(named, files);
         } catch (IOException | RuntimeException exception) {
             LOGGER.info("LAN SAVED GAME UNREADABLE: " + named + ": " + exception.getMessage());
 
@@ -147,14 +165,16 @@ public final class SavedGame {
 
     private final @NotNull MeleeGameSetup setup;
     private final MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records;
+    private final @Nullable LocalFile mapFile;
 
     private SavedGame(@NotNull LocalFile file, @NotNull SaveGameInformation information,
-                      @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records) {
+                      @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records, @Nullable LocalFile mapFile) {
         this.file        = file;
         this.information = information;
 
         this.setup   = setup;
         this.records = records;
+        this.mapFile = mapFile;
     }
 
     /**
@@ -190,5 +210,12 @@ public final class SavedGame {
      */
     public MeleeGameSetup.@NotNull PlayerRecord @NotNull [] getRecords() {
         return this.records.clone();
+    }
+
+    /**
+     * @return the map file the saved game names ({@link #findMapFile}), or {@code null} if it names none
+     */
+    public @Nullable LocalFile getMapFile() {
+        return this.mapFile;
     }
 }

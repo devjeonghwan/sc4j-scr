@@ -7,7 +7,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -36,25 +35,25 @@ final class StormAddressBookTest {
         LinkParticipant host = createParticipant(1);
         LinkParticipant victim = createParticipant(2);
         LinkParticipant attacker = createParticipant(3);
-        InetSocketAddress hostAddress = BeaconLinkProvider.getAddress(host);
-        InetSocketAddress victimFirst = StormAddressBook.deriveAddress(victim, 0);
+        NetworkAddress hostAddress = BeaconLinkProvider.getAddress(host);
+        NetworkAddress victimFirst = StormAddressBook.deriveAddress(victim, 0);
 
-        Assertions.assertEquals(victimFirst, book.findFreeAddress(victim, NetworkAddress.of(hostAddress)));
+        Assertions.assertEquals(victimFirst, book.findFreeAddress(victim, hostAddress));
 
         // The attacker holds the victim's first address, as a ground key would: the victim gets another one, not none.
-        Assertions.assertTrue(book.put(attacker, NetworkAddress.of(victimFirst)));
+        Assertions.assertTrue(book.put(attacker, victimFirst));
 
-        InetSocketAddress victimAddress = book.findFreeAddress(victim, NetworkAddress.of(hostAddress));
+        NetworkAddress victimAddress = book.findFreeAddress(victim, hostAddress);
 
         Assertions.assertNotNull(victimAddress);
         Assertions.assertNotEquals(victimFirst, victimAddress);
         Assertions.assertEquals(StormAddressBook.deriveAddress(victim, 1), victimAddress);
-        Assertions.assertEquals(SHARED_ADDRESS_FIRST_OCTET, victimAddress.getAddress().getAddress()[0]);
-        Assertions.assertEquals(SHARED_ADDRESS_SECOND_OCTET, victimAddress.getAddress().getAddress()[1] & SHARED_ADDRESS_SECOND_OCTET_MASK);
-        Assertions.assertTrue(book.put(victim, NetworkAddress.of(victimAddress)));
-        Assertions.assertFalse(book.put(host, NetworkAddress.of(victimFirst)));
-        Assertions.assertEquals(attacker, book.findParticipant(NetworkAddress.of(victimFirst)));
-        Assertions.assertEquals(victimAddress, book.findFreeAddress(victim, NetworkAddress.of(hostAddress)));
+        Assertions.assertEquals(SHARED_ADDRESS_FIRST_OCTET, victimAddress.getIp()[0]);
+        Assertions.assertEquals(SHARED_ADDRESS_SECOND_OCTET, victimAddress.getIp()[1] & SHARED_ADDRESS_SECOND_OCTET_MASK);
+        Assertions.assertTrue(book.put(victim, victimAddress));
+        Assertions.assertFalse(book.put(host, victimFirst));
+        Assertions.assertEquals(attacker, book.findParticipant(victimFirst));
+        Assertions.assertEquals(victimAddress, book.findFreeAddress(victim, hostAddress));
 
         // A key ground to collide with the host's own address does not get it either.
         LinkParticipant other = createParticipant(4);
@@ -66,7 +65,7 @@ final class StormAddressBookTest {
     void derived_addresses_of_the_attempts_are_distinct_and_put_moves_a_participant() {
         StormAddressBook book = new StormAddressBook();
         LinkParticipant member = createParticipant(5);
-        Set<InetSocketAddress> derived = new HashSet<>();
+        Set<NetworkAddress> derived = new HashSet<>();
 
         for (int attempt = 0; attempt < StormAddressBook.MAXIMUM_ATTEMPTS; attempt++) {
             derived.add(StormAddressBook.deriveAddress(member, attempt));

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -31,7 +31,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
@@ -149,7 +148,8 @@ public final class ReadyRoomScreen extends GlueScreen {
      * in a network game, else the race of the map's local slot, or the request's race where that slot's player chooses the race.
      *
      * @param request          the custom game the room's Start button starts
-     * @param mapCompatibility whether a map whose {@code (attributes)} file fails validation still opens ({@link MpqArchive#open(Path, boolean)})
+     * @param mapCompatibility whether a map whose {@code (attributes)} file fails validation still opens
+     *                         ({@link MpqArchive#open(LocalFile, boolean)})
      * @return the created {@link ReadyRoomScreen} instance
      * @throws IOException if the request has no map or the map cannot be read
      */

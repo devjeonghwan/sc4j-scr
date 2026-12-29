@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -50,7 +51,7 @@ final class ScrDialogTest {
     private static final float OUTSIDE_BUTTON = 200;
 
     private static final int NO_MODIFIERS = 0;
-    private static final @NotNull Path REPLAY = Path.of("game.rep");
+    private static final @NotNull LocalFile REPLAY = LocalFile.of(Path.of("game.rep"));
 
     /**
      * A Hangul syllable, as a Korean input method composes it.
@@ -349,7 +350,7 @@ final class ScrDialogTest {
         RecordingProcedure procedure = new RecordingProcedure();
         UiLayerStack stack = open(dialog, procedure);
 
-        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(List.of(REPLAY), INSIDE_BUTTON, INSIDE_BUTTON)));
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(List.of(REPLAY), List.of(), INSIDE_BUTTON, INSIDE_BUTTON)));
         Assertions.assertEquals(List.of(InputEvent.Type.FILES_DROPPED), procedure.getTypes());
     }
 

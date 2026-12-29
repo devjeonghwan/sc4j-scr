@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
@@ -16,8 +16,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -394,10 +392,9 @@ public final class LanMapTransfer {
 
         for (LocalFolder folder : folders.getReadFolders()) {
             String path = folder.getLocation();
-            String separator = path.contains("\\") ? "\\" : "/";
-            String folderPath = path.endsWith(separator) ? path : path + separator;
+            int separatorLength = path.endsWith("/") || path.endsWith("\\") ? 0 : 1;
 
-            if (folderPath.getBytes(StandardCharsets.UTF_8).length + nameLength < PATH_LIMIT) {
+            if (path.getBytes(StandardCharsets.UTF_8).length + separatorLength + nameLength < PATH_LIMIT) {
                 return true;
             }
         }

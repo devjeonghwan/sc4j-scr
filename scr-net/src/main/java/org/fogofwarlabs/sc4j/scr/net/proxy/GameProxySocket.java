@@ -14,8 +14,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -71,13 +69,14 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
      * Creates a {@link GameProxySocket} instance bound to a UDP port on every IPv4 interface: an engine UDP endpoint
      * ({@link UdpDatagramEndpoint}) whose system buffers keep the datagrams that arrive between two polls.
      *
-     * @param network the mod's own sockets
+     * @param network the network of the run
      * @param port    the local port, {@link #GAME_PORT} for a game, {@code 0} for any free port
      * @return the created {@link GameProxySocket} instance
      * @throws IOException if the port cannot be bound
      */
     public static @NotNull GameProxySocket open(@NotNull NetworkAccess network, int port) throws IOException {
-        EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(port)).setMaximumDatagramLength(MAXIMUM_DATAGRAM).build();
+        EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(port)).setMaximumDatagramLength(MAXIMUM_DATAGRAM)
+                                                                                                       .build();
         UdpDatagramEndpoint endpoint = network.openEndpoint(settings);
 
         return open(endpoint, endpoint.getLocalAddress().getPort());
@@ -117,12 +116,11 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
     /**
-     * Converts a native DWORD IPv4 address (first dotted octet in the low byte) and a port to a socket address.
+     * Converts a native DWORD IPv4 address (first dotted octet in the low byte) and a port to a network address.
      *
-     * @param address the DWORD address, in the layout {@link #toNativeAddress(InetAddress)} returns
+     * @param address the DWORD address, in the layout {@link #toNativeAddress} returns
      * @param port    the port
-     * @return the socket address
-     * @throws UnknownHostException if the address bytes do not form an IPv4 address
+     * @return the network address
      */
     private static @NotNull NetworkAddress toNetworkAddress(int address, int port) {
         byte[] bytes = new byte[IPV4_ADDRESS_SIZE];

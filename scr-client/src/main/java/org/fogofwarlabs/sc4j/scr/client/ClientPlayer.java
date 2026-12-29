@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
-
 /**
  * Names the player of the run: the run's account, a local ID chosen on the ID screen of a run without an account, or a guest account.
  * <p>
@@ -110,7 +108,7 @@ public final class ClientPlayer {
      * Returns the player's saved-game folder inside the save folder.
      *
      * @param saveDirectory the save folder
-     * @return the folder named {@link #getFolderName()} in {@link #getDirectory(Path)} of the save folder
+     * @return the folder named {@link #getFolderName()} in {@link #getDirectory(LocalFolder)} of the save folder
      */
     public @NotNull LocalFolder getSaveDirectory(@NotNull LocalFolder saveDirectory) {
         return this.getDirectory(saveDirectory).getFolder(this.folderName);

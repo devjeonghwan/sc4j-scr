@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -143,20 +144,6 @@ public final class GlueContext {
     }
 
     /**
-     * @return the values of the launch options
-     */
-    public @NotNull SettingValues getLaunchOptions() {
-        return this.client.getLaunchOptions();
-    }
-
-    /**
-     * @return the network of the run
-     */
-    public @NotNull org.fogofwarlabs.sc4j.net.access.NetworkAccess getNetwork() {
-        return this.client.getNetwork();
-    }
-
-    /**
      * @return the client window, or {@code null} while it does not exist
      */
     public @Nullable HostWindow getWindow() {
@@ -175,6 +162,20 @@ public final class GlueContext {
      */
     public @NotNull InstallLayout getInstallLayout() {
         return this.client.getInstallLayout();
+    }
+
+    /**
+     * @return the permissions of the run, for asking ahead of a use
+     */
+    public @NotNull Permissions getPermissions() {
+        return this.client.getPermissions();
+    }
+
+    /**
+     * @return the network of the run, for the LAN
+     */
+    public @NotNull NetworkAccess getNetwork() {
+        return this.client.getNetwork();
     }
 
     /**

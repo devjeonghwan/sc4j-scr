@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.base.file.LocalFolder;
-import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
@@ -97,6 +97,11 @@ public abstract class FileBrowserScreen extends GlueScreen {
     private static final int FIRST_ROW = 0;
 
     /**
+     * The separator of a path relative to a folder ({@link LocalFolder#findRelativePath}).
+     */
+    private static final char PATH_SEPARATOR = '/';
+
+    /**
      * One row of the list.
      */
     private static final class Entry {
@@ -152,6 +157,23 @@ public abstract class FileBrowserScreen extends GlueScreen {
 
             return null;
         }
+    }
+
+    /**
+     * Finds the folder that holds a file or folder below the root.
+     *
+     * @param rootFolder the root folder
+     * @param path       its path relative to the root with {@code /}, empty for the root itself, or {@code null} outside the root
+     * @return the folder, or {@code null} for the root itself and outside the root
+     */
+    private static @Nullable LocalFolder findParent(@NotNull LocalFolder rootFolder, @Nullable String path) {
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+
+        int end = path.lastIndexOf(PATH_SEPARATOR);
+
+        return end < 0 ? rootFolder : rootFolder.getFolder(path.substring(0, end));
     }
 
     private static @Nullable MapInformation readMap(@NotNull LocalFile file, boolean mapCompatibility) {
@@ -258,7 +280,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
      */
     protected final boolean showFile(@NotNull LocalFile file) {
         LocalFolder rootFolder = this.root;
-        LocalFolder parent = file.findFolder();
+        LocalFolder parent = rootFolder == null ? null : findParent(rootFolder, rootFolder.findRelativePath(file));
 
         if (this.selectFile(file)) {
             return true;
@@ -268,8 +290,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
             return false;
         }
 
-        if (parent == null || !this.isFolderReachable(rootFolder, parent) || !this.isListed(file) ||
-            !file.exists()) {
+        if (parent == null || !this.isFolderReachable(rootFolder, parent) || !this.isListed(file) || !file.exists()) {
             return false;
         }
 
@@ -360,10 +381,9 @@ public abstract class FileBrowserScreen extends GlueScreen {
         this.folder = rootFolder;
 
         LocalFile remembered = this.getRememberedFile(glueContext);
-        LocalFolder rememberedFolder = remembered == null ? null : remembered.findFolder();
+        LocalFolder rememberedFolder = remembered == null ? null : findParent(rootFolder, rootFolder.findRelativePath(remembered));
 
-        if (remembered != null && rememberedFolder != null && remembered.exists() &&
-            this.isFolderReachable(rootFolder, rememberedFolder)) {
+        if (rememberedFolder != null && remembered.exists() && this.isFolderReachable(rootFolder, rememberedFolder)) {
             this.folder = rememberedFolder;
         }
 
@@ -418,10 +438,11 @@ public abstract class FileBrowserScreen extends GlueScreen {
         files.sort(Comparator.comparing(child -> child.getName().toLowerCase(Locale.ROOT)));
         names.setItems(List.of());
 
-        LocalFolder above = this.findFolderAbove(current);
+        LocalFolder rootFolder = this.root;
+        LocalFolder parent = rootFolder == null ? null : findParent(rootFolder, rootFolder.findRelativePath(current));
 
-        if (above != null) {
-            this.entries.add(new Entry(above, null));
+        if (parent != null) {
+            this.entries.add(new Entry(parent, null));
             names.addIconItem("[" + this.getContext().getGluText().get(UP_ONE_LEVEL) + "]", FOLDER_ICON);
         }
 
@@ -458,43 +479,9 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * @param folder     the root or a folder below it
      * @return {@code true} if every folder below the root up to the folder is shown, {@code false} otherwise
      */
-    /**
-     * Finds the path of a folder inside another one; {@link LocalFolder#findRelativePath} takes only a file.
-     */
-    private static @Nullable String findRelativePath(@NotNull LocalFolder rootFolder, @NotNull LocalFolder folder) {
-        String path = rootFolder.findRelativePath(folder.getFile("x"));
-
-        return path == null || path.length() < 3 ? null : path.substring(0, path.length() - 2);
-    }
-
-    /**
-     * Finds the folder above a listed folder; the list never leaves its root.
-     */
-    private @Nullable LocalFolder findFolderAbove(@NotNull LocalFolder current) {
-        LocalFolder rootFolder = this.root;
-        String path = rootFolder == null ? null : findRelativePath(rootFolder, current);
-
-        if (path == null) {
-            return null;
-        }
-
-        int end = path.lastIndexOf('/');
-
-        return end < 0 ? rootFolder : rootFolder.getFolder(path.substring(0, end));
-    }
-
     private boolean isFolderReachable(@NotNull LocalFolder rootFolder, @NotNull LocalFolder folder) {
-        String path = findRelativePath(rootFolder, folder);
-
-        if (path == null) {
-            return folder.equals(rootFolder);
-        }
-
-        LocalFolder current = rootFolder;
-
-        for (String name : path.split("/")) {
-            current = current.getFolder(name);
-
+        for (LocalFolder current = folder; current != null && !current.equals(rootFolder);
+             current = findParent(rootFolder, rootFolder.findRelativePath(current))) {
             if (!this.isFolderListed(current)) {
                 return false;
             }

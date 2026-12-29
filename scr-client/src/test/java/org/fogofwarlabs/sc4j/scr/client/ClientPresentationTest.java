@@ -651,7 +651,8 @@ final class ClientPresentationTest {
     private static @NotNull Recording playReplay(@NotNull Path replay, int steps, boolean sink) throws IOException {
         Recording recording = new Recording();
 
-        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()), LocalFile.of(replay))) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                        LocalFile.of(replay))) {
             prepare(session);
             session.setInteractiveReplay(true);
             session.startReplay();
@@ -684,7 +685,7 @@ final class ClientPresentationTest {
     private static @NotNull Recording playLiveGame(boolean sink) throws IOException {
         Recording recording = new Recording();
 
-        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
                                                                  CAMPAIGN_MISSION, PLAYER_NAME, FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  LOCALE)) {
             prepare(session);

@@ -38,7 +38,7 @@ public final class LanDiscovery implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(LanDiscovery.class);
 
     /**
-     * The multicast DNS group, its port and the multicast time to live.
+     * The port and the group of multicast DNS and the multicast time to live.
      */
     private static final int PORT = 5353;
     private static final @NotNull NetworkAddress GROUP = NetworkAddress.parse("224.0.0.251", PORT);
@@ -131,7 +131,7 @@ public final class LanDiscovery implements AutoCloseable {
      * Creates a {@link LanDiscovery} instance listening on every IPv4 multicast interface, whose work scope is opened in the given scope.
      *
      * @param work    the scope the discovery's work scope is opened in, such as the client's scope
-     * @param network the mod's own sockets
+     * @param network the network of the run
      * @return the created {@link LanDiscovery} instance
      * @throws IOException           if the multicast socket cannot be opened
      * @throws IllegalStateException if the scope is closed

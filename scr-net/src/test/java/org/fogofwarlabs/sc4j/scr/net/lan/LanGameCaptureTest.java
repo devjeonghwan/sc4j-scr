@@ -25,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -43,7 +42,7 @@ import java.util.*;
 final class LanGameCaptureTest {
     private static final int CLOCK_BASE = 10_000_000;
 
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     private static final byte @NotNull [] GAME_DATA = HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000");
@@ -260,7 +259,7 @@ final class LanGameCaptureTest {
 
                 for (; next < capture.size() && capture.get(next).getTime() == time; next++) {
                     if (!capture.get(next).isFromHost()) {
-                        session.receive(NetworkAddress.of(JOINER), capture.get(next).getPacket().getEncodedBytes());
+                        session.receive(JOINER, capture.get(next).getPacket().getEncodedBytes());
                     }
                 }
 

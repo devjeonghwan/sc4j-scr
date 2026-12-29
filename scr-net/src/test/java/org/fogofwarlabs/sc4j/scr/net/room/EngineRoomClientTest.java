@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -31,6 +32,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -257,7 +259,8 @@ final class EngineRoomClientTest {
         link.await(() -> session.getObservedAddress() != null, "the session registers");
 
         ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), name, new BeaconLinkProvider(session, identity),
-                                                   new MapFolders(List.of(maps), maps));
+                                                   new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps)),
+                                                   TestModAccess.createAllowing(folder).getFiles());
 
         return Assertions.assertInstanceOf(EngineRoomClient.class, client);
     }
@@ -659,10 +662,10 @@ final class EngineRoomClientTest {
             Assertions.assertNotNull(rules);
             Assertions.assertNotNull(identity);
 
+            MapFolders mapFolders = new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps));
             EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(TestWorkUtils.getScope(), GUEST_NAME, failing.provider, failing,
                                                                              identity, rules, ScrNetworkGameFactory.WAITING_TIMES,
-                                                                             new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
-                                                                                              FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
+                                                                             new ScrLobbyMaps(mapFolders, FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
                                                                              () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> 0);
 
             driver.clients.addAll(List.of(host, guest));

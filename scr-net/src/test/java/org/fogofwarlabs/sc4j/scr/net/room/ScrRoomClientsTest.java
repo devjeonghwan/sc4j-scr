@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
@@ -13,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,9 @@ final class ScrRoomClientsTest {
     private static final @NotNull String PLAYER_NAME = "player";
 
     private static void assertOpensNativeClient(@NotNull NetworkProvider provider, @NotNull Path folder) {
-        ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), PLAYER_NAME, provider, new MapFolders(List.of(folder), folder));
+        ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), PLAYER_NAME, provider,
+                                                   new MapFolders(List.of(LocalFolder.of(folder)), LocalFolder.of(folder)),
+                                                   TestModAccess.createAllowing(folder).getFiles());
 
         try {
             Assertions.assertInstanceOf(LanClient.class, client);
