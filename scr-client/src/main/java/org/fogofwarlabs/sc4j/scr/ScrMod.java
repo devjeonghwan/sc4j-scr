@@ -122,13 +122,10 @@ public final class ScrMod implements Mod {
 
         registration.addIdentityData(buildInfo.getVersion().getBytes(StandardCharsets.UTF_8));
         registration.registerResourceProvider(installation.getResources());
-        registration.registerClient(client -> {
-            ScrExtensionRunUtils.startClient(client.getRun());
-
-            return ScrClientScene.create(client, installation, locale, textPresenter, describeBuild(client.getRun().getIdentity()));
-        });
+        registration.registerClient(client -> ScrClientScene.create(client, installation, locale, textPresenter,
+                                                                    describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
-        registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES);
+        registration.registerLaunchOptions(ScrClientExtensionUtils.createLaunchSchema(), ScrLaunchOptions.ALIASES);
 
         Game.register(registration.getGameDefinition());
         data.registerContent(registration.getGameDefinition());
