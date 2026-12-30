@@ -22,7 +22,7 @@ public interface ScrRunListener {
     }
 
     /**
-     * Called once when the client of the run starts, before it creates a game. A headless task and a tool start no client.
+     * Called once when the client of the run starts, before it creates a game. A task starts no client.
      *
      * @param run           the run
      * @param launchOptions the values of the launch options, those of the client extensions included
