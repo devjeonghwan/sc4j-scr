@@ -463,8 +463,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range,
-     * returning to idle at the target position.
+     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -485,7 +484,8 @@ public final class UnitTurret {
     }
 
     /**
-     * Continues the queued order or returns to idle at the current target position.
+     * Activates the queued order. With an empty queue, a unit with a computer record returns to {@link ScrOrderIds#COMPUTER_AI} and any other unit
+     * returns to idle at the last target position.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -493,8 +493,9 @@ public final class UnitTurret {
      */
     private void finishOrderAtTarget(@NotNull Unit unit, int instructionLimit) {
         if (unit.getFirstOrder() != null) {
-            unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_ORDER_DONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
+        } else if (unit.getComputerRecord() != null) {
+            this.game.getOrders().returnToIdle(unit, instructionLimit);
         } else {
             this.game.getOrders().issue(unit,
                                         this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()),
