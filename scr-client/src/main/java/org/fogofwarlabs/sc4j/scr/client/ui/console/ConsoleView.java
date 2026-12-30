@@ -1738,18 +1738,19 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns a decoded sheet frame (for its size) through the console painter's decode cache.
+     * Returns the size of a sheet frame through the console painter's cache.
      *
      * @param loaded the interface assets
      * @param sheet  the sheet name
      * @param frame  the frame index
-     * @return the decoded frame
+     * @return the size of the frame
      * @throws IOException if the sheet cannot be read
      */
-    private @NotNull InterfaceAssets.ScaledImage getSheetImage(@NotNull InterfaceAssets loaded, @NotNull String sheet, int frame) throws IOException {
+    private @NotNull InterfaceAssets.FrameSize getSheetFrameSize(@NotNull InterfaceAssets loaded,
+                                                                 @NotNull String sheet, int frame) throws IOException {
         this.painter.useAssets(loaded);
 
-        return this.painter.getScaledImage(sheet, frame);
+        return this.painter.getSheetFrameSize(sheet, frame);
     }
 
     /**
@@ -2921,25 +2922,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
             DialogLayout.Control control = resources.getControl(counter.getControlId());
             int icon = counter.getIcon();
-            InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, RESOURCE_SHEET, icon);
+            InterfaceAssets.FrameSize size = this.getSheetFrameSize(loaded, RESOURCE_SHEET, icon);
             Picture picture = this.findResourceIconPicture(icon);
             SpriteFrame replaced = picture == null ? this.findResourceIcon(icon) : null;
-            int iconWidth = replaced == null ? image.getInterfaceWidth() : replaced.getX() + replaced.getWidth();
+            int iconWidth = replaced == null ? size.getInterfaceWidth() : replaced.getX() + replaced.getWidth();
             int textWidth = (int) Math.ceil(font.measure(counter.getText(), true)) + RESOURCE_TEXT_CLIP_PIXEL;
             // The slot edges are integers, so the placed item edges are integers too.
             int iconX = (int) layout.placeItem(control.getX(), control.getX() + control.getWidth(), iconWidth + RESOURCE_TEXT_GAP + textWidth);
             int right = (int) layout.getItemRight();
-            int iconY = control.getY() + (control.getHeight() - image.getInterfaceHeight()) / 2;
+            int iconY = control.getY() + (control.getHeight() - size.getInterfaceHeight()) / 2;
             int penX = iconX + iconWidth + RESOURCE_TEXT_GAP;
 
             this.painter.begin(viewport, loaded);
 
             if (picture != null) {
-                this.drawResourceIconPicture(picture, iconX, iconY, iconWidth, image.getInterfaceHeight());
+                this.drawResourceIconPicture(picture, iconX, iconY, iconWidth, size.getInterfaceHeight());
             } else if (replaced == null) {
                 this.painter.drawImageFrame(this.painter.getSheetFrame(RESOURCE_SHEET, icon),
                                             iconX, iconY,
-                                            iconWidth, image.getInterfaceHeight(),
+                                            iconWidth, size.getInterfaceHeight(),
                                             WHITE_RGBA);
             } else {
                 this.drawResourceIcon(icon, replaced, iconX, iconY);
@@ -3083,15 +3084,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                      @NotNull InterfaceAssets loaded,
                                      DialogLayout.@NotNull Control control,
                                      int frame) throws IOException {
-        InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, RESOURCE_SHEET, frame);
-        int y = control.getY() + (control.getHeight() - image.getInterfaceHeight() + 1) / 2;
+        InterfaceAssets.FrameSize size = this.getSheetFrameSize(loaded, RESOURCE_SHEET, frame);
+        int y = control.getY() + (control.getHeight() - size.getInterfaceHeight() + 1) / 2;
         Picture picture = this.findResourceIconPicture(frame);
         SpriteFrame replaced = this.findResourceIcon(frame);
 
         this.painter.begin(transform, loaded);
 
         if (picture != null) {
-            this.drawResourceIconPicture(picture, control.getX(), y, image.getInterfaceWidth(), image.getInterfaceHeight());
+            this.drawResourceIconPicture(picture, control.getX(), y, size.getInterfaceWidth(), size.getInterfaceHeight());
 
             return;
         }
@@ -3104,7 +3105,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.painter.drawImageFrame(this.painter.getSheetFrame(RESOURCE_SHEET, frame),
                                     control.getX(), y,
-                                    image.getInterfaceWidth(), image.getInterfaceHeight(),
+                                    size.getInterfaceWidth(), size.getInterfaceHeight(),
                                     WHITE_RGBA);
     }
 
@@ -3251,10 +3252,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             }
         }
 
-        InterfaceAssets.ScaledImage strip = this.getSheetImage(loaded, sheet, frame);
+        InterfaceAssets.FrameSize stripSize = this.getSheetFrameSize(loaded, sheet, frame);
         Texture texture = this.painter.getSheetFrame(sheet, frame, null).getTexture();
-        int cellPixels = strip.getImage().getHeight();
-        int cells = strip.getImage().getWidth() / Math.max(1, cellPixels);
+        int cellPixels = stripSize.getHeight();
+        int cells = stripSize.getWidth() / Math.max(1, cellPixels);
         float scale = console.getScale();
 
         for (int cell = 0; cell < Math.min(Wireframe.CELL_COUNT, cells); cell++) {
@@ -3266,8 +3267,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
             int color = entry < 0 ? Wireframe.NO_SHIELD_COLOR : loaded.getWireframeColor(entry);
             // The cell UV is inset by half a texel: linear filtering at the exact cell edge samples the neighboring cell.
-            float left = (cell * cellPixels + HALF_TEXEL) / strip.getImage().getWidth();
-            float right = ((cell + 1) * cellPixels - HALF_TEXEL) / strip.getImage().getWidth();
+            float left = (cell * cellPixels + HALF_TEXEL) / stripSize.getWidth();
+            float right = ((cell + 1) * cellPixels - HALF_TEXEL) / stripSize.getWidth();
 
             this.renderer.drawTexture(texture, console.toScreenX(x), console.toScreenY(y), width * scale, height * scale, left, 0, right, 1, color);
         }
@@ -3300,9 +3301,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         if (icon.getKind() == StatusPanel.Icon.EMPTY_QUEUE_SLOT) {
             String sheet = this.getCommandButtonSheet();
             int frame = icon.getFrame();
-            InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, sheet, frame);
-            float centerX = control.getX() + ((control.getWidth() - image.getInterfaceWidth()) >> 1);
-            float centerY = control.getY() + ((control.getHeight() - image.getInterfaceHeight()) >> 1);
+            InterfaceAssets.FrameSize size = this.getSheetFrameSize(loaded, sheet, frame);
+            float centerX = control.getX() + ((control.getWidth() - size.getInterfaceWidth()) >> 1);
+            float centerY = control.getY() + ((control.getHeight() - size.getInterfaceHeight()) >> 1);
 
             this.painter.begin(console, loaded);
             this.painter.drawImageFrame(this.painter.getSheetFrame(sheet, frame, null), centerX, centerY, WHITE_RGBA);
@@ -3367,7 +3368,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                         int frame,
                                         float @NotNull [] tint,
                                         int shiftX, int shiftY) throws IOException {
-        InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, ICON_SHEET, frame);
+        InterfaceAssets.FrameSize size = this.getSheetFrameSize(loaded, ICON_SHEET, frame);
         float x;
         float y;
 
@@ -3377,8 +3378,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             x = control.getX() + (control.getWidth() - loaded.getClassicCommandIconWidth(frame)) / 2;
             y = control.getY() + (control.getHeight() - loaded.getClassicCommandIconHeight(frame)) / 2;
         } else {
-            x = control.getX() + ((control.getWidth() - image.getInterfaceWidth()) >> 1);
-            y = control.getY() + ((control.getHeight() - image.getInterfaceHeight()) >> 1);
+            x = control.getX() + ((control.getWidth() - size.getInterfaceWidth()) >> 1);
+            y = control.getY() + ((control.getHeight() - size.getInterfaceHeight()) >> 1);
         }
 
         // The plain image draw (no classic frame offset).
@@ -5031,11 +5032,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int lastIconHeight = -1;
 
         for (ButtonTooltip.Cost cost : tooltip.getCosts()) {
-            InterfaceAssets.ScaledImage icon = this.getSheetImage(loaded, RESOURCE_SHEET, cost.getIcon());
-            float numberPen = pen + icon.getInterfaceWidth() + COST_NUMBER_GAP;
+            InterfaceAssets.FrameSize iconSize = this.getSheetFrameSize(loaded, RESOURCE_SHEET, cost.getIcon());
+            float numberPen = pen + iconSize.getInterfaceWidth() + COST_NUMBER_GAP;
 
             pen            = this.getCostNumberRight(font, cost.getAmount(), numberPen, clipRight);
-            lastIconHeight = icon.getInterfaceHeight();
+            lastIconHeight = iconSize.getInterfaceHeight();
         }
 
         if (lastIconHeight >= 0) {
@@ -5075,16 +5076,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         for (ButtonTooltip.Cost cost : tooltip.getCosts()) {
             int frame = cost.getIcon();
-            InterfaceAssets.ScaledImage icon = this.getSheetImage(loaded, RESOURCE_SHEET, frame);
+            InterfaceAssets.FrameSize iconSize = this.getSheetFrameSize(loaded, RESOURCE_SHEET, frame);
 
             this.painter.begin(console, loaded);
             this.painter.drawImageFrame(this.painter.getSheetFrame(RESOURCE_SHEET, frame),
                                         left + costPen, costY,
-                                        icon.getInterfaceWidth(), icon.getInterfaceHeight(),
+                                        iconSize.getInterfaceWidth(), iconSize.getInterfaceHeight(),
                                         WHITE_RGBA);
 
             String amount = Integer.toString(cost.getAmount());
-            float numberPen = costPen + icon.getInterfaceWidth() + COST_NUMBER_GAP;
+            float numberPen = costPen + iconSize.getInterfaceWidth() + COST_NUMBER_GAP;
 
             InterfaceText.drawAt(this.renderer, console, font, amount, left + numberPen, costY, left + clipRight, Tooltip.TEXT_COLOR_CODE);
 

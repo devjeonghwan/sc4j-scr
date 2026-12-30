@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Draws console dialog frames and text through the active interface transform. Frames and decoded frames are cached per asset quality prefix;
+ * Draws console dialog frames and text through the active interface transform. Frames and frame sizes are cached per asset quality prefix;
  * {@link #release} clears both caches after the image cache releases its textures.
  */
 final class ConsoleDialogPainter implements Canvas, DialogPainter {
@@ -97,7 +97,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
 
     private final @NotNull Map<String, Frame> frames;
-    private final @NotNull Map<String, InterfaceAssets.ScaledImage> decoded;
+    private final @NotNull Map<String, InterfaceAssets.FrameSize> sizes;
 
     private final @NotNull InterfaceRenderer renderer;
     private final @NotNull InterfaceImageCache images;
@@ -119,8 +119,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
                          @NotNull InterfaceImageCache images,
                          @NotNull InterfaceFonts fonts,
                          @NotNull SheetFrameRecords records) {
-        this.frames  = new HashMap<>();
-        this.decoded = new HashMap<>();
+        this.frames = new HashMap<>();
+        this.sizes  = new HashMap<>();
 
         this.renderer = renderer;
         this.images   = images;
@@ -163,11 +163,11 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
             return cached;
         }
 
-        InterfaceAssets.ScaledImage image = this.getScaledImage(sheet, frame);
-        Texture texture = this.images.getFrame(current, sheet, frame, tint, image).getTexture();
+        InterfaceAssets.FrameSize size = this.getSheetFrameSize(sheet, frame);
+        Texture texture = this.images.getFrame(current, sheet, frame, tint).getTexture();
         Frame created = new Frame(texture,
-                                  image.getImage().getWidth() / (float) image.getScale(),
-                                  image.getImage().getHeight() / (float) image.getScale(),
+                                  size.getWidth() / (float) size.getScale(),
+                                  size.getHeight() / (float) size.getScale(),
                                   this.records.getFrameRecord(sheet, frame));
 
         this.frames.put(key, created);
@@ -202,26 +202,26 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Returns a decoded frame of a console sheet of the current asset set (decoded once).
+     * Returns the size of a frame of a console sheet of the current asset set (read once).
      *
      * @param sheet the sheet path
      * @param frame the frame index
-     * @return the decoded frame and its texture scale
+     * @return the size of the frame and its texture scale
      * @throws IllegalStateException if no asset set is selected ({@link #begin}, {@link #useAssets})
      * @throws IOException           if the sheet or frame is missing or malformed
      */
-    InterfaceAssets.@NotNull ScaledImage getScaledImage(@NotNull String sheet, int frame) throws IOException {
+    InterfaceAssets.@NotNull FrameSize getSheetFrameSize(@NotNull String sheet, int frame) throws IOException {
         InterfaceAssets current = this.requireAssets();
         String key = current.getQualityPrefix() + sheet + KEY_SEPARATOR + frame;
-        InterfaceAssets.ScaledImage image = this.decoded.get(key);
+        InterfaceAssets.FrameSize size = this.sizes.get(key);
 
-        if (image == null) {
-            image = current.decodeSheetFrame(sheet, frame);
+        if (size == null) {
+            size = current.readSheetFrameSize(sheet, frame);
 
-            this.decoded.put(key, image);
+            this.sizes.put(key, size);
         }
 
-        return image;
+        return size;
     }
 
     /**
@@ -771,10 +771,10 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
 
     /**
-     * Forgets the frames, whose textures the image cache has released, and the decoded frames.
+     * Forgets the frames, whose textures the image cache has released, and the frame sizes.
      */
     void release() {
         this.frames.clear();
-        this.decoded.clear();
+        this.sizes.clear();
     }
 }

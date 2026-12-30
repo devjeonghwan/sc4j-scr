@@ -149,6 +149,56 @@ public final class InterfaceAssets {
     }
 
     /**
+     * Holds the size of a sheet frame and its texture-pixels-per-interface-pixel scale.
+     */
+    public static final class FrameSize {
+        private final int width;
+        private final int height;
+        private final int scale;
+
+        FrameSize(int width, int height, int scale) {
+            this.width  = width;
+            this.height = height;
+            this.scale  = scale;
+        }
+
+        /**
+         * @return the width in texture pixels
+         */
+        public int getWidth() {
+            return this.width;
+        }
+
+        /**
+         * @return the height in texture pixels
+         */
+        public int getHeight() {
+            return this.height;
+        }
+
+        /**
+         * @return the texture pixels per interface pixel
+         */
+        public int getScale() {
+            return this.scale;
+        }
+
+        /**
+         * @return the width in interface pixels, {@code width / scale}
+         */
+        public int getInterfaceWidth() {
+            return this.width / this.scale;
+        }
+
+        /**
+         * @return the height in interface pixels, {@code height / scale}
+         */
+        public int getInterfaceHeight() {
+            return this.height / this.scale;
+        }
+    }
+
+    /**
      * Creates an {@link InterfaceAssets} instance with the interface images of a map tileset.
      *
      * @param resources the resource provider of the installation
@@ -404,10 +454,31 @@ public final class InterfaceAssets {
         ScrModSheetFrame added = this.findAddedSheetFrame(path, frame);
         DdsGrpFile sheet = added != null ? this.getAddedSheet(added, this.assetSet) : this.getSheet(path);
         DdsFile image = sheet.getFrame(added != null ? 0 : frame);
-        int version = sheet.getVersion();
-        int scale = (version >>> SHEET_SCALED_VERSION_SHIFT) != 0 ? Math.max(1, version & SCALE_MASK) : 1;
 
-        return new ScaledImage(new InterfaceImage(image.getWidth(), image.getHeight(), image.decodeRgba()), scale);
+        return new ScaledImage(new InterfaceImage(image.getWidth(), image.getHeight(), image.decodeRgba()), getSheetScale(sheet));
+    }
+
+    /**
+     * Reads the size of a frame of a {@code .dds.grp} sheet of the current asset set without decoding the frame, which is chosen as in
+     * {@link #decodeSheetFrame}.
+     *
+     * @param path  the path without the set prefix
+     * @param frame the frame index
+     * @return the size of the frame and its scale
+     * @throws IOException if the sheet or frame is missing or malformed
+     */
+    public @NotNull FrameSize readSheetFrameSize(@NotNull String path, int frame) throws IOException {
+        ScrModSheetFrame added = this.findAddedSheetFrame(path, frame);
+        DdsGrpFile sheet = added != null ? this.getAddedSheet(added, this.assetSet) : this.getSheet(path);
+        DdsFile image = sheet.getFrame(added != null ? 0 : frame);
+
+        return new FrameSize(image.getWidth(), image.getHeight(), getSheetScale(sheet));
+    }
+
+    private static int getSheetScale(@NotNull DdsGrpFile sheet) {
+        int version = sheet.getVersion();
+
+        return (version >>> SHEET_SCALED_VERSION_SHIFT) != 0 ? Math.max(1, version & SCALE_MASK) : 1;
     }
 
     /**
