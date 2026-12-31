@@ -120,11 +120,13 @@ final class ClassicAddressSpaceTest {
      * @param value   the written DWORD
      */
     private static void assertWriteChangesStateHash(@NotNull ClassicAddressSpace space, int address, int value) {
-        int before = space.computeStateHash(0);
+        long before = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(address, value);
 
-        Assertions.assertNotEquals(before, space.computeStateHash(0), String.format("The write to 0x%08X changes the state hash.", address));
+        Assertions.assertNotEquals(before,
+                                   StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED),
+                                   String.format("The write to 0x%08X changes the state hash.", address));
     }
 
     /**
@@ -208,11 +210,10 @@ final class ClassicAddressSpaceTest {
      */
     private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space, @NotNull StateScope scope) {
         StateHashParts parts = new StateHashParts(0, scope);
-        int hash = space.computeStateHash(0);
 
         space.contributeStateHashParts(parts);
 
-        return parts.createBreakdown(scope == StateScope.MACHINE ? space.computeMachineStateHash(hash) : hash);
+        return parts.createBreakdown(StateHashTestUtils.compute(space::contributeStateHash, scope));
     }
 
     /**
@@ -426,11 +427,12 @@ final class ClassicAddressSpaceTest {
         target.writeDword(ORDER_TARGET, OTHER_UNMAPPED_POINTER);
 
         // The target keeps the hashes of its regions before the read.
-        target.computeStateHash(0);
+        StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED);
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
@@ -440,11 +442,12 @@ final class ClassicAddressSpaceTest {
 
         written.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
         written.writeDword(ORDER_TARGET, UNMAPPED_POINTER);
-        written.computeStateHash(0);
+        StateHashTestUtils.compute(written::contributeStateHash, StateScope.SHARED);
         written.writeDword(ZERO_STORAGE, 0);
         written.writeDword(ORDER_TARGET, 0);
 
-        Assertions.assertEquals(created.computeStateHash(0), written.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(created::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(written::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
@@ -456,7 +459,8 @@ final class ClassicAddressSpaceTest {
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
 
         Assertions.assertNotEquals(first.readDword(LOCAL_PLAYER), second.readDword(LOCAL_PLAYER), "The shadows keep the local players.");
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
@@ -469,12 +473,17 @@ final class ClassicAddressSpaceTest {
         first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
 
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
-        Assertions.assertNotEquals(first.computeMachineStateHash(0), second.computeMachineStateHash(0), "The machine state hash holds the rest.");
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.MACHINE),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.MACHINE),
+                                   "The machine state hash holds the rest.");
 
         first.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
 
-        Assertions.assertNotEquals(first.computeStateHash(0), second.computeStateHash(0), "The state both machines share stays in the hash.");
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED),
+                                   "The state both machines share stays in the hash.");
     }
 
     @Test

@@ -435,6 +435,7 @@ final class ScrSimulationExtensionTest {
 
                 Assertions.assertTrue(runtime.step(0));
                 Assertions.assertEquals(frame + 1, game.getCurrentFrame());
+                Assertions.assertEquals(frame + 1, recording.getFrames().getLast());
                 Assertions.assertEquals(starts + 1, recording.getFrameValues().size());
                 Assertions.assertEquals(countdown, recording.getFrameValues().getLast(), "the frame start precedes the trigger step");
                 Assertions.assertNotEquals(countdown, triggers.getClockCountdown(), "the trigger step of the frame ran");
@@ -578,7 +579,7 @@ final class ScrSimulationExtensionTest {
     }
 
     @Test
-    void order_decision_rejects_or_changes_an_issued_order(@NotNull InstallationTestResources resources) throws Throwable {
+    void order_decision_cancels_or_changes_an_issued_order(@NotNull InstallationTestResources resources) throws Throwable {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         RecordingSimulationPluginSource.record(recording, () -> {
@@ -597,12 +598,12 @@ final class ScrSimulationExtensionTest {
             recording.getEvents().clear();
             recording.setDecider(decision -> {
                 if (decision instanceof OrderDecision order && order.getOrderId() == ScrOrderIds.MOVE) {
-                    order.setRejected(true);
+                    order.setCancelled(true);
                 }
             });
             RunningGameScenario.runInCommandDispatch(runtime, move);
 
-            Assertions.assertEquals(idleOrder, marine.getPrimaryOrder(), "a rejected order leaves the orders unchanged");
+            Assertions.assertEquals(idleOrder, marine.getPrimaryOrder(), "a cancelled order leaves the orders unchanged");
             Assertions.assertTrue(recording.findEvents(OrderIssuedEvent.class).stream().noneMatch(event -> event.getOrderId() == ScrOrderIds.MOVE));
 
             recording.setDecider(decision -> {
@@ -671,7 +672,7 @@ final class ScrSimulationExtensionTest {
     }
 
     @Test
-    void inserted_order_decision_leaves_a_rejected_order_out_of_the_queue(@NotNull InstallationTestResources resources) throws Throwable {
+    void inserted_order_decision_leaves_a_cancelled_order_out_of_the_queue(@NotNull InstallationTestResources resources) throws Throwable {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         RecordingSimulationPluginSource.record(recording, () -> {
@@ -690,7 +691,7 @@ final class ScrSimulationExtensionTest {
 
                 if (order.isInserted()) {
                     order.setOrderId(insertedOrder[0]);
-                    order.setRejected(insertedOrder[0] == ScrOrderIds.PATROL);
+                    order.setCancelled(insertedOrder[0] == ScrOrderIds.PATROL);
                 }
             });
             RunningGameScenario.runInCommandDispatch(runtime, () -> game.getOrders().issue(marine,
@@ -714,7 +715,7 @@ final class ScrSimulationExtensionTest {
             Assertions.assertEquals(1, decisions.size());
             Assertions.assertTrue(decisions.getFirst().isInserted());
             Assertions.assertEquals(POSITION_X, decisions.getFirst().getRequestedPositionX());
-            Assertions.assertNull(marine.getLastOrder(), "a rejected inserted order is not queued");
+            Assertions.assertNull(marine.getLastOrder(), "a cancelled inserted order is not queued");
             Assertions.assertTrue(recording.findEvents(OrderIssuedEvent.class).isEmpty(), "an inserted order reports no issued order");
 
             insertedOrder[0] = ScrOrderIds.HOLD_POSITION;

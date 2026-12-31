@@ -359,8 +359,8 @@ final class UnitSelectionTest {
     void compute_state_hash_should_leave_out_the_local_player_index() {
         UnitPool pool = createPool(UNIT_CAPACITY);
 
-        Assertions.assertEquals(new UnitSelection(pool, false, 0, PLAYER).computeStateHash(StateScope.MACHINE),
-                                new UnitSelection(pool, false, 0, OTHER_PLAYER).computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(StateHashTestUtils.compute(new UnitSelection(pool, false, 0, PLAYER)::contributeStateHash, StateScope.MACHINE),
+                                StateHashTestUtils.compute(new UnitSelection(pool, false, 0, OTHER_PLAYER)::contributeStateHash, StateScope.MACHINE));
     }
 
     @Test
@@ -371,13 +371,13 @@ final class UnitSelectionTest {
 
         selection.bindStatistics(statistics);
 
-        long sharedHash = selection.computeStateHash(StateScope.SHARED);
-        long hash = selection.computeStateHash(StateScope.MACHINE);
+        long sharedHash = StateHashTestUtils.compute(selection::contributeStateHash, StateScope.SHARED);
+        long hash = StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE);
 
         statistics.record(PLAYER, 0, 1);
 
-        Assertions.assertEquals(sharedHash, selection.computeStateHash(StateScope.SHARED));
-        Assertions.assertNotEquals(hash, selection.computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(sharedHash, StateHashTestUtils.compute(selection::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(hash, StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE));
     }
 
     @Test
@@ -394,7 +394,8 @@ final class UnitSelectionTest {
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(StateScope.MACHINE), target.computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.MACHINE),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.MACHINE));
         Assertions.assertEquals(SECOND_POOL_INDEX, target.getSelectedPoolIndex(OTHER_PLAYER, 0), "the command owner uses the command slot");
         Assertions.assertEquals(THIRD_POOL_INDEX, target.getSelectedPoolIndexRaw(OTHER_PLAYER, 1));
         Assertions.assertEquals(FOURTH_POOL_INDEX, target.readContextByte(HOTKEY_RECORDS_OFFSET));

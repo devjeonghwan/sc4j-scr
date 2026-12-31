@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ColorTableRegion;
 import org.jetbrains.annotations.NotNull;
@@ -33,7 +35,6 @@ final class ColorTableRegionTest {
      */
     private static final int SHARED_COLOR_SIZE = 16;
     private static final float HALF = 0.5f;
-    private static final int SEED_HASH = 17;
 
     /**
      * A system snapshot part that writes and reads the local section of colour tables.
@@ -85,7 +86,7 @@ final class ColorTableRegionTest {
         Assertions.assertEquals(MAGENTA, colors.getCircleColor(LAST_CIRCLE_GROUP));
         Assertions.assertEquals(PALETTE_ENTRY, colors.getWireframeEntry(0));
         Assertions.assertEquals(HALF, colors.getSharedChannel(SharedColor.WHITE, ColorTables.RED));
-        Assertions.assertEquals(SEED_HASH, space.computeStateHash(SEED_HASH));
+        Assertions.assertEquals(StateHash.OFFSET_BASIS, StateHashTestUtils.compute(space::contributeStateHash));
     }
 
     @ParameterizedTest

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -143,11 +145,6 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private static final int RALLY_UNIT_SHADOW = 2;
     private static final int PYLON_TYPE = ScrUnitIds.PROTOSS_PYLON;
 
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
 
     static {
         Arrays.fill(NATIVE_BYTE, -1);
@@ -261,9 +258,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private final byte @NotNull [] paddingBytes;
 
     /**
-     * The hash of the shadows and the padding bytes ({@link #computeStateHash}), kept until the next write or snapshot read.
+     * The hash of the shadows and the padding bytes ({@link #contributeStateHash}), kept until the next write or snapshot read.
      */
-    private int stateHash;
+    private long stateHash;
     private boolean stateHashCurrent;
 
 
@@ -302,7 +299,7 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
 
         this.paddingBytes = new byte[ENTRY_COUNT * NATIVE_PADDING.length];
 
-        this.stateHash        = 0;
+        this.stateHash        = 0L;
         this.stateHashCurrent = false;
     }
 
@@ -588,28 +585,30 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero padding bytes;
+     * Adds the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero padding bytes;
      * the units are the pool's. Their hash is computed again only after a write or a snapshot read.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (!this.stateHashCurrent) {
-            int state = ClassicSnapshotUtils.computeShadowsHash(0, this.spriteShadowValues, this.spriteShadowSet);
+            StateHash state = new StateHash();
 
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.spriteShadowValues, this.spriteShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
+            ClassicSnapshotUtils.contributeNonZeroHash(state, this.paddingBytes);
 
-            this.stateHash        = ClassicSnapshotUtils.computeNonZeroHash(state, this.paddingBytes);
+            this.stateHash        = state.getValue();
             this.stateHashCurrent = true;
         }
 
-        return HASH_MULTIPLIER * hash + this.stateHash;
+        hash.mixLong(this.stateHash);
     }
 
     /**

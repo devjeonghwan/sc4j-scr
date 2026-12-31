@@ -56,11 +56,13 @@ public final class ScrSimulationPlugins {
 
 
     /**
-     * Calls {@link ScrSimulationPlugin#onFrameStarted()} of every plugin.
+     * Calls {@link ScrSimulationPlugin#onFrameStarted} of every plugin with the current frame of the game.
      */
     public void startFrame() {
+        int frame = this.game.getCurrentFrame();
+
         for (ScrSimulationPlugin plugin : this.plugins) {
-            plugin.onFrameStarted();
+            plugin.onFrameStarted(frame);
         }
     }
 
@@ -136,7 +138,7 @@ public final class ScrSimulationPlugins {
     }
 
     /**
-     * Offers an order issued to a unit ({@link OrderDecision}) and reports it ({@link OrderIssuedEvent}) unless it is rejected. The Die order and
+     * Offers an order issued to a unit ({@link OrderDecision}) and reports it ({@link OrderIssuedEvent}) unless it is cancelled. The Die order and
      * the orders of a turret are reported without a decision.
      *
      * @param unit               the receiving unit
@@ -172,7 +174,7 @@ public final class ScrSimulationPlugins {
             this.offerOrder(decision);
         }
 
-        if (!decision.isRejected() && !turret) {
+        if (!decision.isCancelled() && !turret) {
             this.report(new OrderIssuedEvent(captured,
                                              decision.getOrderId(),
                                              this.captureNullable(decision.getTargetUnit()),

@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the plugins of the game extensions in one SC:R game ({@link Game#getPlugins()}), which it creates when it attaches and closes with the
+ * Holds the plugins of the game extensions in one SC:R game ({@link Game#getGamePlugins()}), which it creates when it attaches and closes with the
  * engine game.
  * <p>
  * The system is the part of the game snapshot the game plugins have: in the shared part the state of every plugin that is also a

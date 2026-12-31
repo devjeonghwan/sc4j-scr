@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -472,8 +473,11 @@ final class MapVisibilityTest {
         localControls[GRAPHICS_DIRTY_INDEX]      = GRAPHICS_DIRTY_CONTROL;
         localControls[DISPLAY_DIRTY_INDEX]       = DISPLAY_DIRTY_CONTROL;
 
-        Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0, StateScope.MACHINE),
-                                new MapVisibility(terrain, localControls).computeStateHash(0, StateScope.MACHINE));
+        MapVisibility visibility = new MapVisibility(terrain, new int[CONTROL_COUNT]);
+        MapVisibility local = new MapVisibility(terrain, localControls);
+
+        Assertions.assertEquals(StateHashTestUtils.compute(visibility::contributeStateHash, StateScope.MACHINE),
+                                StateHashTestUtils.compute(local::contributeStateHash, StateScope.MACHINE));
     }
 
     @Test
@@ -486,7 +490,9 @@ final class MapVisibilityTest {
         MapVisibility visibility = new MapVisibility(terrain, new int[CONTROL_COUNT]);
         MapVisibility displayed = new MapVisibility(terrain, displayControls);
 
-        Assertions.assertEquals(visibility.computeStateHash(0, StateScope.SHARED), displayed.computeStateHash(0, StateScope.SHARED));
-        Assertions.assertNotEquals(visibility.computeStateHash(0, StateScope.MACHINE), displayed.computeStateHash(0, StateScope.MACHINE));
+        Assertions.assertEquals(StateHashTestUtils.compute(visibility::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(displayed::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(visibility::contributeStateHash, StateScope.MACHINE),
+                                   StateHashTestUtils.compute(displayed::contributeStateHash, StateScope.MACHINE));
     }
 }

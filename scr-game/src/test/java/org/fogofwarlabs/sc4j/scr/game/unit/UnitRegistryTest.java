@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitCollisionRules;
@@ -429,7 +430,7 @@ final class UnitRegistryTest {
             UnitRegistry.ProductionEvent liveEvent = live.getProductionEvent(0);
             UnitRegistry.ProductionEvent replayEvent = replay.getProductionEvent(0);
 
-            Assertions.assertEquals(live.computeStateHash(0), replay.computeStateHash(0));
+            Assertions.assertEquals(StateHashTestUtils.compute(live::contributeStateHash), StateHashTestUtils.compute(replay::contributeStateHash));
             Assertions.assertEquals(EGG_REMAINING_BUILD_TIME * FRAME_DURATION, liveEvent.getRemainingMilliseconds());
             Assertions.assertEquals(EGG_REMAINING_BUILD_TIME * REPLAY_FRAME_DURATION, replayEvent.getRemainingMilliseconds());
             Assertions.assertEquals(liveEvent.getTotalMilliseconds() / FRAME_DURATION, replayEvent.getTotalMilliseconds() / REPLAY_FRAME_DURATION);
@@ -484,7 +485,8 @@ final class UnitRegistryTest {
             for (UnitRegistry restored : List.of(buffered, written)) {
                 Assertions.assertEquals(BLOCK_TEST_EVENTS, restored.getProductionEventCount());
                 Assertions.assertEquals(expectedRemaining, restored.getProductionEvent(BLOCK_TEST_SEALED_EVENT).getRemainingMilliseconds());
-                Assertions.assertEquals(registry.computeStateHash(0), restored.computeStateHash(0));
+                Assertions.assertEquals(StateHashTestUtils.compute(registry::contributeStateHash),
+                                        StateHashTestUtils.compute(restored::contributeStateHash));
             }
         }
     }

@@ -575,7 +575,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#computeStateHash}), then for the upgrades, the unit
+     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#contributeStateHash}), then for the upgrades, the unit
      * accounting ({@link UnitAccounting#contributeStateHash}) and the production statistics whether each is installed and its state, then the
      * hashed values of every player slot ({@code -1} for an empty one) and the owner and position of every start location. The full pass then
      * mixes the score counters of the unit accounting ({@link PlayerScores#contributeStateHash}).
@@ -593,7 +593,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(relations != null);
 
         if (relations != null) {
-            hash.mix(relations.computeStateHash(0));
+            relations.contributeStateHash(hash);
         }
 
         PlayerUpgrades upgrades = this.playerUpgrades;
@@ -601,7 +601,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(upgrades != null);
 
         if (upgrades != null) {
-            hash.mix(upgrades.computeStateHash(0));
+            upgrades.contributeStateHash(hash);
         }
 
         UnitAccounting accounting = this.unitAccounting;
@@ -617,7 +617,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(statistics != null);
 
         if (scope == StateScope.MACHINE && statistics != null) {
-            hash.mix(statistics.computeStateHash(0));
+            statistics.contributeStateHash(hash);
         }
 
         for (int slot = 0; slot < this.players.length; slot++) {

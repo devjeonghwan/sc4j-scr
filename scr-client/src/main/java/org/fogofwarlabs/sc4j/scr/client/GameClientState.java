@@ -829,7 +829,7 @@ final class GameClientState implements ClientState {
     private void submitGameText(@NotNull ClientSession session, @NotNull String line) {
         boolean consumed = false;
 
-        for (ScrGamePlugin plugin : session.getView().getPlugins()) {
+        for (ScrGamePlugin plugin : session.getView().getGamePlugins()) {
             if (plugin.onChatInput(line)) {
                 consumed = true;
                 break;
@@ -878,7 +878,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getPlugins();
+        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
         boolean accelerator = triggerPaused ? GameAccelerators.find(GameAccelerators.Mode.POPUP, key, modifiers, false) != null
                                             : accelerators.isInterfaceAccelerator(key, modifiers);
 
@@ -906,7 +906,7 @@ final class GameClientState implements ClientState {
             return;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getPlugins();
+        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
 
         if (plugins.length == 0) {
             return;
@@ -932,7 +932,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getPlugins();
+        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
 
         if (plugins.length == 0) {
             return false;
@@ -963,7 +963,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getPlugins();
+        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
 
         if (plugins.length == 0) {
             return false;
@@ -1711,7 +1711,7 @@ final class GameClientState implements ClientState {
                 if (waiting != null && waiting.getOpenDialog() != null && layer == waiting.getOpenDialog()) {
                     // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
                     if (this.main.session != null) {
-                        waiting.press(control, this.main.requireSession().getView().getPlugins(), this.main.getNetworkRequester());
+                        waiting.press(control, this.main.requireSession().getView().getGamePlugins(), this.main.getNetworkRequester());
                     }
 
                     return true;

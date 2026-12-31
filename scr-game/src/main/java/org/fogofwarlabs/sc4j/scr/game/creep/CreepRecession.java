@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -87,10 +88,6 @@ public final class CreepRecession {
      * The mask of a column, row or list BYTE.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Counts neighboring tiles whose tile IDs belong to the creep group.
@@ -556,26 +553,23 @@ public final class CreepRecession {
     }
 
     /**
-     * Folds every retained counter and the receding tiles in list order into a state hash.
+     * Mixes every retained counter and the receding tiles in list order into the state hash.
      *
-     * @param hash the preceding state hash
-     * @return the hash including every retained counter and the receding tiles in list order
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.countdown;
-        hash = HASH_MULTIPLIER * hash + this.freeCount;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.countdown);
+        hash.mix(this.freeCount);
 
         for (int count : this.bucketCounts) {
-            hash = HASH_MULTIPLIER * hash + (count & WORD_MASK);
+            hash.mix(count & WORD_MASK);
         }
 
         for (int list = 0; list < LIST_COUNT; list++) {
             for (int record = this.listHeads[list]; record >= 0; record = this.nextRecords[record]) {
-                hash = HASH_MULTIPLIER * hash + this.recordTiles[record];
+                hash.mix(this.recordTiles[record]);
             }
         }
-
-        return hash;
     }
 
     /**

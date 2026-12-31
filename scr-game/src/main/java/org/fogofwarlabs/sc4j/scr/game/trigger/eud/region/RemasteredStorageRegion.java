@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -25,11 +26,6 @@ import java.util.TreeMap;
  */
 public final class RemasteredStorageRegion implements RemasteredRegion, SnapshotContributor {
     private static final @NotNull Logger LOGGER = Logger.of(RemasteredStorageRegion.class);
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final @NotNull MemoryLayout layout;
 
@@ -139,18 +135,15 @@ public final class RemasteredStorageRegion implements RemasteredRegion, Snapshot
     }
 
     /**
-     * Adds the changed DWORDs with their offsets to a diagnostic hash. A region without changes adds nothing.
+     * Adds the changed DWORDs with their offsets to the state hash. A region without changes adds nothing.
      *
-     * @param hash the hash so far
-     * @return the hash with the changes mixed in
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash) {
         for (Map.Entry<Integer, Integer> change : this.changes.entrySet()) {
-            hash = HASH_MULTIPLIER * hash + change.getKey();
-            hash = HASH_MULTIPLIER * hash + change.getValue();
+            hash.mix(change.getKey());
+            hash.mix(change.getValue());
         }
-
-        return hash;
     }
 
     /**

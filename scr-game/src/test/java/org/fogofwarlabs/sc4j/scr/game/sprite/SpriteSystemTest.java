@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -88,6 +89,14 @@ final class SpriteSystemTest {
         return new CombinedSnapshotPart(parts);
     }
 
+    private static @NotNull Game createImageGame() {
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), SEED);
+
+        game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
+
+        return game;
+    }
+
     @Test
     void the_sprite_and_image_storage_of_a_game_are_the_slots_of_its_engine_sprite_and_image_pools() {
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), SEED);
@@ -151,6 +160,33 @@ final class SpriteSystemTest {
 
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, part, SnapshotRoundTripScenario.copyFromLaterGame(gameData, part));
+        }
+    }
+
+    @Test
+    void the_full_state_hash_of_a_game_should_follow_the_fields_of_its_images() {
+        List<Consumer<SpriteImage>> changes = List.of(
+                image -> image.setFrameIndex(1),
+                image -> image.setFrameIndexOffset(1),
+                image -> image.setOffset(1, 0),
+                image -> image.setFlags(1),
+                image -> image.setModifier(1),
+                image -> image.setModifierData1(1),
+                image -> image.setColorRemappingIndex(1),
+                image -> image.setAnimationType(1),
+                image -> image.setScriptId(1),
+                image -> image.setProgramCounter(1),
+                image -> image.setReturnAddress(1),
+                image -> image.setWait(1)
+        );
+        long initial = createImageGame().getEngineGame().computeStateHash();
+
+        for (int index = 0; index < changes.size(); index++) {
+            Game game = createImageGame();
+
+            changes.get(index).accept(game.getSpriteSystem().requireImagePool().getImage(0));
+
+            Assertions.assertNotEquals(initial, game.getEngineGame().computeStateHash(), "change " + index);
         }
     }
 }
