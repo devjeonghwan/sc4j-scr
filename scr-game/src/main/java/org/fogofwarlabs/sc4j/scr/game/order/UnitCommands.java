@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.scr.content.*;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
@@ -1639,8 +1638,8 @@ public final class UnitCommands {
     private boolean isOutsideMap(int positionX, int positionY) {
         return positionX < 0 ||
                positionY < 0 ||
-               positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
-               positionY >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+               positionX >= this.game.getMap().getPixelWidth() ||
+               positionY >= this.game.getMap().getPixelHeight();
     }
 
     /**

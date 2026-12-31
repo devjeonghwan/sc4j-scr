@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
@@ -55,6 +56,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
 
+    private @NotNull LocalPlayerIds localPlayerIds;
     private final @NotNull LocalKeyStates localKeyStates;
     private final @NotNull LocalInterfaceState localInterface;
     private final @NotNull LocalView localView;
@@ -123,6 +125,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
 
+        this.localPlayerIds     = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
         this.localKeyStates     = new LocalKeyStates();
         this.localInterface     = new LocalInterfaceState();
         this.localView          = new LocalView();
@@ -219,6 +222,13 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @NotNull ScrButtonStates getButtonStates() {
         return this.buttonStates;
+    }
+
+    /**
+     * @return the player IDs of the local machine, which hold no player until the game's units are created
+     */
+    public @NotNull LocalPlayerIds getLocalPlayerIds() {
+        return this.localPlayerIds;
     }
 
     /**
@@ -351,6 +361,17 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @Nullable ScrCameraZoom getCameraZoom() {
         return this.cameraZoom;
+    }
+
+    /**
+     * Sets the player IDs of the local machine, which the message lines share.
+     *
+     * @param localPlayerIds the player IDs the game's unit creation reads
+     */
+    public void setLocalPlayerIds(@NotNull LocalPlayerIds localPlayerIds) {
+        this.localPlayerIds = localPlayerIds;
+
+        this.messageLines.setLocalPlayerIds(localPlayerIds);
     }
 
     /**
@@ -612,14 +633,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the message lines ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface
-     * values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings
-     * ({@link StatTextOverrides#writeLocalSnapshot}).
+     * Writes the player IDs of the local machine ({@link LocalPlayerIds#writeLocalSnapshot}), the message lines
+     * ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface values the ticks write
+     * ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.localPlayerIds.writeLocalSnapshot(writer);
         this.messageLines.writeLocalSnapshot(writer);
 
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {
@@ -638,6 +660,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.localPlayerIds.readLocalSnapshot(reader);
         this.messageLines.readLocalSnapshot(reader);
 
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {

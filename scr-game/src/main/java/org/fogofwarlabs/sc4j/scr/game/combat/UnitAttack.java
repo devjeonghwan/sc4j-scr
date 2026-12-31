@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
@@ -1739,8 +1738,8 @@ public final class UnitAttack {
             int positionX = targetSprite.getX() + ((int) vector >> FIXED_POINT_FRACTION_BITS);
             int positionY = targetSprite.getY() + ((int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) >> FIXED_POINT_FRACTION_BITS);
 
-            if (Integer.compareUnsigned(positionX, this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE) < 0 &&
-                Integer.compareUnsigned(positionY, this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE) < 0) {
+            if (Integer.compareUnsigned(positionX, this.game.getMap().getPixelWidth()) < 0 &&
+                Integer.compareUnsigned(positionY, this.game.getMap().getPixelHeight()) < 0) {
                 destinationX = positionX;
                 destinationY = positionY;
             }

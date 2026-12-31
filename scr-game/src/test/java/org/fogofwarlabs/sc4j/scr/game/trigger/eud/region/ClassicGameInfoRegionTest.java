@@ -1,32 +1,98 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+
 /**
- * Checks that the game-info block serves the game header's game type and subtype WORDs and rejects writes that change them.
+ * Checks the live game information block ({@link ClassicGameInfoRegion}) and the settings of the running game that follow it.
  */
 final class ClassicGameInfoRegionTest {
     /**
-     * The offsets of the game type WORD, the subtype WORD and the turns-per-second DWORD in the block.
+     * The offsets of the game type WORD, the subtype WORD and the turn rate DWORD in the block.
      */
     private static final int GAME_TYPE = 0x28;
     private static final int SUBTYPE = 0x2A;
     private static final int TURN_RATE = 0x2C;
+    /**
+     * The offsets of the game options the running game follows.
+     */
+    private static final int TEMPLATE_TYPE = 0x6D;
+    private static final int VICTORY = 0x75;
+    private static final int INITIAL_UNITS = 0x79;
+    private static final int ALLIES = 0x7C;
+    private static final int TEAMS = 0x7D;
+    private static final int CHEATS = 0x7E;
+    private static final int TOURNAMENT = 0x7F;
 
     private static final int SUBTYPE_VALUE = 3;
     private static final int CHANGED_VALUE = 0x7F;
 
-    private static @NotNull ClassicGameInfoRegion createRegion() {
-        return new ClassicGameInfoRegion(new ReplayHeaderBuilder().setGameType(GameTemplate.TYPE_TOP_VS_BOTTOM, SUBTYPE_VALUE).build());
+    private static final int MAP_SIZE = 64;
+    private static final int UNIT_CAPACITY = 16;
+
+    private static final int TWO_TEAMS = 2;
+    private static final int TWO_TEAM_SIZE = 4;
+    private static final int UNSUPPORTED_TEAMS = 9;
+
+    private static final int START_TURN_RATE = 8;
+    private static final int CHANGED_TURN_RATE = 12;
+    private static final int NETWORK_TURN_RATE = 24;
+
+    private static byte @NotNull [] createHeader() {
+        return new ReplayHeaderBuilder().setGameType(GameTemplate.TYPE_TOP_VS_BOTTOM, SUBTYPE_VALUE).build();
     }
 
+    private static @NotNull Game createGame() {
+        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]), 0);
+
+        game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
+        game.setSelection(new UnitSelection(game.getUnitSystem().requireUnitPool(), true, 0, 0));
+        game.getGameContext().setGameHeaderSection(createHeader());
+
+        return game;
+    }
+
+    private static @NotNull ScrTriggerContext createTriggers(int multiplayerSession) {
+        ScrTriggerContext triggers = new ScrTriggerContext();
+
+        triggers.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(),
+                                      new PlayerRelations(new int[PlayerTable.PLAYER_SLOTS], false, false, false),
+                                      new int[]{0, 0, multiplayerSession, 0, 0});
+
+        return triggers;
+    }
+
+    private static @NotNull ClassicGameInfoRegion createRegion(@NotNull Game game, int multiplayerSession) {
+        ScrTriggerContext triggers = createTriggers(multiplayerSession);
+        byte[] information = game.getGameContext().getGameInformation();
+
+        Assertions.assertNotNull(information);
+        game.setTriggerContext(triggers);
+
+        return new ClassicGameInfoRegion(information, game, triggers);
+    }
+
+
     @Test
-    void game_type_and_subtype_words_follow_the_game_header() {
-        ClassicGameInfoRegion region = createRegion();
+    void read_byte_should_give_the_game_type_and_subtype_words_of_the_game_header() {
+        ClassicGameInfoRegion region = new ClassicGameInfoRegion(createHeader());
 
         Assertions.assertEquals(GameTemplate.TYPE_TOP_VS_BOTTOM, region.readByte(GAME_TYPE));
         Assertions.assertEquals(0, region.readByte(GAME_TYPE + 1));
@@ -36,19 +102,121 @@ final class ClassicGameInfoRegionTest {
     }
 
     @Test
-    void write_that_changes_the_game_type_or_subtype_word_stops() {
-        ClassicGameInfoRegion region = createRegion();
+    void write_byte_should_store_every_byte_of_the_block() {
+        Game game = createGame();
+        ClassicGameInfoRegion region = createRegion(game, 1);
 
-        region.writeByte(SUBTYPE, SUBTYPE_VALUE);
+        for (int offset = 0; offset < region.getSize(); offset++) {
+            region.writeByte(offset, CHANGED_VALUE);
 
-        for (int offset = GAME_TYPE; offset < SUBTYPE + Short.BYTES; offset++) {
-            int changed = offset;
-
-            Assertions.assertThrows(UnsupportedOperationException.class, () -> region.writeByte(changed, CHANGED_VALUE));
+            Assertions.assertEquals(CHANGED_VALUE, region.readByte(offset));
         }
+    }
 
-        region.writeByte(TURN_RATE, CHANGED_VALUE);
+    @Test
+    void write_byte_should_change_the_options_of_the_running_game() {
+        Game game = createGame();
+        ClassicGameInfoRegion region = createRegion(game, 1);
 
-        Assertions.assertEquals(CHANGED_VALUE, region.readByte(TURN_RATE));
+        region.writeByte(TEMPLATE_TYPE, GameTemplate.TYPE_TOP_VS_BOTTOM);
+        region.writeByte(VICTORY, VictoryCondition.CAPTURE_THE_FLAG.getValue());
+        region.writeByte(ALLIES, 1);
+        region.writeByte(CHEATS, 1);
+        region.writeByte(TOURNAMENT, 1);
+
+        Assertions.assertEquals(GameTemplate.TYPE_TOP_VS_BOTTOM, game.getGameContext().getGameType());
+        Assertions.assertTrue(game.areCheatsEnabled());
+
+        ReplaySettings settings = Assertions.assertInstanceOf(ReplaySettings.class, game.getGameSettings());
+
+        Assertions.assertEquals(VictoryCondition.CAPTURE_THE_FLAG.getValue(), settings.getVictoryCondition());
+        Assertions.assertEquals(1, settings.getAlliesEnabled());
+        Assertions.assertEquals(1, settings.getTournamentMode());
+
+        region.writeByte(VICTORY, 0);
+        region.writeByte(CHEATS, 0);
+        region.writeByte(TOURNAMENT, 0);
+        region.writeByte(INITIAL_UNITS, 0);
+
+        GameSettings restored = game.getGameSettings();
+
+        Assertions.assertNotNull(restored);
+        Assertions.assertTrue(restored.usesMapSettings());
+        Assertions.assertFalse(game.areCheatsEnabled());
+    }
+
+    @Test
+    void write_byte_should_turn_a_multiplayer_game_into_a_team_game() {
+        Game game = createGame();
+        ClassicGameInfoRegion region = createRegion(game, 1);
+        ScrTriggerContext triggers = game.getTriggerContext();
+
+        Assertions.assertNotNull(triggers);
+
+        region.writeByte(TEAMS, TWO_TEAMS);
+
+        Assertions.assertTrue(game.isTeamGame());
+        Assertions.assertEquals(TWO_TEAM_SIZE, game.requireSelection().getTeamSize());
+        Assertions.assertNotNull(triggers.getTeamLeaders());
+
+        region.writeByte(TEAMS, UNSUPPORTED_TEAMS);
+
+        Assertions.assertEquals(0, game.requireSelection().getTeamSize());
+
+        region.writeByte(TEAMS, 0);
+
+        Assertions.assertFalse(game.isTeamGame());
+        Assertions.assertNull(triggers.getTeamLeaders());
+    }
+
+    @Test
+    void write_byte_should_not_turn_a_single_player_game_into_a_team_game() {
+        Game game = createGame();
+
+        createRegion(game, 0).writeByte(TEAMS, TWO_TEAMS);
+
+        Assertions.assertFalse(game.isTeamGame());
+        Assertions.assertEquals(0, game.requireSelection().getTeamSize());
+    }
+
+    @Test
+    void turn_rate_should_be_the_one_of_the_multiplayer_timing() {
+        Game game = createGame();
+        GameSpeed timing = new GameSpeed(GameSpeed.SPEED_COUNT - 1, 1, 0, 0);
+        ClassicGameInfoRegion region = createRegion(game, 1);
+        ScrTriggerContext triggers = game.getTriggerContext();
+
+        Assertions.assertNotNull(triggers);
+
+        timing.startSession(1, START_TURN_RATE, NETWORK_TURN_RATE);
+        triggers.setFrameTiming(timing);
+
+        int timeout = timing.getTimeouts()[0];
+
+        Assertions.assertEquals(START_TURN_RATE, region.readDword(TURN_RATE));
+
+        region.writeDword(TURN_RATE, CHANGED_TURN_RATE);
+
+        Assertions.assertEquals(CHANGED_TURN_RATE, timing.getTurnRate());
+        Assertions.assertEquals(timeout, timing.getTimeouts()[0], "The timeouts take the turn rate at the next fill.");
+
+        timing.setTurnRate(NETWORK_TURN_RATE);
+
+        Assertions.assertEquals(NETWORK_TURN_RATE, region.readDword(TURN_RATE));
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_options_of_the_running_game() throws IOException {
+        Game game = createGame();
+        ClassicGameInfoRegion source = createRegion(createGame(), 1);
+        ClassicGameInfoRegion target = createRegion(game, 1);
+
+        source.writeByte(CHEATS, 1);
+        source.writeByte(TEAMS, TWO_TEAMS);
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertTrue(game.areCheatsEnabled());
+        Assertions.assertTrue(game.isTeamGame());
+        Assertions.assertEquals(TWO_TEAM_SIZE, game.requireSelection().getTeamSize());
     }
 }

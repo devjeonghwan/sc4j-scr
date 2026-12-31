@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -190,7 +191,7 @@ public final class ReplayInitialization {
     private final int localPlayer;
     private final int comparisonMask;
     private int triggerLocalPlayer;
-    private int localSelectionSlot;
+    private final @NotNull LocalPlayerIds localPlayerIds;
 
     private final @NotNull RuntimeRandom runtimeRandom;
     private final int musicPlayer;
@@ -252,7 +253,7 @@ public final class ReplayInitialization {
         this.localPlayer        = this.live ? liveLocalPlayer : PlayerTable.PLAYABLE_PLAYER_SLOTS;
         this.comparisonMask     = this.live ? 1 << this.localPlayer : 0;
         this.triggerLocalPlayer = this.localPlayer;
-        this.localSelectionSlot = this.localPlayer;
+        this.localPlayerIds     = new LocalPlayerIds(this.localPlayer, this.localPlayer);
 
         if (header.getPlayers().size() < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             throw Exceptions.newIllegalArgumentException("The native replay header requires eight player records.");
@@ -286,7 +287,7 @@ public final class ReplayInitialization {
         this.frameTiming     = this.live
                                ? new GameSpeed(header.getSpeed(), 1, 0, speedOverrideIndex)
                                : GameSpeed.createPristineReplay(speedOverrideIndex);
-        this.creationContext = new UnitCreationContext(false, true, true, !this.live, this.localPlayer);
+        this.creationContext = new UnitCreationContext(false, true, true, !this.live, this.localPlayerIds);
 
         this.multiplayerSession = multiplayerSession;
         this.teamSlotRaces      = null;
@@ -397,7 +398,8 @@ public final class ReplayInitialization {
                                                          localSelectionSlot);
         }
 
-        this.localSelectionSlot = localSelectionSlot;
+        this.localPlayerIds.setLocalHuman(localSelectionSlot);
+        this.localPlayerIds.restoreActive();
     }
 
     /**
@@ -560,6 +562,6 @@ public final class ReplayInitialization {
             teamSize = StartingUnitLoader.TeamStart.resolveTeamSize(this.header.getSettings().getTeamsEnabled());
         }
 
-        return new UnitSelection(unitPool, true, teamSize, this.localSelectionSlot);
+        return new UnitSelection(unitPool, true, teamSize, this.localPlayerIds);
     }
 }

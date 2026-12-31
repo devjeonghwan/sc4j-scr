@@ -61,7 +61,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -5098,7 +5097,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                              @NotNull InterfaceAssets loaded,
                              float viewLeft, float viewTop, float viewWidth, float viewHeight) throws IOException {
         ScrGameView view = model.getView();
-        GameMap map = view.getMap();
+        int mapWidth = view.getShownMapWidth();
+        int mapHeight = view.getShownMapHeight();
 
         if (!this.timers.isArmed(this.minimapPings, MINIMAP_REFRESH_TIMER)) {
             this.armMinimapTimers((int) this.sceneClock.getAsLong());
@@ -5107,8 +5107,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // A multiplayer game refreshes after every turn step; a frame can run without one.
         boolean turn = this.multiplayerGame && view.getTurnCount() != this.minimapTurn;
 
-        if (this.minimapImage == null || this.minimapRefresh || turn || this.minimapWidth != map.getWidth() ||
-            this.minimapHeight != map.getHeight() || this.minimapState != view) {
+        if (this.minimapImage == null || this.minimapRefresh || turn || this.minimapWidth != mapWidth ||
+            this.minimapHeight != mapHeight || this.minimapState != view) {
             // Whether a unit blinked during this dot pass (every listed blink still has a nonzero count).
             this.minimapBlinked = !this.minimapBlinks.isEmpty();
 
@@ -5124,8 +5124,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.uploadMinimapLayers(image);
 
             this.minimapImage   = image;
-            this.minimapWidth   = map.getWidth();
-            this.minimapHeight  = map.getHeight();
+            this.minimapWidth   = mapWidth;
+            this.minimapHeight  = mapHeight;
             this.minimapState   = view;
             this.minimapRefresh = false;
             this.minimapTurn    = view.getTurnCount();

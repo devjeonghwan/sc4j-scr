@@ -155,9 +155,7 @@ public final class UnitTurret {
         sprite.clearImages();
         sprite.setMainImage(null);
 
-        if (!this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Turret destruction could not unlink its sprite row.");
-        }
+        this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite);
 
         turret.setSprite(null);
     }

@@ -977,9 +977,10 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private void runTurnStep() {
         int currentFrame = this.game.getCurrentFrame();
         boolean turnStep = this.timing.takeFrameBudget();
+        boolean commandsProcessed = turnStep;
 
         if (this.replayCommands) {
-            this.selectReplayBlock(currentFrame);
+            commandsProcessed = this.selectReplayBlock(currentFrame);
         } else if (turnStep) {
             this.selectLiveCommands(currentFrame);
         } else {
@@ -997,12 +998,22 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             this.startupTurnPending = false;
 
             this.runDueCommands(Math.min(startupEnd, this.dueCommands.size()));
+
+            if (!this.replayCommands) {
+                this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+            }
+
             this.exchangeLoopbackTurn();
             this.game.incrementTurnCount();
             this.updateSyncRecord();
         }
 
         this.runDueCommands(this.dueCommands.size());
+
+        if (commandsProcessed) {
+            this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+        }
+
         this.saveAtSavePoints(Integer.MAX_VALUE);
 
         this.commandIndex = this.dueEnd;
@@ -1251,10 +1262,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * loading one runs from the buffer image.
      *
      * @param currentFrame the frame counter
+     * @return {@code true} if a loaded frame runs, {@code false} otherwise
      */
-    private void selectReplayBlock(int currentFrame) {
+    private boolean selectReplayBlock(int currentFrame) {
         if (this.blockFrame > currentFrame) {
-            return;
+            return false;
         }
 
         try {
@@ -1269,18 +1281,18 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
                 this.loadedCommands.clear();
 
                 if (!this.blockPending) {
-                    return;
+                    return false;
                 }
 
                 this.blockEnd = this.commandIndex + this.commandBuffer.getCount();
 
                 if (this.blockFrame > currentFrame) {
-                    return;
+                    return false;
                 }
             }
 
             if (!this.blockPending) {
-                return;
+                return false;
             }
 
             this.blockPending = false;
@@ -1288,6 +1300,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             this.commandBuffer.run(this.blockFrame, this.dueCommands);
             this.dueIndex = 0;
             this.dueEnd   = this.blockEnd;
+
+            return true;
         } finally {
             this.commandBuffer.release();
         }

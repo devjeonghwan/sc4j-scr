@@ -74,7 +74,10 @@ public final class ReplayHeaderBuilder {
      * The offset of the game subtype WORD.
      */
     public static final int GAME_SUBTYPE_OFFSET = 0x3E;
-    private static final int TURN_RATE_OFFSET = 0x40;
+    /**
+     * The offset of the turn rate DWORD.
+     */
+    public static final int TURN_RATE_OFFSET = 0x40;
     private static final int TILESET_OFFSET = 0x44;
     /**
      * The offset of the game information BYTE that is set in a written replay.
@@ -95,7 +98,7 @@ public final class ReplayHeaderBuilder {
     /**
      * The offset of the game options block; it starts with the type and subtype WORDs.
      */
-    private static final int GAME_OPTIONS_OFFSET = 0x81;
+    public static final int GAME_OPTIONS_OFFSET = 0x81;
     /**
      * The size of the game options block.
      */

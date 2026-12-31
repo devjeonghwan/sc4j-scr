@@ -106,14 +106,14 @@ public final class SpritePool {
 
     /**
      * Decodes the map row of a sprite's y coordinate: the coordinate read as a signed WORD, divided by the tile size and clamped to the rows of the
-     * map.
+     * map and to the {@link GameMap#MAXIMUM_DIMENSION} row lists.
      *
      * @param y         the y coordinate in pixels
      * @param mapHeight the map height in tiles
-     * @return the row, from {@code 0} through {@code mapHeight - 1} for a positive map height
+     * @return the row, from {@code 0} through {@code mapHeight - 1} for a positive map height, and {@code 0} for none
      */
     public static int decodeRow(int y, int mapHeight) {
-        return Math.max(0, Math.min((short) y / TerrainTileset.TILE_SIZE, mapHeight - 1));
+        return Math.max(0, Math.min((short) y / TerrainTileset.TILE_SIZE, Math.min(mapHeight, GameMap.MAXIMUM_DIMENSION) - 1));
     }
 
     /**
@@ -688,22 +688,17 @@ public final class SpritePool {
      * Moves a sprite: sets its position, moves it to the row list of the new row when the row changes and requests a redraw of its images. A
      * position equal to the current one changes nothing. A freed sprite of the extended block ({@link #expandFreeList}) that changes its row
      * leaves the free list and is allocated again.
+     * <p>
+     * The rows are decoded with the given map height; when it changed since the sprite was linked, the sprite leaves the row list it is linked in.
      *
      * @param sprite    the allocated sprite
      * @param positionX the new x coordinate in pixels, truncated to an unsigned WORD
      * @param positionY the new y coordinate in pixels, truncated to an unsigned WORD
-     * @param mapHeight the map height in tiles, from {@code 1} through {@link GameMap#MAXIMUM_DIMENSION}
-     * @throws IllegalStateException         if the sprite is not usable storage of this pool
-     * @throws IllegalArgumentException      if the map height is not positive or exceeds the row lists
-     * @throws UnsupportedOperationException if the row changes and the sprite is not in the row list of its old position
+     * @param mapHeight the map height in tiles
+     * @throws IllegalStateException if the sprite is not usable storage of this pool
      */
     public void relocate(@NotNull Sprite sprite, int positionX, int positionY, int mapHeight) {
         int poolIndex = this.requireUsable(sprite);
-
-        if (mapHeight <= 0 || mapHeight > GameMap.MAXIMUM_DIMENSION) {
-            throw Exceptions.newIllegalArgumentException("Native sprite relocation requires a map height from 1 through {0} tiles, not {1}.",
-                                                         GameMap.MAXIMUM_DIMENSION, mapHeight);
-        }
 
         positionX &= WORD_MASK;
         positionY &= WORD_MASK;
@@ -720,14 +715,12 @@ public final class SpritePool {
         int nextRow = decodeRow(positionY, mapHeight);
 
         if (previousRow != nextRow) {
-            if (!this.pool.isAllocated(poolIndex)) {
+            if (this.pool.isAllocated(poolIndex)) {
+                this.detachFromRow(poolIndex);
+            } else {
                 SpriteSlotPolicy.withdraw(this.freeSlots, poolIndex + 1);
 
                 this.allocator.restoreAllocated(poolIndex);
-            } else if (this.rowIndices.get(poolIndex) == previousRow) {
-                this.detachFromRow(poolIndex, previousRow);
-            } else {
-                throw Exceptions.newUnsupportedOperationException("Native sprite row links no longer match the decoded position.");
             }
 
             this.attachToRow(sprite, nextRow);
@@ -761,43 +754,29 @@ public final class SpritePool {
     }
 
     /**
-     * Frees a sprite whose last image ended: unlinks it from the row list of its position, clears its row links and frees its slot
+     * Frees a sprite whose last image ended: unlinks it from its row list, clears its row links and frees its slot
      * ({@link #recycleFailedInitialization}). A sprite of the extended block that a free-list commit already freed stays free.
      *
-     * @param sprite    the sprite whose last image ended
-     * @param mapHeight the map height in tiles
-     * @return {@code true} if the sprite was freed, {@code false} if the row of its position is outside the row lists
-     * @throws IllegalStateException if the sprite is not usable storage of this pool, still has images or is not linked in its decoded row, or the map height is not positive
+     * @param sprite the sprite whose last image ended
+     * @throws IllegalStateException if the sprite is not usable storage of this pool or still has images
      */
-    public boolean recycleEmptySprite(@NotNull Sprite sprite, int mapHeight) {
+    public void recycleEmptySprite(@NotNull Sprite sprite) {
         int poolIndex = this.requireUsable(sprite);
 
-        if (!sprite.getImages().isEmpty() || mapHeight <= 0) {
-            throw Exceptions.newIllegalStateException("Native sprite retirement requires an empty image list and established map height.");
-        }
-
-        int rowIndex = decodeRow(sprite.getY(), mapHeight);
-
-        if (rowIndex >= GameMap.MAXIMUM_DIMENSION) {
-            return false;
+        if (!sprite.getImages().isEmpty()) {
+            throw Exceptions.newIllegalStateException("Native sprite retirement requires an empty image list.");
         }
 
         if (!this.pool.isAllocated(poolIndex)) {
-            return true;
+            return;
         }
 
-        if (this.rowIndices.get(poolIndex) != rowIndex) {
-            throw Exceptions.newIllegalStateException("The retiring sprite is not linked in its decoded native row.");
-        }
-
-        this.detachFromRow(poolIndex, rowIndex);
+        this.detachFromRow(poolIndex);
 
         this.previousRowIndices.set(poolIndex, -1);
         this.nextRowIndices.set(poolIndex, -1);
 
         this.recycleFailedInitialization(sprite);
-
-        return true;
     }
 
     /**
@@ -914,12 +893,17 @@ public final class SpritePool {
 
     /**
      * Detaches an allocated sprite from the row list it is linked in: the row head and tail move past it, its neighbors are linked to each other and
-     * its row becomes {@code -1}. Its own row links keep their values.
+     * its row becomes {@code -1}. Its own row links keep their values. A sprite in no row list stays as it is.
      *
      * @param poolIndex the storage index of the sprite
-     * @param rowIndex  the row the sprite is linked in
      */
-    private void detachFromRow(int poolIndex, int rowIndex) {
+    private void detachFromRow(int poolIndex) {
+        int rowIndex = this.rowIndices.get(poolIndex);
+
+        if (rowIndex < 0) {
+            return;
+        }
+
         int previousIndex = this.previousRowIndices.get(poolIndex);
         int nextIndex = this.nextRowIndices.get(poolIndex);
 

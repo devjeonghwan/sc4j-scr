@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -153,8 +154,10 @@ public final class SpriteDrawOrder {
         int firstRow = Math.max(0, cameraRow - ROW_MARGIN);
         int lastRow = cameraRow + viewHeight + ROW_MARGIN;
 
-        if (lastRow >= mapHeight) {
-            lastRow = mapHeight - 1;
+        int rowCount = Math.min(mapHeight, GameMap.MAXIMUM_DIMENSION);
+
+        if (lastRow >= rowCount) {
+            lastRow = rowCount - 1;
         }
 
         this.heapCount = 0;

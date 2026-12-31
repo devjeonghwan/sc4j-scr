@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.path;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -421,12 +420,12 @@ public final class PathObstacleCollector {
         this.bounds[BOUND_RIGHT]  = (short) (positionX + SEARCH_RADIUS);
         this.bounds[BOUND_BOTTOM] = (short) (positionY + SEARCH_RADIUS);
 
-        if (this.bounds[BOUND_RIGHT] >= game.getMap().getWidth() * TerrainTileset.TILE_SIZE) {
-            this.bounds[BOUND_RIGHT] = (short) (game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1);
+        if (this.bounds[BOUND_RIGHT] >= game.getMap().getPixelWidth()) {
+            this.bounds[BOUND_RIGHT] = (short) (game.getMap().getPixelWidth() - 1);
         }
 
-        if (this.bounds[BOUND_BOTTOM] >= game.getMap().getHeight() * TerrainTileset.TILE_SIZE) {
-            this.bounds[BOUND_BOTTOM] = (short) (game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1);
+        if (this.bounds[BOUND_BOTTOM] >= game.getMap().getPixelHeight()) {
+            this.bounds[BOUND_BOTTOM] = (short) (game.getMap().getPixelHeight() - 1);
         }
 
         if ((directionMask & (PathDirections.NORTHEAST | PathDirections.NORTHWEST | PathDirections.CARDINAL_UP)) == 0) {

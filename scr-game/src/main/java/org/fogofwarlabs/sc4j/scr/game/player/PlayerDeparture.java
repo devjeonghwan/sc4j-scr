@@ -304,7 +304,7 @@ public final class PlayerDeparture {
 
         Player player = this.game.getPlayerTable().requirePlayer(owner);
 
-        if (settings instanceof ReplaySettings replaySettings && replaySettings.getTeamsEnabled() != 0) {
+        if (this.game.isTeamGame()) {
             // The team branch: every slot of the owner's force leaves, from the last playable slot down.
             for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS - 1; slot >= 0; slot--) {
                 Player member = this.game.getPlayerTable().requirePlayer(slot);

@@ -869,10 +869,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     @Nullable PlayerRelations relations;
     @Nullable ComputerPlayerPhase computerPhase;
     /**
-     * The local player DWORD, whose triggers present text, sounds, transmissions and view changes; outside the hash, as it differs between machines
-     * and between a live game and its replay.
+     * The player IDs of the local machine, whose local player's triggers present text, sounds, transmissions and view changes; outside the hash, as
+     * they differ between machines and between a live game and its replay.
      */
-    int localPlayer;
+    private @NotNull LocalPlayerIds localPlayerIds;
     /**
      * The initially active bytes of players {@code 0}-{@code 7}, nonzero for a player the active-player walk visited when the
      * classic trigger players were bound.
@@ -1012,7 +1012,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.accountingSnapshot  = null;
         this.relations           = null;
         this.computerPhase       = null;
-        this.localPlayer         = 0;
+        this.localPlayerIds      = new LocalPlayerIds(0, 0);
         this.initiallyActive     = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.decodedSessionState = 0;
         this.multiplayerSession  = 0;
@@ -1230,7 +1230,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private void displayMessage(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull String text) {
         Game current = this.world;
 
-        if (current == null || player.getIndex() != this.localPlayer) {
+        if (current == null || player.getIndex() != this.getLocalPlayer()) {
             return;
         }
 
@@ -1447,7 +1447,23 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @return the local player DWORD of trigger evaluation, whose triggers present text, sounds, transmissions and view changes ({@code 8} when no player is local)
      */
     public int getLocalPlayer() {
-        return this.localPlayer;
+        return this.localPlayerIds.getLocalPlayer();
+    }
+
+    /**
+     * @return the player IDs of the local machine, whose local player is the one of trigger evaluation
+     */
+    public @NotNull LocalPlayerIds getLocalPlayerIds() {
+        return this.localPlayerIds;
+    }
+
+    /**
+     * Sets the player IDs whose local player trigger evaluation reads. Call it before {@link #initializeEvaluation}, which sets the local player.
+     *
+     * @param localPlayerIds the player IDs of the game's local machine
+     */
+    public void setLocalPlayerIds(@NotNull LocalPlayerIds localPlayerIds) {
+        this.localPlayerIds = localPlayerIds;
     }
 
     /**
@@ -1570,6 +1586,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         this.teamLeaders = distinctLeaders;
+    }
+
+    /**
+     * @return the leader slots of forces {@code 1}-{@code 4} the active-player walk visits, {@code -1} for none, or {@code null} without leaders
+     */
+    public int @Nullable [] getTeamLeaders() {
+        return this.teamLeaders;
     }
 
     /**
@@ -1989,7 +2012,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param positionY the vertical map position in pixels
      */
     public void pingMinimap(int player, int positionX, int positionY) {
-        if (player == this.localPlayer) {
+        if (player == this.getLocalPlayer()) {
             this.events.add(TriggerEvents.MINIMAP_PING, positionX, positionY, 0);
         }
     }
@@ -2013,7 +2036,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param path        the sound file path
      */
     void playSound(int player, int stringIndex, byte @NotNull [] path) {
-        if (this.replayObservation || player != this.localPlayer) {
+        if (this.replayObservation || player != this.getLocalPlayer()) {
             return;
         }
 
@@ -2029,7 +2052,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param forced whether the display is forced, as the always-display flag of the action
      */
     public void displayText(int player, @NotNull String text, boolean forced) {
-        if (player != this.localPlayer) {
+        if (player != this.getLocalPlayer()) {
             return;
         }
 
@@ -2050,7 +2073,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param milliseconds the talking duration in milliseconds
      */
     public void showTalkingPortrait(int player, int unitType, int milliseconds) {
-        if (player == this.localPlayer) {
+        if (player == this.getLocalPlayer()) {
             this.events.add(TriggerEvents.TRANSMISSION, unitType & WORD_MASK, TriggerEvents.NO_POSITION, TriggerEvents.NO_POSITION, milliseconds);
         }
     }
@@ -2065,7 +2088,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public void setUnitSpeechMuted(int player, boolean muted) {
         this.events.add(muted ? TriggerEvents.UNIT_SPEECH_MUTE : TriggerEvents.UNIT_SPEECH_UNMUTE, player, 0, 0);
 
-        if (this.world != null && player == this.localPlayer) {
+        if (this.world != null && player == this.getLocalPlayer()) {
             this.world.getInterfaceLink().getLocalInterface().setUnitSpeechMuted(muted ? 1 : 0);
         }
     }
@@ -2108,7 +2131,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     void applyAllianceChange(@NotNull Game world, int player) {
         world.getTriggerUnitActions().clearAlliedOrderTargets(player);
 
-        if (player == this.localPlayer) {
+        if (player == this.getLocalPlayer()) {
             world.getSelectionImages().updateLocalRelations();
         }
     }
@@ -2494,8 +2517,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * milliseconds, so the consumer of {@link TriggerEvents#TRANSMISSION} reports it between frames; it is not recorded in replays.
      */
     public void completeTransmission() {
-        if (this.localPlayer >= 0 && this.localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            this.completeTransmission(this.localPlayer);
+        int localPlayer = this.getLocalPlayer();
+
+        if (localPlayer >= 0 && localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            this.completeTransmission(localPlayer);
         }
     }
 
@@ -2533,11 +2558,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             return;
         }
 
-        if (this.localPlayer < 0 || this.localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            throw Exceptions.newUnsupportedOperationException("Transmission skip for local player {0} requires a trigger player.", this.localPlayer);
+        int localPlayer = this.getLocalPlayer();
+
+        if (localPlayer < 0 || localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            throw Exceptions.newUnsupportedOperationException("Transmission skip for local player {0} requires a trigger player.", localPlayer);
         }
 
-        for (ScrRunningTrigger record : this.playerRecords[this.localPlayer]) {
+        for (ScrRunningTrigger record : this.playerRecords[localPlayer]) {
             if ((record.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) == 0 ||
                 (record.executionFlags & TriggerFlags.EXECUTION_WAIT_SKIPPING_DISABLED) != 0) {
                 continue;
@@ -2545,7 +2572,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
             record.executionFlags |= TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS;
 
-            this.endWait(this.localPlayer);
+            this.endWait(localPlayer);
 
             if (this.world != null) {
                 this.world.getInterfaceLink().getMessageLines().clearTriggerText();
@@ -2566,8 +2593,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         this.centerViewPending = false;
 
-        if (this.localPlayer >= 0 && this.localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            this.endWait(this.localPlayer);
+        int localPlayer = this.getLocalPlayer();
+
+        if (localPlayer >= 0 && localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            this.endWait(localPlayer);
         }
     }
 
@@ -3120,8 +3149,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.decodedSessionState           = controls[CONTROL_SESSION_STATE];
         this.multiplayerSession            = controls[CONTROL_MULTIPLAYER_SESSION];
         this.resultFlags                   = controls[CONTROL_RESULT_FLAGS];
-        this.localPlayer                   = controls[CONTROL_LOCAL_PLAYER];
         this.evaluationControlsInitialized = true;
+
+        this.localPlayerIds.setLocalPlayer(controls[CONTROL_LOCAL_PLAYER]);
     }
 
     /**
@@ -3181,7 +3211,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeBoolean(this.replayObservation);
         writer.writeInt(this.instructionLimit);
 
-        writer.writeInt(this.localPlayer);
         writer.writeBytes(this.initiallyActive);
         writer.writeInt(this.decodedSessionState);
         writer.writeInt(this.multiplayerSession);
@@ -3263,7 +3292,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.replayObservation         = reader.readBoolean();
         this.instructionLimit          = reader.readInt();
 
-        this.localPlayer = reader.readInt();
         reader.readBytes(this.initiallyActive);
         this.decodedSessionState = reader.readInt();
         this.multiplayerSession  = reader.readInt();

@@ -43,6 +43,7 @@ import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
 import org.fogofwarlabs.sc4j.scr.game.combat.*;
@@ -1021,19 +1022,34 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the game options the world was started with, or {@code null} when not established
+     * @return the game options of the running game, or {@code null} when not established
      */
     public @Nullable GameSettings getGameSettings() {
         return this.gameSettings;
     }
 
     /**
-     * Sets the game options the world was started with (the game-option block, for example the victory condition).
+     * Sets the game options of the running game (the game-option block, for example the victory condition).
      *
      * @param gameSettings the established options
      */
     public void setGameSettings(@NotNull GameSettings gameSettings) {
         this.gameSettings = gameSettings;
+    }
+
+    /**
+     * Tests whether the running game is a team game: its teams option is set, and it is no live game without a multiplayer session.
+     *
+     * @return {@code true} if the game is a team game, {@code false} otherwise
+     */
+    public boolean isTeamGame() {
+        if (!(this.gameSettings instanceof ReplaySettings settings) || settings.getTeamsEnabled() == 0) {
+            return false;
+        }
+
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        return triggers == null || this.isReplayPlayback() || triggers.getMultiplayerSession() != 0;
     }
 
     /**
@@ -3174,21 +3190,21 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.map.getHeight());
         hash.mix(this.map.getTileset());
 
-        for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+        for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
             hash.mix(this.map.getSharedTileId(tileIndex));
         }
 
         hash.mixBoolean(this.map.hasTileFlags());
-        hash.mix(this.map.hasOverlayTiles() ? this.map.getTileCount() : -1);
+        hash.mix(this.map.hasOverlayTiles() ? this.map.getStoredTileCount() : -1);
 
         if (this.map.hasOverlayTiles()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getOverlayTileId(tileIndex));
             }
         }
 
         if (this.map.hasTileFlags()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileFlagCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getTileFlags(tileIndex) & ~MapTileFlags.TEMPORARY_CREEP);
             }
         }

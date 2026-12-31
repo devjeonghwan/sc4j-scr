@@ -281,8 +281,8 @@ public final class UnitCloaking {
         int upper = (short) (sprite.getY() - range);
         int right = (short) (sprite.getX() + range);
         int lower = (short) (sprite.getY() + range);
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         if (left < 0) {
             left = 0;

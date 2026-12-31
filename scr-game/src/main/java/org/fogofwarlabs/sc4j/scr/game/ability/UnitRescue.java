@@ -124,15 +124,15 @@ public final class UnitRescue {
     }
 
     /**
-     * Plays the rescue feedback: outside replays, for a unit of the local player (replay observation has local player {@code 8}, so no unit matches),
-     * the sprite flashes and the rescue sound of the local player's race plays at the unit.
+     * Plays the rescue feedback: outside replays, for a unit of the local player, the sprite flashes and the rescue sound of the local player's race
+     * plays at the unit.
      *
      * @param unit the rescued unit that executed the order
      */
     private void playRescueSound(@NotNull Unit unit) {
         UnitCreationContext context = this.game.getUnitSystem().getUnitCreationContext();
 
-        if (context == null || unit.getOwnerIndex() != context.getLocalPlayer()) {
+        if (this.game.isReplayPlayback() || context == null || unit.getOwnerIndex() != context.getLocalPlayer()) {
             return;
         }
 

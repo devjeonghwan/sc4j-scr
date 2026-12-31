@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.save.section;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.UncheckedIOException;
@@ -42,7 +43,7 @@ public final class GameInformationSection {
     /**
      * The offset of the game information in the replay header.
      */
-    public static final int HEADER_GAME_INFORMATION = 0x14;
+    public static final int HEADER_GAME_INFORMATION = GameContext.GAME_INFORMATION_OFFSET;
 
     private static final int FORMAT_OFFSET = 0x00;
     private static final int VERSION_OFFSET = 0x02;
@@ -66,12 +67,12 @@ public final class GameInformationSection {
      */
     public static byte @NotNull [] write(@NotNull Game game, int saveGameId, int sessionPlayers, int computers) {
         ByteBuffer section = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN);
-        byte[] header = SaveGameUtils.require(game.getGameContext().getGameHeaderSection(), "game header");
+        byte[] information = SaveGameUtils.require(game.getGameContext().getGameInformation(), "game header");
 
         section.putShort(FORMAT_OFFSET, (short) FORMAT);
         section.putShort(VERSION_OFFSET, (short) VERSION);
         section.putInt(RANDOM_STATE, game.getRandom().getState());
-        section.put(GAME_INFORMATION, header, HEADER_GAME_INFORMATION, GAME_INFORMATION_SIZE);
+        section.put(GAME_INFORMATION, information);
         section.putInt(SAVE_STATE, 0);
         section.putInt(SAVE_GAME_ID, saveGameId);
         section.put(SESSION_PLAYERS, (byte) sessionPlayers);

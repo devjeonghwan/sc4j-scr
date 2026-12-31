@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
@@ -191,7 +190,7 @@ public final class UnitPowerups {
         this.game.getUnitPositioning().find(powerup,
                                             positionX, positionY,
                                             0, 0,
-                                            (short) (map.getWidth() * TerrainTileset.TILE_SIZE), (short) (map.getHeight() * TerrainTileset.TILE_SIZE),
+                                            (short) map.getPixelWidth(), (short) map.getPixelHeight(),
                                             false,
                                             position);
         this.game.getUnitPositioning().move(powerup, position[UnitPositioning.X_INDEX], position[UnitPositioning.Y_INDEX]);

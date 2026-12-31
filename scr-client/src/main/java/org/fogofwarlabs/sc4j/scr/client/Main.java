@@ -121,6 +121,8 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -2140,7 +2142,7 @@ public final class Main implements PresentationSink {
     private @NotNull String @Nullable [] getScoreForceNames() {
         ClientSession current = this.requireSession();
         GameSettings settings = current.getView().getGameSettings();
-        boolean teamGame = settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0;
+        boolean teamGame = current.getGame().isTeamGame();
 
         if (settings == null || this.consoleView == null ||
             !teamGame && (settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0)) {
@@ -4240,7 +4242,9 @@ public final class Main implements PresentationSink {
 
             GameMap map = loadedSession.getView().getMap();
             IntUnaryOperator tileIds = loadedSession.getView().createTileReader();
-            int[] tiles = new int[map.getWidth() * map.getHeight()];
+            int mapWidth = loadedSession.getView().getShownMapWidth();
+            int mapHeight = loadedSession.getView().getShownMapHeight();
+            int[] tiles = new int[mapWidth * mapHeight];
 
             for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
                 tiles[tileIndex] = tileIds.applyAsInt(tileIndex);
@@ -4249,7 +4253,7 @@ public final class Main implements PresentationSink {
             loadedRenderer = new WorldRenderer(this.requireHostWindow().getGraphicsDevice());
             loadedRenderer.loadMap(this.requireClientContext().getResources(),
                                    loadedSession.getGameData().getGameDefinition().getContentDefinition(),
-                                   map.getTileset(), map.getWidth(), map.getHeight(), tiles);
+                                   map.getTileset(), mapWidth, mapHeight, tiles);
 
             int loadedFrameCount = 0;
 
@@ -5934,6 +5938,11 @@ public final class Main implements PresentationSink {
             CommandCard.Perspective perspective = this.consoleReplayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
             GameSpeed timing = this.requireSession().getFrameTiming();
 
+            if (this.requireSession().isLive()) {
+                this.consolePlayer = this.requireSession().getLocalPlayer();
+                this.requireConsoleModel().changeOwnLocalPlayer(this.consolePlayer);
+            }
+
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
 
             GameScreen screen = this.getGameScreen();
@@ -6177,8 +6186,8 @@ public final class Main implements PresentationSink {
         float scale = this.minimapPlacement[ConsoleView.MINIMAP_SCREEN_SCALE_INDEX];
         int clipLeft = (int) Math.floor(left);
         int clipTop = (int) Math.floor(top);
-        int clipRight = (int) Math.ceil(left + gameView.getMap().getWidth() * TerrainTileset.TILE_SIZE * scale);
-        int clipBottom = (int) Math.ceil(top + gameView.getMap().getHeight() * TerrainTileset.TILE_SIZE * scale);
+        int clipRight = (int) Math.ceil(left + gameView.getShownMapWidth() * TerrainTileset.TILE_SIZE * scale);
+        int clipBottom = (int) Math.ceil(top + gameView.getShownMapHeight() * TerrainTileset.TILE_SIZE * scale);
 
         interfaceRenderer.setClip(clipLeft, clipTop, clipRight - clipLeft, clipBottom - clipTop);
         painter.setSpace(left, top, scale, this.gameViewport.getScale());
@@ -7084,14 +7093,19 @@ public final class Main implements PresentationSink {
         boolean positioned = event.getSound() != CommandErrorEvents.Sound.ERROR && event.getSound() != CommandErrorEvents.Sound.ERROR_MESSAGE &&
                              event.getSound() != CommandErrorEvents.Sound.NONE;
 
+        LocalPlayerIds ids = live.getPresentation().getInterfaceLink().getLocalPlayerIds();
+        // Only the errors of the local human's commands show a text.
+        boolean shown = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER || ids.getActiveHuman() == ids.getLocalHuman();
+        int textId = shown ? event.getTextId() : CommandInput.NO_TEXT;
+
         if (unit == null || !positioned) {
-            this.showCommandFeedback(live, event.getTextId(), soundName, race);
+            this.showCommandFeedback(live, textId, soundName, race);
 
             return;
         }
 
-        if (this.consoleView != null) {
-            this.consoleView.showStatus(this.consoleView.getText().getString(live.getView(), event.getTextId()));
+        if (this.consoleView != null && textId != CommandInput.NO_TEXT) {
+            this.consoleView.showStatus(this.consoleView.getText().getString(live.getView(), textId));
         }
 
         UnitSpeech speech = this.unitSpeech;
@@ -7260,7 +7274,7 @@ public final class Main implements PresentationSink {
         ScrGameView state = this.requireSession().getView();
         GameMap map = state.getMap();
 
-        if (positionX >= map.getWidth() * TerrainTileset.TILE_SIZE || positionY >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+        if (positionX >= map.getPixelWidth() || positionY >= map.getPixelHeight()) {
             return;
         }
 
@@ -7349,8 +7363,8 @@ public final class Main implements PresentationSink {
                     // The local view holds the game screen size supplied before the step (supplyLocalView).
                     LocalView view = this.requireSession().getPresentation().getInterfaceLink().getLocalView();
                     GameMap map = this.requireSession().getView().getMap();
-                    int x = view.calculateScrollTargetX(first, map.getWidth() * TerrainTileset.TILE_SIZE);
-                    int y = view.calculateScrollTargetY(second, map.getHeight() * TerrainTileset.TILE_SIZE);
+                    int x = view.calculateScrollTargetX(first, map.getPixelWidth());
+                    int y = view.calculateScrollTargetY(second, map.getPixelHeight());
                     ClientSession live = this.requireSession();
 
                     this.cameraDriver.startCenterView(x, y, live::completeCenterView);

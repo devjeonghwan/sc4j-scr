@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -294,6 +295,9 @@ final class WorldInterfaceTest {
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
             WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
+
+            // The game's local human is the player whose commands the interface gives.
+            game.getInterfaceLink().setLocalPlayerIds(new LocalPlayerIds(0, 0));
 
             UnitPicker picker = new UnitPicker(new ScrGameView(game));
 

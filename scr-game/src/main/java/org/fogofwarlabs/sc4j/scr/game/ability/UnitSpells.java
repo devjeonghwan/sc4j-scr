@@ -2440,11 +2440,11 @@ public final class UnitSpells {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         int horizontal = UnitPositioning.clampCoordinate(positionX,
                                                          units.getDimensionLeft(type), units.getDimensionRight(type),
-                                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                         this.game.getMap().getPixelWidth(),
                                                          0);
         int vertical = UnitPositioning.clampCoordinate(positionY,
                                                        units.getDimensionUp(type), units.getDimensionDown(type),
-                                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelHeight(),
                                                        UnitPositioning.MAP_BOTTOM_MARGIN);
         UnitCreationContext context = this.game.getUnitSystem().requireUnitCreationContext();
         Unit unit = this.game.getUnitStorageConstructor().create(context,

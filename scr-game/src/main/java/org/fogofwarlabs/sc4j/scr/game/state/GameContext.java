@@ -60,6 +60,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The pauses every player starts with ({@link #getContextPauses()}).
      */
     public static final int INITIAL_PAUSES = 3;
+    /**
+     * The offset of the game information block in the game header.
+     */
+    public static final int GAME_INFORMATION_OFFSET = 0x14;
 
     /**
      * The lobby color byte that names no color ({@link #getContextLobbyColors()}).
@@ -205,6 +209,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
     private byte @Nullable [] gameHeaderSection;
     /**
+     * The running game's game information block, which starts as the header's copy.
+     */
+    private byte @Nullable [] gameInformation;
+    /**
      * The game structure's player forces and force flags at the start, or {@code null} when unknown.
      */
     private byte @Nullable [] forceSnapshot;
@@ -283,6 +291,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.gameSeed       = 0;
 
         this.gameHeaderSection = null;
+        this.gameInformation   = null;
         this.forceSnapshot     = null;
         this.limits            = null;
 
@@ -373,12 +382,34 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the in-memory replay header section.
+     * Sets the in-memory replay header section and starts the running game's game information ({@link #getGameInformation}) from its copy.
      *
      * @param gameHeaderSection the game header bytes, retained
      */
     public void setGameHeaderSection(byte @Nullable [] gameHeaderSection) {
         this.gameHeaderSection = gameHeaderSection;
+        this.gameInformation   = gameHeaderSection == null
+                                 ? null
+                                 : Arrays.copyOfRange(gameHeaderSection, GAME_INFORMATION_OFFSET, ReplayHeaderBuilder.PLAYERS_OFFSET);
+    }
+
+    /**
+     * Returns the running game's game information block: the game header from offset {@value #GAME_INFORMATION_OFFSET} up to its player records,
+     * with the values that the game changed since its start.
+     *
+     * @return the block, shared and mutable, or {@code null} without a game header
+     */
+    public byte @Nullable [] getGameInformation() {
+        return this.gameInformation;
+    }
+
+    /**
+     * @return the game type byte of the running game's game options, or {@code 0} without a game header
+     */
+    public int getGameType() {
+        byte[] information = this.gameInformation;
+
+        return information == null ? 0 : information[ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GAME_INFORMATION_OFFSET] & BYTE_MASK;
     }
 
     /**

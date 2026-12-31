@@ -899,22 +899,22 @@ public final class UnitHangar {
         int unitType = unit.getUnitId();
 
         if (positionX < units.getDimensionLeft(unitType) ||
-            positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE - units.getDimensionRight(unitType)) {
+            positionX >= this.game.getMap().getPixelWidth() - units.getDimensionRight(unitType)) {
             positionX = targetX - offsetX;
         }
 
         if (positionY < units.getDimensionUp(unitType) ||
-            positionY >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - units.getDimensionDown(unitType)) {
+            positionY >= this.game.getMap().getPixelHeight() - units.getDimensionDown(unitType)) {
             positionY = targetY - offsetY;
         }
 
         positionX = UnitPositioning.clampCoordinate(positionX,
                                                     units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                                    this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelWidth(),
                                                     0);
         positionY = UnitPositioning.clampCoordinate(positionY,
                                                     units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                                    this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
         this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY);
@@ -1099,10 +1099,10 @@ public final class UnitHangar {
                 long vector = FlingyMotionUtils.calculateDirectionVector(target.getTargetHeading(), predictedSpeed * time);
 
                 targetX = Math.max(0,
-                                   Math.min(this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1,
+                                   Math.min(this.game.getMap().getPixelWidth() - 1,
                                             targetSprite.getX() + ((int) vector >> FIXED_POINT_FRACTION_BITS)));
                 targetY = Math.max(0,
-                                   Math.min(this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1,
+                                   Math.min(this.game.getMap().getPixelHeight() - 1,
                                             targetSprite.getY() +
                                             ((int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) >> FIXED_POINT_FRACTION_BITS)));
             }

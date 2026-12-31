@@ -107,6 +107,8 @@ public final class ScrWorldPass {
                 ScrGameView view = ScrWorldPass.this.context.getView();
                 IntUnaryOperator tileIds = view.createTileReader();
 
+                ScrWorldPass.this.requireRenderer().setMapSize(view.getShownMapWidth(), view.getShownMapHeight());
+
                 if (view.hasPlugins()) {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {

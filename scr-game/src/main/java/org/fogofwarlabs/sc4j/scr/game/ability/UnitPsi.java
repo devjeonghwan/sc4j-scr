@@ -332,9 +332,7 @@ public final class UnitPsi implements SnapshotContributor {
 
         sprite.clearImages();
 
-        if (!this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Psi field removal could not unlink its sprite row.");
-        }
+        this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite);
 
         unit.setPsiFieldSprite(null);
     }

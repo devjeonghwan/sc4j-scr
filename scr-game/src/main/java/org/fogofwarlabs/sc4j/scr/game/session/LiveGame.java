@@ -226,7 +226,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
          */
         @Override
         public int getTurnRate() {
-            return LiveGame.this.turnRate;
+            return LiveGame.this.resolveTurnRate();
         }
 
         /**
@@ -924,7 +924,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the network game's turns per second: the room's, then as the Turn Rate and Dynamic Turn Rate commands set it; {@code 0} outside a network game
      */
     public int getTurnRate() {
-        return this.isNetworkGame() ? this.turnRate : 0;
+        return this.isNetworkGame() ? this.resolveTurnRate() : 0;
     }
 
     /**
@@ -1186,7 +1186,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public void setSyncSource(@NotNull Game game, @NotNull IntSupplier cameraRow) {
         this.syncGame  = game;
         this.cameraRow = cameraRow;
-        this.syncRing  = new SyncRing(this.localPlayer, this.isNetworkGame());
+        this.syncRing  = new SyncRing(game.getInterfaceLink().getLocalPlayerIds(), this.isNetworkGame());
     }
 
     /**
@@ -1402,7 +1402,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         // A single-player game makes its Sync records from the game state without drawing values.
         if (!this.isNetworkGame()) {
-            this.syncRing = new SyncRing(this.localPlayer, false);
+            this.syncRing = new SyncRing(game.getInterfaceLink().getLocalPlayerIds(), false);
             this.syncGame = game;
         }
 
@@ -1545,7 +1545,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         DynamicTurnRate rules = this.dynamicTurnRate;
         GameSpeed timing = this.timing;
 
-        if (turnRate != this.turnRate) {
+        if (turnRate != this.resolveTurnRate()) {
             this.turnRate = turnRate;
 
             if (rules != null) {
@@ -1554,8 +1554,19 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         if (timing != null) {
-            timing.setTurnRate(this.turnRate);
+            timing.setTurnRate(turnRate);
         }
+    }
+
+    /**
+     * Returns the turns per second the game holds: the timing's once it runs a multiplayer session, before that the transport's.
+     *
+     * @return the turns per second
+     */
+    private int resolveTurnRate() {
+        GameSpeed timing = this.timing;
+
+        return timing == null || timing.getMultiplayerSession() == 0 ? this.turnRate : timing.getTurnRate();
     }
 
     /**

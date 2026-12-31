@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -436,7 +437,10 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
             pool.readSnapshot(reader);
         }
 
-        this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader) : null;
+        UnitCreationContext creationContext = this.unitCreationContext;
+        LocalPlayerIds localPlayerIds = creationContext == null ? null : creationContext.getLocalPlayerIds();
+
+        this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader, localPlayerIds) : null;
     }
 
     /**

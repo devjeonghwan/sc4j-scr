@@ -471,7 +471,7 @@ final class ScrTriggerContextTest {
 
         int initial = context.computeStateHash(0);
 
-        context.localPlayer        = OTHER_LOCAL_PLAYER;
+        context.getLocalPlayerIds().setLocalPlayer(OTHER_LOCAL_PLAYER);
         context.replayObservation  = true;
         context.multiplayerSession = 1;
         context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;

@@ -331,7 +331,7 @@ final class FlyerRepulsion {
 
         int cellIndex = this.getCellIndex(unit);
 
-        return cellIndex < counts.length ? Byte.toUnsignedInt(counts[cellIndex]) : 0;
+        return cellIndex >= 0 && cellIndex < counts.length ? Byte.toUnsignedInt(counts[cellIndex]) : 0;
     }
 
     /**
@@ -341,7 +341,7 @@ final class FlyerRepulsion {
         byte[] counts = this.cellCounts;
         int cellIndex = this.getCellIndex(unit);
 
-        if (counts != null && cellIndex < counts.length) {
+        if (counts != null && cellIndex >= 0 && cellIndex < counts.length) {
             counts[cellIndex] = (byte) cellCount;
         }
     }

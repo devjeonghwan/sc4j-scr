@@ -602,10 +602,12 @@ public final class TerrainRegions implements RegionGraph {
         return this.centerVerticalFixed[regionIndex];
     }
 
+    /**
+     * @param tileIndex the row-major index in the fixed {@code 256}-column tile grid
+     * @return the region WORD of the tile, or {@code 0} outside the grid
+     */
     int getTileRegion(long tileIndex) {
-        Objects.checkIndex(tileIndex, this.tileRegions.length);
-
-        return Short.toUnsignedInt(this.tileRegions[(int) tileIndex]);
+        return tileIndex < 0 || tileIndex >= this.tileRegions.length ? 0 : Short.toUnsignedInt(this.tileRegions[(int) tileIndex]);
     }
 
     void setTileRegion(int tileIndex, int region) {

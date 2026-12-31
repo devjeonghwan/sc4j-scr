@@ -1045,7 +1045,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.imageSheet          = null;
 
         this.assets        = null;
-        this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
+        this.loadedTileIds = tileIndex -> tileIndex < this.mapTiles.length ? this.mapTiles[tileIndex] : 0;
         this.mapTiles      = null;
         this.mapWidth      = 0;
         this.mapHeight     = 0;
@@ -1257,14 +1257,31 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @return the loaded map width in tiles, or {@code 0} without a map
+     * Sets the size of the map a running game shows, when it differs from the loaded one ({@link #loadMap}): the terrain and the fog cover it, and
+     * the row-major tile indices count with its width. Loading a map sets its size.
+     *
+     * @param width  the map width in tiles
+     * @param height the map height in tiles
+     * @throws IllegalArgumentException if a dimension is not positive
+     */
+    public void setMapSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw Exceptions.newIllegalArgumentException("A shown map requires positive dimensions: {0} x {1}", width, height);
+        }
+
+        this.mapWidth  = width;
+        this.mapHeight = height;
+    }
+
+    /**
+     * @return the shown map width in tiles ({@link #setMapSize}), or {@code 0} without a map
      */
     public int getMapWidth() {
         return this.mapTiles == null ? 0 : this.mapWidth;
     }
 
     /**
-     * @return the loaded map height in tiles, or {@code 0} without a map
+     * @return the shown map height in tiles ({@link #setMapSize}), or {@code 0} without a map
      */
     public int getMapHeight() {
         return this.mapTiles == null ? 0 : this.mapHeight;

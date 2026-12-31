@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
@@ -465,7 +466,10 @@ public final class WorldSceneExtraction {
 
         if (gameView.getMap().hasTileFlags()) {
             // A replay that reveals the entire map shows every tile as seen; an observer takes the observer fog table.
-            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed() ? REVEALED_TILE_FLAGS : gameView.getMap()::getTileFlags;
+            GameMap map = gameView.getMap();
+            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed()
+                                         ? REVEALED_TILE_FLAGS
+                                         : tileIndex -> map.getTileFlags(gameView.getMapTileIndex(tileIndex));
 
             int visibleLevel = gameView.getGameContext().getVisibleFogLevel();
             int exploredLevel = getExploredFogLevel(visibleLevel, gameView.hasPlugins() ? gameView.findExploredFogLevel() : -1);

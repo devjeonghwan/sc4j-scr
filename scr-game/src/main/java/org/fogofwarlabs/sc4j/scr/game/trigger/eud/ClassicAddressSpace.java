@@ -711,9 +711,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 return;
             }
 
-            // The map size WORDs are written only by the map loaders; every reader of the tile dimensions would see a
-            // changed value, which the simulation does not represent.
-            if (offset == GameStructureView.MAP_SIZE_OFFSET && this.map != null && value == this.readDword(offset)) {
+            if (offset == GameStructureView.MAP_SIZE_OFFSET && this.map != null) {
+                this.map.setSize(value & WORD_MASK, value >>> Short.SIZE);
+
                 return;
             }
 
@@ -992,7 +992,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         if (triggers != null) {
             space.add(ClassicHostValueRegion.createCurrentPlayerRegion(triggers));
-            space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(triggers::getLocalPlayer));
+            space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(triggers.getLocalPlayerIds()));
             space.add(ClassicHostValueRegion.createMultiplayerSessionRegion(triggers));
             space.add(ClassicHostValueRegion.createTriggerCycleRegion(triggers));
         }
@@ -1154,7 +1154,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         if (header != null) {
             space.add(ClassicStorageRegion.createHostRegion(ClassicReplayFlagRegion.GAME_HEADER_ADDRESS, header, true));
-            space.add(new ClassicGameInfoRegion(header));
+        }
+
+        byte[] information = world.getGameContext().getGameInformation();
+
+        if (information != null) {
+            space.add(new ClassicGameInfoRegion(information, world, triggers));
         }
 
         // The game context tail: storage and the lobby colour bytes that the game start resolves (LiveGame#startSession),

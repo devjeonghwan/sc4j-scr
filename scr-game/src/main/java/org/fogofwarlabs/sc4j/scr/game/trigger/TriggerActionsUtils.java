@@ -397,7 +397,7 @@ final class TriggerActionsUtils {
                                                      TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
 
-        if (player == context.localPlayer && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
+        if (player == context.getLocalPlayer() && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
             boolean alwaysDisplay = (action.getFlags() & TriggerFlags.ACTION_ALWAYS_DISPLAY) != 0;
 
             context.events.add(TriggerEvents.TEXT, action.getStringIndex(), alwaysDisplay ? 1 : 0, 0);
@@ -453,7 +453,7 @@ final class TriggerActionsUtils {
         if ((context.multiplayerSession & BYTE_MASK) != 0) {
             // The local camera moves at once, so the rest of the pass reads the new screen position; without the local
             // display geometry the interface centers its camera from the event instead.
-            if (player == context.localPlayer &&
+            if (player == context.getLocalPlayer() &&
                 (context.world == null ||
                  !context.world.getInterfaceLink().getLocalView().centerScreen(context.locations[location].getCenterX(),
                                                                                context.locations[location].getCenterY()))) {
@@ -481,7 +481,7 @@ final class TriggerActionsUtils {
             return true;
         }
 
-        if (player == context.localPlayer) {
+        if (player == context.getLocalPlayer()) {
             // The scroll arrival completes the view (ScrTriggerContext.completeCenterView).
             context.centerViewPending = true;
 
@@ -543,7 +543,7 @@ final class TriggerActionsUtils {
 
         context.beginWait(player, (context.multiplayerSession & BYTE_MASK) != 0 ? duration : WAIT_WITHOUT_EXPIRY);
 
-        if (player == context.localPlayer) {
+        if (player == context.getLocalPlayer()) {
             if (action.getSoundIndex() != 0) {
                 context.playSound(player, action.getSoundIndex(), readMapString(context, action.getSoundIndex()));
             }

@@ -292,9 +292,9 @@ public final class UnitPositioning {
         int normalizedType = unitType & WORD_MASK;
 
         if (horizontal < (short) units.getDimensionLeft(normalizedType) ||
-            horizontal + (short) units.getDimensionRight(normalizedType) >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
+            horizontal + (short) units.getDimensionRight(normalizedType) >= this.game.getMap().getPixelWidth() ||
             vertical < (short) units.getDimensionUp(normalizedType) ||
-            vertical + (short) units.getDimensionDown(normalizedType) >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE ||
+            vertical + (short) units.getDimensionDown(normalizedType) >= this.game.getMap().getPixelHeight() ||
             !this.isTerrainPointWalkable(horizontal, vertical)) {
             return false;
         }
@@ -363,11 +363,11 @@ public final class UnitPositioning {
         int unitType = unit.getUnitId();
         int horizontal = clampCoordinate(positionX,
                                          units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                         this.game.getMap().getPixelWidth(),
                                          0);
         int vertical = clampCoordinate(positionY,
                                        units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                       this.game.getMap().getPixelHeight(),
                                        MAP_BOTTOM_MARGIN);
 
         if ((short) unit.getMovementDestinationX() != (short) horizontal || (short) unit.getMovementDestinationY() != (short) vertical) {
@@ -425,9 +425,9 @@ public final class UnitPositioning {
 
     private boolean isPlacementWithinMap(@NotNull ScrUnitTypeView units, int unitType, int horizontal, int vertical) {
         return (short) (horizontal - units.getDimensionLeft(unitType)) >= 0 &&
-               (short) (horizontal + units.getDimensionRight(unitType)) < this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE &&
+               (short) (horizontal + units.getDimensionRight(unitType)) < this.game.getMap().getPixelWidth() &&
                (short) (vertical - units.getDimensionUp(unitType)) >= 0 &&
-               (short) (vertical + units.getDimensionDown(unitType)) < this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - MAP_BOTTOM_MARGIN;
+               (short) (vertical + units.getDimensionDown(unitType)) < this.game.getMap().getPixelHeight() - MAP_BOTTOM_MARGIN;
     }
 
     /**
@@ -613,8 +613,8 @@ public final class UnitPositioning {
         minimumHorizontal = Math.max(0, minimumHorizontal);
         minimumVertical   = Math.max(0, minimumVertical);
 
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         if (maximumHorizontal >= mapWidth) {
             maximumHorizontal = (short) (mapWidth - 1);
@@ -748,11 +748,11 @@ public final class UnitPositioning {
         int unitType = unit.getUnitId();
         int horizontal = clampCoordinate(positionX,
                                          units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                         this.game.getMap().getPixelWidth(),
                                          0);
         int vertical = clampCoordinate(positionY,
                                        units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                       this.game.getMap().getPixelHeight(),
                                        MAP_BOTTOM_MARGIN);
         Sprite sprite = unit.getSpriteOrNull();
 

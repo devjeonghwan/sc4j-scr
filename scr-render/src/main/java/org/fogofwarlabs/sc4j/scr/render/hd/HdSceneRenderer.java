@@ -1610,16 +1610,16 @@ public final class HdSceneRenderer implements SceneRenderer {
             return;
         }
 
-        int mapWidth = this.world.getMapWidth();
-        int mapHeight = this.world.getMapHeight();
-
-        if (!foliage.isPlaced() || this.foliageMap != map || this.foliageSeed != gameSeed ||
-            foliage.getWidth() != mapWidth || foliage.getHeight() != mapHeight) {
-            foliage.place(gameSeed, mapWidth, mapHeight, tile -> this.assets.getCv5Megatile(tileIds.applyAsInt(tile)));
+        if (!foliage.isPlaced() || this.foliageMap != map || this.foliageSeed != gameSeed) {
+            foliage.place(gameSeed, this.world.getMapWidth(), this.world.getMapHeight(),
+                          tile -> this.assets.getCv5Megatile(tileIds.applyAsInt(tile)));
 
             this.foliageMap  = map;
             this.foliageSeed = gameSeed;
         }
+
+        int mapWidth = foliage.getWidth();
+        int mapHeight = foliage.getHeight();
 
         for (int resource = 0; resource < resourceCount; resource++) {
             foliage.block(resources[resource * RESOURCE_VALUES + RESOURCE_COLUMN],

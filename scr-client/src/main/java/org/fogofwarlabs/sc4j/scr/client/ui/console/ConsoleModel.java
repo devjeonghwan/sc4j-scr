@@ -225,6 +225,17 @@ public final class ConsoleModel {
     }
 
     /**
+     * Changes the local player whose own local selection array is shown ({@link #setOwnLocalSelection}); the array keeps its units.
+     *
+     * @param player the local player
+     */
+    public void changeOwnLocalPlayer(int player) {
+        this.ownLocalPlayer = player;
+
+        this.selection.setPlayer(Math.max(0, player));
+    }
+
+    /**
      * @return the active unit's status, or {@code null} without a selection
      */
     public @Nullable UnitStatus getActiveStatus() {

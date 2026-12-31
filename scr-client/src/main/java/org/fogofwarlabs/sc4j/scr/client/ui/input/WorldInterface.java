@@ -17,12 +17,12 @@ import org.fogofwarlabs.sc4j.scr.client.world.WorldOverlayState;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
@@ -791,9 +791,12 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         UnitSelection selections = view.getSelection();
         UnitPool pool = view.getUnitSystem().getUnitPool();
         List<Unit> units = new ArrayList<>();
-        int player = this.console.getPlayer();
+        // A live game recalls the groups of the local human, whose units the active player owns.
+        LocalPlayerIds ids = this.console.getPresentation().getInterfaceLink().getLocalPlayerIds();
+        int player = this.executesCommands ? ids.getLocalHuman() : this.console.getPlayer();
+        int owner = this.executesCommands ? ids.getActivePlayer() : this.console.getPlayer();
 
-        if (selections == null || pool == null || player < 0 || player >= PlayerTable.PLAYER_SLOTS) {
+        if (selections == null || pool == null || player < 0 || player >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return units;
         }
 
@@ -813,7 +816,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
                 continue;
             }
 
-            if (unit.getOwnerIndex() != player || (stored != 1 && !UnitSelection.canSelectMultiple(unitTypes, unit))) {
+            if (unit.getOwnerIndex() != owner || (stored != 1 && !UnitSelection.canSelectMultiple(unitTypes, unit))) {
                 continue;
             }
 
@@ -1087,7 +1090,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         int top = this.getDragTop();
         int right = this.getDragRight();
         int bottom = this.getDragBottom();
-        int mapHeight = this.console.getView().getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapHeight = this.console.getView().getMap().getPixelHeight();
 
         if (top >= mapHeight) {
             return CommandInput.Result.IGNORED;
@@ -1526,9 +1529,9 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         ScrGameView view = this.console.getView();
         UnitSelection selections = view.getSelection();
         UnitPool pool = view.getUnitSystem().getUnitPool();
-        int player = this.console.getPlayer();
+        int player = this.console.getPresentation().getInterfaceLink().getLocalPlayerIds().getLocalHuman();
 
-        if (!this.executesCommands || selections == null || pool == null || player < 0 || player >= PlayerTable.PLAYER_SLOTS) {
+        if (!this.executesCommands || selections == null || pool == null || player < 0 || player >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return false;
         }
 

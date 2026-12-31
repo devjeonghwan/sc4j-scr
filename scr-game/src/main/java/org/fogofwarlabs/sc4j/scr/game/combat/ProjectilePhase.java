@@ -2075,9 +2075,9 @@ public final class ProjectilePhase {
                             Sprite targetSprite = target.requireSprite();
                             int offset = bullet.nearTargetIndex * NEAR_TARGET_COORDINATE_COUNT;
                             int positionX = clamp(targetSprite.getX() + NEAR_TARGET_OFFSETS[offset],
-                                                  this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
+                                                  this.game.getMap().getPixelWidth());
                             int positionY = clamp(targetSprite.getY() + NEAR_TARGET_OFFSETS[offset + NEAR_TARGET_Y_ENTRY],
-                                                  this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+                                                  this.game.getMap().getPixelHeight());
 
                             setMoveTarget(bullet, positionX, positionY);
 
@@ -2308,8 +2308,8 @@ public final class ProjectilePhase {
         FlingyMotionUtils.updateFacing(bullet, this.bulletFlingyProperties);
         IscriptExecutor.applySpriteDirection(this.game, sprite, bullet.getHeading());
 
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         if (positionX < 0 || positionY < 0 || positionX >= mapWidth || positionY >= mapHeight) {
             bullet.remainingTime = 0;

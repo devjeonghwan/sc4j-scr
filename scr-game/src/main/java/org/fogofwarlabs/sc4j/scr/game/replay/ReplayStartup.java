@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.map.MapUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
@@ -229,7 +230,6 @@ public final class ReplayStartup {
         messageLines.setPlayerNames(replay.getPlayerNameBytes());
         messageLines.setMultiplayerSession(this.initialization.isMultiplayerSession());
         messageLines.setReplayPlayback(!this.initialization.isLive());
-        messageLines.setLocalPlayer(this.initialization.isLive() ? this.initialization.getLocalPlayer() : -1);
 
         int[] startPositions = new int[MapUnitLoader.START_POSITIONS_SIZE];
         int[] playerTypes = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -397,10 +397,20 @@ public final class ReplayStartup {
             triggers.loadAllPlayersResource(this.game.requireGameData().readInstalledFile(this.victoryTriggers));
         }
 
+        LocalPlayerIds localPlayerIds = this.game.getInterfaceLink().getLocalPlayerIds();
+
         triggers.setComputerPhase(this.game.getComputerPlayerPhase());
+        triggers.setLocalPlayerIds(localPlayerIds);
         triggers.initializeEvaluation(this.game.getPlayerTable().requireUnitAccounting(),
                                       this.game.getPlayerTable().requirePlayerRelations(),
                                       this.initialization.createTriggerEvaluationControls(decodedSessionState));
+
+        // The human of a replay is the player whose triggers it presents.
+        if (!this.initialization.isLive()) {
+            localPlayerIds.setLocalHuman(localPlayerIds.getLocalPlayer());
+        }
+
+        localPlayerIds.restoreActive();
 
         return triggers;
     }

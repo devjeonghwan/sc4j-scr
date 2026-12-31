@@ -1643,8 +1643,7 @@ public final class ClientSession implements AutoCloseable {
         this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, this.gameData);
         this.view              = new ScrGameView(this.state, installation.getResources());
         this.presentation      = new ScrPresentation(this.state);
-        this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                  this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+        this.camera            = new ClientCamera(this.state.getMap().getPixelWidth(), this.state.getMap().getPixelHeight());
         this.selectedPlacement = null;
 
         this.closed      = false;
@@ -2633,11 +2632,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the local human's player slot (owner and start slot)
+     * Returns the player whose units the interface shows as the local human's own ({@link LocalPlayerIds#getLocalPlayer()}): the owner of the local
+     * human's units ({@link LiveGame#getLocalPlayer()}) unless the game's map set another player.
+     *
+     * @return the local player
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalPlayer() {
-        return this.requireLiveGame().getLocalPlayer();
+        int player = this.state.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
+        int commandPlayer = this.requireLiveGame().getLocalPlayer();
+
+        return player == LocalPlayerIds.NONE ? commandPlayer : player;
     }
 
     /**
@@ -2812,12 +2817,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if a network game has its template teams option set, {@code false} otherwise
+     * @return {@code true} if a network game has its teams option set, {@code false} otherwise
      */
     public boolean isTeamGame() {
         LiveGame game = this.liveGame;
 
-        return game != null && game.isNetworkGame() && game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
+        return game != null && game.isNetworkGame() && this.state.isTeamGame();
     }
 
     /**
@@ -2825,9 +2830,10 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public boolean areAlliancesAllowed() {
-        int[] options = this.requireLiveGame().getSetup().getTemplateOptions();
+        this.requireLiveGame();
 
-        return PlayerRelations.areAlliancesAllowed(options[GameTemplate.ALLIES], options[GameTemplate.TOURNAMENT]);
+        return this.state.getGameSettings() instanceof ReplaySettings settings &&
+               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
     }
 
     /**
@@ -2835,7 +2841,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int @NotNull [] getLocalAlliances() {
-        int local = this.requireLiveGame().getLocalPlayer();
+        int local = this.getLocalPlayer();
         int[] alliances = new int[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < alliances.length; player++) {
@@ -2850,7 +2856,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalSharedVision() {
-        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.requireLiveGame().getLocalPlayer()) & SHARED_VISION_MASK;
+        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.getLocalPlayer()) & SHARED_VISION_MASK;
     }
 
     /**
@@ -2885,9 +2891,10 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int getRecipientMask(int mode) {
-        LiveGame game = this.requireLiveGame();
-        int local = game.getLocalPlayer();
-        boolean team = game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
+        this.requireLiveGame();
+
+        int local = this.getLocalPlayer();
+        boolean team = this.state.isTeamGame();
         int mask = 0;
 
         switch (mode) {
@@ -2955,7 +2962,7 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        if (game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
+        if (this.state.getGameContext().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
             return true;
         }
 
@@ -4627,9 +4634,10 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Queues a local player's command into the next outgoing turn for execution and recording.
-     * Pause and Resume commands remain outside the recorded command stream.
+     * Pause and Resume commands remain outside the recorded command stream. The command of the interface's player ({@link #getLocalPlayer()}) is
+     * issued by the local human's slot ({@link LiveGame#getLocalPlayer()}).
      *
-     * @param player  the issuing player slot; must be the local player
+     * @param player  the issuing player slot: the interface's player or the local human's slot
      * @param opcode  the command type byte
      * @param payload the command bytes after the type byte
      * @return {@code true} if queued, {@code false} otherwise
@@ -4639,7 +4647,7 @@ public final class ClientSession implements AutoCloseable {
     public boolean submitLocalCommand(int player, int opcode, byte @NotNull [] payload) {
         LiveGame game = this.requireLiveGame();
 
-        if (player != game.getLocalPlayer()) {
+        if (player != game.getLocalPlayer() && player != this.getLocalPlayer()) {
             throw Exceptions.newIllegalArgumentException("Only the local player {0} issues commands, not {1}.", game.getLocalPlayer(), player);
         }
 

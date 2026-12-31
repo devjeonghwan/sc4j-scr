@@ -461,9 +461,7 @@ public final class UnitLifecycle {
 
         sprite.clearImages();
 
-        if (!this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Unit death could not unlink its sprite row.");
-        }
+        this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite);
 
         unit.setSprite(null);
     }

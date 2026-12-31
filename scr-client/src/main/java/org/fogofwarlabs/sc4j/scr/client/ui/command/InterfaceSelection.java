@@ -70,6 +70,22 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
+     * Sets the player whose selection is shown, which keeps its units. A change of the player counts as a change.
+     *
+     * @param player the player
+     */
+    public void setPlayer(int player) {
+        if (this.player == player) {
+            return;
+        }
+
+        this.player = player;
+        this.changeCount++;
+
+        this.notifyListeners();
+    }
+
+    /**
      * @return the number of selected units
      */
     public int getCount() {

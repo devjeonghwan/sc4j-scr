@@ -55,8 +55,8 @@ public final class StartScreenUtils {
         }
 
         LocalView view = game.getInterfaceLink().getLocalView();
-        int maximumScreenX = Math.max(0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE - screenWidth);
-        int maximumScreenY = Math.max(0, game.getMap().getHeight() * TerrainTileset.TILE_SIZE - screenHeight);
+        int maximumScreenX = Math.max(0, game.getMap().getPixelWidth() - screenWidth);
+        int maximumScreenY = Math.max(0, game.getMap().getPixelHeight() - screenHeight);
 
         view.setScreenGeometry(screenWidth, screenHeight, LocalView.calculatePlayViewRows(screenHeight), maximumScreenX, maximumScreenY);
 

@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -174,7 +175,7 @@ final class ClassicAddressSpaceTest {
 
         space.add(ClassicStorageRegion.createImageTableRegion());
         space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
-        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
+        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(new LocalPlayerIds(localPlayerId, localPlayerId)));
         space.add(new ClassicUnitTableRegion(pool));
         space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
         space.add(new ClassicStatTextRegion(statText));
@@ -465,7 +466,6 @@ final class ClassicAddressSpaceTest {
         assertWriteChangesStateHash(space, IMAGE_ENTRY, OTHER_WRITTEN_VALUE);
         assertWriteChangesStateHash(space, ZERO_STORAGE, WRITTEN_VALUE);
         assertWriteChangesStateHash(space, STAT_TEXT_WORD, WRITTEN_VALUE);
-        assertWriteChangesStateHash(space, LOCAL_PLAYER, WRITTEN_VALUE);
         assertWriteChangesStateHash(space, ACTIVE_HEAD, UNMAPPED_POINTER);
         assertWriteChangesStateHash(space, ORDER_TARGET, UNMAPPED_POINTER);
         assertWriteChangesStateHash(space, ORDER_TARGET, OTHER_UNMAPPED_POINTER);

@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -302,7 +301,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             // The cheat flags are read at the time of the pass; the Cheat command stores them, which the world keeps in
             // MapVisibility.
             int flags = world != null && world.getFrame() != null ? world.getFrame().getVisibility().getCheatFlags() : context.resultFlags;
-            int localPlayer = context.localPlayer;
+            int localPlayer = context.getLocalPlayer();
 
             if (localPlayer == PlayerTable.PLAYABLE_PLAYER_SLOTS && ((flags & CHEAT_RESULTS) != 0 || (flags & GameCheats.STAYING_ALIVE) != 0)) {
                 // Replay observation (local player 8) writes the result byte without a bounds check, so it is the
@@ -382,7 +381,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        int localPlayer = context.localPlayer;
+        int localPlayer = context.getLocalPlayer();
 
         if (localPlayer < 0 || localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
@@ -438,7 +437,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
 
                 context.setPlayerResult(player, TriggerPlayerResults.DEFEAT);
 
-                if (player == context.localPlayer) {
+                if (player == context.getLocalPlayer()) {
                     context.victoryCountdown = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
                 }
             }
@@ -677,7 +676,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        if (settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0) {
+        if (world.isTeamGame()) {
             world.getInterfaceLink().getMessageLines().markUnrepresentedWrite("the team elimination message");
 
             return;

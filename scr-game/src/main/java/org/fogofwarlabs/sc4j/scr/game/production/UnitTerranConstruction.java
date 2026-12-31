@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -908,8 +907,8 @@ public final class UnitTerranConstruction {
         int right = positionX + units.getDimensionRight(unitType) + 1;
         int upper = positionY - units.getDimensionUp(unitType);
         int lower = positionY + units.getDimensionDown(unitType) + 1;
-        int width = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int height = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - UnitPositioning.MAP_BOTTOM_MARGIN;
+        int width = this.game.getMap().getPixelWidth();
+        int height = this.game.getMap().getPixelHeight() - UnitPositioning.MAP_BOTTOM_MARGIN;
 
         if (left < 0) {
             positionX -= left;

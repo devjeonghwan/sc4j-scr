@@ -532,6 +532,22 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
+     * @return the game's turns per second
+     */
+    public int getTurnRate() {
+        return this.turnRate;
+    }
+
+    /**
+     * Stores the game's turns per second without refilling the timeouts, which take it at the next fill ({@link #fillTimeouts}).
+     *
+     * @param turnRate the game's turns per second
+     */
+    public void storeTurnRate(int turnRate) {
+        this.turnRate = turnRate;
+    }
+
+    /**
      * Sets the game's turns per second, as the Turn Rate and Dynamic Turn Rate commands do, and refills the timeouts.
      *
      * @param turnRate the game's turns per second

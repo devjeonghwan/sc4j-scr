@@ -376,8 +376,18 @@ final class ScrTriggerContextSystemTest {
             int firstNode = mirror.getRegions().get(1).getBase();
 
             for (int address : WRITTEN_ADDRESSES) {
-                assertChangesStateHash(context, () -> space.writeDword(address, WRITTEN_VALUE), String.format("The write to 0x%08X", address));
+                if (address != LOCAL_PLAYER) {
+                    assertChangesStateHash(context, () -> space.writeDword(address, WRITTEN_VALUE), String.format("The write to 0x%08X", address));
+                }
             }
+
+            int stateHash = space.computeStateHash(0);
+            int machineStateHash = space.computeMachineStateHash(0);
+
+            space.writeDword(LOCAL_PLAYER, WRITTEN_VALUE);
+
+            Assertions.assertEquals(stateHash, space.computeStateHash(0), "The shadow of the local player follows the machine.");
+            Assertions.assertNotEquals(machineStateHash, space.computeMachineStateHash(0));
 
             assertChangesStateHash(context, () -> space.writeDword(IMAGES_ISCRIPT, INVALID_ISCRIPT), "The invalid iscript id");
             assertChangesStateHash(context, () -> space.writeDword(firstNode + Integer.BYTES, WRITTEN_VALUE), "The node link");
