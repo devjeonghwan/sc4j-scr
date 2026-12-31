@@ -26,7 +26,7 @@ final class GameClientStateTest {
     /**
      * The launch options of a hidden replay client that never finds its replay.
      */
-    private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--frames", "1"};
+    private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0"};
     /**
      * The launch options of a client with a window, which the test never opens.
      */

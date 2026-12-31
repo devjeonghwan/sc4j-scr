@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -176,7 +177,7 @@ public final class UnitSpeech {
      * @param sounds the sound table
      */
     public UnitSpeech(@NotNull SoundTable sounds) {
-        this(sounds, new SoundSettings());
+        this(sounds, new SoundSettings(OptionStore.createDefaults()));
     }
 
     /**

@@ -582,8 +582,8 @@ public final class GlueContext {
     }
 
     /**
-     * Sets the LAN game that the launch options host ({@code --lan}) or join ({@code --join}). The screens clear it when the game starts, the
-     * lobby fails or the player chooses something else.
+     * Sets the LAN game that the launch options host ({@code --lan}) or join ({@code --join}). The screens clear it when the game starts or
+     * the player chooses something else, and before a failure of the launch ends the run.
      *
      * @param lanLaunch the launched game, or {@code null} for none
      */

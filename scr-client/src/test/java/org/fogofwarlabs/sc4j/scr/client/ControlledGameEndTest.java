@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
@@ -29,8 +31,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Verifies the games and the end reasons on the {@link GameStage} of a controlled SC:R client, the hold before the first tick
- * and the session that stays open after a game.
+ * Verifies the games and the end reasons on the {@link GameStage} of a controlled SC:R client, the hold before the first tick,
+ * the session that stays open after a game and the way back in a held replay.
  */
 @RequiresInstallation
 final class ControlledGameEndTest {
@@ -121,6 +123,19 @@ final class ControlledGameEndTest {
         Assertions.assertEquals(bytes.length, session.getView().getMemoryView().read(FRAME_COUNTER_ADDRESS, bytes, 0, bytes.length));
 
         return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
+    }
+
+    private static long computeHash(@NotNull ClientSceneScenario scenario) {
+        GameSession session = scenario.getStage().findSession();
+
+        Assertions.assertNotNull(session);
+
+        return session.getSimulation().computeTickHash();
+    }
+
+    private static void pressEnter(@NotNull ClientSceneScenario scenario) {
+        scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
+        scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ENTER, 0));
     }
 
     @Test
@@ -352,6 +367,31 @@ final class ControlledGameEndTest {
             Assertions.assertEquals(SimulationControl.State.HELD, scenario.getControl().getState());
             Assertions.assertEquals(SimulationAdvance.Stop.TICKS, scenario.advance(ADVANCE_TICKS).findStop());
             Assertions.assertEquals(SEEK_FRAME + ADVANCE_TICKS, scenario.getMain().requireSession().getLastCompletedFrame());
+        }
+    }
+
+    @Test
+    void a_typed_seek_command_moves_a_held_replay_back(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, REPLAY_OPTIONS, replay)) {
+            scenario.runToHeldGame();
+            scenario.advance(SEEK_FRAME);
+
+            long expected = computeHash(scenario);
+
+            scenario.advance(PLAYED_TICKS);
+
+            pressEnter(scenario);
+            ("/seek " + SEEK_FRAME).codePoints().forEach(codePoint -> scenario.getClient().handleInput(InputEvent.createCharacterTyped(codePoint)));
+            pressEnter(scenario);
+
+            scenario.runFrames(() -> scenario.getStage().getTick() == SEEK_FRAME);
+
+            Assertions.assertEquals(expected, computeHash(scenario));
+            Assertions.assertEquals(SimulationControl.State.HELD, scenario.getControl().getState());
+            Assertions.assertEquals(SimulationAdvance.Stop.TICKS, scenario.advance(ADVANCE_TICKS).findStop());
+            Assertions.assertEquals(SEEK_FRAME + ADVANCE_TICKS, scenario.getStage().getTick());
         }
     }
 }

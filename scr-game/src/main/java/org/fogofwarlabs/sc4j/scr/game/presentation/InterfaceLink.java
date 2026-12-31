@@ -92,10 +92,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     private @Nullable ScrSaveRequester saveRequester;
     /**
-     * The network requester of the live network game's local player, or {@code null} when no client supplies it.
-     */
-    private @Nullable ScrNetworkRequester networkRequester;
-    /**
      * The zoom of the client's game view, or {@code null} when no client shows the game.
      */
     private @Nullable ScrCameraZoom cameraZoom;
@@ -143,7 +139,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.modCommandSubmitter    = null;
         this.pauseRequester         = null;
         this.saveRequester          = null;
-        this.networkRequester       = null;
         this.cameraZoom             = null;
         this.displayRefreshListener = null;
 
@@ -348,15 +343,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Returns the requester of the waiting dialog's network actions of the local player, which the client supplies when a network game starts.
-     *
-     * @return the requester, or {@code null} in a single-player game, in a replay and before the game starts
-     */
-    public @Nullable ScrNetworkRequester getNetworkRequester() {
-        return this.networkRequester;
-    }
-
-    /**
      * Returns the zoom of the game view, which the client supplies while it shows the game, live or replayed.
      *
      * @return the zoom, or {@code null} while no client shows the game
@@ -440,15 +426,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public void setSaveRequester(@Nullable ScrSaveRequester saveRequester) {
         this.saveRequester = saveRequester;
-    }
-
-    /**
-     * Sets the requester of the waiting dialog's network actions of the local player, which the client owns.
-     *
-     * @param networkRequester the requester, or {@code null} outside a live network game
-     */
-    public void setNetworkRequester(@Nullable ScrNetworkRequester networkRequester) {
-        this.networkRequester = networkRequester;
     }
 
     /**

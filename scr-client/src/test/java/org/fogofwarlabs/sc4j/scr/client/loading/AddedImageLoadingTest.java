@@ -178,7 +178,7 @@ final class AddedImageLoadingTest {
                         world.loadMap(client.getResources(), content, map.getTileset(), map.getWidth(), map.getHeight(), tiles);
 
                         HdSceneRenderer scene = skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images,
-                                                                 new ScrGameView(game).createTileReader(), false, true);
+                                                                 new ScrGameView(game).createTileReader(), false);
 
                         loading.enqueue(new HdTerrainLoadTask(skin, scene));
 

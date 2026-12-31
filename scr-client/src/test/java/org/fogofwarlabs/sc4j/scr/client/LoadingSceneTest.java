@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -10,22 +12,20 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
 /**
  * Tests the loading scenes of the SC:R client on the engine's offscreen scene client: the loading covers the scene it interrupts and hands over to
- * it, a game loads within one pass after a frame of its own, also while the client's loading runs, a failed load returns to the menus or ends a
- * run with a frame limit, and a client that closes while it loads ends its tasks.
+ * it, a game loads within one pass after a frame of its own, also while the client's loading runs, a failed load returns to the menus, also in a
+ * controlled run, and a client that closes while it loads ends its tasks.
  */
 @RequiresInstallation
 final class LoadingSceneTest {
     private static final @NotNull String MELEE_MAP = "(4)Blood Bath.scm";
     private static final @NotNull String COMPUTER_RACE = "zerg";
     private static final @NotNull String GRAPHICS = "sd";
-    private static final long FRAME_LIMIT = 10_000L;
 
     /**
      * Runs until it is cancelled.
@@ -164,14 +164,19 @@ final class LoadingSceneTest {
     }
 
     @Test
-    void a_replay_that_cannot_be_read_ends_a_run_with_a_frame_limit(@TempDir @NotNull Path directory) throws Exception {
+    void a_replay_that_cannot_be_read_ends_with_a_load_error_in_a_controlled_run(@TempDir @NotNull Path directory) throws Exception {
         Path replay = Files.writeString(directory.resolve("unreadable.rep"), "not a replay");
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, Map.of("renderer", GRAPHICS, "frames", FRAME_LIMIT))) {
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, Map.of("renderer", GRAPHICS))) {
             scenario.runToMenus();
             scenario.dropFile(replay);
+            scenario.runFrame();
 
-            Assertions.assertThrows(UncheckedIOException.class, scenario::runFrame, "the failed load fails the pass");
+            SimulationEnd end = scenario.getStage().findEnd();
+
+            Assertions.assertNotNull(end, "the failed load ends the game of the stage");
+            Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
+            Assertions.assertEquals(ScrSimulationEndUtils.LOAD_PHASE, end.getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
             Assertions.assertFalse(scenario.getMain().isLoadPending(), "the failed load does not wait again");
         }
     }

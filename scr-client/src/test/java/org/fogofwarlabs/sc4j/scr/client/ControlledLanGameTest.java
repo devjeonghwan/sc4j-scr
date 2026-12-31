@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -22,6 +24,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -49,7 +53,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Plays LAN games of two headless SC:R clients over an in-memory network, with a control on both clients or on one of them, and verifies the hold
- * before the first tick, the advances, the waiting dialog after a hold and the events of the stage.
+ * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the events of the stage and the leave of a client that
+ * closes in the lobby.
  */
 @RequiresInstallation
 final class ControlledLanGameTest {
@@ -72,6 +77,10 @@ final class ControlledLanGameTest {
      * The time limit in milliseconds of an advance without the turns of the other player, which is shorter than that wait.
      */
     private static final long SHORT_WAIT = 1_000L;
+    /**
+     * The time in milliseconds in which a guest receives the leave of the host, which is shorter than {@link LanLobby#TIMEOUT}.
+     */
+    private static final long LEAVE_LIMIT = 2_000L;
 
     private static final int FIRST_TICKS = 40;
     private static final int SECOND_TICKS = 80;
@@ -351,13 +360,33 @@ final class ControlledLanGameTest {
             return this.scenario.getStage().getTick();
         }
 
-        private long computeHash() {
-            return this.requireSession().getGame().getEngineGame().computeSharedStateHash();
+        private org.fogofwarlabs.sc4j.engine.game.@NotNull Game getEngineGame() {
+            return this.requireSession().getGame().getEngineGame();
         }
 
         private boolean isWaitingDialogDue() {
             return !this.requireSession().getNetworkWaitingPlayers().isEmpty();
         }
+
+        /**
+         * Closes the client; its frames and its lobby run no more.
+         */
+        private void closeClient() throws Exception {
+            this.closed = true;
+
+            this.scenario.close();
+        }
+    }
+
+    /**
+     * Selects one unit of the local player in the interface of a client.
+     */
+    private static void selectOwnUnit(@NotNull ClientSession session) {
+        UnitPool units = session.getGame().getUnitSystem().requireUnitPool();
+        Unit unit = units.getUnit(units.getFirstOwnerIndex(session.getLocalPlayer()));
+        WorldInterface world = Assertions.assertInstanceOf(WorldInterface.class, session.getPresentation().getInterfaceLink().getLocalSelection());
+
+        Assertions.assertEquals(CommandInput.Result.COMMAND, world.getCommandInput().select(unit));
     }
 
 
@@ -418,6 +447,28 @@ final class ControlledLanGameTest {
     }
 
     @Test
+    void shared_state_hashes_stay_equal_after_one_player_selects_a_unit(@TempDir @NotNull Path folder) throws Exception {
+        this.open(folder, "host", true);
+
+        Machine guest = this.open(folder, "guest", true);
+
+        this.startGame(folder);
+        this.advanceTo(FIRST_TICKS);
+
+        selectOwnUnit(guest.requireSession());
+
+        this.advanceTo(SECOND_TICKS);
+
+        long[] hashes = this.machines.stream().mapToLong(machine -> machine.getEngineGame().computeStateHash()).toArray();
+
+        Assertions.assertNotEquals(hashes[0], hashes[1], "only the client of the player holds the mark of the selected unit");
+
+        for (Machine machine : this.machines) {
+            Assertions.assertEquals(List.of(), machine.events.desyncCounts, machine.name);
+        }
+    }
+
+    @Test
     void a_client_without_a_control_waits_for_a_held_player_and_its_departure_is_reported_once(@TempDir @NotNull Path folder) throws Exception {
         Machine controlled = this.open(folder, "controlled", true);
         Machine free = this.open(folder, "free", false);
@@ -447,6 +498,22 @@ final class ControlledLanGameTest {
         Assertions.assertEquals(DepartureKind.LEFT, controlled.events.departures.getFirst().getKind());
         Assertions.assertEquals(List.of(), free.events.departures, "a client reports no departure of its own player");
         Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON), free.events.endReasons);
+    }
+
+    @Test
+    void host_that_closes_its_client_in_the_lobby_leaves_the_room_of_its_guest(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", false);
+        Machine guest = this.open(folder, "guest", false);
+
+        this.openLobby(folder);
+        host.scenario.showRoom(host.lan);
+        host.scenario.runFrame();
+        host.closeClient();
+
+        long limit = System.currentTimeMillis() + LEAVE_LIMIT;
+
+        this.runLobbies(() -> guest.requireLobby().hasHostLeft() || System.currentTimeMillis() >= limit, "the guest receives the leave of the host");
+        Assertions.assertTrue(guest.requireLobby().hasHostLeft(), "the host left the lobby of the guest");
     }
 
     @Test
@@ -502,9 +569,9 @@ final class ControlledLanGameTest {
     }
 
     /**
-     * Hosts a game on the first client, joins it with the others, starts it and runs the clients until the stage of each shows the game.
+     * Hosts a game on the first client and joins it with the others.
      */
-    private void startGame(@NotNull Path folder) throws Exception {
+    private void openLobby(@NotNull Path folder) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_FILE);
         Machine host = this.machines.getFirst();
 
@@ -527,6 +594,15 @@ final class ControlledLanGameTest {
         }
 
         this.runLobbies(host.requireLobby()::isMapTransferComplete, "every client has the map");
+    }
+
+    /**
+     * Hosts a game on the first client, joins it with the others, starts it and runs the clients until the stage of each shows the game.
+     */
+    private void startGame(@NotNull Path folder) throws Exception {
+        Machine host = this.machines.getFirst();
+
+        this.openLobby(folder);
         Assertions.assertTrue(host.requireLobby().startGame());
         this.runLobbies(() -> this.machines.stream().allMatch(machine -> machine.requireLobby().getState() == ScrGameRoom.State.GAME),
                         "the lobby starts the game");
@@ -557,12 +633,14 @@ final class ControlledLanGameTest {
 
         this.runUntil(() -> advances.stream().allMatch(SimulationAdvance::isDone), "both advances to tick " + tick + " end");
 
+        long sharedHash = this.machines.getFirst().getEngineGame().computeSharedStateHash();
+
         for (int index = 0; index < advances.size(); index++) {
             Machine machine = this.machines.get(index);
 
             Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advances.get(index).findStop(), machine.name);
             Assertions.assertEquals(tick, machine.getTick(), machine.name);
-            Assertions.assertEquals(this.machines.getFirst().computeHash(), machine.computeHash(), machine.name);
+            Assertions.assertEquals(sharedHash, machine.getEngineGame().computeSharedStateHash(), machine.name);
         }
     }
 
@@ -624,9 +702,7 @@ final class ControlledLanGameTest {
 
     private void close(@NotNull Machine machine) throws Exception {
         if (!machine.closed) {
-            machine.closed = true;
-
-            machine.scenario.close();
+            machine.closeClient();
             machine.lan.close();
         }
     }

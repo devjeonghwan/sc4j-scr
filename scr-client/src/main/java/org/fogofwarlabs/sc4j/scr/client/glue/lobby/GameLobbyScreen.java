@@ -46,7 +46,7 @@ import java.util.stream.IntStream;
  * Hosts start games after player, race and map checks. Lobby updates drive countdowns and game requests; refusal, departure and timeout errors
  * return to the game list (the channel chat over Beacon.Link) after the message closes. The launch of a LAN game
  * ({@link GlueContext#getLanLaunch}) is carried out here: the setup of the local player, and for a {@link HostLaunch} the hosting and the start.
- * A failed host shows the create game screen's error and returns to the game list.
+ * A launched game that cannot be hosted, or whose room ends before the start of the game, ends the run ({@link LanLaunch#createFailure}).
  */
 public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull Logger LOGGER = Logger.of(GameLobbyScreen.class);
@@ -419,9 +419,9 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     private @Nullable String launchRefusal;
     /**
-     * The create game error of a launch options' game whose host failed ({@link #hostLaunch}), which the opened screen shows, or {@code null}.
+     * The failure of a launch options' game that could not be hosted ({@link #host}), which the first update throws, or {@code null}.
      */
-    private @Nullable String hostError;
+    private @Nullable IllegalStateException hostFailure;
 
     private @Nullable ScrControl startButton;
     private @Nullable ScrControl cancelButton;
@@ -466,7 +466,7 @@ public final class GameLobbyScreen extends GlueScreen {
         this.countdownSounded = -1;
         this.finished         = false;
         this.launchRefusal    = null;
-        this.hostError        = null;
+        this.hostFailure      = null;
 
         this.startButton  = null;
         this.cancelButton = null;
@@ -508,7 +508,11 @@ public final class GameLobbyScreen extends GlueScreen {
         LanLaunch launch = glueContext.getLanLaunch();
 
         if (glueContext.getRoomClient() == null && launch instanceof HostLaunch hostLaunch) {
-            this.hostError = host(glueContext, hostLaunch);
+            try {
+                host(glueContext, hostLaunch);
+            } catch (IllegalStateException exception) {
+                this.hostFailure = exception;
+            }
         }
 
         ScrRoomClient client = glueContext.getRoomClient();
@@ -657,11 +661,6 @@ public final class GameLobbyScreen extends GlueScreen {
         this.chatLog.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(CHAT_SCROLL).getDefinition())));
         this.loadMap(client);
         this.layoutSlots();
-
-        // A launch options' game whose host failed shows the create game error and returns to the game list.
-        if (this.hostError != null) {
-            this.fail(this.hostError);
-        }
     }
 
     /**
@@ -702,29 +701,24 @@ public final class GameLobbyScreen extends GlueScreen {
      *
      * @param glueContext the shared services, which open and keep the client
      * @param launch      the launched game
-     * @return the create game error the create game screen shows ({@code gameNETWORKERROR} if the network cannot be opened, the error of {@link HostLaunch#host} otherwise), or {@code null} if the game is hosted
+     * @throws IllegalStateException if the network cannot be opened or the game cannot be hosted
      */
-    private static @Nullable String host(@NotNull GlueContext glueContext, @NotNull HostLaunch launch) {
-        GluText text = glueContext.getGluText();
+    private static void host(@NotNull GlueContext glueContext, @NotNull HostLaunch launch) {
         ScrRoomClient client;
 
         try {
             client = glueContext.openLanClient();
         } catch (IOException | IllegalArgumentException exception) {
-            LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
-
-            return text.get(CreateGameScreen.NETWORK_ERROR_KEY);
+            throw launch.createFailure(exception);
         }
 
-        String error = launch.host(client, glueContext.isMapCompatibility());
-
-        if (error != null) {
+        try {
+            launch.host(client, glueContext.isMapCompatibility());
+        } catch (IllegalStateException exception) {
             glueContext.setRoomClient(null);
 
-            return text.get(error);
+            throw exception;
         }
-
-        return null;
     }
 
     /**
@@ -768,9 +762,20 @@ public final class GameLobbyScreen extends GlueScreen {
      * slot lines built for other slot groups than the lobby's are built again.
      *
      * @param time the time in milliseconds
+     * @throws IllegalStateException if the LAN game of the launch options cannot be hosted or joined, or its room ends before the start of the game
      */
     @Override
     protected void onUpdate(long time) {
+        IllegalStateException failure = this.hostFailure;
+
+        if (failure != null) {
+            this.hostFailure = null;
+            this.finished    = true;
+            this.getContext().setLanLaunch(null);
+
+            throw failure;
+        }
+
         ScrRoomClient client = this.getContext().getRoomClient();
 
         if (client == null || this.finished) {
@@ -1363,7 +1368,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * Leaves the room and shows the reason, then the game list.
      *
      * @param message the reason
-     * @throws IllegalStateException if the launch options joined the game ({@link JoinLaunch}); a run with this launch does not continue in the menus
+     * @throws IllegalStateException if the launch options hosted or joined the game ({@link LanLaunch}); a run with this launch does not continue in the menus
      */
     private void fail(@NotNull String message) {
         this.finished = true;
@@ -1378,8 +1383,8 @@ public final class GameLobbyScreen extends GlueScreen {
             client.leave();
         }
 
-        if (launch instanceof JoinLaunch joinLaunch) {
-            throw joinLaunch.createFailure(message);
+        if (launch != null) {
+            throw launch.createFailure(message);
         }
 
         this.showError(message, () -> this.leave(() -> glueContext.getNavigator().show(glueContext.getMultiplayerHome())));

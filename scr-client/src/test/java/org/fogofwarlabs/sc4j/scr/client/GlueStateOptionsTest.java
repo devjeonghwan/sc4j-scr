@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Verifies the menu choices of a run whose launch options set live values apart from the options: a toggle starts from the live value, and a
+ * Verifies the menu choices of a run whose launch options set run values apart from the kept options: a toggle starts from the live value, and a
  * toggle or display mode the options held already still applies to the client.
  */
 final class GlueStateOptionsTest {

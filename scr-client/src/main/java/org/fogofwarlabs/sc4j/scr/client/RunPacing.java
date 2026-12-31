@@ -9,11 +9,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Supplier;
 
 /**
- * Determines which clock the games of a run follow, when their playback starts and what ends the run. The games of a normal run follow the host
- * time. In a controlled run ({@code --control}) they follow the client time, which the control holds and advances.
+ * Determines which clock the games of a run follow, when their playback starts and whether it ends the run. The games of a normal run follow the
+ * host time. In a controlled run ({@code --control}) they follow the client time, which the control holds and advances.
  */
 final class RunPacing {
-    private final boolean hidden;
     private final boolean controlled;
 
     private final @NotNull Supplier<@NotNull SceneClient> client;
@@ -25,7 +24,6 @@ final class RunPacing {
      * @param client  returns the engine client; it is called only after the engine client is open
      */
     RunPacing(@NotNull ClientOptions options, @NotNull Supplier<@NotNull SceneClient> client) {
-        this.hidden     = options.isHidden();
         this.controlled = options.isControlled();
 
         this.client = client;
@@ -50,13 +48,6 @@ final class RunPacing {
      */
     boolean isEndingWithPlayback() {
         return !this.controlled;
-    }
-
-    /**
-     * @return {@code true} if the run is hidden and has neither an input script nor a control, so it ends with its game, {@code false} otherwise
-     */
-    boolean isEndingWithGame() {
-        return this.hidden && !this.controlled && !this.client.get().isInputScripted();
     }
 
 

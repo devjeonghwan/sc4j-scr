@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
@@ -8,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A LAN game that the launch options host ({@link HostLaunch}) or join ({@link JoinLaunch}) without input in the menus. The lobby screen asks
- * the room for the setup of the local player ({@link #prepare}).
+ * the room for the setup of the local player ({@link #prepare}). A launch whose game cannot be hosted or joined ends the run with an exception
+ * ({@link #createFailure}).
  */
 public abstract class LanLaunch {
     private final int race;
@@ -53,6 +55,36 @@ public abstract class LanLaunch {
      */
     public abstract GlueNavigator.@NotNull Destination getScreen();
 
+    /**
+     * Formats the message of a launch that failed.
+     *
+     * @param reason why the game cannot be hosted or joined
+     * @return the message, which names the game of the launch and the reason
+     */
+    abstract @NotNull String formatFailure(@NotNull String reason);
+
+
+    /**
+     * Creates the exception that ends a run whose LAN game cannot be hosted or joined.
+     *
+     * @param reason why the game cannot be hosted or joined
+     * @return the created {@link IllegalStateException} instance
+     */
+    final @NotNull IllegalStateException createFailure(@NotNull String reason) {
+        return Exceptions.newIllegalStateException("{0}", this.formatFailure(reason));
+    }
+
+    /**
+     * Creates the exception that ends a run whose LAN game cannot be hosted or joined because of an exception.
+     *
+     * @param cause the exception, whose message is the reason
+     * @return the created {@link IllegalStateException} instance
+     */
+    final @NotNull IllegalStateException createFailure(@NotNull Exception cause) {
+        String message = cause.getMessage();
+
+        return Exceptions.newIllegalStateException(cause, "{0}", this.formatFailure(message == null ? cause.toString() : message));
+    }
 
     /**
      * Carries out the setup in the room: each call sends one request of {@link #requestSetup} until the room held the whole setup once. Later

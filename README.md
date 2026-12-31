@@ -82,7 +82,7 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--lan-port <port>` | UDP port of the hosted LAN game (default: 6118) |
 | `--lan-players <count>` | number of human players, the host included, with which the LAN game starts, `1` to `8` (default: 1) |
 
-A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. If the client cannot host the map or the port is in use, it shows the create game error, then the LAN game list.
+A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. If the map cannot be hosted, the port is in use or the room ends before the start of the game, the client ends with the reason and exit code 1.
 
 The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of the main menu. A joining client uses `--name`, `--race` (default: `random`) and `--skip-briefing`; the host sets the map, the computer players, the speed and the seed. The address `127.0.0.1` finds a game on the same computer. If other computers join the same game, use the network address of the host's computer on every client instead. If no game is found at the address within 30 seconds, the join fails or the room ends before the start of the game, the client ends with the reason and exit code 1. Games of Beacon.Link are joined in the menus.
 
@@ -93,7 +93,7 @@ The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of th
 
 A LAN game with a briefing starts when every player has pressed Start. A client with `--skip-briefing` reports this at once and then waits for the others.
 
-The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with `--input-script` or `--control` continues after the end of the game to the score screen.
+The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs the runtime's `--input-script <file>` or `--control <port>` as well. A hidden run continues after the end of the game to the score screen.
 
 ## Control the client with an external program
 
@@ -103,7 +103,7 @@ The runtime's option `--control <port>`, before `--`, opens a WebSocket through 
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --skip-briefing --random-seed 1"
 ```
 
-The game is held before its first tick until the program advances it. A briefing before the game is not held: it waits for Start unless `--skip-briefing` is given. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
+The game is held before its first tick until the program advances it. A briefing before the game is not held: it waits for Start unless `--skip-briefing` is given. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. A held replay goes to an earlier or a later tick with the chat command `/seek <frame>`. `--control` excludes `--seek`, `--inspect-map` and `--focus-unit`.
 
 A network game, started with `--lan` and `--join` or in the menus, is held and advanced in the same way. Each client holds only itself; the others wait for its turns and show the waiting dialog after 2.5 seconds. The time of a hold does not count for the waiting dialog of the held client.
 
@@ -133,7 +133,7 @@ The triggers of an EUD map can form a cycle, and a computer script can jump back
 
 ### Two clients in one LAN game
 
-The program starts a host and a guest on the same computer and advances their game in steps of 100 ticks. It uses `startClient` and `connect` of the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md), section 13.1.
+The program starts a host and a guest on the same computer and advances their game in steps of 100 ticks. After each step it compares the state hashes of the clients. It uses `startClient` and `connect` of the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md), section 13.1.
 
 ```
 node two-clients.mjs <install>\runtime\bin\sc4j-runtime.bat <install>\mods\scr.jar <map>
@@ -152,9 +152,9 @@ try {
 
     for (let step = 0; step < 10; step++) {
         const results = await callAll("Game.advance", {ticks: 100, timeLimit: 60000});
-        const states = await callAll("Game.getState");
+        const [host, guest] = await callAll("Game.getStateHash");
 
-        console.log(results.map(result => result.stoppedBy), states.map(state => [state.tick, state.desyncCount]));
+        console.log(results.map(result => result.stoppedBy), host.tick, host.sharedStateHash === guest.sharedStateHash);
     }
 } finally {
     await Promise.allSettled(calls.map(call => call("Game.quit")));
@@ -164,7 +164,8 @@ try {
 - The first advance waits until the lobby has started the game. The start takes about 10 seconds.
 - `--storage` gives each client its own folder; a guest without the map downloads it from the host into this folder.
 - `--allow all` permits the clients to read the game folder and to use the network. An install in which the user always allows both does not need it.
-- `desyncCount` stays 0 while the states of the clients are equal. `Game.getStateHash` also covers state that each client keeps for its own player, such as the marks of selected units. The hashes of two clients are therefore different after a player selects units, although the game is the same.
+- `sharedStateHash` of `Game.getStateHash` is equal on every client after the same tick of the same game. `stateHash` also covers state that each client keeps for its own player, such as the marks of selected units, so it differs between the clients after a player selects units.
+- `desyncCount` of `Game.getState` is the number of differences that the game itself detected; it stays 0 while the states of the clients are equal.
 - More clients join in the same way with a larger `--lan-players`. The slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
 - `--lan-port` lets several games run on one computer. The joining clients choose a free port if UDP port 6112 is in use.
 

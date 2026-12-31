@@ -18,9 +18,9 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
-import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
@@ -932,10 +932,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable Texture @NotNull [] resourceIconTextures;
 
     /**
-     * The game view whose plugins give the pictures of the console art and the resource icons, and the textures of those pictures.
+     * The game view whose plugins give the pictures of the console art and the resource icons.
      */
     private @Nullable ScrGameView pictureView;
-    private final @NotNull PictureTextureCache pictureTextures;
 
     /**
      * The renderer's layer textures: terrain with creep, fog (one texel per tile) and dots.
@@ -1012,6 +1011,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
+    /**
+     * The textures of the pictures that the plugins give for the console art and the resource icons.
+     */
+    private final @NotNull PluginPictures pictures;
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFont smallFont;
     private final @NotNull InterfaceFont normalFont;
@@ -1053,6 +1056,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *
      * @param resources   the resources the console reads its dialogs and observer page images from
      * @param renderer    the client's interface renderer on the client's graphics device
+     * @param pictures    the textures of the pictures of the game's plugins, shared and not closed here
      * @param fonts       the client's game font set, shared and not closed here
      * @param cursor      the client's game cursor, shared and not closed here
      * @param text        the interface strings
@@ -1065,6 +1069,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
+                       @NotNull PluginPictures pictures,
                        @NotNull InterfaceFonts fonts,
                        @NotNull GameCursor cursor,
                        @NotNull StatText text,
@@ -1175,8 +1180,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.resourceIconPalette  = new int[RESOURCE_ICON_COLORS];
         this.resourceIconTextures = new Texture[0];
 
-        this.pictureView     = null;
-        this.pictureTextures = new PictureTextureCache();
+        this.pictureView = null;
 
         this.minimapTerrainTexture = null;
         this.minimapFogTexture     = null;
@@ -1226,6 +1230,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.resources       = resources;
         this.renderer        = renderer;
+        this.pictures        = pictures;
         this.fonts           = fonts;
         this.smallFont       = fonts.getFont(InterfaceFonts.SMALL);
         this.normalFont      = fonts.getFont(InterfaceFonts.NORMAL);
@@ -1642,7 +1647,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param height  the interface height of the box
      */
     private void drawResourceIconPicture(@NotNull Picture picture, float left, float top, float width, float height) {
-        this.painter.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), left, top, width, height, WHITE_RGBA);
+        this.painter.drawTexture(this.pictures.getTexture(picture), left, top, width, height, WHITE_RGBA);
     }
 
     /**
@@ -4873,7 +4878,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
             }
         } else {
-            this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), x, y, width, height, WHITE_RGBA);
+            this.renderer.drawTexture(this.pictures.getTexture(picture), x, y, width, height, WHITE_RGBA);
         }
     }
 
@@ -4905,7 +4910,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture),
+        this.renderer.drawTexture(this.pictures.getTexture(picture),
                                   console.toScreenX(x), console.toScreenY(y),
                                   image.getWidth() * scale, image.getHeight() * scale,
                                   WHITE_RGBA);
@@ -6162,7 +6167,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         IgnoreException.execute(
                 this::releaseMinimapTextures,
                 this::releaseConsoleArt,
-                this.pictureTextures::close,
                 this.gameCursor::release,
                 this.painter::release,
                 this.images::releaseAll

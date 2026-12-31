@@ -309,7 +309,7 @@ public final class ClientContext implements AutoCloseable {
         this.sheetFrameRecords = new SheetFrameRecords(installation.getResources());
 
         this.audio         = audio;
-        this.music         = new Music(installation.getResources(), audio);
+        this.music         = new Music(installation.getResources(), audio, work.getBackground());
         this.musicRotation = new MusicRotation();
 
         this.playerColorMode = new PlayerColorMode();

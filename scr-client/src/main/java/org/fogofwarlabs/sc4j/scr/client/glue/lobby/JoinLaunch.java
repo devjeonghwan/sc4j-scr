@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
@@ -27,8 +26,6 @@ public final class JoinLaunch extends LanLaunch {
      * The time in which the network must list the game, counted from the first search.
      */
     public static final @NotNull Duration TIME_LIMIT = Duration.ofSeconds(30);
-
-    private static final @NotNull String FAILURE_MESSAGE = "The LAN game at {0} cannot be joined: {1}";
 
     private static boolean isLocal(@NotNull NetworkAddress address, @NotNull List<@NotNull NetworkAddress> localAddresses) {
         return address.isLoopback() || localAddresses.contains(address.withPort(NetworkAddress.ANY_PORT));
@@ -67,6 +64,17 @@ public final class JoinLaunch extends LanLaunch {
     @Override
     public GlueNavigator.@NotNull Destination getScreen() {
         return GlueNavigator.Destination.GAME_LIST;
+    }
+
+    /**
+     * Formats the message of a launch that failed.
+     *
+     * @param reason why the game cannot be hosted or joined
+     * @return the message, which names the game of the launch and the reason
+     */
+    @Override
+    @NotNull String formatFailure(@NotNull String reason) {
+        return "The LAN game at " + this.address + " cannot be joined: " + reason;
     }
 
 
@@ -118,19 +126,9 @@ public final class JoinLaunch extends LanLaunch {
         try {
             client.join(new ListedGame(game.getInformation(), this.address, game.getRevision()));
         } catch (IOException exception) {
-            throw Exceptions.newIllegalStateException(exception, FAILURE_MESSAGE, this.address, exception.getMessage());
+            throw this.createFailure(exception);
         }
 
         return true;
-    }
-
-    /**
-     * Creates the exception that ends a run whose LAN game cannot be joined.
-     *
-     * @param reason why the game cannot be joined
-     * @return the created {@link IllegalStateException} instance
-     */
-    @NotNull IllegalStateException createFailure(@NotNull String reason) {
-        return Exceptions.newIllegalStateException(FAILURE_MESSAGE, this.address, reason);
     }
 }

@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
@@ -68,6 +67,10 @@ final class GlueState implements ClientState {
 
     private final @NotNull ClientOptions options;
     private final @NotNull GraphicsSelection selection;
+    /**
+     * The real-time lighting that the client applied last.
+     */
+    private boolean hdLighting;
 
     private final @NotNull GlueSettings settings;
     private @NotNull Predicate<SettingKey<?>> availability;
@@ -84,15 +87,16 @@ final class GlueState implements ClientState {
     private int gluePalette;
 
     /**
-     * Creates a {@link GlueState} instance whose menus keep their choices in the run's options of the launch options; a chosen value applies to
-     * the client's live values also when the option held it already, and the graphics options apply through the client's graphics selection.
+     * Creates a {@link GlueState} instance whose menus keep their choices in the run's options of the launch options; the graphics options
+     * apply through the client's graphics selection, also a chosen value that the option held already.
      *
      * @param options   the launch options (install folders, map compatibility, the run's options)
      * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
     GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-        this.options   = options;
-        this.selection = selection;
+        this.options    = options;
+        this.selection  = selection;
+        this.hdLighting = options.isHdLighting();
 
         this.settings     = new GlueSettings(options.getOptionStore());
         this.availability = key -> true;
@@ -105,10 +109,8 @@ final class GlueState implements ClientState {
         this.resume       = null;
         this.gluePalette  = 0;
 
-        // Without a chosen Mouse Sensitivity the menus show the one the client runs with, which follows the system.
-        this.settings.setUnchosenValue(ScrOptions.MOUSE_SENSITIVITY, () -> options.getInterfaceSettings().getMouseSensitivity());
         this.settings.setAvailability(this::isOptionAvailable);
-        this.settings.setApplication(this::applyOption);
+        this.settings.setApplication(this::applyGraphicsOption);
         options.getOptionStore().getOptions().addListener(this::applyGraphicsOption);
     }
 
@@ -208,38 +210,22 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Applies a chosen option or engine setting that the run's values held already to the client's live values and graphics.
-     *
-     * @param key the key of the option or engine setting
-     */
-    private void applyOption(@NotNull SettingKey<?> key) {
-        this.options.applyOption(key);
-        this.applyGraphicsOption(key);
-    }
-
-    /**
      * Applies a graphics option of the run: the graphics apply at once, as F5 does (one image set in the client context), and a real-time
-     * lighting other than the client's rebuilds the selected image set, as a graphics selection does. HD graphics keep a shown HD quality and
-     * otherwise show the quality the graphics device takes.
+     * lighting other than the applied one selects the shown graphics again. HD graphics keep a shown HD quality and otherwise show the quality the
+     * graphics device takes.
      *
      * @param key the key of the option
      */
     private void applyGraphicsOption(@NotNull SettingKey<?> key) {
-        SettingValues values = this.options.getOptionStore().getOptions();
-
         if (key.equals(ScrOptions.RENDERER)) {
-            if (values.get(ScrOptions.RENDERER) == GraphicsChoice.SD) {
+            if (this.options.getOptionStore().get(ScrOptions.RENDERER) == GraphicsChoice.SD) {
                 this.selectQuality(null);
             } else if (this.selection.getQuality() == null) {
                 this.selection.select(this.selection.getDeviceQuality());
             }
-        } else if (key.equals(ScrOptions.HD_LIGHTING)) {
-            boolean hdLighting = values.get(ScrOptions.HD_LIGHTING);
-
-            if (hdLighting != this.options.isHdLighting()) {
-                this.options.setHdLighting(hdLighting);
-                this.selection.select(this.selection.getQuality());
-            }
+        } else if (key.equals(ScrOptions.HD_LIGHTING) && this.hdLighting != this.options.isHdLighting()) {
+            this.hdLighting = this.options.isHdLighting();
+            this.selection.select(this.selection.getQuality());
         }
     }
 

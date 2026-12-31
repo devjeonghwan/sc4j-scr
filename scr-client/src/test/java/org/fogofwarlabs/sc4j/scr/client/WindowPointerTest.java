@@ -18,18 +18,15 @@ final class WindowPointerTest {
     void the_pointer_of_a_normal_run_is_the_pointer_of_the_window() throws SettingValuesException {
         WindowPointer pointer = createPointer(false);
 
-        Assertions.assertFalse(pointer.isFixed());
         Assertions.assertFalse(pointer.isInputDriven());
         Assertions.assertFalse(pointer.isCursorDrawn());
         Assertions.assertTrue(pointer.isOpeningAtWindow());
 
         Assertions.assertTrue(pointer.isScrolling(true));
         Assertions.assertTrue(pointer.mayConfine(true));
-        Assertions.assertTrue(pointer.mayMove(true));
 
         Assertions.assertFalse(pointer.isScrolling(false));
         Assertions.assertFalse(pointer.mayConfine(false));
-        Assertions.assertFalse(pointer.mayMove(false));
     }
 
     @Test
@@ -47,7 +44,6 @@ final class WindowPointerTest {
         WindowPointer pointer = new WindowPointer(ClientLaunchScenario.createOptions(), () -> false, () -> false);
 
         Assertions.assertFalse(pointer.mayConfine(true));
-        Assertions.assertFalse(pointer.mayMove(true));
     }
 
     @Test
@@ -59,15 +55,5 @@ final class WindowPointerTest {
         Assertions.assertTrue(pointer.isOpeningAtWindow());
         Assertions.assertTrue(pointer.isScrolling(false));
         Assertions.assertTrue(pointer.mayConfine(true));
-    }
-
-    @Test
-    void a_fixed_pointer_does_not_move_the_pointer_of_the_window() throws SettingValuesException {
-        WindowPointer pointer = createPointer(false, "--replay", "a.rep", "--pointer", "10,10");
-
-        Assertions.assertTrue(pointer.isFixed());
-        Assertions.assertFalse(pointer.isOpeningAtWindow());
-        Assertions.assertTrue(pointer.mayConfine(true));
-        Assertions.assertFalse(pointer.mayMove(true));
     }
 }

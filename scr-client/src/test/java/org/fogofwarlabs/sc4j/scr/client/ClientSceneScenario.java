@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -76,6 +77,31 @@ final class ClientSceneScenario implements AutoCloseable {
         @Override
         protected void onOpen(@NotNull GlueContext glueContext) {
             glueContext.getNavigator().start(this.request);
+        }
+
+        @Override
+        protected void onActivate(int control) {
+        }
+    }
+
+    /**
+     * Sets the room client of the menus as it opens.
+     */
+    private static final class RoomScreen extends GlueScreen {
+        private static final @NotNull String NO_DIALOG = "";
+        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
+        private final @NotNull ScrRoomClient client;
+
+        private RoomScreen(@NotNull ScrRoomClient client) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.client = client;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.setRoomClient(this.client);
         }
 
         @Override
@@ -351,9 +377,22 @@ final class ClientSceneScenario implements AutoCloseable {
      * @param request the game
      */
     void startGame(@NotNull GlueGameRequest request) {
+        this.showScreen(new StartScreen(request));
+    }
+
+    /**
+     * Shows a screen without a dialog whose menus use a room client; the menus close the client.
+     *
+     * @param client the room client
+     */
+    void showRoom(@NotNull ScrRoomClient client) {
+        this.showScreen(new RoomScreen(client));
+    }
+
+    private void showScreen(@NotNull GlueScreen screen) {
         GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) this.getScene()).getInputState());
 
-        this.client.getScenes().switchTo(new GlueScene(this.main, glue, new StartScreen(request)));
+        this.client.getScenes().switchTo(new GlueScene(this.main, glue, screen));
     }
 
     /**

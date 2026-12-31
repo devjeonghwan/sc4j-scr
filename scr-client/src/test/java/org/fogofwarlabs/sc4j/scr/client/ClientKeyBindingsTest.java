@@ -45,7 +45,7 @@ final class ClientKeyBindingsTest {
     /**
      * The launch options of a hidden replay client that never finds its replay.
      */
-    private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--frames", "1"};
+    private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0"};
 
     /**
      * The console player that {@code /console player 3} selects.

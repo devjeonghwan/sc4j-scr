@@ -43,13 +43,12 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips and the end of hidden runs, the hosted and the joined LAN game, the briefing of a Use Map Settings game, and file paths under the mod's storage folder;
- * and the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in
- * the run, and launch options override the options for the run.
+ * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the startup tips
+ * of hidden runs, the hosted and the joined LAN game, the briefing of a Use Map Settings game, and file paths under the mod's storage folder; and
+ * the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in the run,
+ * and launch options override the options for the run.
  */
 final class ClientOptionsTest {
-    private static final int SMOKE_FRAME_LIMIT = 120;
     private static final int DEFAULT_LAN_PORT = 6118;
 
     private static final @NotNull String MANIFEST = """
@@ -124,35 +123,29 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_hidden_window_without_positive_frame_limit() {
+    void create_should_reject_a_hidden_window_without_an_input_script_or_a_control_port() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--hidden"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "0"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "-1"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--hidden"));
     }
 
     @Test
-    void create_should_run_a_hidden_window_with_an_input_script_without_a_frame_limit() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt");
-
-        Assertions.assertTrue(options.isHidden());
-        Assertions.assertEquals(0, options.getFrameLimit(), "the game's end and the score screen end the run, not a frame count");
+    void create_should_run_a_hidden_window_with_an_input_script() throws SettingValuesException {
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt").isHidden());
     }
 
     @Test
-    void create_should_accept_a_hidden_window_with_a_control_port_and_no_frame_limit() throws SettingValuesException {
+    void create_should_run_a_hidden_window_with_a_control_port() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0");
 
         Assertions.assertTrue(options.isHidden());
         Assertions.assertTrue(options.isControlled());
-        Assertions.assertEquals(0, options.getFrameLimit());
         Assertions.assertFalse(ClientLaunchScenario.createOptions("--ums", "b.scx").isControlled());
     }
 
     @Test
-    void create_should_reject_seek_inspection_and_pointer_options_with_a_control_port() {
+    void create_should_reject_seek_and_inspection_options_with_a_control_port() {
         List<List<String>> refused = List.of(List.of("--replay", "a.rep", "--seek", "20"),
-                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"),
-                                             List.of("--replay", "a.rep", "--pointer", "10,10"));
+                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"));
 
         for (List<String> arguments : refused) {
             List<String> controlled = new ArrayList<>(arguments);
@@ -177,12 +170,12 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_give_a_hidden_window_its_content_scale() throws SettingValuesException {
-        Assertions.assertEquals(1, ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getContentScale());
-        Assertions.assertEquals(2, ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "2").getContentScale());
-        Assertions.assertEquals(1.5f, ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "1.5").getContentScale());
+        Assertions.assertEquals(1, ClientLaunchScenario.createOptions("--hidden", "--control", "0").getContentScale());
+        Assertions.assertEquals(2, ClientLaunchScenario.createOptions("--hidden", "--control", "0", "--content-scale", "2").getContentScale());
+        Assertions.assertEquals(1.5f, ClientLaunchScenario.createOptions("--hidden", "--control", "0", "--content-scale", "1.5").getContentScale());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--content-scale", "2"));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "0"));
+                                () -> ClientLaunchScenario.createOptions("--hidden", "--input-script", "steps.txt", "--content-scale", "0"));
     }
 
     @Test
@@ -191,9 +184,9 @@ final class ClientOptionsTest {
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--replay", "test.rep").getInterfaceSettings().isTipsShown());
-        Assertions.assertFalse(ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getInterfaceSettings().isTipsShown());
+        Assertions.assertFalse(ClientLaunchScenario.createOptions("--hidden", "--input-script", "steps.txt").getInterfaceSettings().isTipsShown());
 
-        ClientOptions hidden = ClientLaunchScenario.createOptions(layout, store, "--hidden", "--frames", "3");
+        ClientOptions hidden = ClientLaunchScenario.createOptions(layout, store, "--hidden", "--input-script", "steps.txt");
 
         Assertions.assertFalse(hidden.getInterfaceSettings().isTipsShown());
         Assertions.assertEquals(0, hidden.getInterfaceSettings().getTipNumber());
@@ -202,26 +195,20 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_accept_bounded_replay_capture_with_spaces_in_paths() throws SettingValuesException {
+    void create_should_accept_a_hidden_replay_with_spaces_in_paths() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--data", "game data", "--replay", "recordings/test game.rep",
-                                                                   "--hidden", "--frames", "3",
-                                                                   "--screenshot", "test output/frame.png", "--focus-unit", "14");
+                                                                   "--hidden", "--input-script", "steps.txt", "--focus-unit", "14");
 
         Assertions.assertEquals(options.getInstallLayout().getRoot().getFolder("game data"), options.getGameDirectory());
         Assertions.assertEquals(options.getInstallLayout().getRoot().getFile("recordings/test game.rep"), options.getReplayPath());
-        Assertions.assertEquals(options.getInstallLayout().getRoot().getFile("test output/frame.png"), options.getScreenshotPath());
-        Assertions.assertEquals(3, options.getFrameLimit());
         Assertions.assertEquals(14, options.getFocusUnit());
         Assertions.assertTrue(options.isHidden());
     }
 
     @Test
-    void create_should_accept_smoke_invocation_and_reject_invalid_arguments() throws SettingValuesException {
-        Assertions.assertEquals(SMOKE_FRAME_LIMIT, ClientLaunchScenario.createOptions("--smoke").getFrameLimit());
-        Assertions.assertEquals(SMOKE_FRAME_LIMIT, ClientLaunchScenario.createOptions("--smoke", "--hidden").getFrameLimit());
-        Assertions.assertEquals(3, ClientLaunchScenario.createOptions("--smoke", "--frames", "3").getFrameLimit());
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("smoke"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames"));
+    void create_should_reject_invalid_arguments() {
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("replay"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--focus-unit"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--unknown"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--focus-unit", "-1"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--focus-unit", "0"));
@@ -230,7 +217,7 @@ final class ClientOptionsTest {
     @Test
     void create_should_bound_unit_frame_and_mirror_unit_options() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--focus-unit", "14",
-                                                                   "--unit-frame", "17", "--mirror-unit", "--hidden", "--frames", "3");
+                                                                   "--unit-frame", "17", "--mirror-unit");
 
         Assertions.assertEquals(17, options.getUnitFrame());
         Assertions.assertTrue(options.isMirrorUnit());
@@ -265,11 +252,10 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_bound_preview_steps_independently_of_frame_limit() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "12", "--frames", "3");
+    void create_should_bound_preview_steps() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "12");
 
         Assertions.assertEquals(12, options.getPreviewSteps());
-        Assertions.assertEquals(3, options.getFrameLimit());
         Assertions.assertEquals(0, ClientLaunchScenario.createOptions().getPreviewSteps());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--preview-steps", "0"));
         Assertions.assertThrows(SettingValuesException.class,
@@ -469,11 +455,10 @@ final class ClientOptionsTest {
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
         ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
-                                                                   "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png");
+                                                                   "--replay", "recordings/game.rep");
 
         Assertions.assertEquals(LocalFolder.of(root.resolve("game data")), options.getGameDirectory());
         Assertions.assertEquals(LocalFile.of(Path.of("recordings/game.rep")), options.getReplayPath(), "the file of the launch request");
-        Assertions.assertEquals(LocalFile.of(root.resolve("captures/frame.png")), options.getScreenshotPath());
 
         ClientOptions absolute = ClientLaunchScenario.createOptions(layout, null, "--replay", absoluteReplay.toString());
 
@@ -483,8 +468,8 @@ final class ClientOptionsTest {
     @Test
     void settle_permissions_should_allow_typed_files_and_ask_only_for_the_network_of_a_lan_game(@TempDir @NotNull Path folder) throws Exception {
         String map = folder.resolve("outside").resolve("game.scm").toString();
-        String screenshot = folder.resolve("outside").resolve("frame.png").toString();
-        String notTyped = folder.resolve("outside").resolve("game.rep").toString();
+        String save = folder.resolve("outside").resolve("game.rep").toString();
+        String notTyped = folder.resolve("outside").resolve("other.scx").toString();
         List<Permission> asked = new ArrayList<>();
         PermissionPrompt prompt = permissions -> {
             asked.addAll(permissions);
@@ -493,12 +478,12 @@ final class ClientOptionsTest {
         };
         ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
         ModHostOptions options = ScrModTestResources.createOptions(folder.resolve("install"), manifest, prompt)
-                                                    .setArguments(List.of("--melee", map, "--lan", "--screenshot", screenshot))
+                                                    .setArguments(List.of("--melee", map, "--lan", "--save", save))
                                                     .setArgumentsTyped(true).build();
 
         try (ModHost host = ModHost.open(InstanceModSource.of(manifest, new EmptyMod()), options)) {
-            SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, Map.of("melee", map, "lan", true, "screenshot", screenshot,
-                                                                                                "save", notTyped));
+            SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, Map.of("melee", map, "lan", true, "save", save,
+                                                                                                "ums", notTyped));
 
             ClientOptions.settlePermissions(launchOptions, new LaunchRequest.Builder().build(), host.getRun().getContext());
 
@@ -506,8 +491,8 @@ final class ClientOptionsTest {
 
             Assertions.assertEquals(List.of(Permission.ofNetwork()), asked);
             Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofReadFile(map)));
-            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofWriteFile(screenshot)));
-            Assertions.assertEquals(PermissionStatus.UNDECIDED, permissions.getStatus(Permission.ofWriteFile(notTyped)), "an option nobody typed");
+            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofWriteFile(save)));
+            Assertions.assertEquals(PermissionStatus.UNDECIDED, permissions.getStatus(Permission.ofReadFile(notTyped)), "an option nobody typed");
         }
     }
 
@@ -617,36 +602,11 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_read_forward_and_backward_seek_targets_in_order() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "900", "--seek", "100", "--seek", "2000",
-                                                                   "--frames", "10");
-
-        Assertions.assertArrayEquals(new long[]{900, 100, 2000}, options.getSeekFrames());
-        Assertions.assertEquals(900, options.getSeekFrame());
-    }
-
-    @Test
-    void create_should_keep_single_seek_target_and_empty_default() throws SettingValuesException {
-        Assertions.assertArrayEquals(new long[]{42}, ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "42").getSeekFrames());
-
-        ClientOptions none = ClientLaunchScenario.createOptions("--replay", "a.rep");
-
-        Assertions.assertEquals(0, none.getSeekFrames().length);
-        Assertions.assertEquals(-1, none.getSeekFrame());
-    }
-
-    @Test
-    void create_should_reject_negative_seek_targets() {
+    void create_should_read_one_seek_frame() throws SettingValuesException {
+        Assertions.assertEquals(42, ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "42").getSeekFrame());
+        Assertions.assertEquals(-1, ClientLaunchScenario.createOptions("--replay", "a.rep").getSeekFrame());
         Assertions.assertThrows(SettingValuesException.class,
-                                () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "10", "--seek", "-1"));
-    }
-
-    @Test
-    void create_should_reject_overflowing_launch_wait_count() {
-        IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class,
-                                                                     () -> ClientLaunchScenario.createOptions("--command", "/wait 99999999999999999999"));
-
-        Assertions.assertTrue(exception.getMessage().contains("--command"), exception.getMessage());
+                                () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "900", "--seek", "100"));
     }
 
     @Test
@@ -714,7 +674,7 @@ final class ClientOptionsTest {
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(DOUBLE_SPEED_INDEX, options.getSpeedIndex());
         Assertions.assertTrue(options.isMapCompatibility());
-        Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, options.getGameSpeed(), "an option without a saved value has its default");
+        Assertions.assertEquals(ScrOptions.DEFAULT_GAME_SPEED, options.getGameSpeed(), "an option without a saved value has its default");
     }
 
     @Test
@@ -795,6 +755,9 @@ final class ClientOptionsTest {
         Assertions.assertNull(fromOptions.getLocale(), "the locale comes from --locale only");
         Assertions.assertNull(fromOptions.findVsyncOverride());
         Assertions.assertEquals(144, fromOptions.getEffectiveFrameRateLimit());
+
+        // Another run of the client reads the same options.
+        store = new OptionStore(store.getOptions(), store.getEngineSettings());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
                                                                       "--hd-skin", "default", "--renderer", "sd",
@@ -879,7 +842,7 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_keep_the_native_graphics_defaults_until_set() throws SettingValuesException {
-        GraphicsSettings defaults = new GraphicsSettings();
+        GraphicsSettings defaults = new GraphicsSettings(OptionStore.createDefaults());
 
         Assertions.assertTrue(defaults.isSmoothTurning(), "SC:R's UseHDRotation defaults to on");
         Assertions.assertTrue(defaults.isShadowStacking(), "SC:R's ShadowStacking defaults to on");
@@ -916,6 +879,35 @@ final class ClientOptionsTest {
         Assertions.assertFalse(sound.isUnitSpeech());
         Assertions.assertTrue(sound.isUnitAcknowledgments());
         Assertions.assertFalse(sound.isGameSubtitles());
+    }
+
+    @Test
+    void create_should_keep_the_sound_set_of_the_start_after_another_one_is_chosen() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store);
+
+        store.getOptions().set(ScrOptions.AUDIO_SET, SoundPathResolver.AudioSet.CLASSIC);
+
+        Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, options.getAudioSet());
+    }
+
+    @Test
+    void create_should_let_a_choice_replace_the_values_of_the_launch_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store,
+                                                                   "--gamma", String.valueOf(BRIGHT_GAMMA), "--sd-filter", "3",
+                                                                   "--hd-console", "centered", "--smooth-turning", "false");
+
+        Assertions.assertEquals(BRIGHT_GAMMA, options.getGraphicsSettings().getGamma());
+        Assertions.assertEquals(3, options.getGraphicsSettings().getSdFilterMode());
+        Assertions.assertFalse(options.getInterfaceSettings().isConsoleSplit());
+        Assertions.assertFalse(options.getGraphicsSettings().isSmoothTurning());
+        Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty(), "the launch options apply to the run only");
+
+        store.getOptions().set(ScrOptions.GAMMA, BRIGHT_GAMMA + 1);
+
+        Assertions.assertEquals(BRIGHT_GAMMA + 1, options.getGraphicsSettings().getGamma());
+        Assertions.assertEquals(3, options.getGraphicsSettings().getSdFilterMode(), "the other launch options still apply");
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -4313,18 +4314,24 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if the Beacon.Link community is attached to this session's game, {@code false} otherwise
+     * Registers the slash commands of the attached Beacon.Link community ({@link GameCommunityChat#registerCommands}); without one it does nothing.
+     *
+     * @param registry the registry of the client's slash commands
      */
-    public boolean hasCommunityChat() {
-        return this.communityChat != null;
+    void registerCommunityCommands(@NotNull ConsoleCommandRegistry registry) {
+        GameCommunityChat chat = this.communityChat;
+
+        if (chat != null) {
+            chat.registerCommands(registry, this::submitCommunityCommand);
+        }
     }
 
     /**
-     * Runs a typed community command ({@link GameCommunityChat#isCommand}) in the attached channel chat; without one it does nothing.
+     * Runs a community command in the attached channel chat; without one it does nothing.
      *
-     * @param line the typed line
+     * @param line the command line
      */
-    public void submitCommunityCommand(@NotNull String line) {
+    private void submitCommunityCommand(@NotNull String line) {
         ScrRoomClient client = this.roomClient;
         GameCommunityChat chat = this.communityChat;
 

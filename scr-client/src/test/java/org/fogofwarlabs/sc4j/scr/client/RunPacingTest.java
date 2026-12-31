@@ -21,16 +21,14 @@ final class RunPacingTest {
         Assertions.assertFalse(pacing.isPlayingOnLoad());
         Assertions.assertFalse(pacing.isPreparingInterface());
         Assertions.assertTrue(pacing.isEndingWithPlayback());
-        Assertions.assertFalse(pacing.isEndingWithGame());
     }
 
     @Test
-    void a_controlled_run_starts_the_playback_on_load_and_does_not_end_with_its_game() throws SettingValuesException {
+    void a_controlled_run_starts_the_playback_on_load_and_does_not_end_with_it() throws SettingValuesException {
         RunPacing pacing = createPacing("--replay", "a.rep", "--control", "0", "--hidden");
 
         Assertions.assertTrue(pacing.isPlayingOnLoad());
         Assertions.assertTrue(pacing.isPreparingInterface());
         Assertions.assertFalse(pacing.isEndingWithPlayback());
-        Assertions.assertFalse(pacing.isEndingWithGame());
     }
 }

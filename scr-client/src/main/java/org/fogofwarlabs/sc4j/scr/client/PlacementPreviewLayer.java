@@ -53,13 +53,6 @@ final class PlacementPreviewLayer implements WorldLayer {
     }
 
     /**
-     * @return the unit types whose images could not load since the last {@link #clearUnavailableUnitTypes}
-     */
-    @NotNull Set<Integer> getUnavailableUnitTypes() {
-        return this.unavailableUnitTypes;
-    }
-
-    /**
      * Sets the world pass this layer draws in.
      *
      * @param pass the world pass

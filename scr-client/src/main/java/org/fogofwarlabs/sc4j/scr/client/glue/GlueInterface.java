@@ -1249,7 +1249,8 @@ public final class GlueInterface implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Releases the popups, the current screen, the glue textures and the glue sounds; the client resources stay open.
+     * @implSpec Releases the popups, the current screen, the glue textures and the glue sounds, then leaves the room and closes the multiplayer
+     *         network ({@link GlueContext#setRoomClient}); the client resources stay open.
      */
     @Override
     public void close() {
@@ -1266,5 +1267,6 @@ public final class GlueInterface implements AutoCloseable {
 
         this.audio.close();
         this.canvas.close();
+        this.context.setRoomClient(null);
     }
 }

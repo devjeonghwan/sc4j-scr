@@ -31,7 +31,7 @@ import java.util.Objects;
 
 /**
  * Verifies that a hosted LAN game of the launch options asks its melee room for the local race and the computer slots once, waits for its human
- * players, answers the create game errors of a failed host, and hosts the game type of its map with its seed.
+ * players, fails with the reason if its game cannot be hosted, and hosts the game type of its map with its seed.
  */
 final class HostLaunchTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -185,7 +185,7 @@ final class HostLaunchTest {
     }
 
     @Test
-    void host_should_answer_the_create_game_errors_of_an_unreadable_map_and_a_game_port_that_cannot_open(@TempDir @NotNull Path folder) throws IOException {
+    void host_should_fail_with_the_reason_for_an_unreadable_map_and_a_game_port_that_cannot_open(@TempDir @NotNull Path folder) throws IOException {
         Path melee = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
         HostLaunch absent = createLaunch(melee.resolveSibling("absent.scm"), false, 1);
         HostLaunch taken = createLaunch(melee, false, 1);
@@ -195,8 +195,11 @@ final class HostLaunchTest {
         network.takePort(PORT);
 
         try (LanClient client = LanClient.open(TestWorkUtils.getScope(), "host", network, new MapFolders(List.of(), null), files)) {
-            Assertions.assertEquals(CreateGameScreen.INVALID_MAP_KEY, absent.host(client, true));
-            Assertions.assertEquals(CreateGameScreen.CREATE_ERROR_KEY, taken.host(client, true));
+            IllegalStateException absentFailure = Assertions.assertThrows(IllegalStateException.class, () -> absent.host(client, true));
+            IllegalStateException takenFailure = Assertions.assertThrows(IllegalStateException.class, () -> taken.host(client, true));
+
+            Assertions.assertTrue(absentFailure.getMessage().startsWith("The LAN game of the map absent.scm cannot be hosted on port 6118: "));
+            Assertions.assertEquals(taken.formatFailure(takenFailure.getCause().getMessage()), takenFailure.getMessage());
             Assertions.assertNull(client.getLobby(), "no game was created");
         }
     }

@@ -192,7 +192,8 @@ final class GameScene extends ScrClientScene {
     /**
      * Builds the game screen of the shown game session, after the console model of the shown game state ({@link Main#ensureConsoleModel}), when
      * its game session, the world interface's issuer or the shown console changed ({@link Main#createGameScreen}), and registers the screen's
-     * slash commands with the client's commands ({@link GameScreen#registerCommands}); a screen that cannot be built shows a warning.
+     * slash commands ({@link GameScreen#registerCommands}) and those of the game's community ({@link ClientSession#registerCommunityCommands})
+     * with the client's commands; a screen that cannot be built shows a warning.
      */
     private void ensureScreen() {
         Main main = this.getMain();
@@ -225,6 +226,7 @@ final class GameScene extends ScrClientScene {
             ConsoleCommandRegistry bound = DebugCommands.createRegistry();
 
             created.registerCommands(bound);
+            shown.registerCommunityCommands(bound);
 
             for (ConsoleCommand command : bound.getCommands()) {
                 main.getCommandRegistry().register(command);
@@ -247,8 +249,8 @@ final class GameScene extends ScrClientScene {
 
 
     /**
-     * Closes the scene's game screen, which stops hearing the simulation and closes its HUD parts, and drops its slash commands from the client's
-     * commands ({@link ConsoleCommandRegistry#unregister}).
+     * Closes the scene's game screen, which receives no more events of the simulation and closes its HUD parts, and removes the scene's slash
+     * commands from the client's commands ({@link ConsoleCommandRegistry#unregister}).
      */
     void closeScreen() {
         GameScreen built = this.screen;

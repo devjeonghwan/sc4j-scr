@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
@@ -374,19 +373,6 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Called when the user closes the window or something asks it to close ({@link HostWindow#requestClose}). The default lets the client end.
-     * A scene that returns {@code true} asks the player itself and then ends the client with {@link SceneClient#requestQuit}; the client keeps
-     * running until then, and each new request comes here again.
-     *
-     * @return {@code true} to keep the client open, {@code false} to let it end
-     * @implSpec Keeps a screenshot run open for the frame of its last screenshot ({@link Main#requestLastFrame}).
-     */
-    @Override
-    public final boolean handleCloseRequest() {
-        return this.main.requestLastFrame();
-    }
-
-    /**
      * Leaves what the scene shows as the scene closes, before the last scene ends the SC:R client.
      */
     abstract void leave();
@@ -413,7 +399,7 @@ public abstract class ScrClientScene implements ClientScene {
         if (last) {
             try {
                 this.main.finishRun();
-            } catch (IOException | RuntimeException exception) {
+            } catch (RuntimeException exception) {
                 LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
             }
         }

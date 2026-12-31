@@ -78,7 +78,7 @@ final class GlueAudioTest {
             ClientAudio audio = FixedVolume.createFullAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs());
             byte[] data = resources.readFile(DATA_PATH);
 
-            try (Music music = new Music(resources, audio);
+            try (Music music = new Music(resources, audio, Runnable::run);
                  GlueAudio glueAudio = new GlueAudio(resources, music, audio)) {
                 glueAudio.play(GlueAudio.Sound.MOUSE_OVER);
                 glueAudio.play(GlueAudio.Sound.MOUSE_OVER);

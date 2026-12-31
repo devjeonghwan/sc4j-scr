@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -21,8 +20,6 @@ import java.io.IOException;
  * the launch are in the room ({@link #hasPlayers}) and the start checks of the room pass.
  */
 public final class HostLaunch extends LanLaunch {
-    private static final @NotNull Logger LOGGER = Logger.of(HostLaunch.class);
-
     private final @NotNull LocalFile map;
     private final boolean usingMapSettings;
     private final int @NotNull [] computerRaces;
@@ -72,6 +69,17 @@ public final class HostLaunch extends LanLaunch {
     }
 
     /**
+     * Formats the message of a launch that failed.
+     *
+     * @param reason why the game cannot be hosted or joined
+     * @return the message, which names the game of the launch and the reason
+     */
+    @Override
+    @NotNull String formatFailure(@NotNull String reason) {
+        return "The LAN game of the map " + this.map.getName() + " cannot be hosted on port " + this.port + ": " + reason;
+    }
+
+    /**
      * @return the game type of the hosted game: {@link RoomGameOptions#USE_MAP_SETTINGS} or {@link RoomGameOptions#MELEE}
      */
     @NotNull RoomGameOptions getOptions() {
@@ -85,21 +93,19 @@ public final class HostLaunch extends LanLaunch {
      *
      * @param client           the room client that hosts the game
      * @param mapCompatibility whether the map is read with the relaxed {@code 1.16}-era map rules
-     * @return the message key of the create game screen's error ({@link CreateGameScreen#INVALID_MAP_KEY} for the map, {@link CreateGameScreen#CREATE_ERROR_KEY} if the game cannot be created), or {@code null} if the game is hosted
+     * @throws IllegalStateException if the map cannot be read or has no start slots, or the game cannot be created
      */
-    @Nullable String host(@NotNull ScrRoomClient client, boolean mapCompatibility) {
+    void host(@NotNull ScrRoomClient client, boolean mapCompatibility) {
         MapInformation information;
 
         try {
             information = MapInformation.read(this.map, mapCompatibility);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LAN LAUNCH MAP UNREADABLE: " + this.map.getName() + ": " + exception.getMessage());
-
-            return CreateGameScreen.INVALID_MAP_KEY;
+            throw this.createFailure(exception);
         }
 
         if (information.getStartSlots() == 0) {
-            return CreateGameScreen.INVALID_MAP_KEY;
+            throw this.createFailure("the map has no start slots");
         }
 
         try {
@@ -107,9 +113,7 @@ public final class HostLaunch extends LanLaunch {
 
             client.host(client.getPlayerName(), hostedMap, this.getOptions(), this.speed, this.port);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LAN LAUNCH CREATE FAILED: " + exception.getMessage());
-
-            return CreateGameScreen.CREATE_ERROR_KEY;
+            throw this.createFailure(exception);
         }
 
         ScrGameRoom room = client.getRoom();
@@ -118,8 +122,6 @@ public final class HostLaunch extends LanLaunch {
         if (room != null && seed != null) {
             room.setSeedSource(() -> seed);
         }
-
-        return null;
     }
 
     /**

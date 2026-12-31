@@ -91,6 +91,7 @@ import org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
@@ -421,8 +422,6 @@ public final class Main implements PresentationSink {
      * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
-
-    private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
     /**
      * The number of digit keys, {@code 0..9}.
@@ -894,11 +893,9 @@ public final class Main implements PresentationSink {
     private @Nullable WorldRenderer renderer;
 
     /**
-     * The frames the frame loop has drawn, the scene time of the previous pass in milliseconds, which the next pass measures its elapsed time
-     * from, and whether a game load or a loading step of the last pass ran after its scene time was taken, so the next pass measures from its
-     * own scene time.
+     * The scene time of the previous pass in milliseconds, which the next pass measures its elapsed time from, and whether a game load or a
+     * loading step of the last pass ran after its scene time was taken, so the next pass measures from its own scene time.
      */
-    private int renderedFrames;
     private long previousPassTime;
     private boolean passClockStale;
 
@@ -970,12 +967,6 @@ public final class Main implements PresentationSink {
     private boolean outcomeDone;
 
     /**
-     * The game frame a launch {@code /wait} holds the remaining commands until.
-     */
-    private long pendingCommandFrame;
-
-    private @Nullable LocalFile pendingShot;
-    /**
      * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
      */
     private @Nullable LocalFile pendingLoadingShot;
@@ -1037,8 +1028,6 @@ public final class Main implements PresentationSink {
     private @Nullable ClientSession apmSession;
 
     private boolean automaticPlaybackStarted;
-
-    private boolean seekSequenceEnded;
 
     /**
      * The mod's opened installation, which the mod closes, or {@code null} when the client opens its own from the game directory.
@@ -1138,11 +1127,6 @@ public final class Main implements PresentationSink {
 
     final @NotNull GameClientState gameClientState;
 
-    /**
-     * The next launch command of a live game ({@code --command}), or {@code -1} when none is pending.
-     */
-    private int pendingLiveCommand;
-
     private final @NotNull DeveloperTextLayer developerTexts;
 
     /**
@@ -1212,9 +1196,11 @@ public final class Main implements PresentationSink {
      * this frame.
      */
     private @Nullable PluginDrawPainter pluginPainter;
+    /**
+     * The textures of the pictures of the running game's plugins ({@link #preparePluginPictures}).
+     */
+    private @Nullable PluginPictures pluginPictures;
     private final float @NotNull [] minimapPlacement;
-
-    private int seekSequenceIndex;
 
     private final @NotNull DebugOverlay debugOverlay;
 
@@ -1397,7 +1383,6 @@ public final class Main implements PresentationSink {
 
         this.renderer = null;
 
-        this.renderedFrames   = 0;
         this.previousPassTime = 0;
         this.passClockStale   = false;
 
@@ -1438,9 +1423,6 @@ public final class Main implements PresentationSink {
         this.outcomeBox     = null;
         this.outcomeDone    = false;
 
-        this.pendingCommandFrame = 0;
-
-        this.pendingShot        = null;
         this.pendingLoadingShot = null;
 
         this.mouseButtonsWord = 0;
@@ -1474,8 +1456,6 @@ public final class Main implements PresentationSink {
         this.apmSession     = null;
 
         this.automaticPlaybackStarted = false;
-
-        this.seekSequenceEnded = false;
 
         this.installation       = installation;
         this.openedInstallation = null;
@@ -1522,8 +1502,6 @@ public final class Main implements PresentationSink {
 
         this.gameClientState = new GameClientState(this, ScrClientExtensionUtils.allowsChatCaretKeys());
 
-        this.pendingLiveCommand = -1;
-
         this.developerTexts = new DeveloperTextLayer();
 
         this.transmissionTimer = new TransmissionPortraitTimer();
@@ -1556,9 +1534,8 @@ public final class Main implements PresentationSink {
         this.screenOverlayCycled = new int[ColorTables.PALETTE_ENTRIES];
 
         this.pluginPainter    = null;
+        this.pluginPictures   = null;
         this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
-
-        this.seekSequenceIndex = -1;
 
         this.debugOverlay = new DebugOverlay();
 
@@ -1628,8 +1605,8 @@ public final class Main implements PresentationSink {
         this.apmAlertFrame = -1;
 
         // Without a stored Mouse Sensitivity the default follows the system pointer speed (not written to the file).
-        if (this.options.getInterfaceSettings().getMouseSensitivity() == InterfaceSettings.SYSTEM_SENSITIVITY) {
-            this.options.getInterfaceSettings().setMouseSensitivity(this.pointerSpeed.getDefaultSensitivity());
+        if (options.getOptionStore().find(ScrOptions.MOUSE_SENSITIVITY) == null) {
+            options.getOptionStore().setRunValue(ScrOptions.MOUSE_SENSITIVITY, this.pointerSpeed.getDefaultSensitivity());
         }
 
         this.gameTips          = null;
@@ -1780,11 +1757,6 @@ public final class Main implements PresentationSink {
                     this.debugOverlay.setEnabled(DebugOverlay.Layer.valueOf(name.toUpperCase(Locale.ROOT)), true);
                 }
             }
-        }
-
-        if (this.windowPointer.isFixed()) {
-            this.pointerHorizontal = options.getPointerX();
-            this.pointerVertical   = options.getPointerY();
         }
     }
 
@@ -2288,17 +2260,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the session status, or {@code Stopped at frame N.} when a running replay ends at the rendered-frame limit
-     */
-    private @NotNull String getExitStatus() {
-        if (this.requireSession().isPlaybackRequested() && this.requireSession().canStep()) {
-            return "Stopped at frame " + this.requireSession().getLastCompletedFrame() + ".";
-        }
-
-        return this.requireSession().getStatus();
-    }
-
-    /**
      * Sets a rendering warning in the footer; like chat, it ages out after seven seconds unless it is raised again.
      *
      * @param warning the warning text
@@ -2524,7 +2485,6 @@ public final class Main implements PresentationSink {
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " +
                      (videoMemory >> HdImageSet.MEBIBYTE_SHIFT) + " MiB");
 
-        this.renderedFrames   = 0;
         this.previousPassTime = client.getTime();
     }
 
@@ -2591,10 +2551,8 @@ public final class Main implements PresentationSink {
      * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
      * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. If the client
      * time is held after the load, the clocks restart at the held time in this pass.
-     *
-     * @throws IOException if the load fails in a run with a frame limit
      */
-    void loadPendingGame() throws IOException {
+    void loadPendingGame() {
         PendingGame game = this.pendingGame;
 
         if (game == null) {
@@ -2614,7 +2572,6 @@ public final class Main implements PresentationSink {
 
         if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
             this.playback.requestSeek(this.options.getSeekFrame());
-            this.seekSequenceIndex = 0;
         }
 
         if (this.options.isPlayRequested() && this.session != null && this.requireSession().canStep()) {
@@ -2688,21 +2645,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Ends a screenshot run without a frame limit with one more frame, whose screenshot {@link #renderFrame} saves.
-     *
-     * @return {@code true} if the client ends after that frame, {@code false} if the run saves no such screenshot and ends at once
-     */
-    boolean requestLastFrame() {
-        if (this.options.getScreenshotPath() == null || this.options.getFrameLimit() > 0) {
-            return false;
-        }
-
-        this.requireSceneClient().requestQuit();
-
-        return true;
-    }
-
-    /**
      * @return {@code true} if the window's framebuffer has a size to draw into, {@code false} otherwise
      */
     boolean hasFramebuffer() {
@@ -2710,36 +2652,17 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Renders the frame of a scene into the window's target with the screenshots due on it, advances the command-line seek sequence and
-     * completes the frame with the status overlay and the cursor ({@link #completeFrame}); the engine client presents it afterwards.
+     * Renders the frame of a scene into the window's target, completed with the status overlay and the cursor ({@link #completeFrame}); the engine
+     * client presents it afterwards.
      *
      * @param shown the scene whose frame shows ({@link ScrClientScene#drawFrame})
-     * @return {@code true} for the frame that ends the run, {@code false} otherwise
+     * @return {@code true} for the frame that ends the run: the playback that {@code --play} started stopped, {@code false} otherwise
      */
     boolean renderFrame(@NotNull ScrClientScene shown) {
         shown.drawFrame();
-        this.renderedFrames++;
-
-        if (this.pendingShot != null) {
-            this.captureScreenshot(this.pendingShot);
-            this.pendingShot = null;
-        }
-
-        this.advanceSeekSequence();
-
-        boolean lastFrame = this.options.getFrameLimit() > 0 && this.renderedFrames >= this.options.getFrameLimit() ||
-                            this.automaticPlaybackStarted && !this.playing && this.playback.getSeekTarget() < 0 &&
-                            this.runPacing.isEndingWithPlayback() ||
-                            this.seekSequenceEnded && !this.options.isPlayRequested();
-        boolean quitting = this.options.getFrameLimit() <= 0 && this.requireSceneClient().isQuitRequested();
-
-        if ((lastFrame || quitting) && this.options.getScreenshotPath() != null) {
-            this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
-        }
-
         this.completeFrame();
 
-        return lastFrame;
+        return this.automaticPlaybackStarted && !this.playing && this.playback.getSeekTarget() < 0 && this.runPacing.isEndingWithPlayback();
     }
 
     /**
@@ -2775,11 +2698,9 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Finishes a run whose frame loop ended normally: saves the live game's replay and reports the automatic playback's end and the smoke result.
-     *
-     * @throws IOException if a smoke run could not load unit images
+     * Finishes a run whose frame loop ended normally: saves the live game's replay and reports the automatic playback's end.
      */
-    void finishRun() throws IOException {
+    void finishRun() {
         this.replayWriter.saveAtEnd(this.session);
 
         ClientSession finished = this.session;
@@ -2788,29 +2709,19 @@ public final class Main implements PresentationSink {
             if (finished.isFinished() || finished.getFailureBoundary() != null) {
                 LOGGER.info("PLAYBACK END: completed frame " + finished.getLastCompletedFrame() + ", status " + finished.getStatus());
             } else {
-                LOGGER.info("PLAYBACK STOPPED: Stopped at frame " + finished.getLastCompletedFrame() + " of " +
-                            finished.getReplay().getHeader().getFrames() + " by the rendered-frame limit.");
+                LOGGER.info("PLAYBACK STOPPED: completed frame " + finished.getLastCompletedFrame() + " of " +
+                            finished.getReplay().getHeader().getFrames());
             }
 
             LOGGER.debug("JAVA RNG DIAGNOSTIC: state " + Integer.toUnsignedString(finished.getView().getRandomState()) +
                          ", calls " + finished.getView().getRandomCallCount() +
                          "; original runtime state not collected.");
         }
-
-        if (this.options.getFrameLimit() > 0) {
-            if (!this.placementLayer.getUnavailableUnitTypes().isEmpty()) {
-                throw Exceptions.newIOException("Smoke render could not load unit images for types {0}",
-                                                String.valueOf(this.placementLayer.getUnavailableUnitTypes()));
-            }
-
-            LOGGER.info("SMOKE OK: " + this.renderedFrames + " frames rendered" +
-                        (this.session == null ? ", no replay loaded" : ", " + this.getExitStatus()));
-        }
     }
 
     /**
-     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
-     * order; the window and its pointer belong to the engine client.
+     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay, leaves the running game and closes its session,
+     * then closes the menus with their network and releases the client resources; the window and its pointer belong to the engine client.
      */
     private void close() {
         try {
@@ -2826,78 +2737,23 @@ public final class Main implements PresentationSink {
             LOGGER.warning("LIVE REPLAY SAVE FAILED: " + exception);
         }
 
-        // A failing step is logged and the later steps still run: the GL objects go before the windows and the host.
+        // A failing step is logged and the later steps still run. The session of a network game leaves over the network of the menus, which
+        // therefore closes after it; the GL objects go before the windows and the host.
         IgnoreException.execute(
                 this::removeClientListeners,
                 this::endProfile,
-                this.glueState::close,
                 this.loading::cancel,
-                this::closeImageSet,
-                this.worldSkin::closeClassicScene,
                 this::closeConsole,
-                () -> closeResource(this.clientContext),
-                () -> closeResource(this.openedInstallation),
-                () -> closeResource(this.renderer),
                 this::leaveGame,
                 this.gameListener::onClientClosed,
-                () -> closeResource(this.session)
+                () -> closeResource(this.session),
+                this.glueState::close,
+                this::closeImageSet,
+                this.worldSkin::closeClassicScene,
+                () -> closeResource(this.clientContext),
+                () -> closeResource(this.openedInstallation),
+                () -> closeResource(this.renderer)
         );
-    }
-
-    /**
-     * Reports each completed command-line seek, captures a screenshot when the screenshot path contains {@code %d}, and requests the next target,
-     * which may lie before the current frame.
-     */
-    private void advanceSeekSequence() {
-        if (this.seekSequenceIndex < 0 || this.session == null || this.playback.getSeekTarget() >= 0) {
-            return;
-        }
-
-        long[] targets = this.options.getSeekFrames();
-        long completed = this.requireSession().getLastCompletedFrame();
-
-        LOGGER.info("SEEK DONE: target " + targets[this.seekSequenceIndex] + ", completed frame " + completed +
-                    ", RNG state " + Integer.toUnsignedString(this.requireSession().getView().getRandomState()) +
-                    ", calls " + this.requireSession().getView().getRandomCallCount() + ", status " + this.requireSession().getStatus());
-
-        for (String command : this.options.getCommands()) {
-            LOGGER.info("COMMAND: " + command + " -> " + this.runPromptCommand(command));
-        }
-
-        LocalFile screenshot = this.options.getScreenshotPath();
-
-        if (screenshot != null && screenshot.getName().contains("%d")) {
-            this.captureScreenshot(this.resolveScreenshotPath(screenshot));
-        }
-
-        this.seekSequenceIndex++;
-
-        if (this.seekSequenceIndex < targets.length) {
-            this.playback.requestSeek(targets[this.seekSequenceIndex]);
-        } else {
-            this.seekSequenceIndex = -1;
-            this.seekSequenceEnded = true;
-        }
-    }
-
-    /**
-     * Resolves a command-line screenshot path for the last completed replay frame.
-     *
-     * @param path the command-line screenshot path, whose file name may contain {@code %d}
-     * @return the path with {@code %d} replaced by the last completed replay frame
-     */
-    private @NotNull LocalFile resolveScreenshotPath(@NotNull LocalFile path) {
-        String name = path.getName();
-
-        if (!name.contains("%d")) {
-            return path;
-        }
-
-        long frame = this.session == null ? -1 : this.requireSession().getLastCompletedFrame();
-        String location = path.getLocation();
-        String folder = location.substring(0, location.length() - name.length());
-
-        return this.options.getInstallLayout().resolveUserPath(folder + name.replace("%d", Long.toString(frame)));
     }
 
     /**
@@ -2936,26 +2792,19 @@ public final class Main implements PresentationSink {
      * Records the input state of an event of the engine client before the layers and the scene see it, as a client-wide input handler
      * ({@link SceneClient#addInputHandler}): the pointer position of a pointer move, the held-button bits of a button and the native key state of a
      * key press or release, in framebuffer pixels, which the client's screens work in. The event becomes the pending event, which the open dialog
-     * the layer stack hands it to, or else the scene, routes to the active client state ({@link #takePendingInput}). A fixed pointer does not
-     * follow the window's pointer moves, and a button the window reports away from the client's pointer (a fixed pointer, or a pointer a script
-     * moved) goes on at the client's pointer ({@link #routeAtPointer}); an event the client hands at its pointer passes as it is. Every other
-     * event goes on to the client-wide hotkeys, the layers and the scene.
+     * the layer stack hands it to, or else the scene, routes to the active client state ({@link #takePendingInput}). A button the window
+     * reports away from the client's pointer (a pointer a script moved) goes on at the client's pointer ({@link #routeAtPointer}); an event the client
+     * passes at its pointer goes on as it is. Every other event goes on to the client-wide hotkeys, the layers and the scene.
      *
      * @param event the event, its pointer position in logical units
-     * @return {@code true} for a window pointer move under a fixed pointer and for a button handed on at the client's pointer, {@code false} otherwise
+     * @return {@code true} for a button passed on at the client's pointer, {@code false} otherwise
      */
     private boolean recordInput(@NotNull InputEvent event) {
         InputEvent routed = this.toFramebufferEvent(event);
 
         if (!this.pointerRouting) {
             switch (routed.getType()) {
-                case POINTER_MOVED -> {
-                    if (this.windowPointer.isFixed()) {
-                        return true;
-                    }
-
-                    this.recordPointer(routed.getX(), routed.getY());
-                }
+                case POINTER_MOVED -> this.recordPointer(routed.getX(), routed.getY());
                 case BUTTON_PRESSED, BUTTON_RELEASED -> {
                     this.recordButton(routed);
 
@@ -3689,7 +3538,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Gives the game cursor the platform pointer ({@link HostWindow#createCursorSurface}) when the cursor is not drawn into the frame: hidden
-     * runs, screenshots and scripted, controlled or fixed pointers keep the drawn cursor, as does a platform that refuses custom cursors. The
+     * runs and scripted or controlled pointers keep the drawn cursor, as does a platform that refuses custom cursors. The
      * pointer's pictures are sized for the window: the interface's {@code 480} rows fill its height in SD and HD alike.
      *
      * @param cursor the shared game cursor
@@ -3697,8 +3546,7 @@ public final class Main implements PresentationSink {
      */
     private boolean updateCursorSurface(@NotNull GameCursor cursor) {
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
-        boolean drawn = this.windowPointer.isCursorDrawn() || this.options.getScreenshotPath() != null ||
-                        !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
+        boolean drawn = this.windowPointer.isCursorDrawn() || !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
 
         boolean hardware = !drawn && this.getCursorSurface().isAvailable();
 
@@ -3838,29 +3686,6 @@ public final class Main implements PresentationSink {
             this.playback.resetClock();
 
             return;
-        }
-
-        if (this.pendingLiveCommand >= 0 && this.consoleView != null &&
-            this.consoleView.getLayout() != null && this.requireSession().getLastCompletedFrame() > LAUNCH_COMMAND_READY_FRAME) {
-            // Runs one launch command per client frame, on the interface refreshed after the previous one. A launch-only "/wait N" holds the
-            // remaining commands for N game frames.
-            List<String> launchCommands = this.options.getCommands();
-            long frame = this.requireSession().getLastCompletedFrame();
-
-            if (frame >= this.pendingCommandFrame) {
-                if (this.pendingLiveCommand < launchCommands.size()) {
-                    String command = launchCommands.get(this.pendingLiveCommand++);
-                    long waitFrames = ClientOptions.getLaunchWaitFrames(command);
-
-                    if (waitFrames >= 0) {
-                        this.pendingCommandFrame = frame + waitFrames;
-                    } else {
-                        LOGGER.info("COMMAND: " + command + " -> " + this.runPromptCommand(command));
-                    }
-                } else {
-                    this.pendingLiveCommand = -1;
-                }
-            }
         }
 
         LocalKeyStates keys = this.requireSession().getPresentation().getInterfaceLink().getLocalKeyStates();
@@ -4184,14 +4009,13 @@ public final class Main implements PresentationSink {
 
     /**
      * Loads a replay, a map of the launch options or the game the glue asked for into a new session and renderer, which replace the running ones. A
-     * failed load closes what it created and shows the load error; it fails only a run with a frame limit.
+     * failed load closes what it created and shows the load error.
      *
      * @param game the game to load
      * @return {@code true} if the session of the game was loaded, {@code false} if the load failed
-     * @throws IOException           if the load fails in a run with a frame limit
      * @throws IllegalStateException if the client is not open yet
      */
-    private boolean loadReplay(@NotNull PendingGame game) throws IOException {
+    private boolean loadReplay(@NotNull PendingGame game) {
         ClientStage stage = this.requireClientStage();
         ClientSession loadedSession = null;
         WorldRenderer loadedRenderer = null;
@@ -4442,7 +4266,6 @@ public final class Main implements PresentationSink {
 
             if (this.requireSession().isLive()) {
                 this.centerOnStartLocation();
-                this.pendingLiveCommand = 0;
             }
 
             ClientCamera loadedCamera = this.requireSession().getCamera();
@@ -4487,10 +4310,6 @@ public final class Main implements PresentationSink {
 
             this.leaveGame();
             stage.failLoad(exception);
-
-            if (this.options.getFrameLimit() > 0) {
-                throw Exceptions.newIOException(exception, this.errorMessage);
-            }
 
             return false;
         }
@@ -4747,6 +4566,10 @@ public final class Main implements PresentationSink {
         }
 
         this.updateViewSize();
+
+        if (this.pluginPictures != null) {
+            this.pluginPictures.beginFrame();
+        }
 
         ClientCamera camera = this.session == null ? null : this.requireSession().getCamera();
         // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
@@ -5220,10 +5043,9 @@ public final class Main implements PresentationSink {
             throw Exceptions.newIOException("HD images are unavailable.");
         }
 
-        // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image.
         HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(),
                                                            this.requireClientContext().getHdTilesetAssets(view.getMap().getTileset()), images,
-                                                           tileIds, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+                                                           tileIds, this.options.isHdLighting());
 
         loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
@@ -5283,9 +5105,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Renders a loading frame of a scene into the window's target with the screenshots due on it (the first loading frame after
-     * {@code /graphics <quality> <file>} and an input script's next shot), completed with the status overlay and the cursor
-     * ({@link #completeFrame}).
+     * Renders a loading frame of a scene into the window's target with the screenshot due on it (the first loading frame after
+     * {@code /graphics <quality> <file>}), completed with the status overlay and the cursor ({@link #completeFrame}).
      *
      * @param covered the scene the loading covers, whose loading frame shows ({@link ScrClientScene#drawLoadingFrame})
      */
@@ -5296,12 +5117,6 @@ public final class Main implements PresentationSink {
             // The first loading frame after /graphics <quality> <file>.
             this.captureScreenshot(this.pendingLoadingShot);
             this.pendingLoadingShot = null;
-        }
-
-        if (this.pendingShot != null) {
-            // An input script's shot is the next client frame, a loading frame included.
-            this.captureScreenshot(this.pendingShot);
-            this.pendingShot = null;
         }
 
         this.completeFrame();
@@ -5420,6 +5235,7 @@ public final class Main implements PresentationSink {
 
             this.consoleView = new ConsoleView(client.getResources(),
                                                client.getInterfaceRenderer(),
+                                               this.preparePluginPictures(client),
                                                client.getGameFonts(),
                                                client.getCursor(),
                                                text.getStatText(),
@@ -5487,11 +5303,12 @@ public final class Main implements PresentationSink {
             this.consoleView.close();
         }
 
-        if (this.pluginPainter != null) {
-            this.pluginPainter.close();
+        if (this.pluginPictures != null) {
+            this.pluginPictures.close();
         }
 
-        this.pluginPainter = null;
+        this.pluginPainter  = null;
+        this.pluginPictures = null;
 
         this.consoleView    = null;
         this.consoleModel   = null;
@@ -5867,7 +5684,6 @@ public final class Main implements PresentationSink {
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
             live.setLocalInterfaceMode(this.worldInterface);
-            live.getPresentation().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
             this.installUnitSpeech(live);
@@ -6225,6 +6041,23 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Returns the textures of the pictures of the running game's plugins, created at the first call for a game.
+     *
+     * @param client the client resources
+     * @return the textures, which close with the console of the game ({@link #closeConsole})
+     */
+    private @NotNull PluginPictures preparePluginPictures(@NotNull ClientContext client) {
+        PluginPictures pictures = this.pluginPictures;
+
+        if (pictures == null) {
+            pictures            = new PluginPictures(client.getInterfaceRenderer(), client.getResources(), this.requireSceneClient().getUploads());
+            this.pluginPictures = pictures;
+        }
+
+        return pictures;
+    }
+
+    /**
      * Prepares the painter of the plugins' draw lists for this frame, made again when the interface renderer changed, and supplies the game screen
      * of the frame to the game's local display: the interface size, the real pixels per interface unit, the graphics, the font measure and the
      * console rectangles (none while a plugin hides the console). The painter shows the texts through the text presenter.
@@ -6242,11 +6075,8 @@ public final class Main implements PresentationSink {
         PluginDrawPainter painter = this.pluginPainter;
 
         if (painter == null || !painter.isFor(interfaceRenderer)) {
-            if (painter != null) {
-                painter.close();
-            }
-
-            painter            = new PluginDrawPainter(interfaceRenderer, this.clientContext.getGameFonts());
+            painter            = new PluginDrawPainter(interfaceRenderer, this.preparePluginPictures(this.clientContext),
+                                                       this.clientContext.getGameFonts());
             this.pluginPainter = painter;
         }
 
@@ -6511,14 +6341,15 @@ public final class Main implements PresentationSink {
     /**
      * Runs a typed command line and shows its reply as the game's system messages do: every line through the shared message lines
      * ({@code MessageLines.writeGameMessage}, the game message colour) for {@link #COMMAND_REPLY_MILLISECONDS}. A reply longer than the message area
-     * shows a page at a time ({@link ConsoleCommandRegistry#runPaged}, {@code /more} shows the next); without a game the reply is only logged.
+     * shows a page at a time ({@link ConsoleCommandRegistry#runPaged}, {@code /more} shows the next); without a game the reply is only logged. The
+     * log shows only the first word of a command without a reply, such as a whisper ({@link GameCommunityChat#registerCommands}).
      *
      * @param line the typed line
      */
     void runTypedCommand(@NotNull String line) {
         List<String> reply = this.commands.runPaged(line);
 
-        LOGGER.info("COMMAND: " + line + " -> " + String.join(" | ", reply));
+        LOGGER.info("COMMAND: " + (reply.isEmpty() ? line.strip().split(" ", 2)[0] : line) + " -> " + String.join(" | ", reply));
 
         // An unknown command is dropped: never sent, nothing shown.
         if (reply.equals(List.of(ConsoleCommandRegistry.UNKNOWN_COMMAND)) || this.session == null) {
@@ -6567,7 +6398,7 @@ public final class Main implements PresentationSink {
         registry.register(graphics.availability("everywhere; the choice is local.").example("/graphics hd2"));
         registry.register(ConsoleCommand.of("/shot", "<file.png>", "capture the next rendered frame to a PNG file")
                                         .otherwise("<file.png>", "write the next rendered frame to that file (screenshot sequences)", arguments -> {
-                                            this.pendingShot = this.options.getInstallLayout().resolveUserPath(arguments[0]);
+                                            this.captureScreenshot(this.options.getInstallLayout().resolveUserPath(arguments[0]));
 
                                             return "Shot " + arguments[0] + " at " + this.getSceneTime() + " ms.";
                                         })
@@ -8728,12 +8559,6 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        if (this.runPacing.isEndingWithGame()) {
-            this.endLiveGame();
-
-            return;
-        }
-
         this.stopTriggerSounds();
         this.replayWriter.saveAtEnd(this.session);
         this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, false).withChosenMission(chosenMission));
@@ -8774,13 +8599,6 @@ public final class Main implements PresentationSink {
      */
     void showScoreScreen() {
         if (this.session == null) {
-            return;
-        }
-
-        // A hidden run without an input script or a control ends with its game; the other hidden runs continue to the score screen.
-        if (this.runPacing.isEndingWithGame()) {
-            this.endLiveGame();
-
             return;
         }
 
@@ -9550,7 +9368,7 @@ public final class Main implements PresentationSink {
         LOGGER.debug(() -> "MOUSE EUD WRITE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
         this.dispatchPointer(x, y);
 
-        if (this.windowPointer.mayMove(this.isWindowFocused())) {
+        if (this.windowPointer.mayConfine(this.isWindowFocused())) {
             this.moveWindowPointer(x, y);
         }
     }
@@ -9582,7 +9400,7 @@ public final class Main implements PresentationSink {
      * @return {@code true} if the pointer is in the window, {@code false} otherwise
      */
     private boolean isScrollPointerInWindow() {
-        return (this.windowPointer.isFixed() || this.pointerKnown) && this.windowPointer.isScrolling(this.isWindowFocused()) &&
+        return this.pointerKnown && this.windowPointer.isScrolling(this.isWindowFocused()) &&
                this.pointerHorizontal >= 0 && this.pointerVertical >= 0 &&
                this.pointerHorizontal < this.viewWidth && this.pointerVertical < this.viewHeight;
     }
@@ -10095,7 +9913,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Saves the frame that is being drawn as it is presented, composed with the status overlay and the cursor, to a PNG file
+     * Saves the next drawn frame as it is presented, composed with the status overlay and the cursor, to a PNG file
      * ({@link SceneClient#captureFrame}). A file that cannot be written shows as a warning.
      *
      * @param path the PNG file

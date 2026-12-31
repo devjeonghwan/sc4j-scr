@@ -967,6 +967,15 @@ public final class LanClient implements ScrRoomClient {
      */
     @Override
     public void leave() {
+        this.leave(LEAVE_REASON);
+    }
+
+    /**
+     * Leaves the lobby or game and withdraws the hosted game.
+     *
+     * @param reason the departure reason that every player receives
+     */
+    private void leave(int reason) {
         this.stopNetworkThread();
 
         LanLobby lobbyLeft = this.lobby;
@@ -978,7 +987,7 @@ public final class LanClient implements ScrRoomClient {
         ProviderSession current = this.session;
 
         if (current != null && current.getLocalId() != ProviderPeer.UNKNOWN_ID) {
-            current.leave(LEAVE_REASON);
+            current.leave(reason);
         }
 
         this.pump();
@@ -1099,12 +1108,12 @@ public final class LanClient implements ScrRoomClient {
      * Closes the client: leaves the room or game, withdraws the hosted game, stops the network thread and closes the network the client owns
      * ({@link ScrRoomClients#open}).
      *
-     * @implSpec Leaves the game and closes the network; a failed leave is logged.
+     * @implSpec Leaves with reason {@link LiveGame#LEAVE_REASON} and closes the network; a failed leave is logged.
      */
     @Override
     public void close() {
         try {
-            this.leave();
+            this.leave(LiveGame.LEAVE_REASON.getCode());
         } catch (RuntimeException exception) {
             LOGGER.warning("LAN LEAVE FAILED: " + exception.getMessage());
         }

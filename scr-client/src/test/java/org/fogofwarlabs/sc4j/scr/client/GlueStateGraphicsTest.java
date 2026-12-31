@@ -152,4 +152,32 @@ final class GlueStateGraphicsTest {
         Assertions.assertEquals(HdRenderAssets.Quality.HD, options.getSceneQuality(LARGE_VIDEO_MEMORY));
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, options.getSceneQuality(SMALL_VIDEO_MEMORY));
     }
+
+    @Test
+    void chosen_lighting_replaces_the_one_of_a_launch_option_and_selects_the_shown_graphics() throws SettingValuesException {
+        OptionStore store = createStore();
+        ClientOptions options = ClientLaunchScenario.createOptions(this.createLayout(), store, "--hd-lighting");
+        RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD, HdRenderAssets.Quality.HD);
+
+        new GlueState(options, selection);
+
+        store.getOptions().set(ScrOptions.HD_LIGHTING, false);
+
+        Assertions.assertFalse(options.isHdLighting());
+        Assertions.assertEquals(List.of(HdRenderAssets.Quality.HD), selection.selected);
+    }
+
+    @Test
+    void chosen_lighting_that_applies_already_does_not_select_the_graphics_again() throws SettingValuesException {
+        OptionStore store = createStore();
+        ClientOptions options = ClientLaunchScenario.createOptions(this.createLayout(), store, "--hd-lighting", "false");
+        RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD, HdRenderAssets.Quality.HD);
+
+        new GlueState(options, selection);
+
+        store.getOptions().set(ScrOptions.HD_LIGHTING, false);
+
+        Assertions.assertFalse(options.isHdLighting());
+        Assertions.assertEquals(List.of(), selection.selected);
+    }
 }

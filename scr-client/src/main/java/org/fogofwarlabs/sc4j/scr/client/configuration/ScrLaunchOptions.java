@@ -20,10 +20,9 @@ import java.util.regex.Pattern;
  * Declares the SC:R client's launch options as the engine launch options schema of the mod ({@link #SCHEMA}, registered by the mod): the runtime
  * reads the mod arguments of a client run against it ({@code --<name> <value>} or an alias of {@link #ALIASES}, a flag alone or with
  * {@code true}/{@code false}, a list option once per element) and the client reads the typed values ({@link ClientOptions#create}). No option
- * has a default. The window size ({@code --window WxH}) is a pair of integers, the camera center and the fixed pointer ({@code --camera X,Y},
- * {@code --pointer X,Y}) are pairs of decimal numbers. The values of the other composite forms are strings of that form, which
- * {@link ClientOptions} splits: the console player ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules
- * between options are {@link ClientOptions}' too.
+ * has a default. The window size ({@code --window WxH}) is a pair of integers, the camera center ({@code --camera X,Y}) a pair of decimal
+ * numbers. The values of the other composite forms are strings of that form, which {@link ClientOptions} splits: the console player
+ * ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules between options are {@link ClientOptions}' too.
  */
 public final class ScrLaunchOptions {
     private static final @NotNull String ENGLISH = "en";
@@ -50,17 +49,11 @@ public final class ScrLaunchOptions {
      */
     private static final @NotNull IntegerPair MINIMUM_WINDOW_SIZE = new IntegerPair(320, 240);
     /**
-     * The character between the two coordinates of {@code --camera} and {@code --pointer}.
+     * The character between the two coordinates of {@code --camera}.
      */
     private static final char COORDINATE_SEPARATOR = ',';
-    /**
-     * The smallest coordinates {@code --pointer} takes.
-     */
-    private static final @NotNull DecimalPair MINIMUM_POINTER = new DecimalPair(0, 0);
 
-    static final @NotNull BooleanSetting SMOKE = flag("smoke", "Smoke run (120 frames)");
     static final @NotNull DecimalSetting CONTENT_SCALE = decimal("content-scale", "Content scale of the hidden window");
-    static final @NotNull IntegerSetting FRAMES = number("frames", "Frames to run", 1, null);
     static final @NotNull BooleanSetting HELP = flag("help", "Help");
 
     /**
@@ -71,7 +64,6 @@ public final class ScrLaunchOptions {
      * The game locale such as {@code koKR} ({@code --locale}); the mod gives the locale of its settings when the launch request has none.
      */
     public static final @NotNull StringSetting LOCALE = text("locale", "Language", LOCALE_PATTERN);
-    static final @NotNull StringSetting SCREENSHOT = text("screenshot", "Screenshot file", PATH_PATTERN);
     static final @NotNull EnumSetting<LogLevel> LOG_LEVEL = new EnumSetting<>("log-level", label("Log level"), null, false, null, null,
                                                                               LogLevel.class);
 
@@ -86,8 +78,7 @@ public final class ScrLaunchOptions {
 
     static final @NotNull BooleanSetting PLAY = flag("play", "Play the replay");
     static final @NotNull StringSetting SPEED = text("speed", "Replay speed", SPEED_PATTERN);
-    static final @NotNull ListSetting<Integer> SEEK = new ListSetting<>("seek", label("Replay frames to reach"), null, false, null, null,
-                                                                        number("seek", "Replay frame", 0, null), 0, Integer.MAX_VALUE);
+    static final @NotNull IntegerSetting SEEK = number("seek", "Replay frame to reach", 0, null);
     static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y map pixels)"), null,
                                                                              false, null, null, COORDINATE_SEPARATOR, null, null);
     static final @NotNull DecimalSetting ZOOM = decimal("zoom", "Zoom");
@@ -110,13 +101,9 @@ public final class ScrLaunchOptions {
                                                                                             SoundPathResolver.AudioSet.class);
 
     static final @NotNull BooleanSetting NO_GRAB = flag("no-grab", "Free cursor");
-    static final @NotNull DecimalPairSetting POINTER = new DecimalPairSetting("pointer", label("Fixed pointer (X,Y framebuffer pixels)"), null,
-                                                                              false, null, null, COORDINATE_SEPARATOR, MINIMUM_POINTER, null);
     static final @NotNull StringSetting DEBUG = text("debug", "Debug layers", null);
     static final @NotNull PairSetting WINDOW = new PairSetting("window", label("Window size (WxH)"), null, false, null, null,
                                                                WINDOW_SIZE_SEPARATOR, MINIMUM_WINDOW_SIZE, null);
-    static final @NotNull ListSetting<String> COMMAND = new ListSetting<>("command", label("Commands"), null, false, null, null,
-                                                                          text("command", "Command", null), 0, Integer.MAX_VALUE);
 
     static final @NotNull StringSetting MELEE = text("melee", "Melee map", PATH_PATTERN);
     static final @NotNull StringSetting UMS = text("ums", "Use map settings map", PATH_PATTERN);
@@ -146,13 +133,13 @@ public final class ScrLaunchOptions {
      * The launch options schema of the SC:R client.
      */
     public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(
-            SMOKE, CONTENT_SCALE, FRAMES, HELP,
-            DATA, LOCALE, SCREENSHOT, LOG_LEVEL,
+            CONTENT_SCALE, HELP,
+            DATA, LOCALE, LOG_LEVEL,
             PREVIEW_STEPS, FOCUS_UNIT, UNIT_FRAME, MIRROR_UNIT, IMAGE_ANIMATION, IMAGE_STEPS, INSPECT_MAP, MAP_COMPATIBILITY,
             PLAY, SPEED, SEEK, CAMERA, ZOOM, CONSOLE,
             RENDERER, HD_LIGHTING, HD_SKIN, HD_CONSOLE, VSYNC, MAXIMUM_FPS, SMOOTH_TURNING, SHADOW_STACKING, ENVIRONMENT_EFFECTS, SD_FILTER,
             ORIGINAL_ASPECT_RATIO, GAMMA, AUDIO,
-            NO_GRAB, POINTER, DEBUG, WINDOW, COMMAND,
+            NO_GRAB, DEBUG, WINDOW,
             MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, RANDOM_SEED, NAME, SAVE, SKIP_BRIEFING,
             LAN, LAN_PORT, LAN_PLAYERS
     ));

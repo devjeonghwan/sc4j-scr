@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
@@ -22,7 +22,7 @@ import java.util.Locale;
  * <p>
  * Before the commands of a space, the client sets the space's mapping ({@link #setSpace}): a space coordinate {@code v} is drawn at
  * {@code origin + v * scale}, and line thicknesses, points and texts are drawn at {@code unitScale} screen pixels per unit. Circles are drawn as
- * polygons of about {@value #CIRCLE_SEGMENT_PIXELS} screen pixels per side. Pictures are uploaded once per picture instance.
+ * polygons of about {@value #CIRCLE_SEGMENT_PIXELS} screen pixels per side. Pictures are drawn from their textures ({@link PluginPictures}).
  * <p>
  * Texts are drawn by the game's interface text ({@link InterfaceText#drawAligned}) in the game's interface fonts ({@link InterfaceFonts}, the
  * slot of the font's order) with the game's colour codes; without fonts no text is drawn. A text is drawn and measured as the text presenter
@@ -121,9 +121,8 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
 
     private final @NotNull Canvas canvas;
+    private final @NotNull PluginPictures pictures;
     private final @Nullable InterfaceFonts fonts;
-
-    private final @NotNull PictureTextureCache textures;
 
     private final @NotNull TextTransform textTransform;
     private final float @NotNull [] corners;
@@ -140,14 +139,14 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
     /**
      * Creates a {@link PluginDrawPainter} instance that maps the space coordinates one to one.
      *
-     * @param canvas the canvas, which also uploads the pictures; the fonts' interface renderer when there are fonts
-     * @param fonts  the game's interface fonts, or {@code null} to draw no text
+     * @param canvas   the canvas; the fonts' interface renderer when there are fonts
+     * @param pictures the textures of the drawn pictures, shared and not closed here
+     * @param fonts    the game's interface fonts, or {@code null} to draw no text
      */
-    PluginDrawPainter(@NotNull Canvas canvas, @Nullable InterfaceFonts fonts) {
-        this.canvas = canvas;
-        this.fonts  = fonts;
-
-        this.textures = new PictureTextureCache();
+    PluginDrawPainter(@NotNull Canvas canvas, @NotNull PluginPictures pictures, @Nullable InterfaceFonts fonts) {
+        this.canvas   = canvas;
+        this.pictures = pictures;
+        this.fonts    = fonts;
 
         this.textTransform = new TextTransform();
         this.corners       = new float[CORNER_COUNT];
@@ -403,7 +402,7 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
                             float sourceX, float sourceY, float sourceWidth, float sourceHeight,
                             float x, float y, float width, float height,
                             float opacity) {
-        Texture texture = this.textures.findTexture(this.canvas, picture);
+        Texture texture = this.pictures.getTexture(picture);
         int alpha = Math.round(Math.clamp(opacity, 0, 1) * MAXIMUM_ALPHA);
         float textureWidth = texture.getWidth();
         float textureHeight = texture.getHeight();
@@ -420,12 +419,5 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
     private float toScreenY(float y) {
         return this.originY + y * this.scale;
-    }
-
-    /**
-     * Disposes resources: closes the textures of the drawn pictures.
-     */
-    void close() {
-        this.textures.close();
     }
 }

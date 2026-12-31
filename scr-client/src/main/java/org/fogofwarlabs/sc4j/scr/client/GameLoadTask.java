@@ -1,13 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -62,7 +59,6 @@ final class GameLoadTask implements LoadingTask {
      *
      * @param budgetNanoseconds the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
-     * @throws UncheckedIOException if the load fails in a run with a frame limit
      * @implSpec Loads the whole game, which takes longer than the budget, or nothing while the user has not answered yet.
      */
     @Override
@@ -81,11 +77,7 @@ final class GameLoadTask implements LoadingTask {
 
         this.finished = true;
 
-        try {
-            this.main.loadPendingGame();
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
+        this.main.loadPendingGame();
 
         return 1;
     }

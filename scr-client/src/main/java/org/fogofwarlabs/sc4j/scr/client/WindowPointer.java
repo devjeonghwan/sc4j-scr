@@ -8,14 +8,13 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.BooleanSupplier;
 
 /**
- * Determines how the client's pointer depends on the pointer of the window. In a run with a fixed pointer ({@code --pointer}), an input script or a
- * control port the client also uses its pointer while the window's pointer is outside the window or the window has no input focus. A hidden run and
- * a controlled run neither confine nor move the window's pointer.
+ * Determines how the client's pointer depends on the pointer of the window. In a run with an input script or a control port the client also
+ * uses its pointer while the window's pointer is outside the window or the window has no input focus. A hidden run and a controlled run neither
+ * confine nor move the window's pointer.
  */
 final class WindowPointer {
     private final boolean hidden;
     private final boolean controlled;
-    private final boolean fixed;
 
     private final @NotNull BooleanSupplier inputScripted;
     private final @NotNull BooleanSupplier clipAllowed;
@@ -31,17 +30,9 @@ final class WindowPointer {
     WindowPointer(@NotNull ClientOptions options, @NotNull BooleanSupplier inputScripted, @NotNull BooleanSupplier clipAllowed) {
         this.hidden     = options.isHidden();
         this.controlled = options.isControlled();
-        this.fixed      = !Float.isNaN(options.getPointerX());
 
         this.inputScripted = inputScripted;
         this.clipAllowed   = clipAllowed;
-    }
-
-    /**
-     * @return {@code true} if the pointer has the fixed position of the launch options, {@code false} otherwise
-     */
-    boolean isFixed() {
-        return this.fixed;
     }
 
     /**
@@ -55,14 +46,14 @@ final class WindowPointer {
      * @return {@code true} if the cursor is always drawn into the frame, {@code false} if the window's pointer can show it
      */
     boolean isCursorDrawn() {
-        return this.hidden || this.fixed || this.isInputDriven();
+        return this.hidden || this.isInputDriven();
     }
 
     /**
      * @return {@code true} if the opening position is the position of the window's pointer, {@code false} otherwise
      */
     boolean isOpeningAtWindow() {
-        return !this.fixed && !this.hidden && !this.controlled;
+        return !this.hidden && !this.controlled;
     }
 
     /**
@@ -72,7 +63,7 @@ final class WindowPointer {
      * @return {@code true} if the window's pointer is inside the window or the client's pointer does not depend on it, {@code false} otherwise
      */
     boolean isInside(@NotNull HostWindow window) {
-        return this.fixed || this.isInputDriven() || window.isPointerInside();
+        return this.isInputDriven() || window.isPointerInside();
     }
 
     /**
@@ -82,26 +73,16 @@ final class WindowPointer {
      * @return {@code true} if the window has the focus or the client's pointer does not depend on it, {@code false} otherwise
      */
     boolean isScrolling(boolean windowFocused) {
-        return this.fixed || this.isInputDriven() || windowFocused;
+        return this.isInputDriven() || windowFocused;
     }
 
     /**
-     * Tests whether the client may capture the window's pointer and confine it to the game screen.
+     * Tests whether the client may capture the window's pointer, confine it to the game screen and move it.
      *
      * @param windowFocused {@code true} if the window has the input focus, {@code false} otherwise
-     * @return {@code true} if the client may confine the window's pointer, {@code false} otherwise
+     * @return {@code true} if the client may confine and move the window's pointer, {@code false} otherwise
      */
     boolean mayConfine(boolean windowFocused) {
         return windowFocused && this.clipAllowed.getAsBoolean();
-    }
-
-    /**
-     * Tests whether the client may move the window's pointer.
-     *
-     * @param windowFocused {@code true} if the window has the input focus, {@code false} otherwise
-     * @return {@code true} if the client may move the window's pointer, {@code false} otherwise
-     */
-    boolean mayMove(boolean windowFocused) {
-        return !this.fixed && this.mayConfine(windowFocused);
     }
 }
