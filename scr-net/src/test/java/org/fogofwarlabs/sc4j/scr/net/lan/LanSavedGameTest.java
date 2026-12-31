@@ -789,12 +789,22 @@ final class LanSavedGameTest {
 
                     writeTeams(game, teams);
 
+                    if (!options.isTeamGame()) {
+                        ScrTriggerContext triggers = game.getTriggerContext();
+
+                        Assertions.assertNotNull(triggers);
+
+                        triggers.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET, SECOND_PLAYER);
+                    }
+
                     Assertions.assertEquals(teams != 0, game.isTeamGame(), name);
 
                     SaveGameFile file = SaveGameUtils.write(new SaveGameContext(running.runtime, running.live),
                                                             createSavedGameDescription(),
                                                             FIXTURE_SAVE_GAME_ID);
                     Player loaded = startAlone(data, SaveGameSession.read(file).createLiveGame());
+
+                    Assertions.assertEquals(options.isTeamGame(), loaded.live.getReplay().getHeader().getSettings().getTeamsEnabled() != 0, name);
 
                     SaveGameUtils.read(file, new SaveGameContext(loaded.runtime, loaded.live));
 
@@ -812,6 +822,15 @@ final class LanSavedGameTest {
                     Assertions.assertNull(playback.getFailure(), name);
 
                     writeTeams(playback.getGame(), teams);
+
+                    if (!options.isTeamGame()) {
+                        ScrTriggerContext triggers = playback.getGame().getTriggerContext();
+
+                        Assertions.assertNotNull(triggers);
+
+                        triggers.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET, SECOND_PLAYER);
+                    }
+
                     assertTeamRules(game, playback.getGame(), name);
                 }
             }

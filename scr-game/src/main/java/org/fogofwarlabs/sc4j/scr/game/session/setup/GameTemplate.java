@@ -315,6 +315,16 @@ public final class GameTemplate {
         return this.getOption(TEAMS) != 0;
     }
 
+    /**
+     * Tests whether a game type is one of the team game types: Team Melee, Team Free For All or Team Capture The Flag.
+     *
+     * @param typeId the type id
+     * @return {@code true} if the games of the type are team games, {@code false} otherwise
+     */
+    public static boolean isTeamType(int typeId) {
+        return typeId == TYPE_TEAM_MELEE || typeId == TYPE_TEAM_FREE_FOR_ALL || typeId == TYPE_TEAM_CAPTURE_THE_FLAG;
+    }
+
 
     /**
      * Tests whether a map has enough player slots for the template's teams.

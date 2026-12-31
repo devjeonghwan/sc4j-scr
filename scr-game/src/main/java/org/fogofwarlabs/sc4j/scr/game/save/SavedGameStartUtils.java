@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.save.section.GameInformationSection;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
@@ -69,8 +70,9 @@ public final class SavedGameStartUtils {
      * flags (set for the human and computer slots).
      * <p>
      * The options a map can write while the game runs become ones the game can start with: a victory condition without a trigger resource for the
-     * subtype value becomes none, and the teams option tells whether the game started as a team game ({@link #findStartTeams}). The load applies
-     * the saved options after the start ({@link SaveGameUtils#read}).
+     * subtype value becomes none, and the teams option is set only for a multiplayer game of a team game type ({@link GameTemplate#isTeamType}),
+     * since a map can write both the option and the team leaders of the file. The load applies the saved options after the start
+     * ({@link SaveGameUtils#read}).
      *
      * @param file the saved game
      * @param seed the seed DWORD the header records
@@ -99,7 +101,11 @@ public final class SavedGameStartUtils {
             header.put(ReplayHeaderBuilder.GAME_OPTIONS_OFFSET + ReplaySettings.VICTORY_CONDITION_OFFSET, (byte) 0);
         }
 
-        header.put(ReplayHeaderBuilder.GAME_OPTIONS_OFFSET + ReplaySettings.TEAMS_OFFSET, (byte) findStartTeams(game, options.getTeamsEnabled()));
+        boolean teamGame = file.getDescription().isMultiplayer() &&
+                           GameTemplate.isTeamType(header.getShort(ReplayHeaderBuilder.GAME_TYPE_OFFSET) & BYTE_MASK);
+
+        header.put(ReplayHeaderBuilder.GAME_OPTIONS_OFFSET + ReplaySettings.TEAMS_OFFSET,
+                   (byte) (teamGame ? findStartTeams(options.getTeamsEnabled()) : 0));
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             int type = players[player * ReplayHeaderBuilder.PLAYER_RECORD_SIZE + ReplayHeaderBuilder.PLAYER_TYPE_OFFSET];
@@ -114,19 +120,12 @@ public final class SavedGameStartUtils {
     }
 
     /**
-     * Finds the teams option the saved game starts with: only a team game keeps leaders in its game structure
-     * ({@link GameStructureView#TEAM_LEADERS_OFFSET}).
+     * Finds the teams option a saved team game starts with.
      *
-     * @param game  the game structure
      * @param teams the saved teams option
-     * @return {@code 0} for a game that started without teams, otherwise the saved option, or {@link PlayerTable#FORCE_COUNT} in place of one
-     *         without a team size
+     * @return the saved option, or {@link PlayerTable#FORCE_COUNT} in place of one without a team size
      */
-    private static int findStartTeams(@NotNull ByteBuffer game, int teams) {
-        if (game.getInt(GameStructureView.TEAM_LEADERS_OFFSET) == 0) {
-            return 0;
-        }
-
+    private static int findStartTeams(int teams) {
         return StartingUnitLoader.TeamStart.findTeamSize(teams) == 0 ? PlayerTable.FORCE_COUNT : teams;
     }
 

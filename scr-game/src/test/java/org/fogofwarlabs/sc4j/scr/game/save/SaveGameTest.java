@@ -384,11 +384,14 @@ final class SaveGameTest {
         Assertions.assertNotNull(written);
 
         new ClassicGameInfoRegion(written, savedGame, savedGame.getTriggerContext()).writeByte(GAME_OPTIONS + option[0], option[1]);
+        new GameStructureView(savedGame, savedGame.getTriggerContext()).writeContextByte(GameStructureView.TEAM_LEADERS_OFFSET, WRITTEN_PLAYER);
 
         SaveGameDescription description = SaveGameRoundTripScenario.createDescription(false, name);
         SaveGameFile file = SaveGameFile.parse(SaveGameUtils.write(new SaveGameContext(saved, savedLive), description).toByteArray());
         LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
         ReplayRuntime loaded = startLive(gameData, loadedLive);
+
+        Assertions.assertFalse(loadedLive.getReplay().isNetworkGame(), name);
 
         SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
 
