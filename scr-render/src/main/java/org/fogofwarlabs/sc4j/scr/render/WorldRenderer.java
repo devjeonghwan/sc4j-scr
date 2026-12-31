@@ -153,9 +153,9 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int MODE_GRAY_COMPOSITE = 13;
 
     /**
-     * The palette row of the opaque terrain draw, which writes every target pixel.
+     * The palette row of the terrain draw: the screen palette, whose index {@code 0} is transparent and changes no target.
      */
-    private static final int PALETTE_ROW_OPAQUE = -1;
+    private static final int PALETTE_ROW_SCREEN = 0;
     /**
      * The palette row value that marks a shadow quad.
      */
@@ -1903,7 +1903,7 @@ public final class WorldRenderer implements AutoCloseable {
 
                 this.selectTexture(entry.texture, MODE_PALETTE);
 
-                // Palette index 0 changes no target except in the opaque terrain draw: creep edges write only within the frame's nonzero pixels.
+                // Palette index 0 changes no target: creep edges write only within the frame's nonzero pixels.
                 this.markIndicesChanged(horizontal, vertical, horizontal + entry.width * this.scale, vertical + entry.height * this.scale);
 
                 float terrainTextureLeft = (float) entry.horizontal / ATLAS_SIZE;
@@ -1912,7 +1912,7 @@ public final class WorldRenderer implements AutoCloseable {
                 this.appendQuad(horizontal, vertical, horizontal + entry.width * this.scale, vertical + entry.height * this.scale,
                                 terrainTextureLeft, (float) entry.vertical / ATLAS_SIZE,
                                 terrainTextureRight, (float) (entry.vertical + entry.height) / ATLAS_SIZE,
-                                this.entryColor, PALETTE_ROW_OPAQUE);
+                                this.entryColor, PALETTE_ROW_SCREEN);
 
                 if (TerrainTileset.isCreepTile(tileId)) {
                     continue;

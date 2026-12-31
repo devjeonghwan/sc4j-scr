@@ -552,7 +552,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.responses = responses;
 
         this.input.setAcknowledgement(responses == null ? null : () -> {
-            Unit active = this.console.getSelection().getActiveUnit();
+            Unit active = this.console.getPanelSelection().getActiveUnit();
 
             if (active != null) {
                 responses.respondToOrderAcknowledgement(active);
@@ -875,7 +875,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     private void acknowledge() {
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
 
         if (this.responses != null && active != null) {
             this.responses.respondToOrderAcknowledgement(active);
@@ -916,7 +916,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
         // The current active unit places, with the owner kept when the placement started.
         this.placement.update(this.console.getView(),
-                              this.console.getSelection().getActiveUnit(),
+                              this.console.getPanelSelection().getActiveUnit(),
                               mode.getPlacementOwner(),
                               type,
                               mapX - this.cameraX, mapY - this.cameraY,
@@ -1315,7 +1315,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the click
      */
     public @NotNull CommandInput.Result handleMinimapRightClick(int mapX, int mapY, boolean queued) {
-        Unit first = this.console.getSelection().getActiveUnit();
+        Unit first = this.console.getPanelSelection().getActiveUnit();
 
         if (!this.executesCommands || first == null || first.getOwnerIndex() != this.console.getPlayer() || this.console.isLocalSelection()) {
             return CommandInput.Result.IGNORED;
@@ -1565,7 +1565,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return {@code true} if there is an active unit, {@code false} otherwise
      */
     public boolean centerOnActiveUnit() {
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
         Sprite sprite = active != null ? active.getSpriteOrNull() : null;
         ViewJumps jumps = this.viewJumps;
 
@@ -1637,7 +1637,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     public @NotNull CommandInput.Result selectLarva() {
         ScrGameView view = this.console.getView();
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
         UnitSpatialIndex index = view.getUnitSystem().getUnitSpatialIndex();
         UnitPool pool = view.getUnitSystem().getUnitPool();
 
@@ -1706,7 +1706,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             return;
         }
 
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
         UnitOrderEligibility eligibility = this.console.getView().getUnitOrderEligibility();
 
         if (active == null || !eligibility.canPlace(active, mode.getPlacementOrder(), type, this.console.getPlayer())) {

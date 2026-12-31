@@ -446,6 +446,8 @@ public final class UnitHangar {
             accepted = true;
         }
 
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
         return accepted;
     }
 
@@ -517,6 +519,7 @@ public final class UnitHangar {
 
             if (built == null) {
                 unit.setSecondaryOrderState(TRAINING_STATE_START);
+                this.game.getInterfaceLink().requestDisplayRefresh();
 
                 return;
             }
@@ -558,6 +561,7 @@ public final class UnitHangar {
 
             unit.setCurrentBuildUnit(null);
             unit.setSecondaryOrderState(TRAINING_STATE_START);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         } else if (trainingState == TRAINING_STATE_REPAIRING) {
             if (!this.game.requireGameData().getUnitTypes().isCarrier(unitType)) {
                 unit.setSecondaryOrderState(TRAINING_STATE_FINISHED);
@@ -964,6 +968,7 @@ public final class UnitHangar {
             unit.setHangarOutside(false);
             this.game.getUnitLifecycle().hide(unit, true);
             this.game.getOrders().issueUntargeted(unit, ScrOrderIds.NOTHING, instructionLimit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         } else {
             this.game.getUnitPointMovement().moveToPoint(unit, parentSprite.getX(), parentSprite.getY());
         }
@@ -1455,6 +1460,7 @@ public final class UnitHangar {
 
         this.game.getUnitVisibility().show(released, context.isFoliageEnabled());
         released.setHangarOutside(true);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         return released;
     }

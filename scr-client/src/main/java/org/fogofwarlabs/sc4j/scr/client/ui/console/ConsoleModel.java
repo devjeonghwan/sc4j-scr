@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.PanelSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.UnitStatus;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -13,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -23,8 +25,8 @@ import java.util.Arrays;
 /**
  * Retains resources, supply, selection status, command-card state and interface modes for the shown player.
  * Local and pending selections can replace the synchronized selection; every change of the shown selection moves the
- * health bars and selection circles of the game's selection images. Each refresh publishes the selected pool slots to the
- * local interface state, then reads the unit statuses and updates the command card.
+ * health bars and selection circles of the game's selection images and copies the selection for the panels ({@link PanelSelection}).
+ * Each refresh copies it again if the local interface state asks for it, then reads the unit statuses and updates the command card.
  */
 public final class ConsoleModel {
     /**
@@ -36,6 +38,7 @@ public final class ConsoleModel {
     private final @NotNull ScrPresentation presentation;
 
     private final @NotNull InterfaceSelection selection;
+    private final @NotNull PanelSelection panelSelection;
     private final @NotNull CommandCard commandCard;
     private final @NotNull UnitStatus @NotNull [] statuses;
     private final @NotNull InterfaceMode mode;
@@ -66,10 +69,11 @@ public final class ConsoleModel {
         this.view         = view;
         this.presentation = presentation;
 
-        this.selection   = new InterfaceSelection(view.requireGameData().getUnitTypes());
-        this.commandCard = new CommandCard(view);
-        this.statuses    = new UnitStatus[InterfaceSelection.CAPACITY];
-        this.mode        = new InterfaceMode();
+        this.selection      = new InterfaceSelection(view.requireGameData().getUnitTypes());
+        this.panelSelection = new PanelSelection(view, presentation.getInterfaceLink().getLocalInterface(), this.selection);
+        this.commandCard    = new CommandCard(view);
+        this.statuses       = new UnitStatus[InterfaceSelection.CAPACITY];
+        this.mode           = new InterfaceMode();
 
         for (int slot = 0; slot < this.statuses.length; slot++) {
             this.statuses[slot] = new UnitStatus();
@@ -148,6 +152,13 @@ public final class ConsoleModel {
     }
 
     /**
+     * @return the copy of the local selection that the status panel and the command card show
+     */
+    public @NotNull PanelSelection getPanelSelection() {
+        return this.panelSelection;
+    }
+
+    /**
      * @param slot the selection slot from {@code 0} through {@code 11}
      * @return the status values of the selected unit in the slot; meaningful when the slot holds a unit
      */
@@ -192,8 +203,9 @@ public final class ConsoleModel {
     }
 
     /**
-     * Sets one local selection slot without issuing a command or playing a sound.
-     * The local selection is shown on the next refresh; an unallocated pool slot leaves the slot empty.
+     * Sets one local selection slot without issuing a command or playing a sound; an unallocated pool slot leaves the slot empty. The panels
+     * show it after the next refresh that the local interface state asks to copy the selection
+     * ({@link LocalInterfaceState#requestSelectionRefresh}).
      *
      * @param position  the slot from {@code 0} through {@code 11}
      * @param poolIndex the pool slot to store, or {@code 0}
@@ -221,7 +233,7 @@ public final class ConsoleModel {
         this.ownLocalPlayer = player;
 
         this.selection.set(Math.max(0, player));
-        this.updateSelectionImages(previous);
+        this.showSelectionChange(previous);
     }
 
     /**
@@ -239,7 +251,7 @@ public final class ConsoleModel {
      * @return the active unit's status, or {@code null} without a selection
      */
     public @Nullable UnitStatus getActiveStatus() {
-        return this.selection.getCount() == 0 ? null : this.statuses[0];
+        return this.panelSelection.getCount() == 0 ? null : this.statuses[0];
     }
 
     /**
@@ -339,12 +351,12 @@ public final class ConsoleModel {
 
             // The replay viewer's selection starts empty; the recorded players' selections are not shown.
             this.selection.set(player);
-            this.updateSelectionImages(previous);
+            this.showSelectionChange(previous);
         } else if (!local) {
             Unit[] previous = this.copySelection();
 
             this.selection.update(this.view, player);
-            this.updateSelectionImages(previous);
+            this.showSelectionChange(previous);
         }
 
         this.refresh(player, perspective, replayPaused, speedSetting, replaySpeed);
@@ -360,7 +372,7 @@ public final class ConsoleModel {
      * @param replaySpeed  the replay speed multiplier
      */
     public void refresh(int player, @NotNull CommandCard.Perspective perspective, boolean replayPaused, int speedSetting, int replaySpeed) {
-        this.publishInterfaceSelection();
+        this.panelSelection.refresh();
 
         // Every interface refresh clears the local portrait-refresh flag.
         this.presentation.getInterfaceLink().getLocalInterface().setPortraitRefresh(0);
@@ -386,14 +398,14 @@ public final class ConsoleModel {
         }
 
         for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
-            Unit unit = this.selection.getUnit(slot);
+            Unit unit = this.panelSelection.getUnit(slot);
 
             if (unit != null) {
                 this.statuses[slot].read(this.view, unit);
             }
         }
 
-        this.commandCard.update(this.selection,
+        this.commandCard.update(this.panelSelection,
                                 perspective,
                                 replayPaused, speedSetting, replaySpeed,
                                 this.mode.getPlacementType() >= 0,
@@ -418,7 +430,8 @@ public final class ConsoleModel {
     /**
      * Selects units in the local selection array as a selection the player makes ({@link InterfaceSelection#select}), as a local action of the
      * game ({@link InterfaceLink#runLocalAction}), applied again when the game's frames run again after a restore. The health bars and
-     * selection circles always move from the units before the first empty slot to the selected units, even when the units are the same.
+     * selection circles always move from the units before the first empty slot to the selected units, and the panels always show the selection
+     * again, even when the units are the same.
      *
      * @param player the local player
      * @param units  the selected units, which the action keeps
@@ -429,16 +442,17 @@ public final class ConsoleModel {
 
             this.selection.select(player, units);
             this.presentation.getSelectionImages().changeLocalSelection(previous, units);
+            this.copyToPanels();
         });
     }
 
     /**
-     * Moves the health bars and selection circles from the previously shown units to the shown ones when a change of the shown selection that
-     * the player did not make changed its units. Raw writes to single slots leave them.
+     * Moves the health bars and selection circles from the previously shown units to the shown ones and shows the selection in the panels when a
+     * change of the shown selection that the player did not make changed its units. Raw writes to single slots leave both.
      *
      * @param previous the slots before the change
      */
-    private void updateSelectionImages(@Nullable Unit @NotNull [] previous) {
+    private void showSelectionChange(@Nullable Unit @NotNull [] previous) {
         Unit[] current = this.copySelection();
 
         if (Arrays.equals(previous, current)) {
@@ -448,21 +462,18 @@ public final class ConsoleModel {
         Unit[] selected = Arrays.copyOf(current, this.selection.getCount());
 
         this.presentation.getSelectionImages().changeLocalSelection(previous, selected);
+        this.copyToPanels();
     }
 
     /**
-     * Publishes the selected pool slots to the local interface state, {@code 0} for an empty slot.
+     * Copies the local selection for the panels at once and asks for a new status panel and portrait.
      */
-    private void publishInterfaceSelection() {
-        int[] indices = new int[InterfaceSelection.CAPACITY];
+    private void copyToPanels() {
+        LocalInterfaceState localInterface = this.presentation.getInterfaceLink().getLocalInterface();
 
-        for (int slot = 0; slot < indices.length; slot++) {
-            Unit unit = this.selection.getUnit(slot);
-
-            indices[slot] = unit == null ? 0 : unit.getIndex();
-        }
-
-        this.presentation.getInterfaceLink().getLocalInterface().setInterfaceSelection(indices);
+        localInterface.requestSelectionRefresh();
+        this.panelSelection.refresh();
+        localInterface.requestPanelRefresh();
     }
 
     private boolean matchesSynchronized(int player) {

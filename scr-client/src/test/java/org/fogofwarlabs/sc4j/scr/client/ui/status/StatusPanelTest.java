@@ -282,6 +282,44 @@ final class StatusPanelTest {
     }
 
     @Test
+    void update_should_build_the_panel_again_only_for_a_request_or_a_compared_value() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            Game game = session.getGame();
+            ScrGameView view = new ScrGameView(game);
+            ScrPresentation presentation = new ScrPresentation(game);
+            LocalInterfaceState localInterface = presentation.getInterfaceLink().getLocalInterface();
+            StatusPanel panel = new StatusPanel(StatText.load(session.getResources(), LOCALE));
+            InterfaceSelection selection = new InterfaceSelection(game.requireGameData().getUnitTypes());
+            Unit marine = ClientReplayScenario.findCompletedUnits(game, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE).getFirst();
+
+            selection.set(SECOND_PLAYER, marine);
+            localInterface.requestPanelRefresh();
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            StatusPanel.Control health = requireControl(panel, HEALTH_CONTROL);
+            StatusPanel.Control kills = requireControl(panel, KILLS_CONTROL);
+
+            marine.setKillCount(marine.getKillCount() + 1);
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertSame(health, requireControl(panel, HEALTH_CONTROL), "the kills are not compared");
+
+            localInterface.setStatusPanelCacheEntry(0, marine.getHitPoints() + 1);
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertNotSame(health, requireControl(panel, HEALTH_CONTROL), "a cached value other than the hit points");
+            Assertions.assertNotEquals(kills.getText(), requireControl(panel, KILLS_CONTROL).getText(), "a new panel shows the kills");
+            Assertions.assertEquals(marine.getHitPoints(), localInterface.getStatusPanelCacheEntry(0));
+
+            health = requireControl(panel, HEALTH_CONTROL);
+            localInterface.requestPanelRefresh();
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertNotSame(health, requireControl(panel, HEALTH_CONTROL), "a request builds the panel again");
+        }
+    }
+
+    @Test
     void update_should_show_the_context_byte_as_the_armor_level_of_an_owner_past_the_players() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
             Game game = session.getGame();

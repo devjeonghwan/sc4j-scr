@@ -107,6 +107,7 @@ public final class UnitCompletion {
             }
 
             this.game.getIscriptExecutor().runSpriteAnimation(sprite, unit, IscriptExecutor.ANIMATION_BUILT, 1, instructionLimit);
+            this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit, this.game.getUnitSystem().getUnitCreationContext());
         } else {
             if ((unit.getStatus() & UnitStatusFlags.CAN_TURN) != 0) {
                 int direction = units.getInitialDirection(unitType);

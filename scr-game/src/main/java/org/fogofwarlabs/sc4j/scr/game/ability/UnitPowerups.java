@@ -102,6 +102,7 @@ public final class UnitPowerups {
 
         if (worker != null) {
             this.pickUp(powerup, worker, instructionLimit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
 
         if (returnedFlag && powerup.getPrimaryOrderState() == RETURNED_FLAG_STATE_START) {

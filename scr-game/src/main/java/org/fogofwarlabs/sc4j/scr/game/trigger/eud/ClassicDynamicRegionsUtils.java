@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +17,6 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -148,32 +148,6 @@ public final class ClassicDynamicRegionsUtils {
      * The number of values per row of {@link #HOSTLESS}.
      */
     private static final int HOSTLESS_ROW_SIZE = 3;
-
-    /**
-     * The wireframe files of the buffers of types {@code 0x13}, {@code 0x14} and {@code 0x15} (the last three fixed pointers).
-     */
-    private static final @NotNull String @NotNull [] WIREFRAME_FILES = {
-            "unit/wirefram/wirefram.grp", "unit/wirefram/grpwire.grp", "unit/wirefram/tranwire.grp"
-    };
-    private static final int @NotNull [] WIREFRAME_SIZES = {0x4AED5, 0xBE4A, 0xC807};
-    private static final int @NotNull [] WIREFRAME_BASES = {0x190913E0, 0x190DC2C0, 0x190E8110};
-
-    /**
-     * The size of a GRP header: the frame count, width and height WORDs.
-     */
-    private static final int GRP_HEADER_SIZE = 6;
-    /**
-     * The size of a GRP frame entry: x, y, width and height bytes and the data offset DWORD.
-     */
-    private static final int GRP_FRAME_ENTRY_SIZE = 8;
-    /**
-     * The offset of the data offset DWORD of a GRP frame entry, after the four position and size bytes.
-     */
-    private static final int GRP_FRAME_DATA_OFFSET = 4;
-    /**
-     * The bytes each frame entry grows by when its data offset becomes a QWORD.
-     */
-    private static final int FRAME_ENTRY_GROWTH = Long.BYTES - Integer.BYTES;
 
     /**
      * The multiplier that combines state values into a hash.
@@ -624,8 +598,7 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * Creates the pointer regions, the unbound pointee buffers, the map string section region and, with the game data,
-     * the three wireframe buffers, the GRP files with 64-bit frame offsets cut at the descriptor's size
-     * ({@link #createWireframeCanvas}).
+     * the three wireframe buffers, copies of the GRP files ({@link ClassicWireframeRegion}).
      *
      * @param strings  the map string section, or {@code null}
      * @param gameData the installed game data, or {@code null} to leave the wireframe copies unrepresented
@@ -730,59 +703,12 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         if (gameData != null) {
-            for (int index = 0; index < WIREFRAME_FILES.length; index++) {
-                byte[] copy;
-
-                try {
-                    copy = createWireframeCanvas(gameData.readInstalledFile(WIREFRAME_FILES[index]), WIREFRAME_SIZES[index]);
-                } catch (IOException exception) {
-                    throw Exceptions.newUncheckedIOException(exception, "The EUD wireframe copy needs {0}.", WIREFRAME_FILES[index]);
-                }
-
-                regions.add(new ClassicStorageRegion(WIREFRAME_BASES[index], copy));
+            for (ClassicWireframeRegion.Sheet sheet : ClassicWireframeRegion.Sheet.values()) {
+                regions.add(ClassicWireframeRegion.load(gameData, sheet));
             }
         }
 
         return regions;
-    }
-
-    /**
-     * Creates wireframe bytes from a GRP header, frame entries widened to 12 bytes and their frame data.
-     * Each data offset becomes a QWORD adjusted by the table growth. The result is cut or padded to the descriptor size.
-     *
-     * @param file the installed GRP file
-     * @param size the buffer size
-     * @return the buffer
-     * @throws IOException if the file is not a GRP whose frame table fits
-     */
-    static byte @NotNull [] createWireframeCanvas(byte @NotNull [] file, int size) throws IOException {
-        if (file.length < GRP_HEADER_SIZE) {
-            throw Exceptions.newIOException("A wireframe GRP needs its 6-byte header.");
-        }
-
-        int frames = LittleEndianUtils.readUnsigned16(file, 0);
-        int table = GRP_HEADER_SIZE + frames * GRP_FRAME_ENTRY_SIZE;
-
-        if (table > file.length) {
-            throw Exceptions.newIOException("The wireframe GRP frame table exceeds the file.");
-        }
-
-        ByteBuffer destination = ByteBuffer.allocate(file.length + frames * FRAME_ENTRY_GROWTH).order(ByteOrder.LITTLE_ENDIAN);
-
-        destination.put(file, 0, GRP_HEADER_SIZE);
-
-        ByteBuffer source = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
-
-        for (int frame = 0; frame < frames; frame++) {
-            int entry = GRP_HEADER_SIZE + frame * GRP_FRAME_ENTRY_SIZE;
-
-            destination.put(file, entry, GRP_FRAME_DATA_OFFSET);
-            destination.putLong(Integer.toUnsignedLong(source.getInt(entry + GRP_FRAME_DATA_OFFSET)) + frames * (long) FRAME_ENTRY_GROWTH);
-        }
-
-        destination.put(file, table, file.length - table);
-
-        return Arrays.copyOf(destination.array(), size);
     }
 
     /**

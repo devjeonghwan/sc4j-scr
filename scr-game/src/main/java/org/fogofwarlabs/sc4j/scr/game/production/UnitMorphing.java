@@ -491,6 +491,10 @@ public final class UnitMorphing {
             selectionImages.addTeamMark(rebuiltSprite, teamColor, selection == null ? 0 : selection.getTeamSize());
         }
 
+        if (replacementType != ScrUnitIds.ZERG_EGG && !UnitSelection.canSelectMultiple(units, unit)) {
+            this.game.getInterfaceLink().deselectFromGroup(unit);
+        }
+
         rebuiltSprite.setFlashTimer(flashTimer);
         rebuiltSprite.setVisibilityFlags(visibility);
 
@@ -644,6 +648,7 @@ public final class UnitMorphing {
 
         // A completed unit takes the new type's button set, an incomplete one the empty set.
         writeButtonSet(units, unit, (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 ? replacementType : ButtonSetIds.EMPTY);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     private void completeUnit(@NotNull UnitCreationContext context, @NotNull Unit unit, int instructionLimit) {

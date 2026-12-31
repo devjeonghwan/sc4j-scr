@@ -305,6 +305,7 @@ public final class UnitConstruction {
         } else {
             if (baseType == ScrUnitIds.TERRAN_NUCLEAR_MISSILE) {
                 UnitNuclear.cancel(units, unit);
+                this.game.getInterfaceLink().requestDisplayRefresh();
             }
 
             this.game.getUnitLifecycle().kill(unit, instructionLimit);
@@ -764,6 +765,8 @@ public final class UnitConstruction {
 
                     this.game.getOrders().queueFront(drone, ScrOrderIds.RESET_COLLISION, null, 0, 0, ScrUnitIds.NONE);
                 }
+
+                this.game.getInterfaceLink().requestDisplayRefresh();
             } else {
                 this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.LANDING_INTERRUPTED, drone);
                 this.game.getOrders().removeQueued(drone, ScrOrderIds.DRONE_BUILD);
@@ -971,6 +974,7 @@ public final class UnitConstruction {
                                                           1,
                                                           instructionLimit);
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_MORPHING, instructionLimit);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getScrEvents().notifyConstructionStarted(building, building);
     }
 

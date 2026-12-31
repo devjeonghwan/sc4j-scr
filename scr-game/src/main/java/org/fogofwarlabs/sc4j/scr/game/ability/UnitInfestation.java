@@ -279,6 +279,7 @@ public final class UnitInfestation {
 
         this.game.getUnitHealth().setHitPoints(center, this.game.getUnitHealth().getMaximumHitPoints(center), instructionLimit);
         UnitMorphing.writeButtonSet(units, center, infestedType);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getOrders().completeOrder(center, instructionLimit);
     }
 }

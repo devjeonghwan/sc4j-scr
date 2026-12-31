@@ -287,8 +287,8 @@ public final class PlayerDeparture {
      * A computer becomes {@link PlayerTypes#COMPUTER_LEFT} and a human {@link PlayerTypes#PLAYER_LEFT}. A team game changes the player types of the
      * whole force. When the victory condition kills departing units ({@link VictoryCondition#killsDepartingUnits()}), every unit of the owner list
      * that is no subunit and neither removed nor dying is killed, and a powerup a worker carries is dropped by that worker instead. Otherwise every
-     * unit of the owner list is made neutral. Then the player leaves the vision of a replay or observer view ({@link LocalVision#removePlayer}). The
-     * display refresh and the session notification of a departed human are not represented.
+     * unit of the owner list is made neutral and the local interface refreshes its display. Then the player leaves the vision of a replay or observer
+     * view ({@link LocalVision#removePlayer}). The session notification of a departed human is not represented.
      *
      * @param owner            the removed player
      * @param instructionLimit the order and animation script budget
@@ -355,6 +355,8 @@ public final class PlayerDeparture {
                 this.game.getUnitOwnership().makeNeutral(pool.getUnit(index), instructionLimit);
                 index = next;
             }
+
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
 
         this.game.getLocalVision().removePlayer(owner);

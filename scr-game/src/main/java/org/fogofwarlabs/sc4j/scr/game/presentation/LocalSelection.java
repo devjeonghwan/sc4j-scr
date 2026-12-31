@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
@@ -76,7 +77,8 @@ public interface LocalSelection {
     int getSelectedPoolIndex(int position);
 
     /**
-     * Sets one local selection slot directly without a command or sound; the console shows it on the next refresh.
+     * Sets one local selection slot directly without a command or sound; the console shows it when the selection refresh BYTE asks for the
+     * local selection ({@link LocalInterfaceState#requestSelectionRefresh}).
      *
      * @param position  the slot from {@code 0} through {@code 11}
      * @param poolIndex the pool index of the unit to store, or {@code 0} for an empty slot

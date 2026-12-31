@@ -180,6 +180,19 @@ final class WorldInterfaceTest {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
     }
 
+    /**
+     * Selects units as the interface does: sets the local selection and copies it for the panels.
+     *
+     * @param console the console model
+     * @param player  the player whose selection is shown
+     * @param units   the units, none for an empty selection
+     */
+    private static void select(@NotNull ConsoleModel console, int player, @NotNull Unit @NotNull ... units) {
+        console.getSelection().set(player, units);
+        console.getPresentation().getInterfaceLink().getLocalInterface().requestSelectionRefresh();
+        console.getPanelSelection().refresh();
+    }
+
     private static @NotNull Unit findIdleWorker(@NotNull Game game) {
         for (Unit worker : ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER)) {
             if (worker.getPrimaryOrder() != ScrOrderIds.CONSTRUCTING_BUILDING) {
@@ -474,7 +487,7 @@ final class WorldInterfaceTest {
 
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
 
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
@@ -539,9 +552,9 @@ final class WorldInterfaceTest {
             WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
-            console.getSelection().set(1);
+            select(console, 1);
 
             Assertions.assertNull(console.getSelection().getActiveUnit());
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an empty selection keeps placement mode");
@@ -596,20 +609,20 @@ final class WorldInterfaceTest {
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
             world.recheckPlacement();
 
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an SCV that can build keeps the placement");
 
-            console.getSelection().set(1, commandCenter);
+            select(console, 1, commandCenter);
             world.recheckPlacement();
 
             Assertions.assertEquals(-1, world.getPlacementType(), "a Command Center cannot place a Supply Depot");
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
-            console.getSelection().set(1);
+            select(console, 1);
             world.recheckPlacement();
 
             Assertions.assertEquals(-1, world.getPlacementType(), "a placement without an active unit ends");
@@ -632,7 +645,7 @@ final class WorldInterfaceTest {
             game.getInterfaceLink().setLocalSelection(world);
             game.getInterfaceLink().setLocalInterfaceMode(world);
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            console.getSelection().set(1, workers.get(0), workers.get(1));
+            select(console, 1, workers.get(0), workers.get(1));
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, workers.get(0));
             scope.beginCommandDispatch();
 

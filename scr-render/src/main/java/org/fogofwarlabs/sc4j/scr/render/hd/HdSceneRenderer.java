@@ -336,9 +336,13 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                // Terrain is lit as a flat surface (normal up, AO 1, lighting 1): deferred_blit.glsl applies
                                                                // ApplyEffect_Shadow only to the lit color, and SC:R shows unit shadows and the directional
                                                                // lambert (0.92) on terrain.
+                                                               // The transparent pixels of a tile leave the lighting of what lies below.
                                                                if (mode == 0 || mode == 16 || mode == 17) {
-                                                                   frag_normal = vec4(0.5, 0.5, 0.0, 1.0);
-                                                                   frag_ao_d_l = vec4(1.0, 0.0, 1.0, 1.0);
+                                                                   float coverage = mode == 0 ? frag_color.a : 1.0;
+                                                                   frag_emissive.a = coverage;
+                                                                   frag_specular.a = coverage;
+                                                                   frag_normal = vec4(0.5, 0.5, 0.0, coverage);
+                                                                   frag_ao_d_l = vec4(1.0, 0.0, 1.0, coverage);
                                                                } else if (mode == 1 || mode == 2 || mode == 14) {
                                                                    float a = frag_color.a;
                                                                    if (a == 0.0) discard;
@@ -361,9 +365,9 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                            }
                                                            void shade() {
                                                                if (mode == 0) {
-                                                                   float waterMask = mapCoord.x > 0.5 ? texture(maskTex, vec3(texCoord, mapCoord.x - 1.0)).r : 0.0;
-                                                                   frag_color = vec4(texture(tileTex, vec3(texCoord, textureLayer)).rgb, waterMask);
-                                                                   frag_effect = vec4(vec3(0.0), 1.0);
+                                                                   vec4 tile = texture(tileTex, vec3(texCoord, textureLayer));
+                                                                   frag_color = tile;
+                                                                   frag_effect = vec4(vec3(0.0), tile.a);
                                                                    return;
                                                                }
                                                                if (mode == 17) {
@@ -2984,7 +2988,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             }
         }
 
-        if (mode == MODE_TILE || mode == MODE_TILE_EFFECT || mode == MODE_TILE_LAND) {
+        if (mode == MODE_TILE_EFFECT || mode == MODE_TILE_LAND) {
             pass.setBlendMode(BlendMode.REPLACE);
         } else if (mode == MODE_EDGE_EFFECT) {
             // Scales the destination alpha by one minus the edge alpha: the water mask of the effect target (the colour target alpha is not read).

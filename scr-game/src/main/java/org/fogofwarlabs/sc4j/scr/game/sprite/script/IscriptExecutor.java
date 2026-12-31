@@ -1787,6 +1787,8 @@ public final class IscriptExecutor {
             image.setFlags(image.getFlags() | SpriteImage.FLAG_USES_SPECIAL_OFFSET);
             this.updateSpecialOffset(image);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**

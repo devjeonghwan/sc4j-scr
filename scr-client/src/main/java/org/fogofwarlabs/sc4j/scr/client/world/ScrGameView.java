@@ -60,6 +60,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -873,6 +874,19 @@ public final class ScrGameView implements GameView {
      */
     public @Nullable String findStatTextOverride(int id) {
         return this.game.getInterfaceLink().getStatTextOverrides().find(id);
+    }
+
+    /**
+     * Finds the frame shown for a wireframe frame ({@link ScrTriggerContext#findShownWireframe}).
+     *
+     * @param sheet the wireframe sheet
+     * @param frame the wireframe frame
+     * @return the shown frame, the frame itself unless the game's triggers changed its picture
+     */
+    public int findShownWireframe(ClassicWireframeRegion.@NotNull Sheet sheet, int frame) {
+        ScrTriggerContext triggers = this.game.getTriggerContext();
+
+        return triggers == null ? frame : triggers.findShownWireframe(sheet, frame);
     }
 
     /**

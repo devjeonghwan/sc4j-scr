@@ -354,6 +354,7 @@ public final class UnitTerranConstruction {
 
         // A constructing builder may no longer take the local player's building placement.
         this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(builder, building, instructionLimit);
         this.game.getScrEvents().notifyConstructionStarted(builder, building);
@@ -400,6 +401,10 @@ public final class UnitTerranConstruction {
 
             if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
                 Unit connected = target.getParentUnit();
+
+                if ((builder.getStatus() & UnitStatusFlags.IMMOVABLE) == 0) {
+                    this.game.getInterfaceLink().requestDisplayRefresh();
+                }
 
                 if ((builder.getStatus() & UnitStatusFlags.IMMOVABLE) != 0 ||
                     connected != null && connected != builder && connected.getOrderTargetUnit() == target) {

@@ -1918,6 +1918,17 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
+     * Finds the frame shown for a wireframe frame, which writes to the copy of its sheet change ({@link ClassicWireframeRegion#findShownFrame}).
+     *
+     * @param sheet the wireframe sheet
+     * @param frame the wireframe frame
+     * @return the shown frame, the frame itself without a copy of the sheet
+     */
+    public int findShownWireframe(ClassicWireframeRegion.@NotNull Sheet sheet, int frame) {
+        return this.findRegion(sheet.getBase()) instanceof ClassicWireframeRegion region ? region.findShownFrame(frame) : frame;
+    }
+
+    /**
      * Finds the region that serves an address: the one the last trigger read or else the last trigger write holds, if the address lies in its
      * reach, else the one holding the address. The held regions stay.
      *

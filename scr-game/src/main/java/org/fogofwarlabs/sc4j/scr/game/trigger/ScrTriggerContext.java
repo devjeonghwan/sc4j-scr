@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1686,6 +1687,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     boolean isEvaluationStopped() {
         return (this.evaluationStopFlags & BYTE_MASK) != 0 || this.decodedSessionState == STOPPING_SESSION_STATE;
+    }
+
+    /**
+     * Finds the frame the interface shows for a wireframe frame: another installed frame when the triggers changed the picture of the frame through
+     * the EUD address space ({@link ClassicAddressSpace#findShownWireframe}).
+     *
+     * @param sheet the wireframe sheet
+     * @param frame the wireframe frame
+     * @return the shown frame, the frame itself before the first EUD access
+     */
+    public int findShownWireframe(ClassicWireframeRegion.@NotNull Sheet sheet, int frame) {
+        return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space.findShownWireframe(sheet, frame) : frame;
     }
 
     /**

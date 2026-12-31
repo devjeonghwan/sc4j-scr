@@ -883,8 +883,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Configures the replay's speed as the replay start and a Replay Speed command do: the speed setting, the factor and the
-     * mode rebuild the speed configuration ({@link GameSpeed#configure}), and the speed setting becomes the game speed
-     * option that trigger Waits count down with ({@link ReplayFrameRunner#setGameSpeedOption}).
+     * mode rebuild the speed configuration ({@link GameSpeed#configure}), the speed setting becomes the game speed
+     * option that trigger Waits count down with ({@link ReplayFrameRunner#setGameSpeedOption}), and the local interface refreshes its display.
      *
      * @param speed  the speed setting
      * @param factor the DWORD factor
@@ -894,6 +894,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     public void configureSpeed(int speed, int factor, int mode) {
         this.timing.configure(speed, factor, mode);
         this.frameRunner.setGameSpeedOption(speed);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**

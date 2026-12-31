@@ -154,6 +154,19 @@ final class ConsoleModelTest {
     }
 
     /**
+     * Selects a unit as the interface does and refreshes the console.
+     *
+     * @param model  the console model
+     * @param player the player whose console is shown
+     * @param unit   the unit
+     */
+    private static void show(@NotNull ConsoleModel model, int player, @NotNull Unit unit) {
+        model.getSelection().set(player, unit);
+        model.getPresentation().getInterfaceLink().getLocalInterface().requestSelectionRefresh();
+        refresh(model, player);
+    }
+
+    /**
      * Refreshes the console model of a player's command card with the paused replay controls.
      *
      * @param model  the console model
@@ -230,16 +243,14 @@ final class ConsoleModelTest {
                 throw Exceptions.newAssertionError("No unit of type {0} for player {1}", COMMAND_CENTER, SECOND_PLAYER);
             }
 
-            model.getSelection().set(SECOND_PLAYER, commandCenter);
-            refresh(model, SECOND_PLAYER);
+            show(model, SECOND_PLAYER, commandCenter);
 
             CommandCard card = model.getCommandCard();
 
             Assertions.assertEquals("TRAIN - - - - SET_RALLY_POINT BUILD_ADDON! BUILD_ADDON! LIFT_OFF", formatCommandCard(card));
             Assertions.assertEquals(ADDON_DISABLED_STRING, card.getDisabledString(ADDON_SLOT));
 
-            model.getSelection().set(FIRST_PLAYER, commandCenter);
-            refresh(model, FIRST_PLAYER);
+            show(model, FIRST_PLAYER, commandCenter);
 
             Assertions.assertEquals("- - - - - - - - -", formatCommandCard(model.getCommandCard()), "another player's unit hides all buttons");
 
@@ -305,8 +316,7 @@ final class ConsoleModelTest {
 
             Assertions.assertNotNull(worker);
 
-            model.getSelection().set(SECOND_PLAYER, worker);
-            refresh(model, SECOND_PLAYER);
+            show(model, SECOND_PLAYER, worker);
 
             ButtonDefinition buildButton = model.getCommandCard().getButton(BUILD_SLOT);
 

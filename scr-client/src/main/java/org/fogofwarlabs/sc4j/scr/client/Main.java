@@ -1297,6 +1297,7 @@ public final class Main implements PresentationSink {
      */
     private final @NotNull ScrWorldPass worldPass;
     private final @NotNull PlacementPreviewLayer placementLayer;
+    private final @NotNull StarBackground starBackground;
 
     final @NotNull ReplayPlayback playback;
 
@@ -1698,10 +1699,24 @@ public final class Main implements PresentationSink {
             public void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
                 Main.this.drawGroundLists(target, width, height, renderer);
             }
+
+            /**
+             * Draws the star background into the world view's target ({@link SceneRenderer#drawExternal}).
+             *
+             * @param target   the target
+             * @param width    the target width in pixels
+             * @param height   the target height in pixels
+             * @param renderer the world renderer of the pass
+             */
+            @Override
+            public void paintStars(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
+                Main.this.drawStars(target, width, height, renderer);
+            }
         };
 
         this.placementLayer = new PlacementPreviewLayer(() -> this.session, this.gameClientState.getInspection(), worldContext);
         this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
+        this.starBackground = new StarBackground(this.gameViewport, this.cameraDriver.getStarScroll());
 
         this.playback = new ReplayPlayback(options.getSpeedIndex());
 
@@ -2759,6 +2774,7 @@ public final class Main implements PresentationSink {
                 this.loading::cancel,
                 this::closeImageSet,
                 this.worldSkin::closeClassicScene,
+                this.starBackground::close,
                 this::closeConsole,
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.openedInstallation),
@@ -6165,6 +6181,33 @@ public final class Main implements PresentationSink {
         } finally {
             interfaceRenderer.end();
         }
+    }
+
+    /**
+     * Draws the star background of the space platform into the world view's target, in the graphics mode of the scene that draws. Files that
+     * cannot be read leave an asset warning and no stars.
+     *
+     * @param target   the render target of the world view
+     * @param width    the target width in pixels
+     * @param height   the target height in pixels
+     * @param renderer the world renderer of the pass
+     */
+    private void drawStars(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
+        InterfaceRenderer interfaceRenderer = this.getInterfaceRenderer();
+
+        if (interfaceRenderer == null) {
+            return;
+        }
+
+        try {
+            this.starBackground.load(this.requireClientContext().getResources(), interfaceRenderer,
+                                     this.worldSkin.getDrawnAssetSet(), this.options.getHdSkin());
+        } catch (IOException exception) {
+            this.setAssetWarning("Stars: " + exception.getMessage());
+        }
+
+        this.cameraDriver.followJumps();
+        this.starBackground.draw(interfaceRenderer, target, width, height, renderer);
     }
 
     /**

@@ -118,6 +118,7 @@ public final class UnitRescue {
             }
 
             this.playRescueSound(unit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             return;
         }

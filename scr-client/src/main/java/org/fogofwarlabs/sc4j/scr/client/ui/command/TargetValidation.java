@@ -254,7 +254,7 @@ public final class TargetValidation {
      * @return the outcome
      * @throws NullPointerException if the world was built without game data
      */
-    public static @NotNull Outcome testRightClick(@NotNull ScrGameView view, @NotNull InterfaceSelection selection, @Nullable Unit target) {
+    public static @NotNull Outcome testRightClick(@NotNull ScrGameView view, @NotNull SelectedUnits selection, @Nullable Unit target) {
         int error = CommandErrorEvents.NO_ERROR_TEXT;
         int race = 0;
 
@@ -321,7 +321,7 @@ public final class TargetValidation {
      * @throws NullPointerException if the world was built without game data
      */
     public static @NotNull Click testTargetClick(@NotNull ScrGameView view,
-                                                 @NotNull InterfaceSelection selection,
+                                                 @NotNull SelectedUnits selection,
                                                  int order,
                                                  @Nullable Unit target, int fogType,
                                                  int positionX, int positionY) {

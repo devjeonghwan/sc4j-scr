@@ -421,6 +421,8 @@ public final class UnitLifecycle {
         if (hidden) {
             this.destroySprite(unit);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**

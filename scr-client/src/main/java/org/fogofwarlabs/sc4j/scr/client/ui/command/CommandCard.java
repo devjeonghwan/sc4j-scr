@@ -412,7 +412,7 @@ public final class CommandCard {
      * Recomputes the shown set, slot conditions, press cancellations and highlighted icon in that order.
      * A changed active unit, selection count or selection revision resets a locally chosen set outside targeting and placement.
      *
-     * @param selection     the local selection
+     * @param selection     the shown selection
      * @param perspective   whose card is shown
      * @param replayPaused  whether the replay is paused, for the replay perspective
      * @param speedSetting  the game speed setting index for the replay conditions
@@ -420,7 +420,7 @@ public final class CommandCard {
      * @param placementMode whether building placement is active
      * @param targetingMode whether a targeting mode is active
      */
-    public void update(@NotNull InterfaceSelection selection,
+    public void update(@NotNull SelectedUnits selection,
                        @NotNull Perspective perspective,
                        boolean replayPaused, int speedSetting, int replaySpeed,
                        boolean placementMode, boolean targetingMode) {
@@ -525,12 +525,12 @@ public final class CommandCard {
      * Compares button-array identity and connected sets across selected units.
      * Mixed selections then choose the worker, cloak or burrow set when every counted unit meets that category.
      *
-     * @param selection the local selection
+     * @param selection the shown selection
      * @param active    the active unit
      * @return the mixed-selection button set, or {@link ButtonSetTable#NO_SET}
      * @throws NullPointerException if the world was built without game data
      */
-    private int computeMixedSelectionSet(@NotNull InterfaceSelection selection, @NotNull Unit active) {
+    private int computeMixedSelectionSet(@NotNull SelectedUnits selection, @NotNull Unit active) {
         if (selection.getCount() <= 1) {
             return ButtonSetTable.NO_SET;
         }
@@ -609,10 +609,10 @@ public final class CommandCard {
      * Tests the conditions in table order and fills each matching button position.
      * A condition that cannot be evaluated marks the slot {@link #UNRESOLVED}; a disabled result selects the disabled string.
      *
-     * @param selection the local selection
+     * @param selection the shown selection
      * @param replay    whether the replay perspective is shown
      */
-    private void refreshSlots(@NotNull InterfaceSelection selection, boolean replay) {
+    private void refreshSlots(@NotNull SelectedUnits selection, boolean replay) {
         Arrays.fill(this.slotButtons, null);
         Arrays.fill(this.slotStates, HIDDEN);
         Arrays.fill(this.slotDisabledStrings, 0);

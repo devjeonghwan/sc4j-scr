@@ -2244,10 +2244,24 @@ public final class ClientSession implements AutoCloseable {
 
         if (paused) {
             this.pausedMode = timing.getMode();
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
         } else if (this.pausedMode == PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
+    }
+
+    /**
+     * Rebuilds the speed configuration of the shown replay ({@link GameSpeed#configure}) and refreshes the display of the local interface.
+     *
+     * @param timing  the speed configuration
+     * @param setting the speed setting
+     * @param factor  the factor
+     * @param mode    the mode byte
+     */
+    private void configureTiming(@NotNull GameSpeed timing, int setting, int factor, int mode) {
+        timing.configure(setting, factor, mode);
+
+        this.state.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -3778,6 +3792,8 @@ public final class ClientSession implements AutoCloseable {
             selection.setSelectedPoolIndexRaw(position, LocalSelection.EMPTY_SLOT);
         }
 
+        // The panels show the emptied selection.
+        this.state.getInterfaceLink().getLocalInterface().requestSelectionRefresh();
         this.presentation.getSelectionImages().rebuildNodes();
         this.localInterfaceMode.leaveModes();
     }
@@ -3803,7 +3819,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         if (timing.getMode() != PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
 
         this.restoreReplaySpeed(setting, factor);
@@ -4038,8 +4054,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
-     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
-     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the listener of the changes that were not
+     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its display refreshes
+     * ({@link InterfaceLink#requestDisplayRefresh}) with the restored selection of its panels. Then the listener of the changes that were not
      * presented hears the restore ({@link #setResyncListener}).
      */
     private void onRestore() {
@@ -4051,10 +4067,7 @@ public final class ClientSession implements AutoCloseable {
             effects.dropQueued();
         }
 
-        InterfaceLink link = this.state.getInterfaceLink();
-
-        resetSelectionPanels(link.getLocalInterface());
-        link.requestDisplayRefresh();
+        this.state.getInterfaceLink().requestDisplayRefresh();
 
         if (this.resyncListener != null) {
             this.resyncListener.run();
@@ -4212,7 +4225,7 @@ public final class ClientSession implements AutoCloseable {
         if (this.interactiveReplay && this.runtime.getSession() != null) {
             this.runtime.configureSpeed(setting, factor, timing.getMode());
         } else {
-            timing.configure(setting, factor, timing.getMode());
+            this.configureTiming(timing, setting, factor, timing.getMode());
         }
     }
 

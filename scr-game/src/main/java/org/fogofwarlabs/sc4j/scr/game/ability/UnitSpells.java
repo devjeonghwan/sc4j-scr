@@ -537,7 +537,9 @@ public final class UnitSpells {
         }
 
         this.game.getIscriptExecutor().runToIdle(unit, instructionLimit);
+        this.game.getInterfaceLink().deselectFromGroup(unit);
         UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, ButtonSetIds.EMPTY);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -1556,6 +1558,7 @@ public final class UnitSpells {
                 if (target != null && target.getPrimaryOrder() != ScrOrderIds.DIE) {
                     this.game.getUnitSounds().play(SoundIds.QUEEN_PARASITE, target);
                     target.setParasiteFlags(target.getParasiteFlags() | 1 << owner);
+                    this.game.getInterfaceLink().requestDisplayRefresh();
                 }
             }
             case WeaponHitTypes.BROODLINGS -> {
@@ -1854,6 +1857,8 @@ public final class UnitSpells {
         if (target.getAcidSporeCount() != 0) {
             this.removeAcidSpores(target);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     private void blind(@NotNull Unit target, int owner, int instructionLimit) {
@@ -1864,6 +1869,7 @@ public final class UnitSpells {
         }
 
         target.setBlindnessState(target.getBlindnessState() | 1 << owner);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getUnitSounds().play(SoundIds.MEDIC_OPTICAL_FLARE, target);
         this.createTopImage(target, ImageIds.OPTICAL_FLARE_HIT_SMALL + this.getSpriteSize(target), instructionLimit);
         this.game.setUpdateTilesCountdown(BLINDNESS_TILE_UPDATE_DELAY);
@@ -2082,6 +2088,7 @@ public final class UnitSpells {
     private void restoreButtonSet(@NotNull Unit unit) {
         if (!UnitOrderEligibility.isDisabled(unit)) {
             UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, this.game.requireGameData().getButtonSet(unit.getUnitId()));
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 

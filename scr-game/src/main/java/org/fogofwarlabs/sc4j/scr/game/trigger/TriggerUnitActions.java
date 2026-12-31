@@ -983,6 +983,8 @@ public final class TriggerUnitActions {
             added++;
         }
 
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
         return added != 0;
     }
 

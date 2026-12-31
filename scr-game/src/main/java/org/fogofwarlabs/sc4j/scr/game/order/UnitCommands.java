@@ -479,6 +479,9 @@ public final class UnitCommands {
             return false;
         }
 
+        // The site check of every construction order refreshes the display, whether or not the site permits the building.
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
         if (orderId == ScrOrderIds.BUILDING_LAND || orderId == ScrOrderIds.BUILD_NYDUS_EXIT || orderId == ScrOrderIds.CTFCOP2) {
             // A flag beacon placed in time is checked as BuildingLand: the site is checked and the order issued at it.
             this.issueAtCommandSite(builder, owner, orderId, unitType, tileX, tileY, instructionLimit);
