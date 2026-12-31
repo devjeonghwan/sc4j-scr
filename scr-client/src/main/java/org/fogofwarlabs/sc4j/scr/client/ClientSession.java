@@ -1336,7 +1336,7 @@ public final class ClientSession implements AutoCloseable {
      * @param localInterface the local interface
      */
     private static void resetSelectionPanels(@NotNull LocalInterfaceState localInterface) {
-        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
+        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         localInterface.setPortraitRefresh(1);
         localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
     }

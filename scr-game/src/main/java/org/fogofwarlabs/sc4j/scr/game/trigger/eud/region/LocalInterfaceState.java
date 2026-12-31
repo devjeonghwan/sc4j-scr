@@ -429,17 +429,6 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Sets the interface selection copy with the unit of its first occupied slot as the leading unit
-     * ({@link #setInterfaceSelection(int[], int)}).
-     *
-     * @param poolIndices the twelve slots' pool indices, {@code 0} for an empty slot
-     */
-    public void setInterfaceSelection(int @NotNull [] poolIndices) {
-        this.setInterfaceSelection(poolIndices, Arrays.stream(poolIndices).filter(index -> index != LocalSelection.EMPTY_SLOT).findFirst()
-                                                      .orElse(LocalSelection.EMPTY_SLOT));
-    }
-
-    /**
      * Sets the interface selection copy after the interface made it: counts its units, stores the leading unit and clears the selection refresh
      * BYTE.
      *

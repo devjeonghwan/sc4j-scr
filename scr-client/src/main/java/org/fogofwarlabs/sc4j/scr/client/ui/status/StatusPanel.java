@@ -20,8 +20,9 @@ import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -314,6 +315,31 @@ public final class StatusPanel {
         }
     }
 
+    /**
+     * Holds a string the shown controls hold and the reader that reads it again.
+     */
+    private static final class ShownString {
+        private final @NotNull Supplier<@NotNull String> reader;
+        private final @NotNull String value;
+
+        /**
+         * Creates a {@link ShownString} instance with the string the reader reads now.
+         *
+         * @param reader the reader of the string
+         */
+        private ShownString(@NotNull Supplier<@NotNull String> reader) {
+            this.reader = reader;
+            this.value  = reader.get();
+        }
+
+        /**
+         * @return {@code true} if the reader reads another string now, {@code false} otherwise
+         */
+        private boolean isChanged() {
+            return !this.reader.get().equals(this.value);
+        }
+    }
+
 
     /**
      * Reads a player's level of an upgrade for the status interface, the stat icons, their tooltips and the observer production: any player and
@@ -333,9 +359,9 @@ public final class StatusPanel {
 
     private final @NotNull StatText text;
     /**
-     * The strings the shown controls hold, by the reader of each string.
+     * The strings the shown controls hold, in the order they were read.
      */
-    private final @NotNull Map<Supplier<String>, String> shownStrings;
+    private final @NotNull List<@NotNull ShownString> shownStrings;
     private boolean mapTextsPresented;
     private long stringOverrideCount;
 
@@ -356,7 +382,7 @@ public final class StatusPanel {
     public StatusPanel(@NotNull StatText text) {
         this.text = text;
 
-        this.shownStrings        = new LinkedHashMap<>();
+        this.shownStrings        = new ArrayList<>();
         this.mapTextsPresented   = false;
         this.stringOverrideCount = 0;
 
@@ -448,12 +474,12 @@ public final class StatusPanel {
         return this.readShownString(() -> this.text.getUnitName(this.requireView(), unitType));
     }
 
-    private @NotNull String readShownString(@NotNull Supplier<String> reader) {
-        String value = reader.get();
+    private @NotNull String readShownString(@NotNull Supplier<@NotNull String> reader) {
+        ShownString shown = new ShownString(reader);
 
-        this.shownStrings.put(reader, value);
+        this.shownStrings.add(shown);
 
-        return value;
+        return shown.value;
     }
 
     /**
@@ -624,7 +650,7 @@ public final class StatusPanel {
             return true;
         }
 
-        return this.mapTextsPresented && this.shownStrings.entrySet().stream().anyMatch(shown -> !shown.getKey().get().equals(shown.getValue()));
+        return this.mapTextsPresented && this.shownStrings.stream().anyMatch(ShownString::isChanged);
     }
 
     /**

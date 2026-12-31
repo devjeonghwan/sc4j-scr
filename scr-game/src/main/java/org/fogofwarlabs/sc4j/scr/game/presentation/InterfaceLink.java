@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -533,8 +532,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Removes a unit that no longer shares a selection from the local selection ({@link LocalSelection#removeUnit}) when it is locally selected
-     * and the interface shows more than one unit; a unit selected alone stays. Nothing is sent.
+     * Removes a unit that no longer shares a selection from the local selection with a selection command
+     * ({@link LocalSelection#removeUnitWithCommand}) when it is locally selected and the interface shows more than one unit; a unit selected alone
+     * stays.
      *
      * @param unit the unit
      */
@@ -542,7 +542,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         Sprite sprite = unit.getSpriteOrNull();
 
         if (sprite != null && (sprite.getFlags() & Sprite.FLAG_SELECTED) != 0 && this.localInterface.getInterfaceUnitCount() > 1) {
-            this.localSelection.removeUnit(unit);
+            this.localSelection.removeUnitWithCommand(unit);
         }
     }
 
@@ -585,12 +585,11 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * Requests a refresh of the local interface's display state ({@link #requestDisplayRefresh}) for a change only the owner of the unit sees:
      * nothing happens unless the local player owns the unit. A replay view has no unit of the local player.
      *
-     * @param unit    the changed unit
-     * @param context the unit creation context, which holds the local player, or {@code null} before the game has one
+     * @param unit the changed unit
      * @throws UnsupportedOperationException if the listener refuses the refresh
      */
-    public void requestOwnerDisplayRefresh(@NotNull Unit unit, @Nullable UnitCreationContext context) {
-        if (context != null && unit.getOwnerIndex() == context.getLocalPlayer()) {
+    public void requestOwnerDisplayRefresh(@NotNull Unit unit) {
+        if (unit.getOwnerIndex() == this.localPlayerIds.getLocalPlayer()) {
             this.requestDisplayRefresh();
         }
     }

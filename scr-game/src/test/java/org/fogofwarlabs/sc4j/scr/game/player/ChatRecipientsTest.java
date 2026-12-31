@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -74,7 +73,7 @@ final class ChatRecipientsTest {
 
         game.getPlayerTable().setPlayerRelations(relations);
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, localSlot));
+        game.getInterfaceLink().setLocalPlayerIds(new LocalPlayerIds(localSlot, localSlot));
         game.setSelection(new UnitSelection(game.getUnitSystem().requireUnitPool(), false, teamSize, localSlot));
         game.setGameSettings(new ReplaySettings(0, 0, 0, 0, 0, 0, 0, 0, 1, teamSize, 0, 0, 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
 

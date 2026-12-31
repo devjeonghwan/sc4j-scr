@@ -28,11 +28,6 @@ import java.util.Objects;
  * terrain pixels show them.
  */
 public final class StarBackground {
-    /**
-     * The tileset WORD of the game context that shows the stars: the space platform.
-     */
-    public static final int TILESET = 1;
-
     private static final @NotNull String STARS_FILE = "parallax/star.spk";
     private static final @NotNull String PICTURES_FILE = "parallax/star.dds.grp";
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.StarFieldFile;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds how far the layers of the star background ({@link StarFieldFile}) are scrolled. The layers follow the camera, the nearer ones faster, and
@@ -22,7 +23,11 @@ public final class StarScroll {
     /**
      * The offset units a layer moves by for each map pixel of the camera, the nearest layer first.
      */
-    private static final int[] RATES = {0x24, 0x1F, 0x1A, 0x15, 0x10};
+    private static final int @NotNull [] RATES = {0x24, 0x1F, 0x1A, 0x15, 0x10};
+
+    private static int calculateLimit(int viewExtent) {
+        return (viewExtent + MARGIN) << UNIT_SHIFT;
+    }
 
     private static int step(int offset, int amount, int limit) {
         int moved = offset + amount;
@@ -34,8 +39,8 @@ public final class StarScroll {
         return amount < 0 && moved < 0 ? moved + limit : moved;
     }
 
-    private final int[] offsetsX;
-    private final int[] offsetsY;
+    private final int @NotNull [] offsetsX;
+    private final int @NotNull [] offsetsY;
 
     private int limitX;
     private int limitY;
@@ -53,8 +58,8 @@ public final class StarScroll {
         this.offsetsX = new int[RATES.length];
         this.offsetsY = new int[RATES.length];
 
-        this.limitX = (viewWidth + MARGIN) << UNIT_SHIFT;
-        this.limitY = (viewHeight + MARGIN) << UNIT_SHIFT;
+        this.limitX = calculateLimit(viewWidth);
+        this.limitY = calculateLimit(viewHeight);
 
         this.cameraX = 0;
         this.cameraY = 0;
@@ -83,8 +88,8 @@ public final class StarScroll {
      * @param viewHeight the view height in interface pixels
      */
     public void setViewSize(int viewWidth, int viewHeight) {
-        this.limitX = (viewWidth + MARGIN) << UNIT_SHIFT;
-        this.limitY = (viewHeight + MARGIN) << UNIT_SHIFT;
+        this.limitX = calculateLimit(viewWidth);
+        this.limitY = calculateLimit(viewHeight);
     }
 
 

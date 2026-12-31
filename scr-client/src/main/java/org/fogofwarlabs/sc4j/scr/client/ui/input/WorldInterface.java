@@ -1682,14 +1682,34 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Removes a retired or hidden unit from the local selection array, as the lifecycle deselection clears it from every selection
-     * ({@link UnitSelection#removeUnit}), and a selected unit the local player stops seeing or detecting; nothing is sent.
+     * Removes a retired, hidden or transferred unit from the local selection array, as the lifecycle deselection clears it from every selection
+     * ({@link UnitSelection#removeUnit}); nothing is sent.
      *
      * @param unit the unit
      */
     @Override
     public void removeUnit(@NotNull Unit unit) {
         this.console.removeUnit(unit);
+    }
+
+    /**
+     * Removes a unit that stays in the game from the local selection array, as a selection that the local player makes without the unit: a unit
+     * that leaves a selected group, or a selected unit the local player stops seeing or detecting. A local interface that executes commands sends
+     * the selection command, which removes the unit from the player's {@link UnitSelection}; no sound plays.
+     * <p>
+     * The replay viewer sends nothing and removes the unit through {@link #removeUnit}.
+     *
+     * @param unit the unit
+     */
+    @Override
+    public void removeUnitWithCommand(@NotNull Unit unit) {
+        if (!this.executesCommands) {
+            this.removeUnit(unit);
+
+            return;
+        }
+
+        this.submitRemoval(unit);
     }
 
     /**
@@ -1787,7 +1807,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             }
 
             // Removing a unit plays no sound.
-            return this.submitSelection(ReplayCommandIds.SELECT_REMOVE_121, List.of(unit));
+            return this.submitRemoval(unit);
         }
 
         ScrSelectionRules rules = this.createSelectionRules();
@@ -1939,18 +1959,50 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
         List<Unit> shown = opcode == ReplayCommandIds.SELECT_121 ? new ArrayList<>() : this.getSelectedUnits();
 
-        if (opcode == ReplayCommandIds.SELECT_REMOVE_121) {
-            shown.removeAll(units);
-        } else {
-            for (Unit unit : units) {
-                if (!shown.contains(unit) && shown.size() < UnitSelection.MAXIMUM_SELECTED) {
-                    shown.add(unit);
-                }
+        for (Unit unit : units) {
+            if (!shown.contains(unit) && shown.size() < UnitSelection.MAXIMUM_SELECTED) {
+                shown.add(unit);
             }
         }
 
         this.console.showPendingSelection(shown.toArray(new Unit[0]));
         this.sendSelection(opcode, units, pool);
+
+        return CommandInput.Result.COMMAND;
+    }
+
+    /**
+     * Selects the units before the first empty slot of the local selection again without one of them and sends the change: command {@code 0x65} with
+     * the removed unit while more than one unit is left, otherwise command {@code 0x63} with the units that are left.
+     *
+     * @param unit the unit to remove
+     * @return the effect of the removal, {@link CommandInput.Result#IGNORED} if the unit is not selected
+     */
+    private @NotNull CommandInput.Result submitRemoval(@NotNull Unit unit) {
+        InterfaceSelection selection = this.console.getSelection();
+        UnitPool pool = this.console.getView().getUnitSystem().getUnitPool();
+        List<Unit> kept = new ArrayList<>();
+        int count = 0;
+
+        while (count < InterfaceSelection.CAPACITY && selection.getUnit(count) != null) {
+            Unit selected = selection.getUnit(count++);
+
+            if (selected != unit) {
+                kept.add(selected);
+            }
+        }
+
+        if (pool == null || kept.size() == count) {
+            return CommandInput.Result.IGNORED;
+        }
+
+        this.console.showPendingSelection(kept.toArray(new Unit[0]));
+
+        if (kept.size() > 1) {
+            this.sendSelection(ReplayCommandIds.SELECT_REMOVE_121, List.of(unit), pool);
+        } else {
+            this.sendSelection(ReplayCommandIds.SELECT_121, kept, pool);
+        }
 
         return CommandInput.Result.COMMAND;
     }

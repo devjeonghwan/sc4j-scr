@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -98,7 +99,8 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the star background below the terrain while the tileset of the game context is the space platform ({@link StarBackground#TILESET}).
+     * Draws the star background below the terrain while the tileset of the game context is the space platform
+     * ({@link PaletteAnimation#SPACE_PLATFORM_TILESET}).
      */
     private final class StarLayer implements WorldLayer {
         /**
@@ -110,7 +112,7 @@ public final class ScrWorldPass {
         public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
 
-            if (client.getView().getGameContext().getContextTileset() != StarBackground.TILESET) {
+            if (client.getView().getGameContext().getContextTileset() != PaletteAnimation.SPACE_PLATFORM_TILESET) {
                 return;
             }
 

@@ -339,7 +339,7 @@ public final class UnitCloaking {
      * @throws IllegalStateException if a burrowed unit that does not require a detector yet has no sprite
      */
     public void cloakUnit(@NotNull Unit unit) {
-        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit, this.game.getUnitSystem().getUnitCreationContext());
+        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit);
 
         if ((unit.getStatus() & UnitStatusFlags.BURROWED) == 0) {
             this.game.getUnitSounds().play(SoundIds.UNIT_CLOAK, unit);
@@ -493,7 +493,7 @@ public final class UnitCloaking {
      * @throws IllegalStateException if a burrowed unit has no sprite
      */
     public void decloakUnit(@NotNull Unit unit) {
-        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit, this.game.getUnitSystem().getUnitCreationContext());
+        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit);
 
         if ((unit.getStatus() & UnitStatusFlags.BURROWED) == 0) {
             this.game.getUnitSounds().play(SoundIds.UNIT_DECLOAK, unit);
@@ -614,7 +614,7 @@ public final class UnitCloaking {
         Sprite sprite = unit.requireSprite();
 
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
-            this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+            this.game.getInterfaceLink().getLocalSelection().removeUnitWithCommand(unit);
         }
 
         this.game.getSelectionImages().hideSelectionCircle(sprite);

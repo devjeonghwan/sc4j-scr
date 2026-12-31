@@ -339,7 +339,7 @@ public final class SpriteVisibility {
 
         // A selected unit the local player stops seeing leaves the local selection.
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
-            this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+            this.game.getInterfaceLink().getLocalSelection().removeUnitWithCommand(unit);
         }
 
         this.game.getSelectionImages().hideSelectionCircle(sprite);

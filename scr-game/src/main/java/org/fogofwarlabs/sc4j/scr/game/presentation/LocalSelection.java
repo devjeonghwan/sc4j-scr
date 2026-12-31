@@ -123,13 +123,26 @@ public interface LocalSelection {
     }
 
     /**
-     * Removes a retired or hidden unit from the local selection array, as the lifecycle deselection clears it from every selection
-     * ({@link UnitSelection#removeUnit}), and a selected unit the local player stops seeing or detecting; nothing is sent.
+     * Removes a retired, hidden or transferred unit from the local selection array, as the lifecycle deselection clears it from every selection
+     * ({@link UnitSelection#removeUnit}); nothing is sent.
      * <p>
      * The default implementation keeps the selection unchanged.
      *
      * @param unit the unit
      */
     default void removeUnit(@NotNull Unit unit) {
+    }
+
+    /**
+     * Removes a unit that stays in the game from the local selection array, as a selection that the local player makes without the unit: a unit
+     * that leaves a selected group, or a selected unit the local player stops seeing or detecting. A local interface that executes commands sends
+     * the selection command, which removes the unit from the player's {@link UnitSelection}; no sound plays.
+     * <p>
+     * The default implementation sends nothing and removes the unit through {@link #removeUnit}.
+     *
+     * @param unit the unit
+     */
+    default void removeUnitWithCommand(@NotNull Unit unit) {
+        this.removeUnit(unit);
     }
 }

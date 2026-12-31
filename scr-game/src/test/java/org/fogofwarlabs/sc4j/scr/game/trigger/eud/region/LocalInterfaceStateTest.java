@@ -127,10 +127,6 @@ final class LocalInterfaceStateTest {
         Assertions.assertEquals(2, state.getInterfaceUnitCount());
         Assertions.assertEquals(9, state.getInterfaceLeader());
         Assertions.assertEquals(5, state.getInterfaceSelectedPoolIndex(0));
-
-        state.setInterfaceSelection(units);
-
-        Assertions.assertEquals(5, state.getInterfaceLeader(), "the first occupied slot leads without another leader");
     }
 
     @Test

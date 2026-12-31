@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -62,10 +63,6 @@ final class LanUseMapSettingsEudTest {
     private static final int VIEWPORT_HEIGHT = 480;
     private static final int INSTRUCTION_LIMIT = 100_000;
 
-    /**
-     * The interface selection's capacity.
-     */
-    private static final int SELECTION_CAPACITY = 12;
     /**
      * The distance in pixels within which the recreated civilian is searched.
      */
@@ -200,7 +197,7 @@ final class LanUseMapSettingsEudTest {
             LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
             local.startInterfaceTick(0);
-            local.setInterfaceSelection(new int[SELECTION_CAPACITY]);
+            local.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
             local.setPortraitRefresh(1);
             local.setStallStamp(0);
             local.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

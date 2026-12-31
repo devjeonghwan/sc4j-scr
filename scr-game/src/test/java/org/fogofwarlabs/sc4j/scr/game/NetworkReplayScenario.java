@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.StatusTexts;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
@@ -166,7 +166,7 @@ public final class NetworkReplayScenario {
         LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
         local.startInterfaceTick(0);
-        local.setInterfaceSelection(new int[UnitSelection.MAXIMUM_SELECTED]);
+        local.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         local.setPortraitRefresh(INITIAL_PORTRAIT_REFRESH);
         local.setStallStamp(0);
         local.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

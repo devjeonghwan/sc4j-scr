@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -113,7 +112,7 @@ public final class ChatRecipients {
     void updateAllies(int player) {
         GameContext context = this.game.getGameContext();
 
-        if (player == this.findLocalPlayer() && context.getChatRecipient() == RECIPIENT_ALLIES) {
+        if (player == this.game.getInterfaceLink().getLocalPlayerIds().getLocalPlayer() && context.getChatRecipient() == RECIPIENT_ALLIES) {
             context.setChatSendMask(this.createAlliesMask());
         }
     }
@@ -136,7 +135,7 @@ public final class ChatRecipients {
      */
     public int createAlliesMask() {
         PlayerRelations relations = this.game.getPlayerTable().getPlayerRelations();
-        int local = this.findLocalPlayer();
+        int local = this.game.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
         int mask = 0;
 
         if (this.game.getLocalVision().isObserver() || relations == null || local < 0 || local >= PlayerTable.PLAYER_SLOTS) {
@@ -179,7 +178,7 @@ public final class ChatRecipients {
      */
     private int addRecipient(int mask, int recipient) {
         PlayerTable players = this.game.getPlayerTable();
-        int local = this.findLocalPlayer();
+        int local = this.game.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
         Player localPlayer = local >= 0 && local < PlayerTable.PLAYER_SLOTS ? players.getPlayer(local) : null;
 
         if (this.game.isTeamGame()) {
@@ -219,11 +218,5 @@ public final class ChatRecipients {
         }
 
         return mask;
-    }
-
-    private int findLocalPlayer() {
-        UnitCreationContext context = this.game.getUnitSystem().getUnitCreationContext();
-
-        return context == null ? -1 : context.getLocalPlayer();
     }
 }
