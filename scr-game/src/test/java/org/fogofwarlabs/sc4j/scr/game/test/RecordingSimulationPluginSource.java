@@ -61,6 +61,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private final @NotNull List<Player> modCommandPlayers;
         private final @NotNull List<byte[]> modCommandData;
 
+        private final @NotNull List<Integer> frames;
         private final @NotNull List<Integer> frameValues;
 
         private final @NotNull List<Integer> closedPluginCounts;
@@ -95,6 +96,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             this.modCommandPlayers = new ArrayList<>();
             this.modCommandData    = new ArrayList<>();
 
+            this.frames      = new ArrayList<>();
             this.frameValues = new ArrayList<>();
 
             this.closedPluginCounts = new ArrayList<>();
@@ -187,6 +189,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
+         * @return the frame numbers the frame starts were called with
+         */
+        public @NotNull List<Integer> getFrames() {
+            return this.frames;
+        }
+
+        /**
          * @return the values the frame probe read at each frame start, or none without a probe
          */
         public @NotNull List<Integer> getFrameValues() {
@@ -194,7 +203,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * @return the number of game plugins ({@link Game#getPlugins()}) the game had at the close of each plugin, in close order
+         * @return the number of game plugins ({@link Game#getGamePlugins()}) the game had at the close of each plugin, in close order
          */
         public @NotNull List<Integer> getClosedPluginCounts() {
             return this.closedPluginCounts;
@@ -314,11 +323,14 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         /**
          * Called once per frame when the frame's trigger step runs, before the triggers, with the random generator enabled as for the triggers;
-         * the trigger step also runs while the game is paused.
+         * the trigger step also runs while the game is paused, with the number of the last frame that ran.
+         *
+         * @param frame the number of the frame, the game's current frame
          */
         @Override
-        public void onFrameStarted() {
+        public void onFrameStarted(int frame) {
             this.startedFrames++;
+            this.recording.frames.add(frame);
 
             ToIntFunction<Game> probe = this.recording.frameProbe;
 
@@ -483,7 +495,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         @Override
         public void close() {
-            this.recording.closedPluginCounts.add(this.game.getPlugins().length);
+            this.recording.closedPluginCounts.add(this.game.getGamePlugins().length);
         }
     }
 

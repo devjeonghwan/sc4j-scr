@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
@@ -52,10 +53,6 @@ public final class MapStringSection {
      * The most bytes a registered string can hold, the largest WORD.
      */
     private static final int MAXIMUM_REGISTERED_LENGTH = 0xFFFF;
-    /**
-     * The multiplier that combines the registered strings in {@link #computeRegisteredStringHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * The log2 of the byte span that shares one change stamp.
      */
@@ -262,7 +259,7 @@ public final class MapStringSection {
      * string, so trigger text, sound paths, mission objectives and leaderboard labels can name it.
      * <p>
      * The same registrations in the same order give the same indices. Registered strings are simulation state, which
-     * {@link #computeRegisteredStringHash} hashes; they are not part of the section bytes, which the EUD emulation and saved games hold.
+     * {@link #contributeRegisteredStringHash} mixes; they are not part of the section bytes, which the EUD emulation and saved games hold.
      *
      * @param text the string bytes, without a NUL
      * @return the string index assigned to the string, at most {@code 65535}
@@ -302,23 +299,21 @@ public final class MapStringSection {
     }
 
     /**
-     * Mixes the registered strings ({@link #registerString}) and their indices into a state hash.
+     * Mixes the registered strings ({@link #registerString}) and their indices into the state hash.
      *
-     * @param hash the hash so far
-     * @return the hash with the registered strings mixed in
+     * @param hash the hash being computed
      */
-    public int computeRegisteredStringHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.firstRegisteredIndex;
+    public void contributeRegisteredStringHash(@NotNull StateHash hash) {
+        hash.mix(this.firstRegisteredIndex);
 
         for (byte[] text : this.registeredStrings) {
-            hash = HASH_MULTIPLIER * hash + Arrays.hashCode(text);
+            hash.mixBytes(text, 0, text.length);
         }
-
-        return hash;
     }
 
     /**
-     * Computes the hash of the section bytes, as EUD writes left them, with {@link Arrays#hashCode(byte[])}; the registered strings stay out.
+     * Computes the hash of the section bytes, as EUD writes left them, with {@link Arrays#hashCode(byte[])}; the registered strings
+     * stay out.
      *
      * @return the hash of the section bytes
      */

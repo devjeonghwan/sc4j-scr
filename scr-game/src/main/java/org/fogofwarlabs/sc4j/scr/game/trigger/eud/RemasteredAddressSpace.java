@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -167,13 +168,12 @@ public final class RemasteredAddressSpace implements SnapshotContributor {
     }
 
     /**
-     * Adds the changed DWORDs of the storage to a diagnostic hash. Storage that holds its start values adds nothing.
+     * Adds the changed DWORDs of the storage to the state hash. Storage that holds its start values adds nothing.
      *
-     * @param hash the hash so far
-     * @return the hash with the changed storage mixed in
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        return this.storage.computeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        this.storage.contributeStateHash(hash);
     }
 
     /**

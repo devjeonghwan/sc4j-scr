@@ -420,7 +420,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the policy, or {@code null} for the transport's own policy
      */
     private static @Nullable WaitPolicy findWaitPolicy(@NotNull Game game) {
-        for (ScrGamePlugin plugin : game.getPlugins()) {
+        for (ScrGamePlugin plugin : game.getGamePlugins()) {
             WaitPolicy policy = plugin.findWaitPolicy();
 
             if (policy != null) {

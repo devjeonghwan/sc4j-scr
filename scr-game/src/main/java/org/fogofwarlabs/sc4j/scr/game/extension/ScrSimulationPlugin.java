@@ -50,9 +50,11 @@ import org.jetbrains.annotations.NotNull;
 public interface ScrSimulationPlugin {
     /**
      * Called once per frame when the frame's trigger step runs, before the triggers, with the random generator enabled as for the triggers; the
-     * trigger step also runs while the game is paused.
+     * trigger step also runs while the game is paused, with the number of the last frame that ran.
+     *
+     * @param frame the number of the frame, the game's current frame
      */
-    default void onFrameStarted() {
+    default void onFrameStarted(int frame) {
     }
 
     /**

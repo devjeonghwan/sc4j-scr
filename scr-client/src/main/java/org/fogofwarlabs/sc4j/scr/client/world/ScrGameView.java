@@ -550,15 +550,15 @@ public final class ScrGameView implements GameView {
     /**
      * @return the plugins of the mod's game extensions in registration order, read only
      */
-    public @NotNull ScrGamePlugin @NotNull [] getPlugins() {
-        return this.game.getPlugins();
+    public @NotNull ScrGamePlugin @NotNull [] getGamePlugins() {
+        return this.game.getGamePlugins();
     }
 
     /**
      * @return {@code true} if the game has plugins of the mod's game extensions, which may draw images with other graphics ({@link #findImageSheet}), {@code false} otherwise
      */
     public boolean hasPlugins() {
-        return this.game.getPlugins().length != 0;
+        return this.game.getGamePlugins().length != 0;
     }
 
     /**
@@ -569,7 +569,7 @@ public final class ScrGameView implements GameView {
      * @return the frames the image draws, or {@code null} for its installed graphics
      */
     public @Nullable ScrImageSheet findImageSheet(@NotNull SpriteImage image) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrImageSheet sheet = plugin.findImageSheet(image);
 
             if (sheet != null) {
@@ -588,7 +588,7 @@ public final class ScrGameView implements GameView {
      * @return the anims the image draws, or {@code null} for its installed anim
      */
     public @Nullable ScrImageAnimation findImageAnimation(@NotNull SpriteImage image) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrImageAnimation animation = plugin.findImageAnimation(image);
 
             if (animation != null) {
@@ -607,7 +607,7 @@ public final class ScrGameView implements GameView {
      * @return the image type, or {@code -1} for the image's own
      */
     public int findImageTypeId(@NotNull SpriteImage image) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             int imageType = plugin.findImageTypeId(image);
 
             if (imageType >= 0) {
@@ -625,7 +625,7 @@ public final class ScrGameView implements GameView {
      * @return the frame index, or {@code -1} for the image's own frame
      */
     public int findImageFrame(@NotNull SpriteImage image) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             int frame = plugin.findImageFrame(image);
 
             if (frame >= 0) {
@@ -644,7 +644,7 @@ public final class ScrGameView implements GameView {
      * @return the draw function, or {@code -1} for the image's own
      */
     public int findImageDrawFunction(@NotNull SpriteImage image) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             int drawFunction = plugin.findImageDrawFunction(image);
 
             if (drawFunction >= 0) {
@@ -663,7 +663,7 @@ public final class ScrGameView implements GameView {
      * @return the palette indices, or {@code null} for the installed picture
      */
     public byte @Nullable [] findTerrainTile(int megatile) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             byte[] picture = plugin.findTerrainTile(megatile);
 
             if (picture != null) {
@@ -682,7 +682,7 @@ public final class ScrGameView implements GameView {
      * @return the picture, or {@code null} for the picture of {@link #findTerrainTile} or the installed one
      */
     public @Nullable Picture findTerrainTilePicture(int megatile) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             Picture picture = plugin.findTerrainTilePicture(megatile);
 
             if (picture != null) {
@@ -700,7 +700,7 @@ public final class ScrGameView implements GameView {
      * @return the level, {@code 0} to {@code 255}, or {@code -1} for the native level
      */
     public int findExploredFogLevel() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             int level = plugin.findExploredFogLevel();
 
             if (level >= 0) {
@@ -718,7 +718,7 @@ public final class ScrGameView implements GameView {
      * @return the overlay, or {@code null} for none
      */
     public @Nullable ScrScreenOverlay findScreenOverlay() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrScreenOverlay overlay = plugin.findScreenOverlay();
 
             if (overlay != null) {
@@ -733,7 +733,7 @@ public final class ScrGameView implements GameView {
      * @return {@code true} if a plugin of the game hides the console ({@link ScrGamePlugin#isConsoleHidden}), {@code false} otherwise
      */
     public boolean isConsoleHidden() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             if (plugin.isConsoleHidden()) {
                 return true;
             }
@@ -746,7 +746,7 @@ public final class ScrGameView implements GameView {
      * @return {@code true} if a plugin of the game makes the play view the whole game screen height ({@link ScrGamePlugin#isPlayViewFullHeight}), {@code false} otherwise
      */
     public boolean isPlayViewFullHeight() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             if (plugin.isPlayViewFullHeight()) {
                 return true;
             }
@@ -761,7 +761,7 @@ public final class ScrGameView implements GameView {
      * @return the indexed sheet, or {@code null} for the installed icons
      */
     public @Nullable SpriteSheet findResourceIcons() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             SpriteSheet icons = plugin.findResourceIcons();
 
             if (icons != null) {
@@ -778,7 +778,7 @@ public final class ScrGameView implements GameView {
      * @return the placement, or {@code null} for the installed console
      */
     public @Nullable ScrConsolePlacement findConsolePlacement() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrConsolePlacement placement = plugin.findConsolePlacement();
 
             if (placement != null) {
@@ -828,7 +828,7 @@ public final class ScrGameView implements GameView {
      * @return {@code true} if a plugin of the game blocks the input ({@link ScrGamePlugin#isCameraInputBlocked}), {@code false} otherwise
      */
     public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             if (plugin.isCameraInputBlocked(input)) {
                 return true;
             }
@@ -906,7 +906,7 @@ public final class ScrGameView implements GameView {
      * @return {@code true} if a plugin consumed the input, {@code false} otherwise
      */
     public boolean deliverButtonInput(@NotNull ScrButtonInput input) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             if (plugin.onButtonInput(input)) {
                 return true;
             }
@@ -923,7 +923,7 @@ public final class ScrGameView implements GameView {
      * @return the picture, or {@code null} for the installed file
      */
     public @Nullable Picture findConsoleArt(@NotNull ScrConsoleArt art) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             Picture picture = plugin.findConsoleArt(art);
 
             if (picture != null) {
@@ -942,7 +942,7 @@ public final class ScrGameView implements GameView {
      * @return the picture, or {@code null} for the icon of {@link #findResourceIcons} or the installed icon
      */
     public @Nullable Picture findResourceIconPicture(int icon) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             Picture picture = plugin.findResourceIconPicture(icon);
 
             if (picture != null) {
@@ -960,7 +960,7 @@ public final class ScrGameView implements GameView {
      * @return the sound file, or {@code null} for the sound table entry
      */
     public byte @Nullable [] findSoundFile(int soundId) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             byte[] file = plugin.findSoundFile(soundId);
 
             if (file != null) {
@@ -978,7 +978,7 @@ public final class ScrGameView implements GameView {
      * @param painter the painter
      */
     public void paintDrawLists(ScrDrawList.@NotNull Space space, ScrDrawList.@NotNull Painter painter) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrDrawList list = plugin.findDrawList();
 
             if (list != null) {
@@ -994,7 +994,7 @@ public final class ScrGameView implements GameView {
      * @return {@code true} if a plugin's draw list has a command in the space, {@code false} otherwise
      */
     public boolean hasDrawCommands(ScrDrawList.@NotNull Space space) {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.game.getGamePlugins()) {
             ScrDrawList list = plugin.findDrawList();
 
             if (list != null && list.getCount(space) > 0) {

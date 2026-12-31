@@ -7471,7 +7471,7 @@ public final class Main implements PresentationSink {
             case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
             case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
             case TriggerEvents.GAME_PAUSE -> {
-                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getPlugins())) {
+                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getGamePlugins())) {
                     this.moveMouseToSurface(this.gameViewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
@@ -8089,7 +8089,7 @@ public final class Main implements PresentationSink {
         }
 
         String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-        String text = findPauseNoticeText(this.requireSession().getView().getPlugins(), notice, name,
+        String text = findPauseNoticeText(this.requireSession().getView().getGamePlugins(), notice, name,
                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
         if (text == null) {
@@ -8934,7 +8934,7 @@ public final class Main implements PresentationSink {
 
         if (wait != null) {
             List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
-                                                                          this.requireSession().getView().getPlugins(),
+                                                                          this.requireSession().getView().getGamePlugins(),
                                                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             wait.update(this.requireSession().getNetworkWaitCountdown(), this.requireSession().canDropNetworkWaitingPlayers(), waitingLines,
@@ -9365,7 +9365,7 @@ public final class Main implements PresentationSink {
     public void framePlayed(int frame) {
         ScrGameView view = this.requireSession().getView();
 
-        for (ScrGamePlugin plugin : view.getPlugins()) {
+        for (ScrGamePlugin plugin : view.getGamePlugins()) {
             plugin.onFramePlayed(frame);
         }
     }

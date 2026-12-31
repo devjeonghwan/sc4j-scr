@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -15,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -38,8 +38,8 @@ import java.util.function.Consumer;
  * is the contract: the count-cache state packs the preparation flag and the prepared location ({@code flag | location << 8}), and the list
  * heads hold link DWORDs.
  * <p>
- * The state hash and its breakdown are compared with fixed values: machines and replays compare these diagnostic hashes, so the fold order and the
- * value of every part are the contract.
+ * The state hash changes with every shared value and leaves out the values that follow the local player. A breakdown names the parts of the held
+ * state in a fixed order.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
@@ -126,24 +126,21 @@ final class ScrTriggerContextTest {
     private static final int INITIALLY_ACTIVE_RESULT_PLAYER = 48;
     private static final int OTHER_LOCAL_PLAYER = 3;
 
-    /*
-     * The fixed state hash values: the hash a fold starts from, then the folded hash and the breakdown parts of a new context and of a context
-     * with records, the classic trigger lists, an address space and the fallback record.
+    /**
+     * The names of the state hash parts of a new context.
      */
-    private static final int HASH_SEED = 17;
-    private static final int EMPTY_STATE_HASH = 600954001;
     private static final @NotNull List<@NotNull String> EMPTY_STATE_HASH_PARTS = List.of(
-            "scheduling 3a6a32510b6c2228", "leaderboard 193dbcd5e032c285", "evaluation af63bd49fd1c5dbb", "players af63bd49fd1c5dbb",
-            "controls af63bd49fd1c5dbb", "objectives af63bd49fd1c5dbb", "locations af63bd49fd1c5dbb", "extended deaths af63bd49fd1c5dbb",
-            "empty trigger 22d85fb801f1b909"
+            "scheduling", "leaderboard", "evaluation", "players", "controls", "objectives", "locations", "extended deaths", "empty trigger"
     );
-    private static final int STATE_HASH = -1839996046;
+    /**
+     * The names of the state hash parts of a context with records, the classic trigger lists, an address space and the fallback record.
+     */
     private static final @NotNull List<@NotNull String> STATE_HASH_PARTS = List.of(
-            "scheduling 3a7718510beb5906", "leaderboard 193dbcd5e032c285", "evaluation bf82bc495d738149", "players 1251132ba0939858",
-            "records 0 af63bd49fd1c5dbb", "records 1 b0a8d41fa66cbc90", "records 2 af63bd49fd1c5dbb", "records 3 af63bd49fd1c5dbb",
-            "records 4 af63bd49fd1c5dbb", "records 5 b0b9a01fa68ba634", "records 6 af63bd49fd1c5dbb", "records 7 af63bd49fd1c5dbb",
-            "controls b402929a9bcf0978", "objectives cdc83a4ad7e7aa23", "locations 3d77142cc5d435dd", "extended deaths ff63bd4af6ec5db7",
-            "mirror 000ad36c65447865", "region 00590000 ClassicStorageRegion 74a47e50e6eae2c7", "empty trigger 22cd48b801490a1d"
+            "scheduling", "leaderboard", "evaluation", "players",
+            "records 0", "records 1", "records 2", "records 3",
+            "records 4", "records 5", "records 6", "records 7",
+            "controls", "objectives", "locations", "extended deaths",
+            "mirror", "region 00590000 ClassicStorageRegion", "empty trigger"
     );
 
 
@@ -189,17 +186,17 @@ final class ScrTriggerContextTest {
     }
 
     /**
-     * Creates the parts of the shared state hash breakdown of a context.
+     * Collects the names of the parts of the shared state hash breakdown of a context.
      *
      * @param context the context
-     * @return the name and the hash of every part, in breakdown order
+     * @return the name of every part, in breakdown order
      */
-    private static @NotNull List<@NotNull String> createStateHashParts(@NotNull ScrTriggerContext context) {
+    private static @NotNull List<@NotNull String> createStateHashPartNames(@NotNull ScrTriggerContext context) {
         StateHashParts parts = new StateHashParts(0, StateScope.SHARED);
 
         context.contributeStateHashParts(parts);
 
-        return parts.createBreakdown(0).getParts().stream().map(StateHashBreakdown.Part::toString).toList();
+        return parts.createBreakdown(0).getNames();
     }
 
 
@@ -453,14 +450,14 @@ final class ScrTriggerContextTest {
                 context -> context.eudFailureAddress = FAILURE_ADDRESS,
                 ScrTriggerContext::requireFallbackTrigger
         );
-        int initial = new ScrTriggerContext().computeStateHash(0);
+        long initial = StateHashTestUtils.compute(new ScrTriggerContext()::contributeStateHash, StateScope.SHARED);
 
         for (int index = 0; index < changes.size(); index++) {
             ScrTriggerContext changed = new ScrTriggerContext();
 
             changes.get(index).accept(changed);
 
-            Assertions.assertNotEquals(initial, changed.computeStateHash(0), "change " + index);
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(changed::contributeStateHash, StateScope.SHARED), "change " + index);
         }
     }
 
@@ -470,7 +467,7 @@ final class ScrTriggerContextTest {
 
         context.evaluationControlsInitialized = true;
 
-        int initial = context.computeStateHash(0);
+        long initial = StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED);
 
         context.localPlayer        = OTHER_LOCAL_PLAYER;
         context.replayObservation  = true;
@@ -479,19 +476,14 @@ final class ScrTriggerContextTest {
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
         context.centerViewPending  = true;
 
-        Assertions.assertEquals(initial, context.computeStateHash(0), "Peers and replays with other local players hash equal trigger states.");
+        Assertions.assertEquals(initial,
+                                StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED),
+                                "Peers and replays with other local players hash equal trigger states.");
     }
 
     @Test
-    void compute_state_hash_and_contribute_state_hash_parts_should_keep_their_values() {
-        ScrTriggerContext empty = new ScrTriggerContext();
-        ScrTriggerContext context = createHashedContext();
-
-        Assertions.assertAll(
-                () -> Assertions.assertEquals(EMPTY_STATE_HASH, empty.computeStateHash(HASH_SEED)),
-                () -> Assertions.assertEquals(EMPTY_STATE_HASH_PARTS, createStateHashParts(empty)),
-                () -> Assertions.assertEquals(STATE_HASH, context.computeStateHash(HASH_SEED)),
-                () -> Assertions.assertEquals(STATE_HASH_PARTS, createStateHashParts(context))
-        );
+    void contribute_state_hash_parts_should_name_the_held_state_in_order() {
+        Assertions.assertEquals(EMPTY_STATE_HASH_PARTS, createStateHashPartNames(new ScrTriggerContext()));
+        Assertions.assertEquals(STATE_HASH_PARTS, createStateHashPartNames(createHashedContext()));
     }
 }

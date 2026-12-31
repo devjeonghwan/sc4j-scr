@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -141,17 +143,17 @@ final class ClassicStatusTableRegionTest {
         HostStatusTable restoredTable = new HostStatusTable();
         ClassicAddressSpace space = createSpace(table);
         ClassicAddressSpace restored = createSpace(restoredTable);
-        int created = space.computeStateHash(0);
+        long created = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(getRowAddress(ScrUnitIds.TERRAN_MARINE), WRITTEN_ID);
         space.writeDword(getDrawAddress(ScrUnitIds.TERRAN_GHOST), 0);
 
-        int written = space.computeStateHash(0);
+        long written = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(getDrawAddress(ScrUnitIds.TERRAN_MARINE), UNKNOWN_FUNCTION);
 
         Assertions.assertNotEquals(created, written);
-        Assertions.assertNotEquals(written, space.computeStateHash(0));
+        Assertions.assertNotEquals(written, StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED));
 
         restored.writeDword(getDrawAddress(ScrUnitIds.TERRAN_VULTURE), UNKNOWN_FUNCTION);
 
@@ -162,7 +164,8 @@ final class ClassicStatusTableRegionTest {
         Assertions.assertEquals(StatusFunction.DRAW_UNIT, restoredTable.getDrawFunction(ScrUnitIds.TERRAN_MARINE));
         Assertions.assertEquals(UNKNOWN_FUNCTION, restored.readDword(getDrawAddress(ScrUnitIds.TERRAN_MARINE)));
         Assertions.assertEquals(MARINE_DRAW, restored.readDword(getDrawAddress(ScrUnitIds.TERRAN_VULTURE)), "The older value is gone.");
-        Assertions.assertEquals(space.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(space), SystemSnapshotScenario.captureSnapshot(restored));
     }
 

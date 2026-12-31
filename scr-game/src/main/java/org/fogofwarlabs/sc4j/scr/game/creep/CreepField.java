@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -252,10 +253,6 @@ public final class CreepField {
      * The divisor that centers a footprint on its building position.
      */
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Hears the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
@@ -1087,23 +1084,20 @@ public final class CreepField {
     }
 
     /**
-     * Folds the shared creep state into a state hash: the removal retry countdown and the initialization state. The graphics edges, the
+     * Mixes the shared creep state into the state hash: the removal retry countdown and the initialization state. The graphics edges, the
      * graphics cache and its invalidation follow the local player's vision and the runtime random generator, so they differ between machines
      * and stay out.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the shared creep state
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.removalRetryCountdown;
-        hash = HASH_MULTIPLIER * hash + (this.initializationActive ? 1 : 0);
-
-        return hash;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.removalRetryCountdown);
+        hash.mixBoolean(this.initializationActive);
     }
 
     /**
      * Writes the shared creep state into a state snapshot: the removal retry countdown and the initialization state, the values
-     * {@link #computeStateHash} folds.
+     * {@link #contributeStateHash} folds.
      *
      * @param writer the writer of the snapshot
      */
@@ -1125,7 +1119,7 @@ public final class CreepField {
 
     /**
      * Writes the creep state that follows the local view into the local section of a state snapshot: the graphics cache, the graphics edges and
-     * whether a graphics invalidation is pending, the values {@link #computeStateHash} leaves out.
+     * whether a graphics invalidation is pending, the values {@link #contributeStateHash} leaves out.
      *
      * @param writer the writer of the snapshot
      */

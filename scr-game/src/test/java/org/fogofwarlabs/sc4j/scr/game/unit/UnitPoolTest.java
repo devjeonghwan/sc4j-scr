@@ -7,9 +7,12 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.order.WorkerCommandScenario;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitPointerRegion;
@@ -24,6 +27,8 @@ import java.nio.ByteOrder;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Verifies the unit pool: owner, created, dead and free list bookkeeping, slot generations, the free list links that EUD reads and writes
@@ -141,6 +146,19 @@ final class UnitPoolTest {
      */
     private static final int OVERSIZED_CAPACITY = 8192;
     private static final int SPRITE_POSITION = 100;
+
+    /**
+     * The capacity of the pools whose state hash is compared.
+     */
+    private static final int HASHED_CAPACITY = 4;
+
+    private static @NotNull UnitPool createAllocatedPool() {
+        UnitPool pool = new UnitPool(HASHED_CAPACITY);
+
+        UnitPoolScenario.allocate(pool);
+
+        return pool;
+    }
 
     private static int getUnitAddress(int poolIndex) {
         return UNITS + (poolIndex - 1) * UNIT_ENTRY;
@@ -669,5 +687,50 @@ final class UnitPoolTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> pool.releaseScratch(pool.getUnit(FIRST_UNIT)));
 
         pool.releaseScratch(standIn);
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_lists_and_the_creation_tags() {
+        List<Consumer<UnitPool>> changes = List.of(
+                pool -> pool.setFirstOwnerIndexRaw(0, 1),
+                pool -> pool.setPreviousOwnerIndexRaw(1, 2),
+                pool -> pool.setNextCreatedIndexRaw(1, 2),
+                pool -> pool.setListHeadRaw(UnitPool.ListHead.FIRST_HIDDEN, 1),
+                pool -> pool.setCreationTag(1, 1)
+        );
+        long initial = StateHashTestUtils.compute(createAllocatedPool()::contributeStateHash);
+
+        for (int index = 0; index < changes.size(); index++) {
+            UnitPool changed = createAllocatedPool();
+
+            changes.get(index).accept(changed);
+
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(changed::contributeStateHash), "change " + index);
+        }
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_presence_of_the_sprites() {
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        game.getSpriteSystem().initializeSpritePool(HASHED_CAPACITY);
+
+        UnitPool pool = UnitPoolScenario.createPool(game, HASHED_CAPACITY);
+        Sprite sprite = game.getSpriteSystem().requireSpritePool().allocate();
+        Unit unit = pool.getUnit(1);
+        long initial = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        unit.setSprite(sprite);
+
+        long withSprite = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        unit.setSprite(null);
+        unit.setPsiFieldSprite(sprite);
+
+        long withPsiField = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        Assertions.assertNotEquals(initial, withSprite);
+        Assertions.assertNotEquals(initial, withPsiField);
+        Assertions.assertNotEquals(withSprite, withPsiField);
     }
 }

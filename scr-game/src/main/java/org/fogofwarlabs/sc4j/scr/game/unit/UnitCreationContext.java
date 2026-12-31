@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -10,11 +11,6 @@ import java.io.IOException;
  * Holds the inputs of unit creation and completion.
  */
 public final class UnitCreationContext {
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
     /**
      * Creates a {@link UnitCreationContext} instance from the creation inputs a state snapshot holds ({@link #writeSnapshot}).
      *
@@ -99,17 +95,15 @@ public final class UnitCreationContext {
 
 
     /**
-     * Mixes the creation inputs that are the same on every machine into a state hash; the local player and the completion refresh
+     * Mixes the creation inputs that are the same on every machine into the state hash; the local player and the completion refresh
      * suppression flag stay out.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the creation inputs
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.preserveNegativeTypeCounts ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.registryPresent ? 1 : 0);
-
-        return HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.preserveNegativeTypeCounts);
+        hash.mixBoolean(this.registryPresent);
+        hash.mixBoolean(this.foliageEnabled);
     }
 
     /**

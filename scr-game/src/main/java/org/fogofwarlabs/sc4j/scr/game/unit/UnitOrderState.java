@@ -73,8 +73,7 @@ public final class UnitOrderState {
      */
     public static final @NotNull ColumnKey<IntColumn> RALLY_POSITION_Y_COLUMN = ColumnKey.ofInt("rallyPositionY", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the order state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), which leaves out
-     * the secondary-order position and the classic event bytes.
+     * The unit pool columns of the order state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             ORDER_SIGNAL_COLUMN, PRIMARY_ORDER_COLUMN, PRIMARY_ORDER_STATE_COLUMN, ORDER_TARGET_UNIT_TYPE_COLUMN, ORDER_TARGET_X_COLUMN,
