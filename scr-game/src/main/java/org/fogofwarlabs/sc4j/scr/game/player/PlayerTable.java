@@ -534,27 +534,42 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      */
     public synchronized @Nullable PlayerColorRows getPlayerColorRows() {
         if (!this.playerColorRowsCreated) {
-            GameData gameData = this.gameData;
-
-            if (gameData == null) {
-                throw Exceptions.newNullPointerException("The player table was built without game data.");
-            }
-
-            PlayerColorRows rows = PlayerColorRows.create(gameData, this);
-
-            if (rows != null) {
-                for (byte[] section : this.mapColorSections) {
-                    rows.applyMapColors(section);
-                }
-
-                rows.setCustomColors(this.customColorTable);
-            }
-
-            this.playerColorRows        = rows;
+            this.playerColorRows        = this.createPlayerColorRows();
             this.playerColorRowsCreated = true;
         }
 
         return this.playerColorRows;
+    }
+
+    /**
+     * Reads the player colour rows without filling them for the game: the rows of the game ({@link #getPlayerColorRows()}) once they are filled,
+     * else new rows with the values the game's rows would get, which the table does not keep.
+     *
+     * @return the rows, which the caller must not change, or {@code null} if a player's colour lies outside the {@code tunit.pcx} rows
+     * @throws NullPointerException if the rows are not filled yet and the table was built without game data
+     */
+    public synchronized @Nullable PlayerColorRows readPlayerColorRows() {
+        return this.playerColorRowsCreated ? this.playerColorRows : this.createPlayerColorRows();
+    }
+
+    private @Nullable PlayerColorRows createPlayerColorRows() {
+        GameData gameData = this.gameData;
+
+        if (gameData == null) {
+            throw Exceptions.newNullPointerException("The player table was built without game data.");
+        }
+
+        PlayerColorRows rows = PlayerColorRows.create(gameData, this);
+
+        if (rows != null) {
+            for (byte[] section : this.mapColorSections) {
+                rows.applyMapColors(section);
+            }
+
+            rows.setCustomColors(this.customColorTable);
+        }
+
+        return rows;
     }
 
     /**

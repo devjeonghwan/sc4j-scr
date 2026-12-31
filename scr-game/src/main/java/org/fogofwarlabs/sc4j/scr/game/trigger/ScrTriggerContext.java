@@ -1377,6 +1377,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Finds the classic EUD address space of the game.
+     *
+     * @return the address space, or {@code null} while the game has not created it or while extended operands go through other operations
+     */
+    public @Nullable ClassicAddressSpace findAddressSpace() {
+        return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space : null;
+    }
+
+    /**
      * Returns the EUD mode bits the {@code TRIG} scan sets: {@link #EXTENDED_DEATHS_CONDITION_MODE} for an extended Deaths condition,
      * {@link #EXTENDED_SET_DEATHS_MODE} for an extended Set Deaths action.
      *

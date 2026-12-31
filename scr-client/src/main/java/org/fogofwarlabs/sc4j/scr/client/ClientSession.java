@@ -970,6 +970,29 @@ public final class ClientSession implements AutoCloseable {
         return startCampaign(work, gameDirectory, installation, mission, humanName, speed, false, 0, locale);
     }
 
+    /**
+     * Creates a {@link ClientSession} instance for a campaign mission on a borrowed installation with the supplied startup seed.
+     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
+     * Every {@code int} seed, including {@code 0}, is used as supplied.
+     *
+     * @param work          the scope the session's work scope is opened in, such as the client's scope
+     * @param gameDirectory the game installation directory
+     * @param installation  the client's installation
+     * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
+     * @param humanName     the human player's name
+     * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
+     * @param gameSeed      the startup game seed and replay-header DWORD bits
+     * @param locale        the requested locale, or {@code null} for the installed locale
+     * @return the created {@link ClientSession} instance, not yet started
+     * @throws IOException if the mission is unknown or its scenario cannot be loaded
+     */
+    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                       @NotNull ScrInstallation installation,
+                                                       @NotNull String mission, @NotNull String humanName, int speed, int gameSeed,
+                                                       @Nullable String locale) throws IOException {
+        return startCampaign(work, gameDirectory, installation, mission, humanName, speed, true, gameSeed, locale);
+    }
+
     private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
                                                         @NotNull String mission, @NotNull String humanName, int speed,
                                                         boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
@@ -1435,6 +1458,7 @@ public final class ClientSession implements AutoCloseable {
 
     private @Nullable String playbackFailure;
     private @Nullable String failureBoundary;
+    private @Nullable Throwable failure;
 
     private boolean playbackRequested;
     private @Nullable LiveGame liveGame;
@@ -1657,6 +1681,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.playbackFailure = null;
         this.failureBoundary = null;
+        this.failure         = null;
 
         this.playbackRequested  = false;
         this.liveGame           = null;
@@ -2114,6 +2139,15 @@ public final class ClientSession implements AutoCloseable {
      */
     public @Nullable String getFailureBoundary() {
         return this.failureBoundary;
+    }
+
+    /**
+     * Finds the failure that stopped the game.
+     *
+     * @return the failure, or {@code null} while none did
+     */
+    public @Nullable Throwable findFailure() {
+        return this.failure;
     }
 
     /**
@@ -3150,12 +3184,10 @@ public final class ClientSession implements AutoCloseable {
             }
 
             if (this.runtime.getFailure() != null) {
-                this.playbackFailure = "Startup " + this.runtime.getPhase() + ": " + this.runtime.getFailure().getMessage();
-                this.failureBoundary = describeBoundary(this.runtime.getFailure());
+                this.retainFailure("Startup " + this.runtime.getPhase(), this.runtime.getFailure());
             }
         } catch (IOException | RuntimeException exception) {
-            this.playbackFailure = "Startup " + (this.runtime == null ? CONSTRUCTION_PHASE : this.runtime.getPhase()) + ": " + exception.getMessage();
-            this.failureBoundary = describeBoundary(exception);
+            this.retainFailure("Startup " + (this.runtime == null ? CONSTRUCTION_PHASE : this.runtime.getPhase()), exception);
         }
 
         this.refreshPendingCommand();
@@ -3680,6 +3712,7 @@ public final class ClientSession implements AutoCloseable {
         if (this.playbackFailure != null && current.getFailure() == null) {
             this.playbackFailure = null;
             this.failureBoundary = null;
+            this.failure         = null;
         }
 
         if (back) {
@@ -3701,8 +3734,7 @@ public final class ClientSession implements AutoCloseable {
         try {
             this.reset();
         } catch (IOException exception) {
-            this.playbackFailure = "Seek restart: " + exception.getMessage();
-            this.failureBoundary = describeBoundary(exception);
+            this.retainFailure("Seek restart", exception);
 
             return;
         }
@@ -4050,9 +4082,20 @@ public final class ClientSession implements AutoCloseable {
      * @param exception the failure of the step
      */
     private void retainStepFailure(@NotNull Exception exception) {
-        this.playbackFailure = "Blocked in " + this.requireRuntime().getPhase() + " after completed frame " + this.getLastCompletedFrame() +
-                               ", state frame " + this.state.getCurrentFrame() + ": " + exception.getMessage();
-        this.failureBoundary = describeBoundary(exception);
+        this.retainFailure("Blocked in " + this.requireRuntime().getPhase() + " after completed frame " + this.getLastCompletedFrame() +
+                           ", state frame " + this.state.getCurrentFrame(), exception);
+    }
+
+    /**
+     * Retains a failure as the stopping reason of the game, with its boundary ({@link #describeBoundary}).
+     *
+     * @param place   what the game was doing
+     * @param stopped the failure
+     */
+    private void retainFailure(@NotNull String place, @NotNull Throwable stopped) {
+        this.playbackFailure = place + ": " + stopped.getMessage();
+        this.failureBoundary = describeBoundary(stopped);
+        this.failure         = stopped;
     }
 
     /**
@@ -4111,6 +4154,7 @@ public final class ClientSession implements AutoCloseable {
         this.pausedMode        = PLAYING_TIMING_MODE;
         this.playbackFailure   = null;
         this.failureBoundary   = null;
+        this.failure           = null;
         this.selectedPlacement = null;
     }
 

@@ -75,7 +75,10 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.trigger.*;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicTemporarySpace;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrGameUnitBounds;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
@@ -369,6 +372,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
     private @NotNull ScrGamePlugin @NotNull [] plugins;
     private @NotNull ClassicMemorySource @NotNull [] memorySources;
+    /**
+     * The address space the memory view shows until the game creates its own ({@link #getMemoryView()}), or {@code null}; no part of the game's
+     * state.
+     */
+    private @Nullable ClassicTemporarySpace temporarySpace;
     private @Nullable ScrSimulationPlugins simulationPlugins;
     private final @NotNull Map<String, byte @NotNull []> replaySections;
 
@@ -567,6 +575,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         this.plugins           = new ScrGamePlugin[0];
         this.memorySources     = new ClassicMemorySource[0];
+        this.temporarySpace    = null;
         this.simulationPlugins = null;
         this.replaySections    = new LinkedHashMap<>();
 
@@ -1685,6 +1694,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.triggerContextSystem.setContext(triggerContext);
 
         triggerContext.setWorld(this);
+
+        this.temporarySpace = null;
     }
 
     /**
@@ -1845,6 +1856,41 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public @NotNull ClassicMemorySource @NotNull [] getMemorySources() {
         return this.memorySources;
+    }
+
+    /**
+     * Returns a read-only view of the game's EUD memory. While the game has not created its address space, the view shows a temporary one that is no
+     * part of the game's state ({@link ClassicTemporarySpace}), and observers of its writes hear nothing. The view is valid until the next tick;
+     * ask again after it.
+     *
+     * @return the view, on the thread that runs the game
+     * @throws UnsupportedOperationException if the game has no unit accounting or a player colour lies outside the remapping tables
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public @NotNull ClassicMemoryView getMemoryView() {
+        ScrTriggerContext context = this.getTriggerContext();
+        ClassicAddressSpace space = context == null ? null : context.findAddressSpace();
+
+        if (space != null) {
+            this.temporarySpace = null;
+
+            return new ClassicMemoryView(space);
+        }
+
+        ClassicTemporarySpace temporary = this.temporarySpace;
+
+        if (temporary == null) {
+            temporary = new ClassicTemporarySpace(this);
+
+            // The initialization still adds parts of the game that the space shows.
+            if (this.worldInitialized) {
+                this.temporarySpace = temporary;
+            }
+        } else {
+            temporary.refresh();
+        }
+
+        return new ClassicMemoryView(temporary.getSpace());
     }
 
     /**
@@ -3000,6 +3046,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.temporarySpace = null;
+
         this.currentFrame               = reader.readInt();
         this.turnCount                  = reader.readInt();
         this.commandDispatchMarkerCount = reader.readInt();

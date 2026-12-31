@@ -935,6 +935,30 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @throws NullPointerException          if the world was built without game data
      */
     public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers, @NotNull Game world) {
+        return create(triggers, world, null);
+    }
+
+    /**
+     * Creates the address space of a {@link ClassicTemporarySpace}, which leaves the world as it is.
+     *
+     * @param world  the world
+     * @param fields the temporary game-context fields of the world ({@link GameContextFields#createTemporary})
+     * @return the created {@link ClassicAddressSpace} instance
+     * @throws UnsupportedOperationException if the world has no unit accounting
+     * @throws NullPointerException          if the world was built without game data
+     */
+    static @NotNull ClassicAddressSpace createTemporary(@NotNull Game world, @NotNull GameContextFields fields) {
+        return create(world.getTriggerContext(), world, fields);
+    }
+
+    /**
+     * Creates a {@link ClassicAddressSpace} instance with a world's represented regions: the world's own address space, or the temporary one over
+     * temporary game-context fields.
+     */
+    private static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers,
+                                                       @NotNull Game world,
+                                                       @Nullable GameContextFields temporaryFields) {
+        boolean temporary = temporaryFields != null;
         Player[] players = new Player[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
@@ -956,8 +980,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                                                      world.getPlayerTable().getPlayerRelations(),
                                                      world.getSelection());
 
+        GameContextFields fields = temporary ? temporaryFields : new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer());
+
         gameData.setMapAndView(world.getMap(), world.getInterfaceLink().getLocalView());
-        gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
+        gameData.setFields(fields);
         gameData.setPlayerDeparture(world.getPlayerDeparture());
 
         ClassicAddressSpace space = create(gameData, world.getInterfaceLink().getMessageLines());
@@ -1131,7 +1157,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         // The game context tail: storage and the lobby colour bytes that the game start resolves (LiveGame#startSession),
         // in every game mode.
-        space.add(new ClassicContextTailRegion(world));
+        space.add(new ClassicContextTailRegion(world, fields.getStorage()));
 
         for (ClassicViewRegion region : ClassicViewRegion.create(world.getInterfaceLink().getLocalView())) {
             space.add(region);
@@ -1176,7 +1202,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         // The address the allocator continues at after the trigger nodes; the first node's without classic trigger lists.
         int triggerEnd = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
 
-        if (triggers != null && triggers.getExtendedDeathsMode() != 0) {
+        boolean triggerNodes = triggers != null && triggers.getExtendedDeathsMode() != 0;
+
+        if (triggerNodes && !temporary) {
             space.addAll(triggers.getClassicTriggerRegions(triggerEnd));
 
             triggerEnd = triggers.getClassicTriggerAllocationEnd();
@@ -1188,7 +1216,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         boolean archiveList = mapPath != null && mapFile != null && world.getGameContext().hasMapArchiveFile();
         boolean archivesKnown = world.getGameContext().getCodeConstants().hasStormArchives();
 
-        if (archiveList && archivesKnown) {
+        // The addresses of the archives follow from the trigger nodes, which a temporary space has not.
+        if (archiveList && archivesKnown && !(triggerNodes && temporary)) {
             // The archive list is built after the trigger nodes; the allocator continues past them and past the highest region.
             int next = triggerEnd;
 
@@ -1203,9 +1232,19 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             space.addAll(ClassicStormArchives.create(world.getGameContext().getCodeConstants().getStormArchives(), mapPath, mapFile, next));
         }
 
-        ClassicConsoleAreasUtils.fill(space, world.getGameContext().getContextStorage()[GameStructureView.CONSOLE_RACE_OFFSET]);
+        ClassicConsoleAreasUtils.fill(space, fields.getStorage()[GameStructureView.CONSOLE_RACE_OFFSET]);
 
         ClassicMemorySource[] sources = world.getMemorySources();
+
+        space.archiveListAbsent = !archiveList;
+
+        if (temporary) {
+            if (sources.length != 0) {
+                space.leaveOutMemorySources();
+            }
+
+            return space;
+        }
 
         if (sources.length != 0) {
             ClassicMemorySink sink = new ClassicMemorySink(space);
@@ -1216,8 +1255,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
         // The map-dependent regions are complete with the trigger nodes when the archive list is built or not made at all.
-        space.mapRegionsComplete = triggers != null && triggers.getExtendedDeathsMode() != 0 && (!archiveList || archivesKnown);
-        space.archiveListAbsent  = !archiveList;
+        space.mapRegionsComplete = triggerNodes && (!archiveList || archivesKnown);
 
         // The game's plugins observe the complete address space through a read-only view.
         ScrGamePlugin[] plugins = world.getPlugins();
@@ -1305,6 +1343,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * ({@link ClassicStormArchives#isFixedAddress}) fails access.
      */
     private boolean archiveListAbsent;
+    /**
+     * Whether the world's memory sources did not add their regions ({@link #leaveOutMemorySources()}): an address no region serves may be one of
+     * theirs, so no access fails there.
+     */
+    private boolean memorySourcesLeftOut;
 
     private @Nullable ClassicRegion overlay;
     /**
@@ -1352,8 +1395,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         this.buttonSets = null;
         this.poolHeads  = null;
 
-        this.mapRegionsComplete = false;
-        this.archiveListAbsent  = false;
+        this.mapRegionsComplete   = false;
+        this.archiveListAbsent    = false;
+        this.memorySourcesLeftOut = false;
 
         this.overlay     = null;
         this.overlayBase = 0L;
@@ -1557,6 +1601,32 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         this.provided[count]             = region;
         this.providedChangeCounts[count] = -1;
+    }
+
+    /**
+     * Removes what the world's memory sources may replace, the regions of the emulation's own storage, for a space the sources do not add their
+     * regions to.
+     */
+    private void leaveOutMemorySources() {
+        this.regions.removeIf(ClassicRegion::isEmulatorStorage);
+
+        ClassicRegion[] kept = Arrays.stream(this.sortedEntries).map(entry -> entry.region).filter(region -> !region.isEmulatorStorage())
+                                     .toArray(ClassicRegion[]::new);
+
+        this.setSorted(kept);
+
+        this.memorySourcesLeftOut = true;
+    }
+
+    /**
+     * Sets the free-list heads to those of the world's pools ({@link ClassicPoolHeads#refresh}).
+     *
+     * @param world the world the space was created for
+     */
+    void refreshPoolHeads(@NotNull Game world) {
+        if (this.poolHeads != null) {
+            this.poolHeads.refresh(world);
+        }
     }
 
     private static void requireNativeGap(@NotNull ClassicRegion region, long start, long end) {
@@ -1861,6 +1931,53 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
         return null;
+    }
+
+    /**
+     * Finds the first address at or after an address that a region serves.
+     *
+     * @param address the unsigned address
+     * @return the unsigned address, or {@code -1} if no region ends after the address
+     */
+    long findServedAddress(long address) {
+        int index = this.findFirstEntryAfter(address);
+
+        return index == this.sortedEntries.length ? -1 : Math.max(address, this.sortedBases[index]);
+    }
+
+    /**
+     * Finds the end of the region holding an address.
+     *
+     * @param address the unsigned address
+     * @return the unsigned address after the region, or {@code -1} if no region holds the address
+     */
+    long findRegionEnd(long address) {
+        int index = this.findFirstEntryAfter(address);
+
+        return index == this.sortedEntries.length || this.sortedBases[index] > address ? -1 : this.sortedEnds[index];
+    }
+
+    /**
+     * Finds the first region in address order that ends after an address.
+     *
+     * @param address the unsigned address
+     * @return the index of the region's entry, or the number of entries if there is none
+     */
+    private int findFirstEntryAfter(long address) {
+        int low = 0;
+        int high = this.sortedEnds.length;
+
+        while (low < high) {
+            int middle = low + high >>> 1;
+
+            if (this.sortedEnds[middle] > address) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+
+        return low;
     }
 
     /**
@@ -2209,9 +2326,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             return entry;
         }
 
-        if (NativeRegionLayout.isUnmapped(address) ||
-            this.mapRegionsComplete && Integer.compareUnsigned(address, NativeRegionLayout.MAP_REGION_BASE) >= 0 ||
-            this.archiveListAbsent && ClassicStormArchives.isFixedAddress(address)) {
+        if (!this.memorySourcesLeftOut &&
+            (NativeRegionLayout.isUnmapped(address) ||
+             this.mapRegionsComplete && Integer.compareUnsigned(address, NativeRegionLayout.MAP_REGION_BASE) >= 0 ||
+             this.archiveListAbsent && ClassicStormArchives.isFixedAddress(address))) {
             throw new ClassicAccessFailure(address, String.format("EUD address 0x%08X has no native region.", address));
         }
 

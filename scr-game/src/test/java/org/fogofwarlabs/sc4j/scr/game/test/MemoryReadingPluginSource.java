@@ -38,12 +38,13 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
     private static final @NotNull ThreadLocal<@Nullable Counting> COUNTINGS = new ThreadLocal<>();
 
     /**
-     * The writes the plugins of the games a thread creates heard, and whether the plugins have a snapshot form.
+     * The writes and address spaces the plugins of the games a thread creates heard of, and whether the plugins have a snapshot form.
      */
     public static final class Counting {
         private final boolean snapshotForm;
 
         private long writes;
+        private int addressSpaces;
 
         /**
          * Creates a {@link Counting} instance without heard writes.
@@ -53,7 +54,8 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         public Counting(boolean snapshotForm) {
             this.snapshotForm = snapshotForm;
 
-            this.writes = 0;
+            this.writes        = 0;
+            this.addressSpaces = 0;
         }
 
         /**
@@ -61,6 +63,13 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
          */
         public long getWrites() {
             return this.writes;
+        }
+
+        /**
+         * @return the address spaces every plugin of the counting heard of
+         */
+        public int getAddressSpaces() {
+            return this.addressSpaces;
         }
     }
 
@@ -93,6 +102,8 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         @Override
         public void onAddressSpaceCreated(@NotNull ClassicMemoryView memory) {
             byte[] bytes = new byte[READ_LENGTH];
+
+            this.counting.addressSpaces++;
 
             for (int base : new int[]{0, HALF_SPACE}) {
                 memory.observeWrites(base, HALF_SPACE_SIZE, (address, value) -> {

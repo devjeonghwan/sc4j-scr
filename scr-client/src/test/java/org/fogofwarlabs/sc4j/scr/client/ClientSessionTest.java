@@ -1542,6 +1542,7 @@ final class ClientSessionTest {
             Assertions.assertTrue(session.hasPlaybackFailure());
             Assertions.assertFalse(session.canStep());
             Assertions.assertTrue(session.canSeekBackPastFailure(), session.getStatus());
+            Assertions.assertInstanceOf(IllegalStateException.class, session.findFailure());
 
             session.requestSeek(AFTER_FAILURE_FRAME);
 
@@ -1552,6 +1553,7 @@ final class ClientSessionTest {
 
             Assertions.assertFalse(session.hasPlaybackFailure(), session.getStatus());
             Assertions.assertNull(session.getFailureBoundary());
+            Assertions.assertNull(session.findFailure());
             Assertions.assertTrue(session.canStep(), session.getStatus());
 
             advanceToFrame(session, AFTER_FAILURE_FRAME, true);
@@ -1613,6 +1615,17 @@ final class ClientSessionTest {
             for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
                 Assertions.assertFalse(isMarked(sprites.getSprite(poolIndex)), "No selection circle stays marked.");
             }
+        }
+    }
+
+    @Test
+    void start_campaign_should_use_the_given_seed_on_a_borrowed_installation() throws IOException {
+        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute());
+             ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), gameDirectory, installation, CAMPAIGN_MISSION, PLAYER_NAME,
+                                                                 FASTEST_SPEED, 0, LOCALE)) {
+            Assertions.assertEquals(0, session.getReplay().getHeader().getRandomSeed());
         }
     }
 
@@ -1782,6 +1795,7 @@ final class ClientSessionTest {
 
             Assertions.assertTrue(completed < MAXIMUM_STOP_FRAMES, "the simulation stopped");
             Assertions.assertNotNull(session.getFailureBoundary(), session.getStatus());
+            Assertions.assertInstanceOf(UnsupportedOperationException.class, session.findFailure());
 
             long lastFrame = session.getLastCompletedFrame();
 

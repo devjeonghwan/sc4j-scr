@@ -326,6 +326,24 @@ public final class ClassicPoolHeads {
     }
 
     /**
+     * Sets the heads to the current free-list ends of the world's pools, dropping written heads.
+     *
+     * @param world the world whose pools the heads were created for
+     */
+    void refresh(@NotNull Game world) {
+        ClassicPoolHeads current = create(world);
+
+        for (int index = 0; index < this.lists.size(); index++) {
+            PoolList list = this.lists.get(index);
+            PoolList source = current.lists.get(index);
+
+            list.first.value = source.first.value;
+            list.last.value  = source.last.value;
+            list.modified    = false;
+        }
+    }
+
+    /**
      * @return the head regions
      */
     public @NotNull List<ClassicRegion> getRegions() {

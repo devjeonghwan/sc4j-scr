@@ -99,6 +99,7 @@ public final class ClientOptions {
         private final @NotNull String computers;
 
         private final int speed;
+        private final @Nullable Integer randomSeed;
         private final @Nullable LocalFile save;
 
         /**
@@ -115,12 +116,14 @@ public final class ClientOptions {
          * @param slot             the human player's slot ({@code --slot})
          * @param computers        the comma-separated computer races ({@code --computer})
          * @param speed            the game speed {@code 0..6}, {@code 6 = Fastest} ({@code --game-speed})
+         * @param randomSeed       the startup seed of the game, or {@code null} for the start time ({@code --random-seed})
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
         Melee(@Nullable LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
               @NotNull String name, @NotNull String race, int slot,
               @NotNull String computers,
               int speed,
+              @Nullable Integer randomSeed,
               @Nullable LocalFile save) {
             this.map              = map;
             this.campaign         = campaign;
@@ -132,8 +135,9 @@ public final class ClientOptions {
             this.slot      = slot;
             this.computers = computers;
 
-            this.speed = speed;
-            this.save  = save;
+            this.speed      = speed;
+            this.randomSeed = randomSeed;
+            this.save       = save;
         }
 
         /**
@@ -207,6 +211,15 @@ public final class ClientOptions {
          */
         public int getSpeed() {
             return this.speed;
+        }
+
+        /**
+         * Finds the startup seed of the game.
+         *
+         * @return the seed, any {@code int}, or {@code null} for the start time
+         */
+        public @Nullable Integer findRandomSeed() {
+            return this.randomSeed;
         }
 
         /**
@@ -370,6 +383,16 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
         }
 
+        if (isGiven(launchOptions, ScrLaunchOptions.RANDOM_SEED) && !help) {
+            if (melee == null && ums == null && campaign == null) {
+                throw Exceptions.newIllegalArgumentException("--random-seed requires --melee, --ums or --campaign.");
+            }
+
+            if (lan) {
+                throw Exceptions.newIllegalArgumentException("--lan excludes --random-seed.");
+            }
+        }
+
         // A LAN room applies its own start checks; a direct melee game needs a computer opponent.
         if (melee != null && !lan && !help) {
             int[] computerRaces = MeleeGameSetup.parseRaces(readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS));
@@ -499,6 +522,7 @@ public final class ClientOptions {
                                   readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
                                   readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
                                   readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
+                                  launchOptions.find(ScrLaunchOptions.RANDOM_SEED.getKey()),
                                   save == null ? null : layout.resolveUserPath(save));
         }
 

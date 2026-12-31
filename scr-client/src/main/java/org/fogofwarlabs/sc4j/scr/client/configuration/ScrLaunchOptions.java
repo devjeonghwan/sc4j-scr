@@ -120,6 +120,10 @@ public final class ScrLaunchOptions {
     static final @NotNull StringSetting COMPUTER = text("computer", "Computer races", null);
     static final @NotNull IntegerSetting SLOT = number("slot", "Slot", null, null);
     static final @NotNull IntegerSetting GAME_SPEED = number("game-speed", "Game speed", 0, GameSpeed.FASTEST);
+    /**
+     * The startup seed of the game of {@code --melee}, {@code --ums} or {@code --campaign}.
+     */
+    static final @NotNull IntegerSetting RANDOM_SEED = number("random-seed", "Random seed", null, null);
     static final @NotNull StringSetting NAME = text("name", "Player name", null);
     static final @NotNull StringSetting SAVE = text("save", "Replay file", PATH_PATTERN);
     static final @NotNull BooleanSetting LAN = flag("lan", "LAN game");
@@ -135,7 +139,7 @@ public final class ScrLaunchOptions {
             RENDERER, HD_LIGHTING, HD_SKIN, HD_CONSOLE, VSYNC, MAXIMUM_FPS, SMOOTH_TURNING, SHADOW_STACKING, ENVIRONMENT_EFFECTS, SD_FILTER,
             ORIGINAL_ASPECT_RATIO, GAMMA, AUDIO,
             NO_GRAB, POINTER, DEBUG, WINDOW, COMMAND,
-            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, NAME, SAVE, LAN
+            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, RANDOM_SEED, NAME, SAVE, LAN
     ));
     /**
      * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.

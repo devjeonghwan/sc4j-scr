@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicUnrepresentedRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitTableRegion;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,7 +18,7 @@ import java.util.List;
 
 /**
  * Verifies that {@link ClassicMemoryView} observers hear DWORD writes without changing the stored bytes and that its byte reads match the DWORD
- * reads.
+ * reads, that its search finds byte patterns, and that it tells why a DWORD cannot be read.
  */
 final class ClassicMemoryViewTest {
     /**
@@ -38,6 +41,20 @@ final class ClassicMemoryViewTest {
      * The size of the map string section of the plain memory read.
      */
     private static final int STRING_SECTION_SIZE = 0x1001;
+    /**
+     * An address in the range no native region serves, at which the search tests add their regions.
+     */
+    private static final int SEARCH_BASE = 0x0F000000;
+    /**
+     * The size of the first searched region, longer than one block of a search.
+     */
+    private static final int SEARCH_SIZE = 0x10010;
+    private static final long ADDRESS_END = 0x1_0000_0000L;
+    private static final byte @NotNull [] PATTERN = {1, 2, 3, 4, 5};
+    /**
+     * The offset of a unit field whose access fails the game.
+     */
+    private static final int FAILING_UNIT_FIELD = 0x74;
 
     private static @NotNull ClassicAddressSpace createSpace() {
         ClassicAddressSpace space = new ClassicAddressSpace();
@@ -46,6 +63,19 @@ final class ClassicMemoryViewTest {
         space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
 
         return space;
+    }
+
+    /**
+     * Creates bytes that hold the pattern at the given offsets and zeros elsewhere.
+     */
+    private static byte @NotNull [] createBytes(int size, int @NotNull ... patternOffsets) {
+        byte[] bytes = new byte[size];
+
+        for (int offset : patternOffsets) {
+            System.arraycopy(PATTERN, 0, bytes, offset, PATTERN.length);
+        }
+
+        return bytes;
     }
 
     private static int getDeathsOperand(int address) {
@@ -131,5 +161,99 @@ final class ClassicMemoryViewTest {
         int dword = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(Integer.BYTES);
 
         Assertions.assertEquals(space.readDword(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + 1 + Integer.BYTES), dword);
+    }
+
+    @Test
+    void find_should_give_the_first_match_across_the_blocks_of_a_search() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+        int first = 0xFFFE;
+
+        space.add(new ClassicStorageRegion(SEARCH_BASE, createBytes(SEARCH_SIZE, first, SEARCH_SIZE - PATTERN.length)));
+
+        long last = SEARCH_BASE + SEARCH_SIZE - PATTERN.length;
+
+        Assertions.assertEquals(SEARCH_BASE + first, view.find(PATTERN, 0, ADDRESS_END));
+        Assertions.assertEquals(SEARCH_BASE + first, view.find(PATTERN, SEARCH_BASE + first, ADDRESS_END));
+        Assertions.assertEquals(last, view.find(PATTERN, SEARCH_BASE + first + 1, ADDRESS_END));
+        Assertions.assertEquals(-1, view.find(PATTERN, last + 1, ADDRESS_END));
+    }
+
+    @Test
+    void find_should_give_only_a_match_that_lies_in_the_range_whole() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+        int offset = 9;
+
+        space.add(new ClassicStorageRegion(SEARCH_BASE, createBytes(0x20, offset)));
+
+        long match = SEARCH_BASE + offset;
+
+        Assertions.assertEquals(match, view.find(PATTERN, match, match + PATTERN.length));
+        Assertions.assertEquals(-1, view.find(PATTERN, match, match + PATTERN.length - 1));
+        Assertions.assertEquals(-1, view.find(PATTERN, match, match));
+    }
+
+    @Test
+    void find_should_match_across_adjacent_regions_and_not_across_a_gap() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+        byte[] bytes = createBytes(0x20, 0xE);
+        int split = 0x10;
+
+        space.add(new ClassicStorageRegion(SEARCH_BASE, Arrays.copyOf(bytes, split)));
+        space.add(new ClassicStorageRegion(SEARCH_BASE + split + Integer.BYTES, Arrays.copyOfRange(bytes, split, bytes.length)));
+
+        Assertions.assertEquals(-1, view.find(PATTERN, 0, ADDRESS_END));
+
+        int adjacent = SEARCH_BASE + 0x1000;
+
+        space.add(new ClassicStorageRegion(adjacent, Arrays.copyOf(bytes, split)));
+        space.add(new ClassicStorageRegion(adjacent + split, Arrays.copyOfRange(bytes, split, bytes.length)));
+
+        Assertions.assertEquals(adjacent + 0xE, view.find(PATTERN, 0, ADDRESS_END));
+    }
+
+    @Test
+    void find_should_skip_memory_that_cannot_be_read() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+
+        space.add(new ClassicUnrepresentedRegion(SEARCH_BASE, 0x10, "the memory before the match"));
+        space.add(new ClassicStorageRegion(SEARCH_BASE + 0x10, createBytes(0x10, 0)));
+
+        Assertions.assertEquals(SEARCH_BASE + 0x10, view.find(PATTERN, SEARCH_BASE + 1, ADDRESS_END));
+    }
+
+    @Test
+    void find_should_refuse_an_empty_pattern_and_a_range_outside_the_address_space() {
+        ClassicMemoryView view = new ClassicMemoryView(createSpace());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> view.find(new byte[0], 0, ADDRESS_END));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> view.find(PATTERN, -1, ADDRESS_END));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> view.find(PATTERN, 0, ADDRESS_END + 1));
+    }
+
+    @Test
+    void find_refusal_should_give_the_reason_a_dword_cannot_be_read() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+        int unrepresented = SEARCH_BASE + 0x100;
+
+        space.add(new ClassicUnrepresentedRegion(unrepresented, 0x10, "the refused memory"));
+
+        Assertions.assertNull(view.findRefusal(ClassicStorageRegion.IMAGE_TABLE + 3));
+        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(SEARCH_BASE));
+        Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, view.findRefusal(unrepresented + 1));
+    }
+
+    @Test
+    void find_refusal_should_give_an_eud_failure_for_a_unit_field_that_fails_the_game() {
+        ClassicAddressSpace space = createSpace();
+        ClassicMemoryView view = new ClassicMemoryView(space);
+
+        space.add(new ClassicUnitTableRegion(new UnitPool(ClassicUnitTableRegion.ENTRY_COUNT)));
+
+        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(ClassicUnitTableRegion.BASE + FAILING_UNIT_FIELD));
     }
 }

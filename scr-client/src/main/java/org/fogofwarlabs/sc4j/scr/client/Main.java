@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
@@ -4140,10 +4141,17 @@ public final class Main implements PresentationSink {
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
             } else if (melee != null && melee.getCampaign() != null && file == null) {
-                loadedSession = ClientSession.startCampaign(this.requireClientContext().getWork(),
-                                                            this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                            melee.getCampaign(), melee.getName(), melee.getSpeed(),
-                                                            this.options.getLocale());
+                Integer seed = melee.findRandomSeed();
+                WorkScope work = this.requireClientContext().getWork();
+                ScrInstallation installation = this.requireClientContext().getInstallation();
+
+                loadedSession = seed == null
+                                ? ClientSession.startCampaign(work, this.options.requireGameDirectory(), installation,
+                                                              melee.getCampaign(), melee.getName(), melee.getSpeed(),
+                                                              this.options.getLocale())
+                                : ClientSession.startCampaign(work, this.options.requireGameDirectory(), installation,
+                                                              melee.getCampaign(), melee.getName(), melee.getSpeed(), seed,
+                                                              this.options.getLocale());
             } else if (melee != null && file != null && file.equals(melee.getMap())) {
                 MeleeGameSetup setup = melee.isUsingMapSettings()
                                        ? MeleeGameSetup.loadUseMapSettings(file,
@@ -4157,10 +4165,15 @@ public final class Main implements PresentationSink {
                                                              melee.getSpeed(),
                                                              this.options.isMapCompatibility());
 
-                loadedSession = ClientSession.startMelee(this.requireClientContext().getWork(),
-                                                         this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                         file, setup,
-                                                         this.options.getLocale());
+                Integer seed = melee.findRandomSeed();
+                WorkScope work = this.requireClientContext().getWork();
+                ScrInstallation installation = this.requireClientContext().getInstallation();
+
+                loadedSession = seed == null
+                                ? ClientSession.startMelee(work, this.options.requireGameDirectory(), installation, file, setup,
+                                                           this.options.getLocale())
+                                : ClientSession.startMelee(work, this.options.requireGameDirectory(), installation, file, setup, seed,
+                                                           this.options.getLocale());
             } else if (file != null) {
                 loadedSession = ClientSession.load(this.requireClientContext().getWork(),
                                                    this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),

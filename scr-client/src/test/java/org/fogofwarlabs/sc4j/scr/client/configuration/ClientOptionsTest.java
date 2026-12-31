@@ -286,6 +286,38 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_give_a_game_of_the_launch_options_its_random_seed() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg", "--random-seed", "0").getMelee();
+        ClientOptions.Melee ums = ClientLaunchScenario.createOptions("--ums", "b.scx", "--random-seed", "-5").getMelee();
+        ClientOptions.Melee campaign = ClientLaunchScenario.createOptions("--campaign", "0", "--random-seed", "2147483647").getMelee();
+        ClientOptions.Melee unseeded = ClientLaunchScenario.createOptions("--ums", "b.scx").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertEquals(0, melee.findRandomSeed());
+        Assertions.assertNotNull(ums);
+        Assertions.assertEquals(-5, ums.findRandomSeed());
+        Assertions.assertNotNull(campaign);
+        Assertions.assertEquals(Integer.MAX_VALUE, campaign.findRandomSeed());
+        Assertions.assertNotNull(unseeded);
+        Assertions.assertNull(unseeded.findRandomSeed());
+    }
+
+    @Test
+    void create_should_refuse_a_random_seed_without_a_game_or_for_a_lan_game() {
+        IllegalArgumentException withoutGame = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions("--random-seed", "7"));
+        IllegalArgumentException lanGame = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                   () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan",
+                                                                                                            "--random-seed", "7"));
+
+        Assertions.assertEquals("--random-seed requires --melee, --ums or --campaign.", withoutGame.getMessage());
+        Assertions.assertEquals("--lan excludes --random-seed.", lanGame.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--random-seed", "7"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--random-seed", "x"));
+    }
+
+    @Test
     void create_should_refuse_a_direct_melee_game_without_a_computer() throws SettingValuesException {
         IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
                                                                    () -> ClientLaunchScenario.createOptions("--melee", "a.scm"));
