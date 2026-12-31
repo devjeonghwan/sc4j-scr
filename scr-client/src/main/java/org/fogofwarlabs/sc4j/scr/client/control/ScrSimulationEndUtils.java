@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.ai.StalledComputerScriptException;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.StalledTriggerException;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -94,7 +94,7 @@ public final class ScrSimulationEndUtils {
      */
     public static @NotNull SimulationEnd createEudFailure(int address) {
         return new SimulationEnd.Builder(EUD_FAILURE_REASON)
-                .setMessage(ClassicReadRefusal.EUD_FAILURE.createMessage(address))
+                .setMessage(ClassicMemoryRefusal.EUD_FAILURE.createMessage(address))
                 .addDetail(ADDRESS_DETAIL, Integer.toUnsignedLong(address))
                 .addDetail(CODE_DETAIL, Integer.toUnsignedLong(~address))
                 .build();

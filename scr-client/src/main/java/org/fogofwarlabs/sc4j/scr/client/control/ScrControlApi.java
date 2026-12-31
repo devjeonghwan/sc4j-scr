@@ -11,7 +11,8 @@ import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,9 +26,10 @@ import java.util.Objects;
 
 /**
  * Defines the namespaces {@code memory} and {@code view} of a controlled run, declared in {@code scr-control.d.ts}. {@code memory} reads the
- * running or the last game ({@link ControlledGames#findSession()}), {@code view} belongs to the running game
- * ({@link ControlledGames#findRunningSession()}). {@code view.centerOn} changes the position of the camera; every other function only reads. The
- * prelude {@code scr-control.js} converts the byte arrays of {@code memory}.
+ * running or the last game ({@link ControlledGames#findSession()}) and writes the running game until it ends
+ * ({@link ControlledGames#findUnendedSession()}); {@code view} belongs to the running game ({@link ControlledGames#findRunningSession()}). The
+ * functions {@code memory.write} and {@code memory.writeBytes} change the state of the game and {@code view.centerOn} the position of the camera;
+ * every other function only reads. The prelude {@code scr-control.js} converts the byte arrays of {@code memory}.
  */
 final class ScrControlApi implements ScriptConsoleApi {
     private static final @NotNull String PRELUDE_NAME = "scr-control.js";
@@ -37,9 +39,13 @@ final class ScrControlApi implements ScriptConsoleApi {
      */
     private static final long ADDRESS_END = 1L << Integer.SIZE;
 
-    private static final int MAXIMUM_READ_LENGTH = 1_048_576;
+    /**
+     * The maximum number of bytes that one call reads or writes.
+     */
+    private static final int MAXIMUM_LENGTH = 1_048_576;
     private static final int MAXIMUM_PATTERN_LENGTH = 4_096;
     private static final int MAXIMUM_BYTE = 0xFF;
+    private static final long MAXIMUM_DWORD = ADDRESS_END - 1;
 
     /**
      * The property of a refusal that has its code. The property of its address has the name of the end detail
@@ -49,9 +55,11 @@ final class ScrControlApi implements ScriptConsoleApi {
 
     /**
      * The code of a refusal without a game. The codes of an address are the end reasons {@link ScrSimulationEndUtils#EUD_FAILURE_REASON} and
-     * {@link ScrSimulationEndUtils#UNSUPPORTED_REASON}.
+     * {@link ScrSimulationEndUtils#UNSUPPORTED_REASON}, and for a write also {@link #READ_ONLY_CODE} and {@link #GAME_NOT_WRITABLE_CODE}.
      */
     private static final @NotNull String NO_GAME_CODE = "noGame";
+    private static final @NotNull String READ_ONLY_CODE = "readOnly";
+    private static final @NotNull String GAME_NOT_WRITABLE_CODE = "gameNotWritable";
 
     /**
      * A function over the memory of the running or the last game.
@@ -70,6 +78,22 @@ final class ScrControlApi implements ScriptConsoleApi {
     }
 
     /**
+     * A function that writes the memory of the running game.
+     */
+    @FunctionalInterface
+    private interface WriteFunction {
+        /**
+         * Runs the function for a call of a script.
+         *
+         * @param call    the call
+         * @param session the session of the running game
+         * @throws ScriptException               if an argument is not valid
+         * @throws ClassicMemoryRefusalException if the game refuses the write
+         */
+        void write(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException;
+    }
+
+    /**
      * A function over the view of the running game.
      */
     @FunctionalInterface
@@ -85,11 +109,12 @@ final class ScrControlApi implements ScriptConsoleApi {
         @Nullable Object apply(float x, float y, @NotNull ClientCamera camera);
     }
 
-    private static long readInteger(@NotNull ScriptCall call, int index, @NotNull String name, long maximum) throws ScriptException {
+    private static long readInteger(@NotNull ScriptCall call, int index, @NotNull String name, long minimum, long maximum) throws ScriptException {
         double value = call.getDouble(index);
 
-        if (value != Math.rint(value) || value < 0 || value > maximum) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'{0}' must be an integer from 0 to {1}.", name, maximum));
+        if (value != Math.rint(value) || value < minimum || value > maximum) {
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR,
+                                      Exceptions.format("'{0}' must be an integer from {1} to {2}.", name, minimum, maximum));
         }
 
         return (long) value;
@@ -126,12 +151,30 @@ final class ScrControlApi implements ScriptConsoleApi {
      * Creates the exception for an address that the memory view cannot read.
      */
     private static @NotNull ScriptRefusalException newRefusalException(@NotNull ClassicMemoryReader memory, long address) {
-        ClassicReadRefusal refusal = Objects.requireNonNull(memory.findRefusal((int) address));
-        String code = refusal == ClassicReadRefusal.EUD_FAILURE ? ScrSimulationEndUtils.EUD_FAILURE_REASON : ScrSimulationEndUtils.UNSUPPORTED_REASON;
+        ClassicMemoryRefusal refusal = Objects.requireNonNull(memory.findRefusal((int) address));
 
-        return new ScriptRefusalException(ScriptErrorType.ERROR, refusal.createMessage((int) address))
+        return newRefusalException(refusal, address, refusal.createMessage((int) address));
+    }
+
+    private static @NotNull ScriptRefusalException newRefusalException(@NotNull ClassicMemoryRefusal refusal, long address, @NotNull String message) {
+        String code = switch (refusal) {
+            case EUD_FAILURE -> ScrSimulationEndUtils.EUD_FAILURE_REASON;
+            case UNSUPPORTED -> ScrSimulationEndUtils.UNSUPPORTED_REASON;
+            case READ_ONLY -> READ_ONLY_CODE;
+            case GAME_NOT_WRITABLE -> GAME_NOT_WRITABLE_CODE;
+        };
+
+        return new ScriptRefusalException(ScriptErrorType.ERROR, message)
                 .setProperty(CODE_PROPERTY, code)
                 .setProperty(ScrSimulationEndUtils.ADDRESS_DETAIL, address);
+    }
+
+    /**
+     * Creates the exception for a game whose memory SC4J cannot provide.
+     */
+    private static @NotNull ScriptRefusalException newUnsupportedException(@NotNull UnsupportedOperationException exception) {
+        return new ScriptRefusalException(ScriptErrorType.ERROR, String.valueOf(exception.getMessage()))
+                .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
     }
 
     private static @NotNull Object createPoint(float x, float y) {
@@ -147,7 +190,7 @@ final class ScrControlApi implements ScriptConsoleApi {
      * Reads the unsigned DWORD at an address, or refuses the call if one of its bytes is unreadable.
      */
     private static @NotNull Object readMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
-        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, ADDRESS_END - Integer.BYTES);
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - Integer.BYTES);
         byte[] bytes = new byte[Integer.BYTES];
         int count = memory.read((int) address, bytes, 0, bytes.length);
 
@@ -162,8 +205,8 @@ final class ScrControlApi implements ScriptConsoleApi {
      * Reads the bytes at an address as Base64, or refuses the call if one of them is unreadable.
      */
     private static @NotNull Object readMemoryBytes(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
-        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, ADDRESS_END - 1);
-        int length = (int) readInteger(call, 1, "length", Math.min(MAXIMUM_READ_LENGTH, ADDRESS_END - address));
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - 1);
+        int length = (int) readInteger(call, 1, "length", 0, Math.min(MAXIMUM_LENGTH, ADDRESS_END - address));
         byte[] bytes = new byte[length];
         int count = memory.read((int) address, bytes, 0, length);
 
@@ -179,10 +222,35 @@ final class ScrControlApi implements ScriptConsoleApi {
      */
     private static @NotNull Object findMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         byte[] pattern = readPattern(call, 0);
-        long from = readInteger(call, 1, "from", ADDRESS_END);
-        long to = readInteger(call, 2, "to", ADDRESS_END);
+        long from = readInteger(call, 1, "from", 0, ADDRESS_END);
+        long to = readInteger(call, 2, "to", 0, ADDRESS_END);
 
         return memory.find(pattern, from, to);
+    }
+
+    /**
+     * Writes a signed or unsigned DWORD at an address.
+     */
+    private static void writeMemory(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - Integer.BYTES);
+        int value = (int) readInteger(call, 1, "value", Integer.MIN_VALUE, MAXIMUM_DWORD);
+
+        session.writeMemory((int) address, ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array());
+    }
+
+    /**
+     * Writes bytes, which the call has as Base64, at an address.
+     */
+    private static void writeMemoryBytes(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - 1);
+        byte[] bytes = Base64.getDecoder().decode(call.getString(1));
+        long maximum = Math.min(MAXIMUM_LENGTH, ADDRESS_END - address);
+
+        if (bytes.length == 0 || bytes.length > maximum) {
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'bytes' must have 1 to {0} bytes.", maximum));
+        }
+
+        session.writeMemory((int) address, bytes);
     }
 
 
@@ -191,7 +259,7 @@ final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Creates a {@link ScrControlApi} instance.
      *
-     * @param games the games of the client, which give the sessions that the functions read
+     * @param games the games of the client, which give the sessions that the functions use
      */
     ScrControlApi(@NotNull ControlledGames games) {
         this.games = games;
@@ -208,7 +276,9 @@ final class ScrControlApi implements ScriptConsoleApi {
         definition.createNamespace("memory")
                   .defineFunction("read", 1, this.createMemoryFunction(ScrControlApi::readMemory))
                   .defineFunction("readBytes", 2, this.createMemoryFunction(ScrControlApi::readMemoryBytes))
-                  .defineFunction("find", 3, this.createMemoryFunction(ScrControlApi::findMemory));
+                  .defineFunction("find", 3, this.createMemoryFunction(ScrControlApi::findMemory))
+                  .defineFunction("write", 2, this.createWriteFunction(ScrControlApi::writeMemory))
+                  .defineFunction("writeBytes", 2, this.createWriteFunction(ScrControlApi::writeMemoryBytes));
 
         definition.createNamespace("view")
                   .defineFunction("centerOn", 2, this.createViewFunction((x, y, camera) -> {
@@ -237,9 +307,29 @@ final class ScrControlApi implements ScriptConsoleApi {
             try {
                 return function.read(call, session.getView().getMemoryView());
             } catch (UnsupportedOperationException exception) {
-                throw new ScriptRefusalException(ScriptErrorType.ERROR, String.valueOf(exception.getMessage()))
-                        .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
+                throw newUnsupportedException(exception);
             }
+        };
+    }
+
+    private @NotNull ScriptFunction createWriteFunction(@NotNull WriteFunction function) {
+        return call -> {
+            ClientSession session = this.games.findUnendedSession();
+
+            if (session == null) {
+                throw newNoGameException();
+            }
+
+            try {
+                function.write(call, session);
+            } catch (ClassicMemoryRefusalException exception) {
+                throw newRefusalException(exception.getRefusal(), Integer.toUnsignedLong(exception.getAddress()),
+                                          String.valueOf(exception.getMessage()));
+            } catch (UnsupportedOperationException exception) {
+                throw newUnsupportedException(exception);
+            }
+
+            return null;
         };
     }
 

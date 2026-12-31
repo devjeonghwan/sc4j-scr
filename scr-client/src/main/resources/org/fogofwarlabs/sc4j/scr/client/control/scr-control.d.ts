@@ -10,16 +10,18 @@
 
 /**
  * The reason of a failed call. "eudFailure": StarCraft: Remastered has no memory at the address and ends a game that accesses it. "unsupported":
- * SC4J does not support the address. "noGame": no game is loaded.
+ * SC4J does not support the address, or a write has a value that SC4J does not support there. "noGame": no game is loaded; for a write also: the
+ * game ended or was left. "readOnly": the address ignores writes. "gameNotWritable": the game is a network game or a replay, or one of its ticks
+ * runs, as in a listener of `control.on("tick")`.
  */
-type ScrErrorCode = "eudFailure" | "unsupported" | "noGame";
+type ScrErrorCode = "eudFailure" | "unsupported" | "noGame" | "readOnly" | "gameNotWritable";
 
 /**
  * The error of a failed call. An invalid argument throws a TypeError or RangeError instead.
  */
 interface ScrError extends Error {
     code: ScrErrorCode;
-    /** The first address that cannot be read. */
+    /** The first address that cannot be read, or the first address that was not written. */
     address?: number;
 }
 
@@ -30,9 +32,14 @@ interface ScrPoint {
 }
 
 /**
- * The classic StarCraft memory layout that SC4J serves in every game, with or without EUD triggers (docs/control-memory.md). The functions do
- * not change the state of the game. After a game ends or is left, its memory can be read until the next game is loaded. The memory of a network game
- * can be read only until the game is left.
+ * The classic StarCraft memory layout that SC4J serves in every game, with or without EUD triggers (docs/control-memory.md). `read`,
+ * `readBytes` and `find` do not change the state of the game. After a game ends or is left, its memory can be read until the next game is loaded. The
+ * memory of a network game can be read only until the game is left.
+ *
+ * `write` and `writeBytes` have the effect of Set Deaths actions of an EUD trigger. They write a single-player game between two ticks, until the game
+ * ends. All addresses are checked before the first byte is stored. If the game then refuses a value, the call fails and the bytes before `address`
+ * stay written. A replay and a saved game do not contain the writes: a replay of the game can run differently, and a saved game keeps the written
+ * values only as far as its format holds them.
  */
 declare const memory: {
     /**
@@ -61,6 +68,24 @@ declare const memory: {
      * @returns the address of the first byte of the match, or -1 if there is none
      */
     find(pattern: ArrayLike<number>, from: number, to: number): number;
+
+    /**
+     * Writes a DWORD.
+     *
+     * @param address the address of the first byte; no alignment is required
+     * @param value   an integer from -2147483648 to 4294967295
+     * @throws {ScrError} if the DWORD cannot be written
+     */
+    write(address: number, value: number): void;
+
+    /**
+     * Writes bytes.
+     *
+     * @param address the address of the first byte
+     * @param bytes   1 to 1048576 integers from 0 to 255
+     * @throws {ScrError} if one of the bytes cannot be written
+     */
+    writeBytes(address: number, bytes: ArrayLike<number>): void;
 };
 
 /**

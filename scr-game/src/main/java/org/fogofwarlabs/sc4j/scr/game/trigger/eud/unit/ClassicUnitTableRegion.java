@@ -428,6 +428,40 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
+     * Tells whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the answer may depend on
+     * the offset and on the current state of the game.
+     *
+     * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
+     * @return {@code true} if the write is ignored, {@code false} otherwise
+     * @throws UnsupportedOperationException if the union, or the member's sprite pointer, is not represented
+     */
+    @Override
+    public boolean isWriteIgnored(int offset) {
+        int aligned = offset & ~DWORD_OFFSET_MASK;
+        int position = offset - aligned;
+        int field = aligned % ENTRY_SIZE;
+
+        if (field == ORDER_TARGET_TYPE) {
+            return position >= Short.BYTES;
+        }
+
+        if (field == KIND_LOW || field == KIND_HIGH) {
+            Unit unit = this.getUnit(aligned);
+
+            // Without a pointer or a rally position, each kind DWORD holds one byte of the unit.
+            return position > 0 && this.findKindShadow(aligned / ENTRY_SIZE, unit, field) < 0 && !this.isRallyProducer(unit);
+        }
+
+        if (isUnion(field)) {
+            NativeUnitUnion.Member member = this.findUnionMember(aligned, this.getUnit(aligned), field);
+
+            return member == null || position >= member.getSize();
+        }
+
+        return false;
+    }
+
+    /**
      * Stores a little-endian DWORD; regions whose domain values are DWORDs override it to store them whole.
      *
      * @param offset the byte offset of the DWORD, with four bytes inside the region

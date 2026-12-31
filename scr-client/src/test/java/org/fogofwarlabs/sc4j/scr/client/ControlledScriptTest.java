@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -35,6 +38,40 @@ import java.util.Objects;
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.WASMTIME})
 final class ControlledScriptTest {
     private static final int FRAME_COUNTER_ADDRESS = ClassicAddressSpace.GAME_DATA_ADDRESS + GameStructureView.FRAME_OFFSET;
+
+    private static final int MINERALS_ADDRESS = 0x57F0F0;
+    /**
+     * The map size, which accepts only its current value.
+     */
+    private static final int MAP_SIZE_ADDRESS = 0x57F1D4;
+    /**
+     * A pointer table that ignores writes.
+     */
+    private static final int READ_ONLY_ADDRESS = 0x51CED0;
+
+    /**
+     * The script that links the fourth trigger of the first player with triggers to itself and returns the address of its
+     * conditions. The triggers of the map write the links of the first nodes themselves.
+     */
+    private static final @NotNull String CYCLE_SCRIPT = """
+            (() => {
+                let node = 0;
+
+                for (let player = 0; player < 8 && node <= 0; player++) {
+                    node = memory.read(0x51A280 + player * 12 + 8) | 0;
+                }
+
+                for (let link = 0; link < 3; link++) {
+                    node = memory.read(node + 4);
+                }
+
+                memory.write(node + 4, node);
+
+                return node + 8;
+            })()""";
+
+    private static final int PLAYED_TICKS = 200;
+    private static final long TICK_TIME_LIMIT = 1_000L;
 
     private static final int TICKS = 20;
 
@@ -110,6 +147,13 @@ final class ControlledScriptTest {
     }
 
     /**
+     * Evaluates an expression that throws and returns the code and the address of the error as JSON.
+     */
+    private @NotNull String evaluateRefusal(@NotNull String expression) {
+        return this.evaluate("(() => { try { return [" + expression + "]; } catch (error) { return [error.code, error.address]; } })()");
+    }
+
+    /**
      * Moves the pointer to the window position of a game screen pixel, runs one tick and checks the mouse position in the game's memory.
      */
     private void checkMouse(int x, int y) throws IOException {
@@ -128,8 +172,9 @@ final class ControlledScriptTest {
     void calls_without_a_game_throw_a_no_game_error(@TempDir @NotNull Path directory) throws Exception {
         this.open(directory, Map.of("renderer", "sd"));
 
-        for (String call : List.of("memory.read(0x57F23C)", "memory.readBytes(0x57F23C, 1)", "memory.find([1], 0, 10)", "view.centerOn(1, 1)",
-                                   "view.toMap(1, 1)", "view.toWindow(1, 1)", "view.screenToWindow(1, 1)")) {
+        for (String call : List.of("memory.read(0x57F23C)", "memory.readBytes(0x57F23C, 1)", "memory.find([1], 0, 10)",
+                                   "memory.write(0x57F0F0, 1)", "memory.writeBytes(0x57F0F0, [1])", "view.centerOn(1, 1)", "view.toMap(1, 1)",
+                                   "view.toWindow(1, 1)", "view.screenToWindow(1, 1)")) {
             Assertions.assertEquals("\"Error noGame\"", this.evaluateError(call), call);
         }
     }
@@ -165,6 +210,68 @@ final class ControlledScriptTest {
 
         Assertions.assertEquals("\"TypeError undefined\"", this.evaluateError("memory.read('x')"));
         Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("control.getTick()"), "the script machine runs further code after an error");
+    }
+
+    @Test
+    void memory_writes_the_values_of_the_game(@TempDir @NotNull Path directory) throws Exception {
+        this.startGame(directory);
+
+        ClassicMemoryReader memory = this.scenario.getMain().requireSession().getView().getMemoryView();
+
+        Assertions.assertEquals("true", this.evaluate("memory.write(" + MINERALS_ADDRESS + ", 0x89ABCDEF) === undefined"));
+        Assertions.assertEquals(0x89ABCDEF, readInteger(memory, MINERALS_ADDRESS));
+
+        this.evaluate("memory.write(" + MINERALS_ADDRESS + ", -2)");
+
+        Assertions.assertEquals(-2, readInteger(memory, MINERALS_ADDRESS));
+        Assertions.assertEquals("true", this.evaluate("memory.writeBytes(" + MINERALS_ADDRESS + ", new Uint8Array([4, 3, 2, 1])) === undefined"));
+        Assertions.assertEquals(0x01020304, readInteger(memory, MINERALS_ADDRESS));
+
+        this.evaluate("memory.writeBytes(" + (MINERALS_ADDRESS + 1) + ", [0xFF, 0])");
+
+        Assertions.assertEquals(0x0100FF04, readInteger(memory, MINERALS_ADDRESS));
+        Assertions.assertEquals(SimulationAdvance.Stop.TICKS, this.scenario.advance(TICKS).findStop());
+    }
+
+    @Test
+    void a_refused_write_is_an_error_with_its_code_and_address(@TempDir @NotNull Path directory) throws Exception {
+        this.startGame(directory);
+
+        Assertions.assertEquals("[\"eudFailure\",0]", this.evaluateRefusal("memory.write(0, 1)"));
+        Assertions.assertEquals("[\"readOnly\"," + (READ_ONLY_ADDRESS + 1) + "]",
+                                this.evaluateRefusal("memory.writeBytes(" + (READ_ONLY_ADDRESS + 1) + ", [1])"));
+        Assertions.assertEquals("[\"unsupported\"," + MAP_SIZE_ADDRESS + "]",
+                                this.evaluateRefusal("memory.write(" + MAP_SIZE_ADDRESS + ", memory.read(" + MAP_SIZE_ADDRESS + ") + 1)"));
+
+        for (String call : List.of("memory.write(-1, 0)", "memory.write(0xFFFFFFFE, 0)", "memory.write(0x57F0F0, 4294967296)",
+                                   "memory.write(0x57F0F0, -2147483649)", "memory.write(0x57F0F0, 0.5)", "memory.writeBytes(0x57F0F0, [])",
+                                   "memory.writeBytes(0x57F0F0, [256])", "memory.writeBytes(0x57F0F0, new Uint8Array(1048577))",
+                                   "memory.writeBytes(0xFFFFFFFF, [0, 0])")) {
+            Assertions.assertEquals("\"RangeError undefined\"", this.evaluateError(call), call);
+        }
+
+        this.evaluate("(() => { control.on('tick', () => { try { memory.write(0x57F0F0, 1); } catch (error) { globalThis.code = error.code; } }); " +
+                      "return 0; })()");
+        this.scenario.advance(1);
+
+        Assertions.assertEquals("\"gameNotWritable\"", this.evaluate("globalThis.code"));
+    }
+
+    @Test
+    void a_written_cycle_of_triggers_ends_the_game_as_stalled(@TempDir @NotNull Path directory) throws Exception {
+        this.startGame(directory);
+
+        long address = Long.parseLong(this.evaluate(CYCLE_SCRIPT));
+
+        this.scenario.advance(new SimulationAdvance.Builder(PLAYED_TICKS).setTickTimeLimit(TICK_TIME_LIMIT).build());
+
+        SimulationEnd end = this.scenario.getControl().findEnd();
+
+        Assertions.assertNotNull(end);
+        Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
+        Assertions.assertEquals(address, end.getDetails().get(ScrSimulationEndUtils.ADDRESS_DETAIL));
+        Assertions.assertEquals("[\"noGame\",null]", this.evaluateRefusal("memory.write(0x57F0F0, 1)"));
+        Assertions.assertEquals(String.valueOf(address - Integer.BYTES * 2), this.evaluate("memory.read(" + (address - Integer.BYTES) + ")"));
     }
 
     @Test

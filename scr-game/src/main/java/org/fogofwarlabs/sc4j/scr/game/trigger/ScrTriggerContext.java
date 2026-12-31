@@ -1386,6 +1386,22 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Returns the classic EUD address space of the game. If the game has not created it, the call creates it as the first EUD access of a trigger
+     * does, which changes the state of the game.
+     *
+     * @return the address space
+     * @throws UnsupportedOperationException if the game uses other {@link ScrTriggerSystem.ExtendedDeathsOperations} or cannot create the address
+     *                                       space
+     */
+    public @NotNull ClassicAddressSpace requireAddressSpace() {
+        if (ExtendedDeathsUtils.getExtendedDeathsOperations(this) instanceof ClassicAddressSpace space) {
+            return space;
+        }
+
+        throw Exceptions.newUnsupportedOperationException("The game uses other operations than the classic EUD address space.");
+    }
+
+    /**
      * Returns the EUD mode bits the {@code TRIG} scan sets: {@link #EXTENDED_DEATHS_CONDITION_MODE} for an extended Deaths condition,
      * {@link #EXTENDED_SET_DEATHS_MODE} for an extended Set Deaths action.
      *

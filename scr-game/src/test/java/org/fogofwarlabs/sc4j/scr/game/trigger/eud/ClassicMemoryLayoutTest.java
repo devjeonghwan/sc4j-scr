@@ -272,7 +272,7 @@ final class ClassicMemoryLayoutTest {
             int offset = field;
             boolean refused = Arrays.stream(REFUSED_UNIT_FIELDS).anyMatch(refusedField -> refusedField == offset);
 
-            Assertions.assertEquals(refused ? ClassicReadRefusal.EUD_FAILURE : null,
+            Assertions.assertEquals(refused ? ClassicMemoryRefusal.EUD_FAILURE : null,
                                     view.findRefusal(address + field),
                                     () -> String.format("0x%X", offset));
         }

@@ -2,10 +2,11 @@
 
 **English** | [한국어](control-memory.ko.md)
 
-An external program that controls the runtime with `--control <port>` reads the state of a game through the object `memory`. The addresses are those of the classic StarCraft memory layout, which EUD maps use. SC4J serves this layout from the state of the game, in every game with or without EUD triggers. It is not the memory of the SC4J process.
+An external program that controls the runtime with `--control <port>` reads and writes the state of a game through the object `memory`. The addresses are those of the classic StarCraft memory layout, which EUD maps use. SC4J serves this layout from the state of the game, in every game with or without EUD triggers. It is not the memory of the SC4J process.
 
 - [Rules](#rules)
 - [Refused reads](#refused-reads)
+- [Writes](#writes)
 - [Players](#players)
 - [Unit type counters](#unit-type-counters)
 - [Units](#units)
@@ -22,14 +23,14 @@ The tables are not complete. They list the regions that a program usually needs.
 | Address | unsigned 32-bit, `0x00000000` through `0xFFFFFFFF` |
 | Byte order | little-endian |
 | Types | BYTE (1 byte), WORD (2 bytes), DWORD (4 bytes). Unsigned, if the table does not say signed |
-| Alignment | a read may start at any address. SC4J reads the aligned DWORDs that contain the bytes |
+| Alignment | a read may start at any address. SC4J reads the aligned DWORDs that contain the bytes. The same applies to a write |
 | Map position | pixels from the upper left corner of the map; a tile is 32 pixels |
 | Player | slots 0 through 11. Slots 0 through 7 play; slot 11 is neutral |
 | Pointer | the address of an entry of the unit table, or 0 for none |
-| Limits | one read returns at most 1,048,576 bytes; a search pattern has 1 through 4,096 bytes |
-| Access | read-only |
+| Limits | one read or write has at most 1,048,576 bytes; a search pattern has 1 through 4,096 bytes |
+| Access | reads in every game, writes only in a single-player game ([Writes](#writes)) |
 
-The state of the game changes only while the game advances. All reads between two advances return the state of the same frame. The keys at `0x596A18` and the selection of the local player at `0x6284B8` follow the input and can also change between two advances.
+The state of the game changes only while the game advances and by a write. All reads between two advances without a write return the state of the same frame. The keys at `0x596A18` and the selection of the local player at `0x6284B8` follow the input and can also change between two advances.
 
 ## Refused reads
 
@@ -44,6 +45,38 @@ If the bytes of a read are not all readable, the read fails with the first addre
 - In a game with EUD triggers, the memory of the triggers and of the open archives is `unsupported` until the first of these triggers runs. In a game without EUD triggers, the memory of the triggers is always `unsupported`.
 - In a mod that adds its own EUD memory, this memory and every other address without a region are `unsupported`, and not an `eudFailure`, until the first EUD trigger of the game runs.
 - A search skips the memory that cannot be read.
+
+## Writes
+
+| Function | Writes |
+|---|---|
+| `memory.write(address, value)` | one DWORD at any address; the value is an integer from -2,147,483,648 through 4,294,967,295 |
+| `memory.writeBytes(address, bytes)` | 1 through 1,048,576 bytes from a `Uint8Array` or an array of integers from 0 through 255 |
+
+A write has the effect of Set Deaths actions of an EUD trigger on the aligned DWORDs that contain the bytes. It changes the values in the memory and runs no action of the game. For example, a write of 0 hit points does not kill a unit at once, and a changed unit type counter creates no unit.
+
+All addresses are checked before the first byte is stored. A refused write fails with one of these reasons and, except for `noGame`, the first address that was not written:
+
+| Reason | Meaning |
+|---|---|
+| `eudFailure` | an EUD trigger cannot access the address |
+| `unsupported` | SC4J does not serve the memory at the address, or does not support the value there |
+| `readOnly` | the address ignores writes |
+| `gameNotWritable` | the game is a network game or a replay, or one of its ticks runs |
+| `noGame` | no game runs, or the running game has ended |
+
+- A listener of `control.on("tick")` runs within the tick, so a write in it is `gameNotWritable`. Write between two advances.
+- Some fields accept only certain values: the size of the map accepts only its current value. If the game refuses a value, the write ends there with `unsupported`, and the bytes before the address stay written.
+- A field can be shorter than its DWORD without another field after it, such as the BYTE `0x640B58`. The remaining bytes of the DWORD are `readOnly`: write such a field with `writeBytes` in its own length.
+- A DWORD of a unit entry can have no value for the type of the unit. Its bytes read 0 and are `readOnly`.
+- A write of the DWORD `0xE0` of a unit entry also stores its value in the next DWORD.
+- The keys, the pointer, the mouse buttons and the position of the view follow the input, which replaces written values. `view.centerOn` moves the view.
+- The results of the players at `0x58D700` decide the end of the game. A later write of 0 does not undo it.
+- A wrong link in the memory of the triggers can form a cycle. The game then ends with the reason `stalled` when the `tickTimeLimit` of the advance is reached.
+
+In a game without EUD triggers, the first write creates the EUD memory of the game, which changes the state hash also apart from the written values. In a game with EUD triggers, the first pass of the triggers, in the second tick, creates it. Advance such a game by two ticks before the first write; an earlier write creates the memory from the state at that time, also if the write is then refused as `unsupported`. Reads do not change the state hash. Games with equal starts, inputs and writes at equal ticks have equal state hashes.
+
+A replay and a saved game do not contain the writes. A replay of a written game can run differently. A saved game keeps the written values only as far as its format holds them.
 
 ## Players
 

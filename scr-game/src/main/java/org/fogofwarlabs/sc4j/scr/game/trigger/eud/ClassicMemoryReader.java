@@ -81,15 +81,15 @@ public class ClassicMemoryReader {
      * @param address the classic address of any byte of the aligned DWORD
      * @return the reason, or {@code null} if the DWORD can be read
      */
-    public @Nullable ClassicReadRefusal findRefusal(int address) {
+    public @Nullable ClassicMemoryRefusal findRefusal(int address) {
         try {
             this.space.readDword(address & ~ClassicRegion.DWORD_OFFSET_MASK);
 
             return null;
         } catch (ClassicAccessFailure failure) {
-            return ClassicReadRefusal.EUD_FAILURE;
+            return ClassicMemoryRefusal.EUD_FAILURE;
         } catch (UnsupportedOperationException exception) {
-            return ClassicReadRefusal.UNSUPPORTED;
+            return ClassicMemoryRefusal.UNSUPPORTED;
         }
     }
 

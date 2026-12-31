@@ -53,6 +53,17 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
+     * Tells whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the answer may depend on
+     * the offset and on the current state of the game.
+     *
+     * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
+     * @return {@code true} if the write is ignored, {@code false} otherwise
+     */
+    default boolean isWriteIgnored(int offset) {
+        return this.isWriteIgnored();
+    }
+
+    /**
      * Tells whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset and a
      * range read give what the byte reads give.
      *

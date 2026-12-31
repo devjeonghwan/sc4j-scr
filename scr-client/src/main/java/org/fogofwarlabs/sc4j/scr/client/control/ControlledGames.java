@@ -92,6 +92,15 @@ public final class ControlledGames implements ClientGameListener {
         return this.running ? this.findSession() : null;
     }
 
+    /**
+     * Finds the session of the running game if no end of the game was reported.
+     *
+     * @return the session, or {@code null} if no game runs or the running game ended
+     */
+    @Nullable ClientSession findUnendedSession() {
+        return this.ended ? null : this.findRunningSession();
+    }
+
 
     /**
      * Called after a game was loaded, before its first tick. A previous game was left before ({@link #onGameLeft}).

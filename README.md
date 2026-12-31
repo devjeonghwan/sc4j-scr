@@ -88,16 +88,16 @@ The runtime's option `--control <port>`, before `--`, opens a WebSocket through 
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
 ```
 
-The game is held before its first tick until the program advances it. Controlled runs with the same map, map path, seed and input have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
+The game is held before its first tick until the program advances it. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
 
 Requests, events, errors and the script object `control` are described in the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md). Scripts can also use two objects of this mod:
 
 | Object | Use |
 |---|---|
-| `memory` | reads and searches the classic StarCraft memory layout, which SC4J serves in every game, with or without EUD triggers |
+| `memory` | reads, searches and writes the classic StarCraft memory layout, which SC4J serves in every game, with or without EUD triggers |
 | `view` | moves the view and converts between positions on the map, on the game screen and in the window |
 
-The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
+The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. A single-player game can also be written. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
 
 The event `Game.ended` contains the reason of the end. If the end stopped an advance, the response to `Game.advance` contains the same reason in `end`:
 

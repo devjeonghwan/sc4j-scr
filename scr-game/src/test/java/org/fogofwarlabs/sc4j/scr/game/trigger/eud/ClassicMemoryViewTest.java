@@ -2,8 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicKeyStateRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicUnrepresentedRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -55,6 +57,11 @@ final class ClassicMemoryViewTest {
      * The offset of a unit field whose access fails the game.
      */
     private static final int FAILING_UNIT_FIELD = 0x74;
+    /**
+     * The key states whose DWORDs show the live keys and ignore writes.
+     */
+    private static final int LIVE_KEYS_OFFSET = 0x30;
+    private static final int LIVE_KEYS_SIZE = 0x0C;
 
     private static @NotNull ClassicAddressSpace createSpace() {
         ClassicAddressSpace space = new ClassicAddressSpace();
@@ -243,8 +250,8 @@ final class ClassicMemoryViewTest {
         space.add(new ClassicUnrepresentedRegion(unrepresented, 0x10, "the refused memory"));
 
         Assertions.assertNull(view.findRefusal(ClassicStorageRegion.IMAGE_TABLE + 3));
-        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(SEARCH_BASE));
-        Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, view.findRefusal(unrepresented + 1));
+        Assertions.assertEquals(ClassicMemoryRefusal.EUD_FAILURE, view.findRefusal(SEARCH_BASE));
+        Assertions.assertEquals(ClassicMemoryRefusal.UNSUPPORTED, view.findRefusal(unrepresented + 1));
     }
 
     @Test
@@ -254,12 +261,30 @@ final class ClassicMemoryViewTest {
 
         space.add(new ClassicUnitTableRegion(new UnitPool(ClassicUnitTableRegion.ENTRY_COUNT)));
 
-        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(ClassicUnitTableRegion.BASE + FAILING_UNIT_FIELD));
+        Assertions.assertEquals(ClassicMemoryRefusal.EUD_FAILURE, view.findRefusal(ClassicUnitTableRegion.BASE + FAILING_UNIT_FIELD));
+    }
+
+    @Test
+    void is_write_ignored_should_return_whether_a_dword_write_leaves_the_byte_unchanged() {
+        ClassicAddressSpace space = createSpace();
+        int liveKeys = ClassicKeyStateRegion.BASE + LIVE_KEYS_OFFSET;
+
+        space.add(new ClassicStorageRegion(SEARCH_BASE, Integer.BYTES + 1));
+        space.add(new ClassicKeyStateRegion(new LocalKeyStates()));
+
+        Assertions.assertTrue(space.isWriteIgnored(GRP_TABLE + 1));
+        Assertions.assertFalse(space.isWriteIgnored(UNOBSERVED_STORAGE));
+        Assertions.assertFalse(space.isWriteIgnored(SEARCH_BASE + Integer.BYTES));
+        Assertions.assertTrue(space.isWriteIgnored(SEARCH_BASE + Integer.BYTES + 1), "the byte lies after the end of its region");
+        Assertions.assertFalse(space.isWriteIgnored(liveKeys - 1));
+        Assertions.assertTrue(space.isWriteIgnored(liveKeys));
+        Assertions.assertTrue(space.isWriteIgnored(liveKeys + LIVE_KEYS_SIZE - 1));
+        Assertions.assertFalse(space.isWriteIgnored(liveKeys + LIVE_KEYS_SIZE));
     }
 
     @Test
     void create_message_should_name_the_address() {
-        for (ClassicReadRefusal refusal : ClassicReadRefusal.values()) {
+        for (ClassicMemoryRefusal refusal : ClassicMemoryRefusal.values()) {
             Assertions.assertTrue(refusal.createMessage(0x9ABCDEF0).contains("0x9ABCDEF0"));
         }
     }

@@ -201,8 +201,8 @@ final class GameMemoryViewTest {
         ClassicMemoryReader view = startMelee(resources).getGame().getMemoryView();
 
         Assertions.assertNull(view.findRefusal(ClassicUnitTableRegion.BASE + Integer.BYTES));
-        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(FAILING_UNIT_FIELD));
-        Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(ProvidedMemorySource.BASE));
+        Assertions.assertEquals(ClassicMemoryRefusal.EUD_FAILURE, view.findRefusal(FAILING_UNIT_FIELD));
+        Assertions.assertEquals(ClassicMemoryRefusal.EUD_FAILURE, view.findRefusal(ProvidedMemorySource.BASE));
         Assertions.assertNull(view.findRefusal(EMULATOR_STORAGE));
     }
 
@@ -213,8 +213,8 @@ final class GameMemoryViewTest {
         int triggerNode = getFirstTriggerNode(game);
         ClassicMemoryReader temporary = game.getMemoryView();
 
-        Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(triggerNode));
-        Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(ClassicStormArchives.HEAD_BASE));
+        Assertions.assertEquals(ClassicMemoryRefusal.UNSUPPORTED, temporary.findRefusal(triggerNode));
+        Assertions.assertEquals(ClassicMemoryRefusal.UNSUPPORTED, temporary.findRefusal(ClassicStormArchives.HEAD_BASE));
 
         runToOwnSpace(runtime);
 
@@ -247,8 +247,8 @@ final class GameMemoryViewTest {
             ReplayRuntime runtime = startEud(resources);
             ClassicMemoryReader temporary = runtime.getGame().getMemoryView();
 
-            Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(ProvidedMemorySource.BASE));
-            Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(EMULATOR_STORAGE));
+            Assertions.assertEquals(ClassicMemoryRefusal.UNSUPPORTED, temporary.findRefusal(ProvidedMemorySource.BASE));
+            Assertions.assertEquals(ClassicMemoryRefusal.UNSUPPORTED, temporary.findRefusal(EMULATOR_STORAGE));
             Assertions.assertEquals(runtime.getGame().getCurrentFrame(), readDword(temporary, FRAME_COUNTER));
 
             runToOwnSpace(runtime);

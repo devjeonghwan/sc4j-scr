@@ -77,6 +77,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.trigger.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryAccess;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrGameUnitBounds;
@@ -1864,6 +1865,29 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public @NotNull ClassicMemoryReader getMemoryView() {
         return this.memoryAccess.getView();
+    }
+
+    /**
+     * Writes bytes into the classic StarCraft memory layout of the game ({@link ClassicMemoryAccess#write}), with or without EUD triggers in the map.
+     * Call it on the thread that runs the game, between two ticks of a single-player game that is not a replay.
+     * <p>
+     * A write has the effect of Set Deaths actions of an EUD trigger on the aligned DWORDs that hold the bytes. The first write creates the address
+     * space of a game that has none ({@link ScrTriggerContext#requireAddressSpace()}), which changes the state hash of the game.
+     * <p>
+     * All addresses are checked before the first byte is stored. If the game then refuses a value, the write ends there, and the bytes before it stay
+     * written.
+     * <p>
+     * A replay and a saved game do not contain the writes. A replay of the game can therefore run differently, and a saved game keeps the written
+     * values only as far as its format holds them.
+     *
+     * @param address the classic address of the first byte
+     * @param bytes   the bytes; an empty array writes nothing
+     * @throws ClassicMemoryRefusalException if the game cannot be written now, a write cannot change one of the bytes or the game refuses a value
+     * @throws UnsupportedOperationException if SC4J cannot provide the memory of the game, or cannot apply the stored bytes
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public void writeMemory(int address, byte @NotNull [] bytes) {
+        this.memoryAccess.write(address, bytes);
     }
 
     /**

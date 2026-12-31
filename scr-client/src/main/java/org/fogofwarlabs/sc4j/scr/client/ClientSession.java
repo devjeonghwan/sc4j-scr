@@ -76,6 +76,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -1892,6 +1893,20 @@ public final class ClientSession implements AutoCloseable {
      */
     public @NotNull ScrGameView getView() {
         return this.view;
+    }
+
+    /**
+     * Writes bytes into the classic StarCraft memory layout of the game ({@link Game#writeMemory}). Call it on the thread that runs the game, between
+     * two ticks.
+     *
+     * @param address the classic address of the first byte
+     * @param bytes   the bytes; an empty array writes nothing
+     * @throws ClassicMemoryRefusalException if the game cannot be written now, a write cannot change one of the bytes or the game refuses a value
+     * @throws UnsupportedOperationException if SC4J cannot provide the memory of the game, or cannot apply the stored bytes
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public void writeMemory(int address, byte @NotNull [] bytes) {
+        this.state.writeMemory(address, bytes);
     }
 
     /**
