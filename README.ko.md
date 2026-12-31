@@ -142,7 +142,7 @@ EUD 맵의 트리거는 순환할 수 있고, 컴퓨터 스크립트는 대기 �
 | `scr-benchmark` | JMH 벤치마크(`scr.jar`에 없음) |
 | `sc-recorder` | 스타크래프트: 리마스터용 프레임 기록기(`scr.jar`에 없음) |
 | `mod.properties` | `scr.jar`의 모듈과 컴파일러 인자 |
-| `build-logic/` | Gradle 규칙 |
+| `build-logic/` | 이 빌드와 패치 모드의 Gradle 규칙(`org.fogofwarlabs.sc4j.scr.patch`) |
 | `docs/` | 외부 프로그램용 게임 메모리, 기록기 파일 형식, 런처 그림 |
 | `licenses/` | 서드파티 라이선스 전문 |
 

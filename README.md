@@ -142,7 +142,7 @@ The triggers of an EUD map can form a cycle, and a computer script can jump back
 | `scr-benchmark` | JMH benchmarks (not in `scr.jar`) |
 | `sc-recorder` | frame recorder for StarCraft: Remastered (not in `scr.jar`) |
 | `mod.properties` | modules and compiler arguments of `scr.jar` |
-| `build-logic/` | Gradle conventions |
+| `build-logic/` | Gradle conventions of this build and of patch mods (`org.fogofwarlabs.sc4j.scr.patch`) |
 | `docs/` | game memory for external programs, recorder file format, launcher art |
 | `licenses/` | third-party licence texts |
 
