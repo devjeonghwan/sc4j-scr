@@ -80,6 +80,7 @@ final class ColorTableRegionTest {
         space.writeDword(shared, Float.floatToRawIntBits(HALF));
 
         Assertions.assertEquals(MAGENTA, colors.getPaletteColor(PALETTE_ENTRY));
+        Assertions.assertEquals(0, colors.getShownPaletteDword(PALETTE_ENTRY), "a write leaves the shown palette");
         Assertions.assertEquals(MAGENTA, colors.getTextColor(0));
         Assertions.assertEquals(MAGENTA, colors.getCircleColor(LAST_CIRCLE_GROUP));
         Assertions.assertEquals(PALETTE_ENTRY, colors.getWireframeEntry(0));
@@ -107,10 +108,14 @@ final class ColorTableRegionTest {
             space.writeByte(MemoryLayout.X86.getColorTableAddress(table) + table.getSize() - 1, PALETTE_ENTRY);
         }
 
+        source.setShownPaletteDword(PALETTE_ENTRY, PALETTE_DWORD);
+
         SystemSnapshotScenario.copySnapshot(new ColorPart(source), new ColorPart(target));
 
         Assertions.assertNotEquals(0, target.getPaletteChangeCount());
         Assertions.assertNotEquals(0, target.getTableChangeCount());
+        Assertions.assertEquals(PALETTE_DWORD, target.getShownPaletteDword(PALETTE_ENTRY));
+        Assertions.assertEquals(0, target.getPaletteDword(PALETTE_ENTRY));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ColorPart(source)),
                                      SystemSnapshotScenario.captureSnapshot(new ColorPart(target)));
     }

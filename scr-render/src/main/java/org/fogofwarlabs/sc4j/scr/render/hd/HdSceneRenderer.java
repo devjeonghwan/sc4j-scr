@@ -596,9 +596,11 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable IntFunction<@Nullable Picture> terrainPictures;
 
     /**
-     * The colours {@link #sheetTextures} and {@link #megatileTextures} were made with and their change count of the palette without colour cycles.
+     * The colours {@link #sheetTextures} and {@link #megatileTextures} were made with and the change counts of their shown palette without colour
+     * cycles and of their written palette.
      */
     private @NotNull ColorTables texturePalette;
+    private long textureShownPaletteChange;
     private long texturePaletteChange;
 
     private boolean fogRequested;
@@ -769,8 +771,9 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.megatileTextures = new HashMap<>();
         this.megatilePictures = new HashMap<>();
 
-        this.texturePalette       = world.getColorTables();
-        this.texturePaletteChange = this.texturePalette.getFixedPaletteChangeCount();
+        this.texturePalette            = world.getColorTables();
+        this.textureShownPaletteChange = this.texturePalette.getFixedShownPaletteChangeCount();
+        this.texturePaletteChange      = this.texturePalette.getPaletteChangeCount();
 
         this.terrainMegatiles = null;
         this.terrainPictures  = null;
@@ -1439,7 +1442,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIOException("A megatile picture has {0} pixels.", picture.length);
         }
 
-        byte[] palette = this.world.copyPlayerColorPalette(0);
+        byte[] palette = this.world.copyTerrainPalette();
 
         if (palette == null) {
             throw Exceptions.newIOException("The megatile picture needs a loaded map palette.");
@@ -2044,21 +2047,29 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Closes the textures in palette colours when the palette without the colour cycles changed since they were made.
+     * Closes the textures in palette colours when a palette they show changed since they were made: the shown palette without the colour cycles, and
+     * for the image sheets also the written palette.
      */
     private void releaseOldPaletteTextures() {
         ColorTables colors = this.world.getColorTables();
-        long change = colors.getFixedPaletteChangeCount();
+        long shownChange = colors.getFixedShownPaletteChangeCount();
+        long change = colors.getPaletteChangeCount();
 
-        if (colors == this.texturePalette && change == this.texturePaletteChange) {
+        if (colors == this.texturePalette && shownChange == this.textureShownPaletteChange && change == this.texturePaletteChange) {
             return;
         }
 
-        this.texturePalette       = colors;
-        this.texturePaletteChange = change;
+        boolean shownChanged = colors != this.texturePalette || shownChange != this.textureShownPaletteChange;
+
+        this.texturePalette            = colors;
+        this.textureShownPaletteChange = shownChange;
+        this.texturePaletteChange      = change;
 
         this.deleteSheetTextures();
-        this.deleteMegatileTextures();
+
+        if (shownChanged) {
+            this.deleteMegatileTextures();
+        }
     }
 
     private void deleteSheetTextures() {

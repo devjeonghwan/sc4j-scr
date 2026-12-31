@@ -747,7 +747,7 @@ final class HdSceneRendererTest {
 
                     int created = recorder.createdTextures;
 
-                    colors.setPaletteDword(CYCLING_ENTRY, COLOR);
+                    colors.setShownPaletteDword(CYCLING_ENTRY, COLOR);
                     world.setColorTables(colors);
                     drawScene(world, scene, drawing);
 
@@ -757,7 +757,13 @@ final class HdSceneRendererTest {
                     world.setColorTables(colors);
                     drawScene(world, scene, drawing);
 
-                    Assertions.assertEquals(created + 1, recorder.createdTextures);
+                    Assertions.assertEquals(created + 1, recorder.createdTextures, "the player colours show the written palette");
+
+                    colors.showPalette();
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created + 2, recorder.createdTextures, "the other entries show the shown palette");
                 } finally {
                     scene.close();
                 }

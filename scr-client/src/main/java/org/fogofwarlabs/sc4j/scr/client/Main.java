@@ -5415,7 +5415,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates a {@link ScrColorCycleLayer} instance that cycles the palette of the shown session's game: on the session's host clock, under the
+     * Creates a {@link ScrColorCycleLayer} instance that cycles the shown palette of the session's game: on the session's host clock, under the
      * ColorCycle option, the host window's minimized state and the game's pause.
      *
      * @param session the shown session
@@ -5981,7 +5981,7 @@ public final class Main implements PresentationSink {
         if (this.isConsoleDrawn()) {
             SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
 
-            this.requireSession().getColorTables().copyPalette(this.screenOverlayCycled);
+            this.requireSession().getColorTables().copyShownPalette(this.screenOverlayCycled);
 
             console.setPlacement(placement);
             console.setResourceIcons(resourceIcons, this.screenOverlayCycled);
@@ -6190,7 +6190,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        this.requireSession().getColorTables().copyPalette(this.screenOverlayCycled);
+        this.requireSession().getColorTables().copyShownPalette(this.screenOverlayCycled);
 
         Texture drawn = texture.update(interfaceRenderer, overlay, this.screenOverlayCycled);
         float scale = (float) this.viewHeight / overlay.getHeight();

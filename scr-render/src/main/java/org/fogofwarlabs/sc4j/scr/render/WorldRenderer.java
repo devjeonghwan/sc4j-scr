@@ -734,6 +734,19 @@ public final class WorldRenderer implements AutoCloseable {
         return texture;
     }
 
+    /**
+     * Tests whether an entry of the palette rows is one of the entries {@code 8..15} that a player color remaps. The screen palette row has none.
+     *
+     * @param offset the byte offset of the entry in the palette rows
+     * @return {@code true} if a player color remaps the entry, {@code false} otherwise
+     */
+    private static boolean isRemappedEntry(int offset) {
+        int index = offset % RenderAssets.PALETTE_BYTES / RenderAssets.PALETTE_ENTRY_SIZE;
+
+        return offset >= RenderAssets.PALETTE_BYTES && index >= RenderAssets.REMAP_FIRST_INDEX &&
+               index < RenderAssets.REMAP_FIRST_INDEX + RenderAssets.REMAP_INDEX_COUNT;
+    }
+
     private static int putVertex(float horizontal, float vertical,
                                  float textureHorizontal, float textureVertical,
                                  float red, float green, float blue, float alpha,
@@ -781,14 +794,15 @@ public final class WorldRenderer implements AutoCloseable {
     private final int whiteTexture;
 
     /**
-     * The colors the world is drawn with and the palette change count of the palette rows last uploaded.
+     * The colors the world is drawn with and the change counts of their shown and written palettes when the palette rows were last uploaded.
      */
     private @NotNull ColorTables colorTables;
+    private long uploadedShownPaletteChange;
     private long uploadedPaletteChange;
 
     private @Nullable Texture paletteTexture;
     /**
-     * Palette row {@code 0} (RGB, palette index in alpha), the base of the remapping rows and the live player rows.
+     * Palette row {@code 0} (RGB, palette index in alpha), the base of the remapping rows and the live player rows outside their remapped entries.
      */
     private byte @Nullable [] basePaletteRow;
     /**
@@ -1041,8 +1055,9 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.whiteTexture = this.addTextureSlot(white);
 
-        this.colorTables           = new ColorTables();
-        this.uploadedPaletteChange = 0;
+        this.colorTables                = new ColorTables();
+        this.uploadedShownPaletteChange = 0;
+        this.uploadedPaletteChange      = 0;
 
         this.paletteTexture    = null;
         this.basePaletteRow    = null;
@@ -1532,8 +1547,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.clearMap();
 
         try {
-            this.colorTables           = loadedColors;
-            this.uploadedPaletteChange = loadedColors.getPaletteChangeCount();
+            this.colorTables                = loadedColors;
+            this.uploadedShownPaletteChange = loadedColors.getShownPaletteChangeCount();
+            this.uploadedPaletteChange      = loadedColors.getPaletteChangeCount();
 
             this.uploadPalette(loadedAssets);
             this.uploadLightingTables(loadedAssets);
@@ -2178,14 +2194,56 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Copies the palette a player color draws with: the screen palette with indices {@code 8..15} remapped by the player color's row, the live row
-     * of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}. For the other player colors, the entries of the color cycles keep the
-     * colors the map was loaded with.
+     * Copies the palette a player color draws with: the shown palette with indices {@code 8..15} remapped by the player color's row into the written
+     * palette ({@link ColorTables#getPaletteDword}), the live row of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}. For the
+     * other player colors, the entries of the color cycles outside the remapped indices keep the colors the map was loaded with.
      *
      * @param playerColor the player color index {@code 0..15}, or {@link SceneRenderer#PLAYER_COLOR}{@code + player}
      * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first, or {@code null} before a map is loaded
      */
     public byte @Nullable [] copyPlayerColorPalette(int playerColor) {
+        if (playerColor < SceneRenderer.PLAYER_COLOR) {
+            return this.copyFixedPaletteRow(Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1);
+        }
+
+        byte[] base = this.basePaletteRow;
+
+        if (this.assets == null || base == null) {
+            return null;
+        }
+
+        byte[] written = this.copyWrittenPalette();
+        int player = Math.min(playerColor - SceneRenderer.PLAYER_COLOR, SceneRenderer.PLAYER_COLOR_ROWS - 1);
+        byte[] row = base.clone();
+
+        for (int index = 0; index < RenderAssets.REMAP_INDEX_COUNT; index++) {
+            int remapped = this.playerColorRows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
+
+            System.arraycopy(written, remapped * RenderAssets.PALETTE_ENTRY_SIZE,
+                             row, (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE,
+                             RenderAssets.PALETTE_FOURTH);
+        }
+
+        return row;
+    }
+
+    /**
+     * Copies the palette the terrain draws with: the shown palette, whose entries of the color cycles keep the colors the map was loaded with.
+     *
+     * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first, or {@code null} before a map is loaded
+     */
+    public byte @Nullable [] copyTerrainPalette() {
+        return this.copyFixedPaletteRow(0);
+    }
+
+    /**
+     * Copies a palette row without the color cycles: its remapped entries in the colors of the written palette, the other entries in the colors of
+     * the shown palette, or in the colors the map was loaded with if they belong to a color cycle.
+     *
+     * @param row the palette row: {@code 0} for the screen palette, {@code 1..16} for a remapping row
+     * @return the entries of the row, or {@code null} before a map is loaded
+     */
+    private byte @Nullable [] copyFixedPaletteRow(int row) {
         byte[] base = this.basePaletteRow;
         byte[] loadedRows = this.loadedPaletteRows;
 
@@ -2193,33 +2251,20 @@ public final class WorldRenderer implements AutoCloseable {
             return null;
         }
 
-        if (playerColor < SceneRenderer.PLAYER_COLOR) {
-            int remapRow = Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1;
-            byte[] colors = Arrays.copyOfRange(loadedRows, remapRow * RenderAssets.PALETTE_BYTES, (remapRow + 1) * RenderAssets.PALETTE_BYTES);
+        byte[] written = this.copyWrittenPalette();
+        int start = row * RenderAssets.PALETTE_BYTES;
+        byte[] colors = Arrays.copyOfRange(loadedRows, start, start + RenderAssets.PALETTE_BYTES);
 
-            for (int offset = 0; offset < colors.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
-                int shown = colors[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+        for (int offset = 0; offset < colors.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
+            int shown = colors[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+            boolean remapped = isRemappedEntry(start + offset);
 
-                if (!this.colorTables.isCyclingEntry(shown)) {
-                    System.arraycopy(base, shown * RenderAssets.PALETTE_ENTRY_SIZE, colors, offset, RenderAssets.PALETTE_FOURTH);
-                }
+            if (remapped || !this.colorTables.isCyclingEntry(shown)) {
+                System.arraycopy(remapped ? written : base, shown * RenderAssets.PALETTE_ENTRY_SIZE, colors, offset, RenderAssets.PALETTE_FOURTH);
             }
-
-            return colors;
         }
 
-        int player = Math.min(playerColor - SceneRenderer.PLAYER_COLOR, SceneRenderer.PLAYER_COLOR_ROWS - 1);
-        byte[] row = base.clone();
-
-        for (int index = 0; index < RenderAssets.REMAP_INDEX_COUNT; index++) {
-            int remapped = this.playerColorRows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
-
-            System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE,
-                             row, (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE,
-                             RenderAssets.PALETTE_FOURTH);
-        }
-
-        return row;
+        return colors;
     }
 
     /**
@@ -2269,26 +2314,29 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets the colors the world is drawn with and uploads the palette rows if the palette changed since the last upload, retaining any active
-     * grayscale conversion. The caller calls it before each frame. The world loads its map first.
+     * Sets the colors the world is drawn with and uploads the palette rows if a palette changed since the last upload, retaining any active
+     * grayscale conversion. The world shows the shown palette, and the player colors the written palette ({@link ColorTables#getPaletteDword}).
+     * The caller calls it before each frame. The world loads its map first.
      *
      * @param colors the colors of the shown game
      */
     public void setColorTables(@NotNull ColorTables colors) {
         byte[] base = this.basePaletteRow;
 
-        if (base == null || colors == this.colorTables && colors.getPaletteChangeCount() == this.uploadedPaletteChange) {
+        if (base == null || colors == this.colorTables && colors.getShownPaletteChangeCount() == this.uploadedShownPaletteChange &&
+                            colors.getPaletteChangeCount() == this.uploadedPaletteChange) {
             return;
         }
 
-        this.colorTables           = colors;
-        this.uploadedPaletteChange = colors.getPaletteChangeCount();
+        boolean changed = colors != this.colorTables || colors.getPaletteChangeCount() != this.uploadedPaletteChange;
 
-        boolean changed = false;
+        this.colorTables                = colors;
+        this.uploadedShownPaletteChange = colors.getShownPaletteChangeCount();
+        this.uploadedPaletteChange      = colors.getPaletteChangeCount();
 
         for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
             int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            int color = colors.getPaletteDword(index);
+            int color = colors.getShownPaletteDword(index);
             byte red = (byte) color;
             byte green = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
             byte blue = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);
@@ -2314,7 +2362,28 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Uploads the screen palette row and the remapping rows {@code 1..16} in the colors of the screen palette.
+     * Copies the written palette ({@link ColorTables#getPaletteDword}), from which the player colors take the entries of their rows.
+     *
+     * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first
+     */
+    private byte @NotNull [] copyWrittenPalette() {
+        byte[] written = new byte[RenderAssets.PALETTE_BYTES];
+
+        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
+            int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
+            int color = this.colorTables.getPaletteDword(index);
+
+            written[offset]                              = (byte) color;
+            written[offset + RenderAssets.PALETTE_GREEN] = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
+            written[offset + RenderAssets.PALETTE_BLUE]  = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);
+        }
+
+        return written;
+    }
+
+    /**
+     * Uploads the screen palette row and the remapping rows {@code 1..16}: their remapped entries in the colors of the written palette, the other
+     * entries in the colors of the screen palette.
      *
      * @param loadedBase the screen palette row
      */
@@ -2327,12 +2396,15 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
+        byte[] writtenBase = this.copyWrittenPalette();
+        byte[] written = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(writtenBase) : writtenBase;
         byte[] rows = loadedRows.clone();
 
         for (int offset = 0; offset < rows.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
             int shown = rows[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+            byte[] colors = isRemappedEntry(offset) ? written : base;
 
-            System.arraycopy(base, shown * RenderAssets.PALETTE_ENTRY_SIZE, rows, offset, RenderAssets.PALETTE_FOURTH);
+            System.arraycopy(colors, shown * RenderAssets.PALETTE_ENTRY_SIZE, rows, offset, RenderAssets.PALETTE_FOURTH);
         }
 
         palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, RenderAssets.PALETTE_ROWS, ByteBuffer.wrap(rows));
@@ -2340,6 +2412,8 @@ public final class WorldRenderer implements AutoCloseable {
 
     private void uploadPlayerColorRows(byte @NotNull [] loadedBase) {
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
+        byte[] writtenBase = this.copyWrittenPalette();
+        byte[] written = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(writtenBase) : writtenBase;
         byte[] rows = this.playerColorRows;
         byte[] upload = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES];
         Texture palette = this.paletteTexture;
@@ -2351,7 +2425,7 @@ public final class WorldRenderer implements AutoCloseable {
                 int remapped = rows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
                 int target = (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE;
 
-                System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
+                System.arraycopy(written, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
                 row[target + RenderAssets.PALETTE_FOURTH] = (byte) remapped;
             }
 

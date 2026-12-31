@@ -222,7 +222,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * @return the colour cycles of the palette of {@link #getColorTables()}, without a cycle before {@link #loadColors}
+     * @return the colour cycles of the shown palette of {@link #getColorTables()}, without a cycle before {@link #loadColors}
      */
     public @NotNull PaletteAnimation getPaletteAnimation() {
         return this.paletteAnimation;

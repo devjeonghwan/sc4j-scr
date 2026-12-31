@@ -7,10 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Cycles the palette of the shown game as a layer of the game screen's world view, live and in replays alike: at the screen's frame
+ * Cycles the shown palette of the shown game as a layer of the game screen's world view, live and in replays alike: at the screen's frame
  * update ({@link #update}) the palette advances at most once per {@value #PALETTE_PERIOD} ticks of the host clock while the host window is not
- * minimized, the ColorCycle option is on and the game is not paused. The layer draws nothing; the world and the interface draw with the cycled
- * colours.
+ * minimized, the ColorCycle option is on and the game is not paused. The layer draws nothing; the world draws with the cycled colours.
  */
 public final class ScrColorCycleLayer implements WorldLayer {
     /**
@@ -69,7 +68,7 @@ public final class ScrColorCycleLayer implements WorldLayer {
     /**
      * Updates the layer's timed visuals before the frame draws.
      * <p>
-     * Advances the palette at most once per {@value #PALETTE_PERIOD} host ticks.
+     * Advances the shown palette at most once per {@value #PALETTE_PERIOD} host ticks.
      *
      * @param time the time of the frame, filled again for the next frame
      */
@@ -98,6 +97,6 @@ public final class ScrColorCycleLayer implements WorldLayer {
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        // The world and the interface draw with the cycled colours.
+        // The world draws with the cycled colours.
     }
 }

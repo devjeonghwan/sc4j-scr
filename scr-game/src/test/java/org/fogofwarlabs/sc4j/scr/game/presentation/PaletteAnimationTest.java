@@ -221,6 +221,8 @@ final class PaletteAnimationTest {
             colors.setPaletteDword(index, palette[index]);
         }
 
+        colors.showPalette();
+
         return colors;
     }
 
@@ -308,15 +310,15 @@ final class PaletteAnimationTest {
 
         cycle.update();
 
-        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getPaletteDword(FIRST_PALETTE_COLOR));
-        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getPaletteDword(SECOND_PALETTE_COLOR), "the cycle keeps a copy of its source colors");
+        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getShownPaletteDword(FIRST_PALETTE_COLOR));
+        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getShownPaletteDword(SECOND_PALETTE_COLOR), "the cycle keeps a copy of its source colors");
         Assertions.assertEquals(SET_DIRTY, cycle.getDirty());
 
         cycle.update();
 
-        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getPaletteDword(FIRST_PALETTE_COLOR));
-        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getPaletteDword(SECOND_PALETTE_COLOR));
-        Assertions.assertEquals(UNWRITTEN_COLOR, colors.getPaletteDword(THIRD_PALETTE_COLOR));
+        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getShownPaletteDword(FIRST_PALETTE_COLOR));
+        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getShownPaletteDword(SECOND_PALETTE_COLOR));
+        Assertions.assertEquals(UNWRITTEN_COLOR, colors.getShownPaletteDword(THIRD_PALETTE_COLOR));
     }
 
     @Test
@@ -348,7 +350,7 @@ final class PaletteAnimationTest {
         Assertions.assertEquals(INITIAL_DIRTY, cycle.getDirty());
 
         for (int colorIndex = 0; colorIndex < ColorTables.PALETTE_ENTRIES; colorIndex++) {
-            Assertions.assertEquals(UNWRITTEN_COLOR, colors.getPaletteDword(colorIndex));
+            Assertions.assertEquals(UNWRITTEN_COLOR, colors.getShownPaletteDword(colorIndex));
         }
     }
 
@@ -428,7 +430,7 @@ final class PaletteAnimationTest {
             Assertions.assertEquals(SET_DIRTY, animation.getDirty());
 
             for (int index = 0; index < palette.length; index++) {
-                Assertions.assertEquals(palette[index], colors.getPaletteDword(index));
+                Assertions.assertEquals(palette[index], colors.getShownPaletteDword(index));
             }
         }
 
@@ -477,7 +479,8 @@ final class PaletteAnimationTest {
             assertCycles(expectedRecords, cycle);
 
             for (int color = 0; color < ColorTables.PALETTE_ENTRIES; color++) {
-                Assertions.assertEquals(input.getInt(), colors.getPaletteDword(color), "Palette case " + index + " color " + color);
+                Assertions.assertEquals(input.getInt(), colors.getShownPaletteDword(color), "Palette case " + index + " color " + color);
+                Assertions.assertEquals(palette[color], colors.getPaletteDword(color), "the cycles leave the palette, color " + color);
             }
 
             Assertions.assertEquals(input.getInt(), cycle.getDirty());

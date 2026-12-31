@@ -155,7 +155,7 @@ final class ClientSoundPlaybackTest {
                                                                        GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE);
     private static final @NotNull List<String> TRACE_DIGESTS = List.of("b93163768a5592f2cf9a8b545c3a20413dcadd96e603a0a2f25edffef9566ebc",
                                                                        "94180003fb197f5884ad663512972c660462844b2df5cd744cd4ad4a2998f17e",
-                                                                       "612cff7c0540b384b3f67c7f0e207315682addf1d6c6290917e461bcc189c578");
+                                                                       "e07cb7d3603f6c7fdc03baf0c776d3ace1996795991d0ba8d0ebd8464c690565");
     /**
      * The game loops played before a trace, whose sounds are discarded, and the game loops of a trace; each loop is {@link #FRAME_DURATION}
      * milliseconds of the simulated clock.

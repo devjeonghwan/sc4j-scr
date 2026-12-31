@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -86,6 +87,12 @@ public final class InterfaceAssets {
      * The VX4EX minitile reference bits below its VR4 index: the flip bit.
      */
     private static final int MINITILE_INDEX_SHIFT = 1;
+
+    /**
+     * The rows of the darkening table {@code dark.pcx} of a tileset, and its row that the minimap shows explored tiles through.
+     */
+    private static final int DARK_ROWS = 32;
+    private static final int MINIMAP_DARK_ROW = 15;
 
     /**
      * The mask of an unsigned byte, of a palette index and of a colour channel.
@@ -202,11 +209,15 @@ public final class InterfaceAssets {
         startColors.load(resources, tileset);
 
         SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
+        SpriteSheet darkPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(prefix + "/dark.pcx"));
+        byte[] darkRows = IndexedPictureUtils.copyIndices(darkPicture, RenderAssets.PALETTE_ENTRIES, DARK_ROWS);
+        int darkRow = MINIMAP_DARK_ROW * RenderAssets.PALETTE_ENTRIES;
 
         return new InterfaceAssets(resources,
                                    startColors,
                                    resources.readFile(prefix + ".cv5"), resources.readFile(prefix + ".vx4ex"), resources.readFile(prefix + ".vr4"),
                                    IndexedPictureUtils.copyIndices(minimapPicture, RenderAssets.REMAP_ROWS, 1),
+                                   Arrays.copyOfRange(darkRows, darkRow, darkRow + RenderAssets.PALETTE_ENTRIES),
                                    resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/cmdicons/cmdicons.grp")));
     }
 
@@ -223,6 +234,7 @@ public final class InterfaceAssets {
     private final byte @NotNull [] minitiles;
 
     private final byte @NotNull [] minimapColors;
+    private final byte @NotNull [] minimapFog;
 
     private final @NotNull SpriteSheet commandIcons;
 
@@ -237,7 +249,7 @@ public final class InterfaceAssets {
     private InterfaceAssets(@NotNull ScrResourceProvider resources,
                             @NotNull ColorTables startColors,
                             byte @NotNull [] tileGroups, byte @NotNull [] megatiles, byte @NotNull [] minitiles,
-                            byte @NotNull [] minimapColors,
+                            byte @NotNull [] minimapColors, byte @NotNull [] minimapFog,
                             @NotNull SpriteSheet commandIcons) {
         this.resources = resources;
 
@@ -249,6 +261,7 @@ public final class InterfaceAssets {
         this.minitiles  = minitiles;
 
         this.minimapColors = minimapColors;
+        this.minimapFog    = minimapFog;
 
         this.commandIcons = commandIcons;
 
@@ -653,6 +666,17 @@ public final class InterfaceAssets {
         }
 
         return remap[index & BYTE_MASK];
+    }
+
+    /**
+     * Returns the palette index in which the minimap of the SD graphics shows an explored tile that is not visible, from {@code dark.pcx} of the
+     * tileset.
+     *
+     * @param index the palette index of the visible tile
+     * @return the darkened palette index
+     */
+    public int getMinimapFogIndex(int index) {
+        return this.minimapFog[index & BYTE_MASK] & BYTE_MASK;
     }
 
     /**

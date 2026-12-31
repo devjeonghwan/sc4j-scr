@@ -37,10 +37,12 @@ import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Builds minimap and map-preview pixels with renderer layers.
- * Renderer terrain samples may be transferred from the previous image; fog and dots are filled again for every image.
- * Terrain indices optionally use the tileset colour remap, and remembered buildings are drawn after live units.
- * The on-demand RGBA composition samples the fog bilinearly.
+ * Builds minimap and map-preview pixels.
+ * The game minimap of the HD graphics has renderer layers of several texels per tile: its terrain samples may be transferred from the previous
+ * image, and its fog is a layer of black that is filtered linearly over the terrain.
+ * The game minimap of the SD graphics has the texels of the bitmap: its terrain layer holds the fogged terrain, which is filled again for every
+ * image, and it has no fog layer.
+ * Dots are filled again for every image, and remembered buildings are drawn after live units.
  */
 public final class MinimapImage {
     /**
@@ -115,7 +117,8 @@ public final class MinimapImage {
      */
     private static final int @NotNull [] RESOLUTION_SCALES = {1, 2, 4};
     /**
-     * The fog alphas of an unexplored tile (in a replay or observer view {@code 0xDA}) and of an explored tile that is not visible.
+     * The alphas of the black fog layer of an unexplored tile (in a replay or observer view {@code 0xDA}) and of an explored tile that is not
+     * visible.
      */
     private static final int FOG_UNEXPLORED = 0xFF;
     private static final int FOG_UNEXPLORED_OBSERVER = 0xDA;
@@ -152,34 +155,35 @@ public final class MinimapImage {
      * @param mapWidth  the map width in tiles
      * @param mapHeight the map height in tiles
      * @param scale     the renderer's pixels per tile
+     * @param bitmap    whether the layers have the texels of the bitmap instead of the renderer's
      * @return the created {@link MinimapImage} instance
      */
-    private static @NotNull MinimapImage createImage(int mapWidth, int mapHeight, int scale) {
+    private static @NotNull MinimapImage createImage(int mapWidth, int mapHeight, int scale, boolean bitmap) {
         int longer = Math.max(mapWidth, mapHeight);
 
         if (longer == SMALL_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, ENLARGED_BITMAP_SCALE * mapWidth, ENLARGED_BITMAP_SCALE * mapHeight, 1, 1, scale);
+            return new MinimapImage(mapWidth, mapHeight, ENLARGED_BITMAP_SCALE * mapWidth, ENLARGED_BITMAP_SCALE * mapHeight, 1, 1, scale, bitmap);
         }
 
         if (longer == MEDIUM_MAP_SIDE || longer == STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, mapWidth, mapHeight, 1, 0, scale);
+            return new MinimapImage(mapWidth, mapHeight, mapWidth, mapHeight, 1, 0, scale, bitmap);
         }
 
         if (longer == LARGE_MAP_SIDE || longer == MAXIMUM_MAP_SIDE) {
             return new MinimapImage(mapWidth, mapHeight,
                                     mapWidth / REDUCED_BITMAP_DIVISOR, mapHeight / REDUCED_BITMAP_DIVISOR,
-                                    REDUCED_BITMAP_DIVISOR, 0, scale);
+                                    REDUCED_BITMAP_DIVISOR, 0, scale, bitmap);
         }
 
         if (longer < SMALL_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, SMALL_MAP_SIDE, SMALL_MAP_SIDE, 1, 1, scale);
+            return new MinimapImage(mapWidth, mapHeight, SMALL_MAP_SIDE, SMALL_MAP_SIDE, 1, 1, scale, bitmap);
         }
 
         if (longer < STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, 1, 0, scale);
+            return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, 1, 0, scale, bitmap);
         }
 
-        return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, REDUCED_BITMAP_DIVISOR, 0, scale);
+        return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, REDUCED_BITMAP_DIVISOR, 0, scale, bitmap);
     }
 
     /**
@@ -276,15 +280,16 @@ public final class MinimapImage {
         GameMap map = view.getMap();
         LocalVision vision = view.getLocalVision();
         boolean replayOrObserver = vision.isReplayOrObserver();
-        MinimapImage image = createImage(map.getWidth(), map.getHeight(), getRendererScale(map.getWidth(), map.getHeight(), DEFAULT_RESOLUTION));
+        int scale = getRendererScale(map.getWidth(), map.getHeight(), DEFAULT_RESOLUTION);
+        MinimapImage image = createImage(map.getWidth(), map.getHeight(), scale, !assets.getAssetSet().isHd());
 
         image.colorMode   = colorMode;
         image.blinks      = blinks;
         image.blinkPhase  = blinkPhase;
         image.localPlayer = localPlayer;
 
-        boolean sameCanvas = previous != null && previous.scale == image.scale && previous.mapWidth == image.mapWidth &&
-                             previous.mapHeight == image.mapHeight;
+        boolean sameCanvas = previous != null && previous.bitmap == image.bitmap && previous.scale == image.scale &&
+                             previous.mapWidth == image.mapWidth && previous.mapHeight == image.mapHeight;
 
         // The renderer clears its dot layer and refills it on every refresh; the canvas of the previous image passes to the new image.
         if (sameCanvas && previous.dotLayer != null) {
@@ -304,22 +309,22 @@ public final class MinimapImage {
             image.clearedBottom = image.textureHeight - 1;
         }
 
-        // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) is filled again
-        // on every refresh.
-        if (showTerrain) {
+        // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) and the fogged
+        // terrain of the bitmap are filled again on every refresh.
+        if (showTerrain && image.bitmap) {
+            image.updateFoggedTerrain(map, view.createTileReader(), assets, vision, sameCanvas ? previous : null);
+        } else if (showTerrain) {
             image.updateTerrain(map, view.createTileReader(), assets, previous);
 
             int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
             int viewMask = vision.getViewMask();
             boolean revealed = replayOrObserver && vision.isRevealed();
+            int unexplored = replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
 
             for (int tile = 0; tile < fog.length; tile++) {
                 int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
-                int alpha = index >= VISIBLE_FOG_INDEX
-                            ? 0
-                            : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
 
-                fog[tile] = alpha << ALPHA_SHIFT;
+                fog[tile] = (index >= VISIBLE_FOG_INDEX ? 0 : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : unexplored) << ALPHA_SHIFT;
             }
 
             image.fogLayer = fog;
@@ -374,7 +379,7 @@ public final class MinimapImage {
             return null;
         }
 
-        MinimapImage image = createImage(mapWidth, mapHeight, longer > STANDARD_MAP_SIDE ? MEDIUM_RENDERER_SCALE : MAXIMUM_RENDERER_SCALE);
+        MinimapImage image = createImage(mapWidth, mapHeight, longer > STANDARD_MAP_SIDE ? MEDIUM_RENDERER_SCALE : MAXIMUM_RENDERER_SCALE, false);
 
         image.dotLayer = new int[image.textureWidth * image.textureHeight];
 
@@ -562,6 +567,10 @@ public final class MinimapImage {
     private final int zoom;
 
     private final int scale;
+    /**
+     * Whether the layers have the texels of the bitmap, with the fog drawn into the terrain.
+     */
+    private final boolean bitmap;
     private final int textureWidth;
     private final int textureHeight;
 
@@ -585,7 +594,7 @@ public final class MinimapImage {
      */
     private boolean terrainChanged;
     /**
-     * The fog layer: one texel per tile, black with the tile's fog alpha, or {@code null} without terrain.
+     * The fog layer: one texel per tile, black with the tile's fog alpha, or {@code null} without terrain or with the fog in the terrain.
      */
     private int @Nullable [] fogLayer;
     /**
@@ -597,7 +606,7 @@ public final class MinimapImage {
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
     /**
-     * The colours {@link #terrainLayer} was sampled in and their change count of the palette without the colour cycles.
+     * The colours {@link #terrainLayer} was sampled in and the change count of their palette.
      */
     private @Nullable ColorTables terrainPalette;
     private long terrainPaletteChange;
@@ -623,8 +632,9 @@ public final class MinimapImage {
      * @param divisor   the bitmap reduction divisor
      * @param zoom      the bitmap zoom shift
      * @param scale     the renderer pixels per tile
+     * @param bitmap    whether the layers have the texels of the bitmap instead of the renderer's
      */
-    private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale) {
+    private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale, boolean bitmap) {
         this.mapWidth  = mapWidth;
         this.mapHeight = mapHeight;
 
@@ -634,8 +644,9 @@ public final class MinimapImage {
         this.zoom    = zoom;
 
         this.scale         = scale;
-        this.textureWidth  = mapWidth * scale;
-        this.textureHeight = mapHeight * scale;
+        this.bitmap        = bitmap;
+        this.textureWidth  = bitmap ? width : mapWidth * scale;
+        this.textureHeight = bitmap ? height : mapHeight * scale;
 
         this.rgba = null;
 
@@ -706,7 +717,7 @@ public final class MinimapImage {
      */
     public byte @NotNull [] getRgba() {
         if (this.rgba == null) {
-            // The renderer path keeps its layers apart (drawn by the GPU); the composed image is built on demand.
+            // The layers stay apart (drawn by the GPU); the composed image is built on demand.
             this.rgba = new byte[this.textureWidth * this.textureHeight * OverlayPass.RGBA_BYTES];
 
             this.composeLayers(this.terrainShown ? this.terrainLayer : null, this.fogLayer);
@@ -716,7 +727,7 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the terrain layer of the renderer path (with creep): the canvas texels as {@code 0xAARRGGBB}, or {@code null} while the terrain is hidden or without a terrain layer
+     * @return the terrain layer (with creep, and with the fog in the SD graphics): the canvas texels as {@code 0xAARRGGBB}, or {@code null} while the terrain is hidden or without a terrain layer
      */
     public int @Nullable [] getTerrainLayer() {
         return this.terrainShown ? this.terrainLayer : null;
@@ -730,17 +741,17 @@ public final class MinimapImage {
     }
 
     /**
-     * Returns the fog layer of the renderer path: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
+     * Returns the fog layer of the HD graphics: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
      * {@code 0xAARRGGBB}, filtered linearly when drawn.
      *
-     * @return the fog layer, or {@code null} while the terrain is hidden
+     * @return the fog layer, or {@code null} while the terrain is hidden and in the SD graphics
      */
     public int @Nullable [] getFogLayer() {
         return this.terrainShown ? this.fogLayer : null;
     }
 
     /**
-     * @return the dot layer of the renderer path: the canvas texels as {@code 0xAARRGGBB}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
+     * @return the dot layer: the canvas texels as {@code 0xAARRGGBB}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
      */
     public int @Nullable [] getDotLayer() {
         return this.dotLayer;
@@ -777,21 +788,21 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the texture width, {@code mapWidth * scale}
+     * @return the texture width: {@code mapWidth * scale}, or the bitmap width in the SD graphics
      */
     public int getTextureWidth() {
         return this.textureWidth;
     }
 
     /**
-     * @return the texture height, {@code mapHeight * scale}
+     * @return the texture height: {@code mapHeight * scale}, or the bitmap height in the SD graphics
      */
     public int getTextureHeight() {
         return this.textureHeight;
     }
 
     /**
-     * @return the renderer's pixels per tile
+     * @return the renderer's pixels per tile, which the SD graphics do not use
      */
     public int getScale() {
         return this.scale;
@@ -806,6 +817,58 @@ public final class MinimapImage {
      */
     public int toBitmap(int tiles) {
         return (tiles << this.zoom) / this.divisor;
+    }
+
+    /**
+     * Fills the terrain layer of the bitmap with the fogged terrain, in the previous terrain storage if there is one. A texel shows one pixel of a
+     * minitile of the live tile, remapped to a palette index without a colour cycle. An unexplored tile shows the palette colour nearest to black, an
+     * explored tile that is not visible the darkened index ({@link InterfaceAssets#getMinimapFogIndex}). Texels outside the map stay empty.
+     *
+     * @param map      the map, whose tile flags hold the fog
+     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param assets   the tileset assets
+     * @param vision   the vision of the local view
+     * @param previous the previous image of the same canvas, or {@code null}
+     */
+    private void updateFoggedTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
+                                     @NotNull InterfaceAssets assets, @NotNull LocalVision vision, @Nullable MinimapImage previous) {
+        int[] terrain;
+
+        if (previous != null && previous.terrainLayer != null) {
+            terrain               = previous.terrainLayer;
+            previous.terrainLayer = null;
+        } else {
+            terrain = new int[this.textureWidth * this.textureHeight];
+        }
+
+        boolean replayOrObserver = vision.isReplayOrObserver();
+        int viewMask = vision.getViewMask();
+        boolean revealed = replayOrObserver && vision.isRevealed();
+        int unexplored = toArgb(assets.getColorTables().getNearestColor(NearestColor.BLACK));
+        int columns = Math.min(this.toBitmap(this.mapWidth), this.width);
+        int rows = Math.min(this.toBitmap(this.mapHeight), this.height);
+        int minitileMask = (1 << this.zoom) - 1;
+
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < columns; x++) {
+                int tile = (y * this.divisor >> this.zoom) * this.mapWidth + (x * this.divisor >> this.zoom);
+                int fogIndex = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
+                int color = unexplored;
+
+                if (fogIndex != 0) {
+                    int minitile = (y & minitileMask) * TerrainTileset.MINI_TILES_PER_ROW + (x & minitileMask);
+                    int megatile = assets.getMegatile(tileIds.applyAsInt(tile));
+                    int index = assets.getMinimapRemapIndex(assets.getMinitilePixel(megatile, minitile, SINGLE_SAMPLE_PIXEL));
+
+                    color = toArgb(assets.getPaletteColor(fogIndex == EXPLORED_FOG_INDEX ? assets.getMinimapFogIndex(index) : index));
+                }
+
+                terrain[y * this.textureWidth + x] = color;
+            }
+        }
+
+        this.terrainLayer   = terrain;
+        this.terrainChanged = true;
     }
 
     /**
@@ -833,7 +896,7 @@ public final class MinimapImage {
         ColorTables palette = assets.getColorTables();
 
         if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets &&
-            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getFixedPaletteChangeCount() &&
+            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getPaletteChangeCount() &&
             previous.scale == this.scale && previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
             // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer of the previous image passes to the new image.
             terrain               = previous.terrainLayer;
@@ -860,7 +923,7 @@ public final class MinimapImage {
         this.terrainAssets = assets;
 
         this.terrainPalette       = palette;
-        this.terrainPaletteChange = palette.getFixedPaletteChangeCount();
+        this.terrainPaletteChange = palette.getPaletteChangeCount();
     }
 
     /**
@@ -933,8 +996,8 @@ public final class MinimapImage {
     }
 
     /**
-     * Composes the renderer layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the black fog,
-     * then the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
+     * Composes the layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the black fog, then
+     * the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
      *
      * @param terrain the terrain layer, or {@code null} while the terrain is hidden
      * @param fog     the fog layer, or {@code null}
@@ -1277,7 +1340,7 @@ public final class MinimapImage {
 
     /**
      * Scales a clipped bitmap rectangle into the dot canvas.
-     * The border is drawn first without replacing matching dot-colour pixels, then the dot fills its rectangle.
+     * The border of the renderer's dots is drawn first without replacing matching dot-colour pixels, then the dot fills its rectangle.
      *
      * @param x      the left bitmap column
      * @param y      the top bitmap row
@@ -1294,13 +1357,13 @@ public final class MinimapImage {
         }
 
         int argb = toArgb(color);
-        float dotScale = this.scale * ((float) this.mapWidth / this.width);
+        float dotScale = this.bitmap ? 1 : this.scale * ((float) this.mapWidth / this.width);
         int dotX = (int) (x * dotScale);
         int dotY = (int) (y * dotScale);
         int dotWidth = (int) (width * dotScale);
         int dotHeight = (int) (height * dotScale);
 
-        if (this.scale > 1) {
+        if (!this.bitmap && this.scale > 1) {
             int border = (int) (dotScale * DOT_BORDER_WIDTH);
             int borderX = dotX - border;
             int borderY = dotY - border;
