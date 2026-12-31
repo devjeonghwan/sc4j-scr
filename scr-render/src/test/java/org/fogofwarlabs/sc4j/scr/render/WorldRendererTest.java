@@ -187,7 +187,7 @@ final class WorldRendererTest {
 
     @RequiresInstallation
     @Test
-    void set_color_tables_should_draw_the_world_in_the_shown_palette() throws IOException {
+    void the_world_is_drawn_in_the_shown_palette_and_the_player_colors_in_the_written_palette() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Shown palette verification", device -> {
@@ -199,22 +199,34 @@ final class WorldRendererTest {
                 colors.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET);
                 renderer.setColorTables(colors);
 
+                byte[] rows = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+                int shownEntry = WRITTEN_ENTRY * RenderAssets.PALETTE_ENTRY_SIZE;
+                int playerEntry = RenderAssets.REMAP_FIRST_INDEX * RenderAssets.PALETTE_ENTRY_SIZE;
+
+                rows[0] = (byte) WRITTEN_ENTRY;
+                renderer.setPlayerColorRows(rows);
+
                 byte[] loaded = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+                byte[] terrain = renderer.copyTerrainPalette();
 
                 colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_COLOR);
                 renderer.setColorTables(colors);
 
+                byte[] written = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+
                 Assertions.assertNotNull(loaded);
-                Assertions.assertArrayEquals(loaded, renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR));
+                Assertions.assertNotNull(written);
+                Assertions.assertEquals(LittleEndianUtils.readInt32(loaded, shownEntry), LittleEndianUtils.readInt32(written, shownEntry));
+                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(written, playerEntry) & RGB_MASK);
+                Assertions.assertArrayEquals(terrain, renderer.copyTerrainPalette());
 
                 colors.showPalette();
                 renderer.setColorTables(colors);
 
                 byte[] shown = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
-                int offset = WRITTEN_ENTRY * RenderAssets.PALETTE_ENTRY_SIZE;
 
                 Assertions.assertNotNull(shown);
-                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(shown, offset) & RGB_MASK);
+                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(shown, shownEntry) & RGB_MASK);
             }
         });
     }

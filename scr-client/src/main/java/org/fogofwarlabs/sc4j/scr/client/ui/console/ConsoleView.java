@@ -5179,14 +5179,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float left = getMinimapLeft(area, image, minimapScale);
         float top = getMinimapTop(area, image, minimapScale);
         float scale = console.getScale() * minimapScale;
-        // Black, then each layer texture stretched into the bitmap box (terrain and creep unless Tab hid
-        // them, the linearly filtered fog, the dots); the layers are uploaded only when refreshed.
+        // Each layer texture stretched into the bitmap box (terrain and creep unless Tab hid them, the linearly filtered fog of the HD graphics,
+        // the dots), in the HD graphics over black; the layers are uploaded only when refreshed.
         float boxX = console.toScreenX(left);
         float boxY = console.toScreenY(top);
         float boxWidth = image.getWidth() * scale;
         float boxHeight = image.getHeight() * scale;
 
-        this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
+        if (loaded.getAssetSet().isHd()) {
+            this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
+        }
 
         Texture terrain = this.minimapTerrainTexture;
         Texture fog = this.minimapFogTexture;
