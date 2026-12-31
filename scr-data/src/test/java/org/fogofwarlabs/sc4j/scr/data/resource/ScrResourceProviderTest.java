@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.util.List;
 
@@ -329,15 +330,12 @@ final class ScrResourceProviderTest {
             Assertions.assertTrue(skinned.hasLayer(LayerRoles.COLOR));
 
             byte[] blocks = new byte[Math.toIntExact(diffuse.getLevel(0).getByteSize())];
-            byte[] stored = new byte[expected.getLevelSize(0)];
 
             try (ContentReadContext context = ContentReadContext.open()) {
                 diffuse.getLevel(0).readInto(context, MemorySegment.ofArray(blocks));
             }
 
-            expected.copyLevel(0, ByteBuffer.wrap(stored));
-
-            Assertions.assertArrayEquals(stored, blocks);
+            Assertions.assertArrayEquals(expected.getLevel(0).toArray(ValueLayout.JAVA_BYTE), blocks);
             Assertions.assertSame(provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)),
                                   provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)));
             Assertions.assertThrows(ResourceNotFoundException.class,

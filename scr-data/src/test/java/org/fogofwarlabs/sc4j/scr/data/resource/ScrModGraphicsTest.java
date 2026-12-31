@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
-import java.nio.ByteBuffer;
+import java.lang.foreign.ValueLayout;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +46,8 @@ final class ScrModGraphicsTest {
 
         Assertions.assertNotNull(diffuse);
 
-        byte[] expected = new byte[diffuse.getLevelSize(0)];
+        byte[] expected = diffuse.getLevel(0).toArray(ValueLayout.JAVA_BYTE);
         SpriteSheet sheet;
-
-        diffuse.copyLevel(0, ByteBuffer.wrap(expected));
 
         try (ContentReadContext context = ContentReadContext.open()) {
             sheet = graphics.createAnimationSheet(AssetResolver.AssetSet.HD, context);

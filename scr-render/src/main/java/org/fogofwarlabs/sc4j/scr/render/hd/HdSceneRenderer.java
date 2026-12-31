@@ -517,7 +517,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private final @NotNull HdRenderAssets assets;
     private final @NotNull HdImageSet imageSet;
     private final boolean ownsImageSet;
-    private final boolean compressedTextures;
 
     /**
      * Flushes the pending vertices before an image upload ({@link #beforeImageUpload}).
@@ -722,11 +721,10 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                          imageSet.getQuality(), assets.getQuality());
         }
 
-        this.world              = world;
-        this.assets             = assets;
-        this.imageSet           = imageSet;
-        this.ownsImageSet       = ownsImageSet;
-        this.compressedTextures = world.getDevice().getCapabilities().isNative(TexelFormat.BC1);
+        this.world        = world;
+        this.assets       = assets;
+        this.imageSet     = imageSet;
+        this.ownsImageSet = ownsImageSet;
 
         this.imageUploadPreparation = this::beforeImageUpload;
 
@@ -843,7 +841,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.megatileArrayCount = 0;
 
             this.overlay = new OverlayPass(world);
-            this.water   = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.device, this.compressedTextures) : null;
+            this.water   = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.device) : null;
 
             this.barLayout = new HealthBarLayout();
             this.barSink   = this::fillBarPart;
@@ -868,7 +866,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.closed = false;
 
             for (int frame = 0; frame < this.creepEdgeTextures.length; frame++) {
-                this.creepEdgeTextures[frame] = this.uploadTexture(creepEdges.getFrame(frame));
+                this.creepEdgeTextures[frame] = DdsTextureUtils.createTexture(this.device, creepEdges.getFrame(frame), TextureSampling.LINEAR);
             }
         } catch (IOException | RuntimeException exception) {
             this.close();
@@ -1769,10 +1767,10 @@ public final class HdSceneRenderer implements SceneRenderer {
                 throw Exceptions.newIOException("The foliage anim entry {0} has no diffuse layer.", entryIndex);
             }
 
-            // The upload rebinds textures and resets the batch texture: draw the pending terrain batch first.
-            this.flush();
+            // The upload rebinds textures: draw the pending terrain batch first.
+            this.beforeImageUpload();
 
-            texture                                     = this.uploadTexture(diffuse);
+            texture                                     = DdsTextureUtils.createTexture(this.device, diffuse, TextureSampling.LINEAR);
             textures[entryIndex]                        = texture;
             sizes[entryIndex * FOLIAGE_SIZE_VALUES]     = diffuse.getWidth();
             sizes[entryIndex * FOLIAGE_SIZE_VALUES + 1] = diffuse.getHeight();
@@ -2879,7 +2877,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         int arrayIndex = this.megatileCount / ARRAY_LAYERS;
         int layer = this.megatileCount % ARRAY_LAYERS;
         DdsFile texture = this.assets.getMegatiles().getFrame(megatile);
-        TexelFormat format = this.getUploadFormat(texture);
         TextureArray[] arrays = this.megatileArrays;
 
         if (arrays == null) {
@@ -2887,8 +2884,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         if (arrayIndex == this.megatileArrayCount) {
-            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS, format,
-                                                                TextureSampling.LINEAR);
+            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS,
+                                                                DdsTextureUtils.getTexelFormat(texture), TextureSampling.LINEAR);
 
             this.megatileArrayCount++;
         }
@@ -2899,7 +2896,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The megatile array {0} is missing.", arrayIndex);
         }
 
-        array.writeLayer(layer, this.readLevel(texture, format));
+        array.writeLayer(layer, DdsTextureUtils.readTexels(texture));
 
         slot                         = arrayIndex << SLOT_ARRAY_SHIFT | layer;
         this.megatileSlots[megatile] = slot;
@@ -2908,49 +2905,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.batchTexture = null;
 
         return slot;
-    }
-
-    /**
-     * Returns the format a DDS texture is uploaded in: its S3TC blocks as they are where the device stores them, else decoded RGBA pixels.
-     *
-     * @param texture the texture
-     * @return the compressed format of the texture's blocks, or {@link TexelFormat#RGBA8} for decoded pixels
-     */
-    private @NotNull TexelFormat getUploadFormat(@NotNull DdsFile texture) {
-        TexelFormat format = this.compressedTextures ? AnimTextureUtils.toTexelFormat(texture.getFormat()) : null;
-
-        return format != null ? format : TexelFormat.RGBA8;
-    }
-
-    /**
-     * Reads level {@code 0} of a DDS texture in an upload format: its compressed blocks, or its decoded RGBA pixels.
-     *
-     * @param texture the texture
-     * @param format  the upload format ({@link #getUploadFormat})
-     * @return the texels
-     */
-    private @NotNull ByteBuffer readLevel(@NotNull DdsFile texture, @NotNull TexelFormat format) {
-        if (format == TexelFormat.RGBA8) {
-            return ByteBuffer.wrap(texture.decodeRgba());
-        }
-
-        ByteBuffer upload = ByteBuffer.allocateDirect(texture.getLevelSize(0));
-
-        texture.copyLevel(0, upload);
-        upload.flip();
-
-        return upload;
-    }
-
-    private @NotNull Texture uploadTexture(@NotNull DdsFile texture) {
-        TexelFormat format = this.getUploadFormat(texture);
-        Texture uploaded = this.device.createTexture(texture.getWidth(), texture.getHeight(), format, TextureSampling.LINEAR);
-
-        uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), this.readLevel(texture, format));
-
-        this.batchTexture = null;
-
-        return uploaded;
     }
 
     private void selectBatch(int mode, @Nullable SampledTexture texture, @Nullable SampledTexture secondTexture,

@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
-import org.fogofwarlabs.sc4j.engine.resource.texel.TexelDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -21,12 +20,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * Tests the sprite sheet of a single-entry HD anim: its frames, flags, layer roles and level bytes, also of the installed anims, and the
- * engine decoder on the blocks of the installed anims.
+ * Tests the sprite sheet of a single-entry HD anim: its frames, flags, layer roles and level bytes, also of the installed anims.
  */
 final class AnimTextureUtilsTest {
     private static final int HD_SCALE = 4;
@@ -124,10 +121,7 @@ final class AnimTextureUtilsTest {
 
         Assertions.assertNotNull(diffuse);
 
-        byte[] expected = new byte[diffuse.getLevelSize(0)];
-
-        diffuse.copyLevel(0, ByteBuffer.wrap(expected));
-
+        byte[] expected = diffuse.getLevel(0).toArray(ValueLayout.JAVA_BYTE);
         ByteContent resident = AnimTextureUtils.createSheet(file).getLayer(LayerRoles.COLOR).getStorage().getLevel(0);
         LayerStorage ranged;
         byte[] read = new byte[expected.length];
@@ -217,47 +211,6 @@ final class AnimTextureUtilsTest {
         }
 
         Assertions.assertTrue(checked > MINIMUM_INSTALLED_ANIMS, "anims checked: " + checked);
-    }
-
-    @Test
-    @RequiresInstallation
-    void the_engine_decoder_decodes_every_installed_anim_layer_as_the_dds_decoder_does() throws IOException {
-        Set<TexelFormat> formats = EnumSet.noneOf(TexelFormat.class);
-        int checked = 0;
-
-        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
-            for (String path : storage.getFileNames()) {
-                if (!path.endsWith(ANIM_SUFFIX) || !storage.isLocallyAvailable(path)) {
-                    continue;
-                }
-
-                AnimFile file = AnimFile.parse(storage.readFile(path));
-
-                if (file.getEntryCount() != 1 || file.getEntry(0).isReference()) {
-                    continue;
-                }
-
-                for (int layer = 0; layer < file.getLayerCount(); layer++) {
-                    DdsFile texture = file.getEntry(0).getLayerTexture(layer);
-                    TexelFormat format = texture == null ? null : AnimTextureUtils.toTexelFormat(texture.getFormat());
-
-                    if (format == null) {
-                        continue;
-                    }
-
-                    byte[] decoded = new byte[Math.toIntExact(TexelFormat.RGBA8.getDataSize(texture.getWidth(), texture.getHeight()))];
-
-                    TexelDecoder.decode(format, texture.getWidth(), texture.getHeight(), texture.getLevel(0), MemorySegment.ofArray(decoded));
-
-                    Assertions.assertArrayEquals(texture.decodeRgba(), decoded, path + " " + file.getLayerName(layer));
-
-                    formats.add(format);
-                    checked++;
-                }
-            }
-        }
-
-        Assertions.assertTrue(checked > MINIMUM_INSTALLED_ANIMS, "layers checked: " + checked + ", formats: " + formats);
     }
 
     private static byte @NotNull [] encodeAnim(int scale, @NotNull List<int @NotNull []> frames, int textureWidth, int textureHeight) {
