@@ -25,7 +25,6 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.control.ControlledGames;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
@@ -81,7 +80,7 @@ public abstract class ScrClientScene implements ClientScene {
         savedValues.putAll(request.getOptions().toSavedValues());
 
         try {
-            launchOptions = SettingValues.resolve(ScrClientExtensionUtils.createLaunchSchema(), savedValues);
+            launchOptions = SettingValues.resolve(ScrLaunchOptions.createSchema(), savedValues);
         } catch (SettingValuesException exception) {
             throw ModException.create(exception, "The SC:R client cannot start with the launch options {0}: {1}",
                                       savedValues, exception.getMessage());

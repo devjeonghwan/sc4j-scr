@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGameExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -24,6 +24,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -35,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -60,13 +61,11 @@ public final class LanLobby implements ScrGameRoom {
      */
     public static final int TIMEOUT = 20000;
     /**
-     * The lobby protocol version the host requires in the joined-game command, a 16-bit number read from the resource
-     * {@code lan-lobby.properties} next to this class ({@code 5} in the SC:R mod, as in StarCraft: Remastered). A host refuses a joiner with another
-     * version. A mod built from the SC:R mod's sources may set its own version there; a mod whose game extensions provide memory
-     * ({@link ScrGameExtensionUtils#providesMemory()}) or that has simulation extensions ({@link ScrSimulationExtensionUtils#hasExtensions()})
-     * must set a version other than {@code 5}.
+     * The lobby protocol version the host requires in the joined-game command, a 16-bit number: the version the network extensions of the mod give
+     * ({@link ScrNetworkExtension#findJoinVersion()}), otherwise {@code 5} as in StarCraft: Remastered. A host refuses a joiner with another
+     * version. A mod with a simulation extension ({@link ScrSimulationExtension}) must give a version other than {@code 5}.
      */
-    public static final int JOIN_VERSION = readJoinVersion();
+    public static final int JOIN_VERSION = findJoinVersion();
     /**
      * The turns in transit (the provider's value clamped to {@code 2..8}; {@code 2} on a LAN).
      */
@@ -116,14 +115,6 @@ public final class LanLobby implements ScrGameRoom {
      * The mask of an unsigned WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The resource next to this class that holds the lobby settings a mod may change.
-     */
-    private static final @NotNull String LOBBY_SETTINGS_RESOURCE = "lan-lobby.properties";
-    /**
-     * The key of {@link #JOIN_VERSION} in the lobby settings.
-     */
-    private static final @NotNull String JOIN_VERSION_KEY = "joinVersion";
     /**
      * The lobby protocol version of the SC:R mod and StarCraft: Remastered.
      */
@@ -633,46 +624,22 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Reads the join version from the lobby settings: a decimal or {@code 0x} hexadecimal number.
+     * Finds the join version of the running mod: that of its network extensions, otherwise {@link #SCR_JOIN_VERSION}.
      *
      * @return the join version
-     * @throws IllegalStateException if the lobby settings are missing or cannot be read, or the join version is not a 16-bit number
+     * @throws IllegalStateException if the version is not a 16-bit number, or is the SC:R version in a mod with a simulation extension
      */
-    private static int readJoinVersion() {
-        Properties settings = new Properties();
-
-        try (InputStream input = LanLobby.class.getResourceAsStream(LOBBY_SETTINGS_RESOURCE)) {
-            if (input == null) {
-                throw Exceptions.newIllegalStateException("The LAN lobby settings {0} are missing.", LOBBY_SETTINGS_RESOURCE);
-            }
-
-            settings.load(input);
-        } catch (IOException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The LAN lobby settings {0} cannot be read.", LOBBY_SETTINGS_RESOURCE);
-        }
-
-        String text = settings.getProperty(JOIN_VERSION_KEY, "").strip();
-        int version;
-
-        try {
-            version = Integer.decode(text);
-        } catch (NumberFormatException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The {0} of {1} is not a number: {2}",
-                                                      JOIN_VERSION_KEY, LOBBY_SETTINGS_RESOURCE, text);
-        }
+    private static int findJoinVersion() {
+        Integer found = ScrNetworkExtensionUtils.findJoinVersion();
+        int version = found == null ? SCR_JOIN_VERSION : found;
 
         if (version < 0 || version > WORD_MASK) {
-            throw Exceptions.newIllegalStateException("The {0} of {1} is not a 16-bit number: {2}", JOIN_VERSION_KEY, LOBBY_SETTINGS_RESOURCE, text);
-        }
-
-        if (version == SCR_JOIN_VERSION && ScrGameExtensionUtils.providesMemory()) {
-            throw Exceptions.newIllegalStateException("The game extensions provide memory, so the {0} of {1} must differ from the SC:R version {2}.",
-                                                      JOIN_VERSION_KEY, LOBBY_SETTINGS_RESOURCE, SCR_JOIN_VERSION);
+            throw Exceptions.newIllegalStateException("The LAN join version {0} of the network extensions is not a 16-bit number.", version);
         }
 
         if (version == SCR_JOIN_VERSION && ScrSimulationExtensionUtils.hasExtensions()) {
-            throw Exceptions.newIllegalStateException("The mod has simulation extensions, so the {0} of {1} must differ from the SC:R version {2}.",
-                                                      JOIN_VERSION_KEY, LOBBY_SETTINGS_RESOURCE, SCR_JOIN_VERSION);
+            throw Exceptions.newIllegalStateException("A mod with a simulation extension needs a LAN join version other than the SC:R version {0}.",
+                                                      SCR_JOIN_VERSION);
         }
 
         return version;

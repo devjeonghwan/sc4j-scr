@@ -3,30 +3,21 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.ServiceLoader;
 import java.util.function.Supplier;
 
 /**
- * Creates the text presenter, finds the texts, asks the slot and chat key rules, registers the slash commands and lists the launch options of the
- * {@link ScrClientExtension} implementations that the jar of the running mod names. They are found once per class loader, with the class
- * loader of {@link ScrClientExtension}; a mod jar in its own class loader finds its own implementations.
+ * Creates the text presenter, finds the texts, returns the chat key rule and registers the slash commands of the {@link ScrClientExtension}
+ * implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrClientExtensionUtils {
-    private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,
-                                                                                                    ScrClientExtension.class.getClassLoader())
-                                                                                              .stream()
-                                                                                              .map(ServiceLoader.Provider::get)
-                                                                                              .toList();
+    private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ScrExtensionUtils.load(ScrClientExtension.class);
 
     /**
      * Creates the text presenter of the client: that of the first extension that creates one ({@link ScrClientExtension#createTextPresenter}).
@@ -67,17 +58,7 @@ public final class ScrClientExtensionUtils {
     }
 
     /**
-     * Tells whether an extension lets the single-player create screen offer computers in the human slots of a Use Map Settings map
-     * ({@link ScrClientExtension#allowsComputersInHumanSlots()}).
-     *
-     * @return {@code true} if an extension allows them, {@code false} otherwise
-     */
-    public static boolean allowsComputersInHumanSlots() {
-        return EXTENSIONS.stream().anyMatch(ScrClientExtension::allowsComputersInHumanSlots);
-    }
-
-    /**
-     * Tells whether an extension lets the open chat line take the caret keys ({@link ScrClientExtension#allowsChatCaretKeys()}).
+     * Returns whether an extension lets the open chat line take the caret keys ({@link ScrClientExtension#allowsChatCaretKeys()}).
      *
      * @return {@code true} if an extension allows them, {@code false} otherwise
      */
@@ -95,23 +76,6 @@ public final class ScrClientExtensionUtils {
         for (ScrClientExtension extension : EXTENSIONS) {
             extension.registerCommands(registry, game);
         }
-    }
-
-    /**
-     * Creates the launch options schema of the running mod: the client's own options ({@link ScrLaunchOptions#SCHEMA}), then those of every
-     * extension in extension order ({@link ScrClientExtension#getLaunchOptions()}).
-     *
-     * @return the created schema
-     * @throws IllegalArgumentException if two options have the same name
-     */
-    public static @NotNull SettingsSchema createLaunchSchema() {
-        List<SettingDefinition<?>> definitions = new ArrayList<>(ScrLaunchOptions.SCHEMA.getDefinitions());
-
-        for (ScrClientExtension extension : EXTENSIONS) {
-            definitions.addAll(extension.getLaunchOptions());
-        }
-
-        return SettingsSchema.of(definitions);
     }
 
     private ScrClientExtensionUtils() {

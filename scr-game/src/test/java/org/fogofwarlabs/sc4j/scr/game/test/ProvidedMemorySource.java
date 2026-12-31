@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGameExtension;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -10,10 +9,10 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.function.Executable;
 
 /**
- * A game extension of the tests, named by the service file of the tests, that creates a memory source only while a thread runs an action with it
- * ({@link #run}). The source serves one region where no native region is.
+ * A simulation extension of the tests, named by the service file of the tests, that creates a memory source only while a thread runs an action
+ * with it ({@link #run}). The source serves one region where no native region is.
  */
-public final class ProvidedMemorySource implements ScrGameExtension {
+public final class ProvidedMemorySource implements ScrSimulationExtension {
     /**
      * The classic address of the provided region, which is outside every native region.
      */
@@ -42,31 +41,8 @@ public final class ProvidedMemorySource implements ScrGameExtension {
     }
 
     /**
-     * Creates the extension's plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so every new
-     * game, live, replay or loaded saved game, starts with a new plugin.
-     *
-     * @param game the game, attached and not yet initialized
-     * @return {@code null}, since this extension has no plugin
-     */
-    @Override
-    public @Nullable ScrGamePlugin createPlugin(@NotNull Game game) {
-        return null;
-    }
-
-    /**
-     * Returns whether the extension provides EUD memory to the simulation ({@link #createMemorySource}). The result is the same for every game, so
-     * the mod's game identity is known before any game starts.
-     *
-     * @return {@code true}
-     */
-    @Override
-    public boolean providesMemory() {
-        return true;
-    }
-
-    /**
-     * Creates the extension's memory source of a game, once, when the game's SC:R system attaches; it is called only if
-     * {@link #providesMemory()} answers {@code true}. The source provides its regions when the game's EUD address space is created.
+     * Creates the extension's memory source of a game, once, when the game is created, before the simulation plugins. The source provides its
+     * regions when the game's EUD address space is created.
      *
      * @param game the game, attached and not yet initialized
      * @return the created memory source, or {@code null} if the current thread runs no action with it

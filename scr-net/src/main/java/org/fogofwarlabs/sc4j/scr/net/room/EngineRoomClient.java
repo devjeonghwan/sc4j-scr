@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
@@ -638,7 +639,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private void openHostedRoom(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
         String listedName = ScrRoomRules.limitListedName(gameName);
         ChkFile scenario = map.getScenario();
-        ScrRoomTable table = ScrRoomTable.create(scenario, options, ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+        ScrRoomTable table = ScrRoomTable.create(scenario, options, ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         ScrRoomRules roomRules = new ScrRoomRules(table, map.getName());
         int flags = LanClient.hasEudTriggers(scenario) ? this.gameFlags | ORIGINAL_LIMITS_FLAG | LanClient.EUD_MAP_FLAG : this.gameFlags;
         RoomState room = table.createRoom(ScrLobbyMaps.createReference(map.getPath()), new ScrLobbyOptions(options, speed, listedName, flags),
@@ -757,7 +758,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         }
 
         this.openGame(lobby, network,
-                      EngineGameRoom.createGuest(lobby, this.clock, this.maps, ScrNetworkExtensionUtils.allowsComputersInHumanSlots()));
+                      EngineGameRoom.createGuest(lobby, this.clock, this.maps, ScrSimulationExtensionUtils.allowsComputersInHumanSlots()));
 
         this.joinDirectory = directory;
         this.state         = State.JOINING;

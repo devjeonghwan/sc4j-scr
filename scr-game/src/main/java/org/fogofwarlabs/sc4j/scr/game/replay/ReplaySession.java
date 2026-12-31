@@ -636,7 +636,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
      * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
-     * for the last completed frame. Closing the start closes the simulation plugins of the session's game ({@link Game#closeSimulationPlugins()}):
+     * for the last completed frame. Closing the start closes the session's game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}):
      * the player closes the start it replaces by a restart and its last start when it is closed ({@link ReplayPlayer#close()}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
@@ -650,7 +650,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         simulation.addTickListener(this);
 
-        return new ReplayStart(simulation, this, this, this.game::closeSimulationPlugins);
+        return new ReplayStart(simulation, this, this, this.game.getEngineGame()::close);
     }
 
     /**

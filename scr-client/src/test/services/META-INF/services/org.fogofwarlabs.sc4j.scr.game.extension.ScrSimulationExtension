@@ -1,1 +1,2 @@
 org.fogofwarlabs.sc4j.scr.client.extension.SnapshotlessSimulationExtension
+org.fogofwarlabs.sc4j.scr.client.extension.TextGivingClientExtension

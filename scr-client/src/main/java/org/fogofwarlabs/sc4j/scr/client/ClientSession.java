@@ -4041,9 +4041,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Makes a game the session's game state, with a new view and presentation over it; the simulation plugins of the game it replaces close
-     * ({@link Game#closeSimulationPlugins()}). A failing close is logged and the game still replaces the old one. The game starts with the colours of
-     * a new game ({@link InterfaceLink#loadColors}).
+     * Makes a game the session's game state, with a new view and presentation over it, and closes the game it replaces
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}). A failing close is logged and the game still replaces the old one. The game starts
+     * with the colours of a new game ({@link InterfaceLink#loadColors}).
      *
      * @param game the game, not started yet
      * @throws IOException if the colour tables cannot be read
@@ -4053,7 +4053,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (this.state != game) {
             IgnoreException.execute(
-                    this.state::closeSimulationPlugins
+                    this.state.getEngineGame()::close
             );
         }
 
@@ -5059,10 +5059,10 @@ public final class ClientSession implements AutoCloseable {
      * Closes this resource, relinquishing any underlying resources.
      * <p>
      * Closes the session once, leaves an active network game (a session game's network game answers the other machines until they took the
-     * departure, {@value NetworkGame#DEPARTURE_MILLIS} ms at most), closes the simulation plugins of the current game
-     * ({@link Game#closeSimulationPlugins()}), releases its sound playback, closes the engine game session and the session's work scope, which
-     * waits for a desync dump still being written. The installation is closed only when this session opened it; a borrowed installation remains
-     * open. A failing step is logged and the later steps still run.
+     * departure, {@value NetworkGame#DEPARTURE_MILLIS} ms at most), closes the current game
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}), releases its sound playback, closes the engine game session and the session's
+     * work scope, which waits for a desync dump still being written. The installation is closed only when this session opened it; a borrowed
+     * installation remains open. A failing step is logged and the later steps still run.
      */
     @Override
     public void close() {
@@ -5074,7 +5074,7 @@ public final class ClientSession implements AutoCloseable {
                     this::leaveNetworkGame,
                     this::closeSessionNetwork,
                     this::detachCommunityChat,
-                    this.state::closeSimulationPlugins,
+                    this.state.getEngineGame()::close,
                     this::closeSoundPlayback,
                     this::closeGameSession,
                     this.work::close,

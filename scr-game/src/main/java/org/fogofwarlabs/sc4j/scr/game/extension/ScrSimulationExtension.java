@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
@@ -8,29 +9,47 @@ import org.fogofwarlabs.sc4j.scr.game.session.NativePauseRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Extends running games of the SC:R mod with simulation plugins, per-game state that takes part in the simulation: it hears the frames, the
- * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); with the rule of
- * the Pause and Resume commands of a live game ({@link #createPauseRule}), which needs no plugin; and with saved-game layouts other than the
- * native layout ({@link #createSaveLayout}, {@link #findSaveLayout}), which need no plugin either. A mod built from the SC:R mod's sources adds
- * an implementation with a public no-argument constructor and names it in the resource
- * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar; {@link ScrSimulationExtensionUtils}
- * calls the named implementations in the order of that file. The SC:R mod itself names none.
+ * Extends running games of the SC:R mod with what takes part in the simulation: simulation plugins, per-game state that receives the frames, the
+ * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); memory sources, EUD
+ * memory that the triggers of the game read and write ({@link ClassicMemorySource}); the rule of the Pause and Resume commands of a live game
+ * ({@link #createPauseRule}); the player slots that may hold computers ({@link #allowsComputersInHumanSlots()}); and saved-game layouts other than
+ * the native layout ({@link #createSaveLayout}, {@link #findSaveLayout}). A mod built from the SC:R mod's sources adds an implementation with a
+ * public no-argument constructor and names it in the resource
+ * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar. The SC:R mod itself names none.
  * <p>
- * A mod with a simulation extension runs games the SC:R mod does not run, so it needs a game identity of its own, as a mod whose game extension
- * provides memory ({@link ScrGameExtension#providesMemory()}): its own LAN join version (the SC:R mod's LAN room refuses to start without one)
- * besides its own mod identity for rooms and replays.
- * <p>
- * A run of the mod tells the extensions when it opens and closes ({@link ScrRunListener}), so an extension keeps what the games of the run share
- * and gives its plugins the run's work scope.
+ * A mod with a simulation extension runs games the SC:R mod does not run, so it needs a game identity of its own: its own LAN join version,
+ * without which its LAN lobby does not open, besides its own mod identity for rooms and replays.
+ * <ul>
+ *     <li>Scope: every game of the mod, live, replay or loaded saved game, and the worlds of image script previews; the pause rule and the
+ *     player slots apply to live games.</li>
+ *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}), which is called when a run of the mod opens, starts its client
+ *     and closes ({@link ScrRunListener}). It keeps what the games of the run share.</li>
+ *     <li>Thread: the thread that creates, runs, saves or loads the game, or that shows its lobby. Several threads can create games at the same
+ *     time.</li>
+ *     <li>Several extensions: each creates its own plugin and memory source, in extension order. The first pause rule and the first saved-game
+ *     layout in extension order apply. One extension is enough to allow computers in the slots of humans.</li>
+ * </ul>
  */
 public interface ScrSimulationExtension extends ScrRunListener {
     /**
-     * Creates the extension's simulation plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so
-     * every new game, live, replay or loaded save, starts with a new plugin.
+     * Creates the extension's memory source of a game, once, when the game is created, before the simulation plugins. The source provides its
+     * regions when the game's EUD address space is created.
+     *
+     * @param game the game, attached and not yet initialized
+     * @return the created memory source, or {@code null} if the game needs none
+     */
+    default @Nullable ClassicMemorySource createMemorySource(@NotNull Game game) {
+        return null;
+    }
+
+    /**
+     * Creates the extension's simulation plugin of a game, once, when the game is created; the plugin lives as long as the game, so every new
+     * game, live, replay or loaded save, starts with a new plugin.
      * <p>
      * At this point the game offers its creation inputs ({@link Game#getSetup()}): the game data, the map, the players, the game options and the
      * scenario the map was built from ({@link GameSetup#getScenario()}; for a loaded save, the scenario built from the save; {@code null} for a
@@ -49,9 +68,8 @@ public interface ScrSimulationExtension extends ScrRunListener {
 
     /**
      * Creates the rule that decides the Pause and Resume commands of a live game instead of the native rule ({@link NativePauseRule}), once,
-     * when the game's session starts. The rule of a simulation plugin of the game ({@link ScrSimulationPlugin#findPauseRule()}) comes first;
-     * otherwise the first extension in extension order that creates a rule decides. The rule's decisions take part in the simulation
-     * ({@link PauseRule}).
+     * when the game's session starts; the first extension in extension order that creates a rule decides. The rule's decisions take part in the
+     * simulation ({@link PauseRule}).
      *
      * @param setup the creation inputs of the game: the game data, the map, the players, the game options and, for a game started from a map
      *              file, the map's MPQ archive ({@link GameSetup#getMapArchive()})
@@ -59,6 +77,18 @@ public interface ScrSimulationExtension extends ScrRunListener {
      */
     default @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {
         return null;
+    }
+
+    /**
+     * Returns whether a computer may take the player slots a Use Map Settings map leaves to humans: the single-player create screen offers
+     * computers for the other slots of humans, and the host of a network lobby may give a computer such a slot. A computer there takes the slot's
+     * map race, or the chosen race where the player chooses the race. The answer is the same each time. If no extension allows them, those slots
+     * stay as in the SC:R mod.
+     *
+     * @return {@code true} if a computer may take those slots, {@code false} otherwise
+     */
+    default boolean allowsComputersInHumanSlots() {
+        return false;
     }
 
     /**

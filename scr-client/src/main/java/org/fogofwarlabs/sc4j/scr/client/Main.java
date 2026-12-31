@@ -573,7 +573,7 @@ public final class Main implements PresentationSink {
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
-     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA}), those of the client extensions included
+     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#createSchema()}), those of the extensions included
      * @param request       the launch request, which gives the replay, the input script, the control port and the hidden window
      * @return the created {@link Main} instance
      */

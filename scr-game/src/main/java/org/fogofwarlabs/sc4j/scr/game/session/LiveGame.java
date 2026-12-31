@@ -401,26 +401,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Finds the pause rule of a game's session: the first rule of its simulation plugins in extension order
-     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first rule the simulation extensions create for the game's setup
+     * Creates the pause rule of a game's session: the first rule the simulation extensions create for the game's setup
      * ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts.
      *
      * @param game the game's state
-     * @return the rule
+     * @return the created rule
      */
-    private static @NotNull PauseRule findPauseRule(@NotNull Game game) {
-        ScrSimulationPlugins plugins = game.getSimulationPlugins();
-
-        if (plugins != null) {
-            for (ScrSimulationPlugin plugin : plugins.getPlugins()) {
-                PauseRule rule = plugin.findPauseRule();
-
-                if (rule != null) {
-                    return rule;
-                }
-            }
-        }
-
+    private static @NotNull PauseRule createPauseRule(@NotNull Game game) {
         PauseRule created = ScrSimulationExtensionUtils.createPauseRule(game.getSetup());
 
         return created != null ? created : new NativePauseRule(game.getGameContext().getContextPauses());
@@ -964,8 +951,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Returns the rule of the Pause and Resume commands from the session start: the rule of the game's simulation plugins
-     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the rule of its simulation extensions
+     * Returns the rule of the Pause and Resume commands from the session start: the rule of the simulation extensions
      * ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule.
      *
      * @return the rule of the Pause and Resume commands
@@ -1298,8 +1284,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Supplies the game's player slots that resolve the issuers of its commands, outgoing turn buffer, provider turn limits,
      * timing, room state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
      * game as the game's pause requester and a network game's observer names to the message lines; a single-player game also starts its Sync
-     * records from this game. The game takes its pause rule here: the first one of its simulation plugins
-     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
+     * records from this game. The game takes its pause rule here: the first one the simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
      * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#findWaitingState()}) takes
      * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
@@ -1354,7 +1339,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.game   = game;
         this.timing = timing;
 
-        this.pauseRule = findPauseRule(game);
+        this.pauseRule = createPauseRule(game);
 
         // A single-player game makes its Sync records from the game state without drawing values.
         if (!this.isNetworkGame()) {

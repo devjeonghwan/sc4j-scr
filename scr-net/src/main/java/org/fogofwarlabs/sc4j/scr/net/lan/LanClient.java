@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -556,7 +557,7 @@ public final class LanClient implements ScrRoomClient {
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+        this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.lobby.shareMap(map.getPath());
         this.advertise();
@@ -629,7 +630,7 @@ public final class LanClient implements ScrRoomClient {
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+        this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.advertise();
 
@@ -747,7 +748,7 @@ public final class LanClient implements ScrRoomClient {
 
                 this.lobby.setMapFolders(this.mapFolders);
                 this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-                this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+                this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
 
                 GameInformation joined = this.getGameInformation();
 
