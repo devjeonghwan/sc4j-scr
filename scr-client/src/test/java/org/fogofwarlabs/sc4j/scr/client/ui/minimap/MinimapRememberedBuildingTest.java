@@ -122,8 +122,9 @@ final class MinimapRememberedBuildingTest {
     private static int readDot(@NotNull Game game, @NotNull MinimapImage image, int type, @NotNull Sprite sprite) {
         ScrUnitTypeView units = game.requireGameData().getUnitTypes();
         int[] dots = image.getDotLayer();
-        int x = (sprite.getX() - units.getPlacementWidth(type) / CENTER_DIVISOR) * image.getScale() / TILE_SIZE + 1;
-        int y = (sprite.getY() - units.getPlacementHeight(type) / CENTER_DIVISOR) * image.getScale() / TILE_SIZE + 1;
+        int texelsPerTile = image.getTextureWidth() / game.getMap().getWidth();
+        int x = (sprite.getX() - units.getPlacementWidth(type) / CENTER_DIVISOR) * texelsPerTile / TILE_SIZE + 1;
+        int y = (sprite.getY() - units.getPlacementHeight(type) / CENTER_DIVISOR) * texelsPerTile / TILE_SIZE + 1;
 
         Assertions.assertNotNull(dots);
 
