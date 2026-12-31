@@ -488,7 +488,7 @@ public final class CinematicScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Closes the active cinematic audio, decoder and texture before releasing the inherited screen resources.
      */

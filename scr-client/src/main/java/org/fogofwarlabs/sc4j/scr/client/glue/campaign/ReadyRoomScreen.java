@@ -957,7 +957,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Also releases the briefing and the portrait textures before the inherited screen resources.
      */

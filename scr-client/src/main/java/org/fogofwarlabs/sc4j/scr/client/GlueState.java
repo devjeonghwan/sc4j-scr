@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -139,10 +140,10 @@ final class GlueState implements ClientState {
     /**
      * Sets the display mode, which is kept in the run's engine settings and applied at once, as the options popup's display mode is.
      *
-     * @param windowMode the selected display mode
+     * @param mode the selected display mode
      */
-    void setWindowMode(int windowMode) {
-        this.settings.setOption(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(windowMode));
+    void setDisplayMode(@NotNull DisplayMode mode) {
+        this.settings.setOption(EngineSettings.WINDOW_MODE, mode);
     }
 
     /**
@@ -195,9 +196,9 @@ final class GlueState implements ClientState {
      * @return {@code true} if the option's control is enabled, {@code false} otherwise
      */
     private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
-        // The Video page enables Gamma (and Monitor) only for WindowMode 2, full screen in a video mode.
+        // The Video page enables Gamma (and Monitor) only for the fullscreen video mode.
         if (key.equals(ScrOptions.GAMMA)) {
-            return this.options.getGraphicsSettings().getWindowMode() == GraphicsSettings.FULLSCREEN;
+            return this.options.getDisplayMode() == DisplayMode.FULLSCREEN;
         }
 
         return this.availability.test(key);

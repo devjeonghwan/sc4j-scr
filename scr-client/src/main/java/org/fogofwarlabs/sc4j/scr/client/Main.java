@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
@@ -60,7 +59,8 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
@@ -390,6 +390,12 @@ public final class Main implements PresentationSink {
     private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
     private static final int NO_FRAME_LIMIT = 0;
+
+    /**
+     * The size of the view until the client opens and reads the window's.
+     */
+    private static final int INITIAL_VIEW_WIDTH = 1280;
+    private static final int INITIAL_VIEW_HEIGHT = 800;
 
     /**
      * How long a command reply stays in the message area.
@@ -787,20 +793,6 @@ public final class Main implements PresentationSink {
         }
     }
 
-    /**
-     * Converts a {@code WindowMode} of the graphics settings to the host window's display mode.
-     *
-     * @param windowMode {@link GraphicsSettings#WINDOWED}, {@link GraphicsSettings#WINDOWED_FULLSCREEN} or {@link GraphicsSettings#FULLSCREEN}
-     * @return the display mode
-     */
-    private static @NotNull DisplayMode toDisplayMode(int windowMode) {
-        return switch (windowMode) {
-            case GraphicsSettings.WINDOWED -> DisplayMode.WINDOWED;
-            case GraphicsSettings.FULLSCREEN -> DisplayMode.FULLSCREEN;
-            default -> DisplayMode.BORDERLESS;
-        };
-    }
-
     private static void addHudLine(@NotNull List<String> lines, @NotNull List<Integer> colors, @NotNull String line, int color) {
         lines.add(line);
         colors.add(color);
@@ -866,9 +858,9 @@ public final class Main implements PresentationSink {
      */
     private @Nullable HostWindow hostWindow;
     /**
-     * The input method bound to the client window ({@link InputMethod#install}), or {@code null} before the client is open.
+     * Shows the compositions of the client window's input method in the edit controls and the chat line; without the window there are none.
      */
-    private @Nullable InputMethod inputMethod;
+    private final @NotNull InputMethod inputMethod;
 
     /**
      * The system clipboard of the client window; without the window it holds nothing.
@@ -1143,9 +1135,10 @@ public final class Main implements PresentationSink {
     final @NotNull GameViewport gameViewport;
 
     /**
-     * The fullscreen mode used when returning from windowed mode.
+     * The fullscreen mode used when returning from windowed mode: the last one in effect. It starts with the fullscreen mode of the engine
+     * settings, or with borderless if they hold windowed mode.
      */
-    private int fullscreenMode;
+    private @NotNull DisplayMode fullscreenMode;
     private int appliedGamma;
 
     /**
@@ -1327,11 +1320,6 @@ public final class Main implements PresentationSink {
      * lengthens its draw interval when the limit's period is longer.
      */
     private final @NotNull PresentThrottle presentThrottle;
-    /**
-     * The frame rate limit of the graphics options last written into the display's frame limits ({@link #applyDisplayPacing}), {@code 0} while
-     * the options set none.
-     */
-    private int appliedFrameRateLimit;
 
     private final @NotNull WorldSkin worldSkin;
 
@@ -1377,7 +1365,7 @@ public final class Main implements PresentationSink {
         this.openScenes  = 0;
 
         this.hostWindow  = null;
-        this.inputMethod = null;
+        this.inputMethod = new InputMethod(() -> this.hostWindow == null ? null : this.hostWindow.getTextInputMethod(), this::routeComposedInput);
         this.clipboard   = new WindowClipboard(() -> this.hostWindow);
 
         this.renderer = null;
@@ -1516,7 +1504,9 @@ public final class Main implements PresentationSink {
 
         this.gameViewport = new GameViewport();
 
-        this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
+        DisplayMode chosenMode = options.getOptionStore().getEngineSettings().get(EngineSettings.WINDOW_MODE);
+
+        this.fullscreenMode = chosenMode == DisplayMode.WINDOWED ? DisplayMode.BORDERLESS : chosenMode;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
         this.commandTarget = new ClientCommandTarget(this);
@@ -1626,12 +1616,12 @@ public final class Main implements PresentationSink {
         this.pendingGame = melee == null ? replay == null ? null : PendingGame.ofFile(replay)
                                          : melee.isLan() ? null : createPendingGame(melee);
 
-        this.framebufferWidth  = options.getWindowWidth();
-        this.framebufferHeight = options.getWindowHeight();
+        this.framebufferWidth  = INITIAL_VIEW_WIDTH;
+        this.framebufferHeight = INITIAL_VIEW_HEIGHT;
 
-        this.viewWidth   = options.getWindowWidth();
-        this.viewHeight  = options.getWindowHeight();
-        this.viewSurface = UiSurface.of(options.getWindowWidth(), options.getWindowHeight(), DisplayScale.ONE);
+        this.viewWidth   = INITIAL_VIEW_WIDTH;
+        this.viewHeight  = INITIAL_VIEW_HEIGHT;
+        this.viewSurface = UiSurface.of(INITIAL_VIEW_WIDTH, INITIAL_VIEW_HEIGHT, DisplayScale.ONE);
 
         ScrWorldPass.Context worldContext = new ScrWorldPass.Context() {
             /**
@@ -1727,8 +1717,7 @@ public final class Main implements PresentationSink {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
-        this.appliedFrameRateLimit = NO_FRAME_LIMIT;
+        this.presentThrottle = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
 
         this.placementLayer.setPass(this.worldPass);
 
@@ -2459,10 +2448,9 @@ public final class Main implements PresentationSink {
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
      * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer and the SC:R sections of the frame
-     * profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}),
-     * binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the client-wide input handlers
-     * ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as input events. The client's
-     * scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}) and adds the
+     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as
+     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2487,6 +2475,8 @@ public final class Main implements PresentationSink {
 
         this.worldSkin.setQuality(this.options.getSceneQuality(videoMemory));
 
+        this.applyDisplayMode();
+        this.applyWindowSize();
         this.applyDisplayPacing();
 
         this.renderer      = new WorldRenderer(device);
@@ -2496,8 +2486,6 @@ public final class Main implements PresentationSink {
         new ProfileCommands(client.getProfile()).register(this.commands);
 
         this.updateDimensions();
-        this.installTextInput();
-        this.applyWindowMode();
         this.placeOpeningPointer();
 
         // A double press needs the second press on the same pixel, as in the native client.
@@ -2532,7 +2520,7 @@ public final class Main implements PresentationSink {
                                  : this.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
                                        .advanceInterfaceTicks((int) this.getSceneTime(), MAXIMUM_INTERFACE_TICKS);
 
-        this.applyWindowMode();
+        this.applyDisplayMode();
 
         // A live game with a short override frame draws at the throttle's interval, never more often than the user's frame rate limit, and never
         // waits for the display or the host's pacing. While the client time is held, the throttle is off and the control determines the drawn
@@ -2731,7 +2719,7 @@ public final class Main implements PresentationSink {
     /**
      * Hands an input event of the scene to the client: the pending event of the client-wide input ({@link #recordInput}) goes to the active
      * client state ({@link #routePendingInput}). An event of the window's composition goes to the chat prompt, the scene's text input
-     * ({@link InputMethod#handleComposition}). A composition event the chat prompt does not take and an event the client routed already are not
+     * ({@link ChatPrompt#handleComposition}). A composition event the chat prompt does not take and an event the client routed already are not
      * used.
      *
      * @param event the event, its pointer position in logical units
@@ -2739,32 +2727,25 @@ public final class Main implements PresentationSink {
      */
     boolean handleInput(@NotNull InputEvent event) {
         if (event.isCompositionEvent()) {
-            return InputMethod.handleComposition(event);
+            return this.handleComposition(event);
         }
 
         return this.routePendingInput();
     }
 
     /**
-     * Returns whether the chat prompt is open and takes typed text: the scene and the open dialogs without a text input control of their own then
-     * take the composition of the input method for it ({@link ScrDialog.InputProcedure#isTakingText}).
+     * Returns whether the chat prompt is open and the game has the window's input ({@link #getInputState}): the scene and the open dialogs
+     * without a text input control of their own then route the composition of the input method to it
+     * ({@link ScrDialog.InputProcedure#isTakingText}).
      *
-     * @return {@code true} if the chat prompt is open and takes typed text, {@code false} otherwise
+     * @return {@code true} if the chat prompt takes typed text, {@code false} otherwise
      */
     boolean isTakingText() {
-        return InputMethod.isTakingText() && this.gameClientState.getChatPrompt().isOpen();
+        return this.gameClientState.getChatPrompt().isOpen() && this.getInputState() == this.gameClientState;
     }
 
-    /**
-     * Tells whether the input method bound to the client window shows a composition in the text input that takes text
-     * ({@link InputMethod#isComposing}).
-     *
-     * @return {@code true} if a composition is shown, {@code false} otherwise and before the client is open
-     */
-    boolean isComposing() {
-        InputMethod method = this.inputMethod;
-
-        return method != null && method.isComposing();
+    private boolean handleComposition(@NotNull InputEvent event) {
+        return this.isTakingText() && this.gameClientState.getChatPrompt().handleComposition(event);
     }
 
     /**
@@ -2918,30 +2899,6 @@ public final class Main implements PresentationSink {
         }
     }
 
-    private void installTextInput() {
-        this.inputMethod = InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
-            /**
-             * Sends a keyboard event.
-             *
-             * @param event the key press or release
-             */
-            @Override
-            public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.routeComposedInput(event);
-            }
-
-            /**
-             * Sends a typed code point.
-             *
-             * @param codePoint the typed code point
-             */
-            @Override
-            public void onCharacterTyped(int codePoint) {
-                Main.this.routeComposedInput(InputEvent.createCharacterTyped(codePoint));
-            }
-        });
-    }
-
     /**
      * Records the input state of an event of the engine client before the layers and the scene see it, as a client-wide input handler
      * ({@link SceneClient#addInputHandler}): the pointer position of a pointer move, the held-button bits of a button and the native key state of a
@@ -3061,7 +3018,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Runs the native procedures for an event the layer stack hands an open dialog, as the input procedure of the dialogs
-     * ({@link ClientContext#setDialogInput}): an event of the window's composition goes to the chat prompt ({@link InputMethod#handleComposition});
+     * ({@link ClientContext#setDialogInput}): an event of the window's composition goes to the chat prompt ({@link ChatPrompt#handleComposition});
      * the pending event goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), and a pointer move hovers the
      * dialog's control ({@link ClientState#hoverDialog}). An open dialog takes every event the stack hands it but a composition event.
      *
@@ -3071,7 +3028,7 @@ public final class Main implements PresentationSink {
      */
     private boolean routeDialogInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
         if (event.isCompositionEvent()) {
-            return InputMethod.handleComposition(event);
+            return this.handleComposition(event);
         }
 
         ClientState state = this.getInputState();
@@ -3170,8 +3127,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Routes a key or a typed character of the input method's composition ({@link InputMethod.Sink}) the way the window's keys go past the
-     * layers: its native key state, the client-wide hotkeys, the steps before the dialogs, then the active client state.
+     * Routes a key or a typed character of a composition update ({@link InputMethod}) the way the window's keys go past the layers: its native
+     * key state, the client-wide hotkeys, the steps before the dialogs, then the active client state.
      *
      * @param event the key event or typed character
      */
@@ -3586,6 +3543,7 @@ public final class Main implements PresentationSink {
                                                         this.options.getInstallLayout(), context.getPermissions(), context.getNetwork(),
                                                         opened, this.getTextLocale(),
                                                         client.getLayers(), client::findSurface,
+                                                        this.inputMethod,
                                                         audio,
                                                         this.beaconLink, this.textPresenter,
                                                         release);
@@ -4940,39 +4898,23 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation
-     * and on every pass after. The options' VSync is the display's saved vertical sync (adaptive falls back to on where the display cannot
-     * tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the scene's frame context
-     * chooses between ({@link ClientScene#getFrameContext}); their defaults are the mod's native limits (the manifest's engine defaults). A
-     * change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their defaults.
-     * Only presentation is paced: the simulation advances from host time. The {@code --vsync} and {@code --max-fps} options apply to the run
-     * only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown frame context, as the options' limit turned
-     * off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a throttled live game turn VSync off by an
-     * override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no limit; the options
-     * keep their values. A hidden client leaves the saved vertical sync and frame limits as they are.
+     * Applies the display pacing of the run through the overrides of the engine client's display, at window creation and on every pass after; the
+     * saved engine settings do not change. The display itself applies the saved vertical sync (adaptive falls back to on where the display cannot
+     * tear) and the saved frame limits of the menus and of a game, which the scene's frame context chooses between
+     * ({@link ClientScene#getFrameContext}); the defaults of these limits are the mod's native limits (the manifest's engine defaults).
+     * <p>
+     * Only presentation is paced: the simulation advances from host time. The vertical sync of this run ({@link ClientOptions#findVsyncOverride})
+     * overrides the saved one. The frame rate limit of the {@code --max-fps} option or of the options ({@code FPSLimit}) overrides both saved
+     * limits ({@link ClientOptions#findFrameLimitOverride}). While VSync paces the frames, the override is no limit. A hidden client and a
+     * throttled live game override VSync with off, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no
+     * limit.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
-        GraphicsSettings graphics = this.options.getGraphicsSettings();
-        VsyncMode vsync = graphics.getVsync();
-        int limit = graphics.getEffectiveFrameRateLimit();
-        VsyncMode runVsync = this.options.getVsyncOverride();
-        VsyncMode pacingVsync = runVsync == null ? vsync : runVsync;
-        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : runVsync;
-        Integer frameLimitOverride = pacingVsync != VsyncMode.OFF || this.presentThrottle.isActive()
+        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : this.options.findVsyncOverride();
+        Integer frameLimitOverride = this.options.getVsync() != VsyncMode.OFF || this.presentThrottle.isActive()
                                      ? Integer.valueOf(NO_FRAME_LIMIT)
-                                     : this.options.findFrameLimitOverride(this.findDefaultFrameLimit(display.getFrameContext()));
-
-        if (!this.options.isHidden() && display.getVsync() != vsync) {
-            display.setVsync(vsync);
-        }
-
-        if (!this.options.isHidden() && limit != this.appliedFrameRateLimit) {
-            this.applyFrameRateLimit(display, FrameContext.MENU, limit);
-            this.applyFrameRateLimit(display, FrameContext.GAME, limit);
-
-            this.appliedFrameRateLimit = limit;
-        }
+                                     : this.options.findFrameLimitOverride();
 
         if (!Objects.equals(display.findVsyncOverride(), vsyncOverride)) {
             display.setVsyncOverride(vsyncOverride);
@@ -4981,36 +4923,6 @@ public final class Main implements PresentationSink {
         if (!Objects.equals(display.findFrameLimitOverride(), frameLimitOverride)) {
             display.setFrameLimitOverride(frameLimitOverride);
         }
-    }
-
-    /**
-     * Writes the frame rate limit of the graphics options into the display's saved frame limit of a frame context, or returns the limit to its
-     * default when the options set none.
-     *
-     * @param display the engine client's display
-     * @param context the frame context
-     * @param limit   the frame rate limit of the options, {@code 0} for none
-     */
-    private void applyFrameRateLimit(@NotNull ClientDisplay display, @NotNull FrameContext context, int limit) {
-        int frameLimit = limit > 0 ? limit : this.findDefaultFrameLimit(context);
-
-        if (display.getFrameLimit(context) != frameLimit) {
-            display.setFrameLimit(context, frameLimit);
-        }
-    }
-
-    /**
-     * Finds the default frame limit of a frame context: the mod's native limit (the manifest's engine default).
-     *
-     * @param context the frame context
-     * @return the default frame limit, {@code 0} for none
-     */
-    private int findDefaultFrameLimit(@NotNull FrameContext context) {
-        SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
-        SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
-        Integer defaultLimit = definition == null ? null : definition.findDefaultValue();
-
-        return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
     }
 
     /**
@@ -5162,6 +5074,13 @@ public final class Main implements PresentationSink {
         }
 
         return current;
+    }
+
+    /**
+     * @return the client's input method, which shows compositions in the edit controls and the chat line
+     */
+    @NotNull InputMethod getInputMethod() {
+        return this.inputMethod;
     }
 
     /**
@@ -5467,7 +5386,8 @@ public final class Main implements PresentationSink {
                                                this::getSceneTime,
                                                client.getSheetFrameRecords(),
                                                client::getTilesetAssets,
-                                               client.getPlayerColorMode());
+                                               client.getPlayerColorMode(),
+                                               this.inputMethod);
             this.consoleView.setGluText(text.getGluText());
             this.consoleView.setTextLocale(this.getTextLocale());
             this.consoleView.setHotkeyProfile(HotkeyProfile.selectForGame(this.options.getHotkeyProfile(), loadedSession.getGameFlags()),
@@ -9038,29 +8958,36 @@ public final class Main implements PresentationSink {
         }
 
         this.windowModeTime = now;
-        this.glueState.setWindowMode(this.isFullScreen() ? GraphicsSettings.WINDOWED : this.fullscreenMode);
+        this.glueState.setDisplayMode(this.isFullScreen() ? DisplayMode.WINDOWED : this.fullscreenMode);
     }
 
     /**
-     * Applies a changed display mode while retaining the previous window bounds ({@link HostWindow#setDisplayMode}) and selected fullscreen mode.
+     * Overrides the display's saved mode with the display mode of this run only ({@link ClientOptions#findDisplayModeOverride}) and keeps the
+     * fullscreen mode in effect for the window-mode toggle.
      */
-    private void applyWindowMode() {
-        int mode = this.options.isHidden() ? GraphicsSettings.WINDOWED : this.options.getGraphicsSettings().getWindowMode();
-        DisplayMode displayMode = toDisplayMode(mode);
-        HostWindow current = this.requireHostWindow();
+    private void applyDisplayMode() {
+        ClientDisplay display = this.requireSceneClient().getDisplay();
+        DisplayMode override = this.options.findDisplayModeOverride();
 
-        if (displayMode == current.findDisplayMode()) {
-            return;
+        if (display.findDisplayModeOverride() != override) {
+            display.setDisplayModeOverride(override);
         }
 
-        if (mode != GraphicsSettings.WINDOWED) {
+        DisplayMode mode = display.getAppliedDisplayMode();
+
+        if (mode != DisplayMode.WINDOWED) {
             this.fullscreenMode = mode;
         }
+    }
 
-        SceneClient client = this.sceneClient;
+    /**
+     * Applies the window size of the {@code --window} option to the window. The saved size of the engine settings does not change.
+     */
+    private void applyWindowSize() {
+        IntegerPair size = this.options.findWindowSize();
 
-        if (client != null) {
-            client.getDisplay().setDisplayMode(displayMode);
+        if (size != null) {
+            this.requireHostWindow().setWindowedSize(size.getFirst(), size.getSecond());
         }
     }
 
@@ -9693,12 +9620,10 @@ public final class Main implements PresentationSink {
         performance.add("Lighting", (quality == null ? "SD (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
                                     HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
 
-        VsyncMode runVsync = this.options.getVsyncOverride();
-        VsyncMode vsync = runVsync == null ? this.options.getGraphicsSettings().getVsync() : runVsync;
         int frameRateLimit = this.options.getEffectiveFrameRateLimit();
 
         performance.add("Pacing",
-                        "vsync " + (this.options.isHidden() ? "off (hidden)" : vsync.name().toLowerCase(Locale.ROOT)) +
+                        "vsync " + (this.options.isHidden() ? "off (hidden)" : this.options.getVsync().name().toLowerCase(Locale.ROOT)) +
                         ", limit " + (frameRateLimit == 0 ? "none" : frameRateLimit + " fps"),
                         DebugPanel.MUTED_COLOR);
 

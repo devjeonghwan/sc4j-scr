@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
@@ -88,25 +89,26 @@ final class GlueStateOptionsTest {
     }
 
     @Test
-    void set_window_mode_should_leave_a_window_that_a_launch_option_kept(@TempDir @NotNull Path root) throws SettingValuesException {
+    void set_display_mode_should_leave_a_window_that_a_launch_option_kept(@TempDir @NotNull Path root) throws SettingValuesException {
         OptionStore store = ClientLaunchScenario.createStore(Map.of());
 
-        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(root), store, "--window", "640x480");
         GlueState glueState = createGlueState(options);
         long changes = store.getEngineSettings().getChangeCount();
 
-        Assertions.assertEquals(GraphicsSettings.WINDOWED, options.getGraphicsSettings().getWindowMode());
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.getDisplayMode());
 
-        glueState.setWindowMode(GraphicsSettings.WINDOWED_FULLSCREEN);
+        glueState.setDisplayMode(DisplayMode.BORDERLESS);
 
-        Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, options.getGraphicsSettings().getWindowMode());
+        Assertions.assertNull(options.findDisplayModeOverride());
+        Assertions.assertEquals(DisplayMode.BORDERLESS, options.getDisplayMode());
         Assertions.assertEquals(changes, store.getEngineSettings().getChangeCount(), "the setting held the mode already");
 
-        glueState.setWindowMode(GraphicsSettings.WINDOWED);
+        glueState.setDisplayMode(DisplayMode.WINDOWED);
 
-        Assertions.assertEquals(GraphicsSettings.WINDOWED, options.getGraphicsSettings().getWindowMode());
-        Assertions.assertEquals(GraphicsSettings.WINDOWED, store.getWindowMode());
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.getDisplayMode());
+        Assertions.assertEquals(DisplayMode.WINDOWED, store.getEngineSettings().get(EngineSettings.WINDOW_MODE));
     }
 }

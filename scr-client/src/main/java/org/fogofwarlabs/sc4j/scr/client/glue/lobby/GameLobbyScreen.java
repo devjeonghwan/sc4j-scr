@@ -202,11 +202,6 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull String FILE_TRANSFERRING_KEY = "chatFILETRANSFERRING";
 
     /**
-     * The start refusal while a pair of players has no Beacon.Link channel yet; SC4J's own text, the screen has no native one.
-     */
-    private static final @NotNull String NETWORK_CONNECTING = "Waiting until every player is connected to every other player.";
-
-    /**
      * The player name placeholder of the boot confirmation and the join, departure and drop notices.
      */
     private static final @NotNull String NAME_PLACEHOLDER = "%s";
@@ -1598,7 +1593,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         // Over Beacon.Link, wait until every pair of players is connected, directly or through another player.
         if (client != null && !client.getNetwork().isReadyToStart()) {
-            return NETWORK_CONNECTING;
+            return OwnText.PLAYERS_CONNECTING.get(this.getContext().getLocale());
         }
 
         return null;
@@ -1918,7 +1913,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Releases the map preview first.
      */

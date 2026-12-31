@@ -24,7 +24,6 @@ import org.fogofwarlabs.sc4j.scr.render.ui.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.HashMap;
@@ -145,7 +144,6 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final int RECTANGLE_WIDTH_INDEX = 2;
     private static final int RECTANGLE_HEIGHT_INDEX = 3;
 
-    private static final int ALPHA_SHIFT = Byte.SIZE * TINT_CHANNELS;
     private static final int GLUE_TILESET = 0;
     private static final int DYNAMIC_TEXTURE_SCALE = 1;
 
@@ -153,10 +151,6 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final @NotNull String TEXTURE_EXTENSION = ".DDS";
     private static final @NotNull String KEY_SEPARATOR = "#";
     private static final @NotNull String OVERLAY_KEY_MARKER = "#overlay";
-    /**
-     * The folder of the web pages' images ({@link #getWebImage}), also the images' cache key prefix.
-     */
-    private static final @NotNull String WEB_IMAGE_PREFIX = "webui/dist/lib/images/";
 
     /**
      * The glue popup panel art: the whole {@code 360x200} panel is the frame region, a {@code 40x40} sample at {@code (20, 20)} its inside.
@@ -593,14 +587,14 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      */
     @Override
     public @NotNull Image getWebImage(@NotNull String name) throws IOException {
-        String key = WEB_IMAGE_PREFIX + name;
+        String key = WebImageUtils.FOLDER + name;
         Image image = this.images.get(key);
 
         if (image != null) {
             return image;
         }
 
-        InterfaceImageCache.Sprite sprite = this.textures.getImage(key, () -> WebImageUtils.toInterfaceImage(this.readWebImage(name)));
+        InterfaceImageCache.Sprite sprite = this.textures.getImage(key, () -> WebImageUtils.read(this.resources, name));
 
         image = createImageFromSprite(sprite, null);
         this.images.put(key, image);
@@ -619,7 +613,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      * @throws IOException if the image is missing or unreadable
      */
     public @NotNull Image getWebImage(@NotNull String name, int overlay) throws IOException {
-        String key = WEB_IMAGE_PREFIX + name + OVERLAY_KEY_MARKER + Integer.toHexString(overlay);
+        String key = WebImageUtils.FOLDER + name + OVERLAY_KEY_MARKER + Integer.toHexString(overlay);
         Image image = this.images.get(key);
 
         if (image != null) {
@@ -627,25 +621,24 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         }
 
         InterfaceImageCache.Sprite sprite = this.textures.getImage(key, () -> {
-            BufferedImage decoded = this.readWebImage(name);
-            byte[] rgba = new byte[decoded.getWidth() * decoded.getHeight() * OverlayPass.RGBA_BYTES];
+            InterfaceImage decoded = WebImageUtils.read(this.resources, name);
+            byte[] source = decoded.getRgba();
+            byte[] rgba = new byte[source.length];
 
-            for (int pixel = 0; pixel < decoded.getWidth() * decoded.getHeight(); pixel++) {
-                int argb = decoded.getRGB(pixel % decoded.getWidth(), pixel / decoded.getWidth());
-                int alpha = argb >>> ALPHA_SHIFT;
+            for (int offset = 0; offset < source.length; offset += OverlayPass.RGBA_BYTES) {
+                int alpha = source[offset + OverlayPass.RGBA_ALPHA] & CHANNEL_MAXIMUM;
 
                 for (int channel = 0; channel < TINT_CHANNELS; channel++) {
-                    int shift = Byte.SIZE * (TINT_CHANNELS - 1 - channel);
-                    int backdrop = (argb >>> shift & CHANNEL_MAXIMUM) * alpha / CHANNEL_MAXIMUM;
-                    int source = overlay >>> Byte.SIZE * (TINT_CHANNELS - channel) & CHANNEL_MAXIMUM;
+                    int backdrop = (source[offset + channel] & CHANNEL_MAXIMUM) * alpha / CHANNEL_MAXIMUM;
+                    int tint = overlay >>> Byte.SIZE * (TINT_CHANNELS - channel) & CHANNEL_MAXIMUM;
                     int blended = OVERLAY_FACTOR * backdrop <= CHANNEL_MAXIMUM
-                                  ? OVERLAY_FACTOR * backdrop * source / CHANNEL_MAXIMUM
-                                  : CHANNEL_MAXIMUM - OVERLAY_FACTOR * (CHANNEL_MAXIMUM - backdrop) * (CHANNEL_MAXIMUM - source) / CHANNEL_MAXIMUM;
+                                  ? OVERLAY_FACTOR * backdrop * tint / CHANNEL_MAXIMUM
+                                  : CHANNEL_MAXIMUM - OVERLAY_FACTOR * (CHANNEL_MAXIMUM - backdrop) * (CHANNEL_MAXIMUM - tint) / CHANNEL_MAXIMUM;
 
-                    rgba[pixel * OverlayPass.RGBA_BYTES + channel] = (byte) blended;
+                    rgba[offset + channel] = (byte) blended;
                 }
 
-                rgba[pixel * OverlayPass.RGBA_BYTES + OverlayPass.RGBA_ALPHA] = (byte) CHANNEL_MAXIMUM;
+                rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) CHANNEL_MAXIMUM;
             }
 
             return new InterfaceImage(decoded.getWidth(), decoded.getHeight(), rgba);
@@ -655,16 +648,6 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         this.images.put(key, image);
 
         return image;
-    }
-
-    private @NotNull BufferedImage readWebImage(@NotNull String name) throws IOException {
-        BufferedImage decoded = WebImageUtils.read(this.resources.readFile(WEB_IMAGE_PREFIX + name));
-
-        if (decoded == null) {
-            throw Exceptions.newIOException("Unreadable web image {0}", name);
-        }
-
-        return decoded;
     }
 
     /**

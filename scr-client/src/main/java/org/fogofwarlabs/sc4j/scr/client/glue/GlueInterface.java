@@ -639,8 +639,8 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Enters a screen as the current screen: opens it and its dialog, gives the window's text input to its keyboard focus and shows the queued
-     * screen error over it. The empty screen over a game, which no scene of the client's leaves, is left here.
+     * Enters a screen as the current screen: opens it and its dialog and shows the queued screen error over it. The empty screen over a game,
+     * which no scene of the client's leaves, is left here.
      *
      * @param next the screen
      * @throws IOException if the screen's dialog, palette or assets cannot be read
@@ -658,13 +658,11 @@ public final class GlueInterface implements AutoCloseable {
             this.leave(previous);
         }
 
-        next.restoreTextInput();
         this.showScreenError();
     }
 
     /**
-     * Leaves a screen: closes it and its dialog. Another current screen takes the window's text input again, which the left screen turned off
-     * when it closed.
+     * Leaves a screen: closes it and its dialog.
      *
      * @param left the screen
      */
@@ -672,12 +670,8 @@ public final class GlueInterface implements AutoCloseable {
         left.close();
         this.context.closeDialog(left.getLayer());
 
-        GlueScreen current = this.screen;
-
-        if (current == left) {
+        if (this.screen == left) {
             this.screen = null;
-        } else if (current != null) {
-            current.restoreTextInput();
         }
     }
 

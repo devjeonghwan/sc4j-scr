@@ -1,12 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
-import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the display pacing, gamma, window and graphics options of the client. The run's options set them and the launch options given for the
+ * Holds the frame rate limit, the gamma and the graphics options of the client. The run's options set them and the launch options given for the
  * run override them; none of them changes the game speed.
  */
 public final class GraphicsSettings {
@@ -22,19 +20,6 @@ public final class GraphicsSettings {
      * The neutral {@code Gamma} value (factor {@code 1.0}, the identity ramp).
      */
     public static final int DEFAULT_GAMMA = 100;
-
-    /**
-     * The windowed display mode.
-     */
-    public static final int WINDOWED = 0;
-    /**
-     * The default desktop-resolution fullscreen mode.
-     */
-    public static final int WINDOWED_FULLSCREEN = 1;
-    /**
-     * The fullscreen video mode.
-     */
-    public static final int FULLSCREEN = 2;
 
     /**
      * The default frame rate limit value.
@@ -67,7 +52,6 @@ public final class GraphicsSettings {
         return (int) ((float) Math.pow(index / OverlayPass.CHANNEL_MAXIMUM, exponent) * GAMMA_RAMP_MAXIMUM);
     }
 
-    private @NotNull VsyncMode vsync;
     private boolean frameRateLimitEnabled;
     private int frameRateLimit;
 
@@ -78,13 +62,11 @@ public final class GraphicsSettings {
     private boolean originalAspectRatio;
 
     private int gamma;
-    private int windowMode;
 
     /**
-     * Creates a {@link GraphicsSettings} instance with vertical synchronization off and the frame rate limit disabled.
+     * Creates a {@link GraphicsSettings} instance with the frame rate limit disabled.
      */
     public GraphicsSettings() {
-        this.vsync                 = VsyncMode.OFF;
         this.frameRateLimitEnabled = false;
         this.frameRateLimit        = DEFAULT_FRAME_RATE_LIMIT;
 
@@ -94,24 +76,7 @@ public final class GraphicsSettings {
         this.sdFilterMode        = DEFAULT_SD_FILTER_MODE;
         this.originalAspectRatio = false;
 
-        this.gamma      = DEFAULT_GAMMA;
-        this.windowMode = WINDOWED_FULLSCREEN;
-    }
-
-    /**
-     * @return the vertical synchronization mode ({@code VSync})
-     */
-    public @NotNull VsyncMode getVsync() {
-        return this.vsync;
-    }
-
-    /**
-     * Sets the vertical synchronization mode.
-     *
-     * @param vsync the vertical synchronization mode ({@code VSync})
-     */
-    public void setVsync(@NotNull VsyncMode vsync) {
-        this.vsync = vsync;
+        this.gamma = DEFAULT_GAMMA;
     }
 
     /**
@@ -270,26 +235,5 @@ public final class GraphicsSettings {
         }
 
         this.gamma = gamma;
-    }
-
-    /**
-     * @return the display mode ({@code WindowMode}): {@link #WINDOWED}, {@link #WINDOWED_FULLSCREEN} or {@link #FULLSCREEN}
-     */
-    public int getWindowMode() {
-        return this.windowMode;
-    }
-
-    /**
-     * Sets the window display mode.
-     *
-     * @param windowMode the display mode ({@code WindowMode}): {@link #WINDOWED}, {@link #WINDOWED_FULLSCREEN} or {@link #FULLSCREEN}
-     * @throws IllegalArgumentException if the mode is not {@code 0}, {@code 1} or {@code 2}
-     */
-    public void setWindowMode(int windowMode) {
-        if (windowMode < WINDOWED || windowMode > FULLSCREEN) {
-            throw Exceptions.newIllegalArgumentException("WindowMode must be 0, 1 or 2: {0}", windowMode);
-        }
-
-        this.windowMode = windowMode;
     }
 }

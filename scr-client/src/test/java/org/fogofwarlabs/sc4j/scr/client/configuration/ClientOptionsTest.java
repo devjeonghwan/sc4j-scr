@@ -14,7 +14,9 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -90,10 +92,6 @@ final class ClientOptionsTest {
     private static final int CHANGED_SOUND_EFFECTS_VOLUME = 35;
     private static final int CHANGED_GAME_SPEED = 6;
 
-    /**
-     * The native frame limit of a game, the manifest's engine default.
-     */
-    private static final int GAME_FRAME_LIMIT = 300;
     /**
      * The frame rate limit of {@code --max-fps 60}.
      */
@@ -538,13 +536,14 @@ final class ClientOptionsTest {
     void create_should_read_the_window_size_as_a_pair_of_integers() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--window", "640x480");
 
-        Assertions.assertEquals(640, options.getWindowWidth());
-        Assertions.assertEquals(480, options.getWindowHeight());
+        Assertions.assertEquals(new IntegerPair(640, 480), options.findWindowSize());
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "0x480"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "640,480"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "319x240"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "320x239"));
-        Assertions.assertEquals(320, ClientLaunchScenario.createOptions("--window", "320x240").getWindowWidth());
+        Assertions.assertEquals(new IntegerPair(320, 240), ClientLaunchScenario.createOptions("--window", "320x240").findWindowSize());
+        Assertions.assertNull(ClientLaunchScenario.createOptions().findWindowSize());
     }
 
     @Test
@@ -614,7 +613,7 @@ final class ClientOptionsTest {
         store.getOptions().set(ScrOptions.MOUSE_CONFINE, false);
         store.getOptions().set(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
         store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
-        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         Assertions.assertEquals(CHANGED_SOUND_EFFECTS_VOLUME, options.getSoundSettings().getSoundEffectsVolume());
         Assertions.assertEquals(BRIGHT_GAMMA, options.getGraphicsSettings().getGamma());
@@ -622,8 +621,44 @@ final class ClientOptionsTest {
         Assertions.assertEquals(CHANGED_GAME_SPEED, options.getGameSpeed());
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(keys, options.getHotkeys());
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getGraphicsSettings().getVsync());
-        Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, options.getGraphicsSettings().getWindowMode());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getVsync());
+        Assertions.assertEquals(DisplayMode.BORDERLESS, options.getDisplayMode());
+    }
+
+    @Test
+    void create_should_let_a_choice_replace_the_display_values_of_the_launch_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store,
+                                                                   "--window", "640x480", "--vsync", "adaptive");
+
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.findVsyncOverride());
+
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ON);
+
+        Assertions.assertNull(options.findDisplayModeOverride());
+        Assertions.assertNull(options.findVsyncOverride());
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, options.getDisplayMode());
+        Assertions.assertEquals(VsyncMode.ON, options.getVsync());
+    }
+
+    @Test
+    void create_should_keep_the_display_values_of_a_controlled_run_apart_from_the_engine_settings() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ON);
+
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store, "--control", "0");
+
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
+        Assertions.assertEquals(VsyncMode.OFF, options.findVsyncOverride());
+
+        options.getOptionStore().getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, options.findDisplayModeOverride());
+        Assertions.assertEquals(DisplayMode.BORDERLESS, store.getEngineSettings().get(EngineSettings.WINDOW_MODE));
     }
 
     @Test
@@ -635,24 +670,23 @@ final class ClientOptionsTest {
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, fromOptions.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, fromOptions.getAudioSet());
         Assertions.assertNull(fromOptions.getLocale(), "the locale comes from --locale only");
-        Assertions.assertNull(fromOptions.getVsyncOverride());
-        Assertions.assertNull(fromOptions.getFrameRateLimitOverride());
+        Assertions.assertNull(fromOptions.findVsyncOverride());
+        Assertions.assertEquals(144, fromOptions.getEffectiveFrameRateLimit());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
                                                                       "--hd-skin", "default", "--renderer", "sd",
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, store.getEngineSettings().get(EngineSettings.VSYNC), "--vsync applies to the run only");
         Assertions.assertEquals(144, overridden.getGraphicsSettings().getFrameRateLimit(), "--max-fps applies to the run only");
-        Assertions.assertEquals(VsyncMode.OFF, overridden.getVsyncOverride());
-        Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
+        Assertions.assertEquals(VsyncMode.OFF, overridden.findVsyncOverride());
         Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());
         Assertions.assertNull(overridden.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
@@ -667,7 +701,7 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void find_frame_limit_override_should_return_the_default_limit_when_max_fps_is_zero() throws SettingValuesException {
+    void find_frame_limit_override_should_prefer_max_fps_to_the_limit_of_the_options() throws SettingValuesException {
         OptionStore store = ClientLaunchScenario.createStore(SAVED_OPTIONS);
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
@@ -675,9 +709,9 @@ final class ClientOptionsTest {
         ClientOptions limited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", String.valueOf(RUN_FRAME_RATE_LIMIT));
         ClientOptions unlimited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", "0");
 
-        Assertions.assertNull(fromOptions.findFrameLimitOverride(GAME_FRAME_LIMIT));
-        Assertions.assertEquals(RUN_FRAME_RATE_LIMIT, limited.findFrameLimitOverride(GAME_FRAME_LIMIT));
-        Assertions.assertEquals(GAME_FRAME_LIMIT, unlimited.findFrameLimitOverride(GAME_FRAME_LIMIT));
+        Assertions.assertEquals(144, fromOptions.findFrameLimitOverride());
+        Assertions.assertEquals(RUN_FRAME_RATE_LIMIT, limited.findFrameLimitOverride());
+        Assertions.assertNull(unlimited.findFrameLimitOverride(), "--max-fps 0 leaves the limits of the engine settings");
         Assertions.assertEquals(0, unlimited.getEffectiveFrameRateLimit(), "--max-fps 0 throttles nothing");
         Assertions.assertTrue(unlimited.getGraphicsSettings().isFrameRateLimitEnabled(), "--max-fps applies to the run only");
     }

@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
@@ -454,19 +453,5 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
                                                 requireBound(this.deleteButton).setEnabled(false);
                                             }));
-    }
-
-
-    /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
-     * <p>
-     * Text input ends after the inherited resources are released.
-     */
-    @Override
-    public void close() {
-        super.close();
-
-        // Text input ends after the dialog closes; the screen below receives none.
-        InputMethod.setTextInput(false);
     }
 }

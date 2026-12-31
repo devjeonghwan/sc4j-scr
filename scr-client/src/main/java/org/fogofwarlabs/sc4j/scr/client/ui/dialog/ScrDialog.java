@@ -368,12 +368,19 @@ public final class ScrDialog extends UiLayer {
 
     /**
      * Sets the edit control that takes typed text and the composition of the input method: the edit control the dialog's procedure gives the
-     * keyboard focus. The layer's focus stays with the push buttons, as the native default button rule needs ({@link #isButtonFocused}).
+     * keyboard focus. The layer's focus stays with the push buttons, as the native default button rule needs ({@link #isButtonFocused}). A
+     * composition shown in the edit control before ends.
      *
      * @param textInput the edit control, or {@code null} if none takes text
      */
     public void setTextInput(@Nullable EditControl textInput) {
+        EditControl replaced = this.textInput;
+
         this.textInput = textInput;
+
+        if (replaced != null && replaced != textInput) {
+            replaced.handleCompositionCanceled();
+        }
     }
 
     /**

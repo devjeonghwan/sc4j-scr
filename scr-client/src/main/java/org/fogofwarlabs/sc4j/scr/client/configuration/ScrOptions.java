@@ -262,10 +262,6 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<LogLevel> LOG_LEVEL = SettingKey.of("logging.level", LogLevel.class);
     /**
-     * The rolling log file.
-     */
-    public static final @NotNull SettingKey<Boolean> LOG_FILE = SettingKey.of("logging.file", Boolean.class);
-    /**
      * The data folder, as written ({@link InstallLayout#resolveDataDirectory(String)}).
      */
     public static final @NotNull SettingKey<String> DATA_FOLDER = SettingKey.of("paths.data", String.class);
@@ -360,7 +356,6 @@ public final class ScrOptions {
             number(CREATE_GAME_TURN_RATE, "Turn rate", 0, Integer.MAX_VALUE, null),
             text(CREATE_GAME_NAME, "Game name", null, null),
             new EnumSetting<>(LOG_LEVEL.getName(), label("Log level"), null, false, ClientOptions.DEFAULT_LOG_LEVEL, null, LogLevel.class),
-            flag(LOG_FILE, "Log file", ClientOptions.DEFAULT_LOG_FILE),
             text(DATA_FOLDER, "Data folder", FOLDER_PATTERN, null),
             flag(MAP_COMPATIBILITY, "Map compatibility", ClientOptions.DEFAULT_MAP_COMPATIBILITY)
     ));

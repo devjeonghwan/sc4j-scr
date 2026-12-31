@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -141,6 +142,8 @@ final class GlueInterfaceTest {
                  ClientContext client = ClientContext.open(platform, TestWorkUtils.getScope(), window.getGraphicsDevice(),
                                                            layout, access.getPermissions(), access.getNetwork(), installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
+                                                           new InputMethod(() -> null, event -> {
+                                                           }),
                                                            createAudio(mixer),
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);

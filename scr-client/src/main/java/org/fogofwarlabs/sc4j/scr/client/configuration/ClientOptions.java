@@ -39,7 +39,7 @@ public final class ClientOptions {
     /**
      * The defaults of the values that the run's options set as well ({@link ScrOptions}): the HD graphics with HD lighting, the remastered audio,
      * the game speed of the menus, the menu settings of the unit limits and the custom hotkeys, the cursor confined to the window, the strict map
-     * rules, the log threshold and the rolling log file of a visible run.
+     * rules and the log threshold.
      */
     static final @NotNull GraphicsChoice DEFAULT_RENDERER = GraphicsChoice.HD;
     static final boolean DEFAULT_HD_LIGHTING = true;
@@ -50,12 +50,8 @@ public final class ClientOptions {
     static final boolean DEFAULT_MOUSE_CONFINE = true;
     static final boolean DEFAULT_MAP_COMPATIBILITY = false;
     static final @NotNull LogLevel DEFAULT_LOG_LEVEL = LogLevel.INFO;
-    static final boolean DEFAULT_LOG_FILE = true;
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientOptions.class);
-
-    private static final int DEFAULT_WINDOW_WIDTH = 1280;
-    private static final int DEFAULT_WINDOW_HEIGHT = 800;
 
     /**
      * The video memory of a graphics device that is not known yet, as a device that reports none.
@@ -344,9 +340,7 @@ public final class ClientOptions {
         float pointerX = pointer == null ? Float.NaN : (float) pointer.getFirst();
         float pointerY = pointer == null ? Float.NaN : (float) pointer.getSecond();
         String debugLayers = launchOptions.find(ScrLaunchOptions.DEBUG.getKey());
-        IntegerPair window = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
-        int windowWidth = window == null ? DEFAULT_WINDOW_WIDTH : window.getFirst();
-        int windowHeight = window == null ? DEFAULT_WINDOW_HEIGHT : window.getSecond();
+        IntegerPair windowSize = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
         List<String> requestedCommands = launchOptions.find(ScrLaunchOptions.COMMAND.getKey());
         List<String> commands = requestedCommands == null ? List.of() : requestedCommands;
 
@@ -469,16 +463,11 @@ public final class ClientOptions {
         SettingValues values = store.getOptions();
         boolean extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
         boolean customHotkeys = DEFAULT_CUSTOM_HOTKEYS;
-        boolean logFile = !hidden && DEFAULT_LOG_FILE;
         String dataFolder = null;
 
-        // A hidden or controlled run opens no tips at a mission start; a hidden run writes no log file.
+        // A hidden or controlled run opens no tips at a mission start.
         if (hidden || controlled) {
             values.set(ScrOptions.SHOW_TIPS, false);
-        }
-
-        if (hidden) {
-            values.set(ScrOptions.LOG_FILE, false);
         }
 
         try {
@@ -515,7 +504,6 @@ public final class ClientOptions {
 
             extendedUnitLimits = values.get(ScrOptions.EXTENDED_UNIT_LIMITS);
             customHotkeys      = values.get(ScrOptions.CUSTOM_HOTKEYS);
-            logFile            = values.get(ScrOptions.LOG_FILE);
         } catch (RuntimeException exception) {
             LOGGER.warning("OPTIONS IGNORED: {0}", exception.getMessage());
 
@@ -569,7 +557,7 @@ public final class ClientOptions {
                                                   consolePlayer, consoleReplayControls,
                                                   pointerX, pointerY,
                                                   debugLayers,
-                                                  windowWidth, windowHeight,
+                                                  windowSize,
                                                   locale,
                                                   commands,
                                                   meleeGame,
@@ -580,25 +568,24 @@ public final class ClientOptions {
         created.extendedUnitLimits = extendedUnitLimits;
         created.customHotkeys      = customHotkeys;
 
-        created.vsyncOverride          = launchOptions.find(ScrLaunchOptions.VSYNC.getKey());
+        VsyncMode vsync = launchOptions.find(ScrLaunchOptions.VSYNC.getKey());
+
+        created.displayModeOverride    = windowSize != null ? DisplayMode.WINDOWED : store.findRunValue(EngineSettings.WINDOW_MODE);
+        created.vsyncOverride          = vsync != null ? vsync : store.findRunValue(EngineSettings.VSYNC);
         created.frameRateLimitOverride = launchOptions.find(ScrLaunchOptions.MAXIMUM_FPS.getKey());
 
         created.logLevel = logLevel;
-        created.logFile  = logFile;
 
         created.contentScale = contentScale;
 
         created.mapCompatibility = mapCompatibility;
 
-        // The live values: the run's display settings and options first, then only the launch options actually given.
-        created.graphics.setVsync(store.getVsync());
-        created.graphics.setWindowMode(store.getWindowMode());
-
+        // The live values: the run's options first, then only the launch options actually given.
         for (LiveOption<?> option : LIVE_OPTIONS.values()) {
             option.apply(created, values);
         }
 
-        created.applyLaunchOptions(launchOptions, hidden || window != null);
+        created.applyLaunchOptions(launchOptions);
 
         // The menus' later choices apply as they are kept.
         values.addListener(created::applyOption);
@@ -827,6 +814,7 @@ public final class ClientOptions {
     private int gameSpeed;
 
     private final @NotNull GraphicsSettings graphics;
+    private @Nullable DisplayMode displayModeOverride;
     private @Nullable VsyncMode vsyncOverride;
     private @Nullable Integer frameRateLimitOverride;
 
@@ -834,7 +822,6 @@ public final class ClientOptions {
     private final @NotNull InterfaceSettings interfaceSettings;
 
     private @NotNull LogLevel logLevel;
-    private boolean logFile;
 
     private final @NotNull InstallLayout.DataDirectory dataDirectory;
 
@@ -881,8 +868,7 @@ public final class ClientOptions {
 
     private final @Nullable String debugLayers;
 
-    private final int windowWidth;
-    private final int windowHeight;
+    private final @Nullable IntegerPair windowSize;
 
     private final @Nullable String locale;
 
@@ -924,8 +910,7 @@ public final class ClientOptions {
      * @param pointerX              the initial pointer x-coordinate
      * @param pointerY              the initial pointer y-coordinate
      * @param debugLayers           the requested debug layers, or {@code null} when absent
-     * @param windowWidth           the initial window width
-     * @param windowHeight          the initial window height
+     * @param windowSize            the width and the height of the window, or {@code null} for the engine settings' size
      * @param locale                the requested locale, or {@code null} when absent
      * @param commands              the startup commands, copied on construction
      * @param melee                 the game creation options, or {@code null} when absent
@@ -952,7 +937,7 @@ public final class ClientOptions {
                           int consolePlayer, boolean consoleReplayControls,
                           float pointerX, float pointerY,
                           @Nullable String debugLayers,
-                          int windowWidth, int windowHeight,
+                          @Nullable IntegerPair windowSize,
                           @Nullable String locale,
                           @NotNull List<String> commands,
                           @Nullable Melee melee,
@@ -969,6 +954,7 @@ public final class ClientOptions {
         this.gameSpeed          = DEFAULT_GAME_SPEED;
 
         this.graphics               = new GraphicsSettings();
+        this.displayModeOverride    = null;
         this.vsyncOverride          = null;
         this.frameRateLimitOverride = null;
 
@@ -976,7 +962,6 @@ public final class ClientOptions {
         this.interfaceSettings = new InterfaceSettings();
 
         this.logLevel = DEFAULT_LOG_LEVEL;
-        this.logFile  = false;
 
         this.dataDirectory = dataDirectory;
 
@@ -1023,8 +1008,7 @@ public final class ClientOptions {
 
         this.debugLayers = debugLayers;
 
-        this.windowWidth  = windowWidth;
-        this.windowHeight = windowHeight;
+        this.windowSize = windowSize;
 
         this.locale = locale;
 
@@ -1288,17 +1272,10 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the window width in pixels
+     * @return the width and the height of the window of the {@code --window} option, or {@code null} for the size of the engine settings
      */
-    public int getWindowWidth() {
-        return this.windowWidth;
-    }
-
-    /**
-     * @return the window height in pixels
-     */
-    public int getWindowHeight() {
-        return this.windowHeight;
+    public @Nullable IntegerPair findWindowSize() {
+        return this.windowSize;
     }
 
     /**
@@ -1396,54 +1373,60 @@ public final class ClientOptions {
     }
 
     /**
-     * Returns whether the rolling log file is written. The options' {@code logging.file} selects it, defaulting to {@code true} for visible
-     * windows and {@code false} for {@code --hidden} runs.
-     *
-     * @return {@code true} if the rolling log file under {@code logs/} is written, {@code false} otherwise
-     */
-    public boolean isLogFileEnabled() {
-        return this.logFile;
-    }
-
-    /**
-     * @return the current display pacing and graphics options
+     * @return the current frame rate limit, gamma and graphics options
      */
     public @NotNull GraphicsSettings getGraphicsSettings() {
         return this.graphics;
     }
 
     /**
-     * @return the VSync of the {@code --vsync} option for this run only, or {@code null} for the options' VSync
+     * Finds the display mode of this run only: windowed mode for the {@code --window} option until a display mode is chosen in the run, and the
+     * default and the choices of a hidden or controlled run.
+     *
+     * @return the display mode of this run, or {@code null} for the run's engine setting
      */
-    public @Nullable VsyncMode getVsyncOverride() {
+    public @Nullable DisplayMode findDisplayModeOverride() {
+        return this.displayModeOverride;
+    }
+
+    /**
+     * @return the display mode of the run: the one of this run only, otherwise the engine setting's
+     */
+    public @NotNull DisplayMode getDisplayMode() {
+        return this.displayModeOverride != null ? this.displayModeOverride : this.optionStore.getEngineSettings().get(EngineSettings.WINDOW_MODE);
+    }
+
+    /**
+     * Finds the vertical sync of this run only: the one of the {@code --vsync} option until a vertical sync is chosen in the run, and the default
+     * and the choices of a hidden or controlled run.
+     *
+     * @return the vertical sync of this run, or {@code null} for the run's engine setting
+     */
+    public @Nullable VsyncMode findVsyncOverride() {
         return this.vsyncOverride;
     }
 
     /**
-     * Returns the frame rate limit of the {@code --max-fps} option for this run only; {@code 0} turns the options' limit off.
-     *
-     * @return the frame rate limit of the {@code --max-fps} option, or {@code null} for the options' limit
+     * @return the vertical sync of the run: the one of this run only, otherwise the engine setting's
      */
-    public @Nullable Integer getFrameRateLimitOverride() {
-        return this.frameRateLimitOverride;
+    public @NotNull VsyncMode getVsync() {
+        return this.vsyncOverride != null ? this.vsyncOverride : this.optionStore.getEngineSettings().get(EngineSettings.VSYNC);
     }
 
     /**
-     * Finds the frame limit of this run in a frame context: the limit of the {@code --max-fps} option, or the frame context's default limit for
-     * {@code --max-fps 0}, which turns the options' limit off.
+     * Finds the frame limit that applies in place of the engine settings' limits ({@link #getEffectiveFrameRateLimit}).
      *
-     * @param defaultLimit the default frame limit of the frame context, {@code 0} for none
-     * @return the frame limit of this run, or {@code null} for the options' limit
+     * @return the frame limit, or {@code null} for the engine settings' limits
      */
-    public @Nullable Integer findFrameLimitOverride(int defaultLimit) {
-        Integer override = this.frameRateLimitOverride;
+    public @Nullable Integer findFrameLimitOverride() {
+        int limit = this.getEffectiveFrameRateLimit();
 
-        return override == null || override > 0 ? override : Integer.valueOf(defaultLimit);
+        return limit > 0 ? Integer.valueOf(limit) : null;
     }
 
     /**
      * Returns the frame rate limit the run paces its frames with: the {@code --max-fps} option's, otherwise the options'
-     * ({@link GraphicsSettings#getEffectiveFrameRateLimit}).
+     * ({@link GraphicsSettings#getEffectiveFrameRateLimit}). {@code --max-fps 0} turns the options' limit off.
      *
      * @return the frame rate limit the run paces its frames with, {@code 0} for none
      */
@@ -1467,17 +1450,17 @@ public final class ClientOptions {
 
 
     /**
-     * Applies the run's value of an option or engine setting to the live values: the display's vertical sync and window mode, and the options
-     * the client applies while it runs. An unchanged value is applied as well, which restores a live value that a launch option changed. An
-     * option the client reads only at start, or one without a value, is left as it is.
+     * Applies the run's value of an option or engine setting: the display mode and the vertical sync replace those of the launch options, and the
+     * live values take the options the client applies while it runs. An unchanged value is applied as well, which restores a value that a launch
+     * option changed. An option the client reads only at start, or one without a value, is not applied.
      *
      * @param key the key of the option or engine setting
      */
     public void applyOption(@NotNull SettingKey<?> key) {
         if (key.equals(EngineSettings.VSYNC)) {
-            this.graphics.setVsync(this.optionStore.getVsync());
+            this.vsyncOverride = this.optionStore.findRunValue(EngineSettings.VSYNC);
         } else if (key.equals(EngineSettings.WINDOW_MODE)) {
-            this.graphics.setWindowMode(this.optionStore.getWindowMode());
+            this.displayModeOverride = this.optionStore.findRunValue(EngineSettings.WINDOW_MODE);
         } else {
             LiveOption<?> option = LIVE_OPTIONS.get(key);
 
@@ -1505,13 +1488,8 @@ public final class ClientOptions {
      * Applies the launch options given for this run over the live values of the options.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
-     * @param windowed      whether the run keeps a window: a hidden run or a window size on the command line
      */
-    private void applyLaunchOptions(@NotNull SettingValues launchOptions, boolean windowed) {
-        if (windowed) {
-            this.graphics.setWindowMode(GraphicsSettings.WINDOWED);
-        }
-
+    private void applyLaunchOptions(@NotNull SettingValues launchOptions) {
         Boolean smoothTurning = launchOptions.find(ScrLaunchOptions.SMOOTH_TURNING.getKey());
         Boolean shadowStacking = launchOptions.find(ScrLaunchOptions.SHADOW_STACKING.getKey());
         Boolean environmentEffects = launchOptions.find(ScrLaunchOptions.ENVIRONMENT_EFFECTS.getKey());

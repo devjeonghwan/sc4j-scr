@@ -27,7 +27,6 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.control.ControlledGames;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.jetbrains.annotations.NotNull;
@@ -275,7 +274,7 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
      * @implSpec Returns whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt
-     *         ({@link InputMethod#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for the
+     *         ({@link ChatPrompt#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for the
      *         chat prompt through their input procedure ({@link ScrDialog#isTakingText}).
      */
     @Override

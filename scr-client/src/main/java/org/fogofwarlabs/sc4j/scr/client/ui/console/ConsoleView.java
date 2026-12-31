@@ -72,7 +72,6 @@ import org.fogofwarlabs.sc4j.scr.render.ui.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -1034,6 +1033,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The client's player colour mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
      */
     private final @NotNull PlayerColorMode playerColorMode;
+    private final @NotNull InputMethod inputMethod;
 
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
@@ -1053,16 +1053,17 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Creates a {@link ConsoleView} instance.
      *
-     * @param resources  the resources the console reads its dialogs and observer page images from
-     * @param renderer   the client's interface renderer on the client's graphics device
-     * @param fonts      the client's game font set, shared and not closed here
-     * @param cursor     the client's game cursor, shared and not closed here
-     * @param text       the interface strings
-     * @param timers     the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
-     * @param sceneClock the scene clock of the client's frames in milliseconds
-     * @param records    the client's classic frame records of the dialog sheets, shared with the glue
-     * @param tilesets   the client's interface data per tileset, kept for the run
-     * @param colorMode  the client's player colour mode, kept for the run
+     * @param resources   the resources the console reads its dialogs and observer page images from
+     * @param renderer    the client's interface renderer on the client's graphics device
+     * @param fonts       the client's game font set, shared and not closed here
+     * @param cursor      the client's game cursor, shared and not closed here
+     * @param text        the interface strings
+     * @param timers      the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
+     * @param sceneClock  the scene clock of the client's frames in milliseconds
+     * @param records     the client's classic frame records of the dialog sheets, shared with the glue
+     * @param tilesets    the client's interface data per tileset, kept for the run
+     * @param colorMode   the client's player colour mode, kept for the run
+     * @param inputMethod the client's input method, whose language and composition the chat box shows
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
@@ -1073,7 +1074,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets,
-                       @NotNull PlayerColorMode colorMode) {
+                       @NotNull PlayerColorMode colorMode,
+                       @NotNull InputMethod inputMethod) {
         this.assets       = null;
         this.codeColors   = InterfaceText.GAME_CODE_COLORS;
         this.layout       = null;
@@ -1237,6 +1239,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.sceneClock      = sceneClock;
         this.tilesetAssets   = tilesets;
         this.playerColorMode = colorMode;
+        this.inputMethod     = inputMethod;
 
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
@@ -3769,6 +3772,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ControlPainterUtils.drawEditText(this.painter,
                                          this.painter.getControlFontSlot(editDefinition),
                                          edit,
+                                         this.inputMethod,
                                          mode,
                                          editLeft, editControl.getY(),
                                          editControl.getX() + editControl.getWidth() - 1, editControl.getHeight(),
@@ -6025,15 +6029,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
-            BufferedImage image = WebImageUtils.read(this.resources.readFile("webui/dist/lib/images/" + name));
-
-            if (image == null) {
-                throw Exceptions.newIOException("Unreadable observer image {0}", name);
-            }
-
-            return WebImageUtils.toInterfaceImage(image);
-        }).getTexture();
+        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> WebImageUtils.read(this.resources, name)).getTexture();
 
         this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
     }

@@ -96,7 +96,6 @@ final class ScrOptionsTest {
         values.put("game.apmAlertSound", settings.isActionsPerMinuteAlertSoundEnabled());
 
         values.put("logging.level", options.getLogLevel());
-        values.put("logging.file", options.isLogFileEnabled());
         values.put("paths.data", options.getGameDirectory());
         values.put("maps.compatibility", options.isMapCompatibility());
 

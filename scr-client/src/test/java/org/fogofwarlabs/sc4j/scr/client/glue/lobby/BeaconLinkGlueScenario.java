@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -36,6 +37,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -315,6 +317,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             this.client = ClientContext.open(platform, TestWorkUtils.getScope(), device,
                                              layout, access.getPermissions(), access.getNetwork(), this.installation, locale,
                                              new UiLayerStack(), () -> null,
+                                             new InputMethod(() -> null, this::routeComposed),
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundCodecs()),
                                              new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
@@ -507,6 +510,16 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     }
 
     /**
+     * Shows a changed composition of the window's input method in the edit control that takes text, through the layer stack.
+     *
+     * @param text the composed text, without clauses
+     * @return {@code true} if an edit control took the composition, {@code false} otherwise
+     */
+    public boolean compose(@NotNull String text) {
+        return this.client.getLayers().handleInput(InputEvent.createCompositionChanged(new TextComposition(text, 0, 0, 0)));
+    }
+
+    /**
      * Presses and releases a key and draws until the screen settled.
      *
      * @param key the key, for example {@link Key#ENTER}
@@ -540,6 +553,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         if (!taken && pending != null) {
             this.glue.handleInput(pending);
         }
+    }
+
+    /**
+     * Routes a key or a typed character of a composition update past the layers to the glue, as the client does.
+     *
+     * @param event the key event or typed character
+     */
+    private void routeComposed(@NotNull InputEvent event) {
+        this.glue.handleInput(event);
     }
 
     private @Nullable InputEvent takePendingInput() {

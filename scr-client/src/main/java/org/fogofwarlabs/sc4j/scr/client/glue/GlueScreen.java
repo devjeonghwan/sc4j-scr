@@ -767,13 +767,10 @@ public abstract class GlueScreen {
             attached = existing;
             existing.setEditText(edit).detach();
         } else {
-            attached = this.requireDialogState().attach(new EditControl(found, edit));
+            attached = this.requireDialogState().attach(new EditControl(found, edit, this.getContext().getInputMethod()));
         }
 
         this.requireDialogState().setTextInput(attached);
-
-        // Enable the input context for text and input-method composition.
-        InputMethod.setTextInput(true);
 
         return attached;
     }
@@ -788,8 +785,6 @@ public abstract class GlueScreen {
      */
     protected final void setFocusedEdit(@Nullable EditControl edit) {
         this.requireDialogState().setTextInput(edit);
-
-        InputMethod.setTextInput(edit != null);
     }
 
     /**
@@ -1217,17 +1212,6 @@ public abstract class GlueScreen {
         this.getContext().getNavigator().closePopup(closed);
         closed.owner = null;
         this.getContext().closeDialog(closed.getLayer());
-
-        // A popup that took text turned the text input off; this screen's focused edit takes it again.
-        this.restoreTextInput();
-    }
-
-    /**
-     * Sets the window's text input to this screen's keyboard focus: on while an edit control has it, off otherwise. The left screen or popup
-     * turns the text input off when it closes, which is after this screen opened and took the focus ({@link #setEditText}).
-     */
-    final void restoreTextInput() {
-        InputMethod.setTextInput(this.getFocusedEdit() != null);
     }
 
     /**
@@ -1563,6 +1547,7 @@ public abstract class GlueScreen {
         ControlPainterUtils.drawEditText(canvas,
                                          this.getEditFontSlot(canvas, control),
                                          edit.getEditText(),
+                                         this.getContext().getInputMethod(),
                                          EditText.ScrollMode.CARET,
                                          left + inset, top,
                                          left + control.getWidth() - 1 - inset, control.getHeight(),
@@ -1617,7 +1602,8 @@ public abstract class GlueScreen {
 
         if (!hint.isEmpty() && edit.getEditText().getText().isEmpty()) {
             // The hint leaves the input-language mark its room at the right.
-            float markRoom = canvas.measure(lineSlot, ControlPainterUtils.getInputLanguageMark(InputMethod.getInputLanguage())) + FIELD_TEXT_INSET;
+            String mark = ControlPainterUtils.getInputLanguageMark(this.getContext().getInputMethod().getInputLanguage());
+            float markRoom = canvas.measure(lineSlot, mark) + FIELD_TEXT_INSET;
 
             canvas.drawCodeText(lineSlot,
                                 hint,
@@ -1630,6 +1616,7 @@ public abstract class GlueScreen {
         ControlPainterUtils.drawEditText(canvas,
                                          slot,
                                          edit.getEditText(),
+                                         this.getContext().getInputMethod(),
                                          EditText.ScrollMode.CARET,
                                          textLeft, textTop,
                                          textRight, line,
@@ -2223,7 +2210,7 @@ public abstract class GlueScreen {
 
         // Undo input-method insertion when the edit rejects a printable character.
         if (editing == null && !changed && key >= FIRST_PRINTABLE) {
-            InputMethod.rejectInsertion();
+            this.getContext().getInputMethod().rejectInsertion();
         }
 
         if (changed) {
@@ -2285,7 +2272,7 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      */
     public void close() {
         this.closePopup();
@@ -2297,17 +2284,11 @@ public abstract class GlueScreen {
         this.swish.close(this.context.getTimers());
 
         ScrDialog opened = this.runtime;
-        boolean editing = false;
 
         for (Widget control : opened == null ? List.<Widget>of() : opened.getAllWidgets()) {
             if (control instanceof EditControl edit) {
                 edit.getEditText().detach();
-                editing = true;
             }
-        }
-
-        if (editing) {
-            InputMethod.setTextInput(false);
         }
 
         for (ListBox list : this.lists) {

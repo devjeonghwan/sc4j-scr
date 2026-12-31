@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSceneExtraction;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
@@ -135,6 +136,8 @@ final class AddedImageLoadingTest {
                                                            InstallLayout.of(access.getFiles()), access.getPermissions(), access.getNetwork(),
                                                            installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
+                                                           new InputMethod(() -> null, event -> {
+                                                           }),
                                                            null,
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {

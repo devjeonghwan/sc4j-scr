@@ -3,13 +3,13 @@ package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
-import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
@@ -823,14 +823,14 @@ public final class OptionsPopup extends GluePopup {
         Column video = new Column(Tab.VIDEO, CONTENT_LEFT, HALF_WIDTH);
         Column videoChecks = new Column(Tab.VIDEO, CONTENT_LEFT + HALF_WIDTH + COLUMN_GAP, HALF_WIDTH);
 
-        // The display modes are the engine setting's choices, in the order of GraphicsSettings; the page's default is windowed fullscreen.
+        // The display modes are the engine setting's choices, in their order; the page's default is windowed fullscreen.
         video.addComboBoxControl(PREFIX + "video_label_windowMode",
                                  EngineSettings.WINDOW_MODE,
                                  List.of(PREFIX + "video_label_windowMode_windowed",
                                          PREFIX + "video_label_windowMode_windowedFullscreen",
                                          PREFIX + "video_label_windowMode_fullscreen"),
                                  List.copyOf(EngineSettings.WINDOW_MODE_OPTIONS),
-                                 GraphicsSettings.WINDOWED_FULLSCREEN);
+                                 EngineSettings.WINDOW_MODE_OPTIONS.indexOf(DisplayMode.BORDERLESS));
         // The page's frame rate slider covers part of the option's range.
         video.addCheckedSlider(PREFIX + "video_label_fpsCap",
                                ScrOptions.FRAME_RATE_LIMIT_ENABLED,
@@ -1155,7 +1155,7 @@ public final class OptionsPopup extends GluePopup {
         for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
             Option option = entry.getValue();
             // A control is also disabled by the client's state (GlueSettings.isOptionEnabled): Game Speed in a multiplayer
-            // game or a replay, Use Mouse Confine in full screen, Gamma outside WindowMode 2.
+            // game or a replay, Use Mouse Confine in full screen, Gamma outside the fullscreen video mode.
             boolean enabled = (option.enabledBy == NO_CONTROL || this.getBoundControl(option.enabledBy).isChecked()) &&
                               (option.key == null || this.getContext().getSettings().isOptionEnabled(option.key));
 

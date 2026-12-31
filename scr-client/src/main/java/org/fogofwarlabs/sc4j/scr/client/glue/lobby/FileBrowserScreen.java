@@ -636,7 +636,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
 
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Releases the map preview first.
      */

@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
@@ -155,6 +156,13 @@ public final class GlueContext {
      */
     public @NotNull TextClipboard getClipboard() {
         return this.client.getClipboard();
+    }
+
+    /**
+     * @return the client's input method, which shows compositions in the edit controls
+     */
+    public @NotNull InputMethod getInputMethod() {
+        return this.client.getInputMethod();
     }
 
     /**
