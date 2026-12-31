@@ -9,10 +9,18 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ReplaySettings extends GameSettings {
     /**
-     * The offsets of the settings in the game options block.
+     * The offset of the victory condition byte in the game options block.
+     */
+    public static final int VICTORY_CONDITION_OFFSET = 0x08;
+    /**
+     * The offset of the teams option byte in the game options block.
+     */
+    public static final int TEAMS_OFFSET = 0x10;
+
+    /**
+     * The offsets of the other settings in the game options block.
      */
     private static final int SUBTYPE_VALUE_OFFSET = 0x04;
-    private static final int VICTORY_CONDITION_OFFSET = 0x08;
     private static final int RESOURCE_TYPE_OFFSET = 0x09;
     private static final int STANDARD_UNIT_STATS_OFFSET = 0x0A;
     private static final int FOG_OF_WAR_OFFSET = 0x0B;
@@ -20,7 +28,6 @@ public final class ReplaySettings extends GameSettings {
     private static final int FIXED_POSITIONS_OFFSET = 0x0D;
     private static final int RESTRICTION_FLAGS_OFFSET = 0x0E;
     private static final int ALLIES_OFFSET = 0x0F;
-    private static final int TEAMS_OFFSET = 0x10;
     private static final int CHEATS_OFFSET = 0x11;
     private static final int TOURNAMENT_MODE_OFFSET = 0x12;
     private static final int VICTORY_CONDITION_VALUE_OFFSET = 0x13;

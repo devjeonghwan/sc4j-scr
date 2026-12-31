@@ -1321,6 +1321,18 @@ public final class ReplayFile {
     }
 
     /**
+     * Tests whether the replay records a network game: its header holds the start command of one
+     * ({@link ReplayHeaderBuilder#START_COMMAND_OFFSET}) or a teams option, which only a network game starts with.
+     *
+     * @return {@code true} if the replay records a network game, {@code false} otherwise
+     */
+    public boolean isNetworkGame() {
+        return this.header.getSettings().getTeamsEnabled() != 0 ||
+               this.headerSection != null &&
+               Byte.toUnsignedInt(this.headerSection[ReplayHeaderBuilder.START_COMMAND_OFFSET]) == ReplayCommandIds.SAVED_DATA;
+    }
+
+    /**
      * Returns the players' display names: the text of the name table's bytes ({@link #getPlayerNameBytes}).
      *
      * @return twelve names in record order

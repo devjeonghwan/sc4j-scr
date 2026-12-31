@@ -375,8 +375,13 @@ public final class ReplayStartup {
             triggerPlayers[player].setVictoryState(playerOutcomes[player]);
         }
 
+        triggers.setTeamLeaders(this.teamLeaders);
+
         // The active-player walk visits the team leaders only in a multiplayer game; it decides the initially active players.
-        triggers.setTeamLeaders(this.initialization.isMultiplayerSession() ? this.teamLeaders : null);
+        if (!this.initialization.isMultiplayerSession()) {
+            triggers.setTeamWalk(false);
+        }
+
         triggers.initializeClassicPlayerRecords(triggerPlayers);
 
         for (byte[] locations : this.mapLocations) {

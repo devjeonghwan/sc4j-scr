@@ -465,6 +465,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         @Override
         public int readByte(int offset) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
+                return this.triggers.readGameDataByte(offset);
+            }
+
             if (this.fields != null && GameContextFields.isRepresentedOffset(offset)) {
                 return this.fields.readByte(offset);
             }
@@ -475,10 +479,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
             if (this.upgrades != null && PlayerUpgrades.hasContextOffset(offset)) {
                 return this.upgrades.readContextByte(offset);
-            }
-
-            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
-                return this.triggers.readGameDataByte(offset);
             }
 
             if (this.relations != null && PlayerRelations.hasContextOffset(offset)) {
@@ -508,6 +508,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         @Override
         public void writeByte(int offset, int value) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
+                this.triggers.writeGameDataByte(offset, value);
+
+                return;
+            }
+
             if (this.fields != null && GameContextFields.isRepresentedOffset(offset)) {
                 this.fields.writeByte(offset, value);
 
@@ -522,12 +528,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
             if (this.upgrades != null && PlayerUpgrades.hasContextOffset(offset)) {
                 this.upgrades.writeContextByte(offset, value);
-
-                return;
-            }
-
-            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
-                this.triggers.writeGameDataByte(offset, value);
 
                 return;
             }

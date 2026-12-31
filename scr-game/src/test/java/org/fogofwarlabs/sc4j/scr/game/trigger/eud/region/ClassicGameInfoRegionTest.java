@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Checks the live game information block ({@link ClassicGameInfoRegion}) and the settings of the running game that follow it.
@@ -68,8 +73,31 @@ final class ClassicGameInfoRegionTest {
     }
 
     private static @NotNull Game createGame() {
-        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]), 0);
+        return initializeGame(Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]), 0));
+    }
 
+    /**
+     * Creates a game that plays back a replay without commands.
+     *
+     * @param network whether the replay records a network game
+     * @return the created {@link Game} instance
+     * @throws IOException if the replay cannot be created
+     */
+    private static @NotNull Game createPlayback(boolean network) throws IOException {
+        byte[] header = createHeader();
+
+        header[ReplayHeaderBuilder.START_COMMAND_OFFSET] = (byte) (network ? ReplayCommandIds.SAVED_DATA : 0);
+
+        ReplayFile replay = ReplayFile.create(header, List.of(), new byte[0], ReplayWriter.CURRENT_LIMITS, ReplayWriter.encodeVersionBlock(0, 0), 0);
+        GameMap map = new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]);
+        Game game = initializeGame(Game.create(new GameSetup.Builder(null, map, 0).setReplay(replay).build()));
+
+        game.setReplayPlayback(true);
+
+        return game;
+    }
+
+    private static @NotNull Game initializeGame(@NotNull Game game) {
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.setSelection(new UnitSelection(game.getUnitSystem().requireUnitPool(), true, 0, 0));
         game.getGameContext().setGameHeaderSection(createHeader());
@@ -185,6 +213,27 @@ final class ClassicGameInfoRegionTest {
 
         Assertions.assertFalse(game.isTeamGame());
         Assertions.assertEquals(0, game.requireSelection().getTeamSize());
+    }
+
+    @Test
+    void write_byte_should_turn_the_playback_of_a_network_game_alone_into_a_team_game() throws IOException {
+        for (boolean network : new boolean[]{false, true}) {
+            Game game = createPlayback(network);
+            ClassicGameInfoRegion region = createRegion(game, 0);
+            ScrTriggerContext triggers = game.getTriggerContext();
+
+            Assertions.assertNotNull(triggers);
+
+            region.writeByte(ALLIES, 1);
+
+            Assertions.assertNull(triggers.getTeamLeaders(), "Another option leaves the walk as it is.");
+
+            region.writeByte(TEAMS, TWO_TEAMS);
+
+            Assertions.assertEquals(network, game.isTeamGame());
+            Assertions.assertEquals(network ? TWO_TEAM_SIZE : 0, game.requireSelection().getTeamSize());
+            Assertions.assertEquals(network, triggers.getTeamLeaders() != null);
+        }
     }
 
     @Test

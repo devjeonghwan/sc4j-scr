@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -643,14 +644,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Tests whether a game-context offset holds trigger state of this context: the mission objectives, the countdown and elapsed clocks, the
-     * leaderboard, the switches, the locations and the countdown pause.
+     * Tests whether a game-context offset holds trigger state of this context: the team leaders, the mission objectives, the countdown and
+     * elapsed clocks, the leaderboard, the switches, the locations and the countdown pause.
      *
      * @param contextOffset a game-context offset
      * @return {@code true} if the offset holds trigger state of this context, {@code false} otherwise
      */
     public static boolean hasGameDataOffset(int contextOffset) {
-        return (contextOffset >= MISSION_OBJECTIVES_OFFSET && contextOffset < ELAPSED_OFFSET + Integer.BYTES) ||
+        return (contextOffset >= GameStructureView.TEAM_LEADERS_OFFSET && contextOffset < GameStructureView.TEAM_LEADERS_OFFSET + Integer.BYTES) ||
+               (contextOffset >= MISSION_OBJECTIVES_OFFSET && contextOffset < ELAPSED_OFFSET + Integer.BYTES) ||
                (contextOffset >= LEADERBOARD_COMPUTERS_OFFSET && contextOffset < LEADERBOARD_STRING_OFFSET + Integer.BYTES) ||
                (contextOffset >= SWITCHES_OFFSET && contextOffset < COUNTDOWN_PAUSED_OFFSET + Integer.BYTES);
     }
@@ -772,15 +774,17 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Copies the leader slots of the forces so that each slot leads only the first force that names it.
+     * Reads the leader slots of the forces so that each slot leads only the first force that names it.
      *
-     * @param leaders the leader slot of each force
-     * @return the copy, with {@link #NO_TEAM_LEADER} for a force that names the leader of an earlier one
+     * @param slots the leader slot BYTE of each force ({@link #teamLeaderSlots})
+     * @return the leader slot of each force, {@link #NO_TEAM_LEADER} for a force without one or one that names the leader of an earlier force
      */
-    private static int @NotNull [] createDistinctLeaders(int @NotNull [] leaders) {
-        int[] distinctLeaders = leaders.clone();
+    private static int @NotNull [] createDistinctLeaders(int slots) {
+        int[] distinctLeaders = new int[PlayerTable.FORCE_COUNT];
 
-        for (int force = 1; force < distinctLeaders.length; force++) {
+        for (int force = 0; force < distinctLeaders.length; force++) {
+            distinctLeaders[force] = (byte) (slots >>> force * Byte.SIZE);
+
             for (int earlier = 0; earlier < force; earlier++) {
                 if (distinctLeaders[force] == distinctLeaders[earlier]) {
                     distinctLeaders[force] = NO_TEAM_LEADER;
@@ -864,9 +868,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     int currentPlayer;
     int @Nullable [] teamLeaders;
     /**
-     * The leader slots the game started with, or {@code null} without leaders; outside the hash, as they never change.
+     * The leader slot BYTE of each force, force {@code 1} in the lowest, whether the walk visits them or not: those of the game start, all
+     * {@code 0} in a game that started without teams. The hash mixes them while the walk visits them ({@link #teamLeaders}).
      */
-    int @Nullable [] startTeamLeaders;
+    int teamLeaderSlots;
     boolean currentPlayerInitialized;
     @NotNull ScrRunningTrigger @Nullable [] @NotNull [] playerRecords;
     int currentRecordPlayer;
@@ -1016,7 +1021,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationStopFlags           = 0;
         this.currentPlayer                 = 0;
         this.teamLeaders                   = null;
-        this.startTeamLeaders              = null;
+        this.teamLeaderSlots               = 0;
         this.currentPlayerInitialized      = false;
         this.playerRecords                 = null;
         this.currentRecordPlayer           = 0;
@@ -1589,8 +1594,15 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param leaders the leader slot of forces {@code 1}-{@code 4}, a value outside {@code 0}-{@code 7} for none, or {@code null} without leaders
      */
     public void setTeamLeaders(int @Nullable [] leaders) {
-        this.startTeamLeaders = leaders == null ? null : createDistinctLeaders(leaders);
-        this.teamLeaders      = this.startTeamLeaders;
+        int slots = 0;
+
+        for (int force = 0; leaders != null && force < PlayerTable.FORCE_COUNT; force++) {
+            slots |= (leaders[force] & BYTE_MASK) << force * Byte.SIZE;
+        }
+
+        this.teamLeaderSlots = slots;
+
+        this.setTeamWalk(leaders != null);
     }
 
     /**
@@ -1600,13 +1612,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      *                alone, instead of slots {@code 0}-{@code 7}
      */
     public void setTeamWalk(boolean enabled) {
-        if (!enabled) {
-            this.teamLeaders = null;
-
-            return;
-        }
-
-        this.teamLeaders = this.startTeamLeaders == null ? createDistinctLeaders(new int[PlayerTable.FORCE_COUNT]) : this.startTeamLeaders;
+        this.teamLeaders = enabled ? createDistinctLeaders(this.teamLeaderSlots) : null;
     }
 
     /**
@@ -2756,6 +2762,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         return switch (base) {
+            case GameStructureView.TEAM_LEADERS_OFFSET -> this.teamLeaderSlots;
             case COUNTDOWN_OFFSET -> this.countdownTimer;
             case ELAPSED_OFFSET -> this.elapsedClockTicks;
             case LEADERBOARD_COMPUTERS_OFFSET -> this.leaderboardComputers;
@@ -2813,6 +2820,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         switch (base) {
+            case GameStructureView.TEAM_LEADERS_OFFSET -> {
+                this.teamLeaderSlots = value;
+
+                this.setTeamWalk(this.teamLeaders != null);
+            }
             case COUNTDOWN_OFFSET -> this.countdownTimer = value;
             case ELAPSED_OFFSET -> this.elapsedClockTicks = value;
             case LEADERBOARD_COMPUTERS_OFFSET -> this.leaderboardComputers = value;
@@ -3231,14 +3243,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.evaluationStopFlags);
         writer.writeInt(this.currentPlayer);
 
-        if (writer.writePresence(this.teamLeaders)) {
-            writer.writeInts(this.teamLeaders);
-        }
-
-        if (writer.writePresence(this.startTeamLeaders)) {
-            writer.writeInts(this.startTeamLeaders);
-        }
-
+        writer.writeInt(this.teamLeaderSlots);
+        writer.writeBoolean(this.teamLeaders != null);
         writer.writeBoolean(this.currentPlayerInitialized);
         this.writeRecordSnapshot(writer);
         writer.writeInt(this.currentRecordPlayer);
@@ -3317,8 +3323,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationControlsInitialized = reader.readBoolean();
         this.evaluationStopFlags           = reader.readInt();
         this.currentPlayer                 = reader.readInt();
-        this.teamLeaders                   = reader.readBoolean() ? reader.readIntArray() : null;
-        this.startTeamLeaders              = reader.readBoolean() ? reader.readIntArray() : null;
+        this.teamLeaderSlots               = reader.readInt();
+
+        this.setTeamWalk(reader.readBoolean());
 
         this.currentPlayerInitialized = reader.readBoolean();
         this.readRecordSnapshot(reader);

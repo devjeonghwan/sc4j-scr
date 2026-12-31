@@ -630,7 +630,8 @@ public final class ReplayLoaderUtils {
     /**
      * Stores the texts of the map in the game context: the scenario title, the string that the first WORD of the {@code SPRP} section names, and
      * the names of the four forces, the strings of the {@code FORC} section's name WORDs; a force without a name takes its default name, which a
-     * client may replace with a localized one ({@link GameContext#setForceName}).
+     * client may replace with a localized one ({@link GameContext#setForceName}). Each string is stored as its converted text
+     * ({@link MapStringSection#readText}).
      *
      * @param context the game context
      * @param mapFile the map
@@ -642,14 +643,14 @@ public final class ReplayLoaderUtils {
 
         context.setMapTitle(properties == null || properties.length < Short.BYTES
                             ? new byte[0]
-                            : MapStringSection.readString(strings, LittleEndianUtils.readUnsigned16(properties, 0)));
+                            : MapStringSection.readText(strings, LittleEndianUtils.readUnsigned16(properties, 0)));
 
         for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
             int name = LittleEndianUtils.readUnsigned16(forces, FORCE_NAMES + force * Short.BYTES);
 
             context.setForceName(force, name == 0
                                         ? (DEFAULT_FORCE_NAME + (force + 1)).getBytes(StandardCharsets.UTF_8)
-                                        : MapStringSection.readString(strings, name));
+                                        : MapStringSection.readText(strings, name));
         }
     }
 

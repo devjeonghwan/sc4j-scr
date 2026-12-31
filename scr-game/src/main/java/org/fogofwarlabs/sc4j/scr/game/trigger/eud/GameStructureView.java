@@ -35,6 +35,10 @@ public final class GameStructureView implements GameContextBytes {
      */
     public static final int PLAYER_RACES_OFFSET = 0xD0;
     /**
+     * The offset of the leader slot bytes of the four forces ({@link ScrTriggerContext#setTeamLeaders}).
+     */
+    public static final int TEAM_LEADERS_OFFSET = 0xDC;
+    /**
      * The offset of the screen tile WORDs of the local camera (horizontal, then vertical).
      */
     public static final int SCREEN_TILES_OFFSET = 0xE0;

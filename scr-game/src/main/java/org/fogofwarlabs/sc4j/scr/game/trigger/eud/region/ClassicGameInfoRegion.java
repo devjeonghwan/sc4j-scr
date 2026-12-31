@@ -1,10 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -131,7 +128,7 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
         }
 
         if (changed && offset >= OPTIONS) {
-            this.applyOptions();
+            this.game.applyGameOptions();
         }
     }
 
@@ -144,30 +141,5 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
         GameSpeed timing = this.triggers == null ? null : this.triggers.getFrameTiming();
 
         return timing == null || timing.getMultiplayerSession() == 0 ? null : timing;
-    }
-
-    /**
-     * Makes the running game follow the game options of the block.
-     */
-    private void applyOptions() {
-        Game game = this.game;
-
-        game.updateGameSettings();
-
-        if (!(game.getGameSettings() instanceof ReplaySettings settings)) {
-            return;
-        }
-
-        game.setCheatsEnabled(settings.getCheatsEnabled());
-
-        UnitSelection selection = game.getSelection();
-
-        if (selection != null) {
-            selection.setTeamSize(game.isTeamGame() ? StartingUnitLoader.TeamStart.findTeamSize(settings.getTeamsEnabled()) : 0);
-        }
-
-        if (this.triggers != null) {
-            this.triggers.setTeamWalk(settings.getTeamsEnabled() != 0 && this.triggers.getMultiplayerSession() != 0);
-        }
     }
 }

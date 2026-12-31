@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -406,6 +407,31 @@ final class LiveTriggerPresentationTest {
 
         Assertions.assertEquals(1, events.getCount(), "Play WAV is silent while replaying; Display Text has no replay check.");
         assertEvent(events, 0, TEXT_EVENT, 5, 0, 0);
+    }
+
+    @Test
+    void set_next_scenario_stores_the_converted_text_of_the_string() throws UnsupportedEncodingException {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+
+        writeCondition(record, TriggerConditionIds.ALWAYS, 0, 0, 0, 0);
+        writeAction(record, 0, TriggerActionIds.SET_NEXT_SCENARIO, 0, HIGH_WORD | 1, 0, 0, 0, 0, 0);
+        writeAction(record, 1, TriggerActionIds.DISPLAY_TEXT_MESSAGE, 0, 1, 0, 0, 0, 0, TriggerFlags.ACTION_ALWAYS_DISPLAY);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
+
+        ScrTriggerContext context = createContext(createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                                                                          PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE}),
+                                                  records,
+                                                  0,
+                                                  0);
+        MapStringSection strings = new MapStringSection(createStringSection("테란".getBytes("MS949")), false);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.getInterfaceLink().getMessageLines().setMapStringSection(strings);
+
+        runUntilEvents(context, LIVE_GAME, world);
+
+        Assertions.assertArrayEquals("테란".getBytes(StandardCharsets.UTF_8), world.getGameContext().getNextScenario());
     }
 
     @Test

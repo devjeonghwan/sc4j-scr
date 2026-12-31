@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -80,6 +81,7 @@ final class ScrTriggerContextTest {
     private static final int FIRST_LEADER = 5;
     private static final int SECOND_LEADER = 1;
     private static final int FOURTH_LEADER = 3;
+    private static final int WRITTEN_LEADER = 6;
     private static final int NO_LEADER = -1;
     private static final int DEFEATED_PLAYER = SECOND_LEADER;
     /**
@@ -261,6 +263,25 @@ final class ScrTriggerContextTest {
         restored.setTeamWalk(true);
 
         Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}, restored.getTeamLeaders());
+    }
+
+    @Test
+    void write_game_data_byte_should_change_the_team_leaders_the_walk_visits() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+
+        Assertions.assertEquals(FIRST_LEADER, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET));
+        Assertions.assertEquals(0xFF, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2), "A force without a leader reads 0xFF.");
+
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, WRITTEN_LEADER);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, WRITTEN_LEADER, FOURTH_LEADER}, context.getTeamLeaders());
+
+        context.setTeamWalk(false);
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, NO_LEADER);
+
+        Assertions.assertNull(context.getTeamLeaders(), "A write starts no walk.");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save.section;
 
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -81,6 +82,28 @@ public final class GameInformationSection {
         section.put(COMPUTER_RECORDS, (byte) computers);
 
         return section.array();
+    }
+
+    /**
+     * Stores the saved game options into the game information of the started game, which then follows them ({@link Game#applyGameOptions()}). A
+     * game without game information keeps its options.
+     *
+     * @param game    the started game
+     * @param section the section bytes
+     */
+    public static void restoreOptions(@NotNull Game game, byte @NotNull [] section) {
+        byte[] information = game.getGameContext().getGameInformation();
+
+        if (information == null) {
+            return;
+        }
+
+        int options = ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - HEADER_GAME_INFORMATION;
+
+        System.arraycopy(section, GAME_INFORMATION + options,
+                         information, options, ReplayHeaderBuilder.PLAYERS_OFFSET - ReplayHeaderBuilder.GAME_OPTIONS_OFFSET);
+
+        game.applyGameOptions();
     }
 
     /**

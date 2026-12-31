@@ -1066,18 +1066,54 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Tests whether the running game is a team game: its teams option is set, and it is no live game without a multiplayer session.
+     * Makes the running game follow the option bytes of its game information block, which a write or a load changed: the game options
+     * ({@link #updateGameSettings()}), the cheats, the team size of the selections, and, when the teams option changed, the active-player walk
+     * of the triggers ({@link ScrTriggerContext#setTeamWalk}).
+     */
+    public void applyGameOptions() {
+        int previousTeams = this.gameSettings instanceof ReplaySettings previous ? previous.getTeamsEnabled() : 0;
+
+        this.updateGameSettings();
+
+        if (!(this.gameSettings instanceof ReplaySettings settings)) {
+            return;
+        }
+
+        this.setCheatsEnabled(settings.getCheatsEnabled());
+
+        UnitSelection selection = this.getSelection();
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        if (selection != null) {
+            selection.setTeamSize(this.isTeamGame() ? StartingUnitLoader.TeamStart.findTeamSize(settings.getTeamsEnabled()) : 0);
+        }
+
+        if (triggers != null && settings.getTeamsEnabled() != previousTeams) {
+            triggers.setTeamWalk(this.isTeamGame());
+        }
+    }
+
+    /**
+     * Tests whether the running game is a network game: a live game with a multiplayer session, or the playback of a recorded network game
+     * ({@link GameSetup#recordsNetworkGame()}).
+     *
+     * @return {@code true} if the game is a network game, {@code false} otherwise
+     */
+    public boolean isNetworkGame() {
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        return triggers != null && triggers.getMultiplayerSession() != 0 || this.isReplayPlayback() && this.setup.recordsNetworkGame();
+    }
+
+    /**
+     * Tests whether the running game is a team game: a network game ({@link #isNetworkGame()}) whose teams option is set. A game without triggers
+     * is one by its teams option alone.
      *
      * @return {@code true} if the game is a team game, {@code false} otherwise
      */
     public boolean isTeamGame() {
-        if (!(this.gameSettings instanceof ReplaySettings settings) || settings.getTeamsEnabled() == 0) {
-            return false;
-        }
-
-        ScrTriggerContext triggers = this.getTriggerContext();
-
-        return triggers == null || this.isReplayPlayback() || triggers.getMultiplayerSession() != 0;
+        return this.gameSettings instanceof ReplaySettings settings && settings.getTeamsEnabled() != 0 &&
+               (this.getTriggerContext() == null || this.isNetworkGame());
     }
 
     /**

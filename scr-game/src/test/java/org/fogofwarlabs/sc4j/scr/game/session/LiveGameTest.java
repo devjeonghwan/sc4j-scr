@@ -936,12 +936,16 @@ final class LiveGameTest {
 
     @Test
     void network_header_should_hold_the_start_command() throws IOException {
-        byte[] network = ReplayFile.readHeaderSection(new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER).writeReplay(0, 0));
+        byte[] networkReplay = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER).writeReplay(0, 0);
+        byte[] network = ReplayFile.readHeaderSection(networkReplay);
         MeleeGameSetup setup = new MeleeGameSetup(readMapData(), HOST_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
-        byte[] single = ReplayFile.readHeaderSection(new LiveGame(setup, SEED).writeReplay(0, 0));
+        byte[] singleReplay = new LiveGame(setup, SEED).writeReplay(0, 0);
+        byte[] single = ReplayFile.readHeaderSection(singleReplay);
 
         Assertions.assertArrayEquals(new byte[]{0x48, 0x34, 0x12, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8}, readStartCommand(network));
         Assertions.assertArrayEquals(new byte[]{0, 0x34, 0x12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, readStartCommand(single));
+        Assertions.assertTrue(ReplayFile.parse(networkReplay).isNetworkGame());
+        Assertions.assertFalse(ReplayFile.parse(singleReplay).isNetworkGame());
     }
 
     @Test

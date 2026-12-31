@@ -57,9 +57,16 @@ final class ReplayLoaderUtilsTest {
     /**
      * The size of a map of an {@code SPRP} section and a short {@code FORC} section, and the game context offsets of the texts they name.
      */
-    private static final int MAP_TEXTS_SIZE = 30;
+    private static final int MAP_TEXTS_SIZE = 32;
     private static final int MAP_TITLE_OFFSET = 0xD50;
     private static final int FORCE_NAMES_OFFSET = 0xE4CC;
+
+    /**
+     * The names of a map in the Korean code page, and the size of its string section.
+     */
+    private static final @NotNull String LEGACY_TITLE = "테란";
+    private static final @NotNull String LEGACY_FORCE_NAME = "저그";
+    private static final int LEGACY_STRINGS_SIZE = 16;
 
     /**
      * The header fields the fixture replay writes beside the ones {@link ReplayHeaderBuilder} names.
@@ -605,6 +612,27 @@ final class ReplayLoaderUtilsTest {
         Assertions.assertEquals("North", readContextText(context, FORCE_NAMES_OFFSET));
         Assertions.assertEquals("Force 2", readContextText(context, FORCE_NAMES_OFFSET + GameContext.FORCE_NAME_SIZE));
         Assertions.assertEquals("Force 4", readContextText(context, FORCE_NAMES_OFFSET + 3 * GameContext.FORCE_NAME_SIZE));
+    }
+
+    @Test
+    void store_map_texts_should_convert_legacy_names_and_mark_missing_ones() throws IOException {
+        ByteBuffer map = ByteBuffer.allocate(MAP_TEXTS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer strings = ByteBuffer.allocate(LEGACY_STRINGS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        // String 1 is a Korean title and string 2 a Korean force name, both CP949; force 2 names a string the map does not have.
+        strings.putShort((short) 2).putShort((short) 6).putShort((short) 11);
+        strings.put(LEGACY_TITLE.getBytes("MS949")).put((byte) 0).put(LEGACY_FORCE_NAME.getBytes("MS949"));
+
+        putSection(map, ChkFile.SCENARIO_PROPERTIES_SECTION, new byte[]{1, 0, 0, 0});
+        putSection(map, ChkFile.FORCE_SECTION, new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 9, 0});
+
+        GameContext context = new GameContext(null, new GameMap(1, 1, 0, new int[1]));
+
+        ReplayLoaderUtils.storeMapTexts(context, ChkFile.parseTolerant(map.array()), new MapStringSection(strings.array(), false));
+
+        Assertions.assertEquals(LEGACY_TITLE, readContextText(context, MAP_TITLE_OFFSET));
+        Assertions.assertEquals(LEGACY_FORCE_NAME, readContextText(context, FORCE_NAMES_OFFSET));
+        Assertions.assertEquals("<MISSING>", readContextText(context, FORCE_NAMES_OFFSET + GameContext.FORCE_NAME_SIZE));
     }
 
     @Test
