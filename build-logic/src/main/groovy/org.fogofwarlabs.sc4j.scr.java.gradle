@@ -71,12 +71,13 @@ tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { task ->
     }
 }
 
-// installMod copies the mod jar into an existing install: the development install build/dev-install of the included engine build, else
-// the Gradle property sc4j.install (the mod plugin's default).
+// The install of installMod and run is the development install build/dev-install of the included engine build when it exists, else the Gradle
+// property sc4j.install (the mod plugin's default). Without an install installMod fails and run uses build/sc4j-run.
 pluginManager.withPlugin('org.fogofwarlabs.sc4j.mod') {
     def engineBuild = gradle.includedBuilds.find { build -> build.name == 'sc4j' }
-    if (engineBuild != null) {
-        sc4jMod.install = new File(engineBuild.projectDir, 'build/dev-install')
+    def developmentInstall = engineBuild == null ? null : new File(engineBuild.projectDir, 'build/dev-install')
+    if (developmentInstall != null && developmentInstall.isDirectory()) {
+        sc4jMod.install = developmentInstall
     }
     def install = sc4jMod.install
     gradle.taskGraph.whenReady { graph ->
@@ -87,8 +88,7 @@ pluginManager.withPlugin('org.fogofwarlabs.sc4j.mod') {
                                           'engine checkout ../sc4j first.')
             }
             if (!folder.isDirectory()) {
-                throw new GradleException('installMod needs an SC4J install, but ' + folder + ' does not exist: run devInstall in the engine ' +
-                                          'checkout first.')
+                throw new GradleException('installMod needs an SC4J install, but ' + folder + ' does not exist.')
             }
         }
     }
