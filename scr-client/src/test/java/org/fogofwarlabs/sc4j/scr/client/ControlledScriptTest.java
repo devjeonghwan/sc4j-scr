@@ -317,7 +317,7 @@ final class ControlledScriptTest {
         this.startGame(directory);
 
         this.scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
-        this.scenario.getControl().release();
+        this.scenario.getControl().resume();
         this.scenario.runFrames(() -> this.scenario.getMain().session == null);
 
         Assertions.assertEquals(this.evaluate("control.getTick()"), this.evaluate("memory.read(" + FRAME_COUNTER_ADDRESS + ")"));

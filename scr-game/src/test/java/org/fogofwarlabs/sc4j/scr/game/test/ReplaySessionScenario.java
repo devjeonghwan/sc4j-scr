@@ -277,7 +277,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
             this.session       = new RollbackSession(start.getSimulation(), sessionInputs -> new PeerInputs(this, groups, sessionInputs),
                                                      network.getTransport(peers.get(index)), types,
                                                      SessionRoster.of(peers, players, peers.get(index)), RULES,
-                                                     new FixedPolicy(CHOICES.get(index)), InputPrediction.NO_COMMANDS, null, null);
+                                                     new FixedPolicy(CHOICES.get(index)), InputPrediction.NO_COMMANDS, new NetworkEvents());
 
             this.confirmedHashes = new ArrayList<>();
             this.placed          = new boolean[groups.getCount()];
@@ -486,7 +486,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
             peers.add(new LockstepPeer(index));
         }
 
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, TIMEOUTS, LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, TIMEOUTS, LINK_SEED);
 
         for (int source = 0; source < peers.size(); source++) {
             for (int target = 0; target < peers.size(); target++) {

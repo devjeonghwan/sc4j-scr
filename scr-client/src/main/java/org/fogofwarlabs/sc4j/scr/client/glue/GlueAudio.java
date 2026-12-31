@@ -13,8 +13,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -308,24 +306,14 @@ public final class GlueAudio implements AutoCloseable {
     }
 
     /**
-     * Queues 16-bit PCM on a stream at full volume; empty samples are ignored.
+     * Queues a sound on a stream at full volume.
      *
-     * @param stream     the stream of {@link #openStream}
-     * @param samples    little-endian signed 16-bit samples, interleaved
-     * @param channels   {@code 1} or {@code 2}
-     * @param sampleRate the sample rate in hertz
+     * @param stream the stream of {@link #openStream}
+     * @param sound  the sound
      * @throws IllegalStateException if a device operation fails
      */
-    public void queueStream(@NotNull AudioStream stream, byte @NotNull [] samples, int channels, int sampleRate) {
-        if (samples.length == 0) {
-            return;
-        }
-
-        short[] pcm = new short[samples.length / Short.BYTES];
-
-        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
-
-        stream.queue(new SoundClip(sampleRate, channels, pcm), ClientAudio.getGain(FULL_VOLUME));
+    public void queueStream(@NotNull AudioStream stream, @NotNull SoundClip sound) {
+        stream.queue(sound, ClientAudio.getGain(FULL_VOLUME));
     }
 
     /**

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
@@ -241,13 +242,16 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Registers the camera's slash commands in a registry.
+     * Registers the camera's slash commands in a registry. A command moves the camera only while the game does not block the camera hotkeys.
      *
      * @param registry the registry of the client's commands
      */
     @Override
     public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
-        new org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(this.getCamera(), this.scroll).register(registry);
+        Camera camera = this.getCamera();
+        CameraControl jumpCamera = new LockableCameraControl(camera, () -> this.host.isCameraInputBlocked(ScrCameraInput.HOTKEYS));
+
+        new org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(camera, jumpCamera, this.scroll).register(registry);
         CameraCommands.register(registry, this.commandTarget);
     }
 

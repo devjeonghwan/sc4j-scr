@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
+import org.fogofwarlabs.sc4j.engine.app.scene.ShownSession;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -9,12 +9,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows the loaded game on the stage of the engine client ({@link GameStage}) and measures it in the client's profile ({@link SceneSession}). It
+ * Shows the loaded game on the stage of the engine client ({@link GameStage}) and measures it in the client's profile ({@link ShownSession}). It
  * reports the ends that the stage does not find itself, or finds without the SC:R details ({@link ScrSimulationEndUtils}).
  */
 final class ClientStage {
     private final @NotNull GameStage stage;
-    private final @NotNull SceneSession sceneSession;
+    private final @NotNull ShownSession shownSession;
 
     /**
      * The session of the loaded game, or {@code null} without a game.
@@ -32,7 +32,7 @@ final class ClientStage {
      */
     ClientStage(@NotNull SceneClient client) {
         this.stage        = client.getStage();
-        this.sceneSession = new SceneSession(client);
+        this.shownSession = new ShownSession(client);
 
         this.session = null;
         this.ended   = false;
@@ -69,7 +69,7 @@ final class ClientStage {
         SimulationPacer pacer = loaded == null ? null : loaded.findActivePacer();
 
         if (gameSession != null && pacer != null && (!this.ended || this.stage.findSession() != null)) {
-            this.sceneSession.openShared(gameSession, pacer);
+            this.shownSession.openShared(gameSession, pacer);
         }
     }
 
@@ -120,7 +120,7 @@ final class ClientStage {
      * Ends the measurement of the loaded game with the report of the profile's session. The game stays on the stage.
      */
     void endProfile() {
-        this.sceneSession.getProfile().end();
+        this.shownSession.getProfile().end();
     }
 
     /**
@@ -129,6 +129,6 @@ final class ClientStage {
     void leave() {
         this.session = null;
 
-        this.sceneSession.close();
+        this.shownSession.close();
     }
 }

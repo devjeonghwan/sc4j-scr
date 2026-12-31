@@ -186,7 +186,7 @@ final class ControlledGameEndTest {
 
             Assertions.assertSame(session, scenario.getMain().session, "the box stays open while the client time is held");
 
-            scenario.getControl().release();
+            scenario.getControl().resume();
             scenario.runFrames(() -> scenario.getMain().session == null);
 
             Assertions.assertFalse(session.isClosed());

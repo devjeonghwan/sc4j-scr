@@ -258,7 +258,7 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            return audio.getMixer().createMusicChannel(audio.getMusicBus());
+            return audio.getMixer().createMusicChannel(audio.getMusicBus(), Runnable::run);
         } catch (RuntimeException exception) {
             LOGGER.warning("MUSIC DISABLED: " + exception.getMessage());
 

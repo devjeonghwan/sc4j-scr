@@ -446,7 +446,7 @@ public final class SessionMapGameScenario {
                                                                       @NotNull TransportTimeouts timeouts, long linkSeed,
                                                                       @NotNull PeerSetup setup) throws IOException {
         return startMeleeOverLinks(gameData, mapPath, playerIds, seed, gameName, createFixedRules(), createFixedPolicies(choices),
-                                   peers -> new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, timeouts, linkSeed), setup);
+                                   peers -> new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, timeouts, linkSeed), setup);
     }
 
     /**
@@ -1040,11 +1040,13 @@ public final class SessionMapGameScenario {
             ReplayRuntime runtime = startRuntime(gameData, live, mapPath, peerSession, index, peerSetup);
             ScrSessionLoop loop = new ScrSessionLoop(live, runtime, peerIds);
 
+            live.getNetworkEvents().addDepartureListener(loop);
+
             peerSession.session = new RollbackSession(runtime.getSimulation(), loop, transports.apply(peers.get(index)),
                                                       Objects.requireNonNull(runtime.getCommandTypes()),
                                                       createRoster(live, runtime.getGame(), peers, ids, peers.get(index)),
                                                       rules, policies.get(index), InputPrediction.NO_COMMANDS,
-                                                      live.getNetworkEvents(), loop);
+                                                      live.getNetworkEvents());
 
             runtime.getSimulation().setRecorder(loop);
             this.peers.add(new Peer(live, runtime, peerSession.session));
