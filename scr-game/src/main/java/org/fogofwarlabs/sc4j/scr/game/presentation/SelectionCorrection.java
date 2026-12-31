@@ -75,7 +75,7 @@ public final class SelectionCorrection implements LocalSnapshotContributor {
      * @param count the number of selection commands in the sent turn
      */
     public void onTurnSent(int count) {
-        this.sentCommands   += count - this.queuedCommands;
+        this.sentCommands += count - this.queuedCommands;
         this.queuedCommands = 0;
     }
 

@@ -559,11 +559,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.random        = null;
         this.runtimeRandom = setup.getRuntimeRandom();
 
-        this.rulesVersion   = setup.getRulesVersion();
-        this.gameSettings   = null;
-        this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
-        this.replayFlag     = 0;
-        this.playerSlots    = null;
+        this.rulesVersion  = setup.getRulesVersion();
+        this.gameSettings  = null;
+        this.cheatsEnabled = setup.getCheatsEnabled() == CHEATS_PERMITTED;
+        this.replayFlag    = 0;
+        this.playerSlots   = null;
 
         this.engineGame      = null;
         this.bulletAllocator = null;
