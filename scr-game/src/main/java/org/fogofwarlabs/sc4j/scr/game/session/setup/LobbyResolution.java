@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -724,6 +725,26 @@ public final class LobbyResolution {
     }
 
     /**
+     * Finds the first open slot of a map's lobby before a player takes a slot. A lobby that keeps the slot types of the map has the slots of type
+     * {@link #TYPE_OPEN} open; every other lobby opens each slot whose type lets a player or a unit owner take it, a computer's included.
+     *
+     * @param owners    the slot types of the map ({@code OWNR}), or {@code null} without the section
+     * @param typesKept whether the lobby keeps the slot types of the map, as Use Map Settings and a saved game do
+     * @return the slot, or {@code -1} if no slot is open
+     */
+    public static int findFirstOpenSlot(byte @Nullable [] owners, boolean typesKept) {
+        for (int slot = 0; owners != null && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && slot < owners.length; slot++) {
+            int type = Byte.toUnsignedInt(owners[slot]);
+
+            if (type == TYPE_OPEN || (!typesKept && type >= PlayerTypes.RESCUE_PASSIVE && type <= PlayerTypes.NEUTRAL)) {
+                return slot;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
      * Finds the leader of a team game's force: its human or computer with the lowest unsigned network player ID, the lowest slot on a
      * tie. The leader's slot owns the force's base, and the force's humans command it.
      *
@@ -774,6 +795,118 @@ public final class LobbyResolution {
         }
 
         return commandSlots;
+    }
+
+    /**
+     * Rebuilds the races of a team game's room slots after the random races, from the resolved race of every player and the game seed. The
+     * room's choices are not known: a human and the computer of a force each chose their race or a random one, and an open slot draws its race.
+     * Of the choices whose random races ({@link #resolveRandomRaces}) give every player its resolved race, the one with the most random
+     * computers counts, and among those the one with the fewest random humans; without such a choice every player chose its race.
+     *
+     * @param type the lobby types of the eight room slots; a computer holds every slot of its force
+     * @param race the resolved races of the eight room slots: a human's own, and its computer's in every slot of a force; the race of another
+     *             slot is not read
+     * @param team the forces of the eight room slots
+     * @param seed the game seed
+     * @return the eight room slot races
+     */
+    public static int @NotNull [] rebuildTeamSlotRaces(int @NotNull [] type, int @NotNull [] race, int @NotNull [] team, int seed) {
+        List<Integer> choosers = new ArrayList<>();
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            if (findChoosingSlot(slot, type, team) == slot) {
+                choosers.add(slot);
+            }
+        }
+
+        int[] rebuilt = resolveTeamChoice(choosers, 0, type, race, team, seed);
+        int rebuiltRank = rankTeamChoice(choosers, 0, type);
+
+        for (int choice = 1; choice < 1 << choosers.size(); choice++) {
+            int rank = rankTeamChoice(choosers, choice, type);
+
+            if (rank >= rebuiltRank) {
+                continue;
+            }
+
+            int[] races = resolveTeamChoice(choosers, choice, type, race, team, seed);
+
+            if (choosers.stream().allMatch(slot -> races[slot] == race[slot])) {
+                rebuilt     = races;
+                rebuiltRank = rank;
+            }
+        }
+
+        return rebuilt;
+    }
+
+    /**
+     * Ranks one choice of a team game's players ({@link #rebuildTeamSlotRaces}): a computer with a chosen race counts more than every human with
+     * a random one.
+     *
+     * @param choosers the slots whose player chooses a race
+     * @param choice   the choices, one bit per chooser: set for a random race
+     * @return the rank, the lowest first
+     */
+    private static int rankTeamChoice(@NotNull List<Integer> choosers, int choice, int @NotNull [] type) {
+        int rank = 0;
+
+        for (int index = 0; index < choosers.size(); index++) {
+            boolean random = (choice >>> index & 1) != 0;
+
+            if (type[choosers.get(index)] == TYPE_COMPUTER) {
+                rank += random ? 0 : PlayerTable.PLAYABLE_PLAYER_SLOTS + 1;
+            } else {
+                rank += random ? 1 : 0;
+            }
+        }
+
+        return rank;
+    }
+
+    /**
+     * Resolves the room slot races of one choice of a team game's players ({@link #rebuildTeamSlotRaces}).
+     *
+     * @param choosers the slots whose player chooses a race
+     * @param choice   the choices, one bit per chooser: set for a random race
+     * @return the eight room slot races
+     */
+    private static int @NotNull [] resolveTeamChoice(@NotNull List<Integer> choosers, int choice,
+                                                     int @NotNull [] type, int @NotNull [] race, int @NotNull [] team, int seed) {
+        int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int slot = 0; slot < races.length; slot++) {
+            int chooser = choosers.indexOf(findChoosingSlot(slot, type, team));
+
+            races[slot] = chooser < 0 || (choice >>> chooser & 1) != 0 ? RACE_RANDOM : race[slot];
+        }
+
+        resolveRandomRaces(new LcgRandom(seed), type, races, team, true);
+
+        return races;
+    }
+
+    /**
+     * Finds the slot whose player chooses the race of a team game's room slot: a human's own slot and the first slot of a computer's force.
+     *
+     * @return the slot, or {@code -1} for a slot without a player
+     */
+    private static int findChoosingSlot(int slot, int @NotNull [] type, int @NotNull [] team) {
+        if (type[slot] == PlayerTypes.HUMAN) {
+            return slot;
+        }
+
+        if (type[slot] != TYPE_COMPUTER) {
+            return -1;
+        }
+
+        int first = 0;
+
+        while (type[first] != TYPE_COMPUTER || team[first] != team[slot]) {
+            first++;
+        }
+
+        return first;
     }
 
     /**

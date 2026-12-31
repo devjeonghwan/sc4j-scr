@@ -507,7 +507,7 @@ public final class ReplayLoaderUtils {
 
     /**
      * Creates the team starting-unit inputs of a team game: the force leaders own the bases, whose workers take the lobby slot races of a live
-     * game, else those the replay keeps ({@link ReplayFile#getTeamSlotRaces}), else those rebuilt from the placed records
+     * game, else those the replay keeps ({@link ReplayFile#getTeamSlotRaces}), else those rebuilt from the placed records and the seed
      * ({@link #rebuildTeamSlotRaces}).
      *
      * @param replay        the replay or the live game's recording
@@ -529,9 +529,9 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Rebuilds the lobby slot races of a team game from its placed records, for a replay that does not keep them: the lobby slots of force
-     * {@code f} start at {@code (f - 1) * size}, and the force's humans and computers fill them in ascending unsigned player id order, starting
-     * over from the first while slots remain. A force without players keeps its records' races.
+     * Rebuilds the lobby slot races of a team game from its placed records and its seed ({@link LobbyResolution#rebuildTeamSlotRaces}), for a
+     * replay that does not keep them. The lobby slots of force {@code f} start at {@code (f - 1) * size}: the force's humans fill them in
+     * ascending unsigned player id order and leave the rest open, a computer fills all of them, and a force without players leaves them open.
      *
      * @param header the game header
      * @param teams  the team count
@@ -540,37 +540,50 @@ public final class ReplayLoaderUtils {
      */
     private static int @NotNull [] rebuildTeamSlotRaces(@NotNull ReplayHeader header, int teams) {
         int size = StartingUnitLoader.TeamStart.resolveTeamSize(teams);
+        int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        int[] forces = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            races[slot] = header.getPlayers().get(slot).getRace();
-        }
+        Arrays.fill(types, LobbyResolution.TYPE_OPEN);
 
         for (int force = PlayerTable.FIRST_FORCE; force <= teams; force++) {
-            List<ReplayHeader.ReplayPlayer> members = new ArrayList<>();
+            List<ReplayHeader.ReplayPlayer> humans = new ArrayList<>();
+            ReplayHeader.ReplayPlayer computer = null;
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                 ReplayHeader.ReplayPlayer player = header.getPlayers().get(slot);
 
-                if (player.getTeam() == force && (player.getType() == PlayerTypes.HUMAN || player.getType() == PlayerTypes.COMPUTER)) {
-                    members.add(player);
+                if (player.getTeam() != force) {
+                    continue;
+                }
+
+                if (player.getType() == PlayerTypes.HUMAN) {
+                    humans.add(player);
+                } else if (player.getType() == PlayerTypes.COMPUTER) {
+                    computer = player;
                 }
             }
 
-            if (members.isEmpty()) {
-                continue;
-            }
-
-            members.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
+            humans.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
 
             int first = size * (force - PlayerTable.FIRST_FORCE);
 
             for (int position = 0; position < size && first + position < PlayerTable.PLAYABLE_PLAYER_SLOTS; position++) {
-                races[first + position] = members.get(position % members.size()).getRace();
+                int slot = first + position;
+
+                forces[slot] = force;
+
+                if (position < humans.size()) {
+                    types[slot] = PlayerTypes.HUMAN;
+                    races[slot] = humans.get(position).getRace();
+                } else if (humans.isEmpty() && computer != null) {
+                    types[slot] = LobbyResolution.TYPE_COMPUTER;
+                    races[slot] = computer.getRace();
+                }
             }
         }
 
-        return races;
+        return LobbyResolution.rebuildTeamSlotRaces(types, races, forces, (int) header.getRandomSeed());
     }
 
     /**

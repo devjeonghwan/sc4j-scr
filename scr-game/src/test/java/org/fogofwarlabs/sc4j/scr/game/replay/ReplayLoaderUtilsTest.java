@@ -143,9 +143,8 @@ final class ReplayLoaderUtilsTest {
     private static final int THIRD_TEAM_SLOT = 7;
     private static final int FOURTH_TEAM_SLOT = 2;
     /**
-     * The workers of a team base, and the base's workers of each race of a team of two different races.
+     * The workers of each race of a team base whose two room slots have different races.
      */
-    private static final int TEAM_WORKERS = 4;
     private static final int TEAM_WORKERS_PER_RACE = 2;
     /**
      * The room slot races the playback of {@link GameTestResources#REPLAY_TEAM_MELEE} is given instead of the ones of the game: the first
@@ -158,10 +157,10 @@ final class ReplayLoaderUtilsTest {
             ScrRaceIds.ZERG, ScrRaceIds.ZERG
     };
     /**
-     * The frames both recordings of {@link GameTestResources#REPLAY_TEAM_MELEE} are played to, past the first orders of both teammates and the
-     * leader's first Pylon.
+     * The frames both recordings of {@link GameTestResources#REPLAY_TEAM_MELEE} are played to, past the first Zealot of the first team's
+     * first Gateway.
      */
-    private static final int TEAM_MELEE_FRAMES = 2000;
+    private static final int TEAM_MELEE_FRAMES = 4000;
 
     /**
      * The most corpus replays the corpus tests read, and the replay file name extension.
@@ -628,11 +627,14 @@ final class ReplayLoaderUtilsTest {
             Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, TEAM_LEADER_SLOT, ScrUnitIds.TERRAN_SCV), resource);
 
             Assertions.assertEquals(1, countStartingUnits(state, SECOND_TEAM_SLOT, ScrUnitIds.ZERG_HATCHERY), resource);
-            Assertions.assertEquals(TEAM_WORKERS, countStartingUnits(state, SECOND_TEAM_SLOT, ScrUnitIds.ZERG_DRONE), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, SECOND_TEAM_SLOT, ScrUnitIds.ZERG_DRONE), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, SECOND_TEAM_SLOT, ScrUnitIds.PROTOSS_PROBE), resource);
             Assertions.assertEquals(1, countStartingUnits(state, THIRD_TEAM_SLOT, ScrUnitIds.TERRAN_COMMAND_CENTER), resource);
-            Assertions.assertEquals(TEAM_WORKERS, countStartingUnits(state, THIRD_TEAM_SLOT, ScrUnitIds.TERRAN_SCV), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, THIRD_TEAM_SLOT, ScrUnitIds.TERRAN_SCV), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, THIRD_TEAM_SLOT, ScrUnitIds.ZERG_DRONE), resource);
             Assertions.assertEquals(1, countStartingUnits(state, FOURTH_TEAM_SLOT, ScrUnitIds.ZERG_HATCHERY), resource);
-            Assertions.assertEquals(TEAM_WORKERS, countStartingUnits(state, FOURTH_TEAM_SLOT, ScrUnitIds.ZERG_DRONE), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, FOURTH_TEAM_SLOT, ScrUnitIds.ZERG_DRONE), resource);
+            Assertions.assertEquals(TEAM_WORKERS_PER_RACE, countStartingUnits(state, FOURTH_TEAM_SLOT, ScrUnitIds.PROTOSS_PROBE), resource);
 
             for (StartingUnitLoader.Creation creation : state.getStartingUnitCreations()) {
                 Assertions.assertNotEquals(TEAMMATE_SLOT, creation.getOwner(), resource + ": the teammate owns no starting unit");
@@ -670,7 +672,7 @@ final class ReplayLoaderUtilsTest {
         List<String> units = playTeamMeleeUnits(GameTestResources.REPLAY_TEAM_MELEE);
 
         Assertions.assertEquals(units, playTeamMeleeUnits(GameTestResources.REPLAY_TEAM_MELEE_NATIVE_CLIENT));
-        Assertions.assertTrue(units.stream().anyMatch(unit -> unit.startsWith(TEAM_LEADER_SLOT + ":" + ScrUnitIds.PROTOSS_PYLON + ":")),
-                              "the leader's Pylon stands");
+        Assertions.assertTrue(units.stream().anyMatch(unit -> unit.startsWith(TEAM_LEADER_SLOT + ":" + ScrUnitIds.PROTOSS_ZEALOT + ":")),
+                              "the leader's Gateway trained a Zealot");
     }
 }
