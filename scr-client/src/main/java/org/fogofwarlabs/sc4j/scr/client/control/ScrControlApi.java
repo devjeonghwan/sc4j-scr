@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
 import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptFunction;
+import org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
@@ -12,21 +13,21 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Defines the script objects {@code memory} and {@code view} of a controlled run ({@code scr-control.js}, declared in {@code scr-control.d.ts}).
- * {@code memory} reads the running or the last game ({@link ControlledGames#findSession()}), {@code view} belongs to the running game
- * ({@link ControlledGames#findRunningSession()}). {@code view.centerOn} changes the position of the camera; every other function only reads.
+ * Defines the namespaces {@code memory} and {@code view} of a controlled run, declared in {@code scr-control.d.ts}. {@code memory} reads the
+ * running or the last game ({@link ControlledGames#findSession()}), {@code view} belongs to the running game
+ * ({@link ControlledGames#findRunningSession()}). {@code view.centerOn} changes the position of the camera; every other function only reads. The
+ * prelude {@code scr-control.js} converts the byte arrays of {@code memory}.
  */
 final class ScrControlApi implements ScriptConsoleApi {
     private static final @NotNull String PRELUDE_NAME = "scr-control.js";
@@ -41,11 +42,10 @@ final class ScrControlApi implements ScriptConsoleApi {
     private static final int MAXIMUM_BYTE = 0xFF;
 
     /**
-     * The member names of a refusal, which the prelude converts to an error. The address has the name of the end detail
+     * The property of a refusal that has its code. The property of its address has the name of the end detail
      * ({@link ScrSimulationEndUtils#ADDRESS_DETAIL}).
      */
-    private static final @NotNull String CODE_NAME = "code";
-    private static final @NotNull String MESSAGE_NAME = "message";
+    private static final @NotNull String CODE_PROPERTY = "code";
 
     /**
      * The code of a refusal without a game. The codes of an address are the end reasons {@link ScrSimulationEndUtils#EUD_FAILURE_REASON} and
@@ -80,21 +80,9 @@ final class ScrControlApi implements ScriptConsoleApi {
          * @param x      the first argument
          * @param y      the second argument
          * @param camera the camera of the running game
-         * @return the result
+         * @return the result, {@code null} for {@code undefined}
          */
-        @NotNull Object apply(float x, float y, @NotNull ClientCamera camera);
-    }
-
-    private static @NotNull String readPrelude() {
-        try (InputStream input = ScrControlApi.class.getResourceAsStream(PRELUDE_NAME)) {
-            if (input == null) {
-                throw Exceptions.newIllegalStateException("The resource {0} is missing.", PRELUDE_NAME);
-            }
-
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
+        @Nullable Object apply(float x, float y, @NotNull ClientCamera camera);
     }
 
     private static long readInteger(@NotNull ScriptCall call, int index, @NotNull String name, long maximum) throws ScriptException {
@@ -130,35 +118,33 @@ final class ScrControlApi implements ScriptConsoleApi {
         return pattern;
     }
 
-    private static @NotNull Object createNoGame() {
-        return Map.of(CODE_NAME, NO_GAME_CODE, MESSAGE_NAME, "No game is loaded.");
-    }
-
-    private static @NotNull Object createPoint(float x, float y) {
-        return List.of(x, y);
+    private static @NotNull ScriptRefusalException newNoGameException() {
+        return ScriptRefusalException.newError("No game is loaded.").setProperty(CODE_PROPERTY, NO_GAME_CODE);
     }
 
     /**
-     * Centers the view on a map point and returns the new position of the camera.
+     * Creates the exception for an address that the memory view cannot read.
      */
-    private static @NotNull Object centerView(float mapX, float mapY, @NotNull ClientCamera camera) {
-        camera.centerGameScreenOn(mapX, mapY);
-
-        return createPoint(camera.getX(), camera.getY());
-    }
-
-    /**
-     * Creates the refusal for an address that the memory view cannot read.
-     */
-    private static @NotNull Object createRefusal(@NotNull ClassicMemoryReader memory, long address) {
+    private static @NotNull ScriptRefusalException newRefusalException(@NotNull ClassicMemoryReader memory, long address) {
         ClassicReadRefusal refusal = Objects.requireNonNull(memory.findRefusal((int) address));
         String code = refusal == ClassicReadRefusal.EUD_FAILURE ? ScrSimulationEndUtils.EUD_FAILURE_REASON : ScrSimulationEndUtils.UNSUPPORTED_REASON;
 
-        return Map.of(CODE_NAME, code, MESSAGE_NAME, refusal.createMessage((int) address), ScrSimulationEndUtils.ADDRESS_DETAIL, address);
+        return new ScriptRefusalException(ScriptErrorType.ERROR, refusal.createMessage((int) address))
+                .setProperty(CODE_PROPERTY, code)
+                .setProperty(ScrSimulationEndUtils.ADDRESS_DETAIL, address);
+    }
+
+    private static @NotNull Object createPoint(float x, float y) {
+        Map<String, Object> point = new LinkedHashMap<>();
+
+        point.put("x", x);
+        point.put("y", y);
+
+        return point;
     }
 
     /**
-     * Reads the unsigned DWORD at an address, or creates the refusal for its first unreadable byte.
+     * Reads the unsigned DWORD at an address, or refuses the call if one of its bytes is unreadable.
      */
     private static @NotNull Object readMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, ADDRESS_END - Integer.BYTES);
@@ -166,14 +152,14 @@ final class ScrControlApi implements ScriptConsoleApi {
         int count = memory.read((int) address, bytes, 0, bytes.length);
 
         if (count < bytes.length) {
-            return createRefusal(memory, address + count);
+            throw newRefusalException(memory, address + count);
         }
 
         return Integer.toUnsignedLong(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt());
     }
 
     /**
-     * Reads the bytes at an address as Base64, or creates the refusal for the first unreadable byte.
+     * Reads the bytes at an address as Base64, or refuses the call if one of them is unreadable.
      */
     private static @NotNull Object readMemoryBytes(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, ADDRESS_END - 1);
@@ -181,7 +167,11 @@ final class ScrControlApi implements ScriptConsoleApi {
         byte[] bytes = new byte[length];
         int count = memory.read((int) address, bytes, 0, length);
 
-        return count < length ? createRefusal(memory, address + count) : Base64.getEncoder().encodeToString(bytes);
+        if (count < length) {
+            throw newRefusalException(memory, address + count);
+        }
+
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     /**
@@ -209,23 +199,31 @@ final class ScrControlApi implements ScriptConsoleApi {
 
 
     /**
-     * Adds the functions and preludes of the API to a console that opens.
+     * Adds the namespaces, functions and preludes of the API to the definition of a console.
      *
      * @param definition the definition of the console
      */
     @Override
     public void define(@NotNull ScriptConsoleDefinition definition) {
-        definition.defineFunction("scrReadMemory", 1, this.createMemoryFunction(ScrControlApi::readMemory))
-                  .defineFunction("scrReadMemoryBytes", 2, this.createMemoryFunction(ScrControlApi::readMemoryBytes))
-                  .defineFunction("scrFindMemory", 3, this.createMemoryFunction(ScrControlApi::findMemory))
-                  .defineFunction("scrCenterView", 2, this.createViewFunction(ScrControlApi::centerView))
-                  .defineFunction("scrMapToWindow", 2,
+        definition.createNamespace("memory")
+                  .defineFunction("read", 1, this.createMemoryFunction(ScrControlApi::readMemory))
+                  .defineFunction("readBytes", 2, this.createMemoryFunction(ScrControlApi::readMemoryBytes))
+                  .defineFunction("find", 3, this.createMemoryFunction(ScrControlApi::findMemory));
+
+        definition.createNamespace("view")
+                  .defineFunction("centerOn", 2, this.createViewFunction((x, y, camera) -> {
+                      camera.centerGameScreenOn(x, y);
+
+                      return null;
+                  }))
+                  .defineFunction("toWindow", 2,
                                   this.createViewFunction((x, y, camera) -> createPoint(camera.worldToScreenX(x), camera.worldToScreenY(y))))
-                  .defineFunction("scrWindowToMap", 2,
+                  .defineFunction("toMap", 2,
                                   this.createViewFunction((x, y, camera) -> createPoint(camera.screenToWorldX(x), camera.screenToWorldY(y))))
-                  .defineFunction("scrScreenToWindow", 2,
-                                  this.createViewFunction((x, y, camera) -> createPoint(camera.gameScreenToScreenX(x), camera.gameScreenToScreenY(y))))
-                  .addPrelude(PRELUDE_NAME, readPrelude());
+                  .defineFunction("screenToWindow", 2,
+                                  this.createViewFunction((x, y, camera) -> createPoint(camera.gameScreenToScreenX(x), camera.gameScreenToScreenY(y))));
+
+        definition.addPrelude(PRELUDE_NAME, ScrControlApi.class, PRELUDE_NAME);
     }
 
     private @NotNull ScriptFunction createMemoryFunction(@NotNull MemoryFunction function) {
@@ -233,13 +231,14 @@ final class ScrControlApi implements ScriptConsoleApi {
             ClientSession session = this.games.findSession();
 
             if (session == null) {
-                return createNoGame();
+                throw newNoGameException();
             }
 
             try {
                 return function.read(call, session.getView().getMemoryView());
             } catch (UnsupportedOperationException exception) {
-                return Map.of(CODE_NAME, ScrSimulationEndUtils.UNSUPPORTED_REASON, MESSAGE_NAME, String.valueOf(exception.getMessage()));
+                throw new ScriptRefusalException(ScriptErrorType.ERROR, String.valueOf(exception.getMessage()))
+                        .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
             }
         };
     }
@@ -254,7 +253,11 @@ final class ScrControlApi implements ScriptConsoleApi {
                 throw new ScriptException(ScriptErrorType.RANGE_ERROR, "A position must be finite.");
             }
 
-            return session != null ? function.apply(x, y, session.getCamera()) : createNoGame();
+            if (session == null) {
+                throw newNoGameException();
+            }
+
+            return function.apply(x, y, session.getCamera());
         };
     }
 }

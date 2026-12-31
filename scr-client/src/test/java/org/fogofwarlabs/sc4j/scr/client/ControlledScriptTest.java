@@ -174,6 +174,7 @@ final class ControlledScriptTest {
         ClientCamera camera = this.scenario.getMain().requireSession().getCamera();
 
         Assertions.assertEquals("true", this.evaluate("view.centerOn(1000, 1200) === undefined"));
+        Assertions.assertEquals("[\"x\",\"y\"]", this.evaluate("Object.keys(view.toWindow(1000, 1200))"));
 
         Assertions.assertEquals(FRAME_CENTER_X, this.evaluateNumber("view.toWindow(1000, 1200).x"), PIXEL_TOLERANCE);
         Assertions.assertEquals(FRAME_CENTER_Y, this.evaluateNumber("view.toWindow(1000, 1200).y"), PIXEL_TOLERANCE);
