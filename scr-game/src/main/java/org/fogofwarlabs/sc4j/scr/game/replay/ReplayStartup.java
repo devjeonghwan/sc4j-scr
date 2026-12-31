@@ -348,8 +348,8 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the player outcomes, the map's triggers,
-     * locations and unit properties, and the victory condition's triggers.
+     * Creates a {@link ScrTriggerContext} instance with the memory layout of the game data ({@link GameData#getMemoryLayout()}) and the classic
+     * triggers initialized from the player outcomes, the map's triggers, locations and unit properties, and the victory condition's triggers.
      *
      * @param playerOutcomes      the outcome bytes of the eight players
      * @param decodedSessionState the decoded session state
@@ -365,7 +365,7 @@ public final class ReplayStartup {
             throw Exceptions.newIllegalArgumentException("Replay trigger outcomes require eight players.");
         }
 
-        ScrTriggerContext triggers = new ScrTriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext(this.game.requireGameData().getMemoryLayout());
         Player[] triggerPlayers = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int player = 0; player < triggerPlayers.length; player++) {

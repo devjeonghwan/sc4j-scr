@@ -24,12 +24,14 @@ import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
+import java.util.Locale;
 
 /**
  * Represents the SC:R mod over the player's StarCraft: Remastered installation, the folder of its setting
@@ -49,9 +51,12 @@ import java.util.HexFormat;
  * are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to the mod identity.
  * <p>
  * The text language is the locale of the setting {@value #LOCALE_SETTING} when the installation has it, else English; the setting's default is
- * the option of the user's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
- * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}). The game and simulation extensions of the mod's jar hear the
- * run open with the run's context, the client start and the run close ({@link ScrExtensionRunUtils}).
+ * the option of the user's locale ({@link ModContext#getLocale}), else English. The setting {@value #MEMORY_LAYOUT_SETTING} gives the memory layout
+ * of all games of the run ({@link GameData#getMemoryLayout()}).
+ * <p>
+ * The client shows map texts and the texts of other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
+ * The game and simulation extensions of the mod's jar hear the run open with the run's context, the client start and the run close
+ * ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -69,11 +74,18 @@ public final class ScrMod implements Mod {
     public static final @NotNull SettingKey<String> LOCALE_KEY = SettingKey.of(LOCALE_SETTING, String.class);
 
     /**
+     * The setting naming the StarCraft: Remastered program whose memory the triggers of EUD maps reach ({@link MemoryLayout}): {@code x64} or
+     * {@code x86}. A mod whose manifest does not declare the setting runs with {@link MemoryLayout#X64}.
+     */
+    public static final @NotNull String MEMORY_LAYOUT_SETTING = "memoryLayout";
+
+    /**
      * The only StarCraft: Remastered build the mod runs with.
      */
     public static final @NotNull String SUPPORTED_BUILD = "1.23.10.13515";
 
     private static final @NotNull SettingKey<String> GAME_FOLDER_KEY = SettingKey.of(GAME_FOLDER_SETTING, String.class);
+    private static final @NotNull SettingKey<String> MEMORY_LAYOUT_KEY = SettingKey.of(MEMORY_LAYOUT_SETTING, String.class);
     private static final @NotNull String BUILD_INFO_FILE = ".build.info";
 
     /**
@@ -102,6 +114,18 @@ public final class ScrMod implements Mod {
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The StarCraft: Remastered folder {0} is not a folder path.", text);
         }
+    }
+
+    /**
+     * Returns the memory layout that the setting {@value #MEMORY_LAYOUT_SETTING} names.
+     *
+     * @param settings the settings of the run
+     * @return the memory layout, {@link MemoryLayout#X64} if the manifest does not declare the setting
+     */
+    private static @NotNull MemoryLayout getMemoryLayout(@NotNull SettingValues settings) {
+        return settings.getSchema().findDefinition(MEMORY_LAYOUT_KEY) == null
+               ? MemoryLayout.X64
+               : MemoryLayout.valueOf(settings.get(MEMORY_LAYOUT_KEY).toUpperCase(Locale.ROOT));
     }
 
     /**
@@ -199,6 +223,10 @@ public final class ScrMod implements Mod {
 
         context.getLogger().info("SC:R INSTALLATION: {0} (build {1})", installation, buildInfo.getVersion());
 
+        MemoryLayout memoryLayout = getMemoryLayout(settings);
+
+        context.getLogger().info("SC:R MEMORY LAYOUT: {0}", memoryLayout);
+
         String chosenLocale = settings.get(LOCALE_KEY);
         String locale = GameLocaleUtils.selectInstalled(chosenLocale, installation);
         ScrTextPresenter textPresenter = ScrClientExtensionUtils.createTextPresenter(context, installation);
@@ -208,7 +236,7 @@ public final class ScrMod implements Mod {
         ScrInstallation opened;
 
         try {
-            opened = ScrInstallation.open(installation, context.getWork().getCompute());
+            opened = ScrInstallation.open(installation, context.getWork().getCompute(), memoryLayout);
         } catch (IOException exception) {
             throw ModException.create(exception, "The StarCraft: Remastered installation {0} cannot be read: {1}",
                                       installation, exception.getMessage());

@@ -18,6 +18,8 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.RemasteredAddressSpace;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -189,20 +191,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private static final int UNSKIPPABLE_MISSION = 0x20;
 
     /**
-     * The mask of a player's result byte in the pass results.
+     * The number of unused bytes between the current-record pointer and the fallback record of the trigger globals ({@link MemoryLayout#X64}).
      */
-    private static final long PLAYER_RESULT_MASK = 0xFF;
-    /*
-     * Byte offsets in the trigger globals from the pending result bytes: eight waiting bytes, eight wait DWORDs, eight initially active bytes,
-     * the current-record pointer, eight unused bytes and the fallback record.
-     */
-    private static final long GLOBAL_WAITING = 8;
-    private static final long GLOBAL_WAIT_TIMERS = 16;
-    private static final long GLOBAL_INITIALLY_ACTIVE = 48;
-    private static final long GLOBAL_CURRENT_RECORD = 56;
-    private static final long GLOBAL_PADDING = 64;
-    private static final long GLOBAL_FALLBACK_RECORD = 72;
-    private static final long GLOBAL_END = GLOBAL_FALLBACK_RECORD + TriggerRecordCodec.RECORD_SIZE;
+    private static final int UNUSED_GLOBALS_SIZE = 8;
 
     /**
      * The masks of a BYTE and a WORD of trigger state.
@@ -228,6 +219,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private static final @NotNull String EXTENDED_DEATHS_HASH_PART = "extended deaths";
     private static final @NotNull String MIRROR_HASH_PART = "mirror";
     private static final @NotNull String EMPTY_TRIGGER_HASH_PART = "empty trigger";
+    private static final @NotNull String REMASTERED_MEMORY_HASH_PART = "remastered memory";
 
     /*
      * Trigger state in the game context, which the EUD game-data block shows at the same offsets.
@@ -642,6 +634,37 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * The stored memory of the program around the trigger globals ({@link RemasteredAddressSpace#computeStateHash}). It adds nothing while the
+     * memory holds its start values. A breakdown holds it as {@code remastered memory}, and nothing without a change.
+     */
+    private final class RemasteredMemoryStateHashPart extends StateHashPart {
+        /**
+         * Adds the part to a diagnostic hash.
+         *
+         * @param hash the preceding diagnostic hash
+         * @return the hash including the part
+         */
+        @Override
+        int computeStateHash(int hash) {
+            return ScrTriggerContext.this.remasteredMemory.computeStateHash(hash);
+        }
+
+        /**
+         * Adds the entries of the part to a breakdown under construction, each hashed alone.
+         *
+         * @param parts the parts of the breakdown
+         */
+        @Override
+        void contributeStateHashParts(@NotNull StateHashParts parts) {
+            RemasteredAddressSpace memory = ScrTriggerContext.this.remasteredMemory;
+
+            if (memory.hasStoredChanges()) {
+                parts.add(REMASTERED_MEMORY_HASH_PART, (hash, scope) -> hash.mix(memory.computeStateHash(0)));
+            }
+        }
+    }
+
+    /**
      * Tests whether a game-context offset holds trigger state of this context: the mission objectives, the countdown and elapsed clocks, the
      * leaderboard, the switches, the locations and the countdown pause.
      *
@@ -770,38 +793,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
     }
 
-    /**
-     * Returns the index in {@link #fallbackRecord} of a trigger-globals offset past the initially active bytes.
-     *
-     * @param offset the unsigned byte offset from the pending result bytes
-     * @return the index
-     * @throws UnsupportedOperationException if the byte is the current-record pointer or lies past the fallback record
-     */
-    private static int requireFallbackIndex(long offset) {
-        if (offset < GLOBAL_PADDING || offset >= GLOBAL_END) {
-            throw Exceptions.newUnsupportedOperationException("Trigger globals offset 0x{0} lies outside the represented player bytes.",
-                                                              Long.toHexString(offset));
-        }
-
-        return (int) (offset - GLOBAL_PADDING);
-    }
-
-    /**
-     * Returns the trigger-globals offset of a player's element in a per-player array, with the player slot read unsigned.
-     *
-     * @param base   the offset of the array
-     * @param player the player slot, any value
-     * @param size   the element size
-     * @return the unsigned byte offset
-     */
-    private static long getGlobalOffset(long base, int player, int size) {
-        return base + Integer.toUnsignedLong(player) * size;
-    }
-
 
     final byte @NotNull [] waitingPlayers;
     /**
-     * The eight unused bytes and the fallback record after the current-record pointer of the trigger globals.
+     * The unused bytes and the fallback record after the current-record pointer of the trigger globals ({@link FallbackRecordRegion}).
      */
     final byte @NotNull [] fallbackRecord;
     final int @NotNull [] waitTimers;
@@ -877,7 +872,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The initially active bytes of players {@code 0}-{@code 7}, nonzero for a player the active-player walk visited when the
      * classic trigger players were bound.
      */
-    private final byte @NotNull [] initiallyActive;
+    final byte @NotNull [] initiallyActive;
     private int decodedSessionState;
     int multiplayerSession;
     int resultFlags;
@@ -957,6 +952,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private final @NotNull FrozenSlotTable<ScrTriggerAction> actionRegistry;
     final @NotNull TriggerConditionOperands conditionOperands;
 
+    /**
+     * The memory of the program around the trigger globals, which a player index past player {@code 7} reaches.
+     */
+    private final @NotNull RemasteredAddressSpace remasteredMemory;
+
     private final @NotNull TriggerTimers timers;
     private final @NotNull TriggerMessages messages;
 
@@ -966,11 +966,21 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private final @NotNull StateHashPart @NotNull [] stateHashParts;
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game.
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game and the memory of the 64-bit program
+     * ({@link MemoryLayout#X64}).
      */
     public ScrTriggerContext() {
+        this(MemoryLayout.X64);
+    }
+
+    /**
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game.
+     *
+     * @param memoryLayout the memory layout of the program whose memory a player index past player {@code 7} reaches
+     */
+    public ScrTriggerContext(@NotNull MemoryLayout memoryLayout) {
         this.waitingPlayers    = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
+        this.fallbackRecord    = new byte[UNUSED_GLOBALS_SIZE + TriggerRecordCodec.RECORD_SIZE];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.playerWaits       = new PlayerWait[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.waitFrameDuration = GameSpeed.FASTEST_DURATION;
@@ -1063,6 +1073,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.actionRegistry    = TriggerActionsUtils.createRegistry();
         this.conditionOperands = new TriggerConditionOperands();
 
+        this.remasteredMemory = new RemasteredAddressSpace(memoryLayout, List.of(new PlayerGlobalsRegion(this, memoryLayout),
+                                                                                 new FallbackRecordRegion(this, memoryLayout)));
+
         this.timers   = new ScrTriggerTimers(this);
         this.messages = this::displayMessage;
 
@@ -1077,7 +1090,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
                 new SingleStateHashPart(LOCATIONS_HASH_PART, this::computeLocationStateHash),
                 new SingleStateHashPart(EXTENDED_DEATHS_HASH_PART, this::computeExtendedDeathsStateHash),
                 new EmulationStateHashPart(),
-                new EmptyTriggerStateHashPart()
+                new EmptyTriggerStateHashPart(),
+                new RemasteredMemoryStateHashPart()
         };
     }
 
@@ -1538,32 +1552,29 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns a player's wait DWORD from the trigger globals ({@link #readGlobalByte}).
+     * Returns the wait DWORD of a player. A player past {@code 7} addresses the memory after the wait DWORDs ({@link RemasteredAddressSpace}).
      *
      * @param player the player slot, any value
-     * @return the retained wait DWORD
-     * @throws UnsupportedOperationException if the DWORD lies outside the represented trigger globals
+     * @return the wait DWORD
+     * @throws UnsupportedOperationException if the memory of the DWORD is not represented
      */
     public int getWaitTimer(int player) {
-        long offset = getGlobalOffset(GLOBAL_WAIT_TIMERS, player, Integer.BYTES);
-        int value = 0;
+        MemoryLayout layout = this.remasteredMemory.getLayout();
 
-        for (int index = 0; index < Integer.BYTES; index++) {
-            value |= this.readGlobalByte(offset + index) << (index * Byte.SIZE);
-        }
-
-        return value;
+        return this.remasteredMemory.readDword(layout.getElementAddress(layout.getWaitTimersAddress(), player, Integer.BYTES));
     }
 
     /**
-     * Tests a player's waiting byte in the trigger globals ({@link #readGlobalByte}).
+     * Tests the waiting byte of a player. A player past {@code 7} addresses the memory after the waiting bytes ({@link RemasteredAddressSpace}).
      *
      * @param player the player slot, any value
-     * @return {@code true} if the player's wait BYTE is nonzero, {@code false} otherwise
-     * @throws UnsupportedOperationException if the byte lies outside the represented trigger globals
+     * @return {@code true} if the waiting byte is nonzero, {@code false} otherwise
+     * @throws UnsupportedOperationException if the memory of the byte is not represented
      */
     public boolean isWaiting(int player) {
-        return this.readGlobalByte(getGlobalOffset(GLOBAL_WAITING, player, Byte.BYTES)) != 0;
+        MemoryLayout layout = this.remasteredMemory.getLayout();
+
+        return this.remasteredMemory.readByte(layout.getElementAddress(layout.getWaitingAddress(), player, Byte.BYTES)) != 0;
     }
 
     /**
@@ -1672,15 +1683,17 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Returns the pending result byte of a player from the trigger globals ({@link #readGlobalByte}): players {@code 8..15} read the waiting
-     * bytes that follow the results.
+     * Returns the pending result byte of a player. A player past {@code 7} addresses the memory after the result bytes
+     * ({@link RemasteredAddressSpace}): players {@code 8..15} read the waiting bytes.
      *
      * @param player the trigger-owner index, any value
      * @return the pending trigger result byte of the player
-     * @throws UnsupportedOperationException if the byte lies outside the represented trigger globals
+     * @throws UnsupportedOperationException if the memory of the byte is not represented
      */
     public int getPlayerResult(int player) {
-        return this.readGlobalByte(Integer.toUnsignedLong(player));
+        MemoryLayout layout = this.remasteredMemory.getLayout();
+
+        return this.remasteredMemory.readByte(layout.getElementAddress(layout.getPlayerResultsAddress(), player, Byte.BYTES));
     }
 
     /**
@@ -1717,73 +1730,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      *
      * @param player the trigger-owner index, any value
      * @param value  the result byte in the low eight bits
-     * @throws UnsupportedOperationException if the byte lies outside the represented trigger globals
+     * @throws UnsupportedOperationException if the memory of the byte is not represented
      */
     void setPlayerResult(int player, int value) {
-        this.writeGlobalByte(Integer.toUnsignedLong(player), value);
-    }
+        MemoryLayout layout = this.remasteredMemory.getLayout();
 
-    /**
-     * Reads a byte of the trigger globals at an offset from the pending result bytes: the results, the waiting bytes, the wait DWORDs, the
-     * initially active bytes, the current-record pointer, eight unused bytes and the fallback record ({@link #fallbackRecord}).
-     *
-     * @param offset the unsigned byte offset from the pending result bytes
-     * @return the unsigned byte
-     * @throws UnsupportedOperationException if the byte is the current-record pointer or lies past the fallback record
-     */
-    private int readGlobalByte(long offset) {
-        if (offset < GLOBAL_WAITING) {
-            return (int) (this.playerEvaluationFlags >>> (offset * Byte.SIZE)) & BYTE_MASK;
-        }
-
-        if (offset < GLOBAL_WAIT_TIMERS) {
-            return this.waitingPlayers[(int) (offset - GLOBAL_WAITING)] & BYTE_MASK;
-        }
-
-        if (offset < GLOBAL_INITIALLY_ACTIVE) {
-            int index = (int) (offset - GLOBAL_WAIT_TIMERS);
-
-            return this.waitTimers[index / Integer.BYTES] >>> (index % Integer.BYTES * Byte.SIZE) & BYTE_MASK;
-        }
-
-        if (offset < GLOBAL_CURRENT_RECORD) {
-            return this.initiallyActive[(int) (offset - GLOBAL_INITIALLY_ACTIVE)] & BYTE_MASK;
-        }
-
-        return this.fallbackRecord[requireFallbackIndex(offset)] & BYTE_MASK;
-    }
-
-    /**
-     * Writes a byte of the trigger globals at the offset {@link #readGlobalByte} reads.
-     *
-     * @param offset the unsigned byte offset from the pending result bytes
-     * @param value  the byte value in the low eight bits
-     * @throws UnsupportedOperationException if the byte is the current-record pointer or lies past the fallback record
-     */
-    private void writeGlobalByte(long offset, int value) {
-        if (offset < GLOBAL_WAITING) {
-            long shift = offset * Byte.SIZE;
-
-            this.playerEvaluationFlags = this.playerEvaluationFlags & ~(PLAYER_RESULT_MASK << shift) | (long) (value & BYTE_MASK) << shift;
-        } else if (offset < GLOBAL_WAIT_TIMERS) {
-            this.waitingPlayers[(int) (offset - GLOBAL_WAITING)] = (byte) value;
-        } else if (offset < GLOBAL_INITIALLY_ACTIVE) {
-            int index = (int) (offset - GLOBAL_WAIT_TIMERS);
-
-            this.waitTimers[index / Integer.BYTES] = LittleEndianUtils.replaceByte(this.waitTimers[index / Integer.BYTES],
-                                                                                   index % Integer.BYTES * Byte.SIZE, value);
-        } else if (offset < GLOBAL_CURRENT_RECORD) {
-            this.initiallyActive[(int) (offset - GLOBAL_INITIALLY_ACTIVE)] = (byte) value;
-        } else {
-            int index = requireFallbackIndex(offset);
-
-            if (this.fallbackRecord[index] != (byte) value) {
-                this.fallbackRecord[index] = (byte) value;
-
-                // Decodes the fallback record again on its next run.
-                this.emptyTrigger = null;
-            }
-        }
+        this.remasteredMemory.writeByte(layout.getElementAddress(layout.getPlayerResultsAddress(), player, Byte.BYTES), value);
     }
 
     /**
@@ -2795,32 +2747,36 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Applies the wait flag and timer writes of the Wait action to the trigger globals ({@link #writeGlobalByte}).
+     * Starts the wait of a player, as the Wait action does ({@link #setWait}).
      *
      * @param player   the player slot, any value
      * @param duration the unsigned wait DWORD
-     * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
+     * @throws UnsupportedOperationException if the memory of the waiting byte or of the wait DWORD is not represented; nothing is written then
      */
     public void beginWait(int player, int duration) {
         this.setWait(player, true, duration);
     }
 
     /**
-     * Writes a player's waiting byte and wait DWORD to the trigger globals ({@link #writeGlobalByte}), the byte first.
+     * Writes the waiting byte and then the wait DWORD of a player. A player past {@code 7} addresses the memory after both tables
+     * ({@link RemasteredAddressSpace}).
      *
      * @param player   the player slot, any value
      * @param waiting  whether the player waits: waiting byte {@code 1}, else {@code 0}
      * @param duration the unsigned wait DWORD
-     * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
+     * @throws UnsupportedOperationException if the memory of the waiting byte or of the wait DWORD is not represented; nothing is written then
      */
     void setWait(int player, boolean waiting, int duration) {
-        long offset = getGlobalOffset(GLOBAL_WAIT_TIMERS, player, Integer.BYTES);
+        RemasteredAddressSpace memory = this.remasteredMemory;
+        MemoryLayout layout = memory.getLayout();
+        long waitingAddress = layout.getElementAddress(layout.getWaitingAddress(), player, Byte.BYTES);
+        long timerAddress = layout.getElementAddress(layout.getWaitTimersAddress(), player, Integer.BYTES);
 
-        this.writeGlobalByte(getGlobalOffset(GLOBAL_WAITING, player, Byte.BYTES), waiting ? 1 : 0);
+        // Refuses a wait DWORD without represented memory before the waiting byte is written.
+        memory.requireRegion(timerAddress);
 
-        for (int index = 0; index < Integer.BYTES; index++) {
-            this.writeGlobalByte(offset + index, duration >>> (index * Byte.SIZE));
-        }
+        memory.writeByte(waitingAddress, waiting ? 1 : 0);
+        memory.writeDword(timerAddress, duration);
     }
 
     /**
@@ -3155,7 +3111,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
      * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
      * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state, the
-     * leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section
+     * leaderboard, the EUD emulation ({@link #writeEmulationSnapshot}) and the stored memory of the program
+     * ({@link RemasteredAddressSpace#writeSnapshot}); the values that follow the local player are in the local section
      * ({@link #writeLocalSnapshot}). The bound players and tables are the game's; the decoded record and walk caches, the condition operands and the
      * trigger events are rebuilt or filled by each update.
      *
@@ -3238,6 +3195,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.leaderboardComputers);
 
         this.writeEmulationSnapshot(writer);
+        this.remasteredMemory.writeSnapshot(writer);
     }
 
     /**
@@ -3322,6 +3280,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardComputers = reader.readInt();
 
         this.readEmulationSnapshot(reader);
+        this.remasteredMemory.readSnapshot(reader);
     }
 
     /**
@@ -3416,7 +3375,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     @NotNull ScrRunningTrigger requireFallbackTrigger() {
         if (this.emptyTrigger == null) {
-            byte[] bytes = Arrays.copyOfRange(this.fallbackRecord, (int) (GLOBAL_FALLBACK_RECORD - GLOBAL_PADDING), this.fallbackRecord.length);
+            byte[] bytes = Arrays.copyOfRange(this.fallbackRecord, UNUSED_GLOBALS_SIZE, this.fallbackRecord.length);
 
             this.emptyTrigger = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(bytes, 0), bytes, 0);
         }
@@ -3548,8 +3507,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the retained scheduling, evaluation, map trigger and EUD state, the state of the EUD emulation and the fallback record of the classic
-     * trigger walk to a diagnostic hash, one part after the other in the order of the parts of {@link #contributeStateHashParts}.
+     * Adds the retained scheduling, evaluation, map trigger and EUD state, the state of the EUD emulation, the fallback record of the classic
+     * trigger walk and the changed memory of the program to a diagnostic hash, one part after the other in the order of the parts of
+     * {@link #contributeStateHashParts}.
      * <p>
      * The hash leaves out the state that follows the local player or the playback, so every machine and a replay of the game hash equal games: the local
      * player, the replay observation, the multiplayer session flag, which a network game sets and its replay playback clears, the victory countdown,
@@ -3585,9 +3545,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Adds the parts of the state {@link #computeStateHash} adds to a breakdown under construction, each hashed alone: {@code scheduling},
      * {@code leaderboard}, {@code evaluation}, {@code players}, {@code records <player>} per record list, {@code controls}, {@code objectives},
      * {@code locations} and {@code extended deaths}, then with the classic address space {@code mirror} and its parts
-     * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}. In a full breakdown the parts of the address space
-     * also hold its state that follows the machine ({@link #computeMachineStateHash}). Hashing the {@code players} part throws a
-     * {@link NullPointerException} if the bound trigger players have no record lists.
+     * ({@link ClassicAddressSpace#contributeStateHashParts}), then {@code empty trigger}, then with changed memory of the program
+     * {@code remastered memory}. In a full breakdown the parts of the address space also hold its state that follows the machine
+     * ({@link #computeMachineStateHash}). Hashing the {@code players} part throws a {@link NullPointerException} if the bound trigger players have
+     * no record lists.
      *
      * @param parts the parts of the breakdown
      */

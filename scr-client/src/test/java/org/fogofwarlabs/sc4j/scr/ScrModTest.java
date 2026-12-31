@@ -33,6 +33,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -61,10 +62,11 @@ final class ScrModTest {
     }
 
     @Test
-    void manifest_names_this_entry_and_declares_the_installation_and_locale_settings() throws IOException, ManifestException {
+    void manifest_names_this_entry_and_declares_its_settings() throws IOException, ManifestException {
         ModManifest manifest = ScrModTestResources.readManifest();
         DirectorySetting folder = (DirectorySetting) manifest.getSettings().findDefinition(ScrMod.GAME_FOLDER_SETTING);
         ChoiceSetting locale = (ChoiceSetting) manifest.getSettings().findDefinition(ScrMod.LOCALE_SETTING);
+        ChoiceSetting memoryLayout = (ChoiceSetting) manifest.getSettings().findDefinition(ScrMod.MEMORY_LAYOUT_SETTING);
 
         Assertions.assertEquals("scr", manifest.getId());
         Assertions.assertEquals(ScrMod.class.getName(), manifest.getEntry());
@@ -84,6 +86,9 @@ final class ScrModTest {
         Assertions.assertEquals("koKR", locale.findOption(Locale.KOREA));
         Assertions.assertEquals("koKR", locale.withLocale(Locale.KOREA).findDefaultValue());
         Assertions.assertEquals("enUS", locale.withLocale(Locale.of("fi", "FI")).findDefaultValue());
+        Assertions.assertNotNull(memoryLayout);
+        Assertions.assertEquals("x64", memoryLayout.findDefaultValue());
+        Assertions.assertEquals(Set.of("x86", "x64"), Set.copyOf(memoryLayout.getOptions()));
 
         for (String image : manifest.getImages().getEntries()) {
             try (InputStream input = ScrModTest.class.getClassLoader().getResourceAsStream(image)) {

@@ -36,6 +36,8 @@ In the SC4J launcher, install the mod from the repository `fogofwarlabs/sc4j-scr
 
 The mod setting "StarCraft: Remastered folder" names the installation: the folder with `.build.info` and `x86_64/StarCraft.exe` (Windows) or `x86_64/StarCraft.app` (macOS). The launcher looks for it in the usual install locations and asks for it when it finds none. When the mod first reads the folder, SC4J asks whether it may; with "Always allow" it does not ask again.
 
+The mod setting "StarCraft program" chooses between the 64-bit and the 32-bit StarCraft: Remastered for EUD maps that use a difference between the two. It applies to every game until the mod is closed; `--setting memoryLayout=x86` sets it for one run. Other maps play the same with both. In a game with several players, everyone needs the same choice on a map that uses the difference.
+
 StarCraft: Remastered has no Linux version. On Linux, use an installation made with Wine, Proton or Lutris, or a copy of an installation folder. SC4J reads the folder itself and needs no Wine to run.
 
 ## Build from source
