@@ -226,7 +226,6 @@ public final class ReplayStartup {
 
         ReplayLoaderUtils.storeMapTexts(gameContext, mapFile, messageLines.getMapStringSection());
         gameContext.setGameHeaderSection(this.initialization.createGameHeaderSection(replay));
-        gameContext.setMusicTrack(this.initialization.findMusicTrack(this.game.getPlayerTable()));
         messageLines.setPlayerNames(replay.getPlayerNameBytes());
         messageLines.setMultiplayerSession(this.initialization.isMultiplayerSession());
         messageLines.setReplayPlayback(!this.initialization.isLive());

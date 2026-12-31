@@ -934,11 +934,8 @@ public final class SpritePool {
      */
     private void resetSprite(@NotNull Sprite sprite) {
         int poolIndex = sprite.getPoolIndex();
-        int rowIndex = this.rowIndices.get(poolIndex);
 
-        if (rowIndex >= 0) {
-            this.detachFromRow(poolIndex, rowIndex);
-        }
+        this.detachFromRow(poolIndex);
 
         if (this.pool.isAllocated(poolIndex)) {
             this.allocator.free(sprite);

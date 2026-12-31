@@ -514,11 +514,11 @@ public final class ReplayInitialization {
      * Finds the first track of the game music: the track of the music race ({@link #findMusicRace}) for the header's campaign mission and the
      * music rotation of the start ({@link MusicRotation#findGameTrack}).
      *
-     * @param playerTable the players of the game created from this initialization
+     * @param game the game started from this initialization
      * @return the track
      */
-    public int findMusicTrack(@NotNull PlayerTable playerTable) {
-        return MusicRotation.findGameTrack(this.findMusicRace(playerTable), this.header.getCampaignMission(), this.rotation);
+    public int findMusicTrack(@NotNull Game game) {
+        return MusicRotation.findGameTrack(this.findMusicRace(game), this.header.getCampaignMission(), this.rotation);
     }
 
     /**

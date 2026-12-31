@@ -275,7 +275,7 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
      * The DWORDs with storage of their own store the amount.
      *
      * @param offset   the byte offset of the DWORD, with four bytes inside the region
-     * @param modifier the trigger modifier ({@link TriggerModifiers})
+     * @param modifier the trigger modifier ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers})
      * @param amount   the amount
      * @return the DWORD
      */

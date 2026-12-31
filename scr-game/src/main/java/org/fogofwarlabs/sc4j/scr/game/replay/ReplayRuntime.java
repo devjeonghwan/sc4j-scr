@@ -1068,6 +1068,7 @@ public final class ReplayRuntime implements AutoCloseable {
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
             game.getGameContext().setConsoleRace(this.initialization.findConsoleRace(game));
+            game.getGameContext().setMusicTrack(this.initialization.findMusicTrack(game));
             game.getChatRecipients().start(ReplayInitialization.getNativeGameType(this.replay.getHeader()) == GameTemplate.TYPE_TOP_VS_BOTTOM);
 
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.

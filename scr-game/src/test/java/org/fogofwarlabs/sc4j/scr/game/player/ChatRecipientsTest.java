@@ -76,7 +76,7 @@ final class ChatRecipientsTest {
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, localSlot));
         game.setSelection(new UnitSelection(game.getUnitSystem().requireUnitPool(), false, teamSize, localSlot));
-        game.setGameSettings(new ReplaySettings(0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
+        game.setGameSettings(new ReplaySettings(0, 0, 0, 0, 0, 0, 0, 0, 1, teamSize, 0, 0, 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
 
         return game;
     }
