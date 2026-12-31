@@ -658,6 +658,13 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
+     * @return the local host tick source ({@link #setHostClock}), or {@code null} when none is available
+     */
+    public @Nullable IntSupplier getHostClock() {
+        return this.hostClock;
+    }
+
+    /**
      * Sets the local host tick source used to calculate message deadlines: a write between ticks reads it, a run of a tick reads the value its
      * first run recorded ({@link #writeMachineInputs}).
      *

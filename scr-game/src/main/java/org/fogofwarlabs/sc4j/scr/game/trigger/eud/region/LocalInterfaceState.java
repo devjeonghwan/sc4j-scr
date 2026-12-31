@@ -119,6 +119,10 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     public static final int SCROLL_STEP_COUNT = 7;
 
     /**
+     * The milliseconds the waiting-for-players stamp of a game start lies before the clock ({@link #startStallStamp}).
+     */
+    private static final int STALL_STAMP_START_MILLISECONDS = 120000;
+    /**
      * The mask of the low WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
@@ -549,6 +553,15 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
         }
 
         return this.stallStamp;
+    }
+
+    /**
+     * Stamps the waiting-for-players dialog at the game start: long enough before the clock that the first dialog counts from its full countdown.
+     *
+     * @param clock the host clock in milliseconds
+     */
+    public void startStallStamp(int clock) {
+        this.setStallStamp(clock - STALL_STAMP_START_MILLISECONDS);
     }
 
     void writeStallStamp(int value) {

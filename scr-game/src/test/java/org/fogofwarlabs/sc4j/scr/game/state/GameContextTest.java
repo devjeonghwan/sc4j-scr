@@ -3,6 +3,10 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -58,6 +62,82 @@ final class GameContextTest {
     private static final int PLAYER = 1;
     private static final int OBSERVER = PlayerTable.FIRST_OBSERVER_SLOT;
     private static final int FORCE = 2;
+    private static final int CHAT_WORD = 0x1234;
+    private static final int CHAT_RECIPIENT = 9;
+    /**
+     * A screen position whose low WORD is negative.
+     */
+    private static final int WRAPPED_SCREEN = 0x1FFF0;
+    private static final int WRAPPED_SCREEN_WORD = -0x10;
+    private static final int SCREEN = 640;
+
+    /**
+     * A system snapshot part that writes and reads the local section of a context.
+     */
+    private static final class LocalPart implements SnapshotContributor {
+        private final @NotNull GameContext context;
+
+        /**
+         * Creates a {@link LocalPart} instance.
+         *
+         * @param context the context whose local section this part writes and reads
+         */
+        private LocalPart(@NotNull GameContext context) {
+            this.context = context;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.context.writeLocalSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.context.readLocalSnapshot(reader);
+        }
+    }
+
+    private static void setLocalValues(@NotNull GameContext context) {
+        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+            context.setLocalRelation(player, LOCAL_RELATION);
+        }
+
+        for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+            context.setSavedScreen(slot, WRAPPED_SCREEN + slot, SCREEN + slot);
+        }
+
+        context.setChatReceiveFilter(CHAT_WORD);
+        context.setChatSendMask(CHAT_WORD + 1);
+        context.setChatRecipient(CHAT_RECIPIENT);
+        context.setConsoleRace(ScrRaceIds.PROTOSS);
+    }
+
+    private static void assertLocalValues(@NotNull GameContext context) {
+        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+            Assertions.assertEquals(LOCAL_RELATION, context.getLocalRelation(player));
+        }
+
+        for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+            Assertions.assertEquals(WRAPPED_SCREEN_WORD + slot, context.getSavedScreenX(slot), "the position is a signed WORD");
+            Assertions.assertEquals(SCREEN + slot, context.getSavedScreenY(slot));
+        }
+
+        Assertions.assertEquals(CHAT_WORD, context.getChatReceiveFilter());
+        Assertions.assertEquals(CHAT_WORD + 1, context.getChatSendMask());
+        Assertions.assertEquals(CHAT_RECIPIENT, context.getChatRecipient());
+        Assertions.assertEquals(ScrRaceIds.PROTOSS, context.getConsoleRace());
+    }
 
     /**
      * Creates a {@link GameContext} instance on a one-tile map without game data.
@@ -217,9 +297,7 @@ final class GameContextTest {
         GameContext local = createContext();
         GameContext shared = createContext();
 
-        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
-            local.setLocalRelation(player, LOCAL_RELATION);
-        }
+        setLocalValues(local);
 
         byte[] header = new byte[ReplayHeaderBuilder.HEADER_SIZE];
 
@@ -236,9 +314,35 @@ final class GameContextTest {
         Assertions.assertArrayEquals(storage, local.getContextStorage(), "writing the snapshot changes no context byte");
         Assertions.assertArrayEquals(header, local.getGameHeaderSection());
 
-        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
-            Assertions.assertEquals(LOCAL_RELATION, local.getLocalRelation(player));
-        }
+        assertLocalValues(local);
+    }
+
+    @Test
+    void read_snapshot_should_keep_the_local_values_and_the_local_section_should_carry_them() throws IOException {
+        GameContext context = createContext();
+        GameContext other = createContext();
+
+        setLocalValues(context);
+        SystemSnapshotScenario.copySnapshot(other, context);
+
+        assertLocalValues(context);
+
+        SystemSnapshotScenario.copySnapshot(new LocalPart(context), new LocalPart(other));
+
+        assertLocalValues(other);
+    }
+
+    @Test
+    void get_console_race_should_read_terran_from_a_byte_that_names_no_playable_race() {
+        GameContext context = createContext();
+
+        context.setConsoleRace(ScrRaceIds.PROTOSS + 1);
+
+        Assertions.assertEquals(ScrRaceIds.TERRAN, context.getConsoleRace());
+
+        context.setConsoleRace(ScrRaceIds.ZERG);
+
+        Assertions.assertEquals(ScrRaceIds.ZERG, context.getConsoleRace());
     }
 
     @Test

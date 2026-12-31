@@ -789,7 +789,8 @@ public final class CommandInput {
         }
 
         if (this.feedbackOutput != null && owner == this.console.getPlayer()) {
-            int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType), this.console.getRace());
+            int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType),
+                                            view.getGameContext().getConsoleRace());
 
             this.feedbackOutput.show(failure.getTextId(race), failure.getSoundName(), race);
         }

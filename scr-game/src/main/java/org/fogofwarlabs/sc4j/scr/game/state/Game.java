@@ -470,6 +470,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private final @NotNull UnitTargeting unitTargeting;
     private final @NotNull UnitTurret unitTurret;
 
+    private final @NotNull ChatRecipients chatRecipients;
     private final @NotNull PlayerDeparture playerDeparture;
 
     private final @NotNull LarvaSpawner larvaSpawner;
@@ -665,6 +666,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.unitTargeting   = new UnitTargeting(this);
         this.unitTurret      = new UnitTurret(this);
 
+        this.chatRecipients  = new ChatRecipients(this);
         this.playerDeparture = new PlayerDeparture(this);
 
         this.larvaSpawner            = new LarvaSpawner(this);
@@ -2242,6 +2244,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public @NotNull UnitTurret getUnitTurret() {
         return this.unitTurret;
+    }
+
+    /**
+     * @return the {@link ChatRecipients} system of this game
+     */
+    public @NotNull ChatRecipients getChatRecipients() {
+        return this.chatRecipients;
     }
 
     /**

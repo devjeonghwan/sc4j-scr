@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -38,11 +39,11 @@ public final class MessagingDialog {
     /**
      * The recipient byte of every player.
      */
-    public static final int RECIPIENT_ALL = 8;
+    public static final int RECIPIENT_ALL = ChatRecipients.RECIPIENT_ALL;
     /**
      * The recipient byte of the allies.
      */
-    public static final int RECIPIENT_ALLIES = 9;
+    public static final int RECIPIENT_ALLIES = ChatRecipients.RECIPIENT_ALLIES;
 
     private final @NotNull List<VisionDialog.Row> rows;
 

@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +19,6 @@ import java.util.Locale;
 
 /**
  * Updates the waiting-for-players dialog from the transport countdown and overdue player names.
- * While open it publishes the countdown to local interface state. Closing after a wait records the supplied host clock.
  * Drop Players is enabled while a person may drop an overdue player, which the native transport allows at zero; a press of it, or of another
  * control a mod adds to the dialog through its overlay of the dialog file ({@link ScrDialogImportUtils}), goes through {@link #press}.
  */
@@ -124,23 +122,13 @@ public final class NetworkWaitDialog {
      * @param countdown the countdown in seconds, {@code -1} while turns arrive
      * @param droppable whether a person may drop an overdue player, which enables Drop Players
      * @param players   the names of the players waited for
-     * @param local     the game's local interface state
-     * @param hostClock the host clock in milliseconds
      */
-    public void update(int countdown, boolean droppable, @NotNull List<String> players, @NotNull LocalInterfaceState local, int hostClock) {
-        if (countdown < 0) {
-            if (this.open) {
-                local.setStallStamp(hostClock);
-            }
+    public void update(int countdown, boolean droppable, @NotNull List<String> players) {
+        this.open = countdown >= 0;
 
-            this.open = false;
-
+        if (!this.open) {
             return;
         }
-
-        this.open = true;
-
-        local.setStallCountdown(countdown);
 
         for (int line = 0; line < NAME_LINES; line++) {
             this.dialog.requireControl(FIRST_NAME - line).setReplacedText(line < players.size() ? players.get(line) : "");

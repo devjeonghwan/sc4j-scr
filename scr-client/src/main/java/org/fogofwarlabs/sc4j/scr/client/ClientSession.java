@@ -153,18 +153,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final int WHISPER_KIND = 1;
     /**
-     * All sixteen chat recipient bits.
-     */
-    private static final int CHAT_ALL_RECIPIENTS_MASK = 0xFFFF;
-    /**
-     * The chat mask bit selecting observer recipients.
-     */
-    private static final int CHAT_OBSERVER_RECIPIENT_MASK = 0x8000;
-    /**
-     * The player ID nibble used for chat recipient bits.
-     */
-    private static final int CHAT_PLAYER_ID_MASK = 0xF;
-    /**
      * The two prefix bytes preceding network chat text.
      */
     private static final int CHAT_TEXT_OFFSET = 2;
@@ -195,10 +183,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
-    /**
-     * The time the stall stamp lies before the interface clock at a start, in milliseconds.
-     */
-    private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
      * The minimum host time between network save requests.
      */
@@ -1229,8 +1213,6 @@ public final class ClientSession implements AutoCloseable {
         session.sessionNetwork = network;
         session.sessionLatency = liveGame.getLatency();
 
-        session.selectChatRecipient();
-
         return session;
     }
 
@@ -1600,10 +1582,6 @@ public final class ClientSession implements AutoCloseable {
     private int sessionLatency;
 
     /**
-     * The recipient slot, force or special chat target.
-     */
-    private int chatRecipient;
-    /**
      * The formatted chat recipient label.
      */
     private @NotNull String chatLabel;
@@ -1729,8 +1707,7 @@ public final class ClientSession implements AutoCloseable {
         this.sessionNetwork = null;
         this.sessionLatency = 0;
 
-        this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
-        this.chatLabel     = "";
+        this.chatLabel = "";
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;
@@ -2504,7 +2481,7 @@ public final class ClientSession implements AutoCloseable {
     public int getMusicRace() {
         ReplayRuntime current = this.runtime;
 
-        return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state.getPlayerTable());
+        return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state);
     }
 
     /**
@@ -2776,6 +2753,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Publishes the waiting-for-players countdown in the local interface state ({@link LiveGame#publishWaitCountdown()}).
+     */
+    public void publishNetworkWaitCountdown() {
+        if (this.liveGame != null) {
+            this.liveGame.publishWaitCountdown();
+        }
+    }
+
+    /**
      * @return {@code true} if the waiting dialog's Drop Players may drop a player ({@link LiveGame#canDropWaitingPlayers}), {@code false} otherwise
      */
     public boolean canDropNetworkWaitingPlayers() {
@@ -2874,19 +2860,20 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the current chat recipient slot, force or special recipient value
+     * @return the current chat recipient slot, force or special recipient value of the game context ({@link GameContext#getChatRecipient()})
      */
     public int getChatRecipient() {
-        return this.chatRecipient;
+        return this.state.getGameContext().getChatRecipient();
     }
 
     /**
-     * Sets the chat recipient slot, force or special recipient value.
+     * Chooses the chat recipient slot, force or special recipient value ({@link ChatRecipients#choose}).
      *
-     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}
+     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}, observers
+     *                  {@code 10}
      */
     public void setChatRecipient(int recipient) {
-        this.chatRecipient = recipient;
+        this.state.getChatRecipients().choose(recipient);
     }
 
     /**
@@ -2897,72 +2884,24 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
-     * bit {@code 15} selects observers.
+     * Builds the chat mode's unsigned 16-bit recipient mask ({@link ChatRecipients}).
      *
      * @param mode the chat mode
-     * @return the mask
+     * @return the mask, {@code 0} for a mode that sends to nobody
      * @throws IllegalStateException if this session has no live game
      */
     public int getRecipientMask(int mode) {
         this.requireLiveGame();
 
-        int local = this.getLocalPlayer();
-        boolean team = this.state.isTeamGame();
-        int mask = 0;
+        ChatRecipients recipients = this.state.getChatRecipients();
 
-        switch (mode) {
-            case ChatPrompt.MODE_ALL -> mask = CHAT_ALL_RECIPIENTS_MASK;
-            case ChatPrompt.MODE_OBSERVERS -> mask = CHAT_OBSERVER_RECIPIENT_MASK;
-            case ChatPrompt.MODE_ALLIES -> {
-                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-                    if (this.state.getPlayerTable().requirePlayerRelations().getAlliance(local, slot) == 0) {
-                        continue;
-                    }
-
-                    if (team) {
-                        mask |= this.getForceMask(this.state.getPlayerTable().requirePlayer(slot).getTeam());
-                    } else {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            case ChatPrompt.MODE_RECIPIENT -> {
-                if (team) {
-                    mask = this.getForceMask(this.state.getPlayerTable().requirePlayer(local).getTeam()) | this.getForceMask(this.chatRecipient);
-                } else {
-                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_ID_MASK);
-
-                    if (this.chatRecipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-
-        return mask & CHAT_ALL_RECIPIENTS_MASK;
-    }
-
-    /**
-     * Builds the chat recipient mask of the human players belonging to a force.
-     *
-     * @param force the force
-     * @return the recipient bits of the force's human players
-     */
-    private int getForceMask(int force) {
-        int mask = 0;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Player player = this.state.getPlayerTable().requirePlayer(slot);
-
-            if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & CHAT_PLAYER_ID_MASK);
-            }
-        }
-
-        return mask;
+        return switch (mode) {
+            case ChatPrompt.MODE_ALL -> ChatRecipients.ALL_MASK;
+            case ChatPrompt.MODE_ALLIES -> recipients.createAlliesMask();
+            case ChatPrompt.MODE_RECIPIENT -> recipients.createRecipientMask();
+            case ChatPrompt.MODE_OBSERVERS -> ChatRecipients.OBSERVERS_MASK;
+            default -> 0;
+        };
     }
 
     /**
@@ -3117,7 +3056,7 @@ public final class ClientSession implements AutoCloseable {
         int now = (int) this.interfaceClock.getAsLong();
 
         localInterface.startInterfaceTick(now);
-        localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
+        localInterface.startStallStamp(now);
     }
 
     /**
@@ -3682,13 +3621,13 @@ public final class ClientSession implements AutoCloseable {
      * snapshot of the replay player's timeline, also at the replay's end, and the seek runs the replay's own frames from there, without the game
      * loops the playback ran paused. The restored game shows its captured vision and message lines, and the session drops what it derived from
      * the later loops: their queued effects. What the viewer chose carries over, as at a restart: the local selection is emptied after the
-     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal and the players the vision
-     * dialog unchecked stay ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played
-     * at. A new seek replaces the running one, and the end of a seek goes to the listener of the changes that were not presented
-     * ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
-     * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
-     * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
-     * retained as the stopping reason.
+     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal, the players the vision
+     * dialog unchecked ({@link LocalVision#keepViewerChoice}) and the saved screens ({@link GameContext#setSavedScreen}) stay, and the playback
+     * goes on unpaused at the speed setting and factor it played at. A new seek replaces the running one, and the end of a seek goes to the
+     * listener of the changes that were not presented ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick
+     * runner ({@link #canSeekBackPastFailure()}) restores a snapshot before the failed loop, which ends the failure, and the session drops the
+     * stopping reason. A seek forward of a session that cannot step and any other seek after a failure start none; only a restart
+     * ({@link #reset()}) leaves such a failure. A failed restore is retained as the stopping reason.
      * <p>
      * A replay whose game cannot snapshot ({@link ReplayRuntime#canSeekBack()}, a simulation plugin without a snapshot form) seeks back by a
      * restart instead ({@link #reset()}): the restarted replay keeps what the viewer chose as every restart does, and the seek runs forward from
@@ -3722,9 +3661,18 @@ public final class ClientSession implements AutoCloseable {
         }
 
         LocalVision vision = this.state.getLocalVision();
+        GameContext context = this.state.getGameContext();
         GameSpeed timing = current.getFrameTiming();
         boolean revealed = vision.isRevealed();
         int hiddenPlayers = vision.getHiddenPlayers();
+        int[] savedScreensX = new int[GameContext.SAVED_SCREEN_COUNT];
+        int[] savedScreensY = new int[GameContext.SAVED_SCREEN_COUNT];
+
+        for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+            savedScreensX[slot] = context.getSavedScreenX(slot);
+            savedScreensY[slot] = context.getSavedScreenY(slot);
+        }
+
         int speedSetting = timing.getSpeedIndex();
         int speedFactor = timing.getFactor();
 
@@ -3746,6 +3694,11 @@ public final class ClientSession implements AutoCloseable {
         if (back) {
             this.clearLocalSelection();
             vision.keepViewerChoice(revealed, hiddenPlayers);
+
+            for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+                context.setSavedScreen(slot, savedScreensX[slot], savedScreensY[slot]);
+            }
+
             this.resumeAfterSeekBack(speedSetting, speedFactor);
         }
 
@@ -4399,30 +4352,13 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
-     * Then selects the allies as the chat recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
      *
      * @param client the room client whose network the game runs on
      * @param chat   the game messages of the game
-     * @throws IllegalStateException if this session has no live game
      */
     public void attachNetworkChat(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
         this.roomClient = client;
         this.gameChat   = chat;
-
-        this.selectChatRecipient();
-    }
-
-    /**
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @throws IllegalStateException if this session has no live game
-     */
-    private void selectChatRecipient() {
-        LiveGame game = this.requireLiveGame();
-        int[] options = game.getSetup().getTemplateOptions();
-        boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
-
-        this.chatRecipient = teams && this.areAlliancesAllowed() ? ChatPrompt.RECIPIENT_ALLIES : ChatPrompt.RECIPIENT_ALL;
     }
 
     /**
@@ -4477,7 +4413,8 @@ public final class ClientSession implements AutoCloseable {
      * @param format the box's format
      */
     public void formatChatLabel(@NotNull String format) {
-        String recipient = this.isTeamGame() ? this.getForceDisplayName(this.chatRecipient) : this.getPlayerName(this.chatRecipient);
+        int chosen = this.getChatRecipient();
+        String recipient = this.isTeamGame() ? this.getForceDisplayName(chosen) : this.getPlayerName(chosen);
 
         this.chatLabel = format.replace(CHAT_LABEL_PLACEHOLDER, recipient);
 
@@ -4497,16 +4434,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
+     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not. A mode other
+     * than {@link ChatPrompt#MODE_ALL} through {@link ChatPrompt#MODE_OBSERVERS} sends and shows nothing.
      *
      * @param line the typed line
-     * @param mode the chat mode the box was open in
+     * @param mode the chat mode when the line was submitted
      */
     public void sendNetworkChat(@NotNull String line, int mode) {
         ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (chat == null || game == null) {
+        if (chat == null || game == null || mode < ChatPrompt.MODE_ALL || mode > ChatPrompt.MODE_OBSERVERS) {
             return;
         }
 
@@ -4520,7 +4458,7 @@ public final class ClientSession implements AutoCloseable {
         int local = game.getLocalPlayer();
         // Bit 15 stands for the observers (IDs 0x80..0x83).
         int mask = this.getRecipientMask(mode);
-        boolean sent = mask == CHAT_ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
+        boolean sent = mask == ChatRecipients.ALL_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
 
         if (!sent) {
             return;
@@ -4547,7 +4485,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private static int @NotNull [] getRecipientIds(int mask) {
         IntStream players = IntStream.range(0, CHAT_PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
-        IntStream observers = (mask & CHAT_OBSERVER_RECIPIENT_MASK) == 0
+        IntStream observers = (mask & ChatRecipients.OBSERVERS_MASK) == 0
                               ? IntStream.empty()
                               : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
 
@@ -4555,8 +4493,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
-     * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
+     * Receives chat and whispers with a known sender that the receive filter lets through ({@link ChatRecipients#isReceived}) and a terminated
+     * nonempty text within the receive limit, then shows the attached community's whispers and command answers
+     * ({@link GameCommunityChat#takeWrites}).
      * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
      */
     public void receiveNetworkChat() {
@@ -4606,6 +4545,12 @@ public final class ClientSession implements AutoCloseable {
 
             if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
                 LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
+
+                continue;
+            }
+
+            if (!this.state.getChatRecipients().isReceived(message.getSender())) {
+                LOGGER.info(label + " MESSAGE DROPPED (receive filter): " + received);
 
                 continue;
             }

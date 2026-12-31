@@ -552,6 +552,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private @Nullable PeerDeparture localDeparture;
 
     /**
+     * The values of the waiting dialog in the game's local interface, or {@code null} before the session start.
+     */
+    private @Nullable WaitDialogValues waitDialogValues;
+    /**
+     * Whether the last {@link #publishWaitCountdown()} published a countdown.
+     */
+    private boolean waitCountdownPublished;
+
+    /**
      * The status of a session game's network session ({@link #attachSession}), or {@code null} outside one.
      */
     private @Nullable SessionStatus sessionStatus;
@@ -761,6 +770,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.transport      = null;
         this.turnExchange   = null;
         this.localDeparture = null;
+
+        this.waitDialogValues       = null;
+        this.waitCountdownPublished = false;
 
         this.sessionStatus     = null;
         this.sessionOutgoing   = null;
@@ -1055,6 +1067,30 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
+     * Publishes the waiting-for-players countdown ({@link #getWaitCountdown()}) of a waiting state that counts by itself in the values of the game's
+     * local interface, and stamps the end of the wait there. Does nothing for a {@link WaitDialogTransport}, which counts in these values, and
+     * before the session start.
+     */
+    public void publishWaitCountdown() {
+        WaitDialogValues values = this.waitDialogValues;
+
+        if (values == null || this.transport instanceof WaitDialogTransport) {
+            return;
+        }
+
+        int countdown = this.getWaitCountdown();
+        boolean waiting = countdown != WaitCountdown.CLOSED;
+
+        if (waiting) {
+            values.setCount(countdown);
+        } else if (this.waitCountdownPublished) {
+            values.setCloseStamp(values.readClock(0L));
+        }
+
+        this.waitCountdownPublished = waiting;
+    }
+
+    /**
      * Tells whether the waiting-for-players dialog's Drop Players may drop a player: whether a person may drop an overdue participant of the
      * waiting state of the transport or the session ({@link WaitingState#canRequestDrop}). The native waiting dialog's transport allows it
      * exactly when its countdown reaches {@code 0}; a waiting state with times per participant may allow it while the countdown still runs.
@@ -1337,7 +1373,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
      * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#findWaitingState()}) takes
      * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
-     * ({@link SessionStatus#findWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
+     * ({@link SessionStatus#findWaitingState()}) takes it once the session has one. The waiting dialog of a {@link WaitDialogTransport} counts in
+     * the values of the game's local interface from here on. A session game ({@link #attachSession}) runs the multiplayer
      * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without the Dynamic Turn Rate
      * rules.
      *
@@ -1407,6 +1444,18 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         this.updatePauseState();
+
+        if (this.isNetworkGame()) {
+            WaitDialogValues values = new InterfaceWaitDialogValues(game.getInterfaceLink());
+
+            this.waitDialogValues = values;
+
+            game.getInterfaceLink().getLocalInterface().startStallStamp(values.readClock(0L));
+
+            if (network instanceof WaitDialogTransport dialogTransport) {
+                dialogTransport.setWaitDialogValues(values);
+            }
+        }
 
         WaitingState waiting = network == null ? null : network.findWaitingState();
         WaitPolicy waitPolicy = findWaitPolicy(game);

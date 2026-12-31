@@ -62,8 +62,8 @@ public final class PlayerDeparture {
 
     /**
      * Sets a player's alliance row, rebuilds the local relation table with the selection circles ({@link SelectionImages#updateLocalRelations}) and
-     * clears the order target of each of the player's units whose order uses weapon targeting and whose target belongs to a player the row allies
-     * and is no longer an enemy.
+     * the allies' chat mask ({@link ChatRecipients}), and clears the order target of each of the player's units whose order uses weapon targeting
+     * and whose target belongs to a player the row allies and is no longer an enemy.
      * <p>
      * The recorded DWORD holds two bits per player, player {@code 0} in the lowest bits. The command changes nothing unless the game options allow
      * alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}), in replay playback too.
@@ -92,6 +92,7 @@ public final class PlayerDeparture {
 
         relations.setAlliances(owner, alliances);
         this.game.getSelectionImages().updateLocalRelations();
+        this.game.getChatRecipients().updateAllies(owner);
 
         UnitPool pool = this.game.getUnitSystem().requireUnitPool();
 
@@ -170,11 +171,12 @@ public final class PlayerDeparture {
     }
 
     /**
-     * Tests the game options of the alliance and vision commands: a game without recorded options allows no alliances.
+     * Tests the game options of the alliance and vision commands and of the chat recipient's start: a game without recorded options allows no
+     * alliances.
      *
      * @return {@code true} if the game options allow alliances, {@code false} otherwise
      */
-    private boolean areAlliancesAllowed() {
+    boolean areAlliancesAllowed() {
         return this.game.getGameSettings() instanceof ReplaySettings settings &&
                PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
     }

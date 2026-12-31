@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InMemorySavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -198,22 +199,28 @@ final class LiveGameTest {
     private static final int RESTART_LOOP_LIMIT = 100;
 
     /**
-     * A waiting state with a fixed countdown, whose awaited participants have the connection states of a function.
+     * The host clock of the waiting dialog's stamps, and the time after which a dialog counts from its full countdown again, in milliseconds.
+     */
+    private static final int HOST_CLOCK = 500_000;
+    private static final int RESUME_MILLISECONDS = 120_000;
+
+    /**
+     * A waiting state with a countdown the test sets, whose awaited participants have the connection states of a function.
      */
     private static final class FixedWaitingState implements WaitingState {
         private final @NotNull List<@NotNull LockstepPeer> awaited;
-        private final long countdownMillis;
         private final @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections;
 
+        private long countdownMillis;
         private @NotNull WaitPolicy policy;
 
         private FixedWaitingState(@NotNull List<@NotNull LockstepPeer> awaited, long countdownMillis,
                                   @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
-            this.awaited         = awaited;
-            this.countdownMillis = countdownMillis;
-            this.connections     = connections;
+            this.awaited     = awaited;
+            this.connections = connections;
 
-            this.policy = WaitPolicy.NEVER_HOLDS;
+            this.countdownMillis = countdownMillis;
+            this.policy          = WaitPolicy.NEVER_HOLDS;
         }
 
         @Override
@@ -788,6 +795,45 @@ final class LiveGameTest {
             Assertions.assertEquals(ReplayCommandIssuer.Status.RESOLVED, issuer.getStatus());
             Assertions.assertEquals(JOINER_SLOT, issuer.getRecordIndex(), "the player's commands select in the slot it holds");
             Assertions.assertEquals(JOINER_SLOT, issuer.getCommandPlayerIndex(), "the player's commands act for the slot it holds");
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void publish_wait_countdown_should_store_the_count_and_the_close_stamp_in_the_local_interface() throws IOException {
+        LiveGame live = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        FixedWaitingState waiting = new FixedWaitingState(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND,
+                                                          peer -> ConnectionState.CONNECTED);
+
+        live.attachNetwork(new AwaitingTransport(waiting), TURNS_IN_TRANSIT);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(live.getSetup().getMapData()), gameData,
+                                                                 live.getLocalPlayer(),
+                                                                 RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                 RunningGameScenario.INSTRUCTION_LIMIT);
+            LocalInterfaceState local = runtime.getGame().getInterfaceLink().getLocalInterface();
+
+            runtime.start(0);
+            runtime.getGame().getInterfaceLink().getMessageLines().setHostClock(() -> HOST_CLOCK);
+            live.startSession(runtime.getGame(), runtime.getFrameTiming());
+
+            Assertions.assertEquals(HOST_CLOCK - RESUME_MILLISECONDS, local.getStallStamp(), "the first dialog starts from the full countdown");
+
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(WAIT_COUNTDOWN, local.getStallCountdown());
+
+            waiting.countdownMillis = -1L;
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(HOST_CLOCK, local.getStallStamp());
+            Assertions.assertEquals(WAIT_COUNTDOWN, local.getStallCountdown(), "the closed dialog leaves its last count");
+
+            local.setStallStamp(0);
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(0, local.getStallStamp(), "without a wait nothing is stored");
         }
     }
 

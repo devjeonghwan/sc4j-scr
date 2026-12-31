@@ -42,11 +42,11 @@ import java.util.List;
  * The transport is its own waiting state ({@link #findWaitingState()}). The players a waiting receive misses are its awaited participants,
  * whose wait counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds.
  * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at {@value #WAIT_COUNTDOWN_SECONDS} seconds, or two
- * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second. At zero the dialog enables
- * its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or leaves when fewer players
- * respond than stall or the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant
- * by itself and refuses the drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure
- * ({@link #findLocalDeparture()}) ends the game.
+ * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's
+ * local interface once the game started ({@link #setWaitDialogValues}). At zero the dialog enables its Drop Players button; only its press
+ * ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or leaves when fewer players respond than stall or the local network
+ * is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the drop of a
+ * single participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
@@ -59,7 +59,7 @@ import java.util.List;
  * The first turn the started game sends sets the session's keep-alive interval from the lobby's
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, PlayerDropTransport, ProfileSource {
+public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, PlayerDropTransport, WaitDialogTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
     /**
@@ -445,6 +445,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     public void setWaitPolicy(@NotNull WaitPolicy policy) {
         synchronized (this.lock) {
             this.waitPolicy = policy;
+        }
+    }
+
+    /**
+     * Sets the values the waiting dialog counts in from its next opening on.
+     *
+     * @param values the values
+     */
+    @Override
+    public void setWaitDialogValues(@NotNull WaitDialogValues values) {
+        synchronized (this.lock) {
+            this.countdown.setValues(values);
         }
     }
 

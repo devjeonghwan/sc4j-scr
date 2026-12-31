@@ -3046,7 +3046,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (greed) {
-            int race = Math.clamp(model.getRace(), 0, ScrRaceIds.PLAYABLE_COUNT - 1);
+            int race = model.getView().getGameContext().getConsoleRace();
 
             this.drawLeaderboardIcon(viewport, loaded, dialog.getControl(Leaderboard.MINERALS_ICON), ResourceBar.MINERAL_ICON);
             this.drawLeaderboardIcon(viewport, loaded, dialog.getControl(Leaderboard.GAS_ICON), race + ResourceBar.FIRST_GAS_ICON);
@@ -4932,7 +4932,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                       card.getDisabledString(slot),
                                                       active,
                                                       owner,
-                                                      model.getRace());
+                                                      model.getView().getGameContext().getConsoleRace());
 
             if (built != null && !built.getText().isEmpty()) {
                 hover   = "command:" + slot + ":" + built.getText() + ":" + built.getCosts().size();

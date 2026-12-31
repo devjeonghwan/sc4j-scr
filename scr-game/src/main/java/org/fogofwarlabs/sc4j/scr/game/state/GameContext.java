@@ -8,9 +8,11 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
@@ -31,8 +33,9 @@ import java.util.Arrays;
  * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
  * <p>
  * The engine game registers this system under {@link #KEY}. The state hash mixes the context values the later frames read, and the state
- * snapshot holds every value of the context: the values of this machine (the music track, the local relation table, the force names and the
- * visible fog level) in its local section ({@link #writeLocalSnapshot}), the others in its shared part.
+ * snapshot holds every value of the context: the values of this machine (the chat filter, mask and recipient, the music track, the console race,
+ * the saved screens, the local relation table, the force names and the visible fog level) in its local section ({@link #writeLocalSnapshot}), the
+ * others in its shared part.
  */
 public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -64,6 +67,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The offset of the game information block in the game header.
      */
     public static final int GAME_INFORMATION_OFFSET = 0x14;
+    /**
+     * The number of screens the local player saves and recalls ({@link #getSavedScreenX}).
+     */
+    public static final int SAVED_SCREEN_COUNT = 3;
 
     /**
      * The lobby color byte that names no color ({@link #getContextLobbyColors()}).
@@ -106,15 +113,36 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private static final int FORCE_NAMES_OFFSET = 0xE4CC;
     /**
+     * The game context offset of the chat receive filter WORD ({@link #getChatReceiveFilter()}).
+     */
+    private static final int CHAT_RECEIVE_FILTER_OFFSET = 0xE8;
+    /**
+     * The game context offset of the chat send mask WORD ({@link #getChatSendMask()}).
+     */
+    private static final int CHAT_SEND_MASK_OFFSET = 0xEA;
+    /**
+     * The game context offset of the saved screens: the signed x and y WORDs of each ({@link #getSavedScreenX}).
+     */
+    private static final int SAVED_SCREENS_OFFSET = 0x180;
+    /**
+     * The game context offset of the chat recipient BYTE ({@link #getChatRecipient()}).
+     */
+    private static final int CHAT_RECIPIENT_OFFSET = 0x2C70;
+    /**
      * The game context offset of the map colors: one byte per playable slot.
      */
     private static final int MAP_COLORS_OFFSET = 0x10352;
     /**
-     * The ranges of the game context that differ per machine, the offset and the length of each in ascending order: the music track, which
-     * follows the local player's race, the local relation table and the force names, whose default is localized. The local section of a state
-     * snapshot holds them, and the shared part holds zeros in their place.
+     * The ranges of the game context that differ per machine, the offset and the length of each in ascending order: the chat receive filter and
+     * send mask, the music track, which follows the local player's race, the console race, the saved screens, the chat recipient, the local relation
+     * table and the force names, whose default is localized. The local section of a state snapshot holds them, and the shared part holds zeros in
+     * their place.
      */
-    private static final int @NotNull [] @NotNull [] LOCAL_RANGES = {{MUSIC_TRACK_OFFSET, Short.BYTES},
+    private static final int @NotNull [] @NotNull [] LOCAL_RANGES = {{CHAT_RECEIVE_FILTER_OFFSET, Short.BYTES + Short.BYTES},
+                                                                     {MUSIC_TRACK_OFFSET, Short.BYTES},
+                                                                     {GameStructureView.CONSOLE_RACE_OFFSET, Byte.BYTES},
+                                                                     {SAVED_SCREENS_OFFSET, SAVED_SCREEN_COUNT * Integer.BYTES},
+                                                                     {CHAT_RECIPIENT_OFFSET, Byte.BYTES},
                                                                      {LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS},
                                                                      {FORCE_NAMES_OFFSET, PlayerTable.FORCE_COUNT * FORCE_NAME_SIZE}};
     /**
@@ -565,6 +593,114 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     public void setLocalRelation(int player, int relation) {
         this.contextStorage[LOCAL_RELATIONS_OFFSET + player] = (byte) relation;
+    }
+
+    /**
+     * Returns the console race the interface reads: the race of its error, rescue and alert sounds, its music and its gas icons. The game start sets
+     * it; an EUD write or a saved game changes it.
+     *
+     * @return the console race, {@link ScrRaceIds#TERRAN} for a BYTE that names no playable race
+     */
+    public int getConsoleRace() {
+        int race = this.contextStorage[GameStructureView.CONSOLE_RACE_OFFSET] & BYTE_MASK;
+
+        return race > ScrRaceIds.PROTOSS ? ScrRaceIds.TERRAN : race;
+    }
+
+    /**
+     * Sets the console race BYTE.
+     *
+     * @param race the race
+     */
+    public void setConsoleRace(int race) {
+        this.contextStorage[GameStructureView.CONSOLE_RACE_OFFSET] = (byte) race;
+    }
+
+    /**
+     * Returns the horizontal position of a saved screen, which the game start sets to the start screen and the local player saves and recalls.
+     *
+     * @param slot the saved screen, below {@link #SAVED_SCREEN_COUNT}
+     * @return the signed left edge in map pixels
+     */
+    public int getSavedScreenX(int slot) {
+        return (short) LittleEndianUtils.readUnsigned16(this.contextStorage, SAVED_SCREENS_OFFSET + slot * Integer.BYTES);
+    }
+
+    /**
+     * Returns the vertical position of a saved screen ({@link #getSavedScreenX}).
+     *
+     * @param slot the saved screen, below {@link #SAVED_SCREEN_COUNT}
+     * @return the signed top edge in map pixels
+     */
+    public int getSavedScreenY(int slot) {
+        return (short) LittleEndianUtils.readUnsigned16(this.contextStorage, SAVED_SCREENS_OFFSET + slot * Integer.BYTES + Short.BYTES);
+    }
+
+    /**
+     * Saves a screen position.
+     *
+     * @param slot    the saved screen, below {@link #SAVED_SCREEN_COUNT}
+     * @param screenX the left edge in map pixels, whose low WORD is kept
+     * @param screenY the top edge in map pixels, whose low WORD is kept
+     */
+    public void setSavedScreen(int slot, int screenX, int screenY) {
+        int offset = SAVED_SCREENS_OFFSET + slot * Integer.BYTES;
+
+        this.writeContextWord(offset, screenX);
+        this.writeContextWord(offset + Short.BYTES, screenY);
+    }
+
+    /**
+     * @return the chat recipient BYTE of the local player, a slot, a force or one of the recipients of {@link ChatRecipients}
+     */
+    public int getChatRecipient() {
+        return this.contextStorage[CHAT_RECIPIENT_OFFSET] & BYTE_MASK;
+    }
+
+    /**
+     * Sets the chat recipient BYTE of the local player.
+     *
+     * @param recipient the recipient in the low eight bits
+     */
+    public void setChatRecipient(int recipient) {
+        this.contextStorage[CHAT_RECIPIENT_OFFSET] = (byte) recipient;
+    }
+
+    /**
+     * @return the chat send mask WORD of the local player, the starting mask of a line to a single recipient
+     */
+    public int getChatSendMask() {
+        return LittleEndianUtils.readUnsigned16(this.contextStorage, CHAT_SEND_MASK_OFFSET);
+    }
+
+    /**
+     * Sets the chat send mask WORD of the local player.
+     *
+     * @param mask the mask in the low sixteen bits
+     */
+    public void setChatSendMask(int mask) {
+        this.writeContextWord(CHAT_SEND_MASK_OFFSET, mask);
+    }
+
+    /**
+     * @return the chat receive filter WORD of the local player, a bit for each sender whose chat is received
+     */
+    public int getChatReceiveFilter() {
+        return LittleEndianUtils.readUnsigned16(this.contextStorage, CHAT_RECEIVE_FILTER_OFFSET);
+    }
+
+    /**
+     * Sets the chat receive filter WORD of the local player.
+     *
+     * @param filter the filter in the low sixteen bits
+     */
+    public void setChatReceiveFilter(int filter) {
+        this.writeContextWord(CHAT_RECEIVE_FILTER_OFFSET, filter);
+    }
+
+    private void writeContextWord(int offset, int value) {
+        this.contextStorage[offset]     = (byte) value;
+        this.contextStorage[offset + 1] = (byte) (value >>> Byte.SIZE);
     }
 
     /**
@@ -1091,7 +1227,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the music track, the local relation table, the force names, the local fields of the game header section and the visible fog level.
+     * Writes the chat receive filter, the chat send mask, the music track, the console race, the saved screens, the chat recipient, the local
+     * relation table, the force names, the local fields of the game header section and the visible fog level.
      *
      * @param writer the writer of the snapshot
      */

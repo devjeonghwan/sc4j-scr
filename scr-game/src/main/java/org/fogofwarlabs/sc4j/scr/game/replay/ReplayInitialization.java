@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
@@ -469,18 +470,42 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Finds the race of the game music: the race of the human the start-up draws picked ({@link #getMusicPlayer()}). Without one it is the
-     * console race of the start: Terran for a replay or observer start ({@link #isReplayOrObserver()}), the local player's race otherwise.
+     * Finds the console race of a new game: Terran for a replay or observer start ({@link #isReplayOrObserver()}), otherwise the race of the
+     * local player's lobby slot, or of its player record in a game without a lobby.
      *
-     * @param playerTable the players of the game created from this initialization
-     * @return the music race, or {@link #NO_MUSIC_RACE} if the chosen player has no record
+     * @param game the game created from this initialization
+     * @return the console race the game starts with ({@link GameContext#setConsoleRace})
      */
-    public int findMusicRace(@NotNull PlayerTable playerTable) {
-        if (this.musicPlayer == NO_MUSIC_PLAYER && this.isReplayOrObserver()) {
+    public int findConsoleRace(@NotNull Game game) {
+        if (this.isReplayOrObserver()) {
             return VIEWER_CONSOLE_RACE;
         }
 
-        Player player = playerTable.getPlayer(this.musicPlayer == NO_MUSIC_PLAYER ? this.localPlayer : this.musicPlayer);
+        byte[] lobbyRaces = game.getGameContext().getLobbyRaces();
+        int roomSlot = game.getGameContext().getRoomSlot();
+
+        if (lobbyRaces != null && roomSlot < lobbyRaces.length) {
+            return Byte.toUnsignedInt(lobbyRaces[roomSlot]);
+        }
+
+        Player player = game.getPlayerTable().getPlayer(this.localPlayer);
+
+        return player == null ? VIEWER_CONSOLE_RACE : player.getRace();
+    }
+
+    /**
+     * Finds the race of the game music: the race of the human the start-up draws picked ({@link #getMusicPlayer()}), and without one the game's
+     * console race ({@link GameContext#getConsoleRace()}).
+     *
+     * @param game the game started from this initialization
+     * @return the music race, or {@link #NO_MUSIC_RACE} if the picked player has no record
+     */
+    public int findMusicRace(@NotNull Game game) {
+        if (this.musicPlayer == NO_MUSIC_PLAYER) {
+            return game.getGameContext().getConsoleRace();
+        }
+
+        Player player = game.getPlayerTable().getPlayer(this.musicPlayer);
 
         return player == null ? NO_MUSIC_RACE : player.getRace();
     }

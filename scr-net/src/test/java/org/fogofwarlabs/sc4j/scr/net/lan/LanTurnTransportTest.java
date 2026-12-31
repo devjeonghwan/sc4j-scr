@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.DisconnectResult;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitDialogValues;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -60,6 +61,10 @@ final class LanTurnTransportTest {
      * A little more than the countdown's second.
      */
     private static final int COUNTDOWN_STEP_MILLISECONDS = 1001;
+    /**
+     * The clock of a game's waiting dialog values.
+     */
+    private static final int GAME_CLOCK = 500_000;
 
     private static final int INITIAL_TURNS = 3;
     private static final int FRAME_MILLISECONDS = 42;
@@ -100,6 +105,73 @@ final class LanTurnTransportTest {
         private Datagram(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
             this.source = source;
             this.packet = packet;
+        }
+    }
+
+    /**
+     * The waiting dialog's values of a game, on a clock the test sets.
+     */
+    private static final class MemoryWaitDialogValues implements WaitDialogValues {
+        private int count;
+        private int closeStamp;
+
+        private int clock;
+
+        /**
+         * Creates a {@link MemoryWaitDialogValues} instance whose last countdown reached 0.
+         */
+        private MemoryWaitDialogValues() {
+            this.count      = 0;
+            this.closeStamp = 0;
+
+            this.clock = 0;
+        }
+
+        /**
+         * @return the seconds of the running or last countdown, an unsigned DWORD
+         */
+        @Override
+        public int getCount() {
+            return this.count;
+        }
+
+        /**
+         * Sets the seconds of the countdown.
+         *
+         * @param seconds the seconds
+         */
+        @Override
+        public void setCount(int seconds) {
+            this.count = seconds;
+        }
+
+        /**
+         * @return the stamp of the last close on the clock of {@link #readClock}
+         */
+        @Override
+        public int getCloseStamp() {
+            return this.closeStamp;
+        }
+
+        /**
+         * Sets the stamp of the last close.
+         *
+         * @param stamp the stamp on the clock of {@link #readClock}
+         */
+        @Override
+        public void setCloseStamp(int stamp) {
+            this.closeStamp = stamp;
+        }
+
+        /**
+         * Reads the millisecond clock of the close stamp.
+         *
+         * @param now the time of the transport's clock, for values without a clock of their own
+         * @return the low 32 bits of the clock
+         */
+        @Override
+        public int readClock(long now) {
+            return this.clock;
         }
     }
 
@@ -777,6 +849,42 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
         Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departures.getFirst().getReason().getCode());
         Assertions.assertEquals(List.of(), transport.takeDepartures());
+    }
+
+    @Test
+    void waiting_dialog_should_count_in_the_values_of_the_game() {
+        this.joinClients();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+        LockstepPeer joinerPeer = NetworkPeerUtils.getPeer(JOINER_PLAYER);
+        MemoryWaitDialogValues values = new MemoryWaitDialogValues();
+
+        transport.setWaitDialogValues(values);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+
+        // The dialog closed just now with the count 0, so the next one starts at 0 and enables the drop at once.
+        values.clock      = GAME_CLOCK;
+        values.closeStamp = GAME_CLOCK;
+
+        this.silent.add(JOINER);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += WAIT_DELAY_MILLISECONDS;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(0, getCountdownSeconds(transport));
+        Assertions.assertTrue(transport.findWaitingState().canRequestDrop(joinerPeer));
+
+        values.clock += WAIT_DELAY_MILLISECONDS;
+
+        transport.dropWaitingPeers();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertEquals(GAME_CLOCK + WAIT_DELAY_MILLISECONDS, values.closeStamp);
     }
 
     /**
