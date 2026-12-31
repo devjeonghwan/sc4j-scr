@@ -111,7 +111,7 @@ final class ControlledScriptTest {
     }
 
     private void startGame(@NotNull Path directory) throws Exception {
-        this.open(directory, Map.of("ums", GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString(), "renderer", "sd"));
+        this.open(directory, Map.of("ums", GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString(), "skip-briefing", true, "renderer", "sd"));
 
         this.scenario.runToHeldGame();
         this.scenario.advance(TICKS);
@@ -272,7 +272,7 @@ final class ControlledScriptTest {
 
         this.scenario.advance(new SimulationAdvance.Builder(PLAYED_TICKS).setTickTimeLimit(TICK_TIME_LIMIT).build());
 
-        SimulationEnd end = this.scenario.getControl().findEnd();
+        SimulationEnd end = this.scenario.getStage().findEnd();
 
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());

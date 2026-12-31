@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
  * count counts one second down, down to {@code 0}, at which the dialog allows a player to drop the overdue participants
  * ({@link LockstepTransport#dropWaitingPeers()}). The countdown never drops anybody by itself. A transport that holds the countdown
  * ({@link #hold(long)}) instead of advancing it keeps the count and restarts its second, so the first advance after the hold counts down only
- * a full step time after the last hold.
+ * a full step time after the last hold. A wait that something else ended ({@link #reset()}) leaves no count to continue.
  * <p>
  * Times are milliseconds of the transport's clock. The count may be read on any thread; the transport advances and closes the countdown on
  * the thread that receives.
@@ -126,6 +126,14 @@ public final class WaitCountdown {
         if (this.count != CLOSED) {
             this.stepTime = now;
         }
+    }
+
+    /**
+     * Closes the dialog and forgets it: the next dialog starts at the full count.
+     */
+    public void reset() {
+        this.count        = CLOSED;
+        this.closedBefore = false;
     }
 
     /**

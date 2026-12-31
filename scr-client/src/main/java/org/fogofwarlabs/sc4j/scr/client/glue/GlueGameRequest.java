@@ -34,6 +34,10 @@ public final class GlueGameRequest {
          */
         USE_MAP_SETTINGS,
         /**
+         * The single-player Use Map Settings game of the launch options, whose briefing the ready room shows. The launch options hold its setup.
+         */
+        LAUNCH,
+        /**
          * A network game whose room counted down ({@link GlueGameRequest#getRoomClient()}).
          */
         NETWORK,
@@ -115,6 +119,23 @@ public final class GlueGameRequest {
     }
 
     /**
+     * Creates a {@link GlueGameRequest} instance for the single-player Use Map Settings game of the launch options.
+     *
+     * @param map        the map file
+     * @param playerName the player's name
+     * @param race       the player's race byte
+     * @param humanSlot  the player's index among the map's human slots
+     * @return the created {@link GlueGameRequest} instance
+     */
+    public static @NotNull GlueGameRequest createLaunch(@NotNull LocalFile map, @NotNull String playerName, int race, int humanSlot) {
+        GlueGameRequest request = new GlueGameRequest(Kind.LAUNCH, map, playerName, true, 0, null, race, new int[0]);
+
+        request.humanSlot = humanSlot;
+
+        return request;
+    }
+
+    /**
      * Creates a {@link GlueGameRequest} instance for a network game whose room reached the game start.
      *
      * @param map               the local copy of the lobby's map
@@ -123,6 +144,7 @@ public final class GlueGameRequest {
      * @param roomClient        the room client with the room and the session
      * @param communityChat     the Beacon.Link community part of the game, or {@code null} for a game without the channel chat
      * @param speed             the game speed, {@code 0..6}
+     * @param briefingSkipped   whether the ready room reports the local player ready as soon as the briefing is open
      * @param returnDestination the screen to continue at after the game: the multiplayer screens' home
      * @return the created {@link GlueGameRequest} instance
      */
@@ -132,12 +154,15 @@ public final class GlueGameRequest {
                                                          @NotNull ScrRoomClient roomClient,
                                                          @Nullable GameCommunityChat communityChat,
                                                          int speed,
+                                                         boolean briefingSkipped,
                                                          GlueNavigator.@NotNull Destination returnDestination) {
         GlueGameRequest request = new GlueGameRequest(Kind.NETWORK, map, playerName, expansion, 0, null, 0, new int[0]);
 
         request.roomClient    = roomClient;
         request.communityChat = communityChat;
         request.speed         = speed;
+
+        request.briefingSkipped = briefingSkipped;
 
         request.returnDestination = returnDestination;
 
@@ -173,10 +198,13 @@ public final class GlueGameRequest {
     private final @Nullable GameTemplate template;
     private final int race;
     private final int @NotNull [] computerRaces;
+    private int humanSlot;
 
     private @Nullable ScrRoomClient roomClient;
     private @Nullable GameCommunityChat communityChat;
     private int speed;
+
+    private boolean briefingSkipped;
 
     private GlueNavigator.@Nullable Destination returnDestination;
 
@@ -199,10 +227,13 @@ public final class GlueGameRequest {
         this.template      = template;
         this.race          = race;
         this.computerRaces = computerRaces.clone();
+        this.humanSlot     = 0;
 
         this.roomClient    = null;
         this.communityChat = null;
         this.speed         = 0;
+
+        this.briefingSkipped = false;
 
         this.returnDestination = null;
     }
@@ -250,7 +281,7 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return the player's race byte ({@link Kind#MELEE}, {@link Kind#USE_MAP_SETTINGS})
+     * @return the player's race byte ({@link Kind#MELEE}, {@link Kind#USE_MAP_SETTINGS}, {@link Kind#LAUNCH})
      */
     public int getRace() {
         return this.race;
@@ -261,6 +292,13 @@ public final class GlueGameRequest {
      */
     public int @NotNull [] getComputerRaces() {
         return this.computerRaces.clone();
+    }
+
+    /**
+     * @return the player's index among the map's human slots
+     */
+    public int getHumanSlot() {
+        return this.humanSlot;
     }
 
     /**
@@ -289,6 +327,13 @@ public final class GlueGameRequest {
      */
     public int getSpeed() {
         return this.speed;
+    }
+
+    /**
+     * @return {@code true} if the ready room of a {@link Kind#NETWORK} game reports the local player ready as soon as the briefing is open, {@code false} if the player does
+     */
+    public boolean isBriefingSkipped() {
+        return this.briefingSkipped;
     }
 
     /**

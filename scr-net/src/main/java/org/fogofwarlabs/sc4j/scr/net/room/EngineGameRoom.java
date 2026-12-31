@@ -114,8 +114,8 @@ public final class EngineGameRoom implements ScrGameRoom {
     private final @Nullable LobbyHost<?> host;
     private final @Nullable ScrRoomRules rules;
     private final @Nullable ScrLobbyMaps maps;
-    private final @NotNull IntSupplier seedSource;
     private final boolean computersInHumanSlots;
+    private @NotNull IntSupplier seedSource;
 
     private @NotNull ScrRoomTable table;
     private @Nullable RoomState room;
@@ -145,8 +145,8 @@ public final class EngineGameRoom implements ScrGameRoom {
         this.host                  = host;
         this.rules                 = rules;
         this.maps                  = maps;
-        this.seedSource            = seedSource;
         this.computersInHumanSlots = computersInHumanSlots;
+        this.seedSource            = seedSource;
 
         this.table      = table;
         this.room       = null;
@@ -366,6 +366,18 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
+     * Checks whether the host has sent every change of the room slots to the other players. The start of the game can overtake a change that is
+     * not sent, and a player that did not receive its slot cannot start the game.
+     *
+     * @return {@code true} if no change of the room slots waits to be sent, {@code false} otherwise
+     * @implSpec Always {@code true}: the engine's room sends the changes and the start in the order in which the host makes them.
+     */
+    @Override
+    public boolean areSlotsSent() {
+        return true;
+    }
+
+    /**
      * Checks the host's map transfer for the room's start.
      *
      * @return {@code true} if every member has the map, {@code false} otherwise
@@ -387,6 +399,16 @@ public final class EngineGameRoom implements ScrGameRoom {
         return true;
     }
 
+
+    /**
+     * Sets the source of the seed of the game that this room starts as host.
+     *
+     * @param seedSource the source, called once at the start of the game
+     */
+    @Override
+    public void setSeedSource(@NotNull IntSupplier seedSource) {
+        this.seedSource = seedSource;
+    }
 
     /**
      * Asks for another race for a slot; the host checks and applies the request. Zerg, Terran and Protoss name their faction, Random and the

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -52,8 +53,8 @@ public abstract class ScrClientScene implements ClientScene {
     /**
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
      * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in
-     * for the launch options {@code --data} and {@code --locale}. If the client has a control port, its games are shown on the stage of
-     * its control ({@link ControlledGames}).
+     * for the launch options {@code --data} and {@code --locale}. If the client has a control, its script console gets the SC:R functions
+     * ({@link ControlledGames}).
      *
      * @param client        the engine client
      * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
@@ -61,15 +62,17 @@ public abstract class ScrClientScene implements ClientScene {
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      * @return the created {@link ScrClientScene} instance
-     * @throws ModException if the launch request names a game to join or the launch options cannot be resolved
+     * @throws ModException if the launch request names a Beacon.Link room to join or the launch options cannot be resolved
      */
     public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull ScrInstallation installation, @NotNull String locale,
                                                  @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
         LaunchRequest request = client.getLaunchRequest();
 
-        if (request.findJoin() != null) {
-            throw ModException.create("The SC:R mod cannot join {0} from the command line; join a LAN or Beacon.Link game from the Multiplayer menu.",
-                                      request.findJoin());
+        JoinTarget join = request.findJoin();
+
+        if (join != null && join.findAddress() == null) {
+            throw ModException.create("The SC:R mod joins only LAN games from the command line, not {0}; join a Beacon.Link game from the " +
+                                      "Multiplayer menu.", join);
         }
 
         Map<String, Object> savedValues = new LinkedHashMap<>();
@@ -88,7 +91,7 @@ public abstract class ScrClientScene implements ClientScene {
 
         ModContext context = client.getRun().getContext();
 
-        ClientOptions.settlePermissions(launchOptions, context);
+        ClientOptions.settlePermissions(launchOptions, request, context);
         ScrExtensionRunUtils.startClient(client.getRun(), launchOptions);
 
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
@@ -98,7 +101,7 @@ public abstract class ScrClientScene implements ClientScene {
                                 request);
 
         if (control != null) {
-            main.setGameListener(ControlledGames.connect(control));
+            main.setGameListener(ControlledGames.connect(client.getStage(), control));
         }
 
         return new GameScene(main);

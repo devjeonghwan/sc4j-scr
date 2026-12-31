@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +31,7 @@ public final class ScrLaunchOptions {
     private static final int MAXIMUM_PREVIEW_STEPS = 10000;
     private static final int MAXIMUM_IMAGE_ANIMATION = 255;
     private static final int MAXIMUM_IMAGE_STEPS = 10000;
+    private static final int MINIMUM_PORT = 1;
 
     private static final @NotNull Pattern CONSOLE_PATTERN = Pattern.compile("[0-7](:replay)?");
     private static final @NotNull Pattern SPEED_PATTERN = Pattern.compile("(?i)(x)?(1/4|1/2|1|2|4|8|16|max)");
@@ -128,7 +131,16 @@ public final class ScrLaunchOptions {
     static final @NotNull IntegerSetting RANDOM_SEED = number("random-seed", "Random seed", null, null);
     static final @NotNull StringSetting NAME = text("name", "Player name", null);
     static final @NotNull StringSetting SAVE = text("save", "Replay file", PATH_PATTERN);
+    /**
+     * Starts a Use Map Settings game without its briefing.
+     */
+    static final @NotNull BooleanSetting SKIP_BRIEFING = flag("skip-briefing", "Skip the briefing");
     static final @NotNull BooleanSetting LAN = flag("lan", "LAN game");
+    static final @NotNull IntegerSetting LAN_PORT = number("lan-port", "UDP port of the LAN game", MINIMUM_PORT, NetworkAddress.MAXIMUM_PORT);
+    /**
+     * The number of human players, the host included, that the hosted LAN game starts with.
+     */
+    static final @NotNull IntegerSetting LAN_PLAYERS = number("lan-players", "Human players of the LAN game", 1, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 
     /**
      * The launch options schema of the SC:R client.
@@ -141,7 +153,8 @@ public final class ScrLaunchOptions {
             RENDERER, HD_LIGHTING, HD_SKIN, HD_CONSOLE, VSYNC, MAXIMUM_FPS, SMOOTH_TURNING, SHADOW_STACKING, ENVIRONMENT_EFFECTS, SD_FILTER,
             ORIGINAL_ASPECT_RATIO, GAMMA, AUDIO,
             NO_GRAB, POINTER, DEBUG, WINDOW, COMMAND,
-            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, RANDOM_SEED, NAME, SAVE, LAN
+            MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, RANDOM_SEED, NAME, SAVE, SKIP_BRIEFING,
+            LAN, LAN_PORT, LAN_PLAYERS
     ));
     /**
      * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.

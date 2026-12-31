@@ -990,7 +990,7 @@ final class BeaconLinkProviderTest {
 
                     for (Player player : players) {
                         Assertions.assertEquals(first.hashes, player.hashes, "every client hashes every frame alike");
-                        Assertions.assertEquals(0, player.requireLive().getSyncMismatches());
+                        Assertions.assertEquals(0, player.requireLive().getNetworkEvents().getDesyncCount());
                         Assertions.assertEquals(first.requireLive().getHistory().size(), player.requireLive().getHistory().size());
                     }
 

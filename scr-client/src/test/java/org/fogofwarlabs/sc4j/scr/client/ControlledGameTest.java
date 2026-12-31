@@ -19,6 +19,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,7 +27,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Verifies that a controlled run has the same shared state hash as a normal run, and that the full state hash of a controlled run does not depend
- * on the host time, the split of the advances or captured frames.
+ * on the host time, the split of the advances, captured frames or the briefing before the game.
  */
 @RequiresInstallation
 final class ControlledGameTest {
@@ -41,6 +42,10 @@ final class ControlledGameTest {
      * The number of client frames that run while the game is held.
      */
     private static final int IDLE_FRAMES = 70;
+    /**
+     * The number of client frames in which the ready room opens and shows its controls.
+     */
+    private static final int BRIEFING_FRAMES = 600;
 
     private static @NotNull Map<@NotNull String, @NotNull Object> createMeleeOptions() {
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
@@ -49,7 +54,7 @@ final class ControlledGameTest {
     }
 
     private static @NotNull Map<@NotNull String, @NotNull Object> createMapOptions(@NotNull String map) {
-        return Map.of("ums", GameTestResources.getPath(map).toString(), "random-seed", RANDOM_SEED, "renderer", "sd");
+        return Map.of("ums", GameTestResources.getPath(map).toString(), "skip-briefing", true, "random-seed", RANDOM_SEED, "renderer", "sd");
     }
 
     private static @NotNull GameSession requireGameSession(@NotNull ClientSceneScenario scenario) {
@@ -227,12 +232,35 @@ final class ControlledGameTest {
     }
 
     @Test
+    void a_game_started_from_its_briefing_has_the_same_state_as_one_without_a_briefing(@TempDir @NotNull Path directory) throws Exception {
+        Map<String, Object> options = createMapOptions(GameTestResources.MAP_EUD_COMPUTER);
+        long expected = playControlled(directory.resolve("skipped"), options, TICKS);
+        Map<String, Object> shown = new HashMap<>(options);
+
+        shown.remove("skip-briefing");
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory.resolve("shown"), shown)) {
+            scenario.runFrames(BRIEFING_FRAMES);
+
+            Assertions.assertInstanceOf(GlueScene.class, scenario.getScene());
+            Assertions.assertNull(scenario.getStage().findSession(), "the briefing waits for the player");
+
+            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
+            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ENTER, 0));
+            scenario.runToHeldGame();
+            advance(scenario, TICKS);
+
+            Assertions.assertEquals(expected, computeHash(scenario));
+        }
+    }
+
+    @Test
     void an_advance_requested_during_the_load_has_the_same_state_as_one_requested_after_it(@TempDir @NotNull Path directory) throws Exception {
         Map<String, Object> options = createMapOptions(GameTestResources.MAP_EUD_COMPUTER);
         long expected = playControlled(directory.resolve("after"), options, TICKS);
 
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory.resolve("while"), options)) {
-            Assertions.assertNull(scenario.getControl().findSession());
+            Assertions.assertNull(scenario.getStage().findSession());
 
             advance(scenario, TICKS);
 

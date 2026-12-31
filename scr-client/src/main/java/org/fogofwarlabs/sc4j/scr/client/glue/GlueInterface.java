@@ -584,8 +584,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War; the lobby screen hosts the game and starts it
-     * ({@link GlueContext#getLanLaunch}).
+     * Opens the screen that carries out a LAN game of the launch options ({@link LanLaunch#getScreen}) in the multiplayer flow of Brood War.
      *
      * @param launch the launched game
      */
@@ -594,7 +593,19 @@ public final class GlueInterface implements AutoCloseable {
         this.context.setMultiplayer(true);
         this.context.setLanLaunch(launch);
 
-        this.showScreen(GlueNavigator.Destination.GAME_LOBBY);
+        this.showScreen(launch.getScreen());
+    }
+
+    /**
+     * Opens the ready room of the single-player game of the launch options in the single-player flow of Brood War.
+     *
+     * @param request the game ({@link GlueGameRequest.Kind#LAUNCH})
+     */
+    public void openLaunchBriefing(@NotNull GlueGameRequest request) {
+        this.context.setExpansion(true);
+        this.context.setMultiplayer(false);
+
+        this.context.getNavigator().openReadyRoom(request);
     }
 
     /**

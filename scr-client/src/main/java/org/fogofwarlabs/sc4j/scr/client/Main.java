@@ -57,7 +57,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
@@ -561,6 +561,30 @@ public final class Main implements PresentationSink {
     private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
+     * Writes the running live game's replay for a tick that does not return.
+     */
+    private final class StallListener implements TickWatch.Listener {
+        /**
+         * Creates a {@link StallListener} instance.
+         */
+        private StallListener() {
+        }
+
+        /**
+         * Called once for a tick that has run for {@value TickWatch#STALL_MILLISECONDS} ms.
+         * <p>
+         * Writes the replay ({@link LiveReplayWriter#saveStalled}).
+         *
+         * @param tick         the tick
+         * @param milliseconds the time that the tick has run in milliseconds
+         */
+        @Override
+        public void onTickStalled(int tick, long milliseconds) {
+            Main.this.replayWriter.saveStalled(Main.this.session);
+        }
+    }
+
+    /**
      * Creates the client of a run in the mod's files: relative launch paths resolve in the mod's storage folder, the client folders (maps,
      * replays, saves, characters) are the mod's ({@link InstallLayout}), and the client starts from the run's options and keeps the menus'
      * choices in them. The engine client shell runs the client ({@link ScrClientScene}). The log is the runtime's: the client opens no log file
@@ -884,7 +908,7 @@ public final class Main implements PresentationSink {
     private @Nullable List<DebugPanel.Section> debugSections;
 
     /**
-     * The running session; the stall watchdog's thread reads it ({@link LiveReplayWriter#saveStalled}).
+     * The running session; the thread of the tick watch reads it ({@link LiveReplayWriter#saveStalled}).
      */
     volatile @Nullable ClientSession session;
 
@@ -918,14 +942,13 @@ public final class Main implements PresentationSink {
     boolean playing;
 
     /**
-     * The writer of the live games' replays: at the end, from the stall watchdog's thread, under a chosen name.
+     * The writer of the live games' replays: at the end, from the thread of the tick watch, under a chosen name.
      */
     private final @NotNull LiveReplayWriter replayWriter;
     /**
-     * The watchdog of the sessions' frames, which checks on the client's work scope from the open on, or {@code null} before the open;
-     * a stalled frame writes the running game's replay.
+     * The listener of the client's tick watch, which writes the running game's replay for a tick that does not return.
      */
-    private @Nullable SimulationWatchdog simulationWatchdog;
+    private final TickWatch.@NotNull Listener stallListener;
 
     @Nullable GameMenu gameMenu;
 
@@ -1249,9 +1272,13 @@ public final class Main implements PresentationSink {
      */
     private @NotNull ClientGameListener gameListener;
     /**
-     * Whether the listener received a game that is not left ({@link #reportGameLeft}).
+     * The games on the stage of the engine client, or {@code null} before the client opens.
      */
-    private boolean gameReported;
+    private @Nullable ClientStage clientStage;
+    /**
+     * Whether a game was loaded and is not left ({@link #leaveGame}).
+     */
+    private boolean gameLoaded;
 
     /**
      * The window-activation master fade.
@@ -1398,8 +1425,8 @@ public final class Main implements PresentationSink {
 
         this.playing = false;
 
-        this.replayWriter       = new LiveReplayWriter(options);
-        this.simulationWatchdog = null;
+        this.replayWriter  = new LiveReplayWriter(options);
+        this.stallListener = new StallListener();
 
         this.gameMenu = null;
 
@@ -1589,7 +1616,8 @@ public final class Main implements PresentationSink {
         this.chatTexts   = null;
 
         this.gameListener = ClientGameListener.NONE;
-        this.gameReported = false;
+        this.clientStage  = null;
+        this.gameLoaded   = false;
 
         this.masterFade   = new MasterFade();
         this.pointerSpeed = new PointerSpeed(platform.getExtras().findPointerSpeed());
@@ -1614,7 +1642,7 @@ public final class Main implements PresentationSink {
 
         // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
         this.pendingGame = melee == null ? replay == null ? null : PendingGame.ofFile(replay)
-                                         : melee.isLan() ? null : createPendingGame(melee);
+                                         : melee.findLanHost() != null || melee.isBriefingShown() ? null : createPendingGame(melee);
 
         this.framebufferWidth  = INITIAL_VIEW_WIDTH;
         this.framebufferHeight = INITIAL_VIEW_HEIGHT;
@@ -1727,7 +1755,7 @@ public final class Main implements PresentationSink {
         this.consolePlayer         = Math.max(0, options.getConsolePlayer());
         this.consoleReplayControls = options.getConsolePlayer() < 0 || options.isConsoleReplayControls();
 
-        this.windowPointer = new WindowPointer(options, this::isInputScripted);
+        this.windowPointer = new WindowPointer(options, this::isInputScripted, () -> this.requireSceneClient().canClipPointer());
         this.runPacing     = new RunPacing(options, this::requireSceneClient);
 
         this.windowModeTime = NO_WINDOW_MODE_TIME;
@@ -2449,8 +2477,9 @@ public final class Main implements PresentationSink {
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
      * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer and the SC:R sections of the frame
      * profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}) and adds the
-     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as
-     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}) and the listener of the ticks that do not
+     * return ({@link StallListener}); compositions and dropped files arrive as input events. The client's scenes run the passes and render the
+     * frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2459,12 +2488,6 @@ public final class Main implements PresentationSink {
         // Set the archive locale before opening maps. The configured language takes effect on the next startup; languages other than enUS, deDE,
         // esES, frFR and itIT use enUS for map archives.
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.getTextLocale()));
-
-        SimulationWatchdog watchdog = new SimulationWatchdog(client.getWork());
-
-        watchdog.setStallListener(() -> this.replayWriter.saveStalled(this.session));
-
-        this.simulationWatchdog = watchdog;
 
         HostWindow mainWindow = client.getDisplay().getWindow();
         GraphicsDevice device = mainWindow.getGraphicsDevice();
@@ -2482,6 +2505,7 @@ public final class Main implements PresentationSink {
         this.renderer      = new WorldRenderer(device);
         this.clientProfile = new ClientProfile(client.getProfile(), client.getUpdateSection(), client.getDrawSection(), this.worldPass,
                                                this.worldSkin::getHdScene);
+        this.clientStage   = new ClientStage(client);
 
         new ProfileCommands(client.getProfile()).register(this.commands);
 
@@ -2494,6 +2518,8 @@ public final class Main implements PresentationSink {
         client.addInputHandler(this.inputRecorder);
         client.addInputHandler(this.clientKeys);
         client.addInputHandler(this.leadingInput);
+
+        client.getTickWatch().addListener(this.stallListener);
 
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " +
                      (videoMemory >> HdImageSet.MEBIBYTE_SHIFT) + " MiB");
@@ -2511,7 +2537,6 @@ public final class Main implements PresentationSink {
      */
     void beginPass(long time) {
         this.requireClientProfile().follow(this.session);
-        this.gameListener.onPassStarted(this.session);
 
         this.restartStaleClocks(time);
 
@@ -2526,7 +2551,7 @@ public final class Main implements PresentationSink {
         // waits for the display or the host's pacing. While the client time is held, the throttle is off and the control determines the drawn
         // frames.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
-        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled() && !this.runPacing.isClockHeld(),
+        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled() && !this.requireSceneClient().isTimeHeld(),
                                        this.getSceneTime());
 
         this.applyDisplayPacing();
@@ -2600,10 +2625,11 @@ public final class Main implements PresentationSink {
         if (loaded) {
             this.playing = this.playing || this.runPacing.isPlayingOnLoad() && this.requireSession().canStep();
 
-            this.gameReported = true;
+            this.gameLoaded = true;
             this.gameListener.onGameLoaded(this.requireSession());
+            this.requireClientStage().load(this.requireSession());
 
-            if (this.runPacing.isClockHeld()) {
+            if (this.requireSceneClient().isTimeHeld()) {
                 this.interfaceTicksDue = 0;
 
                 this.restartStaleClocks(this.getSceneTime());
@@ -2784,7 +2810,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
-     * order, the simulation watchdog last; the window and its pointer belong to the engine client.
+     * order; the window and its pointer belong to the engine client.
      */
     private void close() {
         try {
@@ -2802,7 +2828,7 @@ public final class Main implements PresentationSink {
 
         // A failing step is logged and the later steps still run: the GL objects go before the windows and the host.
         IgnoreException.execute(
-                this::removeInputHandlers,
+                this::removeClientListeners,
                 this::endProfile,
                 this.glueState::close,
                 this.loading::cancel,
@@ -2812,10 +2838,9 @@ public final class Main implements PresentationSink {
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
-                this::reportGameLeft,
+                this::leaveGame,
                 this.gameListener::onClientClosed,
-                () -> closeResource(this.session),
-                () -> closeResource(this.simulationWatchdog)
+                () -> closeResource(this.session)
         );
     }
 
@@ -2876,15 +2901,17 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Removes the client-wide input handlers from the engine client.
+     * Removes the client-wide input handlers and the listener of the tick watch from the engine client.
      */
-    private void removeInputHandlers() {
+    private void removeClientListeners() {
         SceneClient client = this.sceneClient;
 
         if (client != null) {
             client.removeInputHandler(this.inputRecorder);
             client.removeInputHandler(this.clientKeys);
             client.removeInputHandler(this.leadingInput);
+
+            client.getTickWatch().removeListener(this.stallListener);
         }
     }
 
@@ -2892,10 +2919,16 @@ public final class Main implements PresentationSink {
      * Ends the profile session of the running game, if the client opened.
      */
     private void endProfile() {
+        ClientStage stage = this.clientStage;
         ClientProfile current = this.clientProfile;
 
+        // The report of the session describes the sources that the client's profile then removes.
+        if (stage != null) {
+            stage.endProfile();
+        }
+
         if (current != null) {
-            current.end();
+            current.follow(null);
         }
     }
 
@@ -3377,7 +3410,12 @@ public final class Main implements PresentationSink {
             this.requestWindowClose();
         }
 
-        if (request != null) {
+        if (request != null && request.getKind() == GlueGameRequest.Kind.LAUNCH) {
+            // The game of the launch options loads with their setup, as it does without its briefing.
+            this.glueRequest        = null;
+            this.pendingGame        = createPendingGame(request);
+            this.sessionGlueRequest = null;
+        } else if (request != null) {
             // A replay loads as any replay; for the other games loadReplay starts the request, and the pending game only names the session (the map,
             // or the mission index).
             this.glueRequest        = request.getKind() == GlueGameRequest.Kind.REPLAY ? null : request;
@@ -3738,9 +3776,7 @@ public final class Main implements PresentationSink {
 
         this.advancePlayback(elapsedMilliseconds);
 
-        if (this.session != null) {
-            this.gameListener.onGameUpdated(this.session);
-        }
+        this.requireClientStage().checkEnd();
 
         this.sendStagedLatency();
 
@@ -3760,8 +3796,10 @@ public final class Main implements PresentationSink {
     }
 
     private void advancePlayback(long elapsedMilliseconds) {
-        // A session game's network game answers the other machines between the frames, also after the local leave.
+        // A session game's network game answers the other machines between the frames, also after the local leave. The network session, which this
+        // call creates, is shown before its first tick.
         this.requireSession().updateNetworkGame();
+        this.requireClientStage().update();
 
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
@@ -3894,6 +3932,11 @@ public final class Main implements PresentationSink {
         boolean live = this.requireSession().isLive();
         boolean unlimited = this.playback.isUnlimited();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
+
+        // A held game takes no turns, so its time does not count as waiting for the other players.
+        if (live && this.playback.isHeld()) {
+            this.requireSession().endWait();
+        }
 
         if (live && this.requireSession().isSessionGame()) {
             this.runSessionFrames(elapsedMilliseconds, unlimited, deadline);
@@ -4043,10 +4086,9 @@ public final class Main implements PresentationSink {
         if (!stepped) {
             this.playing = false;
             this.playback.resetClock();
-            this.gameListener.onGameStopped(this.requireSession());
 
             if (this.requireSession().isLive() && this.requireSession().getEnd() == GameEnd.RESTART) {
-                this.reportGameLeft();
+                this.leaveGame();
             }
 
             if (!this.requireSession().isLive() && this.requireSession().isFinished()) {
@@ -4150,7 +4192,7 @@ public final class Main implements PresentationSink {
      * @throws IllegalStateException if the client is not open yet
      */
     private boolean loadReplay(@NotNull PendingGame game) throws IOException {
-        SimulationWatchdog watchdog = this.requireSimulationWatchdog();
+        ClientStage stage = this.requireClientStage();
         ClientSession loadedSession = null;
         WorldRenderer loadedRenderer = null;
 
@@ -4336,9 +4378,8 @@ public final class Main implements PresentationSink {
             loadedSession.setResyncListener(this::redrawMessages);
 
             this.replayWriter.startSession();
-            loadedSession.setSimulationWatchdog(watchdog);
 
-            this.reportGameLeft();
+            this.leaveGame();
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -4444,8 +4485,8 @@ public final class Main implements PresentationSink {
 
             this.glueState.showReplayLoadError();
 
-            this.reportGameLeft();
-            this.gameListener.onLoadFailed(exception);
+            this.leaveGame();
+            stage.failLoad(exception);
 
             if (this.options.getFrameLimit() > 0) {
                 throw Exceptions.newIOException(exception, this.errorMessage);
@@ -4965,14 +5006,14 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the watchdog of the sessions' frames
+     * @return the games on the stage of the engine client
      * @throws IllegalStateException if the client is not open yet
      */
-    private @NotNull SimulationWatchdog requireSimulationWatchdog() {
-        SimulationWatchdog current = this.simulationWatchdog;
+    private @NotNull ClientStage requireClientStage() {
+        ClientStage current = this.clientStage;
 
         if (current == null) {
-            throw Exceptions.newIllegalStateException("The simulation watchdog does not exist before the client opens.");
+            throw Exceptions.newIllegalStateException("The client is not open.");
         }
 
         return current;
@@ -5504,6 +5545,7 @@ public final class Main implements PresentationSink {
                 .setHud(context -> this.createHud(context, shown, console, view))
                 .setInput(this.gameClientState::createInputRoute)
                 .setPointer(this.scrollPointer)
+                .setWaitingDialogShown(false)
                 .build();
 
         if (resolver != null) {
@@ -7490,8 +7532,6 @@ public final class Main implements PresentationSink {
     private void showEudFailureNotice(boolean unsupportedAtAll, int code) {
         this.sessionEndsWithNotice = true;
 
-        this.gameListener.onGameEnded(ScrSimulationEndUtils.createEudFailure(~code));
-
         if (this.worldInterface != null) {
             this.worldInterface.cancelMode();
         }
@@ -8376,7 +8416,7 @@ public final class Main implements PresentationSink {
 
         LOGGER.info("RESTART GAME: " + restarted);
 
-        this.reportGameLeft();
+        this.leaveGame();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -8552,7 +8592,7 @@ public final class Main implements PresentationSink {
 
         live.retainOutcome(outcome);
 
-        this.gameListener.onGameEnded(ScrSimulationEndUtils.createOutcome(this.requireSession(), outcome));
+        this.requireClientStage().end(ScrSimulationEndUtils.createOutcome(this.requireSession(), outcome));
         this.updateOutcome();
     }
 
@@ -9094,7 +9134,7 @@ public final class Main implements PresentationSink {
 
         ClientSession finishedSession = this.session;
 
-        this.reportGameLeft();
+        this.leaveGame();
 
         if (finishedSession != null) {
             this.copyGlobalState(finishedSession);
@@ -9109,14 +9149,15 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Reports to the game listener that the loaded game is left ({@link ClientGameListener#onGameLeft}). Does nothing if the game was reported as
-     * left before or no game was loaded.
+     * Leaves the loaded game: calls the game listener ({@link ClientGameListener#onGameLeft}) and removes the game from the stage. Does nothing if
+     * the game was left before or no game was loaded.
      */
-    private void reportGameLeft() {
-        if (this.gameReported) {
-            this.gameReported = false;
+    private void leaveGame() {
+        if (this.gameLoaded) {
+            this.gameLoaded = false;
 
             this.gameListener.onGameLeft();
+            this.requireClientStage().leave();
         }
     }
 

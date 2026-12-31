@@ -25,7 +25,6 @@ final class ClientGameListenerTest {
     private static final @NotNull String LOADED = "loaded";
     private static final @NotNull String LEFT = "left";
     private static final @NotNull String TAKEN = "taken";
-    private static final @NotNull String LOAD_FAILED = "load failed";
     private static final @NotNull String CLOSED = "closed";
 
     /**
@@ -46,11 +45,6 @@ final class ClientGameListenerTest {
         @Override
         public void onGameLeft() {
             this.calls.add(LEFT);
-        }
-
-        @Override
-        public void onLoadFailed(@NotNull Throwable failure) {
-            this.calls.add(LOAD_FAILED);
         }
 
         @Override
@@ -127,14 +121,14 @@ final class ClientGameListenerTest {
 
     @Test
     void a_failed_load_without_a_previous_game_leaves_no_game(@TempDir @NotNull Path directory) throws Exception {
-        Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "renderer", "sd");
+        Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "skip-briefing", true, "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
             scenario.getMain().setGameListener(listener);
-            scenario.runFrames(() -> !listener.calls.isEmpty());
+            scenario.runFrames(() -> scenario.getStage().findEnd() != null);
         }
 
-        Assertions.assertEquals(List.of(LOAD_FAILED, CLOSED), listener.calls);
+        Assertions.assertEquals(List.of(CLOSED), listener.calls);
     }
 }

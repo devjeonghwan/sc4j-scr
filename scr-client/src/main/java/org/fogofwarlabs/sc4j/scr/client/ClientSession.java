@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
+import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
@@ -241,15 +242,15 @@ public final class ClientSession implements AutoCloseable {
      * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's
      * simulation ({@link ClientSession#runFrame()}). A replay keeps its driver when it restarts over a new simulation.
      */
-    private final class FrameDriver implements SimulationDriver {
+    private final class LoopDriver implements SimulationDriver {
         private @NotNull Simulation simulation;
 
         /**
-         * Creates a {@link FrameDriver} instance over the runtime's simulation.
+         * Creates a {@link LoopDriver} instance over the runtime's simulation.
          *
          * @param simulation the simulation of the runtime's game
          */
-        private FrameDriver(@NotNull Simulation simulation) {
+        private LoopDriver(@NotNull Simulation simulation) {
             this.simulation = simulation;
         }
 
@@ -259,6 +260,19 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public @NotNull Simulation getSimulation() {
             return this.simulation;
+        }
+
+        /**
+         * Returns the number of ticks the game ran. It does not change while the driver goes back and runs earlier ticks again.
+         *
+         * @return the number of ticks
+         * @implSpec Returns the number of ticks of a session game's network session once it exists, otherwise that of the simulation.
+         */
+        @Override
+        public int getPresentTick() {
+            NetworkSession network = ClientSession.this.findNetworkSession();
+
+            return network == null ? this.simulation.getTick() : network.getPresentTick();
         }
 
         /**
@@ -344,9 +358,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Takes the room's network game over to the game thread, adds the live game's desync receiver and the session loop as its listeners and
-         * attaches the started runtime with its session loop: the next poll creates the network session on the runtime's simulation. A leave
-         * held before leaves now.
+         * Takes the room's network game over to the game thread, adds the session loop and the live game's events
+         * ({@link LiveGame#getNetworkEvents()}) as its listeners and attaches the started runtime with its session loop: the next poll creates the
+         * network session on the runtime's simulation. A leave held before leaves now.
          *
          * @param runtime the started runtime, in session mode
          * @param live    the runtime's live game
@@ -364,8 +378,9 @@ public final class ClientSession implements AutoCloseable {
             NetworkGame<A> taken = this.client.takeNetworkGame();
             DepartureReason held = this.heldLeave;
 
-            taken.addDesyncListener(live::onSessionDesync);
-            taken.addDepartureListener(loop);
+            taken.getEvents().addDesyncListener(live.getNetworkEvents());
+            taken.getEvents().addDepartureListener(loop);
+            taken.getEvents().addDepartureListener(live.getNetworkEvents());
             factory.attachGame(runtime, loop, live.getSessionHashes());
 
             this.game = taken;
@@ -450,8 +465,8 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}) once the network
-         * session exists, unless the network game is closed: paced by the time, or unpaced as the pass asks.
+         * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}), unless the network
+         * session does not exist yet ({@link #update()}) or the network game is closed: paced by the time, or unpaced as the pass asks.
          *
          * @param elapsedMilliseconds the client time since the previous pass in milliseconds
          * @param unpaced             whether the pacer runs ticks regardless of the time
@@ -462,7 +477,7 @@ public final class ClientSession implements AutoCloseable {
         private int runDueTicks(long elapsedMilliseconds, boolean unpaced, @NotNull BooleanSupplier tick) {
             NetworkGame<A> current = this.game;
 
-            if (current == null || this.closed || !this.pollStart()) {
+            if (current == null || this.closed || !current.isStarted()) {
                 return 0;
             }
 
@@ -597,6 +612,20 @@ public final class ClientSession implements AutoCloseable {
             NetworkSession session = this.findSession();
 
             return session != null && session.isSettled();
+        }
+
+        /**
+         * Finds the measured costs of the timeline the session runs its game on, which a profile of the session reads.
+         * <p>
+         * Returns {@code null} before the network session exists.
+         *
+         * @return the costs, or {@code null} for a session without a timeline
+         */
+        @Override
+        public @Nullable TimelineCosts findTimelineCosts() {
+            NetworkSession session = this.findSession();
+
+            return session == null ? null : session.findTimelineCosts();
         }
 
         /**
@@ -1329,7 +1358,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * The driver of the game session, or {@code null} before the start. It stays the same instance when the replay restarts.
      */
-    private @Nullable FrameDriver frameDriver;
+    private @Nullable LoopDriver loopDriver;
 
     /**
      * The host uptime clock of the client platform, which the host timing of each start reads ({@link #setHostTickClock}).
@@ -1346,10 +1375,6 @@ public final class ClientSession implements AutoCloseable {
     private @NotNull SoundCodecs soundCodecs;
 
     private @Nullable HostTickSource hostTiming;
-    /**
-     * The client's watchdog of the frames, or {@code null} when the frames are not watched.
-     */
-    private @Nullable SimulationWatchdog watchdog;
 
     /**
      * The failure that stopped the game, or {@code null} while none stopped it.
@@ -1560,14 +1585,13 @@ public final class ClientSession implements AutoCloseable {
         this.closed      = false;
         this.runtime     = null;
         this.gameSession = null;
-        this.frameDriver = null;
+        this.loopDriver  = null;
 
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.soundCodecs    = SoundCodecs.WAVE;
 
         this.hostTiming = null;
-        this.watchdog   = null;
 
         this.failure = null;
 
@@ -2310,8 +2334,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the engine game session of the started game, which the runtime's replay player drives: a replay session for replay playback and an
-     * observer, a local or network session of the local player's command path otherwise.
+     * Returns the engine game session of the started game: a replay session for replay playback, a network session for a network game, whose
+     * observer has no player, and a local session otherwise.
      *
      * @return the game session, or {@code null} before a successful start
      */
@@ -2373,7 +2397,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the network session of a session game once it exists, or {@code null} for any other game and before
      */
-    public @Nullable NetworkSession findNetworkSession() {
+    private @Nullable NetworkSession findNetworkSession() {
         SessionNetwork<?> network = this.sessionNetwork;
 
         return network == null ? null : network.findSession();
@@ -2506,15 +2530,6 @@ public final class ClientSession implements AutoCloseable {
         }
 
         return current;
-    }
-
-    /**
-     * Sets the watchdog that watches this session's frames ({@link SimulationWatchdog#begin}, {@link SimulationWatchdog#end}).
-     *
-     * @param watchdog the watchdog, or {@code null} to watch no frame
-     */
-    void setSimulationWatchdog(@Nullable SimulationWatchdog watchdog) {
-        this.watchdog = watchdog;
     }
 
     /**
@@ -3250,11 +3265,11 @@ public final class ClientSession implements AutoCloseable {
                             @NotNull ScrSoundPlayer soundPlayer) {
         this.closeGameSession();
 
-        FrameDriver driver = this.frameDriver;
+        LoopDriver driver = this.loopDriver;
 
         if (driver == null) {
-            driver           = new FrameDriver(simulation);
-            this.frameDriver = driver;
+            driver          = new LoopDriver(simulation);
+            this.loopDriver = driver;
         } else {
             driver.setSimulation(simulation);
         }
@@ -3267,30 +3282,40 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
-     * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
-     * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
-     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. A network
-     * session tells no engine status: the native waiting dialog reads the live game. The session keeps the native command types of the runtime's
+     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver that runs the game loops of
+     * the replay session as the simulation's ticks. Replay playback is a replay session of the runtime's replay player. A live game is a local or
+     * network session, the local player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to
+     * the replay session; an observer of a network game has neither player nor commands. A network session has the status and the events of the live
+     * game ({@link LiveGame#findNetworkStatus()}, {@link LiveGame#getNetworkEvents()}). The session keeps the native command types of the runtime's
      * command dispatcher as the game's command types.
      *
      * @param driver       the driver of the runtime's simulation
      * @param commandTypes the native command types of the runtime's command dispatcher
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
+    private @NotNull GameSession createGameSession(@NotNull LoopDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
         LiveGame live = this.liveGame;
 
-        if (live == null || live.isLocalObserver()) {
-            return SessionFactory.createReplay(this.work, driver, commandTypes);
+        if (live == null) {
+            ReplayPlayer player = this.getReplayPlayer();
+
+            if (player == null) {
+                throw Exceptions.newIllegalStateException("The started replay has no replay player.");
+            }
+
+            return SessionFactory.createReplay(this.work, driver, player, commandTypes);
+        }
+
+        if (live.isLocalObserver()) {
+            return SessionFactory.createNetwork(this.work, driver, commandTypes, null, null, live.findNetworkStatus(), live.getNetworkEvents());
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
         if (live.isNetworkGame()) {
-            return SessionFactory.createNetwork(this.work, driver, commandTypes, localPlayer, local, null);
+            return SessionFactory.createNetwork(this.work, driver, commandTypes, localPlayer, local, live.findNetworkStatus(), live.getNetworkEvents());
         }
 
         return SessionFactory.createLocal(this.work, driver, commandTypes, localPlayer, local);
@@ -3734,9 +3759,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Updates the replay player of the runtime while it seeks or its playback is paused ({@link ReplayRuntime#update}), following each loop it
-     * runs after the loop's tick: before the gate is asked for the next loop and after the update. Each loop the gate lets run is watched by the
-     * watchdog until the next gate or the end of the update. A failure of a loop or of following one is retained as the stopping reason, and no
-     * further loop runs.
+     * runs after the loop's tick: before the gate is asked for the next loop and after the update. A failure of a loop or of following one is
+     * retained as the stopping reason, and no further loop runs.
      * <p>
      * The paused loops play their sounds. The loops of a seek play none: the replay player does not present them
      * ({@link ReplayPlayer#requestSeek}) and the tick effect journal neither queues nor plays their effects ({@link TickEffects#setPresenting}).
@@ -3746,21 +3770,10 @@ public final class ClientSession implements AutoCloseable {
      * @return the loops that ran
      */
     private int updatePlayer(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
-        SimulationWatchdog loopWatchdog = this.watchdog;
         BooleanSupplier gate = () -> {
-            if (loopWatchdog != null) {
-                loopWatchdog.end();
-            }
-
             this.followLoop();
 
-            boolean runs = this.failure == null && tickGate.getAsBoolean();
-
-            if (runs && loopWatchdog != null) {
-                loopWatchdog.begin(this.state.getCurrentFrame());
-            }
-
-            return runs;
+            return this.failure == null && tickGate.getAsBoolean();
         };
 
         this.loopPending = false;
@@ -3773,10 +3786,6 @@ public final class ClientSession implements AutoCloseable {
 
             return 0;
         } finally {
-            if (loopWatchdog != null) {
-                loopWatchdog.end();
-            }
-
             this.followLoop();
             this.followSeekEnd();
             this.refreshPendingCommand();
@@ -3822,10 +3831,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
-     * turns for its frame arrived, under the watchdog ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once
-     * the network session exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the
-     * stopping reason.
+     * Runs the next game loop with a frame as the engine game session's tick ({@link LoopDriver}): a live game's loop runs once the players'
+     * turns for its frame arrived ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once the network session
+     * exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the stopping reason.
      *
      * @return {@code true} if a frame completed, {@code false} otherwise
      */
@@ -3851,30 +3859,18 @@ public final class ClientSession implements AutoCloseable {
                 return this.waitForTurns();
             }
 
-            SimulationWatchdog frameWatchdog = this.watchdog;
+            ReplayRuntime current = this.requireRuntime();
 
-            if (frameWatchdog != null) {
-                frameWatchdog.begin(this.state.getCurrentFrame());
+            if (current.runTick()) {
+                return true;
             }
 
-            try {
-                ReplayRuntime current = this.requireRuntime();
-
-                if (current.runTick()) {
-                    return true;
-                }
-
-                // A session game whose tick did not run and did not end waits for a participant's inputs.
-                if (network != null && current.getGame().getEnd() == null) {
-                    return this.waitForTurns();
-                }
-
-                return false;
-            } finally {
-                if (frameWatchdog != null) {
-                    frameWatchdog.end();
-                }
+            // A session game whose tick did not run and did not end waits for a participant's inputs.
+            if (network != null && current.getGame().getEnd() == null) {
+                return this.waitForTurns();
             }
+
+            return false;
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
@@ -4749,7 +4745,7 @@ public final class ClientSession implements AutoCloseable {
      * through the frame, which runs one frame by {@link #stepFrame} with the client's work around it. The pacer runs the live game loop's frame
      * schedule at the game's frame duration ({@link ScrNetworkGameFactory#createPacer}): a frame that waits for a player's turn keeps its time
      * within the lag limit of the live speed, and the frames a rollback runs again are not paced. An unpaced pass runs frames regardless of the
-     * time. Before the network session exists and after the network game closed, no frame runs.
+     * time. Before the network session exists, which {@link #updateNetworkGame()} creates, and after the network game closed, no frame runs.
      *
      * @param elapsedMilliseconds the client time since the previous pass in milliseconds
      * @param unpaced             whether the frames run regardless of the time
@@ -4769,8 +4765,18 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Carries out the work of a session game's network game between the frames: after the local leave it answers the other machines until
-     * they took the departure, then closes the network game. Any other game does nothing.
+     * Ends the wait of a network game for the other players while something holds the game ({@link LiveGame#endWait()}).
+     */
+    void endWait() {
+        if (this.liveGame != null) {
+            this.liveGame.endWait();
+        }
+    }
+
+    /**
+     * Carries out the work of a session game's network game between the frames: it creates the network session once the other machines are ready,
+     * and after the local leave it answers the other machines until they took the departure, then closes the network game. Any other game does
+     * nothing.
      */
     public void updateNetworkGame() {
         SessionNetwork<?> network = this.sessionNetwork;
@@ -5040,7 +5046,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Writes the live game's recorded commands through its last completed frame as the contents of a replay file.
      * <p>
-     * The game thread at the end of the game and the stall watchdog's thread both write the replay: one write runs at a time, and each copies the
+     * The game thread at the end of the game and the thread of the tick watch both write the replay: one write runs at a time, and each copies the
      * recorded commands when it runs ({@link LiveGame#writeReplay}).
      *
      * @return the contents of the replay file

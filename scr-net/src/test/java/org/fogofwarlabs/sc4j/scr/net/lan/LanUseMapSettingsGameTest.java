@@ -410,8 +410,8 @@ final class LanUseMapSettingsGameTest {
                 Assertions.assertEquals(JOINER_COMMANDS, saved.stream().filter(command -> command.getPlayerId() == JOINER_PLAYER).count());
             }
 
-            Assertions.assertEquals(0, hostClient.live.getSyncMismatches(), "the host's checks of the joiner's Syncs");
-            Assertions.assertEquals(0, joinerClient.live.getSyncMismatches(), "the joiner's checks of the host's Syncs");
+            Assertions.assertEquals(0, hostClient.live.getNetworkEvents().getDesyncCount(), "the host's checks of the joiner's Syncs");
+            Assertions.assertEquals(0, joinerClient.live.getNetworkEvents().getDesyncCount(), "the joiner's checks of the host's Syncs");
         }
     }
 }

@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.permission.Permissions;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
@@ -21,12 +23,14 @@ import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -40,12 +44,13 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder;
+ * startup tips and the end of hidden runs, the hosted and the joined LAN game, the briefing of a Use Map Settings game, and file paths under the mod's storage folder;
  * and the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in
  * the run, and launch options override the options for the run.
  */
 final class ClientOptionsTest {
     private static final int SMOKE_FRAME_LIMIT = 120;
+    private static final int DEFAULT_LAN_PORT = 6118;
 
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "options", "name": {"en": "Options"}, "version": "1.0.0", "engine": "%s",
@@ -144,8 +149,8 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_lan_seek_inspection_and_pointer_options_with_a_control_port() {
-        List<List<String>> refused = List.of(List.of("--ums", "b.scx", "--lan"), List.of("--replay", "a.rep", "--seek", "20"),
+    void create_should_reject_seek_inspection_and_pointer_options_with_a_control_port() {
+        List<List<String>> refused = List.of(List.of("--replay", "a.rep", "--seek", "20"),
                                              List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"),
                                              List.of("--replay", "a.rep", "--pointer", "10,10"));
 
@@ -303,21 +308,118 @@ final class ClientOptionsTest {
         ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg").getMelee();
 
         Assertions.assertNotNull(melee);
-        Assertions.assertTrue(melee.isLan());
+        Assertions.assertNotNull(melee.findLanHost());
+        Assertions.assertEquals(DEFAULT_LAN_PORT, melee.findLanHost().getPort());
+        Assertions.assertEquals(1, melee.findLanHost().getPlayers());
+        Assertions.assertNull(melee.findLanHost().findPlayerName(), "the name of the client's player");
         Assertions.assertArrayEquals(new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.RANDOM}, melee.parseComputerRaces());
         Assertions.assertNotNull(ums);
-        Assertions.assertTrue(ums.isLan());
+        Assertions.assertNotNull(ums.findLanHost());
         Assertions.assertTrue(ums.isUsingMapSettings());
         Assertions.assertEquals(0, ums.parseComputerRaces().length);
         Assertions.assertNotNull(direct);
-        Assertions.assertFalse(direct.isLan());
+        Assertions.assertNull(direct.findLanHost());
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--lan"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--campaign", "0", "--lan"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--slot", "1"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--name", "x"));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--computer", "elf"));
+    }
+
+    @Test
+    void create_should_give_a_hosted_lan_game_its_port_players_name_and_seed_with_a_control_port() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--lan-port", "7000", "--lan-players", "3",
+                                                                       "--name", "host", "--random-seed", "7", "--control", "0").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertEquals(7, melee.findRandomSeed());
+
+        ClientOptions.LanHost host = melee.findLanHost();
+
+        Assertions.assertNotNull(host);
+        Assertions.assertEquals(7000, host.getPort());
+        Assertions.assertEquals(3, host.getPlayers());
+        Assertions.assertEquals("host", host.findPlayerName());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan-port", "7000"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan-players", "2"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-port", "0"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-players", "9"));
+    }
+
+    @Test
+    void create_should_give_a_joined_lan_game_its_address_race_name_and_briefing() throws SettingValuesException {
+        ClientOptions.LanJoin plain = ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118").findLanJoin();
+        ClientOptions.LanJoin join = ClientLaunchScenario.createOptions("--join", "192.0.2.1:7000", "--race", "zerg", "--name", "guest",
+                                                                        "--skip-briefing", "--control", "0").findLanJoin();
+
+        Assertions.assertNotNull(plain);
+        Assertions.assertEquals(NetworkAddress.ofLoopback(DEFAULT_LAN_PORT), plain.getAddress());
+        Assertions.assertEquals("random", plain.getRace());
+        Assertions.assertNull(plain.findPlayerName(), "the name of the client's player");
+        Assertions.assertFalse(plain.isBriefingSkipped());
+        Assertions.assertNotNull(join);
+        Assertions.assertEquals(NetworkAddress.parse("192.0.2.1", 7000), join.getAddress());
+        Assertions.assertEquals("zerg", join.getRace());
+        Assertions.assertEquals("guest", join.findPlayerName());
+        Assertions.assertTrue(join.isBriefingSkipped());
+        Assertions.assertNull(ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan").findLanJoin());
+    }
+
+    @Test
+    void create_should_refuse_the_options_of_a_game_and_of_its_host_for_a_join() {
+        List<List<String>> refused = List.of(List.of("--melee", "a.scm"), List.of("--ums", "b.scx"), List.of("--campaign", "0"), List.of("--lan"),
+                                             List.of("--replay", "a.rep"), List.of("--slot", "1"), List.of("--computer", "zerg"),
+                                             List.of("--game-speed", "3"), List.of("--random-seed", "7"));
+
+        for (List<String> arguments : refused) {
+            List<String> joined = new ArrayList<>(arguments);
+
+            joined.addAll(List.of("--join", "127.0.0.1:6118"));
+
+            IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions(joined.toArray(String[]::new)));
+
+            Assertions.assertEquals("--join excludes " + arguments.getFirst() + ".", refusal.getMessage());
+        }
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--race", "elf"));
+    }
+
+    @Test
+    void create_should_refuse_a_player_name_that_a_lan_cannot_publish() throws SettingValuesException {
+        String longest = "n".repeat(LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH);
+
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--name", longest).findLanJoin());
+
+        for (String name : List.of(longest + "n", " ")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--name", name));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--name", name));
+        }
+    }
+
+    @Test
+    void create_should_show_the_briefing_of_a_use_map_settings_game_unless_it_is_skipped() throws SettingValuesException {
+        ClientOptions.Melee shown = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0").getMelee();
+        ClientOptions.Melee skipped = ClientLaunchScenario.createOptions("--ums", "b.scx", "--skip-briefing").getMelee();
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee();
+
+        Assertions.assertNotNull(shown);
+        Assertions.assertTrue(shown.isBriefingShown());
+        Assertions.assertNotNull(skipped);
+        Assertions.assertFalse(skipped.isBriefingShown());
+        Assertions.assertNotNull(melee);
+        Assertions.assertFalse(melee.isBriefingShown());
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--skip-briefing"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--skip-briefing"));
     }
 
     @Test
@@ -338,15 +440,11 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_refuse_a_random_seed_without_a_game_or_for_a_lan_game() {
+    void create_should_refuse_a_random_seed_without_a_game() {
         IllegalArgumentException withoutGame = Assertions.assertThrows(IllegalArgumentException.class,
                                                                        () -> ClientLaunchScenario.createOptions("--random-seed", "7"));
-        IllegalArgumentException lanGame = Assertions.assertThrows(IllegalArgumentException.class,
-                                                                   () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan",
-                                                                                                            "--random-seed", "7"));
 
         Assertions.assertEquals("--random-seed requires --melee, --ums or --campaign.", withoutGame.getMessage());
-        Assertions.assertEquals("--lan excludes --random-seed.", lanGame.getMessage());
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--random-seed", "7"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--random-seed", "x"));
@@ -402,7 +500,7 @@ final class ClientOptionsTest {
             SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, Map.of("melee", map, "lan", true, "screenshot", screenshot,
                                                                                                 "save", notTyped));
 
-            ClientOptions.settlePermissions(launchOptions, host.getRun().getContext());
+            ClientOptions.settlePermissions(launchOptions, new LaunchRequest.Builder().build(), host.getRun().getContext());
 
             Permissions permissions = host.getRun().getContext().getPermissions();
 
@@ -410,6 +508,25 @@ final class ClientOptionsTest {
             Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofReadFile(map)));
             Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofWriteFile(screenshot)));
             Assertions.assertEquals(PermissionStatus.UNDECIDED, permissions.getStatus(Permission.ofWriteFile(notTyped)), "an option nobody typed");
+        }
+    }
+
+    @Test
+    void settle_permissions_should_ask_for_the_network_of_a_joined_lan_game(@TempDir @NotNull Path folder) throws Exception {
+        List<Permission> asked = new ArrayList<>();
+        PermissionPrompt prompt = permissions -> {
+            asked.addAll(permissions);
+
+            return CompletableFuture.completedFuture(permissions);
+        };
+        ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
+        LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.parse("127.0.0.1:6118")).build();
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(manifest, new EmptyMod()),
+                                         ScrModTestResources.createOptions(folder.resolve("install"), manifest, prompt).build())) {
+            ClientOptions.settlePermissions(SettingValues.ofDefaults(ScrLaunchOptions.SCHEMA), request, host.getRun().getContext());
+
+            Assertions.assertEquals(List.of(Permission.ofNetwork()), asked);
         }
     }
 
@@ -557,7 +674,7 @@ final class ClientOptionsTest {
     void create_should_skip_the_lan_refusals_under_help() throws SettingValuesException {
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--lan").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--slot", "1").isHelp());
-        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--name", "x").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--join", "127.0.0.1:6118").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--computer", "elf").isHelp());
     }
 

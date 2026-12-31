@@ -1016,10 +1016,11 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Sets the seed source of the host's saved data.
+     * Sets the source of the seed of the game that this room starts as host.
      *
-     * @param seedSource the seed source
+     * @param seedSource the source, called once at the start of the game
      */
+    @Override
     public void setSeedSource(@NotNull IntSupplier seedSource) {
         this.seedSource = seedSource;
     }
@@ -1793,6 +1794,24 @@ public final class LanLobby implements ScrGameRoom {
         LanMapTransfer.SharedFile shared = this.sharedMap;
 
         return shared == null || this.mapTransfer.isComplete(shared);
+    }
+
+    /**
+     * Checks whether the host has sent every change of the room slots to the other players. The start of the game can overtake a change that is
+     * not sent, and a player that did not receive its slot cannot start the game.
+     *
+     * @return {@code true} if no change of the room slots waits to be sent, {@code false} otherwise
+     * @implSpec The start command is the first command of a turn, before the slot commands of the same turn ({@link #flushCommands}).
+     */
+    @Override
+    public boolean areSlotsSent() {
+        for (byte[] command : this.slotCommands) {
+            if (command != null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
 

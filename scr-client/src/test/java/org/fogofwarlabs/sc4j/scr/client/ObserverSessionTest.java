@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -125,6 +126,8 @@ final class ObserverSessionTest {
 
             Assertions.assertTrue(session.canStep(), session.getStatus());
             Assertions.assertTrue(session.getGame().getLocalVision().isObserver(), "the game has an observer's view");
+            Assertions.assertNotNull(session.getGameSession());
+            Assertions.assertEquals(GameSession.Kind.NETWORK, session.getGameSession().getKind());
 
             for (int step = 0; step < STEP_LIMIT && session.getGame().getCurrentFrame() < FRAMES; step++) {
                 session.stepFrame(false);
@@ -133,7 +136,7 @@ final class ObserverSessionTest {
             }
 
             Assertions.assertEquals(FRAMES, session.getGame().getCurrentFrame());
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
 
             // The game start's turn carries Sync record 1; the observer's later turns carry no Sync command.
             for (int index = 1; index < transport.sent.size(); index++) {

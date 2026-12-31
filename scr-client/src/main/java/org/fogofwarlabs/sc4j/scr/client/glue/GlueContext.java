@@ -29,7 +29,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -573,20 +575,43 @@ public final class GlueContext {
     }
 
     /**
-     * @return the LAN game of the launch options that the lobby screen hosts and starts, or {@code null} for none
+     * @return the LAN game that the launch options host or join and that has not started yet, or {@code null} for none
      */
     public @Nullable LanLaunch getLanLaunch() {
         return this.lanLaunch;
     }
 
     /**
-     * Sets the LAN game of the launch options that the lobby screen hosts and starts ({@code --lan}); the lobby screen clears it when the game
-     * starts or the lobby fails.
+     * Sets the LAN game that the launch options host ({@code --lan}) or join ({@code --join}). The screens clear it when the game starts, the
+     * lobby fails or the player chooses something else.
      *
      * @param lanLaunch the launched game, or {@code null} for none
      */
     public void setLanLaunch(@Nullable LanLaunch lanLaunch) {
         this.lanLaunch = lanLaunch;
+    }
+
+    /**
+     * Opens a room client on the local network and sets it as the room client ({@link #setRoomClient}). It is named after the player of the
+     * launched LAN game ({@link LanLaunch#findPlayerName}), or after the client's player if the launch gives no name.
+     *
+     * @return the opened client
+     * @throws IOException              if the network cannot be opened
+     * @throws IllegalArgumentException if the network does not take the name of the player
+     */
+    public @NotNull ScrRoomClient openLanClient() throws IOException {
+        LanLaunch launch = this.lanLaunch;
+        String launchedName = launch == null ? null : launch.findPlayerName();
+        WorkScope work = this.getWork();
+        ScrRoomClient opened = ScrRoomClients.open(work,
+                                                   launchedName != null ? launchedName : this.getPlayerName(),
+                                                   LocalNetworkProvider.open(work, this.getNetwork()),
+                                                   this.folders.getLanMapFolders(),
+                                                   this.getInstallLayout().getFiles());
+
+        this.setRoomClient(opened);
+
+        return opened;
     }
 
     /**

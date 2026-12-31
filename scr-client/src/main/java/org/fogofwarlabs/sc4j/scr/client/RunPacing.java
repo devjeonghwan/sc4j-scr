@@ -1,10 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
-import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,15 +29,6 @@ final class RunPacing {
         this.controlled = options.isControlled();
 
         this.client = client;
-    }
-
-    /**
-     * @return {@code true} if the client time is held by a control ({@link GameStage#isClockHeld()}), {@code false} otherwise
-     */
-    boolean isClockHeld() {
-        ClientControl control = this.client.get().findControl();
-
-        return control != null && control.getStage().isClockHeld();
     }
 
     /**

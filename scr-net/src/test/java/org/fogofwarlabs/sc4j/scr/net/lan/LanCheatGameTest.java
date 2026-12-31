@@ -268,7 +268,7 @@ final class LanCheatGameTest {
                 }
 
                 for (LiveGame live : games) {
-                    Assertions.assertEquals(0, live.getSyncMismatches());
+                    Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
                 }
 
                 return;
@@ -287,7 +287,7 @@ final class LanCheatGameTest {
 
                 Assertions.assertNotNull(actualPlayer);
                 Assertions.assertEquals(expectedMinerals, actualPlayer.getMinerals());
-                Assertions.assertEquals(0, games.get(index).getSyncMismatches());
+                Assertions.assertEquals(0, games.get(index).getNetworkEvents().getDesyncCount());
             }
 
             // Replay playback: the saved replay applies the recorded Cheat command too.

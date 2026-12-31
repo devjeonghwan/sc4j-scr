@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -10,9 +11,11 @@ import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
-import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.HostLaunch;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.JoinLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
@@ -72,9 +75,9 @@ final class GlueState implements ClientState {
     private @Nullable GlueInterface glue;
     private boolean unavailable;
     /**
-     * Whether the menus opened the lobby of the launch options' LAN game ({@code --lan}), which they do once.
+     * Whether the menus opened the screen of the launch options' game, which they do once ({@link #openLaunch}).
      */
-    private boolean lanLaunched;
+    private boolean launched;
 
     private @Nullable String pendingError;
     private @Nullable GlueResume resume;
@@ -96,7 +99,7 @@ final class GlueState implements ClientState {
 
         this.glue        = null;
         this.unavailable = false;
-        this.lanLaunched = false;
+        this.launched    = false;
 
         this.pendingError = null;
         this.resume       = null;
@@ -326,7 +329,7 @@ final class GlueState implements ClientState {
 
     /**
      * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
-     * over a running game. The first opening without a game shows the lobby of the launch options' LAN game ({@code --lan}).
+     * over a running game. The first opening without a game shows the screen of the launch options' game ({@link #openLaunch}).
      *
      * @param client       the client resources
      * @param locale       the text locale
@@ -369,13 +372,47 @@ final class GlueState implements ClientState {
             throw exception;
         }
 
+        if (!this.launched) {
+            this.launched = true;
+
+            this.openLaunch(opened);
+        }
+    }
+
+    /**
+     * Opens the screen of the launch options' game if the game starts in the menus: the lobby of a hosted LAN game, the game list for a LAN game
+     * to join, or the ready room of a single-player game whose briefing is shown.
+     *
+     * @param opened the open menus
+     */
+    private void openLaunch(@NotNull GlueInterface opened) {
+        ClientOptions.LanJoin join = this.options.findLanJoin();
         ClientOptions.Melee melee = this.options.getMelee();
 
-        if (melee != null && melee.isLan() && !this.lanLaunched) {
-            this.lanLaunched = true;
+        if (join != null) {
+            opened.startLanLaunch(new JoinLaunch(join.getAddress(), NetworkClock.SYSTEM,
+                                                 MeleeGameSetup.parseRace(join.getRace()), join.findPlayerName(), join.isBriefingSkipped()));
 
-            opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
-                                                melee.parseComputerRaces(), melee.getSpeed()));
+            return;
+        }
+
+        LocalFile map = melee == null ? null : melee.getMap();
+
+        if (map == null) {
+            return;
+        }
+
+        int race = MeleeGameSetup.parseRace(melee.getRace());
+        ClientOptions.LanHost host = melee.findLanHost();
+
+        if (host != null) {
+            opened.startLanLaunch(new HostLaunch(map, melee.isUsingMapSettings(),
+                                                 race, melee.parseComputerRaces(),
+                                                 melee.getSpeed(), melee.findRandomSeed(),
+                                                 host.getPort(), host.getPlayers(),
+                                                 host.findPlayerName(), !melee.isBriefingShown()));
+        } else if (melee.isBriefingShown()) {
+            opened.openLaunchBriefing(GlueGameRequest.createLaunch(map, melee.getName(), race, melee.getSlot()));
         }
     }
 

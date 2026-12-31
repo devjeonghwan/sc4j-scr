@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.jetbrains.annotations.NotNull;
@@ -17,19 +18,23 @@ final class WindowPointer {
     private final boolean fixed;
 
     private final @NotNull BooleanSupplier inputScripted;
+    private final @NotNull BooleanSupplier clipAllowed;
 
     /**
      * Creates a {@link WindowPointer} instance.
      *
      * @param options       the options of the run
      * @param inputScripted returns {@code true} if an input script feeds the client's input
+     * @param clipAllowed   returns {@code true} if the client may confine and move the pointer of a window with the input focus
+     *                      ({@link SceneClient#canClipPointer()})
      */
-    WindowPointer(@NotNull ClientOptions options, @NotNull BooleanSupplier inputScripted) {
+    WindowPointer(@NotNull ClientOptions options, @NotNull BooleanSupplier inputScripted, @NotNull BooleanSupplier clipAllowed) {
         this.hidden     = options.isHidden();
         this.controlled = options.isControlled();
         this.fixed      = !Float.isNaN(options.getPointerX());
 
         this.inputScripted = inputScripted;
+        this.clipAllowed   = clipAllowed;
     }
 
     /**
@@ -87,7 +92,7 @@ final class WindowPointer {
      * @return {@code true} if the client may confine the window's pointer, {@code false} otherwise
      */
     boolean mayConfine(boolean windowFocused) {
-        return !this.hidden && !this.controlled && windowFocused;
+        return windowFocused && this.clipAllowed.getAsBoolean();
     }
 
     /**

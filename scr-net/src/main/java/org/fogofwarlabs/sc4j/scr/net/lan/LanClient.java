@@ -638,14 +638,16 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Joins a listed game; {@link #update()} then follows the join until the lobby opens or the join fails.
+     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails. On the local network the client uses
+     * the game port, or a free port if the game port cannot be opened.
      *
      * @param game the listed game
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException if no port can be opened
      */
     @Override
     public void join(@NotNull ListedGame game) throws IOException {
-        this.join(game, GameProxySocket.GAME_PORT);
+        this.leave();
+        this.join(game, this.openJoinSocket());
     }
 
     /**
@@ -658,8 +660,27 @@ public final class LanClient implements ScrRoomClient {
     @Override
     public void join(@NotNull ListedGame game, int port) throws IOException {
         this.leave();
+        this.join(game, this.network.openGameSocket(port));
+    }
 
-        GameProxySocket opened = this.network.openGameSocket(port);
+    /**
+     * Opens the socket of a join on the game port, or on a free port if the game port cannot be opened, for example because another client on this
+     * machine uses it.
+     *
+     * @return the opened socket
+     * @throws IOException if no port can be opened
+     */
+    private @NotNull GameProxySocket openJoinSocket() throws IOException {
+        try {
+            return this.network.openGameSocket(GameProxySocket.GAME_PORT);
+        } catch (IOException exception) {
+            LOGGER.info("LAN JOIN: the game port cannot be opened, a free port is used: " + exception.getMessage());
+
+            return this.network.openGameSocket(NetworkAddress.ANY_PORT);
+        }
+    }
+
+    private void join(@NotNull ListedGame game, @NotNull GameProxySocket opened) {
         ProviderSession created = this.createSession(opened);
 
         // The join request goes out once the network reached the host: at once on the local network.

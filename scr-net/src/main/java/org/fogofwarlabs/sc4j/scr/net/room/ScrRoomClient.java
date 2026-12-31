@@ -324,10 +324,11 @@ public interface ScrRoomClient extends AutoCloseable {
     void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException;
 
     /**
-     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails.
+     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails. On the local network the client uses
+     * the game port, or a free port if the game port cannot be opened.
      *
      * @param game the listed game
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException if no port can be opened
      */
     void join(@NotNull ListedGame game) throws IOException;
 

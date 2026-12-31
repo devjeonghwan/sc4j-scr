@@ -68,6 +68,11 @@ final class ComputerScriptsTest {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
+     * The time limit of the stopped tick in milliseconds.
+     */
+    private static final long TIME_LIMIT = 100L;
+
+    /**
      * The frame the replay runs to before the tests.
      */
     private static final int START_FRAME = 100;
@@ -682,7 +687,7 @@ final class ComputerScriptsTest {
                 () -> RunningGameScenario.runInCommandDispatch(runtime, () -> {
                     ComputerScripts scripts = code.start(computer);
 
-                    Thread.ofPlatform().start(() -> tickRunner.requestStop(tick));
+                    Thread.ofPlatform().start(() -> tickRunner.requestStop(tick, TIME_LIMIT));
 
                     scripts.update(requirePhase(game), RunningGameScenario.INSTRUCTION_LIMIT);
                 })
@@ -690,6 +695,7 @@ final class ComputerScriptsTest {
 
         Assertions.assertEquals(computer, stalled.getPlayer());
         Assertions.assertEquals(tick, stalled.getTick());
+        Assertions.assertEquals(TIME_LIMIT, stalled.getTimeLimit());
         Assertions.assertSame(stalled, tickRunner.findFailure());
     }
 }

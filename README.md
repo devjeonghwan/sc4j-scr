@@ -71,14 +71,27 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | Argument | Effect |
 |---|---|
 | `--melee <map>` | starts the map as a melee single-player game; needs `--computer` unless `--lan` is given |
-| `--ums <map>` | starts the map as a Use Map Settings single-player game |
+| `--ums <map>` | starts the map as a Use Map Settings single-player game after its briefing |
+| `--skip-briefing` | starts without the briefing; only with `--ums` or `--join` |
 | `--race <race>` | local race: `terran`, `zerg`, `protoss` or `random` |
 | `--computer <races>` | races of the computer slots, comma-separated |
 | `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest) |
 | `--random-seed <number>` | random seed of the game (default: a seed from the clock) |
-| `--lan` | hosts the map as a LAN game on UDP port 6118 and starts it once the lobby's start checks pass; excludes `--slot` and `--name` |
+| `--name <name>` | name of the local player (default in a LAN game: the name of the selected player ID, or `Guest`) |
+| `--lan` | hosts the map of `--melee` or `--ums` as a LAN game and starts it when the players have joined; excludes `--slot` |
+| `--lan-port <port>` | UDP port of the hosted LAN game (default: 6118) |
+| `--lan-players <count>` | number of human players, the host included, with which the LAN game starts, `1` to `8` (default: 1) |
 
-A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. A map the client cannot host shows the create game error, then the LAN game list.
+A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. If the client cannot host the map or the port is in use, it shows the create game error, then the LAN game list.
+
+The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of the main menu. A joining client uses `--name`, `--race` (default: `random`) and `--skip-briefing`; the host sets the map, the computer players, the speed and the seed. The address `127.0.0.1` finds a game on the same computer. If other computers join the same game, use the network address of the host's computer on every client instead. If no game is found at the address within 30 seconds, the join fails or the room ends before the start of the game, the client ends with the reason and exit code 1. Games of Beacon.Link are joined in the menus.
+
+```powershell
+.\gradlew.bat :run --args="-- --ums <map> --lan --lan-players 2 --name host"
+.\gradlew.bat :run --args="--join 127.0.0.1:6118 -- --name guest"
+```
+
+A LAN game with a briefing starts when every player has pressed Start. A client with `--skip-briefing` reports this at once and then waits for the others.
 
 The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with `--input-script` or `--control` continues after the end of the game to the score screen.
 
@@ -87,10 +100,12 @@ The runtime's `--hidden`, before `--`, runs the client without showing its windo
 The runtime's option `--control <port>`, before `--`, opens a WebSocket through which an external program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. A tick is one frame of the game's simulation, as EUD maps and replays count it. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
 
 ```powershell
-.\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
+.\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --skip-briefing --random-seed 1"
 ```
 
-The game is held before its first tick until the program advances it. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
+The game is held before its first tick until the program advances it. A briefing before the game is not held: it waits for Start unless `--skip-briefing` is given. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
+
+A network game, started with `--lan` and `--join` or in the menus, is held and advanced in the same way. Each client holds only itself; the others wait for its turns and show the waiting dialog after 2.5 seconds. The time of a hold does not count for the waiting dialog of the held client.
 
 Requests, events, errors and the script object `control` are described in the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md). Scripts can also use two objects of this mod:
 
@@ -106,14 +121,52 @@ The event `Game.ended` contains the reason of the end. If the end stopped an adv
 | `reason` | Meaning | `details` |
 |---|---|---|
 | `outcome` | the local player won, lost or drew | `result`: `victory`, `defeat` or `draw` |
-| `finished` | the replay ended: its last tick ran, or its game ended before | `ticks`: the number of ticks that ran |
+| `finished` | the replay ended: its last tick ran, or its game ended before | |
 | `eudFailure` | the map accessed an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
 | `unsupported` | the game used a feature that SC4J does not support | `phase`: `load`, `start` or `tick`; `boundary`: the step of the game that failed, if known |
 | `error` | the game failed | as for `unsupported` |
 | `stalled` | a tick exceeded its time limit (`tickTimeLimit` of `Game.advance`) | as for `unsupported`, and `milliseconds`: the limit; `player`: the slot of the player whose triggers or computer script ran; `address`: the address of a trigger |
+| `dropped` | the client left an undecided network game because the connection to the other players was lost | |
 | `left` | the game was left, for example by Restart Game | |
 
-The triggers of an EUD map can form a cycle, and a computer script can jump back without a wait. Such a tick is ended at its next trigger or script command. `address` is present for triggers; it is the address of the conditions of the trigger that would run next. The two links of a trigger are the 8 bytes before this address. The trigger is one of the cycle, not necessarily the one with the wrong link. After the end, `memory` still reads the state of the unfinished tick. The limit does not end a tick that runs too long in another part of the game, the loading of a game or a tick of a network game.
+The triggers of an EUD map can form a cycle, and a computer script can jump back without a wait. Such a tick is ended at its next trigger or script command. `address` is present for triggers; it is the address of the conditions of the trigger that would run next. The two links of a trigger are the 8 bytes before this address. The trigger is one of the cycle, not necessarily the one with the wrong link. After the end, `memory` still reads the state of the unfinished tick. The limit does not end a tick that runs too long in another part of the game, or the loading of a game.
+
+### Two clients in one LAN game
+
+The program starts a host and a guest on the same computer and advances their game in steps of 100 ticks. It uses `startClient` and `connect` of the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md), section 13.1.
+
+```
+node two-clients.mjs <install>\runtime\bin\sc4j-runtime.bat <install>\mods\scr.jar <map>
+```
+
+```js
+const [runtime, mod, map] = process.argv.slice(2);
+const start = (name, runtimeArguments, modArguments) => startClient(
+    `"${runtime}" --mod "${mod}" --storage "${name}" --control 0 --hidden --allow all ${runtimeArguments} -- --name ${name} --skip-briefing ${modArguments}`);
+const clients = [start("host", "", `--ums "${map}" --lan --lan-players 2 --random-seed 1`), start("guest", "--join 127.0.0.1:6118", "")];
+const calls = await Promise.all(clients.map(async client => connect(await client.address, (method, params) => console.log(method, params))));
+const callAll = (method, params) => Promise.all(calls.map(call => call(method, params)));
+
+try {
+    await callAll("Game.enable");
+
+    for (let step = 0; step < 10; step++) {
+        const results = await callAll("Game.advance", {ticks: 100, timeLimit: 60000});
+        const states = await callAll("Game.getState");
+
+        console.log(results.map(result => result.stoppedBy), states.map(state => [state.tick, state.desyncCount]));
+    }
+} finally {
+    await Promise.allSettled(calls.map(call => call("Game.quit")));
+}
+```
+
+- The first advance waits until the lobby has started the game. The start takes about 10 seconds.
+- `--storage` gives each client its own folder; a guest without the map downloads it from the host into this folder.
+- `--allow all` permits the clients to read the game folder and to use the network. An install in which the user always allows both does not need it.
+- `desyncCount` stays 0 while the states of the clients are equal. `Game.getStateHash` also covers state that each client keeps for its own player, such as the marks of selected units. The hashes of two clients are therefore different after a player selects units, although the game is the same.
+- More clients join in the same way with a larger `--lan-players`. The slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
+- `--lan-port` lets several games run on one computer. The joining clients choose a free port if UDP port 6112 is in use.
 
 ## Tests
 

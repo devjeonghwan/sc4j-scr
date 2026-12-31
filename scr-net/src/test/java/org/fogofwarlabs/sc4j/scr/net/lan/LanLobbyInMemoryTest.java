@@ -832,6 +832,38 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
+     * Checks a start right after a join: the joiner that receives the start before its room slot cannot start the game.
+     */
+    @Test
+    void start_should_reach_a_joiner_after_its_slot_only_if_the_slots_are_sent() {
+        for (boolean waiting : new boolean[]{false, true}) {
+            InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
+
+            network.latency = LATENCY;
+            network.host(LanTestResources.createCapturedLobbySetup("host"), GAME_DATA, null);
+
+            LanLobby host = requireLobby(network, HOST_CLIENT);
+
+            // The host starts in the step in which it gives the joiner a slot, or in the first step after it with all slots sent.
+            network.afterStep = () -> {
+                if (host.getPlayerSlot(JOINER_PLAYER) >= 0 && (!waiting || host.areSlotsSent())) {
+                    host.startGame();
+
+                    network.afterStep = () -> {
+                    };
+                }
+            };
+
+            network.join(JOINER_CLIENT, null, null);
+            network.run(LOBBY_SETTLE_MILLISECONDS);
+
+            LanLobby joiner = requireLobby(network, JOINER_CLIENT);
+
+            Assertions.assertEquals(waiting ? null : ScrGameRoom.LobbyError.UNJOINABLE, joiner.getLobbyError(), "waiting: " + waiting);
+        }
+    }
+
+    /**
      * Checks a late join: the host's lobby ran alone for minutes before the joiner came (high turn numbers, the joiner taken as joined late until
      * its first turn), the host presses the ready room's Start first and the joiner seconds later. The host's room waits for the joiner's ready
      * command (every player whose turn status has {@link ProviderSession#TURN_PRESENT} must have its ready flag) and both rooms end after the same

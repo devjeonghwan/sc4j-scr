@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -24,6 +25,9 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +57,31 @@ final class ClientSceneScenario implements AutoCloseable {
      * The client frames a loading may take.
      */
     private static final int LOADING_FRAME_LIMIT = 1500;
+
+    /**
+     * Asks for a game as it opens.
+     */
+    private static final class StartScreen extends GlueScreen {
+        private static final @NotNull String NO_DIALOG = "";
+        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
+        private final @NotNull GlueGameRequest request;
+
+        private StartScreen(@NotNull GlueGameRequest request) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.request = request;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.getNavigator().start(this.request);
+        }
+
+        @Override
+        protected void onActivate(int control) {
+        }
+    }
 
     private static @NotNull ModHost openHost(@NotNull Path directory) throws IOException, ManifestException, SettingValuesException, ModException {
         return ScrModTestResources.openHost(directory.resolve("install"), ExternalInput.INSTALLATION.getPath().toString(),
@@ -198,10 +227,17 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
+     * @return the stage of the client's games
+     */
+    @NotNull GameStage getStage() {
+        return this.client.getStage();
+    }
+
+    /**
      * @return the control of the client's games
      */
     @NotNull SimulationControl getControl() {
-        return (SimulationControl) Objects.requireNonNull(this.client.findControl()).getStage();
+        return Objects.requireNonNull(this.client.findControl()).getSimulationControl();
     }
 
     /**
@@ -307,6 +343,17 @@ final class ClientSceneScenario implements AutoCloseable {
         this.runFrames(advance::isDone);
 
         return advance;
+    }
+
+    /**
+     * Starts a game from the menu that shows, as its screens do; the client loads the game in a later frame.
+     *
+     * @param request the game
+     */
+    void startGame(@NotNull GlueGameRequest request) {
+        GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) this.getScene()).getInputState());
+
+        this.client.getScenes().switchTo(new GlueScene(this.main, glue, new StartScreen(request)));
     }
 
     /**

@@ -908,7 +908,7 @@ public final class SessionMapGameScenario {
             Assertions.assertEquals(first.sharedHashes.getLast(), peer.sharedHashes.getLast(), "peer " + index);
             Assertions.assertEquals(describe(first.live), describe(peer.live), "peer " + index);
             Assertions.assertArrayEquals(first.live.writeReplay(frames, 0), peer.live.writeReplay(frames, 0), "peer " + index);
-            Assertions.assertEquals(0, peer.live.getSyncMismatches(), "peer " + index);
+            Assertions.assertEquals(0, peer.live.getNetworkEvents().getDesyncCount(), "peer " + index);
         }
     }
 
@@ -1044,7 +1044,7 @@ public final class SessionMapGameScenario {
                                                       Objects.requireNonNull(runtime.getCommandTypes()),
                                                       createRoster(live, runtime.getGame(), peers, ids, peers.get(index)),
                                                       rules, policies.get(index), InputPrediction.NO_COMMANDS,
-                                                      live::onSessionDesync, loop);
+                                                      live.getNetworkEvents(), loop);
 
             runtime.getSimulation().setRecorder(loop);
             this.peers.add(new Peer(live, runtime, peerSession.session));

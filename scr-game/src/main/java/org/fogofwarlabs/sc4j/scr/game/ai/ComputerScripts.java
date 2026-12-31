@@ -629,7 +629,7 @@ final class ComputerScripts {
 
         while (true) {
             if (tickRunner.isStopRequested()) {
-                throw StalledComputerScriptException.create(tickRunner.getRunningTick(), owner);
+                throw StalledComputerScriptException.create(tickRunner, owner);
             }
 
             int start = this.addresses[index];

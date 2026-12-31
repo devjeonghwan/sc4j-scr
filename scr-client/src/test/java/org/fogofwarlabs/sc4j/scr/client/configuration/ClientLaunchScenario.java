@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
@@ -27,6 +28,7 @@ public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
     private static final @NotNull String CONTROL_OPTION = "--control";
+    private static final @NotNull String JOIN_OPTION = "--join";
     private static final @NotNull String HIDDEN_OPTION = "--hidden";
 
     /**
@@ -76,10 +78,12 @@ public final class ClientLaunchScenario {
         String replay = takeOption(optionArguments, REPLAY_OPTION);
         String inputScript = takeOption(optionArguments, INPUT_SCRIPT_OPTION);
         String controlPort = takeOption(optionArguments, CONTROL_OPTION);
+        String join = takeOption(optionArguments, JOIN_OPTION);
         LaunchRequest request = new LaunchRequest.Builder()
                 .setReplay(replay == null ? null : new ReplayRequest(LocalFile.of(Path.of(replay)), new ScrReplayFormat(null)))
                 .setInputScript(inputScript == null ? null : Path.of(inputScript))
                 .setControlPort(controlPort == null ? null : Integer.valueOf(controlPort))
+                .setJoin(join == null ? null : JoinTarget.parse(join))
                 .setHidden(optionArguments.remove(HIDDEN_OPTION))
                 .build();
 

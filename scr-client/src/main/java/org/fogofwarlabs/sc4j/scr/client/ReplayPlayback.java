@@ -152,6 +152,15 @@ public final class ReplayPlayback {
     }
 
     /**
+     * @return {@code true} if the pacer is held and runs no tick ({@link SimulationPacer#isHeld()}, {@link SimulationPacer#isTickGranted()}), {@code false} otherwise or without a pacer
+     */
+    boolean isHeld() {
+        SimulationPacer current = this.pacer;
+
+        return current != null && current.isHeld() && !current.isTickGranted();
+    }
+
+    /**
      * Sets the pacer of the running game's replay player ({@link ClientSession#getPacer()}), which paces its frames from the next pass on.
      *
      * @param pacer the pacer, or {@code null} while no game with a replay player started successfully

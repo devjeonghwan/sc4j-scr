@@ -256,7 +256,7 @@ final class LanEudSessionMapsTest {
 
             Assertions.assertEquals(FRAMES, game.getCurrentFrame());
             Assertions.assertEquals(List.of(), notices, "no native EUD failure in the LAN game");
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
 
             // The session's classic regions read the LAN values: 1000 for every speed at 24 turns per second, the budget 1000, two
             // turns in transit (UDPA caps), and the header's game name, turns per second and host name.

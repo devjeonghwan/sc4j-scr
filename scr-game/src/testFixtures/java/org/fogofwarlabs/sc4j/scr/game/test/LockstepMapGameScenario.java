@@ -215,7 +215,7 @@ public final class LockstepMapGameScenario {
         int mismatches = 0;
 
         for (LiveGame live : this.liveGames) {
-            mismatches += live.getSyncMismatches();
+            mismatches += live.getNetworkEvents().getDesyncCount();
         }
 
         return mismatches;

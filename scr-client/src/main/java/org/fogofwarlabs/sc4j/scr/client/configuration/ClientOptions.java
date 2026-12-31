@@ -6,12 +6,14 @@ import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ProgramArguments;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -19,11 +21,13 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,6 +79,23 @@ public final class ClientOptions {
     private static final @NotNull String DEFAULT_MELEE_RACE = "terran";
     private static final @NotNull String DEFAULT_MELEE_COMPUTERS = "";
     private static final @NotNull String DEFAULT_PLAYER_NAME = "Player";
+    /**
+     * The UDP port of a hosted LAN game. It differs from the game port, which another client of the same machine keeps.
+     */
+    private static final int DEFAULT_LAN_PORT = 6118;
+    private static final int DEFAULT_LAN_PLAYERS = 1;
+    /**
+     * The race of a joining player: a melee game starts only after every player has chosen a race.
+     */
+    private static final @NotNull String DEFAULT_JOIN_RACE = "random";
+
+    /**
+     * The launch options that exclude {@code --join}: they choose a game or belong to its host.
+     */
+    private static final @NotNull List<@NotNull SettingDefinition<?>> JOIN_EXCLUSIONS = List.of(
+            ScrLaunchOptions.MELEE, ScrLaunchOptions.UMS, ScrLaunchOptions.CAMPAIGN, ScrLaunchOptions.LAN,
+            ScrLaunchOptions.SLOT, ScrLaunchOptions.COMPUTER, ScrLaunchOptions.GAME_SPEED, ScrLaunchOptions.RANDOM_SEED
+    );
 
     /**
      * The options the client applies while it runs, by key.
@@ -89,7 +110,8 @@ public final class ClientOptions {
         private final @Nullable LocalFile map;
         private final @Nullable String campaign;
         private final boolean usingMapSettings;
-        private final boolean lan;
+        private final boolean briefingSkipped;
+        private final @Nullable LanHost lanHost;
 
         private final @NotNull String name;
         private final @NotNull String race;
@@ -108,7 +130,8 @@ public final class ClientOptions {
          * @param map              the map file or raw {@code .chk}, or {@code null} for a campaign mission
          * @param campaign         the built-in campaign mission ({@code --campaign}: index or launch name such as {@code bw-terran-1})
          * @param usingMapSettings whether the map's own settings fix players, races and forces ({@code --ums})
-         * @param lan              whether the game is hosted as a LAN game ({@code --lan})
+         * @param briefingSkipped  whether the game starts without the briefing of the map ({@code --skip-briefing})
+         * @param lanHost          how the game is hosted as a LAN game ({@code --lan}), or {@code null} for a single-player game
          * @param name             the human player's name ({@code --name})
          * @param race             the human race: {@code terran}, {@code zerg}, {@code protoss} or {@code random} ({@code --race})
          * @param slot             the human player's slot ({@code --slot})
@@ -117,7 +140,7 @@ public final class ClientOptions {
          * @param randomSeed       the startup seed of the game ({@code --random-seed}), or {@code null} for a seed from the clock
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
-        Melee(@Nullable LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
+        Melee(@Nullable LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean briefingSkipped, @Nullable LanHost lanHost,
               @NotNull String name, @NotNull String race, int slot,
               @NotNull String computers,
               int speed,
@@ -126,7 +149,8 @@ public final class ClientOptions {
             this.map              = map;
             this.campaign         = campaign;
             this.usingMapSettings = usingMapSettings;
-            this.lan              = lan;
+            this.briefingSkipped  = briefingSkipped;
+            this.lanHost          = lanHost;
 
             this.name      = name;
             this.race      = race;
@@ -160,14 +184,23 @@ public final class ClientOptions {
         }
 
         /**
-         * @return {@code true} if the game is hosted as a LAN game ({@code --lan}), {@code false} otherwise
+         * @return {@code true} if the game shows the briefing of its map before it starts, {@code false} otherwise
          */
-        public boolean isLan() {
-            return this.lan;
+        public boolean isBriefingShown() {
+            return this.usingMapSettings && !this.briefingSkipped;
         }
 
         /**
-         * @return the local player name
+         * Finds how the game is hosted as a LAN game ({@code --lan}).
+         *
+         * @return the settings of the hosted game, or {@code null} for a single-player game
+         */
+        public @Nullable LanHost findLanHost() {
+            return this.lanHost;
+        }
+
+        /**
+         * @return the name of the player of a single-player game
          */
         public @NotNull String getName() {
             return this.name;
@@ -229,6 +262,106 @@ public final class ClientOptions {
     }
 
     /**
+     * How a game is hosted as a LAN game ({@code --lan}).
+     */
+    public static final class LanHost {
+        private final int port;
+        private final int players;
+        private final @Nullable String playerName;
+
+        /**
+         * Creates a {@link LanHost} instance.
+         *
+         * @param port       the UDP port of the game ({@code --lan-port})
+         * @param players    the number of human players, the host included, that the game starts with ({@code --lan-players})
+         * @param playerName the name of the local player ({@code --name}), or {@code null} for the name of the client's player
+         */
+        LanHost(int port, int players, @Nullable String playerName) {
+            this.port       = port;
+            this.players    = players;
+            this.playerName = playerName;
+        }
+
+        /**
+         * @return the UDP port of the game
+         */
+        public int getPort() {
+            return this.port;
+        }
+
+        /**
+         * @return the number of human players, the host included, that the game starts with
+         */
+        public int getPlayers() {
+            return this.players;
+        }
+
+        /**
+         * Finds the name of the local player that the launch options give.
+         *
+         * @return the name, or {@code null} for the name of the client's player
+         */
+        public @Nullable String findPlayerName() {
+            return this.playerName;
+        }
+    }
+
+    /**
+     * A LAN game that the client joins ({@code --join}).
+     */
+    public static final class LanJoin {
+        private final @NotNull NetworkAddress address;
+        private final @NotNull String race;
+        private final @Nullable String playerName;
+        private final boolean briefingSkipped;
+
+        /**
+         * Creates a {@link LanJoin} instance.
+         *
+         * @param address         the address of the game
+         * @param race            the race of the local player: {@code terran}, {@code zerg}, {@code protoss} or {@code random} ({@code --race})
+         * @param playerName      the name of the local player ({@code --name}), or {@code null} for the name of the client's player
+         * @param briefingSkipped whether the client reports itself ready without waiting for the player ({@code --skip-briefing})
+         */
+        LanJoin(@NotNull NetworkAddress address, @NotNull String race, @Nullable String playerName, boolean briefingSkipped) {
+            this.address         = address;
+            this.race            = race;
+            this.playerName      = playerName;
+            this.briefingSkipped = briefingSkipped;
+        }
+
+        /**
+         * @return the address of the game
+         */
+        public @NotNull NetworkAddress getAddress() {
+            return this.address;
+        }
+
+        /**
+         * @return the race of the local player
+         */
+        public @NotNull String getRace() {
+            return this.race;
+        }
+
+        /**
+         * Finds the name of the local player that the launch options give.
+         *
+         * @return the name, or {@code null} for the name of the client's player
+         */
+        public @Nullable String findPlayerName() {
+            return this.playerName;
+        }
+
+        /**
+         * @return {@code true} if the client reports itself ready as soon as the briefing is open, {@code false} if the player does
+         */
+        public boolean isBriefingSkipped() {
+            return this.briefingSkipped;
+        }
+    }
+
+    /**
      * An option the client applies while it runs: its key and the live value it sets.
      *
      * @param <T> the Java type of the value
@@ -271,7 +404,7 @@ public final class ClientOptions {
      * applies the options the menus change later to its live values.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
-     * @param request       the launch request, which gives the replay, the input script, the control port and the hidden window
+     * @param request       the launch request, which gives the replay, the address of a LAN game to join, the input script, the control port and the hidden window
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
@@ -372,23 +505,30 @@ public final class ClientOptions {
         }
 
         boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
+        JoinTarget join = request.findJoin();
+
+        if (join != null && !help) {
+            checkJoin(launchOptions, replay);
+        }
 
         if (lan && melee == null && ums == null && !help) {
             throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
         }
 
-        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME)) && !help) {
-            throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
+        if (lan && isGiven(launchOptions, ScrLaunchOptions.SLOT) && !help) {
+            throw Exceptions.newIllegalArgumentException("--lan excludes --slot.");
         }
 
-        if (isGiven(launchOptions, ScrLaunchOptions.RANDOM_SEED) && !help) {
-            if (melee == null && ums == null && campaign == null) {
-                throw Exceptions.newIllegalArgumentException("--random-seed requires --melee, --ums or --campaign.");
-            }
+        if (!lan && (isGiven(launchOptions, ScrLaunchOptions.LAN_PORT) || isGiven(launchOptions, ScrLaunchOptions.LAN_PLAYERS)) && !help) {
+            throw Exceptions.newIllegalArgumentException("--lan-port and --lan-players require --lan.");
+        }
 
-            if (lan) {
-                throw Exceptions.newIllegalArgumentException("--lan excludes --random-seed.");
-            }
+        if (isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING) && ums == null && join == null && !help) {
+            throw Exceptions.newIllegalArgumentException("--skip-briefing requires --ums or --join.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.RANDOM_SEED) && melee == null && ums == null && campaign == null && !help) {
+            throw Exceptions.newIllegalArgumentException("--random-seed requires --melee, --ums or --campaign.");
         }
 
         // A LAN room applies its own start checks; a direct melee game needs a computer opponent.
@@ -402,10 +542,6 @@ public final class ClientOptions {
 
         if (hidden && frameLimit == 0 && !request.isInputScripted() && !controlled && !help) {
             throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames, --input-script or --control.");
-        }
-
-        if (controlled && lan && !help) {
-            throw Exceptions.newIllegalArgumentException("--control excludes --lan.");
         }
 
         if (controlled && (seekFrame >= 0 || inspectMap || focusUnit >= 0 || isGiven(launchOptions, ScrLaunchOptions.POINTER)) && !help) {
@@ -516,10 +652,20 @@ public final class ClientOptions {
             dataDirectory = layout.resolveDataDirectory(dataFolder);
         }
 
+        String playerName = launchOptions.find(ScrLaunchOptions.NAME.getKey());
+
+        if (playerName != null && (lan || join != null) && !help) {
+            checkLanPlayerName(playerName);
+        }
+
+        boolean briefingSkipped = isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING);
+        LanHost lanHost = lan ? new LanHost(readInteger(launchOptions, ScrLaunchOptions.LAN_PORT, DEFAULT_LAN_PORT),
+                                            readInteger(launchOptions, ScrLaunchOptions.LAN_PLAYERS, DEFAULT_LAN_PLAYERS),
+                                            playerName) : null;
         Melee meleeGame = null;
 
         if (meleeMap != null || campaign != null) {
-            meleeGame = new Melee(meleeMap, campaign, ums != null, lan,
+            meleeGame = new Melee(meleeMap, campaign, ums != null, briefingSkipped, lanHost,
                                   readText(launchOptions, ScrLaunchOptions.NAME, DEFAULT_PLAYER_NAME),
                                   readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_MELEE_RACE),
                                   readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
@@ -529,10 +675,19 @@ public final class ClientOptions {
                                   save == null ? null : layout.resolveUserPath(save));
         }
 
-        // Check the races of a LAN game before its room opens.
-        if (meleeGame != null && meleeGame.isLan() && !help) {
+        // Check the races of a game that opens a menu screen first before the menus open.
+        if (meleeGame != null && (lan || meleeGame.isBriefingShown()) && !help) {
             MeleeGameSetup.parseRace(meleeGame.getRace());
             meleeGame.parseComputerRaces();
+        }
+
+        NetworkAddress joinAddress = join == null ? null : join.findAddress();
+        LanJoin lanJoin = null;
+
+        if (joinAddress != null && !help) {
+            lanJoin = new LanJoin(joinAddress, readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_JOIN_RACE), playerName, briefingSkipped);
+
+            MeleeGameSetup.parseRace(lanJoin.getRace());
         }
 
         ClientOptions created = new ClientOptions(layout,
@@ -560,7 +715,7 @@ public final class ClientOptions {
                                                   windowSize,
                                                   locale,
                                                   commands,
-                                                  meleeGame,
+                                                  meleeGame, lanJoin,
                                                   store);
 
         created.audioSet = audioSet;
@@ -592,6 +747,39 @@ public final class ClientOptions {
         store.getEngineSettings().addListener(created::applyOption);
 
         return created;
+    }
+
+    /**
+     * Checks that the launch options and the replay fit a game that is joined ({@code --join}): its host chooses the map, the computer players,
+     * the speed and the seed.
+     *
+     * @param launchOptions the values of the launch options
+     * @param replay        the replay of the launch request, or {@code null} for none
+     * @throws IllegalArgumentException if an option or the replay excludes the join
+     */
+    private static void checkJoin(@NotNull SettingValues launchOptions, @Nullable ReplayRequest replay) {
+        if (replay != null) {
+            throw Exceptions.newIllegalArgumentException("--join excludes --replay.");
+        }
+
+        for (SettingDefinition<?> option : JOIN_EXCLUSIONS) {
+            if (isGiven(launchOptions, option)) {
+                throw Exceptions.newIllegalArgumentException("--join excludes --{0}.", option.getName());
+            }
+        }
+    }
+
+    /**
+     * Checks that the player name of the launch options ({@code --name}) can be published in the LAN.
+     *
+     * @param name the player name
+     * @throws IllegalArgumentException if the name is blank or too long
+     */
+    private static void checkLanPlayerName(@NotNull String name) {
+        if (name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH) {
+            throw Exceptions.newIllegalArgumentException("--name of a LAN game must have 1 to {0} UTF-8 bytes and not only spaces.",
+                                                         LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH);
+        }
     }
 
     /**
@@ -678,12 +866,14 @@ public final class ClientOptions {
 
     /**
      * Settles what the client needs the user's permission for before it starts, while the thread may still wait for him: the files and folders
-     * that he typed as launch options are allowed without a question ({@link ProgramArguments}), and a LAN game asks for the network.
+     * that he typed as launch options are allowed without a question ({@link ProgramArguments}), and a LAN game that is hosted or joined asks
+     * for the network.
      *
      * @param launchOptions the values of the launch options
+     * @param request       the launch request, which gives the address of a LAN game to join
      * @param context       the context of the run
      */
-    public static void settlePermissions(@NotNull SettingValues launchOptions, @NotNull ModContext context) {
+    public static void settlePermissions(@NotNull SettingValues launchOptions, @NotNull LaunchRequest request, @NotNull ModContext context) {
         ProgramArguments arguments = context.getArguments();
 
         allowTyped(launchOptions, ScrLaunchOptions.DATA, arguments::getFolder);
@@ -692,7 +882,7 @@ public final class ClientOptions {
         allowTyped(launchOptions, ScrLaunchOptions.SCREENSHOT, arguments::getSaveFile);
         allowTyped(launchOptions, ScrLaunchOptions.SAVE, arguments::getSaveFile);
 
-        if (isSet(launchOptions, ScrLaunchOptions.LAN)) {
+        if (isSet(launchOptions, ScrLaunchOptions.LAN) || request.findJoin() != null) {
             context.getPermissions().request(Permission.ofNetwork()).join();
         }
     }
@@ -875,6 +1065,7 @@ public final class ClientOptions {
     private final @NotNull List<String> commands;
 
     private final @Nullable Melee melee;
+    private final @Nullable LanJoin lanJoin;
 
     private final @NotNull OptionStore optionStore;
 
@@ -914,6 +1105,7 @@ public final class ClientOptions {
      * @param locale                the requested locale, or {@code null} when absent
      * @param commands              the startup commands, copied on construction
      * @param melee                 the game creation options, or {@code null} when absent
+     * @param lanJoin               the LAN game to join, or {@code null} for none
      * @param optionStore           the store of the run's options and engine settings
      */
     private ClientOptions(@NotNull InstallLayout installLayout,
@@ -940,7 +1132,7 @@ public final class ClientOptions {
                           @Nullable IntegerPair windowSize,
                           @Nullable String locale,
                           @NotNull List<String> commands,
-                          @Nullable Melee melee,
+                          @Nullable Melee melee, @Nullable LanJoin lanJoin,
                           @NotNull OptionStore optionStore) {
         this.installLayout = installLayout;
 
@@ -1014,7 +1206,8 @@ public final class ClientOptions {
 
         this.commands = List.copyOf(commands);
 
-        this.melee = melee;
+        this.melee   = melee;
+        this.lanJoin = lanJoin;
 
         this.optionStore = optionStore;
     }
@@ -1297,6 +1490,15 @@ public final class ClientOptions {
      */
     public @Nullable Melee getMelee() {
         return this.melee;
+    }
+
+    /**
+     * Finds the LAN game to join ({@code --join}).
+     *
+     * @return the game, or {@code null} for none
+     */
+    public @Nullable LanJoin findLanJoin() {
+        return this.lanJoin;
     }
 
     /**

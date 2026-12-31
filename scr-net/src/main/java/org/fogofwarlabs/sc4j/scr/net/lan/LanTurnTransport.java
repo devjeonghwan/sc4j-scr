@@ -50,7 +50,8 @@ import java.util.List;
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
- * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns.
+ * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns. A game that takes no
+ * turns for its own reason ends the wait ({@link #clear()}), so the time without receives does not count.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
@@ -145,6 +146,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final @NotNull LateTurnCounts lateTurns;
 
     private volatile long lastExchange;
+    /**
+     * The session clock time the wait counts from: of the last receive that took every turn, or of a later {@link #clear()}.
+     */
     private int lastCompleted;
 
     /**
@@ -638,6 +642,22 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {
         return false;
+    }
+
+    /**
+     * Ends the wait. A participant whose turn the next receive misses is awaited from that receive on.
+     *
+     * @implSpec The wait counts from now instead of the last receive that took every turn, and the next waiting dialog starts at
+     *         {@value #WAIT_COUNTDOWN_SECONDS} seconds.
+     */
+    @Override
+    public void clear() {
+        synchronized (this.lock) {
+            this.lastCompleted = this.session.getTime();
+            this.waitingPeers.clear();
+            this.countdown.reset();
+            this.countdownHeld = false;
+        }
     }
 
     /**

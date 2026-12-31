@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
  */
 final class WindowPointerTest {
     private static @NotNull WindowPointer createPointer(boolean inputScripted, @NotNull String @NotNull ... arguments) throws SettingValuesException {
-        return new WindowPointer(ClientLaunchScenario.createOptions(arguments), () -> inputScripted);
+        return new WindowPointer(ClientLaunchScenario.createOptions(arguments), () -> inputScripted, () -> true);
     }
 
     @Test
@@ -40,6 +40,12 @@ final class WindowPointerTest {
         Assertions.assertTrue(pointer.isCursorDrawn());
         Assertions.assertFalse(pointer.isOpeningAtWindow());
         Assertions.assertTrue(pointer.isScrolling(false));
+    }
+
+    @Test
+    void a_client_that_may_not_clip_the_pointer_neither_confines_nor_moves_it() throws SettingValuesException {
+        WindowPointer pointer = new WindowPointer(ClientLaunchScenario.createOptions(), () -> false, () -> false);
+
         Assertions.assertFalse(pointer.mayConfine(true));
         Assertions.assertFalse(pointer.mayMove(true));
     }
