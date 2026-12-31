@@ -19,12 +19,12 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.client.control.ControlledGames;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
@@ -54,8 +54,8 @@ public abstract class ScrClientScene implements ClientScene {
     /**
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
      * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in
-     * for the launch options {@code --data} and {@code --locale}. A client that a program controls shows its games to the control
-     * ({@link Main#connectControl}).
+     * for the launch options {@code --data} and {@code --locale}. If the client has a control port, its games are shown on the stage of
+     * its control ({@link ControlledGames}).
      *
      * @param client        the engine client
      * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
@@ -93,16 +93,14 @@ public abstract class ScrClientScene implements ClientScene {
         ClientOptions.settlePermissions(launchOptions, context);
         ScrExtensionRunUtils.startClient(client.getRun(), launchOptions);
 
-        ReplayRequest replay = request.findReplay();
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
         ClientControl control = client.findControl();
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                replay == null ? null : replay.getFile(),
-                                request.isInputScripted(), control != null, request.isHidden());
+                                request);
 
         if (control != null) {
-            main.connectControl(control);
+            main.setGameListener(ControlledGames.connect(control));
         }
 
         return new GameScene(main);

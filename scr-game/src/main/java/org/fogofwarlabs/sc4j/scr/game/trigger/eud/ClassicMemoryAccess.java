@@ -12,7 +12,8 @@ import org.jetbrains.annotations.Nullable;
  * The temporary space is not part of the game's state, and neither its creation nor its reads change the game. It has the regions of the game's
  * space over the same live state, with these differences:
  * <ul>
- * <li>The game context bytes that no simulation object owns are copies, and so are the player colour rows if the game has not created them.</li>
+ * <li>The game context bytes that are not the state of a simulation object are copies. The player colour rows are copies if the game has not
+ * created them.</li>
  * <li>The trigger nodes are missing, and in a game with extended Deaths triggers also the Storm archives after them.</li>
  * <li>The game's memory sources ({@link ClassicMemorySource}) and plugins are not called for the space. In a game with memory sources, the
  * regions of the emulation's own storage, which a source may replace, are missing.</li>

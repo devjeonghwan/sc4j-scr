@@ -22,7 +22,7 @@ SC:R 모드는 스타크래프트: 리마스터를 [SC4J](https://github.com/fog
 - [설치](#설치)
 - [소스에서 빌드](#소스에서-빌드)
 - [맵 시작](#맵-시작)
-- [밖에서 조종하기](#밖에서-조종하기)
+- [다른 프로그램으로 클라이언트 제어하기](#다른-프로그램으로-클라이언트-제어하기)
 - [테스트](#테스트)
 - [저장소 구성](#저장소-구성)
 - [문서](#문서)
@@ -73,41 +73,40 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `--race <race>` | 로컬 종족: `terran`, `zerg`, `protoss`, `random` |
 | `--computer <races>` | 컴퓨터 슬롯의 종족, 쉼표로 구분 |
 | `--game-speed <speed>` | 게임 속도, `0`(Slowest)부터 `6`(Fastest)까지 |
-| `--random-seed <number>` | 게임의 난수 시드. 없으면 시계에서 정함 |
+| `--random-seed <number>` | 게임의 난수 시드(기본값: 시계에서 정한 시드) |
 | `--lan` | 맵을 UDP 6118 포트의 LAN 게임으로 열고 로비의 시작 검사를 통과하면 시작. `--slot`, `--name`과 함께 쓸 수 없음 |
 
 `--lan`으로 시작한 게임은 멀티플레이 게임의 규칙으로 진행됩니다. 로비는 로컬 종족과, 밀리에서는 `--computer`의 컴퓨터 슬롯을 받습니다. 클라이언트가 열 수 없는 맵은 게임 생성 오류를 보여 준 뒤 LAN 게임 목록으로 갑니다.
 
-`--` 앞에 쓰는 런타임의 `--hidden`은 창과 소리 없이 클라이언트를 실행합니다. `--smoke`, `--frames <count>`, 또는 런타임의 `--input-script <file>`이나 `--control <port>`가 필요합니다. 입력 스크립트를 쓰거나 밖에서 조종하는 숨김 실행은 플레이어의 게임처럼 게임 종료와 점수 화면까지 진행됩니다.
+`--` 앞에 쓰는 런타임의 `--hidden`은 창과 소리 없이 클라이언트를 실행합니다. `--smoke`, `--frames <count>`, 또는 런타임의 `--input-script <file>`이나 `--control <port>`가 필요합니다. `--input-script`나 `--control`을 쓴 숨김 실행은 게임이 끝난 뒤 점수 화면까지 진행됩니다.
 
-## 밖에서 조종하기
+## 다른 프로그램으로 클라이언트 제어하기
 
-런타임의 `--control <port>`를 `--` 앞에 쓰면 다른 프로그램이 WebSocket으로 맵을 플레이하거나 테스트할 수 있습니다. 게임을 프레임 단위로 진행하고, 키를 누르고, 클릭하고, 화면을 찍고, 클라이언트 안에서 JavaScript를 실행합니다. 포트가 `0`이면 빈 포트를 고릅니다. 런타임은 주소를 `SC4J control: ws://...`로 출력합니다.
+런타임 옵션 `--control <port>`를 `--` 앞에 쓰면 다른 프로그램이 클라이언트를 제어하는 WebSocket이 열립니다. 프로그램은 게임을 틱 단위로 진행하고, 키와 마우스 입력을 보내고, 스크린샷을 받고, 클라이언트에서 JavaScript를 실행할 수 있습니다. 틱은 게임 시뮬레이션의 한 프레임이며 EUD 맵과 리플레이가 세는 프레임과 같습니다. 포트가 `0`이면 시스템이 빈 포트를 고릅니다. 런타임은 주소를 `SC4J control: ws://...`로 출력합니다.
 
 ```powershell
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
 ```
 
-게임은 첫 프레임 앞에서 멈춰 있고, 프로그램이 진행시켜야 움직입니다. 맵, 시드, 입력이 같으면 두 번 실행해도 모든 프레임이 같습니다. `--lan`, `--seek`, `--inspect-map`, `--focus-unit`, `--pointer`와 함께 쓸 수 없습니다.
+게임은 첫 틱 전에 정지해 있으며 프로그램의 진행 요청으로 진행됩니다. `--control` 실행은 맵과 맵 경로, 시드, 입력이 같으면 매 틱의 게임 상태가 같습니다. EUD 맵은 자신의 경로를 읽을 수 있습니다. `--control`은 `--lan`, `--seek`, `--inspect-map`, `--focus-unit`, `--pointer`와 함께 쓸 수 없습니다.
 
-스크립트에서는 엔진의 `control` 객체와 이 모드의 객체 세 개를 씁니다.
+요청, 이벤트, 오류와 스크립트 객체 `control`은 엔진 문서 [클라이언트 제어](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.ko.md)에 있습니다. 스크립트에서는 이 모드의 객체 두 개도 쓸 수 있습니다.
 
 | 객체 | 용도 |
 |---|---|
-| `memory` | EUD 맵이 쓰는 주소의 메모리를 읽고 찾기 |
-| `view` | 화면을 옮기고 맵 좌표와 창 좌표를 서로 변환 |
-| `simulation` | 진행한 프레임과 게임 상태의 해시 |
+| `memory` | 클래식 스타크래프트 메모리 배치를 읽고 검색. SC4J는 EUD 트리거가 없는 게임을 포함한 모든 게임에서 이 배치를 제공 |
+| `view` | 화면을 옮기고 맵, 게임 화면, 창의 좌표를 서로 변환 |
 
-선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다. 요청과 `control` 객체는 엔진의 [모드 가이드](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.ko.md)에 설명되어 있습니다.
+유닛, 플레이어, 자원 같은 게임 상태는 `memory`로 읽습니다. 주소는 [외부 프로그램용 게임 메모리](docs/control-memory.ko.md)에 있습니다. 두 객체의 선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다.
 
-게임이 끝난 이유는 `Game.ended` 이벤트와, 그 때문에 멈춘 진행 요청의 응답에 들어 있습니다.
+이벤트 `Game.ended`에 종료 이유가 들어 있습니다. 게임 종료로 진행이 중단되면 `Game.advance` 응답의 `end`에도 같은 이유가 들어 있습니다.
 
 | `reason` | 뜻 | `details` |
 |---|---|---|
 | `outcome` | 로컬 플레이어의 승리, 패배, 무승부 | `result`: `victory`, `defeat`, `draw` 중 하나 |
-| `finished` | 리플레이가 마지막 프레임까지 진행됨 | `frames`: 진행한 프레임 수 |
-| `eudFailure` | 맵이 StarCraft: Remastered가 지원하지 않는 EUD 주소를 씀 | `address`와 `code`(게임의 알림에 나오는 번호) |
-| `unsupported` | SC4J가 지원하지 않는 기능에 도달함 | `phase`: `load`, `start`, `frame` 중 하나. `boundary`: 실패한 게임 단계(알 수 있을 때) |
+| `finished` | 리플레이가 끝남: 마지막 틱까지 진행됐거나 그 전에 게임이 끝남 | `ticks`: 진행한 틱 수 |
+| `eudFailure` | 맵이 스타크래프트: 리마스터가 지원하지 않는 EUD 주소에 접근함 | `address`와 `code`(게임의 알림에 나오는 번호) |
+| `unsupported` | 게임이 SC4J가 지원하지 않는 기능을 씀 | `phase`: `load`, `start`, `tick` 중 하나. `boundary`: 실패한 게임 단계(알 수 있을 때) |
 | `error` | 게임이 실패함 | `unsupported`와 같음 |
 | `left` | 게임에서 나감(예: 게임 재시작) | |
 
@@ -139,13 +138,15 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `sc-recorder` | 스타크래프트: 리마스터용 프레임 기록기(`scr.jar`에 없음) |
 | `mod.properties` | `scr.jar`의 모듈과 컴파일러 인자 |
 | `build-logic/` | Gradle 규칙 |
-| `docs/` | 기록기 파일 형식, 런처 그림 |
+| `docs/` | 외부 프로그램용 게임 메모리, 기록기 파일 형식, 런처 그림 |
 | `licenses/` | 서드파티 라이선스 전문 |
 
 ## 문서
 
 | 문서 | 주제 |
 |---|---|
+| [외부 프로그램용 게임 메모리](docs/control-memory.ko.md) | 스크립트 객체 `memory`의 주소와 규칙 |
+| [클라이언트 제어](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.ko.md) | SC4J 런타임의 제어 포트 |
 | [SCRECBIN 형식](docs/sc-recorder-format.ko.md) | `sc-recorder`의 파일 형식과 캡처 |
 | [브랜딩](docs/branding/README.ko.md) | 런처 아이콘과 배너, PNG 내보내기 |
 | [모드 제작 가이드](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.ko.md) | SC4J 모드 만들기 |

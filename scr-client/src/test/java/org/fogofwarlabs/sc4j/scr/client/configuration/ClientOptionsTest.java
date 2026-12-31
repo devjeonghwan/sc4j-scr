@@ -136,7 +136,7 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_run_a_hidden_window_with_a_control_without_a_frame_limit() throws SettingValuesException {
+    void create_should_accept_a_hidden_window_with_a_control_port_and_no_frame_limit() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0");
 
         Assertions.assertTrue(options.isHidden());
@@ -146,7 +146,7 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_a_lan_game_and_the_options_that_move_a_replay_or_the_pointer_with_a_control() {
+    void create_should_reject_lan_seek_inspection_and_pointer_options_with_a_control_port() {
         List<List<String>> refused = List.of(List.of("--ums", "b.scx", "--lan"), List.of("--replay", "a.rep", "--seek", "20"),
                                              List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"),
                                              List.of("--replay", "a.rep", "--pointer", "10,10"));
@@ -169,7 +169,7 @@ final class ClientOptionsTest {
 
         Assertions.assertFalse(controlled.getInterfaceSettings().isTipsShown());
         Assertions.assertEquals(0, controlled.getInterfaceSettings().getTipNumber());
-        Assertions.assertNotSame(store, controlled.getOptionStore(), "a controlled run keeps the menus' choices for the run only");
+        Assertions.assertNotSame(store, controlled.getOptionStore(), "a controlled run does not use the option store of the run");
     }
 
     @Test

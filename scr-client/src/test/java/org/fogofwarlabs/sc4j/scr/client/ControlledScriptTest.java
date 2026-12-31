@@ -8,8 +8,12 @@ import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,23 +22,19 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Path;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Tests the objects {@code memory}, {@code view} and {@code simulation} of the control's scripts, which a program runs over the control port of
- * the client.
+ * Verifies the script objects {@code memory} and {@code view} through the control port of a client.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.WASMTIME})
-final class ScrControlApiTest {
-    private static final int FRAME_COUNTER_ADDRESS = 0x57F23C;
-    /**
-     * The mouse position on the game screen, two DWORDs.
-     */
-    private static final int MOUSE_ADDRESS = 0x6CDDC4;
+final class ControlledScriptTest {
+    private static final int FRAME_COUNTER_ADDRESS = ClassicAddressSpace.GAME_DATA_ADDRESS + GameStructureView.FRAME_OFFSET;
 
     private static final int TICKS = 20;
 
@@ -48,15 +48,16 @@ final class ScrControlApiTest {
 
         Assertions.assertEquals(bytes.length, memory.read(address, bytes, 0, bytes.length));
 
-        return Byte.toUnsignedInt(bytes[0]) | Byte.toUnsignedInt(bytes[1]) << 8 | Byte.toUnsignedInt(bytes[2]) << 16 | bytes[3] << 24;
+        return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
     }
 
 
-    private ClientSceneScenario scenario;
-    private DevToolsClientScenario program;
+    private @Nullable ClientSceneScenario scenario;
+    private @Nullable DevToolsClientScenario program;
 
     /**
-     * Opens a client and connects a program with its control port. While the program waits for an answer, the client runs frames.
+     * Opens a client and connects a DevTools protocol client to its control port. The client runs a frame each time the protocol client waits for
+     * a response.
      */
     private void open(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options) throws Exception {
         this.scenario = ClientSceneScenario.openControlled(directory, options);
@@ -109,7 +110,7 @@ final class ScrControlApiTest {
     }
 
     /**
-     * Puts the pointer where a pixel of the game screen shows and tests what the next frame of the game reads as its mouse position.
+     * Moves the pointer to the window position of a game screen pixel, runs one tick and checks the mouse position in the game's memory.
      */
     private void checkMouse(int x, int y) throws IOException {
         String position = "view.screenToWindow(" + x + ", " + y + ")";
@@ -118,24 +119,23 @@ final class ScrControlApiTest {
                                                                             this.evaluateNumber(position + ".y")));
         this.scenario.advance(1);
 
-        Assertions.assertEquals(String.valueOf(x), this.evaluate("memory.read(" + MOUSE_ADDRESS + ")"));
-        Assertions.assertEquals(String.valueOf(y), this.evaluate("memory.read(" + (MOUSE_ADDRESS + Integer.BYTES) + ")"));
+        Assertions.assertEquals(String.valueOf(x), this.evaluate("memory.read(" + LocalView.MOUSE_ADDRESS + ")"));
+        Assertions.assertEquals(String.valueOf(y), this.evaluate("memory.read(" + (LocalView.MOUSE_ADDRESS + Integer.BYTES) + ")"));
     }
 
 
     @Test
-    void the_calls_tell_that_no_game_runs(@TempDir @NotNull Path directory) throws Exception {
+    void calls_without_a_game_throw_a_no_game_error(@TempDir @NotNull Path directory) throws Exception {
         this.open(directory, Map.of("renderer", "sd"));
 
         for (String call : List.of("memory.read(0x57F23C)", "memory.readBytes(0x57F23C, 1)", "memory.find([1], 0, 10)", "view.centerOn(1, 1)",
-                                   "view.toMap(1, 1)", "view.toWindow(1, 1)", "view.screenToWindow(1, 1)", "simulation.getFrame()",
-                                   "simulation.getStateHash()")) {
+                                   "view.toMap(1, 1)", "view.toWindow(1, 1)", "view.screenToWindow(1, 1)")) {
             Assertions.assertEquals("\"Error noGame\"", this.evaluateError(call), call);
         }
     }
 
     @Test
-    void memory_gives_the_values_of_the_game(@TempDir @NotNull Path directory) throws Exception {
+    void memory_reads_the_values_of_the_game(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
         String address = String.valueOf(FRAME_COUNTER_ADDRESS);
@@ -164,7 +164,7 @@ final class ScrControlApiTest {
         }
 
         Assertions.assertEquals("\"TypeError undefined\"", this.evaluateError("memory.read('x')"));
-        Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("simulation.getFrame()"), "the machine goes on");
+        Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("control.getTick()"), "the script machine runs further code after an error");
     }
 
     @Test
@@ -197,24 +197,14 @@ final class ScrControlApiTest {
     }
 
     @Test
-    void the_last_game_stays_readable_in_the_menus(@TempDir @NotNull Path directory) throws Exception {
+    void the_memory_of_the_last_game_can_be_read_in_the_menus(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
         this.scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
         this.scenario.getControl().release();
         this.scenario.runFrames(() -> this.scenario.getMain().session == null);
 
-        Assertions.assertEquals(this.evaluate("simulation.getFrame()"), this.evaluate("memory.read(" + FRAME_COUNTER_ADDRESS + ")"));
+        Assertions.assertEquals(this.evaluate("control.getTick()"), this.evaluate("memory.read(" + FRAME_COUNTER_ADDRESS + ")"));
         Assertions.assertEquals("\"Error noGame\"", this.evaluateError("view.toMap(1, 1)"));
-    }
-
-    @Test
-    void simulation_gives_the_frame_and_the_hash_of_the_whole_state(@TempDir @NotNull Path directory) throws Exception {
-        this.startGame(directory);
-
-        long hash = Objects.requireNonNull(this.scenario.getMain().requireSession().getGameSession()).getSimulation().computeTickHash();
-
-        Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("simulation.getFrame()"));
-        Assertions.assertEquals('"' + HexFormat.of().toHexDigits(hash) + '"', this.evaluate("simulation.getStateHash()"));
     }
 }

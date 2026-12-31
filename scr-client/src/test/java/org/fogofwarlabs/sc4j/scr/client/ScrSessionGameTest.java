@@ -702,7 +702,7 @@ final class ScrSessionGameTest {
                 Assertions.assertTrue(session.canStep(), session.getStatus());
                 Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
             } finally {
-                // The client closes the game, whose departure waits for the test's clock.
+                // Close the game through the machine, whose clock the departure of the player needs.
                 host.session = main.session;
                 this.leaveGames();
                 host.session = null;
@@ -711,7 +711,7 @@ final class ScrSessionGameTest {
     }
 
     @Test
-    void a_controlled_client_shows_the_game_of_a_room_as_a_running_game(@TempDir @NotNull Path folder) throws Exception {
+    void a_network_game_of_a_controlled_client_is_not_held(@TempDir @NotNull Path folder) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
         this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
@@ -742,9 +742,9 @@ final class ScrSessionGameTest {
 
                 Assertions.assertSame(main.requireSession().getGameSession(), control.findSession());
                 Assertions.assertEquals(SimulationControl.State.RUNNING, control.getState());
-                Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, advance.findStop(), "a network game does not advance");
+                Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, advance.findStop(), "an advance of a network game is blocked");
             } finally {
-                // The client closes the game, whose departure waits for the test's clock.
+                // Close the game through the machine, whose clock the departure of the player needs.
                 host.session = main.session;
                 this.leaveGames();
                 host.session = null;

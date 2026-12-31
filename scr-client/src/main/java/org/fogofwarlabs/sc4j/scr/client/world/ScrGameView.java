@@ -494,9 +494,10 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns a read-only view of the game's EUD memory ({@link Game#getMemoryView()}), valid until the next tick.
+     * Returns a read-only view of the game's EUD memory ({@link Game#getMemoryView()}). Call it on the thread that runs the game. The view is
+     * valid until the next tick.
      *
-     * @return the view, on the thread that runs the game
+     * @return the read-only view
      * @throws UnsupportedOperationException if the game has no unit accounting or a player colour lies outside the remapping tables
      * @throws NullPointerException          if the game was built without game data
      */

@@ -1075,10 +1075,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @param fields   the game-context fields
      * @return the created {@link ClassicAddressSpace} instance
      */
-    private static @NotNull ClassicAddressSpace createShared(@Nullable ScrTriggerContext triggers,
-                                                             @NotNull Game world,
-                                                             @NotNull GameDataRegion gameData,
-                                                             @NotNull GameContextFields fields) {
+    private static @NotNull ClassicAddressSpace createShared(@Nullable ScrTriggerContext triggers, @NotNull Game world,
+                                                             @NotNull GameDataRegion gameData, @NotNull GameContextFields fields) {
         gameData.setFields(fields);
 
         ClassicAddressSpace space = create(gameData, world.getInterfaceLink().getMessageLines());

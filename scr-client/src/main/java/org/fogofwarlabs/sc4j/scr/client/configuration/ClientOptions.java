@@ -6,8 +6,10 @@ import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ProgramArguments;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
@@ -116,7 +118,7 @@ public final class ClientOptions {
          * @param slot             the human player's slot ({@code --slot})
          * @param computers        the comma-separated computer races ({@code --computer})
          * @param speed            the game speed {@code 0..6}, {@code 6 = Fastest} ({@code --game-speed})
-         * @param randomSeed       the startup seed of the game, or {@code null} for the start time ({@code --random-seed})
+         * @param randomSeed       the startup seed of the game ({@code --random-seed}), or {@code null} for a seed from the clock
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
         Melee(@Nullable LocalFile map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
@@ -216,7 +218,7 @@ public final class ClientOptions {
         /**
          * Finds the startup seed of the game.
          *
-         * @return the seed, any {@code int}, or {@code null} for the start time
+         * @return the seed, any {@code int}, or {@code null} for a seed from the clock
          */
         public @Nullable Integer findRandomSeed() {
             return this.randomSeed;
@@ -273,18 +275,19 @@ public final class ClientOptions {
      * applies the options the menus change later to its live values.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
-     * @param replayPath    the replay of the launch request, or {@code null} for none
-     * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
-     * @param controlled    whether the launch request lets a program control the client from outside
-     * @param hidden        whether the launch request hides the client's window
+     * @param request       the launch request, which gives the replay, the input script, the control port and the hidden window
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replayPath, boolean inputScripted,
-                                                boolean controlled, boolean hidden, @NotNull InstallLayout layout,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @NotNull LaunchRequest request, @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
+        ReplayRequest replay = request.findReplay();
+        LocalFile replayPath = replay != null ? replay.getFile() : null;
+        boolean controlled = request.findControlPort() != null;
+        boolean hidden = request.isHidden();
+
         boolean help = isSet(launchOptions, ScrLaunchOptions.HELP);
         Integer frames = launchOptions.find(ScrLaunchOptions.FRAMES.getKey());
         int frameLimit = frames != null ? frames : isSet(launchOptions, ScrLaunchOptions.SMOKE) ? SMOKE_FRAME_LIMIT : 0;
@@ -403,7 +406,7 @@ public final class ClientOptions {
             }
         }
 
-        if (hidden && frameLimit == 0 && !inputScripted && !controlled && !help) {
+        if (hidden && frameLimit == 0 && !request.isInputScripted() && !controlled && !help) {
             throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames, --input-script or --control.");
         }
 
@@ -903,7 +906,7 @@ public final class ClientOptions {
      * @param mirrorUnit            whether the unit preview is mirrored
      * @param imageAnimation        the iscript animation to preview, or {@code -1} for none
      * @param imageSteps            the iscript preview step count
-     * @param controlled            whether a program controls the client from outside
+     * @param controlled            whether the client has a control port ({@code --control})
      * @param hidden                whether the client runs without a visible window
      * @param inspectMap            whether map inspection is enabled
      * @param playRequested         whether replay playback starts immediately
@@ -1117,7 +1120,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return {@code true} if a program controls the client from outside ({@code --control}), {@code false} otherwise
+     * @return {@code true} if the client has a control port ({@code --control}), {@code false} otherwise
      */
     public boolean isControlled() {
         return this.controlled;

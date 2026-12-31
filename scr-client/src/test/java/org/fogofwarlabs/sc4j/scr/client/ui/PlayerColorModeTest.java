@@ -93,7 +93,7 @@ final class PlayerColorModeTest {
         for (int game = 0; game < GAMES; game++) {
             MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, "terran", "zerg", 0, GameSpeed.FASTEST);
 
-            try (ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, null)) {
+            try (ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, null, null)) {
                 session.setPlayerColorMode(mode);
                 session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
                 session.startReplay();

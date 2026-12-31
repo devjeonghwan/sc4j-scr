@@ -60,11 +60,15 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSceneScenario} instance whose client has a control, which holds each game the client loads before its first frame.
+     * Creates a {@link ClientSceneScenario} instance whose client has a control port; each loaded game is held before its first frame.
      *
      * @param directory the folder of the test install
      * @param options   the launch options by name
      * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     * @throws IOException            if the client cannot be started
+     * @throws ManifestException      if the manifest of the test install is not valid
+     * @throws SettingValuesException if an option is not valid
+     * @throws ModException           if the mod cannot be started
      */
     static @NotNull ClientSceneScenario openControlled(@NotNull Path directory,
                                                        @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
@@ -73,11 +77,15 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSceneScenario} instance whose client has a control and a minimized window, which has no framebuffer.
+     * Creates a {@link ClientSceneScenario} instance whose client has a control port and a minimized window, which has no framebuffer.
      *
      * @param directory the folder of the test install
      * @param options   the launch options by name
      * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     * @throws IOException            if the client cannot be started
+     * @throws ManifestException      if the manifest of the test install is not valid
+     * @throws SettingValuesException if an option is not valid
+     * @throws ModException           if the mod cannot be started
      */
     static @NotNull ClientSceneScenario openControlledMinimized(@NotNull Path directory,
                                                                 @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException,
@@ -88,12 +96,16 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSceneScenario} instance whose client has a control and plays a replay.
+     * Creates a {@link ClientSceneScenario} instance whose client has a control port and plays a replay.
      *
      * @param directory the folder of the test install
      * @param options   the launch options by name
      * @param replay    the replay file
      * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     * @throws IOException            if the client cannot be started
+     * @throws ManifestException      if the manifest of the test install is not valid
+     * @throws SettingValuesException if an option is not valid
+     * @throws ModException           if the mod cannot be started
      */
     static @NotNull ClientSceneScenario openControlledReplay(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
                                                              @NotNull Path replay) throws IOException, ManifestException, SettingValuesException,
@@ -134,6 +146,10 @@ final class ClientSceneScenario implements AutoCloseable {
      *
      * @param directory the folder of the test install
      * @param options   the launch options by name
+     * @throws IOException            if the client cannot be started
+     * @throws ManifestException      if the manifest of the test install is not valid
+     * @throws SettingValuesException if an option is not valid
+     * @throws ModException           if the mod cannot be started
      */
     ClientSceneScenario(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
                                                                                                                 SettingValuesException, ModException {
@@ -185,7 +201,7 @@ final class ClientSceneScenario implements AutoCloseable {
      * @return the control of the client's games
      */
     @NotNull SimulationControl getControl() {
-        return Objects.requireNonNull(this.client.findControl()).getSimulation();
+        return (SimulationControl) Objects.requireNonNull(this.client.findControl()).getStage();
     }
 
     /**
@@ -260,7 +276,7 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
-     * Runs client frames until the control shows a held game.
+     * Runs client frames until a loaded game is held.
      *
      * @throws IOException if a frame fails
      */
@@ -271,7 +287,7 @@ final class ClientSceneScenario implements AutoCloseable {
     /**
      * Advances the held game, or the next one that loads, and runs client frames until the advance is done.
      *
-     * @param ticks the most ticks to run
+     * @param ticks the maximum number of ticks
      * @return the advance
      * @throws IOException if a frame fails
      */

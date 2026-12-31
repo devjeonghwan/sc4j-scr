@@ -264,7 +264,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Sets the simulation the driver runs from now on.
+         * Sets the simulation that the driver runs.
          *
          * @param simulation the simulation of the restarted game
          */
@@ -826,92 +826,26 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a single-player melee game in a game locale through the common replay runtime.
+     * Creates a {@link ClientSession} instance for a single-player melee game through the common replay runtime.
      * The caller sizes the viewport and calls {@link #startReplay()}; executed commands can be saved as a replay.
-     * The startup seed is read from the clock after localized computer names are prepared.
+     * The seed initializes lobby resolution and the replay header. This session owns the installation it opens.
      *
      * @param work          the scope the session's work scope is opened in, such as the client's scope
      * @param gameDirectory the game installation directory
      * @param mapPath       the map file, used as the session path
      * @param setup         the lobby
-     * @param locale        the requested locale such as {@code koKR}, or {@code null} for the installed locale
-     * @return the created {@link ClientSession} instance, not yet started
-     * @throws IOException if the assets or the map cannot be loaded
-     */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
-                                                    @Nullable String locale) throws IOException {
-        return startMelee(work, gameDirectory, mapPath, setup, false, 0, locale);
-    }
-
-    /**
-     * Creates a {@link ClientSession} instance for a single-player melee game with the supplied startup seed.
-     * The seed initializes lobby resolution and the replay header before the caller starts the runtime.
-     * This session owns the installation it opens; every {@code int} seed, including {@code 0}, is used as supplied.
-     *
-     * @param work          the scope the session's work scope is opened in, such as the client's scope
-     * @param gameDirectory the game installation directory
-     * @param mapPath       the map file, used as the session path
-     * @param setup         the lobby
-     * @param gameSeed      the startup game seed and replay-header DWORD bits
+     * @param gameSeed      the startup game seed and replay-header DWORD bits, or {@code null} for a seed from the clock
      * @param locale        the requested locale, or {@code null} for the installed locale
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the installation or embedded map assets cannot be loaded
      */
     public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
-                                                    @Nullable String locale) throws IOException {
-        return startMelee(work, gameDirectory, mapPath, setup, true, gameSeed, locale);
-    }
-
-    /**
-     * Creates a {@link ClientSession} instance on the client's installation (see
-     * {@link #load(WorkScope, LocalFolder, ScrInstallation, LocalFile, String)}); the session does not close it.
-     *
-     * @param work          the scope the session's work scope is opened in, such as the client's scope
-     * @param gameDirectory the game installation directory
-     * @param installation  the client's installation
-     * @param mapPath       the map file, used as the session path
-     * @param setup         the lobby
-     * @param locale        the requested locale such as {@code koKR}, or {@code null} for the installed locale
-     * @return the created {@link ClientSession} instance, not yet started
-     * @throws IOException if the map cannot be loaded
-     */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                    @NotNull ScrInstallation installation, @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
-                                                    @Nullable String locale) throws IOException {
-        return startMelee(work, gameDirectory, installation, mapPath, setup, false, 0, locale);
-    }
-
-    /**
-     * Creates a {@link ClientSession} instance for a single-player melee game on a borrowed installation with the supplied startup seed.
-     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
-     * Every {@code int} seed, including {@code 0}, is used as supplied.
-     *
-     * @param work          the scope the session's work scope is opened in, such as the client's scope
-     * @param gameDirectory the game installation directory
-     * @param installation  the client's installation
-     * @param mapPath       the map file, used as the session path
-     * @param setup         the lobby
-     * @param gameSeed      the startup game seed and replay-header DWORD bits
-     * @param locale        the requested locale, or {@code null} for the installed locale
-     * @return the created {@link ClientSession} instance, not yet started
-     * @throws IOException if installed assets or the embedded map cannot be loaded
-     */
-    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                    @NotNull ScrInstallation installation,
-                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
-                                                    @Nullable String locale) throws IOException {
-        return startMelee(work, gameDirectory, installation, mapPath, setup, true, gameSeed, locale);
-    }
-
-    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                     @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
-                                                     boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
+                                                    @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
+                                                    @Nullable Integer gameSeed, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
 
         try {
-            ClientSession session = startMelee(work, gameDirectory, installation, mapPath, setup, hasGameSeed, gameSeed, locale);
+            ClientSession session = startMelee(work, gameDirectory, installation, mapPath, setup, gameSeed, locale);
 
             session.ownsInstallation = true;
 
@@ -923,10 +857,24 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                     @NotNull ScrInstallation installation, @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
-                                                     boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
-        ClientSession session = startLive(work, gameDirectory, installation, mapPath, setup, hasGameSeed, gameSeed, locale);
+    /**
+     * Creates a {@link ClientSession} instance for a single-player melee game on a borrowed installation.
+     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
+     *
+     * @param work          the scope the session's work scope is opened in, such as the client's scope
+     * @param gameDirectory the game installation directory
+     * @param installation  the client's installation
+     * @param mapPath       the map file, used as the session path
+     * @param setup         the lobby
+     * @param gameSeed      the startup game seed and replay-header DWORD bits, or {@code null} for a seed from the clock
+     * @param locale        the requested locale, or {@code null} for the installed locale
+     * @return the created {@link ClientSession} instance, not yet started
+     * @throws IOException if installed assets or the embedded map cannot be loaded
+     */
+    public static @NotNull ClientSession startMelee(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                    @NotNull ScrInstallation installation, @NotNull LocalFile mapPath, @NotNull MeleeGameSetup setup,
+                                                    @Nullable Integer gameSeed, @Nullable String locale) throws IOException {
+        ClientSession session = startLive(work, gameDirectory, installation, mapPath, setup, gameSeed, locale);
 
         if (FileBrowserScreen.isMapFile(mapPath)) {
             session.mapArchive       = mapPath;
@@ -938,77 +886,26 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a campaign mission with the supplied startup seed.
-     * The seed initializes lobby resolution and the replay header before the caller starts the runtime.
-     * This session owns the installation it opens; every {@code int} seed, including {@code 0}, is used as supplied.
+     * Creates a {@link ClientSession} instance for a campaign mission.
+     * The seed initializes lobby resolution and the replay header. This session owns the installation it opens.
      *
      * @param work          the scope the session's work scope is opened in, such as the client's scope
      * @param gameDirectory the game installation directory
      * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
      * @param humanName     the human player's name
      * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
-     * @param gameSeed      the startup game seed and replay-header DWORD bits
+     * @param gameSeed      the startup game seed and replay-header DWORD bits, or {@code null} for a seed from the clock
      * @param locale        the requested locale, or {@code null} for the installed locale
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the mission is unknown or its assets cannot be loaded
      */
     public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                       @NotNull String mission, @NotNull String humanName, int speed, int gameSeed,
-                                                       @Nullable String locale) throws IOException {
-        return startCampaign(work, gameDirectory, mission, humanName, speed, true, gameSeed, locale);
-    }
-
-    /**
-     * Creates a {@link ClientSession} instance for a campaign mission on a borrowed installation.
-     * The clock seed is read after localized computer names are prepared. The session does not close the borrowed installation.
-     *
-     * @param work          the scope the session's work scope is opened in, such as the client's scope
-     * @param gameDirectory the game installation directory
-     * @param installation  the client's installation
-     * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
-     * @param humanName     the human player's name
-     * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
-     * @param locale        the requested locale, or {@code null} for the installed locale
-     * @return the created {@link ClientSession} instance, not yet started
-     * @throws IOException if the mission is unknown or its scenario cannot be loaded
-     */
-    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                       @NotNull ScrInstallation installation,
                                                        @NotNull String mission, @NotNull String humanName, int speed,
-                                                       @Nullable String locale) throws IOException {
-        return startCampaign(work, gameDirectory, installation, mission, humanName, speed, false, 0, locale);
-    }
-
-    /**
-     * Creates a {@link ClientSession} instance for a campaign mission on a borrowed installation with the supplied startup seed.
-     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
-     * Every {@code int} seed, including {@code 0}, is used as supplied.
-     *
-     * @param work          the scope the session's work scope is opened in, such as the client's scope
-     * @param gameDirectory the game installation directory
-     * @param installation  the client's installation
-     * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
-     * @param humanName     the human player's name
-     * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
-     * @param gameSeed      the startup game seed and replay-header DWORD bits
-     * @param locale        the requested locale, or {@code null} for the installed locale
-     * @return the created {@link ClientSession} instance, not yet started
-     * @throws IOException if the mission is unknown or its scenario cannot be loaded
-     */
-    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                       @NotNull ScrInstallation installation,
-                                                       @NotNull String mission, @NotNull String humanName, int speed, int gameSeed,
-                                                       @Nullable String locale) throws IOException {
-        return startCampaign(work, gameDirectory, installation, mission, humanName, speed, true, gameSeed, locale);
-    }
-
-    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                        @NotNull String mission, @NotNull String humanName, int speed,
-                                                        boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
+                                                       @Nullable Integer gameSeed, @Nullable String locale) throws IOException {
         ScrInstallation installation = ScrInstallation.open(gameDirectory, work.getCompute());
 
         try {
-            ClientSession session = startCampaign(work, gameDirectory, installation, mission, humanName, speed, hasGameSeed, gameSeed, locale);
+            ClientSession session = startCampaign(work, gameDirectory, installation, mission, humanName, speed, gameSeed, locale);
 
             session.ownsInstallation = true;
 
@@ -1020,10 +917,25 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
-                                                        @NotNull ScrInstallation installation,
-                                                        @NotNull String mission, @NotNull String humanName, int speed,
-                                                        boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
+    /**
+     * Creates a {@link ClientSession} instance for a campaign mission on a borrowed installation.
+     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
+     *
+     * @param work          the scope the session's work scope is opened in, such as the client's scope
+     * @param gameDirectory the game installation directory
+     * @param installation  the client's installation
+     * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
+     * @param humanName     the human player's name
+     * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
+     * @param gameSeed      the startup game seed and replay-header DWORD bits, or {@code null} for a seed from the clock
+     * @param locale        the requested locale, or {@code null} for the installed locale
+     * @return the created {@link ClientSession} instance, not yet started
+     * @throws IOException if the mission is unknown or its scenario cannot be loaded
+     */
+    public static @NotNull ClientSession startCampaign(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
+                                                       @NotNull ScrInstallation installation,
+                                                       @NotNull String mission, @NotNull String humanName, int speed,
+                                                       @Nullable Integer gameSeed, @Nullable String locale) throws IOException {
         ScrResourceProvider resources = installation.getResources();
         CampaignMissions missions = CampaignMissions.load(resources);
         int index = missions.resolve(mission);
@@ -1034,7 +946,7 @@ public final class ClientSession implements AutoCloseable {
 
         byte[] scenario = missions.readScenario(resources, index, resources.selectLocale(locale, gameDirectory));
         MeleeGameSetup setup = MeleeGameSetup.createCampaign(scenario, humanName, index, speed, missions.isExpansion(index));
-        ClientSession session = startLive(work, gameDirectory, installation, null, setup, hasGameSeed, gameSeed, locale);
+        ClientSession session = startLive(work, gameDirectory, installation, null, setup, gameSeed, locale);
 
         session.campaignDirectory = missions.getDirectory(index);
 
@@ -1267,10 +1179,10 @@ public final class ClientSession implements AutoCloseable {
     private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
                                                     @NotNull ScrInstallation installation,
                                                     @Nullable LocalFile sessionPath, @NotNull MeleeGameSetup setup,
-                                                    boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
+                                                    @Nullable Integer gameSeed, @Nullable String locale) throws IOException {
         nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
-        return startLive(work, gameDirectory, installation, sessionPath, new LiveGame(setup, hasGameSeed ? gameSeed : readUnixTime()), locale);
+        return startLive(work, gameDirectory, installation, sessionPath, new LiveGame(setup, gameSeed != null ? gameSeed : readUnixTime()), locale);
     }
 
     private static @NotNull ClientSession startLive(@NotNull WorkScope work, @NotNull LocalFolder gameDirectory,
@@ -1445,7 +1357,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private @Nullable GameSession gameSession;
     /**
-     * The driver of the game session, which every restart of the replay keeps, or {@code null} before the start.
+     * The driver of the game session, or {@code null} before the start. It stays the same instance when the replay restarts.
      */
     private @Nullable FrameDriver frameDriver;
 
@@ -2158,7 +2070,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Finds the failure that stopped the game.
      *
-     * @return the failure, or {@code null} while none did
+     * @return the failure, or {@code null} if no failure stopped the game
      */
     public @Nullable Throwable findFailure() {
         return this.failure;
@@ -4117,15 +4029,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Retains a failure as the stopping reason of the game, with its boundary ({@link #describeBoundary}).
+     * Stores the failure that stopped the game, its message and its boundary ({@link #describeBoundary}).
      *
-     * @param place   what the game was doing
-     * @param stopped the failure
+     * @param place     the step that failed, the first part of the stored message
+     * @param exception the failure
      */
-    private void retainFailure(@NotNull String place, @NotNull Throwable stopped) {
-        this.playbackFailure = place + ": " + stopped.getMessage();
-        this.failureBoundary = describeBoundary(stopped);
-        this.failure         = stopped;
+    private void retainFailure(@NotNull String place, @NotNull Throwable exception) {
+        this.playbackFailure = place + ": " + exception.getMessage();
+        this.failureBoundary = describeBoundary(exception);
+        this.failure         = exception;
     }
 
     /**

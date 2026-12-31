@@ -29,7 +29,7 @@ The tables are not complete. They list the regions that a program usually needs.
 | Limits | one read returns at most 1,048,576 bytes; a search pattern has 1 through 4,096 bytes |
 | Access | read-only |
 
-The memory changes only while the game advances. All reads between two advances return the values of the same frame.
+The state of the game changes only while the game advances. All reads between two advances return the state of the same frame. The keys at `0x596A18` and the selection of the local player at `0x6284B8` follow the input and can also change between two advances.
 
 ## Refused reads
 
@@ -38,11 +38,11 @@ If the bytes of a read are not all readable, the read fails with the first addre
 | Reason | Meaning |
 |---|---|
 | `eudFailure` | an EUD trigger cannot access the address. A map that does so ends with an EUD error |
-| `unsupported` | the memory exists in StarCraft, but SC4J does not serve it |
+| `unsupported` | SC4J does not serve the memory at the address |
 
 - Some fields of a unit entry are an `eudFailure` ([Units](#units)). Read a unit field by field, not the entry as a whole.
-- In a game with EUD triggers, the memory of the triggers and of the open archives is `unsupported` until the first of these triggers runs.
-- In a mod that adds its own EUD memory, this memory and every other address without a region are `unsupported` until then, and not an `eudFailure`.
+- In a game with EUD triggers, the memory of the triggers and of the open archives is `unsupported` until the first of these triggers runs. In a game without EUD triggers, the memory of the triggers is always `unsupported`.
+- In a mod that adds its own EUD memory, this memory and every other address without a region are `unsupported`, and not an `eudFailure`, until the first EUD trigger of the game runs.
 - A search skips the memory that cannot be read.
 
 ## Players
@@ -103,8 +103,8 @@ Each table has 228 × 12 DWORDs: address = table + (unit type × 12 + slot) × 4
 |---|---|
 | `0x582324` | units of the type, unfinished ones included |
 | `0x584DE4` | completed units of the type |
-| `0x5878A4` | killed units of the type |
-| `0x58A364` | lost units of the type (the deaths of the Deaths condition) |
+| `0x5878A4` | units of the type that the player killed |
+| `0x58A364` | units of the type that the player lost (the deaths of the Deaths condition) |
 
 ## Units
 
@@ -118,7 +118,7 @@ Each table has 228 × 12 DWORDs: address = table + (unit type × 12 + slot) × 4
 | `0x6284B8` | 12 pointers | units that the local player has selected |
 | `0x6284E8` | 8 × 12 pointers | units that each player has selected |
 
-To visit the active units, start at the pointer in `0x628430` and continue with the field `0x04` of each entry until it is 0. For the units of one player, start at that player's pointer from `0x6283F8` and continue with the field `0x6C`. An entry that is in no list has the values of an earlier unit or none.
+To visit the active units, start at the pointer in `0x628430` and continue with the field `0x04` of each entry until it is 0. For the units of one player, start at that player's pointer from `0x6283F8` and continue with the field `0x6C`. An entry that is in none of these lists can contain the values of an earlier unit.
 
 Fields of an entry:
 
@@ -198,6 +198,8 @@ Fields of a location:
 | `0x640B60` | 13 × 218 BYTEs | message lines, each zero-terminated |
 
 ## View and input
+
+The view, the pointer and the mouse buttons have the values that were set before the last tick.
 
 | Address | Type | Value |
 |---|---|---|

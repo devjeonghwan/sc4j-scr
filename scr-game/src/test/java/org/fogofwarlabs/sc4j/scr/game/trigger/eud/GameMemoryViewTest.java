@@ -49,7 +49,7 @@ final class GameMemoryViewTest {
 
     private static final int RESTORED_TICKS = 8;
     /**
-     * The maximum number of ticks that a test runs while it waits for a change.
+     * The maximum number of ticks that a test runs until a change.
      */
     private static final int MAXIMUM_TICKS = 200;
 

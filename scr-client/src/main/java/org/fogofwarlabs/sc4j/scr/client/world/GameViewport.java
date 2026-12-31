@@ -481,7 +481,8 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
-     * Converts a game-surface column to a screen column, the inverse of {@link #toSurfaceX}.
+     * Converts a game-surface column to a screen column, the inverse of {@link #toSurfaceX}. The counterpart of {@link #surfaceToScreenY}, whose
+     * rows start at the game view's top edge; the columns are those of the interface ({@link #toScreenX}).
      *
      * @param surfaceX the surface x
      * @return the screen x

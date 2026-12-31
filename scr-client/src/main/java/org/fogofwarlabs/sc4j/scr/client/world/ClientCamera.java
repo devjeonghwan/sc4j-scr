@@ -47,9 +47,9 @@ public final class ClientCamera {
      */
     private static final float NATIVE_ZOOM_TOLERANCE = 1e-4f;
     /**
-     * The middle of a pixel from its edge, in pixels.
+     * The distance from the edge of a pixel to its center in pixels.
      */
-    private static final float PIXEL_MIDDLE = 0.5f;
+    private static final float PIXEL_CENTER = 0.5f;
 
     /**
      * The kind of the running animated zoom ({@link #advanceZoom}).
@@ -272,16 +272,16 @@ public final class ClientCamera {
     }
 
     /**
-     * @return the whole map column at the game screen's left edge
+     * @return the map column at the game screen's left edge, rounded to a whole map pixel
      */
-    public int getGameScreenX() {
+    public int getGameScreenMapX() {
         return Math.round(this.screenToWorldX(this.viewport.getGameLeft()));
     }
 
     /**
-     * @return the whole map row at the game screen's top edge
+     * @return the map row at the game screen's top edge, rounded to a whole map pixel
      */
-    public int getGameScreenY() {
+    public int getGameScreenMapY() {
         return Math.round(this.getY());
     }
 
@@ -392,6 +392,20 @@ public final class ClientCamera {
 
         LOGGER.debug(() -> "CAMERA CENTER: " + horizontal + "," + vertical + " -> " + this.getX() + "," + this.getY() + " from " +
                            formatCallerFrames());
+    }
+
+    /**
+     * Centers the view on a map point within the columns of the game screen. The view position is limited to the map.
+     *
+     * @param mapX the horizontal map position in map pixels
+     * @param mapY the vertical map position in map pixels
+     * @throws IllegalArgumentException if either coordinate is not finite
+     */
+    public void centerGameScreenOn(float mapX, float mapY) {
+        float gameCenter = (this.viewport.getGameLeft() + this.viewport.getGameRight()) / CENTER_DIVISOR;
+        float offset = (gameCenter - this.viewport.getWindowWidth() / CENTER_DIVISOR) / this.getZoom();
+
+        this.centerOn(mapX - offset, mapY);
     }
 
     /**
@@ -595,52 +609,55 @@ public final class ClientCamera {
     }
 
     /**
-     * Converts a viewport coordinate to a column of the game screen, the horizontal mouse position that the game reads: a pixel of the 480 row
-     * game screen at the native zoom, else the map pixels from the game screen's left edge.
+     * Converts a viewport coordinate to a column of the game screen, which is the horizontal mouse position in the game's memory. At the native
+     * zoom the column is a pixel of the game screen, which has {@code 480} rows; at any other zoom it is the number of map pixels from the left edge
+     * of the game screen.
      *
      * @param screenX the viewport coordinate
      * @return the column
      */
-    public int toGameScreenX(float screenX) {
+    public int screenToGameScreenX(float screenX) {
         return this.isNativeZoom()
                ? (int) Math.floor(this.viewport.toSurfaceX(screenX))
-               : (int) Math.floor(this.screenToWorldX(screenX)) - this.getGameScreenX();
+               : (int) Math.floor(this.screenToWorldX(screenX)) - this.getGameScreenMapX();
     }
 
     /**
-     * Converts a viewport coordinate to a row of the game screen, the vertical mouse position that the game reads ({@link #toGameScreenX}).
+     * Converts a viewport coordinate to a row of the game screen, which is the vertical mouse position in the game's memory
+     * ({@link #screenToGameScreenX}).
      *
      * @param screenY the viewport coordinate
      * @return the row
      */
-    public int toGameScreenY(float screenY) {
+    public int screenToGameScreenY(float screenY) {
         return this.isNativeZoom()
                ? (int) Math.floor(this.viewport.toSurfaceY(screenY))
-               : (int) Math.floor(this.screenToWorldY(screenY)) - this.getGameScreenY();
+               : (int) Math.floor(this.screenToWorldY(screenY)) - this.getGameScreenMapY();
     }
 
     /**
-     * Converts a column of the game screen to the viewport coordinate of its middle, which {@link #toGameScreenX} converts back to the column.
+     * Converts a column of the game screen to the viewport coordinate of its center, which {@link #screenToGameScreenX} converts back to the
+     * column.
      *
-     * @param gameX the column; a fraction is cut off
+     * @param gameX the column, whose fraction is ignored
      * @return the viewport coordinate
      */
     public float gameScreenToScreenX(float gameX) {
-        float middle = (float) Math.floor(gameX) + PIXEL_MIDDLE;
+        float center = (float) Math.floor(gameX) + PIXEL_CENTER;
 
-        return this.isNativeZoom() ? this.viewport.surfaceToScreenX(middle) : this.worldToScreenX(this.getGameScreenX() + middle);
+        return this.isNativeZoom() ? this.viewport.surfaceToScreenX(center) : this.worldToScreenX(this.getGameScreenMapX() + center);
     }
 
     /**
-     * Converts a row of the game screen to the viewport coordinate of its middle, which {@link #toGameScreenY} converts back to the row.
+     * Converts a row of the game screen to the viewport coordinate of its center, which {@link #screenToGameScreenY} converts back to the row.
      *
-     * @param gameY the row; a fraction is cut off
+     * @param gameY the row, whose fraction is ignored
      * @return the viewport coordinate
      */
     public float gameScreenToScreenY(float gameY) {
-        float middle = (float) Math.floor(gameY) + PIXEL_MIDDLE;
+        float center = (float) Math.floor(gameY) + PIXEL_CENTER;
 
-        return this.isNativeZoom() ? this.viewport.surfaceToScreenY(middle) : this.worldToScreenY(this.getGameScreenY() + middle);
+        return this.isNativeZoom() ? this.viewport.surfaceToScreenY(center) : this.worldToScreenY(this.getGameScreenMapY() + center);
     }
 
     /**

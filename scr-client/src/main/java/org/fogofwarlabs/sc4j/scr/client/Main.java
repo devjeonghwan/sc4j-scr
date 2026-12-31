@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
@@ -54,11 +53,13 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -70,9 +71,7 @@ import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
 import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
-import org.fogofwarlabs.sc4j.scr.client.control.ScrClientControl;
-import org.fogofwarlabs.sc4j.scr.client.control.ScrControlApi;
-import org.fogofwarlabs.sc4j.scr.client.control.ScrControlledClient;
+import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
@@ -569,22 +568,18 @@ public final class Main implements PresentationSink {
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA}), those of the client extensions included
-     * @param replay        the replay of the launch request, or {@code null} for none
-     * @param inputScripted whether an input script of the launch request feeds the client's input
-     * @param controlled    whether the launch request lets a program control the client from outside
-     * @param hidden        whether the launch request hides the client's window
+     * @param request       the launch request, which gives the replay, the input script, the control port and the hidden window
      * @return the created {@link Main} instance
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable LocalFile replay,
-                                boolean inputScripted, boolean controlled, boolean hidden) {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @NotNull LaunchRequest request) {
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
-        ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, controlled, hidden, layout, store);
+        ClientOptions options = ClientOptions.create(launchOptions, request, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(launchOptions.getSchema(), launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
-        LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
+        LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), options.getReplayPath());
 
         return new Main(platform, options, installation, new BeaconLinkAccess(beaconLink, run.getIdentity()), textPresenter, build);
     }
@@ -1257,9 +1252,9 @@ public final class Main implements PresentationSink {
     private @Nullable GameChatTexts chatTexts;
 
     /**
-     * What a controlled run tells the control of the engine client, or {@code null} in any other run ({@link #connectControl}).
+     * The listener of the games the client plays ({@link #setGameListener}).
      */
-    private @Nullable ScrClientControl control;
+    private @NotNull ClientGameListener gameListener;
 
     /**
      * The window-activation master fade.
@@ -1339,7 +1334,7 @@ public final class Main implements PresentationSink {
     int consolePlayer;
     boolean consoleReplayControls;
 
-    private final boolean pointerFixed;
+    private final @NotNull WindowPointer windowPointer;
 
     private long windowModeTime;
 
@@ -1375,8 +1370,6 @@ public final class Main implements PresentationSink {
 
         this.sceneClient = null;
         this.openScenes  = 0;
-
-        this.control = null;
 
         this.hostWindow  = null;
         this.inputMethod = null;
@@ -1600,6 +1593,8 @@ public final class Main implements PresentationSink {
         this.chatHistory = new ChatHistory();
         this.chatTexts   = null;
 
+        this.gameListener = ClientGameListener.NONE;
+
         this.masterFade   = new MasterFade();
         this.pointerSpeed = new PointerSpeed(platform.getExtras().findPointerSpeed());
 
@@ -1737,7 +1732,7 @@ public final class Main implements PresentationSink {
         this.consolePlayer         = Math.max(0, options.getConsolePlayer());
         this.consoleReplayControls = options.getConsolePlayer() < 0 || options.isConsoleReplayControls();
 
-        this.pointerFixed = !Float.isNaN(options.getPointerX());
+        this.windowPointer = new WindowPointer(options, this::isInputScripted);
 
         this.windowModeTime = NO_WINDOW_MODE_TIME;
 
@@ -1763,44 +1758,19 @@ public final class Main implements PresentationSink {
             }
         }
 
-        if (this.pointerFixed) {
+        if (this.windowPointer.isFixed()) {
             this.pointerHorizontal = options.getPointerX();
             this.pointerVertical   = options.getPointerY();
         }
     }
 
     /**
-     * Connects the client with the control of the engine client before the client opens: the games the client loads are shown to the control, and
-     * the control's scripts see SC:R ({@link ScrControlApi}).
+     * Sets the listener of the games the client plays. The default is {@link ClientGameListener#NONE}.
      *
-     * @param clientControl the control of the engine client
-     * @throws IllegalStateException if the console of the control was opened already
+     * @param gameListener the listener, called for the games that the client loads afterwards
      */
-    void connectControl(@NotNull ClientControl clientControl) {
-        ScrClientControl connected = new ScrClientControl(clientControl.getSimulation());
-
-        clientControl.addConsoleApi(new ScrControlApi(connected, new ScrControlledClient() {
-            /**
-             * @return the camera of the shown game, or {@code null} without a game
-             */
-            @Override
-            public @Nullable ClientCamera findCamera() {
-                return Main.this.session != null ? Main.this.requireSession().getCamera() : null;
-            }
-
-            /**
-             * Centers a map point in the columns of the shown game's screen, as far as the map reaches.
-             *
-             * @param mapX the horizontal map position in map pixels
-             * @param mapY the vertical map position in map pixels
-             */
-            @Override
-            public void centerView(float mapX, float mapY) {
-                Main.this.centerView(mapX, mapY);
-            }
-        }));
-
-        this.control = connected;
+    void setGameListener(@NotNull ClientGameListener gameListener) {
+        this.gameListener = gameListener;
     }
 
     /**
@@ -2546,10 +2516,7 @@ public final class Main implements PresentationSink {
      */
     void beginPass(long time) {
         this.requireClientProfile().follow(this.session);
-
-        if (this.control != null) {
-            this.control.follow(this.session);
-        }
+        this.gameListener.onPassStarted(this.session);
 
         this.restartStaleClocks(time);
 
@@ -2561,7 +2528,8 @@ public final class Main implements PresentationSink {
         this.applyWindowMode();
 
         // A live game with a short override frame draws at the throttle's interval, never more often than the user's frame rate limit, and never
-        // waits for the display or the host's pacing. While a control holds the client time, the control chooses the drawn frames.
+        // waits for the display or the host's pacing. While the client time is held, the throttle is off and the control determines the drawn
+        // frames.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
         this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled() && !this.isClockHeld(), this.getSceneTime());
 
@@ -2578,7 +2546,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Restarts the clocks that a game load or a loading step left behind: the pass clock, and the interface clock of a loaded game.
+     * Restarts the clocks that a game load or a loading step marked as stale: the pass clock, and the interface clock of a loaded game.
      *
      * @param time the scene time in milliseconds
      */
@@ -2601,8 +2569,7 @@ public final class Main implements PresentationSink {
      * Loads the game that waits for its load ({@link #isLoadPending}): a replay, a map of the launch options or the game the glue asked for, among
      * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
      * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. A controlled run
-     * shows the loaded game to the control, which holds it before its first frame; the clocks then restart at the held time, and a replay plays at
-     * once.
+     * starts the playback of a replay, and the clocks restart at the client time that its control holds.
      *
      * @throws IOException if the load fails in a run with a frame limit
      */
@@ -2634,10 +2601,10 @@ public final class Main implements PresentationSink {
             this.automaticPlaybackStarted = true;
         }
 
-        if (this.control != null && loaded) {
-            this.playing = this.playing || this.requireSession().canStep();
+        if (loaded) {
+            this.playing = this.playing || this.options.isControlled() && this.requireSession().canStep();
 
-            this.control.show(this.requireSession());
+            this.gameListener.onGameLoaded(this.requireSession());
 
             if (this.isClockHeld()) {
                 this.interfaceTicksDue = 0;
@@ -2854,7 +2821,7 @@ public final class Main implements PresentationSink {
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
-                () -> closeResource(this.control),
+                this.gameListener::onClientClosed,
                 () -> closeResource(this.session),
                 () -> closeResource(this.simulationWatchdog)
         );
@@ -2982,7 +2949,7 @@ public final class Main implements PresentationSink {
         if (!this.pointerRouting) {
             switch (routed.getType()) {
                 case POINTER_MOVED -> {
-                    if (this.pointerFixed) {
+                    if (this.windowPointer.isFixed()) {
                         return true;
                     }
 
@@ -3227,14 +3194,14 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Finds the clip the engine client holds the pointer in during a drag of the game interface ({@link PointerDrag#findClip}). A hidden or
-     * controlled run never clips the platform pointer.
+     * Finds the clip the engine client holds the pointer in during a drag of the game interface ({@link PointerDrag#findClip}). A hidden run
+     * never clips the platform pointer.
      *
      * @param clip the rectangle of the drag in framebuffer pixels
-     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden or controlled run
+     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
      */
     @Nullable PointerClip findDragClip(@NotNull PointerClip clip) {
-        if (this.options.isHidden() || this.options.isControlled()) {
+        if (this.options.isHidden()) {
             return null;
         }
 
@@ -3306,11 +3273,11 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Records the pointer position the window has when the client opens, unless a fixed pointer or a control owns it; later positions come with the
-     * pointer moves of the client-wide input ({@link #recordInput}).
+     * Records the pointer position the window has when the client opens, unless the client's pointer does not start at it
+     * ({@link WindowPointer#isOpeningAtWindow}); later positions come with the pointer moves of the client-wide input ({@link #recordInput}).
      */
     private void placeOpeningPointer() {
-        if (this.pointerFixed || this.options.isHidden() || this.options.isControlled()) {
+        if (!this.windowPointer.isOpeningAtWindow()) {
             return;
         }
 
@@ -3690,7 +3657,7 @@ public final class Main implements PresentationSink {
      * @return {@code true} if the pointer is over the window, {@code false} otherwise
      */
     private boolean showGlueCursor() {
-        boolean inside = (this.pointerFixed || this.isInputDriven() || this.requireHostWindow().isPointerInside()) &&
+        boolean inside = this.windowPointer.isInside(this.requireHostWindow()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
                          this.pointerVertical < this.framebufferHeight;
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
@@ -3721,7 +3688,7 @@ public final class Main implements PresentationSink {
      */
     private boolean updateCursorSurface(@NotNull GameCursor cursor) {
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
-        boolean drawn = this.options.isHidden() || this.pointerFixed || this.isInputDriven() || this.options.getScreenshotPath() != null ||
+        boolean drawn = this.windowPointer.isCursorDrawn() || this.options.getScreenshotPath() != null ||
                         !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
 
         boolean hardware = !drawn && this.getCursorSurface().isAvailable();
@@ -3800,9 +3767,8 @@ public final class Main implements PresentationSink {
 
         this.advancePlayback(elapsedMilliseconds);
 
-        // A frame of the playback, of a seek or of a paused replay stopped the game.
-        if (this.control != null && this.session != null) {
-            this.control.endWithFailure(this.requireSession());
+        if (this.session != null) {
+            this.gameListener.onGameUpdated(this.session);
         }
 
         this.sendStagedLatency();
@@ -3816,7 +3782,7 @@ public final class Main implements PresentationSink {
         if (this.isConsoleShown()) {
             this.updateConsole();
 
-            // The next frame of the game reads the same interface whether the client draws this pass or skips it.
+            // Prepare the interface that the next game frame reads, also in a pass that is not drawn.
             if (this.options.isControlled()) {
                 this.prepareInterface();
             }
@@ -4107,7 +4073,7 @@ public final class Main implements PresentationSink {
         if (!stepped) {
             this.playing = false;
             this.playback.resetClock();
-            this.tellEnd();
+            this.gameListener.onGameStopped(this.requireSession());
 
             if (!this.requireSession().isLive() && this.requireSession().isFinished()) {
                 this.openReplayFinishedBox();
@@ -4143,24 +4109,6 @@ public final class Main implements PresentationSink {
         }
 
         return FRAME_RAN;
-    }
-
-    /**
-     * Tells the control of a controlled run why the shown game runs no further frame: the end of the replay, or a Restart Game command, which
-     * leaves the game. The control hears of a failure after the playback of the pass ({@link #updateInput}).
-     */
-    private void tellEnd() {
-        ClientSession stopped = this.requireSession();
-
-        if (this.control == null || stopped.findFailure() != null) {
-            return;
-        }
-
-        if (!stopped.isLive() && (stopped.isFinished() || stopped.isEnded())) {
-            this.control.endWithReplay(stopped.getLastCompletedFrame());
-        } else if (stopped.getEnd() == GameEnd.RESTART) {
-            this.control.leave();
-        }
     }
 
     /**
@@ -4248,17 +4196,10 @@ public final class Main implements PresentationSink {
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
             } else if (melee != null && melee.getCampaign() != null && file == null) {
-                Integer seed = melee.findRandomSeed();
-                WorkScope work = this.requireClientContext().getWork();
-                ScrInstallation installation = this.requireClientContext().getInstallation();
-
-                loadedSession = seed == null
-                                ? ClientSession.startCampaign(work, this.options.requireGameDirectory(), installation,
-                                                              melee.getCampaign(), melee.getName(), melee.getSpeed(),
-                                                              this.options.getLocale())
-                                : ClientSession.startCampaign(work, this.options.requireGameDirectory(), installation,
-                                                              melee.getCampaign(), melee.getName(), melee.getSpeed(), seed,
-                                                              this.options.getLocale());
+                loadedSession = ClientSession.startCampaign(this.requireClientContext().getWork(),
+                                                            this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                                                            melee.getCampaign(), melee.getName(), melee.getSpeed(), melee.findRandomSeed(),
+                                                            this.options.getLocale());
             } else if (melee != null && file != null && file.equals(melee.getMap())) {
                 MeleeGameSetup setup = melee.isUsingMapSettings()
                                        ? MeleeGameSetup.loadUseMapSettings(file,
@@ -4272,15 +4213,10 @@ public final class Main implements PresentationSink {
                                                              melee.getSpeed(),
                                                              this.options.isMapCompatibility());
 
-                Integer seed = melee.findRandomSeed();
-                WorkScope work = this.requireClientContext().getWork();
-                ScrInstallation installation = this.requireClientContext().getInstallation();
-
-                loadedSession = seed == null
-                                ? ClientSession.startMelee(work, this.options.requireGameDirectory(), installation, file, setup,
-                                                           this.options.getLocale())
-                                : ClientSession.startMelee(work, this.options.requireGameDirectory(), installation, file, setup, seed,
-                                                           this.options.getLocale());
+                loadedSession = ClientSession.startMelee(this.requireClientContext().getWork(),
+                                                         this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
+                                                         file, setup, melee.findRandomSeed(),
+                                                         this.options.getLocale());
             } else if (file != null) {
                 loadedSession = ClientSession.load(this.requireClientContext().getWork(),
                                                    this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
@@ -4333,7 +4269,7 @@ public final class Main implements PresentationSink {
                 loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
-                loadedSession.setHostTickClock(this.createHostTickClock());
+                loadedSession.setHostTickClock(this.selectHostTickClock());
                 loadedSession.setInterfaceClock(this::getSceneTime);
                 loadedSession.setSoundCodecs(this.platform.getSoundCodecs());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
@@ -4428,9 +4364,7 @@ public final class Main implements PresentationSink {
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(watchdog);
 
-            if (this.control != null) {
-                this.control.leave();
-            }
+            this.gameListener.onGameLeft();
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -4440,7 +4374,7 @@ public final class Main implements PresentationSink {
                     () -> closeResource(previousRenderer),
                     () -> {
                         if (previousSession != null) {
-                            this.handOverGlobalState(previousSession);
+                            this.copyGlobalState(previousSession);
                             previousSession.close();
                         }
                     }
@@ -4536,10 +4470,7 @@ public final class Main implements PresentationSink {
 
             this.glueState.showReplayLoadError();
 
-            if (this.control != null) {
-                this.control.leave();
-                this.control.endWithLoadFailure(exception);
-            }
+            this.gameListener.onLoadFailed(exception);
 
             if (this.options.getFrameLimit() > 0) {
                 throw Exceptions.newIOException(exception, this.errorMessage);
@@ -4550,12 +4481,12 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates the host tick clock of a loaded game: the platform's, or one of the Java virtual machine's clock without it. In a controlled run it
-     * counts the scene time, so that the game never reads how long the host took.
+     * Returns the host tick clock for a loaded game: in a controlled run a clock that counts the scene time ({@link #getSceneTime()}), otherwise
+     * the clock of the platform or, if the platform has none, a new {@link MonotonicHostTickClock}.
      *
-     * @return the created {@link HostTickClock} instance
+     * @return the host tick clock
      */
-    private @NotNull HostTickClock createHostTickClock() {
+    private @NotNull HostTickClock selectHostTickClock() {
         if (this.options.isControlled()) {
             return () -> (int) this.getSceneTime();
         }
@@ -4608,7 +4539,7 @@ public final class Main implements PresentationSink {
 
                 return ClientSession.startMelee(this.requireClientContext().getWork(),
                                                 this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
-                                                map, setup,
+                                                map, setup, null,
                                                 this.options.getLocale());
             }
             case NETWORK -> {
@@ -4632,7 +4563,7 @@ public final class Main implements PresentationSink {
                                                    this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    Integer.toString(request.getCampaignMission()),
                                                    request.getPlayerName(),
-                                                   this.options.getGameSpeed(),
+                                                   this.options.getGameSpeed(), null,
                                                    this.options.getLocale());
             }
         }
@@ -5087,16 +5018,13 @@ public final class Main implements PresentationSink {
 
     /**
      * Returns the scene time of the current frame ({@link SceneClient#getTime}), which the client's interface clocks read: the interface ticks,
-     * the timers, the animations and the message deadlines. While a control holds the client time, it is the held time, also in the rest of the
-     * pass that showed the game to the control.
+     * the timers, the animations and the message deadlines.
      *
      * @return the scene time in milliseconds
      * @throws IllegalStateException if the client is not open yet
      */
     long getSceneTime() {
-        long time = this.requireSceneClient().getTime();
-
-        return this.control != null ? this.control.getTime(time) : time;
+        return this.requireSceneClient().getTime();
     }
 
     /**
@@ -5249,24 +5177,20 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return {@code true} if an input script or a control feeds the input, whatever the window's pointer and focus are, {@code false} otherwise
-     */
-    private boolean isInputDriven() {
-        return this.isInputScripted() || this.options.isControlled();
-    }
-
-    /**
-     * @return {@code true} if the run is hidden without an input script or a control and ends with its game, {@code false} otherwise
+     * @return {@code true} if the run ends when its game ends, which is a hidden run without an input script and without a control,
+     *         {@code false} otherwise
      */
     private boolean isEndingWithGame() {
-        return this.options.isHidden() && !this.isInputDriven();
+        return this.options.isHidden() && !this.windowPointer.isInputDriven();
     }
 
     /**
-     * @return {@code true} if a control lets the client time stand and moves it frame by frame, {@code false} otherwise
+     * @return {@code true} if the client time is held by a control ({@link GameStage#isClockHeld()}), {@code false} otherwise
      */
     private boolean isClockHeld() {
-        return this.control != null && this.control.isClockHeld();
+        ClientControl control = this.requireSceneClient().findControl();
+
+        return control != null && control.getStage().isClockHeld();
     }
 
     /**
@@ -5869,8 +5793,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Gives the console the graphics of the world skin: the HD renderer uses the widescreen HD console pieces, the SD renderer the SD console at
-     * {@code 4:3}.
+     * Sets the HD scale of the console from the world skin and its aspect ratio from the graphics settings: the HD renderer uses the widescreen HD
+     * console pieces, the SD renderer the SD console at {@code 4:3}.
      */
     private void selectConsoleGraphics() {
         ConsoleView console = this.consoleView;
@@ -6260,8 +6184,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Prepares the console and lays the game screen out: the drawn console takes the placement and the resource icons of the game's plugins and
-     * loads its dialogs, and the screen's HUD layout places them and its parts.
+     * Prepares the console and lays out the game screen. If the console is drawn, its placement and resource icons are set from the game's plugins
+     * and its dialogs are loaded. The HUD layout of the screen then places the dialogs and the parts of the console.
      *
      * @param console the console
      * @param model   the console model of the pass's update
@@ -6289,9 +6213,9 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Prepares the interface of the shown game for its next frame as the drawing of the pass does, without drawing: the graphics of the console,
-     * the geometry of the game screen, the local display of the game's plugins, the prepared and laid out console and what lies under the
-     * pointer.
+     * Updates the interface state that the next frame of the shown game reads, without drawing: the graphics of the console, the geometry of the
+     * game screen, the local display of the game's plugins, the layout of the console and the element under the pointer. The drawing of a pass
+     * updates the same state.
      */
     private void prepareInterface() {
         ConsoleView console = this.consoleView;
@@ -6311,7 +6235,7 @@ public final class Main implements PresentationSink {
             }
 
             this.prepareConsole(console, model);
-            this.followPointer();
+            this.updatePointerTarget();
         } catch (IOException | RuntimeException exception) {
             this.setAssetWarning("Console: " + exception);
         }
@@ -6325,6 +6249,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Converts a height to a fraction of the height of the window's framebuffer.
+     *
      * @param height a height in pixels
      * @return the height over the height of the window's framebuffer
      */
@@ -6479,12 +6405,12 @@ public final class Main implements PresentationSink {
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
      * arrow. The cursor shows the context the game scene gives the client's presenter ({@link GameScene#showCursor},
-     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}). Hidden runs keep the platform pointer as it is,
-     * and controlled runs never capture it.
+     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}). Hidden runs do not change the platform
+     * pointer, and controlled runs never capture it.
      */
     private void placeGameCursor() {
-        // The window's focus loss ends the running drag; hidden runs have no window focus, and controlled runs do not depend on it.
-        boolean focused = !this.options.isHidden() && !this.options.isControlled() && this.isWindowFocused();
+        // The window's focus loss ends the running drag; hidden runs have no window focus, and controlled runs ignore it.
+        boolean focused = this.windowPointer.mayConfine(this.isWindowFocused());
 
         if (this.windowFocused && !focused) {
             this.gameClientState.cancelPointerCapture();
@@ -6492,14 +6418,13 @@ public final class Main implements PresentationSink {
 
         this.windowFocused = focused;
 
-        this.followPointer();
+        this.updatePointerTarget();
 
-        boolean inView = (this.pointerFixed || this.isInputDriven() || this.requireHostWindow().isPointerInside()) &&
+        boolean inView = this.windowPointer.isInside(this.requireHostWindow()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                          this.pointerVertical < this.viewHeight;
 
-        boolean grab = !this.options.isNoGrab() && !this.options.isHidden() && !this.options.isControlled() && this.session != null &&
-                       this.isWindowFocused();
+        boolean grab = !this.options.isNoGrab() && this.session != null && this.windowPointer.mayConfine(this.isWindowFocused());
         // With the platform pointer (CursorSurface) the cursor pictures are set on the window and stay visible.
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
         boolean systemHidden = inView && !hardware && !this.options.isHidden();
@@ -6546,9 +6471,10 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Lets the game's pointer follow what moved under it: the dialogs' hover, the running drag and the map pointer.
+     * Routes the current pointer position to the game's input again, which updates the dialogs' hover, the running drag and the map pointer after
+     * the elements under the pointer moved.
      */
-    private void followPointer() {
+    private void updatePointerTarget() {
         if (this.getInputState() == this.gameClientState) {
             this.routeAtPointer(InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical));
         }
@@ -7612,7 +7538,7 @@ public final class Main implements PresentationSink {
 
                     this.cameraDriver.startCenterView(x, y, live::completeCenterView);
                 } else {
-                    this.centerView(first, second);
+                    this.requireSession().getCamera().centerGameScreenOn(first, second);
                 }
             }
             case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
@@ -7629,20 +7555,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Centers a map point in the columns of the game screen, as far as the map reaches.
-     *
-     * @param mapX the horizontal map position in map pixels
-     * @param mapY the vertical map position in map pixels
-     */
-    private void centerView(float mapX, float mapY) {
-        ClientCamera camera = this.requireSession().getCamera();
-        float offset = ((this.gameViewport.getGameLeft() + this.gameViewport.getGameRight()) / CENTER_DIVISOR -
-                        this.viewWidth / CENTER_FLOAT_DIVISOR) / camera.getZoom();
-
-        camera.centerOn(mapX - offset, mapY);
-    }
-
-    /**
      * Cancels placement and targeting, closes game popups, and shows the EUD failure notice and code. The failure ended the game, so the session ends
      * once the notice closes.
      *
@@ -7652,9 +7564,7 @@ public final class Main implements PresentationSink {
     private void showEudFailureNotice(boolean unsupportedAtAll, int code) {
         this.sessionEndsWithNotice = true;
 
-        if (this.control != null) {
-            this.control.endWithEudFailure(~code);
-        }
+        this.gameListener.onGameEnded(ScrSimulationEndUtils.createEudFailure(~code));
 
         if (this.worldInterface != null) {
             this.worldInterface.cancelMode();
@@ -8540,9 +8450,7 @@ public final class Main implements PresentationSink {
 
         LOGGER.info("RESTART GAME: " + restarted);
 
-        if (this.control != null) {
-            this.control.leave();
-        }
+        this.gameListener.onGameLeft();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -8718,10 +8626,7 @@ public final class Main implements PresentationSink {
 
         live.retainOutcome(outcome);
 
-        if (this.control != null) {
-            this.control.endWithOutcome(this.requireSession(), outcome);
-        }
-
+        this.gameListener.onGameEnded(ScrSimulationEndUtils.createOutcome(this.requireSession(), outcome));
         this.updateOutcome();
     }
 
@@ -8906,7 +8811,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        // A hidden smoke run ends with its game; a scripted or controlled hidden run goes on to the score screen as a player would.
+        // A hidden run without an input script or a control ends with its game; the other hidden runs continue to the score screen.
         if (this.isEndingWithGame()) {
             this.endLiveGame();
 
@@ -9236,8 +9141,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Closes the running session and its interface; the glue draws the window again. In a controlled run the control keeps the session of a game
-     * without a network, for its scripts to read.
+     * Closes the running session and its interface; the glue draws the window again. A session that the game listener retains
+     * ({@link ClientGameListener#retainSession}) is not closed.
      */
     private void closeSessionForGlue() {
         // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
@@ -9256,16 +9161,12 @@ public final class Main implements PresentationSink {
 
         ClientSession finishedSession = this.session;
 
-        if (this.control != null) {
-            this.control.leave();
-        }
+        this.gameListener.onGameLeft();
 
         if (finishedSession != null) {
-            this.handOverGlobalState(finishedSession);
+            this.copyGlobalState(finishedSession);
 
-            if (this.control != null && !finishedSession.isNetworkGame()) {
-                this.control.retain(finishedSession);
-            } else {
+            if (!this.gameListener.retainSession(finishedSession)) {
                 finishedSession.close();
             }
         }
@@ -9278,11 +9179,11 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Hands the random state and the cheat flags of a session that ends to the client.
+     * Copies the random state and the cheat flags of an ending session to the client context.
      *
      * @param finishedSession the session
      */
-    private void handOverGlobalState(@NotNull ClientSession finishedSession) {
+    private void copyGlobalState(@NotNull ClientSession finishedSession) {
         if (this.clientContext != null) {
             this.clientContext.getGlobalRandom().setState(finishedSession.getView().getRandomState());
             this.clientContext.setCheatFlags(finishedSession.getView().getCheatFlags());
@@ -9551,12 +9452,12 @@ public final class Main implements PresentationSink {
         this.supplyInterfacePointer();
 
         ClientCamera camera = this.requireSession().getCamera();
-        int viewX = camera.getGameScreenX();
-        int viewY = camera.getGameScreenY();
+        int viewX = camera.getGameScreenMapX();
+        int viewY = camera.getGameScreenMapY();
 
-        boolean placed = this.consoleView != null && this.consoleView.getLayout() != null || !camera.isNativeZoom();
-        int mouseX = placed ? camera.toGameScreenX(this.pointerHorizontal) : (int) Math.floor(this.pointerHorizontal);
-        int mouseY = placed ? camera.toGameScreenY(this.pointerVertical) : (int) Math.floor(this.pointerVertical);
+        boolean gameScreenKnown = (this.consoleView != null && this.consoleView.getLayout() != null) || !camera.isNativeZoom();
+        int mouseX = gameScreenKnown ? camera.screenToGameScreenX(this.pointerHorizontal) : (int) Math.floor(this.pointerHorizontal);
+        int mouseY = gameScreenKnown ? camera.screenToGameScreenY(this.pointerVertical) : (int) Math.floor(this.pointerVertical);
 
         this.suppliedMouseX = mouseX;
         this.suppliedMouseY = mouseY;
@@ -9666,7 +9567,7 @@ public final class Main implements PresentationSink {
         LOGGER.debug(() -> "MOUSE EUD WRITE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
         this.dispatchPointer(x, y);
 
-        if (!this.pointerFixed && !this.options.isHidden() && !this.options.isControlled() && this.isWindowFocused()) {
+        if (this.windowPointer.mayMove(this.isWindowFocused())) {
             this.moveWindowPointer(x, y);
         }
     }
@@ -9692,14 +9593,13 @@ public final class Main implements PresentationSink {
 
     /**
      * Tests whether the native scroll reads the pointer: a position was reported and lies inside the client area while the window has the focus.
-     * An input script or a control drives the pointer of a hidden window, which never has the focus; a cursor outside the client area (an
+     * An input script or a control moves the pointer of a hidden window, which never has the focus; a cursor outside the client area (an
      * unconfined cursor off the window) does not scroll.
      *
      * @return {@code true} if the pointer is in the window, {@code false} otherwise
      */
     private boolean isScrollPointerInWindow() {
-        return (this.pointerFixed || this.pointerKnown) &&
-               (this.pointerFixed || this.isInputDriven() || this.isWindowFocused()) &&
+        return (this.windowPointer.isFixed() || this.pointerKnown) && this.windowPointer.isScrolling(this.isWindowFocused()) &&
                this.pointerHorizontal >= 0 && this.pointerVertical >= 0 &&
                this.pointerHorizontal < this.viewWidth && this.pointerVertical < this.viewHeight;
     }

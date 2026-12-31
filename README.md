@@ -22,7 +22,7 @@ Supported game build: StarCraft: Remastered 1.23.10.13515.
 - [Install](#install)
 - [Build from source](#build-from-source)
 - [Start a map](#start-a-map)
-- [Control a run from outside](#control-a-run-from-outside)
+- [Control the client from another program](#control-the-client-from-another-program)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
@@ -73,41 +73,40 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--race <race>` | local race: `terran`, `zerg`, `protoss` or `random` |
 | `--computer <races>` | races of the computer slots, comma-separated |
 | `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest) |
-| `--random-seed <number>` | random seed of the game; without it the seed comes from the clock |
+| `--random-seed <number>` | random seed of the game (default: a seed from the clock) |
 | `--lan` | hosts the map as a LAN game on UDP port 6118 and starts it once the lobby's start checks pass; excludes `--slot` and `--name` |
 
 A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. A map the client cannot host shows the create game error, then the LAN game list.
 
-The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with an input script or a control plays on as a player's game does, through the end of the game and the score screen.
+The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with `--input-script` or `--control` continues after the end of the game to the score screen.
 
-## Control a run from outside
+## Control the client from another program
 
-With the runtime's `--control <port>`, before `--`, a program plays or tests a map over a WebSocket: it runs the game frame by frame, presses keys, clicks, takes pictures and runs JavaScript in the client. Port `0` picks a free one; the runtime prints the address as `SC4J control: ws://...`.
+The runtime's option `--control <port>`, before `--`, opens a WebSocket through which another program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. A tick is one frame of the game's simulation, as EUD maps and replays count it. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
 
 ```powershell
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
 ```
 
-The game is held before its first frame until the program advances it. Two controlled runs with the same map, seed and input are the same in every frame. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
+The game is held before its first tick until the program advances it. Controlled runs with the same map, map path, seed and input have the same game state after every tick; an EUD map can read its own path. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
 
-The scripts have the engine's object `control` and three objects of the mod:
+Requests, events, errors and the script object `control` are described in the engine document [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md). Scripts can also use two objects of this mod:
 
 | Object | Use |
 |---|---|
-| `memory` | reads and searches the memory at the addresses that EUD maps use |
-| `view` | moves the view and converts between positions on the map and in the window |
-| `simulation` | gives the frame and a hash of the game state |
+| `memory` | reads and searches the classic StarCraft memory layout, which SC4J serves in every game, with or without EUD triggers |
+| `view` | moves the view and converts between positions on the map, on the game screen and in the window |
 
-`scr-control.d.ts` declares them, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`. The requests and the object `control` are described in the engine's [mod guide](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.md).
+The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
 
-Why a game ended, in the event `Game.ended` and in the answer of the advance it stopped:
+The event `Game.ended` contains the reason of the end. If the end stopped an advance, the response to `Game.advance` contains the same reason in `end`:
 
 | `reason` | Meaning | `details` |
 |---|---|---|
 | `outcome` | the local player won, lost or drew | `result`: `victory`, `defeat` or `draw` |
-| `finished` | the replay ran its last frame | `frames`: the frames it ran |
-| `eudFailure` | the map used an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
-| `unsupported` | the game reached something that SC4J does not support | `phase`: `load`, `start` or `frame`; `boundary`: the step of the game that failed, if known |
+| `finished` | the replay ended: its last tick ran, or its game ended before | `ticks`: the number of ticks that ran |
+| `eudFailure` | the map accessed an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
+| `unsupported` | the game used a feature that SC4J does not support | `phase`: `load`, `start` or `tick`; `boundary`: the step of the game that failed, if known |
 | `error` | the game failed | as for `unsupported` |
 | `left` | the game was left, for example by Restart Game | |
 
@@ -139,13 +138,15 @@ Why a game ended, in the event `Game.ended` and in the answer of the advance it 
 | `sc-recorder` | frame recorder for StarCraft: Remastered (not in `scr.jar`) |
 | `mod.properties` | modules and compiler arguments of `scr.jar` |
 | `build-logic/` | Gradle conventions |
-| `docs/` | recorder file format, launcher art |
+| `docs/` | game memory for external programs, recorder file format, launcher art |
 | `licenses/` | third-party licence texts |
 
 ## Documentation
 
 | Document | Topic |
 |---|---|
+| [Game memory for external programs](docs/control-memory.md) | addresses and rules of the script object `memory` |
+| [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md) | control port of the SC4J runtime |
 | [SCRECBIN format](docs/sc-recorder-format.md) | file format and capture of `sc-recorder` |
 | [Branding](docs/branding/README.md) | launcher icon and banners, PNG export |
 | [Mod author guide](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.md) | making an SC4J mod |

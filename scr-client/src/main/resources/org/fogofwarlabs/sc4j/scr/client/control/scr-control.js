@@ -1,11 +1,10 @@
-// The prelude of ScrControlApi: the objects memory, view and simulation, declared in scr-control.d.ts. The functions of the host are taken
-// here; each returns its result or a refusal with a code, which becomes an error.
+// The prelude of ScrControlApi: the objects memory and view, declared in scr-control.d.ts. The host functions are read from globalThis. Each
+// returns its result or a refusal object with a code, which check() throws as an Error.
 (function () {
     'use strict';
 
     const {
-        scrReadMemory, scrReadMemoryBytes, scrFindMemory, scrCenterView, scrMapToWindow, scrWindowToMap, scrScreenToWindow, scrGetFrame,
-        scrGetStateHash
+        scrReadMemory, scrReadMemoryBytes, scrFindMemory, scrCenterView, scrMapToWindow, scrWindowToMap, scrScreenToWindow
     } = globalThis;
 
     const check = result => {
@@ -39,10 +38,5 @@
         toWindow: (x, y) => toPoint(scrMapToWindow(x, y)),
         toMap: (x, y) => toPoint(scrWindowToMap(x, y)),
         screenToWindow: (x, y) => toPoint(scrScreenToWindow(x, y))
-    });
-
-    define('simulation', {
-        getFrame: () => check(scrGetFrame()),
-        getStateHash: () => check(scrGetStateHash())
     });
 })();

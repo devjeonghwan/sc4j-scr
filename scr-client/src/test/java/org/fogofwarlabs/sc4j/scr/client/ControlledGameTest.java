@@ -25,8 +25,8 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Tests that a control does not change a game: a controlled run has the shared state of a normal run, and the whole state of a controlled run
- * depends neither on the host time nor on how a program splits the advances and when it takes pictures.
+ * Verifies that a controlled run has the same shared state hash as a normal run, and that the full state hash of a controlled run does not depend
+ * on the host time, the split of the advances or captured frames.
  */
 @RequiresInstallation
 final class ControlledGameTest {
@@ -34,11 +34,11 @@ final class ControlledGameTest {
     private static final int TICKS = 200;
     private static final int INTERVAL = 100;
     /**
-     * The ticks of the map Civilization Defense, which decides the game soon after them.
+     * The number of ticks to run on the map Civilization Defense, less than the tick at which its game is decided.
      */
     private static final int CLOCK_TICKS = 40;
     /**
-     * The client frames a program lets pass while the game is held.
+     * The number of client frames that run while the game is held.
      */
     private static final int IDLE_FRAMES = 70;
 
@@ -76,7 +76,7 @@ final class ControlledGameTest {
     }
 
     /**
-     * Runs a game without a control, whose startup tips the Escape key closes, and returns its shared hash after a tick.
+     * Runs a game without a control up to a tick, closes its startup tips with the Escape key and returns the shared state hash.
      */
     private static long playNormally(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int tick) throws Exception {
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
@@ -96,7 +96,7 @@ final class ControlledGameTest {
     }
 
     /**
-     * Advances a held game at once and returns its full hash.
+     * Runs a held game in a single advance and returns the full state hash.
      */
     private static long playControlled(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int ticks) throws Exception {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
@@ -108,34 +108,14 @@ final class ControlledGameTest {
         }
     }
 
-    @Test
-    void a_controlled_game_has_the_shared_state_of_a_normal_game(@TempDir @NotNull Path directory) throws Exception {
-        for (Map.Entry<String, Map<String, Object>> game : Map.of("melee", createMeleeOptions(),
-                                                                  "eud", createMapOptions(GameTestResources.MAP_EUD_COMPUTER)).entrySet()) {
-            long expected = playNormally(directory.resolve(game.getKey()), game.getValue(), TICKS);
-
-            try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory.resolve(game.getKey() + "-held"), game.getValue())) {
-                scenario.runToHeldGame();
-                advance(scenario, TICKS);
-
-                Assertions.assertEquals(expected, computeSharedHash(scenario), game::getKey);
-            }
-        }
-    }
-
-    @Test
-    void the_whole_state_depends_neither_on_the_host_time_nor_on_the_advances(@TempDir @NotNull Path directory) throws Exception {
-        this.checkSplitAdvances(directory.resolve("melee"), createMeleeOptions(), TICKS);
-        this.checkSplitAdvances(directory.resolve("eud"), createMapOptions(GameTestResources.MAP_EUD_COMPUTER), TICKS);
-        // This map reads the clock of the client.
-        this.checkSplitAdvances(directory.resolve("clock"), createMapOptions(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE), CLOCK_TICKS);
-    }
-
     /**
-     * Advances a game and then the same game restarted, whose load has no loading frames, and returns the full hash and the time of the interface
-     * clock of both.
+     * Advances a game, restarts it, advances it again and returns the full state hash and the interface clock of both runs. The load of the
+     * restarted game runs no loading frames.
      *
-     * @param idleFrames the client frames between a load and the advance, or {@code -1} for an advance asked for before the load
+     * @param directory  the folder of the test install
+     * @param options    the launch options by name
+     * @param idleFrames the number of client frames between a load and the advance, or {@code -1} to request the advance before the load
+     * @return the state hash and the interface clock of the first and the second run
      */
     private static @NotNull List<@NotNull Long> playTwice(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
                                                           int idleFrames) throws Exception {
@@ -172,9 +152,10 @@ final class ControlledGameTest {
     }
 
     /**
-     * Compares a game advanced at once with one advanced in parts, between which the host time goes on.
+     * Compares the state hash of a single advance with that of several advances with idle client frames between them.
      */
-    private void checkSplitAdvances(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int ticks) throws Exception {
+    private static void checkSplitAdvances(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
+                                           int ticks) throws Exception {
         long expected = playControlled(directory.resolve("once"), options, ticks);
 
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory.resolve("split"), options)) {
@@ -191,7 +172,30 @@ final class ControlledGameTest {
     }
 
     @Test
-    void the_interface_clock_does_not_depend_on_when_the_first_advance_is_asked_for(@TempDir @NotNull Path directory) throws Exception {
+    void a_controlled_game_has_the_shared_state_of_a_normal_game(@TempDir @NotNull Path directory) throws Exception {
+        for (Map.Entry<String, Map<String, Object>> game : Map.of("melee", createMeleeOptions(),
+                                                                  "eud", createMapOptions(GameTestResources.MAP_EUD_COMPUTER)).entrySet()) {
+            long expected = playNormally(directory.resolve(game.getKey()), game.getValue(), TICKS);
+
+            try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory.resolve(game.getKey() + "-held"), game.getValue())) {
+                scenario.runToHeldGame();
+                advance(scenario, TICKS);
+
+                Assertions.assertEquals(expected, computeSharedHash(scenario), game::getKey);
+            }
+        }
+    }
+
+    @Test
+    void the_whole_state_depends_neither_on_the_host_time_nor_on_the_advances(@TempDir @NotNull Path directory) throws Exception {
+        checkSplitAdvances(directory.resolve("melee"), createMeleeOptions(), TICKS);
+        checkSplitAdvances(directory.resolve("eud"), createMapOptions(GameTestResources.MAP_EUD_COMPUTER), TICKS);
+        // This map reads the clock of the client.
+        checkSplitAdvances(directory.resolve("clock"), createMapOptions(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE), CLOCK_TICKS);
+    }
+
+    @Test
+    void the_interface_clock_does_not_depend_on_the_time_of_the_first_advance_request(@TempDir @NotNull Path directory) throws Exception {
         for (String map : List.of(GameTestResources.MAP_EUD_COMPUTER, GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE)) {
             Map<String, Object> options = createMapOptions(map);
             List<Long> expected = playTwice(directory.resolve("while"), options, -1);
@@ -223,7 +227,7 @@ final class ControlledGameTest {
     }
 
     @Test
-    void an_advance_asked_for_while_the_game_loads_gives_the_state_of_one_asked_for_after_it(@TempDir @NotNull Path directory) throws Exception {
+    void an_advance_requested_during_the_load_has_the_same_state_as_one_requested_after_it(@TempDir @NotNull Path directory) throws Exception {
         Map<String, Object> options = createMapOptions(GameTestResources.MAP_EUD_COMPUTER);
         long expected = playControlled(directory.resolve("after"), options, TICKS);
 
