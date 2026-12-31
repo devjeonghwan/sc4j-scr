@@ -18,8 +18,8 @@ import java.io.IOException;
  * A game extension of the tests, named by the service file of the tests, that creates a plugin only while a thread counts with it
  * ({@link #count}).
  * <p>
- * The plugin observes every write of the EUD address space, reads the memory around each written DWORD, counts the writes it heard and writes its
- * count with the game snapshot unless the counting gives it no snapshot form.
+ * The plugin observes every write of the EUD address space, reads the memory around each written DWORD, counts the observed writes and writes its
+ * count with the game snapshot if the plugins of the counting have a snapshot form.
  */
 public final class MemoryReadingPluginSource implements ScrGameExtension {
     /**
@@ -38,7 +38,8 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
     private static final @NotNull ThreadLocal<@Nullable Counting> COUNTINGS = new ThreadLocal<>();
 
     /**
-     * The writes and address spaces the plugins of the games a thread creates heard of, and whether the plugins have a snapshot form.
+     * Counts the writes and the created address spaces that the plugins of the games of a thread receive, and holds whether the plugins have a
+     * snapshot form.
      */
     public static final class Counting {
         private final boolean snapshotForm;
@@ -47,7 +48,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         private int addressSpaces;
 
         /**
-         * Creates a {@link Counting} instance without heard writes.
+         * Creates a {@link Counting} instance without writes.
          *
          * @param snapshotForm whether the plugins write their count with the game snapshot
          */
@@ -59,14 +60,14 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         }
 
         /**
-         * @return the writes every plugin of the counting heard
+         * @return the number of writes that the plugins of the counting observed
          */
         public long getWrites() {
             return this.writes;
         }
 
         /**
-         * @return the address spaces every plugin of the counting heard of
+         * @return the number of address spaces that were passed to the plugins of the counting
          */
         public int getAddressSpaces() {
             return this.addressSpaces;
@@ -88,14 +89,16 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         }
 
         /**
-         * @return the writes the plugin heard in its game, as the game's restored state has them
+         * @return the number of writes that the plugin observed in its game, restored with the game's state
          */
         public long getWrites() {
             return this.writes;
         }
 
         /**
-         * Hears that the game's EUD address space was created: observes every write and reads the memory around it.
+         * Called when the game's EUD address space is created, on the first EUD access of the game's triggers, and again when a restore of the game
+         * drops the address space and a later access or restore creates a new one; the plugin may observe writes and read memory through the view
+         * from then on.
          *
          * @param memory the read-only view of the address space
          */
@@ -131,12 +134,12 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
          * Writes this part of the simulation state.
          *
          * @param writer the writer of the snapshot
-         * @throws IllegalStateException if the counting gives the plugin no snapshot form
+         * @throws IllegalStateException if the plugins of the counting have no snapshot form
          */
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
             if (!this.counting.snapshotForm) {
-                throw Exceptions.newIllegalStateException("The counting gives the plugin no snapshot form.");
+                throw Exceptions.newIllegalStateException("The plugins of the counting have no snapshot form.");
             }
 
             writer.writeLong(this.writes);
@@ -147,12 +150,12 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
          *
          * @param reader the reader of the snapshot
          * @throws IOException           if the snapshot ends early or its values do not fit this part
-         * @throws IllegalStateException if the counting gives the plugin no snapshot form
+         * @throws IllegalStateException if the plugins of the counting have no snapshot form
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             if (!this.counting.snapshotForm) {
-                throw Exceptions.newIllegalStateException("The counting gives the plugin no snapshot form.");
+                throw Exceptions.newIllegalStateException("The plugins of the counting have no snapshot form.");
             }
 
             this.writes = reader.readLong();
@@ -163,7 +166,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
      * Runs an action with this extension's plugin, which writes its count with the game snapshot, in every game the current thread creates.
      *
      * @param action the action
-     * @return the writes the plugins heard
+     * @return the number of writes that the plugins observed
      * @throws Throwable if the action fails
      */
     public static long count(@NotNull Executable action) throws Throwable {
@@ -192,7 +195,8 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
     }
 
     /**
-     * Creates a plugin while the current thread counts.
+     * Creates the extension's plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so every new
+     * game, live, replay or loaded saved game, starts with a new plugin.
      *
      * @param game the game, attached and not yet initialized
      * @return the created plugin, or {@code null} while the thread does not count

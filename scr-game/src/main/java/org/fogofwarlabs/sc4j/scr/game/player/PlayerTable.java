@@ -542,11 +542,11 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Reads the player colour rows without filling them for the game: the rows of the game ({@link #getPlayerColorRows()}) once they are filled,
-     * else new rows with the values the game's rows would get, which the table does not keep.
+     * Reads the player colour rows without changing the table: the rows of the game ({@link #getPlayerColorRows()}) if they were created,
+     * otherwise new rows with the same values, which the table does not store.
      *
      * @return the rows, which the caller must not change, or {@code null} if a player's colour lies outside the {@code tunit.pcx} rows
-     * @throws NullPointerException if the rows are not filled yet and the table was built without game data
+     * @throws NullPointerException if the rows were not created and the table was built without game data
      */
     public synchronized @Nullable PlayerColorRows readPlayerColorRows() {
         return this.playerColorRowsCreated ? this.playerColorRows : this.createPlayerColorRows();

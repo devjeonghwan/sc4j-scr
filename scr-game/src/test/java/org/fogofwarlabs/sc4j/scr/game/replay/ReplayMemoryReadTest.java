@@ -8,7 +8,8 @@ import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.ReplaySessionScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,23 +24,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies that reading the EUD memory of a game before every tick ({@link Game#getMemoryView()}), and every region at some of them, changes neither
- * the shared nor the full state hash of any tick of a replay.
+ * Verifies that memory reads through {@link Game#getMemoryView()} before every tick, and a read of every region every {@value #SEARCH_INTERVAL}
+ * ticks, do not change the shared or the full state hash of any tick of a replay.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
 final class ReplayMemoryReadTest {
     private static final int TICK_LIMIT = 300;
     /**
-     * The ticks from one read of every region to the next.
+     * The number of ticks between two reads of every region.
      */
     private static final int SEARCH_INTERVAL = 10;
 
     private static final long ADDRESS_END = 0x1_0000_0000L;
-    private static final int FRAME_COUNTER = ClassicAddressSpace.GAME_DATA_ADDRESS + 0x14C;
+    private static final int FRAME_COUNTER = ClassicAddressSpace.GAME_DATA_ADDRESS + GameStructureView.FRAME_OFFSET;
 
     /**
-     * Bytes no game memory holds, so a search for them reads every region.
+     * A pattern that does not occur in the memory of a game. A search for it reads every region.
      */
     private static final byte @NotNull [] ABSENT_PATTERN = "no memory of a game holds this text".getBytes(StandardCharsets.US_ASCII);
 
@@ -72,7 +73,7 @@ final class ReplayMemoryReadTest {
     }
 
     private static void readMemory(@NotNull Game game, boolean everyRegion) {
-        ClassicMemoryView view = game.getMemoryView();
+        ClassicMemoryReader view = game.getMemoryView();
         byte[] frame = new byte[Integer.BYTES];
 
         Assertions.assertEquals(frame.length, view.read(FRAME_COUNTER, frame, 0, frame.length));

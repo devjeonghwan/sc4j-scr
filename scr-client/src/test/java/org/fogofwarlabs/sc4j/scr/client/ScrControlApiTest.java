@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -43,7 +43,7 @@ final class ScrControlApiTest {
     private static final float PIXEL_TOLERANCE = 1;
     private static final float ZOOM_FACTOR = 1.3f;
 
-    private static int readInteger(@NotNull ClassicMemoryView memory, int address) {
+    private static int readInteger(@NotNull ClassicMemoryReader memory, int address) {
         byte[] bytes = new byte[Integer.BYTES];
 
         Assertions.assertEquals(bytes.length, memory.read(address, bytes, 0, bytes.length));
@@ -139,7 +139,7 @@ final class ScrControlApiTest {
         this.startGame(directory);
 
         String address = String.valueOf(FRAME_COUNTER_ADDRESS);
-        ClassicMemoryView memory = this.scenario.getMain().requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = this.scenario.getMain().requireSession().getView().getMemoryView();
 
         Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("memory.read(" + address + ")"));
         Assertions.assertEquals(String.valueOf(Integer.toUnsignedLong(readInteger(memory, FRAME_COUNTER_ADDRESS - 3))),

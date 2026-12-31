@@ -533,7 +533,8 @@ public final class ReplaySessionScenario implements AutoCloseable {
     }
 
     /**
-     * Plays a replay back straight ({@link #playStraight(GameData, byte[], int)}) and runs an action before the state hashes of every tick.
+     * Plays a replay back straight ({@link #playStraight(GameData, byte[], int)}) and runs an action on the game before the state hashes of
+     * every tick are computed.
      *
      * @param gameData  the installed game data
      * @param contents  the replay file's bytes

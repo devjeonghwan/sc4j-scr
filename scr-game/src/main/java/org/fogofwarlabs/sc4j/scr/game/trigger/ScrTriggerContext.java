@@ -1379,7 +1379,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Finds the classic EUD address space of the game.
      *
-     * @return the address space, or {@code null} while the game has not created it or while extended operands go through other operations
+     * @return the address space, or {@code null} if the game has not created it or uses other {@link ScrTriggerSystem.ExtendedDeathsOperations}
      */
     public @Nullable ClassicAddressSpace findAddressSpace() {
         return this.extendedDeathsOperations instanceof ClassicAddressSpace space ? space : null;

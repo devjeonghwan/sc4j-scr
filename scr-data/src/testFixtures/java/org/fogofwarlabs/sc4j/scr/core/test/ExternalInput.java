@@ -33,7 +33,7 @@ public enum ExternalInput {
      */
     CORPUS("sc4j.corpus", "The replay corpus folder"),
     /**
-     * The extracted wasmtime C API release archive of this platform, whose library runs the scripts of the script tests.
+     * The folder of the extracted wasmtime C API release archive of this platform, whose library the script tests load.
      */
     WASMTIME("sc4j.wasmtime.dir", "The wasmtime folder");
 

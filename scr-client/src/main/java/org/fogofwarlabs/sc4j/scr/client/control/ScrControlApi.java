@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
 import org.jetbrains.annotations.NotNull;
 
@@ -64,7 +64,7 @@ public final class ScrControlApi implements ScriptConsoleApi {
          * @return the result
          * @throws ScriptException if an argument is not valid
          */
-        @NotNull Object read(@NotNull ScriptCall call, @NotNull ClassicMemoryView memory) throws ScriptException;
+        @NotNull Object read(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException;
     }
 
     /**
@@ -152,7 +152,7 @@ public final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Creates the refusal of an address the view did not read.
      */
-    private static @NotNull Object createRefusal(@NotNull ClassicMemoryView memory, long address) {
+    private static @NotNull Object createRefusal(@NotNull ClassicMemoryReader memory, long address) {
         boolean failure = memory.findRefusal((int) address) == ClassicReadRefusal.EUD_FAILURE;
         String message = String.format(failure ? "The address 0x%08X has no native memory" : "The address 0x%08X is not supported", address);
 
@@ -162,7 +162,7 @@ public final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Reads the unsigned DWORD at an address, or the refusal of its first byte that cannot be read.
      */
-    private static @NotNull Object readMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryView memory) throws ScriptException {
+    private static @NotNull Object readMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         long address = readInteger(call, 0, ADDRESS_NAME, ADDRESS_END - Integer.BYTES);
         byte[] bytes = new byte[Integer.BYTES];
         int count = memory.read((int) address, bytes, 0, bytes.length);
@@ -177,7 +177,7 @@ public final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Reads the bytes at an address as Base64, or the refusal of the first byte that cannot be read.
      */
-    private static @NotNull Object readMemoryBytes(@NotNull ScriptCall call, @NotNull ClassicMemoryView memory) throws ScriptException {
+    private static @NotNull Object readMemoryBytes(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         long address = readInteger(call, 0, ADDRESS_NAME, ADDRESS_END - 1);
         int length = (int) readInteger(call, 1, "length", Math.min(MAXIMUM_READ_LENGTH, ADDRESS_END - address));
         byte[] bytes = new byte[length];
@@ -189,7 +189,7 @@ public final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Finds the address of the first match of a pattern in a range, {@code -1} if there is none.
      */
-    private static @NotNull Object findMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryView memory) throws ScriptException {
+    private static @NotNull Object findMemory(@NotNull ScriptCall call, @NotNull ClassicMemoryReader memory) throws ScriptException {
         byte[] pattern = readPattern(call, 0);
         long from = readInteger(call, 1, "from", ADDRESS_END);
         long to = readInteger(call, 2, "to", ADDRESS_END);

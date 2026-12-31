@@ -27,8 +27,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Verifies the memory view of a game ({@link Game#getMemoryView()}): the temporary address space it shows until the game creates its own leaves the
- * game as it is, follows the game from tick to tick and refuses what it leaves out, and the game's own space replaces it.
+ * Verifies the memory view of a game ({@link Game#getMemoryView()}): the temporary address space does not change the game, has the values of the
+ * current tick, refuses the regions it does not contain and is replaced by the address space that the game creates.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -49,12 +49,12 @@ final class GameMemoryViewTest {
 
     private static final int RESTORED_TICKS = 8;
     /**
-     * The most ticks a test runs until something changes.
+     * The maximum number of ticks that a test runs while it waits for a change.
      */
     private static final int MAXIMUM_TICKS = 200;
 
     /**
-     * Bytes no game memory holds, so a search for them reads every region.
+     * A pattern that does not occur in the memory of a game. A search for it reads every region.
      */
     private static final byte @NotNull [] ABSENT_PATTERN = "no memory of a game holds this text".getBytes(StandardCharsets.US_ASCII);
 
@@ -104,7 +104,7 @@ final class GameMemoryViewTest {
         Assertions.assertNotNull(triggers.findAddressSpace());
     }
 
-    private static int readDword(@NotNull ClassicMemoryView view, int address) {
+    private static int readDword(@NotNull ClassicMemoryReader view, int address) {
         byte[] bytes = new byte[Integer.BYTES];
 
         Assertions.assertEquals(bytes.length, view.read(address, bytes, 0, bytes.length));
@@ -115,7 +115,7 @@ final class GameMemoryViewTest {
     /**
      * Reads the free-list heads of the pools from a view.
      */
-    private static @NotNull List<@NotNull Integer> readPoolHeads(@NotNull ClassicMemoryView view, @NotNull Game game) {
+    private static @NotNull List<@NotNull Integer> readPoolHeads(@NotNull ClassicMemoryReader view, @NotNull Game game) {
         return ClassicPoolHeads.create(game).getRegions().stream().map(head -> readDword(view, head.getBase())).toList();
     }
 
@@ -134,7 +134,7 @@ final class GameMemoryViewTest {
 
 
     @Test
-    void get_memory_view_and_its_reads_should_leave_the_state_hash_and_the_snapshot_unchanged(@NotNull InstallationTestResources resources) throws IOException {
+    void get_memory_view_and_its_reads_should_not_change_the_state_or_the_snapshot(@NotNull InstallationTestResources resources) throws IOException {
         for (ReplayRuntime runtime : List.of(startMelee(resources), startEud(resources))) {
             Game game = runtime.getGame();
             long hash = game.getEngineGame().computeStateHash();
@@ -142,10 +142,10 @@ final class GameMemoryViewTest {
 
             Assertions.assertFalse(game.getGameContext().hasContextSnapshots());
 
-            ClassicMemoryView view = game.getMemoryView();
+            ClassicMemoryReader view = game.getMemoryView();
 
             Assertions.assertEquals(-1, view.find(ABSENT_PATTERN, 0, ADDRESS_END));
-            Assertions.assertNotEquals(0, readDword(view, PLAYER_TYPES), "the view shows the game-start snapshots");
+            Assertions.assertNotEquals(0, readDword(view, PLAYER_TYPES), "the view contains the game-start snapshots");
             Assertions.assertFalse(game.getGameContext().hasContextSnapshots());
             Assertions.assertNull(requireTriggers(game).findAddressSpace());
             Assertions.assertEquals(hash, game.getEngineGame().computeStateHash());
@@ -154,7 +154,7 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void get_memory_view_should_show_the_player_color_rows_the_game_fills_later(@NotNull InstallationTestResources resources) throws IOException {
+    void get_memory_view_should_contain_the_player_color_rows_created_later(@NotNull InstallationTestResources resources) throws IOException {
         Game game = startMelee(resources).getGame();
         byte[] shown = new byte[PlayerColorRows.SIZE];
 
@@ -173,7 +173,7 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void get_memory_view_should_follow_the_game_after_a_tick_and_a_restore(@NotNull InstallationTestResources resources) throws IOException {
+    void get_memory_view_should_have_the_current_values_after_a_tick_and_a_restore(@NotNull InstallationTestResources resources) throws IOException {
         ReplayRuntime runtime = startMelee(resources);
         Game game = runtime.getGame();
         List<Integer> firstHeads = readPoolHeads(game.getMemoryView(), game);
@@ -188,7 +188,7 @@ final class GameMemoryViewTest {
             Assertions.assertEquals(computePoolHeads(game), readPoolHeads(game.getMemoryView(), game));
         }
 
-        Assertions.assertNotEquals(firstHeads, readPoolHeads(game.getMemoryView(), game), "the pools change");
+        Assertions.assertNotEquals(firstHeads, readPoolHeads(game.getMemoryView(), game), "the free-list heads change within the tick limit");
 
         start.restore(game.getEngineGame());
 
@@ -197,8 +197,8 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void find_refusal_should_tell_an_eud_failure_from_memory_that_is_not_served(@NotNull InstallationTestResources resources) throws IOException {
-        ClassicMemoryView view = startMelee(resources).getGame().getMemoryView();
+    void find_refusal_should_distinguish_readable_addresses_from_eud_failures(@NotNull InstallationTestResources resources) throws IOException {
+        ClassicMemoryReader view = startMelee(resources).getGame().getMemoryView();
 
         Assertions.assertNull(view.findRefusal(ClassicUnitTableRegion.BASE + Integer.BYTES));
         Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(FAILING_UNIT_FIELD));
@@ -207,18 +207,18 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void the_address_space_of_the_game_should_replace_the_temporary_one(@NotNull InstallationTestResources resources) throws IOException {
+    void the_address_space_of_the_game_replaces_the_temporary_one(@NotNull InstallationTestResources resources) throws IOException {
         ReplayRuntime runtime = startEud(resources);
         Game game = runtime.getGame();
         int triggerNode = getFirstTriggerNode(game);
-        ClassicMemoryView temporary = game.getMemoryView();
+        ClassicMemoryReader temporary = game.getMemoryView();
 
         Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(triggerNode));
         Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(ClassicStormArchives.HEAD_BASE));
 
         runToOwnSpace(runtime);
 
-        ClassicMemoryView own = game.getMemoryView();
+        ClassicMemoryReader own = game.getMemoryView();
 
         Assertions.assertNull(own.findRefusal(triggerNode));
         Assertions.assertNull(own.findRefusal(ClassicStormArchives.HEAD_BASE));
@@ -226,7 +226,7 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void plugins_should_hear_only_of_the_address_space_of_the_game(@NotNull InstallationTestResources resources) throws Throwable {
+    void plugins_receive_only_the_address_space_of_the_game(@NotNull InstallationTestResources resources) throws Throwable {
         MemoryReadingPluginSource.Counting counting = new MemoryReadingPluginSource.Counting(true);
 
         MemoryReadingPluginSource.count(counting, () -> {
@@ -242,10 +242,10 @@ final class GameMemoryViewTest {
     }
 
     @Test
-    void memory_of_sources_should_be_refused_until_the_game_creates_its_address_space(@NotNull InstallationTestResources resources) throws Throwable {
+    void memory_of_sources_is_refused_until_the_game_creates_its_address_space(@NotNull InstallationTestResources resources) throws Throwable {
         ProvidedMemorySource.run(() -> {
             ReplayRuntime runtime = startEud(resources);
-            ClassicMemoryView temporary = runtime.getGame().getMemoryView();
+            ClassicMemoryReader temporary = runtime.getGame().getMemoryView();
 
             Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(ProvidedMemorySource.BASE));
             Assertions.assertEquals(ClassicReadRefusal.UNSUPPORTED, temporary.findRefusal(EMULATOR_STORAGE));
@@ -253,7 +253,7 @@ final class GameMemoryViewTest {
 
             runToOwnSpace(runtime);
 
-            ClassicMemoryView own = runtime.getGame().getMemoryView();
+            ClassicMemoryReader own = runtime.getGame().getMemoryView();
 
             Assertions.assertNull(own.findRefusal(ProvidedMemorySource.BASE));
             Assertions.assertNull(own.findRefusal(EMULATOR_STORAGE));

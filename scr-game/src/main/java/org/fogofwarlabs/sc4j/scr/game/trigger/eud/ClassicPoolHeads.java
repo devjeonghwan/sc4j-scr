@@ -326,7 +326,7 @@ public final class ClassicPoolHeads {
     }
 
     /**
-     * Sets the heads to the current free-list ends of the world's pools, dropping written heads.
+     * Sets the heads to the current free-list ends of the world's pools. Heads that were written are overwritten.
      *
      * @param world the world whose pools the heads were created for
      */

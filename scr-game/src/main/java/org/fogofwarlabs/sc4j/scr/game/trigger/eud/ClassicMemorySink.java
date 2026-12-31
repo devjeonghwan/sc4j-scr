@@ -40,6 +40,6 @@ public final class ClassicMemorySink {
      * @return the number of bytes read, {@code length} unless the read stopped at an address no region serves
      */
     public int read(int address, byte @NotNull [] destination, int offset, int length) {
-        return new ClassicMemoryView(this.space).read(address, destination, offset, length);
+        return new ClassicMemoryReader(this.space).read(address, destination, offset, length);
     }
 }

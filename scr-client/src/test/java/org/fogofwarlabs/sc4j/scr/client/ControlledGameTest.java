@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -163,7 +163,7 @@ final class ControlledGameTest {
         advance(scenario, CLOCK_TICKS);
 
         byte[] bytes = new byte[Integer.BYTES];
-        ClassicMemoryView memory = scenario.getMain().requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = scenario.getMain().requireSession().getView().getMemoryView();
 
         Assertions.assertEquals(bytes.length, memory.read(LocalInterfaceState.INTERFACE_TICK_ADDRESS, bytes, 0, bytes.length));
 

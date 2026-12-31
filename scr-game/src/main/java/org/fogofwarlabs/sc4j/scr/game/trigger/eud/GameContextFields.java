@@ -50,7 +50,7 @@ final class GameContextFields {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Tells whether this class serves a byte of the game-data block.
+     * Returns whether this class serves a byte of the game-data block.
      *
      * @param offset a game-context offset
      * @return {@code true} if this class serves the byte, {@code false} otherwise
@@ -68,8 +68,8 @@ final class GameContextFields {
     }
 
     /**
-     * Creates a {@link GameContextFields} instance that leaves the world as it is: over a copy of its context storage, which takes the game-start
-     * snapshots if the world has none, and colour rows the world does not keep ({@link PlayerTable#readPlayerColorRows()}).
+     * Creates a {@link GameContextFields} instance without changing the world: over a copy of its context storage, into which the game-start
+     * snapshots are stored if the world has none, and over colour rows that the world does not store ({@link PlayerTable#readPlayerColorRows()}).
      *
      * @param world the world
      * @return the created {@link GameContextFields} instance
@@ -93,8 +93,8 @@ final class GameContextFields {
     private @Nullable PlayerColorRows colorRows;
 
     /**
-     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game takes the
-     * game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
+     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game stores
+     * the game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
      *
      * @param world       the world
      * @param localPlayer the local player, or {@code -1} when unknown
@@ -139,7 +139,7 @@ final class GameContextFields {
     }
 
     /**
-     * Copies the world's context storage and colour rows again into temporary fields ({@link #createTemporary}).
+     * Updates temporary fields ({@link #createTemporary}) with the current context storage and colour rows of the world.
      *
      * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
      */

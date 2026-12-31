@@ -17,8 +17,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Verifies that {@link ClassicMemoryView} observers hear DWORD writes without changing the stored bytes and that its byte reads match the DWORD
- * reads, that its search finds byte patterns, and that it tells why a DWORD cannot be read.
+ * Verifies that {@link ClassicMemoryView} calls observers for DWORD writes without changing the stored bytes, that its byte reads match the DWORD
+ * reads, that its search finds byte patterns, and that it returns the reason a DWORD cannot be read.
  */
 final class ClassicMemoryViewTest {
     /**
@@ -34,7 +34,7 @@ final class ClassicMemoryViewTest {
     private static final int IMAGE_COUNT = 5000;
     private static final int POINTER = 0x58A364;
     /**
-     * A writable emulator storage DWORD that no observer watches.
+     * A writable emulator storage DWORD outside the ranges of the observers.
      */
     private static final int UNOBSERVED_STORAGE = 0x5145BC;
     /**
@@ -42,7 +42,7 @@ final class ClassicMemoryViewTest {
      */
     private static final int STRING_SECTION_SIZE = 0x1001;
     /**
-     * An address in the range no native region serves, at which the search tests add their regions.
+     * An address in a range without native regions, at which the search tests add their regions.
      */
     private static final int SEARCH_BASE = 0x0F000000;
     /**
@@ -66,7 +66,7 @@ final class ClassicMemoryViewTest {
     }
 
     /**
-     * Creates bytes that hold the pattern at the given offsets and zeros elsewhere.
+     * Creates bytes with the pattern at the given offsets and zeros elsewhere.
      */
     private static byte @NotNull [] createBytes(int size, int @NotNull ... patternOffsets) {
         byte[] bytes = new byte[size];
@@ -84,7 +84,7 @@ final class ClassicMemoryViewTest {
 
 
     @Test
-    void observers_hear_writes_of_their_ranges_and_leave_the_stored_bytes_unchanged() {
+    void observers_receive_the_writes_to_their_ranges_and_do_not_change_the_stored_bytes() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         List<int[]> tableWrites = new ArrayList<>();
@@ -111,7 +111,7 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void an_unaligned_write_is_heard_as_the_two_aligned_dwords_it_stores() {
+    void an_unaligned_write_is_observed_as_the_two_aligned_dwords_it_stores() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         List<int[]> writes = new ArrayList<>();
@@ -142,7 +142,7 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void read_should_copy_the_bytes_of_plain_memory_as_the_dword_reads_give_them() {
+    void read_should_return_the_bytes_of_plain_memory_with_the_values_of_the_dword_reads() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         byte[] payload = new byte[STRING_SECTION_SIZE];
@@ -164,7 +164,7 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void find_should_give_the_first_match_across_the_blocks_of_a_search() {
+    void find_should_return_the_first_match_across_the_blocks_of_a_search() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         int first = 0xFFFE;
@@ -180,7 +180,7 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void find_should_give_only_a_match_that_lies_in_the_range_whole() {
+    void find_should_return_only_a_match_that_lies_completely_in_the_range() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         int offset = 9;
@@ -235,7 +235,7 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void find_refusal_should_give_the_reason_a_dword_cannot_be_read() {
+    void find_refusal_should_return_the_reason_a_dword_cannot_be_read() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
         int unrepresented = SEARCH_BASE + 0x100;
@@ -248,12 +248,19 @@ final class ClassicMemoryViewTest {
     }
 
     @Test
-    void find_refusal_should_give_an_eud_failure_for_a_unit_field_that_fails_the_game() {
+    void find_refusal_should_return_an_eud_failure_for_a_unit_field_that_fails_the_game() {
         ClassicAddressSpace space = createSpace();
         ClassicMemoryView view = new ClassicMemoryView(space);
 
         space.add(new ClassicUnitTableRegion(new UnitPool(ClassicUnitTableRegion.ENTRY_COUNT)));
 
         Assertions.assertEquals(ClassicReadRefusal.EUD_FAILURE, view.findRefusal(ClassicUnitTableRegion.BASE + FAILING_UNIT_FIELD));
+    }
+
+    @Test
+    void create_message_should_name_the_address() {
+        for (ClassicReadRefusal refusal : ClassicReadRefusal.values()) {
+            Assertions.assertTrue(refusal.createMessage(0x9ABCDEF0).contains("0x9ABCDEF0"));
+        }
     }
 }

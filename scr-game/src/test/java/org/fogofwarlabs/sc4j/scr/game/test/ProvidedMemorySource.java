@@ -15,13 +15,13 @@ import org.junit.jupiter.api.function.Executable;
  */
 public final class ProvidedMemorySource implements ScrGameExtension {
     /**
-     * The classic address of the provided region, which no native region serves.
+     * The classic address of the provided region, which is outside every native region.
      */
     public static final int BASE = 0x0F000000;
     private static final int SIZE = 0x100;
 
     /**
-     * Whether the games the current thread creates get the memory source, or {@code null} for no.
+     * {@code TRUE} while the current thread runs an action with the memory source ({@link #run}), or {@code null} otherwise.
      */
     private static final @NotNull ThreadLocal<@Nullable Boolean> RUNNING = new ThreadLocal<>();
 
@@ -42,10 +42,11 @@ public final class ProvidedMemorySource implements ScrGameExtension {
     }
 
     /**
-     * Creates no plugin.
+     * Creates the extension's plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so every new
+     * game, live, replay or loaded saved game, starts with a new plugin.
      *
      * @param game the game, attached and not yet initialized
-     * @return {@code null}
+     * @return {@code null}, since this extension has no plugin
      */
     @Override
     public @Nullable ScrGamePlugin createPlugin(@NotNull Game game) {
@@ -64,10 +65,11 @@ public final class ProvidedMemorySource implements ScrGameExtension {
     }
 
     /**
-     * Creates a memory source while the current thread runs an action with it.
+     * Creates the extension's memory source of a game, once, when the game's SC:R system attaches; it is called only if
+     * {@link #providesMemory()} answers {@code true}. The source provides its regions when the game's EUD address space is created.
      *
      * @param game the game, attached and not yet initialized
-     * @return the created memory source, or {@code null} for the other games
+     * @return the created memory source, or {@code null} if the current thread runs no action with it
      */
     @Override
     public @Nullable ClassicMemorySource createMemorySource(@NotNull Game game) {

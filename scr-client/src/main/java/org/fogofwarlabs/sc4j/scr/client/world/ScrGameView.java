@@ -59,7 +59,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -500,7 +500,7 @@ public final class ScrGameView implements GameView {
      * @throws UnsupportedOperationException if the game has no unit accounting or a player colour lies outside the remapping tables
      * @throws NullPointerException          if the game was built without game data
      */
-    public @NotNull ClassicMemoryView getMemoryView() {
+    public @NotNull ClassicMemoryReader getMemoryView() {
         return this.game.getMemoryView();
     }
 
