@@ -1,12 +1,13 @@
-package org.fogofwarlabs.sc4j.scr.client.ui.input;
+package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Maps engine keys to the Windows virtual-key values stored by the input manager, and names the virtual-key values the
- * interface tables use.
- * Modifier keys share the generic Shift, Control and Alt codes; keypad Enter shares the Return code.
+ * Names the Windows virtual-key codes of the key input that game plugins see ({@link ScrKeyInput#getVirtualKey()}) and of the interface's key tables,
+ * and maps engine keys to them ({@link #of}).
+ * <p>
+ * Both Shift, Control and Alt keys share their generic codes, and keypad Enter shares the Return code.
  */
 public final class VirtualKeys {
     /**

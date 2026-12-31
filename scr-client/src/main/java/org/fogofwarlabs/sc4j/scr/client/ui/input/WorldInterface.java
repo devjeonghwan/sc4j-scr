@@ -1038,7 +1038,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         int mapY = target.getY();
         int order = unit != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
         SpriteEffect remembered = this.markClick(mapX, mapY, unit, order);
-        int fogType = remembered != null ? UnitPicker.getRememberedBuildingType(remembered) : CommandInput.NO_UNIT_TYPE;
+        int fogType = remembered != null ? remembered.getRememberedUnitTypeId() : CommandInput.NO_UNIT_TYPE;
         TargetValidation.Click click = this.input.checkTargetClick(unit, fogType, mapX, mapY);
 
         if (!click.isSent()) {
@@ -1292,7 +1292,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         int mapX = target.getX();
         int mapY = target.getY();
         SpriteEffect remembered = this.markClick(mapX, mapY, unit, -1);
-        int fogType = remembered != null ? UnitPicker.getRememberedBuildingType(remembered) : CommandInput.NO_UNIT_TYPE;
+        int fogType = remembered != null ? remembered.getRememberedUnitTypeId() : CommandInput.NO_UNIT_TYPE;
         CommandInput.Result result = this.input.rightClick(issuer, mapX, mapY, unit, fogType, queued);
 
         if (result == CommandInput.Result.COMMAND && this.input.checkRightClick(unit)) {

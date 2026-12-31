@@ -31,7 +31,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.MessagingDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.VisionDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapImage;
-import org.fogofwarlabs.sc4j.scr.client.ui.minimap.RememberedBuildings;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitStatic;
@@ -965,7 +964,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private boolean minimapTerrain;
 
-    private final @NotNull RememberedBuildings rememberedBuildings;
     private final @NotNull MinimapPings minimapPings;
     private final @NotNull Map<Integer, int[]> minimapBlinks;
     private boolean minimapBlinkPhase;
@@ -1198,10 +1196,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.minimapTerrain = true;
 
-        this.rememberedBuildings = new RememberedBuildings();
-        this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
-        this.minimapBlinks       = new HashMap<>();
-        this.minimapBlinkPhase   = false;
+        this.minimapPings      = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
+        this.minimapBlinks     = new HashMap<>();
+        this.minimapBlinkPhase = false;
 
         this.chatLayout       = null;
         this.chatLayoutRace   = "";
@@ -2696,8 +2693,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // Text path, shared with the renderer's developer text.
         this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
-
-        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
 
         if (this.layout == null) {
             return;
@@ -5154,7 +5149,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                     loaded,
                                                     model.getPlayer(),
                                                     this.minimapTerrain,
-                                                    this.rememberedBuildings.getGhosts(),
                                                     this.playerColorMode.getMode(),
                                                     this.minimapBlinks, this.minimapBlinkPhase,
                                                     this.minimapState == view ? this.minimapImage : null);
