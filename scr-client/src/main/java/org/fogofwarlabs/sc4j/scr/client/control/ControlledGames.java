@@ -113,7 +113,7 @@ public final class ControlledGames implements ClientGameListener {
         this.show(session);
 
         if (failure != null) {
-            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.START_PHASE));
+            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.START_PHASE, null));
         }
     }
 
@@ -145,7 +145,7 @@ public final class ControlledGames implements ClientGameListener {
         SessionFailure failure = session.findFailure();
 
         if (failure != null) {
-            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.TICK_PHASE));
+            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.TICK_PHASE, this.stage.findTickTimeLimit()));
         }
     }
 

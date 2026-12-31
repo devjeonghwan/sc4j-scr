@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
@@ -607,9 +608,11 @@ final class ComputerScripts {
     }
 
     /**
-     * Runs the opcodes of a record until one stops it for this frame.
+     * Runs the opcodes of a record until one stops it for this frame. A script can jump back without a wait. Before each opcode the method tests
+     * whether the end of the tick was requested.
      *
-     * @throws UnsupportedOperationException if the record owner is outside the playable player slots or an opcode has no instruction
+     * @throws UnsupportedOperationException  if the record owner is outside the playable player slots or an opcode has no instruction
+     * @throws StalledComputerScriptException if the end of the running tick was requested
      */
     private void execute(@NotNull ComputerPlayerPhase phase, int index, int instructionLimit) {
         int owner = this.owners[index];
@@ -620,10 +623,15 @@ final class ComputerScripts {
 
         boolean expansion = (this.flags[index] & FLAG_EXPANSION) != 0;
         ScrComputerScriptContext context = this.context;
+        TickRunner tickRunner = this.game.getEngineGame().getTickRunner();
 
         context.begin(phase, index, owner, expansion, instructionLimit);
 
         while (true) {
+            if (tickRunner.isStopRequested()) {
+                throw StalledComputerScriptException.create(tickRunner.getRunningTick(), owner);
+            }
+
             int start = this.addresses[index];
             int opcode = this.readByte(expansion, index);
             ComputerScriptInstruction instruction = this.instructions.find(opcode);

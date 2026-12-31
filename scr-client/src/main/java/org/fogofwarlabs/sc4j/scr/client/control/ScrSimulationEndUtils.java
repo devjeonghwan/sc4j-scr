@@ -1,13 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.client.control;
 
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.engine.session.TickTimeLimit;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.SessionFailure;
+import org.fogofwarlabs.sc4j.scr.game.ai.StalledComputerScriptException;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.StalledTriggerException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the {@link SimulationEnd} instances of the SC:R games. Besides the reasons of {@link SimulationEnd} a game can end with
@@ -24,13 +29,18 @@ public final class ScrSimulationEndUtils {
     public static final @NotNull String UNSUPPORTED_REASON = "unsupported";
 
     /**
-     * The detail of an EUD failure with the unsigned classic address.
+     * The detail of an EUD failure with the unsigned classic address, and of a tick that was stopped in its triggers with the unsigned classic
+     * address of the record of a trigger ({@link StalledTriggerException#getAddress()}).
      */
     public static final @NotNull String ADDRESS_DETAIL = "address";
     /**
      * The detail of an EUD failure with the number that the notice of the client shows.
      */
     public static final @NotNull String CODE_DETAIL = "code";
+    /**
+     * The detail of a tick that was stopped in the triggers or a computer script with the slot of their player.
+     */
+    public static final @NotNull String PLAYER_DETAIL = "player";
     /**
      * The detail of a failure with the step of the game that failed.
      */
@@ -110,28 +120,57 @@ public final class ScrSimulationEndUtils {
      * @return the created {@link SimulationEnd} instance
      */
     public static @NotNull SimulationEnd createLoadFailure(@NotNull Throwable failure) {
-        return createFailureBuilder(failure, LOAD_PHASE).build();
+        return createFailureBuilder(failure, LOAD_PHASE, null).build();
     }
 
     /**
-     * Creates the end of a loaded game that a failure stopped.
+     * Creates the end of a loaded game that a failure stopped. The reason is {@link SimulationEnd#STALLED_REASON} if the tick exceeded its time
+     * limit.
      *
-     * @param failure the failure of the session ({@link ClientSession#findFailure()})
-     * @param phase   the phase of the failure, {@link #START_PHASE} or {@link #TICK_PHASE}
+     * @param failure   the failure of the session ({@link ClientSession#findFailure()})
+     * @param phase     the phase of the failure, {@link #START_PHASE} or {@link #TICK_PHASE}
+     * @param timeLimit the time limit of the tick, or {@code null} if it had none
      * @return the created {@link SimulationEnd} instance
      */
-    public static @NotNull SimulationEnd createFailure(@NotNull SessionFailure failure, @NotNull String phase) {
-        return createFailureBuilder(failure.getException(), phase)
+    public static @NotNull SimulationEnd createFailure(@NotNull SessionFailure failure, @NotNull String phase, @Nullable TickTimeLimit timeLimit) {
+        return createFailureBuilder(failure.getException(), phase, timeLimit)
                 .addDetail(BOUNDARY_DETAIL, failure.getBoundary())
                 .build();
     }
 
-    private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase) {
+    private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase,
+                                                                       @Nullable TickTimeLimit timeLimit) {
+        StalledTickException stalled = StalledTickException.find(failure);
+
+        if (stalled != null) {
+            return createStalledBuilder(stalled, phase, timeLimit);
+        }
+
         String message = failure.getMessage();
 
         return new SimulationEnd.Builder(isUnsupported(failure) ? UNSUPPORTED_REASON : SimulationEnd.ERROR_REASON)
                 .setMessage(message != null ? message : failure.toString())
                 .addDetail(PHASE_DETAIL, phase);
+    }
+
+    private static SimulationEnd.@NotNull Builder createStalledBuilder(@NotNull StalledTickException stalled, @NotNull String phase,
+                                                                       @Nullable TickTimeLimit timeLimit) {
+        SimulationEnd.Builder builder = new SimulationEnd.Builder(SimulationEnd.STALLED_REASON)
+                .setMessage(String.valueOf(stalled.getMessage()))
+                .addDetail(PHASE_DETAIL, phase);
+
+        if (timeLimit != null) {
+            builder.addDetail(SimulationEnd.MILLISECONDS_DETAIL, timeLimit.getMilliseconds());
+        }
+
+        if (stalled instanceof StalledTriggerException trigger) {
+            builder.addDetail(PLAYER_DETAIL, trigger.getPlayer())
+                   .addDetail(ADDRESS_DETAIL, Integer.toUnsignedLong(trigger.getAddress()));
+        } else if (stalled instanceof StalledComputerScriptException script) {
+            builder.addDetail(PLAYER_DETAIL, script.getPlayer());
+        }
+
+        return builder;
     }
 
     private static boolean isUnsupported(@NotNull Throwable failure) {

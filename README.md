@@ -108,7 +108,10 @@ The event `Game.ended` contains the reason of the end. If the end stopped an adv
 | `eudFailure` | the map accessed an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
 | `unsupported` | the game used a feature that SC4J does not support | `phase`: `load`, `start` or `tick`; `boundary`: the step of the game that failed, if known |
 | `error` | the game failed | as for `unsupported` |
+| `stalled` | a tick exceeded its time limit (`tickTimeLimit` of `Game.advance`) | as for `unsupported`, and `milliseconds`: the limit; `player`: the slot of the player whose triggers or computer script ran; `address`: the address of a trigger |
 | `left` | the game was left, for example by Restart Game | |
+
+The triggers of an EUD map can form a cycle, and a computer script can jump back without a wait. Such a tick is ended at its next trigger or script command. `address` is present for triggers; it is the address of the conditions of the trigger that would run next. The two links of a trigger are the 8 bytes before this address. The trigger is one of the cycle, not necessarily the one with the wrong link. After the end, `memory` still reads the state of the unfinished tick. The limit does not end a tick that runs too long in another part of the game, the loading of a game or a tick of a network game.
 
 ## Tests
 

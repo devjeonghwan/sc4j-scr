@@ -292,8 +292,17 @@ final class ClientSceneScenario implements AutoCloseable {
      * @throws IOException if a frame fails
      */
     @NotNull SimulationAdvance advance(int ticks) throws IOException {
-        SimulationAdvance advance = new SimulationAdvance.Builder(ticks).build();
+        return this.advance(new SimulationAdvance.Builder(ticks).build());
+    }
 
+    /**
+     * Advances the held game, or the next one that loads, and runs client frames until the advance is done.
+     *
+     * @param advance the advance
+     * @return the advance
+     * @throws IOException if a frame fails
+     */
+    @NotNull SimulationAdvance advance(@NotNull SimulationAdvance advance) throws IOException {
         this.getControl().advance(advance);
         this.runFrames(advance::isDone);
 

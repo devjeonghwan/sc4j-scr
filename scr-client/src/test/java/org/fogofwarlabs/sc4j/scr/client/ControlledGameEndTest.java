@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
@@ -49,6 +50,20 @@ final class ControlledGameEndTest {
      */
     private static final int OPEN_PHASE_FRAME = 100;
 
+    /**
+     * The classic address of the trigger lists, their size and the offset of the link to the first trigger in a list.
+     */
+    private static final int TRIGGER_LIST_ADDRESS = 0x51A280;
+    private static final int TRIGGER_LIST_SIZE = 12;
+    private static final int TRIGGER_LIST_FIRST_OFFSET = 8;
+    /**
+     * The offset of the record in a node of a trigger list, after the links to the previous and the next node.
+     */
+    private static final int TRIGGER_RECORD_OFFSET = 8;
+    private static final int SKIPPED_TRIGGERS = 3;
+
+    private static final long TICK_TIME_LIMIT = 1_000L;
+
     private static final int ADVANCE_TICKS = 10;
     private static final int PLAYED_TICKS = 200;
     private static final int SEEK_FRAME = 50;
@@ -69,6 +84,26 @@ final class ControlledGameEndTest {
         scenario.runToHeldGame();
 
         return scenario;
+    }
+
+    /**
+     * Returns the classic address of the first link of a player's trigger list.
+     */
+    private static int getFirstTriggerAddress(int player) {
+        return TRIGGER_LIST_ADDRESS + player * TRIGGER_LIST_SIZE + TRIGGER_LIST_FIRST_OFFSET;
+    }
+
+    /**
+     * Finds the first player with a trigger.
+     */
+    private static int findTriggerPlayer(@NotNull ClassicAddressSpace space) {
+        for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
+            if (space.readDword(getFirstTriggerAddress(player)) > 0) {
+                return player;
+            }
+        }
+
+        return Assertions.fail("No player has a trigger.");
     }
 
     private static @NotNull SimulationEnd requireEnd(@NotNull ClientSceneScenario scenario) {
@@ -223,6 +258,41 @@ final class ControlledGameEndTest {
             Assertions.assertEquals(ScrSimulationEndUtils.EUD_FAILURE_REASON, requireEnd(scenario).getReason());
             Assertions.assertEquals(Integer.toUnsignedLong(address), details.get(ScrSimulationEndUtils.ADDRESS_DETAIL));
             Assertions.assertEquals(Integer.toUnsignedLong(~address), details.get(ScrSimulationEndUtils.CODE_DETAIL));
+        }
+    }
+
+    @Test
+    void a_cycle_of_triggers_ends_the_game_as_stalled_and_its_memory_stays_readable(@TempDir @NotNull Path directory) throws Exception {
+        String map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString();
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, Map.of("ums", map, "renderer", "sd"))) {
+            scenario.runToHeldGame();
+            scenario.advance(ADVANCE_TICKS);
+
+            ClientSession session = scenario.getMain().requireSession();
+            ClassicAddressSpace space = Objects.requireNonNull(Objects.requireNonNull(session.getView().getTriggerContext()).findAddressSpace());
+            int player = findTriggerPlayer(space);
+            int node = space.readDword(getFirstTriggerAddress(player));
+
+            // The triggers of the map write the links of the first nodes themselves.
+            for (int link = 0; link < SKIPPED_TRIGGERS; link++) {
+                node = space.readDword(node + Integer.BYTES);
+            }
+
+            space.writeDword(node + Integer.BYTES, node);
+
+            SimulationAdvance advance = scenario.advance(new SimulationAdvance.Builder(PLAYED_TICKS).setTickTimeLimit(TICK_TIME_LIMIT).build());
+            SimulationEnd end = requireEnd(scenario);
+
+            Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
+            Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
+            Assertions.assertEquals(TICK_TIME_LIMIT, end.getDetails().get(SimulationEnd.MILLISECONDS_DETAIL));
+            Assertions.assertEquals(player, end.getDetails().get(ScrSimulationEndUtils.PLAYER_DETAIL));
+            Assertions.assertEquals(Integer.toUnsignedLong(node + TRIGGER_RECORD_OFFSET), end.getDetails().get(ScrSimulationEndUtils.ADDRESS_DETAIL));
+            Assertions.assertEquals(ScrSimulationEndUtils.TICK_PHASE, end.getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
+            Assertions.assertTrue(end.getDetails().containsKey(ScrSimulationEndUtils.BOUNDARY_DETAIL));
+            Assertions.assertTrue(readFrameCounter(session) >= ADVANCE_TICKS);
+            Assertions.assertEquals(node, space.readDword(node + Integer.BYTES));
         }
     }
 

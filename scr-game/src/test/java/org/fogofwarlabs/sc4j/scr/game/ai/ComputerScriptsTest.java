@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -663,5 +664,32 @@ final class ComputerScriptsTest {
 
             Assertions.assertThrows(UnsupportedOperationException.class, () -> second.update(phase, RunningGameScenario.INSTRUCTION_LIMIT));
         });
+    }
+
+    @Test
+    void a_script_without_an_end_stops_when_the_end_of_the_tick_is_requested() {
+        Assertions.assertNotNull(runtime);
+
+        Game game = runtime.getGame();
+        TickRunner tickRunner = game.getEngineGame().getTickRunner();
+        int tick = game.getEngineGame().getClock().getTick();
+        Program code = new Program();
+
+        code.markAddress("cycle").writeOpcode(ComputerScriptOpcodes.GOTO).writeLabel("cycle");
+
+        // The other tests run no tick, so the failed tick does not affect them.
+        StalledComputerScriptException stalled = Assertions.assertThrows(StalledComputerScriptException.class, () -> tickRunner.runTick(
+                () -> RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                    ComputerScripts scripts = code.start(computer);
+
+                    Thread.ofPlatform().start(() -> tickRunner.requestStop(tick));
+
+                    scripts.update(requirePhase(game), RunningGameScenario.INSTRUCTION_LIMIT);
+                })
+        ));
+
+        Assertions.assertEquals(computer, stalled.getPlayer());
+        Assertions.assertEquals(tick, stalled.getTick());
+        Assertions.assertSame(stalled, tickRunner.findFailure());
     }
 }
