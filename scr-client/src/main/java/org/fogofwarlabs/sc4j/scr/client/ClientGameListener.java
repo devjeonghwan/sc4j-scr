@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Receives the games that the client plays, from the load of a game to its end. All methods are called on the thread of the client. The default
- * methods do nothing.
+ * methods do nothing, except {@link #takeSession}, which closes the session.
  */
 public interface ClientGameListener {
     /**
@@ -56,14 +56,14 @@ public interface ClientGameListener {
     }
 
     /**
-     * Called before the session of the running game is closed, except when the client closes ({@link #onClientClosed}). Can be called more than
-     * once for a game, and without one.
+     * Called once for each loaded game ({@link #onGameLoaded}), when the client leaves it: at the return to the menus, after a Restart Game
+     * command, when the next game is loaded or its load failed, and when the client closes. The session of the game is still open.
      */
     default void onGameLeft() {
     }
 
     /**
-     * Called when a game could not be loaded.
+     * Called when a game could not be loaded. A previous game was left before ({@link #onGameLeft}).
      *
      * @param failure the exception of the load
      */
@@ -71,17 +71,18 @@ public interface ClientGameListener {
     }
 
     /**
-     * Called when the client no longer uses the session of a game that it left for the menus. A listener that retains the session closes it.
+     * Passes the ownership of a session to the listener when the client returns to the menus. The client no longer uses the session, and the
+     * listener must close it. The default closes it at once.
      *
-     * @param session the session
-     * @return {@code true} if the listener retains the session, {@code false} if the client closes it
+     * @param session the open session
      */
-    default boolean retainSession(@NotNull ClientSession session) {
-        return false;
+    default void takeSession(@NotNull ClientSession session) {
+        session.close();
     }
 
     /**
-     * Called when the client closes, before it closes the session of the running game.
+     * Called when the client closes, after the running game was left ({@link #onGameLeft}). The client closes the session of that game after the
+     * call. The listener must close the session it took ({@link #takeSession}).
      */
     default void onClientClosed() {
     }

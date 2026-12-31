@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.control;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
+import org.fogofwarlabs.sc4j.scr.client.SessionFailure;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
@@ -115,20 +116,14 @@ public final class ScrSimulationEndUtils {
     /**
      * Creates the end of a loaded game that a failure stopped.
      *
-     * @param session the session of the game
      * @param failure the failure of the session ({@link ClientSession#findFailure()})
      * @param phase   the phase of the failure, {@link #START_PHASE} or {@link #TICK_PHASE}
      * @return the created {@link SimulationEnd} instance
      */
-    public static @NotNull SimulationEnd createFailure(@NotNull ClientSession session, @NotNull Throwable failure, @NotNull String phase) {
-        SimulationEnd.Builder builder = createFailureBuilder(failure, phase);
-        String boundary = session.getFailureBoundary();
-
-        if (boundary != null) {
-            builder.addDetail(BOUNDARY_DETAIL, boundary);
-        }
-
-        return builder.build();
+    public static @NotNull SimulationEnd createFailure(@NotNull SessionFailure failure, @NotNull String phase) {
+        return createFailureBuilder(failure.getException(), phase)
+                .addDetail(BOUNDARY_DETAIL, failure.getBoundary())
+                .build();
     }
 
     private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase) {

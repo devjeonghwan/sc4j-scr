@@ -22,7 +22,7 @@ Supported game build: StarCraft: Remastered 1.23.10.13515.
 - [Install](#install)
 - [Build from source](#build-from-source)
 - [Start a map](#start-a-map)
-- [Control the client from another program](#control-the-client-from-another-program)
+- [Control the client with an external program](#control-the-client-with-an-external-program)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
@@ -80,9 +80,9 @@ A game started with `--lan` runs with the rules of a multiplayer game. The lobby
 
 The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with `--input-script` or `--control` continues after the end of the game to the score screen.
 
-## Control the client from another program
+## Control the client with an external program
 
-The runtime's option `--control <port>`, before `--`, opens a WebSocket through which another program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. A tick is one frame of the game's simulation, as EUD maps and replays count it. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
+The runtime's option `--control <port>`, before `--`, opens a WebSocket through which an external program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. A tick is one frame of the game's simulation, as EUD maps and replays count it. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
 
 ```powershell
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"

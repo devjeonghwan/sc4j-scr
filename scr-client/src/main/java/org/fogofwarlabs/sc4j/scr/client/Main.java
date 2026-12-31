@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
@@ -59,7 +58,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -1255,6 +1253,10 @@ public final class Main implements PresentationSink {
      * The listener of the games the client plays ({@link #setGameListener}).
      */
     private @NotNull ClientGameListener gameListener;
+    /**
+     * Whether the listener received a game that is not left ({@link #reportGameLeft}).
+     */
+    private boolean gameReported;
 
     /**
      * The window-activation master fade.
@@ -1335,6 +1337,7 @@ public final class Main implements PresentationSink {
     boolean consoleReplayControls;
 
     private final @NotNull WindowPointer windowPointer;
+    private final @NotNull RunPacing runPacing;
 
     private long windowModeTime;
 
@@ -1594,6 +1597,7 @@ public final class Main implements PresentationSink {
         this.chatTexts   = null;
 
         this.gameListener = ClientGameListener.NONE;
+        this.gameReported = false;
 
         this.masterFade   = new MasterFade();
         this.pointerSpeed = new PointerSpeed(platform.getExtras().findPointerSpeed());
@@ -1733,6 +1737,7 @@ public final class Main implements PresentationSink {
         this.consoleReplayControls = options.getConsolePlayer() < 0 || options.isConsoleReplayControls();
 
         this.windowPointer = new WindowPointer(options, this::isInputScripted);
+        this.runPacing     = new RunPacing(options, this::requireSceneClient);
 
         this.windowModeTime = NO_WINDOW_MODE_TIME;
 
@@ -2531,7 +2536,8 @@ public final class Main implements PresentationSink {
         // waits for the display or the host's pacing. While the client time is held, the throttle is off and the control determines the drawn
         // frames.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
-        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled() && !this.isClockHeld(), this.getSceneTime());
+        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled() && !this.runPacing.isClockHeld(),
+                                       this.getSceneTime());
 
         this.applyDisplayPacing();
         this.applyGameSpeedOption();
@@ -2568,8 +2574,8 @@ public final class Main implements PresentationSink {
     /**
      * Loads the game that waits for its load ({@link #isLoadPending}): a replay, a map of the launch options or the game the glue asked for, among
      * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
-     * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. A controlled run
-     * starts the playback of a replay, and the clocks restart at the client time that its control holds.
+     * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. If the client
+     * time is held after the load, the clocks restart at the held time in this pass.
      *
      * @throws IOException if the load fails in a run with a frame limit
      */
@@ -2602,11 +2608,12 @@ public final class Main implements PresentationSink {
         }
 
         if (loaded) {
-            this.playing = this.playing || this.options.isControlled() && this.requireSession().canStep();
+            this.playing = this.playing || this.runPacing.isPlayingOnLoad() && this.requireSession().canStep();
 
+            this.gameReported = true;
             this.gameListener.onGameLoaded(this.requireSession());
 
-            if (this.isClockHeld()) {
+            if (this.runPacing.isClockHeld()) {
                 this.interfaceTicksDue = 0;
 
                 this.restartStaleClocks(this.getSceneTime());
@@ -2705,7 +2712,8 @@ public final class Main implements PresentationSink {
         this.advanceSeekSequence();
 
         boolean lastFrame = this.options.getFrameLimit() > 0 && this.renderedFrames >= this.options.getFrameLimit() ||
-                            this.automaticPlaybackStarted && !this.playing && this.playback.getSeekTarget() < 0 && !this.options.isControlled() ||
+                            this.automaticPlaybackStarted && !this.playing && this.playback.getSeekTarget() < 0 &&
+                            this.runPacing.isEndingWithPlayback() ||
                             this.seekSequenceEnded && !this.options.isPlayRequested();
         boolean quitting = this.options.getFrameLimit() <= 0 && this.requireSceneClient().isQuitRequested();
 
@@ -2821,6 +2829,7 @@ public final class Main implements PresentationSink {
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
+                this::reportGameLeft,
                 this.gameListener::onClientClosed,
                 () -> closeResource(this.session),
                 () -> closeResource(this.simulationWatchdog)
@@ -3782,8 +3791,7 @@ public final class Main implements PresentationSink {
         if (this.isConsoleShown()) {
             this.updateConsole();
 
-            // Prepare the interface that the next game frame reads, also in a pass that is not drawn.
-            if (this.options.isControlled()) {
+            if (this.runPacing.isPreparingInterface()) {
                 this.prepareInterface();
             }
         }
@@ -4075,6 +4083,10 @@ public final class Main implements PresentationSink {
             this.playback.resetClock();
             this.gameListener.onGameStopped(this.requireSession());
 
+            if (this.requireSession().isLive() && this.requireSession().getEnd() == GameEnd.RESTART) {
+                this.reportGameLeft();
+            }
+
             if (!this.requireSession().isLive() && this.requireSession().isFinished()) {
                 this.openReplayFinishedBox();
             }
@@ -4269,7 +4281,7 @@ public final class Main implements PresentationSink {
                 loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
-                loadedSession.setHostTickClock(this.selectHostTickClock());
+                loadedSession.setHostTickClock(this.runPacing.createTickClock());
                 loadedSession.setInterfaceClock(this::getSceneTime);
                 loadedSession.setSoundCodecs(this.platform.getSoundCodecs());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
@@ -4364,7 +4376,7 @@ public final class Main implements PresentationSink {
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(watchdog);
 
-            this.gameListener.onGameLeft();
+            this.reportGameLeft();
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -4470,6 +4482,7 @@ public final class Main implements PresentationSink {
 
             this.glueState.showReplayLoadError();
 
+            this.reportGameLeft();
             this.gameListener.onLoadFailed(exception);
 
             if (this.options.getFrameLimit() > 0) {
@@ -4478,22 +4491,6 @@ public final class Main implements PresentationSink {
 
             return false;
         }
-    }
-
-    /**
-     * Returns the host tick clock for a loaded game: in a controlled run a clock that counts the scene time ({@link #getSceneTime()}), otherwise
-     * the clock of the platform or, if the platform has none, a new {@link MonotonicHostTickClock}.
-     *
-     * @return the host tick clock
-     */
-    private @NotNull HostTickClock selectHostTickClock() {
-        if (this.options.isControlled()) {
-            return () -> (int) this.getSceneTime();
-        }
-
-        HostTickClock tickClock = this.platform.getExtras().findTickClock();
-
-        return tickClock != null ? tickClock : new MonotonicHostTickClock();
     }
 
     /**
@@ -5174,23 +5171,6 @@ public final class Main implements PresentationSink {
         SceneClient current = this.sceneClient;
 
         return current != null && current.isInputScripted();
-    }
-
-    /**
-     * @return {@code true} if the run ends when its game ends, which is a hidden run without an input script and without a control,
-     *         {@code false} otherwise
-     */
-    private boolean isEndingWithGame() {
-        return this.options.isHidden() && !this.windowPointer.isInputDriven();
-    }
-
-    /**
-     * @return {@code true} if the client time is held by a control ({@link GameStage#isClockHeld()}), {@code false} otherwise
-     */
-    private boolean isClockHeld() {
-        ClientControl control = this.requireSceneClient().findControl();
-
-        return control != null && control.getStage().isClockHeld();
     }
 
     /**
@@ -8450,7 +8430,7 @@ public final class Main implements PresentationSink {
 
         LOGGER.info("RESTART GAME: " + restarted);
 
-        this.gameListener.onGameLeft();
+        this.reportGameLeft();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -8762,7 +8742,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        if (this.isEndingWithGame()) {
+        if (this.runPacing.isEndingWithGame()) {
             this.endLiveGame();
 
             return;
@@ -8812,7 +8792,7 @@ public final class Main implements PresentationSink {
         }
 
         // A hidden run without an input script or a control ends with its game; the other hidden runs continue to the score screen.
-        if (this.isEndingWithGame()) {
+        if (this.runPacing.isEndingWithGame()) {
             this.endLiveGame();
 
             return;
@@ -9141,8 +9121,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Closes the running session and its interface; the glue draws the window again. A session that the game listener retains
-     * ({@link ClientGameListener#retainSession}) is not closed.
+     * Closes the interface of the running session and passes the session to the game listener, which closes it
+     * ({@link ClientGameListener#takeSession}); the glue draws the window again.
      */
     private void closeSessionForGlue() {
         // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
@@ -9161,20 +9141,29 @@ public final class Main implements PresentationSink {
 
         ClientSession finishedSession = this.session;
 
-        this.gameListener.onGameLeft();
+        this.reportGameLeft();
 
         if (finishedSession != null) {
             this.copyGlobalState(finishedSession);
-
-            if (!this.gameListener.retainSession(finishedSession)) {
-                finishedSession.close();
-            }
+            this.gameListener.takeSession(finishedSession);
         }
 
         this.session = null;
 
         if (this.clientContext != null) {
             this.clientContext.getMusic().fadeOut();
+        }
+    }
+
+    /**
+     * Reports to the game listener that the loaded game is left ({@link ClientGameListener#onGameLeft}). Does nothing if the game was reported as
+     * left before or no game was loaded.
+     */
+    private void reportGameLeft() {
+        if (this.gameReported) {
+            this.gameReported = false;
+
+            this.gameListener.onGameLeft();
         }
     }
 

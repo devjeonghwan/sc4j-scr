@@ -714,6 +714,14 @@ final class ClientSessionTest {
         return stateDigests;
     }
 
+    private static @NotNull SessionFailure requireFailure(@NotNull ClientSession session) {
+        SessionFailure failure = session.findFailure();
+
+        Assertions.assertNotNull(failure, session.getStatus());
+
+        return failure;
+    }
+
     @TempDir
     @Nullable Path temporaryDirectory;
 
@@ -1542,7 +1550,7 @@ final class ClientSessionTest {
             Assertions.assertTrue(session.hasPlaybackFailure());
             Assertions.assertFalse(session.canStep());
             Assertions.assertTrue(session.canSeekBackPastFailure(), session.getStatus());
-            Assertions.assertInstanceOf(IllegalStateException.class, session.findFailure());
+            Assertions.assertInstanceOf(IllegalStateException.class, requireFailure(session).getException());
 
             session.requestSeek(AFTER_FAILURE_FRAME);
 
@@ -1795,7 +1803,7 @@ final class ClientSessionTest {
 
             Assertions.assertTrue(completed < MAXIMUM_STOP_FRAMES, "the simulation stopped");
             Assertions.assertNotNull(session.getFailureBoundary(), session.getStatus());
-            Assertions.assertInstanceOf(UnsupportedOperationException.class, session.findFailure());
+            Assertions.assertInstanceOf(UnsupportedOperationException.class, requireFailure(session).getException());
 
             long lastFrame = session.getLastCompletedFrame();
 

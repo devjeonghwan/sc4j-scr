@@ -1230,34 +1230,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Describes the innermost cause of a stopping failure and logs its whole stack.
-     *
-     * @param failure the stopping failure
-     * @return the exception type, throwing method and message of the innermost cause
-     */
-    private static @NotNull String describeBoundary(@NotNull Throwable failure) {
-        Throwable cause = failure;
-
-        while (cause.getCause() != null && cause.getCause() != cause) {
-            cause = cause.getCause();
-        }
-
-        StackTraceElement[] trace = cause.getStackTrace();
-        String location = trace.length == 0 ? "" : " at " + trace[0].getClassName().substring(trace[0].getClassName().lastIndexOf('.') + 1) +
-                                                   "." + trace[0].getMethodName();
-        // The whole stack of the innermost cause; the returned line names only its top frame.
-        StringBuilder stack = new StringBuilder();
-
-        for (StackTraceElement element : trace) {
-            stack.append(System.lineSeparator()).append("    at ").append(element);
-        }
-
-        LOGGER.warning("SIMULATION STOP: " + cause + stack);
-
-        return cause.getClass().getSimpleName() + location + ": " + cause.getMessage();
-    }
-
-    /**
      * Reads the host clock in whole seconds, as {@code time(0)} returns it for the game seed, the cheat input's C runtime reseed
      * and the saved game commands.
      *
@@ -1381,9 +1353,10 @@ public final class ClientSession implements AutoCloseable {
      */
     private @Nullable SimulationWatchdog watchdog;
 
-    private @Nullable String playbackFailure;
-    private @Nullable String failureBoundary;
-    private @Nullable Throwable failure;
+    /**
+     * The failure that stopped the game, or {@code null} while none stopped it.
+     */
+    private @Nullable SessionFailure failure;
 
     private boolean playbackRequested;
     private @Nullable LiveGame liveGame;
@@ -1605,9 +1578,7 @@ public final class ClientSession implements AutoCloseable {
         this.hostTiming = null;
         this.watchdog   = null;
 
-        this.playbackFailure = null;
-        this.failureBoundary = null;
-        this.failure         = null;
+        this.failure = null;
 
         this.playbackRequested  = false;
         this.liveGame           = null;
@@ -2007,8 +1978,8 @@ public final class ClientSession implements AutoCloseable {
             return "Session closed.";
         }
 
-        if (this.playbackFailure != null) {
-            return this.playbackFailure;
+        if (this.failure != null) {
+            return this.failure.getStatus();
         }
 
         if (this.runtime != null) {
@@ -2039,7 +2010,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if a failure stopped the playback, {@code false} otherwise
      */
     public boolean hasPlaybackFailure() {
-        return this.playbackFailure != null;
+        return this.failure != null;
     }
 
     /**
@@ -2050,7 +2021,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if a seek back ends the playback failure, {@code false} otherwise
      */
     public boolean canSeekBackPastFailure() {
-        return !this.closed && this.playbackFailure != null && this.runtime != null && this.runtime.canSeekBackPastFailure();
+        return !this.closed && this.failure != null && this.runtime != null && this.runtime.canSeekBackPastFailure();
     }
 
     /**
@@ -2064,7 +2035,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the exception type, message and throwing method of the stopping failure, or {@code null} without failure
      */
     public @Nullable String getFailureBoundary() {
-        return this.failureBoundary;
+        return this.failure != null ? this.failure.getBoundary() : null;
     }
 
     /**
@@ -2072,7 +2043,7 @@ public final class ClientSession implements AutoCloseable {
      *
      * @return the failure, or {@code null} if no failure stopped the game
      */
-    public @Nullable Throwable findFailure() {
+    public @Nullable SessionFailure findFailure() {
         return this.failure;
     }
 
@@ -2087,7 +2058,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if playback consumed its final frame without failure, {@code false} otherwise
      */
     public boolean isFinished() {
-        return this.playbackFailure == null && this.runtime != null && this.runtime.getSession() != null && this.runtime.getSession().isFinished();
+        return this.failure == null && this.runtime != null && this.runtime.getSession() != null && this.runtime.getSession().isFinished();
     }
 
     /**
@@ -2129,7 +2100,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if the established replay can attempt another frame, {@code false} otherwise
      */
     public boolean canStep() {
-        return !this.closed && this.playbackFailure == null && this.runtime != null &&
+        return !this.closed && this.failure == null && this.runtime != null &&
                this.runtime.getSession() != null && !this.runtime.getSession().isFinished() && !this.runtime.getSession().isEnded();
     }
 
@@ -3575,7 +3546,7 @@ public final class ClientSession implements AutoCloseable {
     public int updatePausedReplay(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
         ReplaySession replaySession = this.findReplaySession();
 
-        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded() || !this.replayPaused) {
+        if (this.closed || this.failure != null || replaySession == null || replaySession.isEnded() || !this.replayPaused) {
             return 0;
         }
 
@@ -3619,7 +3590,7 @@ public final class ClientSession implements AutoCloseable {
 
         boolean back = frame < replaySession.getLastCompletedFrame();
 
-        if (this.playbackFailure != null && !(back && this.canSeekBackPastFailure())) {
+        if (this.failure != null && !(back && this.canSeekBackPastFailure())) {
             return;
         }
 
@@ -3651,10 +3622,8 @@ public final class ClientSession implements AutoCloseable {
         }
 
         // The restore before the failed game loop ended the runtime's failure.
-        if (this.playbackFailure != null && current.getFailure() == null) {
-            this.playbackFailure = null;
-            this.failureBoundary = null;
-            this.failure         = null;
+        if (this.failure != null && current.getFailure() == null) {
+            this.failure = null;
         }
 
         if (back) {
@@ -3757,7 +3726,7 @@ public final class ClientSession implements AutoCloseable {
 
         int ran = this.updatePlayer(0, () -> true);
 
-        if (this.playbackFailure != null) {
+        if (this.failure != null) {
             this.cancelSeek();
         }
 
@@ -3813,7 +3782,7 @@ public final class ClientSession implements AutoCloseable {
 
             this.followLoop();
 
-            boolean runs = this.playbackFailure == null && tickGate.getAsBoolean();
+            boolean runs = this.failure == null && tickGate.getAsBoolean();
 
             if (runs && loopWatchdog != null) {
                 loopWatchdog.begin(this.state.getCurrentFrame());
@@ -4029,15 +3998,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Stores the failure that stopped the game, its message and its boundary ({@link #describeBoundary}).
+     * Stores the failure that stopped the game and logs the stack of its innermost cause.
      *
-     * @param place     the step that failed, the first part of the stored message
+     * @param place     the step that failed, the first part of the status ({@link #getStatus()})
      * @param exception the failure
      */
     private void retainFailure(@NotNull String place, @NotNull Throwable exception) {
-        this.playbackFailure = place + ": " + exception.getMessage();
-        this.failureBoundary = describeBoundary(exception);
-        this.failure         = exception;
+        SessionFailure retained = new SessionFailure(place, exception);
+
+        LOGGER.warning("SIMULATION STOP: " + retained.describeStack());
+
+        this.failure = retained;
     }
 
     /**
@@ -4094,8 +4065,6 @@ public final class ClientSession implements AutoCloseable {
     private void clearRestartState() {
         this.replayPaused      = false;
         this.pausedMode        = PLAYING_TIMING_MODE;
-        this.playbackFailure   = null;
-        this.failureBoundary   = null;
         this.failure           = null;
         this.selectedPlacement = null;
     }

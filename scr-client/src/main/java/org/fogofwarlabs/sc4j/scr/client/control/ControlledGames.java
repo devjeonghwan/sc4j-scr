@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.client.ClientGameListener;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
+import org.fogofwarlabs.sc4j.scr.client.SessionFailure;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,8 +46,11 @@ public final class ControlledGames implements ClientGameListener {
      */
     private @Nullable ClientSession session;
     /**
-     * Whether {@link #session} is the session of the running game. This instance closes the session of a left game if
-     * the client did not close it.
+     * Whether this instance owns {@link #session} and must close it ({@link #takeSession}).
+     */
+    private boolean sessionOwned;
+    /**
+     * Whether {@link #session} is the session of the running game.
      */
     private boolean running;
     /**
@@ -63,9 +66,10 @@ public final class ControlledGames implements ClientGameListener {
     private ControlledGames(@NotNull GameStage stage) {
         this.stage = stage;
 
-        this.session = null;
-        this.running = false;
-        this.ended   = false;
+        this.session      = null;
+        this.sessionOwned = false;
+        this.running      = false;
+        this.ended        = false;
     }
 
     /**
@@ -92,16 +96,15 @@ public final class ControlledGames implements ClientGameListener {
     /**
      * Called after a game was loaded, before its first tick. A previous game was left before ({@link #onGameLeft}).
      * <p>
-     * Closes the session of the last game and shows the loaded one. Reports the end of a game that failed at its start.
+     * Closes the owned session of the last game and shows the loaded one. Reports the end of a game that failed at its start.
      *
      * @param session the session of the game, which can have failed at its start ({@link ClientSession#findFailure()})
      */
     @Override
     public void onGameLoaded(@NotNull ClientSession session) {
-        Throwable failure = session.findFailure();
+        SessionFailure failure = session.findFailure();
 
-        this.onGameLeft();
-        this.closeLastSession();
+        this.closeOwnedSession();
 
         this.session = session;
         this.running = true;
@@ -110,7 +113,7 @@ public final class ControlledGames implements ClientGameListener {
         this.show(session);
 
         if (failure != null) {
-            this.end(ScrSimulationEndUtils.createFailure(session, failure, ScrSimulationEndUtils.START_PHASE));
+            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.START_PHASE));
         }
     }
 
@@ -139,30 +142,24 @@ public final class ControlledGames implements ClientGameListener {
      */
     @Override
     public void onGameUpdated(@NotNull ClientSession session) {
-        Throwable failure = session.findFailure();
+        SessionFailure failure = session.findFailure();
 
         if (failure != null) {
-            this.end(ScrSimulationEndUtils.createFailure(session, failure, ScrSimulationEndUtils.TICK_PHASE));
+            this.end(ScrSimulationEndUtils.createFailure(failure, ScrSimulationEndUtils.TICK_PHASE));
         }
     }
 
     /**
      * Called when a due tick did not run because the game stopped: at the end of a replay, after a Restart Game command or after a failure.
      * <p>
-     * Reports the end of a replay and leaves a game that restarts. A failure is reported after the ticks of the pass ({@link #onGameUpdated}).
+     * Reports the end of a replay. A failure is reported after the ticks of the pass ({@link #onGameUpdated}).
      *
      * @param session the session of the stopped game
      */
     @Override
     public void onGameStopped(@NotNull ClientSession session) {
-        if (session.findFailure() != null) {
-            return;
-        }
-
-        if (!session.isLive() && (session.isFinished() || session.isEnded())) {
+        if (session.findFailure() == null && !session.isLive() && (session.isFinished() || session.isEnded())) {
             this.end(ScrSimulationEndUtils.createFinishedReplay(session.getLastCompletedFrame()));
-        } else if (session.getEnd() == GameEnd.RESTART) {
-            this.onGameLeft();
         }
     }
 
@@ -177,8 +174,8 @@ public final class ControlledGames implements ClientGameListener {
     }
 
     /**
-     * Called before the session of the running game is closed, except when the client closes ({@link #onClientClosed}). Can be called more than
-     * once for a game, and without one.
+     * Called once for each loaded game ({@link #onGameLoaded}), when the client leaves it: at the return to the menus, after a Restart Game
+     * command, when the next game is loaded or its load failed, and when the client closes. The session of the game is still open.
      */
     @Override
     public void onGameLeft() {
@@ -188,53 +185,49 @@ public final class ControlledGames implements ClientGameListener {
     }
 
     /**
-     * Called when a game could not be loaded.
+     * Called when a game could not be loaded. A previous game was left before ({@link #onGameLeft}).
      *
      * @param failure the exception of the load
      */
     @Override
     public void onLoadFailed(@NotNull Throwable failure) {
-        this.onGameLeft();
-
         this.ended = false;
 
         this.end(ScrSimulationEndUtils.createLoadFailure(failure));
     }
 
     /**
-     * Called when the client no longer uses the session of a game that it left for the menus. A listener that retains the session closes it.
+     * Passes the ownership of a session to the listener when the client returns to the menus. The client no longer uses the session, and the
+     * listener must close it.
      * <p>
-     * Retains the session of a game without a network and stops its sound effects.
+     * Stops the sound effects of the session and keeps it open until the next game is loaded or the client closes. The session of a network game
+     * is closed at once.
      *
-     * @param session the session
-     * @return {@code true} if the listener retains the session, {@code false} if the client closes it
+     * @param session the open session
      */
     @Override
-    public boolean retainSession(@NotNull ClientSession session) {
+    public void takeSession(@NotNull ClientSession session) {
         if (session.isNetworkGame()) {
-            return false;
+            session.close();
+
+            return;
         }
 
-        if (session != this.session) {
-            this.closeLastSession();
-        }
+        this.closeOwnedSession();
 
         session.stopSoundEffects();
 
-        this.session = session;
-
-        return true;
+        this.session      = session;
+        this.sessionOwned = true;
     }
 
     /**
-     * Called when the client closes, before it closes the session of the running game.
-     * <p>
-     * Leaves the running game and closes the session of the last one.
+     * Called when the client closes, after the running game was left ({@link #onGameLeft}). The client closes the session of that game after the
+     * call. The listener must close the session it took ({@link #takeSession}).
      */
     @Override
     public void onClientClosed() {
-        this.onGameLeft();
-        this.closeLastSession();
+        this.closeOwnedSession();
     }
 
     private void show(@NotNull ClientSession shown) {
@@ -254,13 +247,14 @@ public final class ControlledGames implements ClientGameListener {
         }
     }
 
-    private void closeLastSession() {
-        ClientSession last = this.session;
+    private void closeOwnedSession() {
+        ClientSession owned = this.session;
 
-        if (last != null) {
-            last.close();
+        if (owned != null && this.sessionOwned) {
+            this.session      = null;
+            this.sessionOwned = false;
+
+            owned.close();
         }
-
-        this.session = null;
     }
 }

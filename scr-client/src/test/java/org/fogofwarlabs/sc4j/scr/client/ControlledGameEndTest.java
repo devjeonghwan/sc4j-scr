@@ -253,10 +253,11 @@ final class ControlledGameEndTest {
             scenario.getMain().playback.requestSeek(SEEK_FRAME);
             scenario.runFrames(() -> scenario.getControl().findEnd() != null);
 
-            Throwable failure = session.findFailure();
+            SessionFailure failure = session.findFailure();
 
             Assertions.assertNotNull(failure);
-            Assertions.assertEquals(failure.getMessage(), requireEnd(scenario).getMessage());
+            Assertions.assertEquals(failure.getException().getMessage(), requireEnd(scenario).getMessage());
+            Assertions.assertEquals(failure.getBoundary(), requireEnd(scenario).getDetails().get(ScrSimulationEndUtils.BOUNDARY_DETAIL));
             Assertions.assertEquals(ScrSimulationEndUtils.TICK_PHASE, requireEnd(scenario).getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
         }
     }
