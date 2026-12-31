@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  */
 final class DisconnectResultTest {
     @ParameterizedTest
-    @CsvSource({"2,1,HALF_DROPPED", "8,4,HALF_DROPPED", "1,1,LEFT_SESSION", "3,2,LEFT_SESSION", "3,1,", "8,0,"})
+    @CsvSource({"2,1,HALF_DROPPED", "8,4,HALF_DROPPED", "1,1,DISCONNECTED", "3,2,DISCONNECTED", "3,1,", "8,0,"})
     void decide_should_compare_the_responding_players_with_the_stalled_ones(int present, int stalled, @Nullable DisconnectResult result) {
         Assertions.assertEquals(result, DisconnectResult.decide(present, stalled));
     }

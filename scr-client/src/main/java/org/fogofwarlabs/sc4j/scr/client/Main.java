@@ -3715,8 +3715,8 @@ public final class Main implements PresentationSink {
         }
 
         if (this.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
-            // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
-            // the disconnected box leads to the score screen.
+            // The local player is no longer in the network session (the others or a faulty turn dropped it): the game runs no further frame,
+            // and the disconnected box leads to the score screen.
             this.openDisconnectedBox();
             this.playback.resetClock();
 
@@ -8480,10 +8480,10 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        int outcome = current.getLiveOutcome();
-        boolean draw = outcome == TriggerPlayerResults.DRAW;
-
-        this.openOutcomeBox(current, outcome == TriggerPlayerResults.VICTORY || draw, draw, false);
+        this.openOutcomeBox(current,
+                            current.getLiveOutcome() == ScrTriggerContext.OUTCOME_VICTORY_SCREEN,
+                            current.findLocalResult() == LocalResult.DRAW,
+                            current.isDisconnected());
     }
 
     /**
@@ -8507,7 +8507,7 @@ public final class Main implements PresentationSink {
      * @param current      the live session
      * @param victory      whether to open the victory box instead of the defeat box
      * @param draw         whether the local result is a draw
-     * @param disconnected whether the game ended because the local player is no longer in the network session
+     * @param disconnected whether the local player is disconnected from the others
      */
     private void openOutcomeBox(@NotNull ClientSession current, boolean victory, boolean draw, boolean disconnected) {
         this.outcomeVictory = victory;
@@ -8669,7 +8669,7 @@ public final class Main implements PresentationSink {
         int lastFrame = (int) Math.max(0, this.requireSession().getLastCompletedFrame());
         long seconds = Integer.toUnsignedLong(TimerTextUtils.calculateElapsedSeconds(lastFrame, GameSpeed.FASTEST_DURATION));
 
-        boolean victory = this.outcomeVictory;
+        boolean victory = this.requireSession().isLive() ? this.requireSession().findLocalResult() == LocalResult.VICTORY : this.outcomeVictory;
         boolean multiplayer = this.requireSession().isNetworkGame();
 
         String computerName = multiplayer && this.consoleView != null ? this.consoleView.getNetworkText("strCOMPUTER")
@@ -8715,7 +8715,7 @@ public final class Main implements PresentationSink {
             score.setWatchedReplay(written);
         }
 
-        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, victory)
+        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, this.outcomeVictory)
                                     .withScore(score, new GlueResume.ReplaySaver() {
                                         /**
                                          * Returns the folder the dialog lists and writes into.

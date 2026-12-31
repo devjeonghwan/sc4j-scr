@@ -100,13 +100,6 @@ public interface NetworkProvider extends AutoCloseable {
     }
 
     /**
-     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
-     */
-    default boolean isLocalOffline() {
-        return false;
-    }
-
-    /**
      * Sets the password of the games this network hosts from now on and of the game {@link #connect} joins next: a hosted game with a
      * password is private, and a private game's host refuses a joiner without its password. A network without private games ignores it.
      *

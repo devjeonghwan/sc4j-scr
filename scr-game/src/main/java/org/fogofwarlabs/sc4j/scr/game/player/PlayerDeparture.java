@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
@@ -80,7 +79,7 @@ public final class PlayerDeparture {
             throw Exceptions.newUnsupportedOperationException("Alliance commands require player relations.");
         }
 
-        if (!this.areAlliancesAllowed()) {
+        if (!this.game.areAlliancesAllowed()) {
             return;
         }
 
@@ -167,18 +166,7 @@ public final class PlayerDeparture {
             return true;
         }
 
-        return this.areAlliancesAllowed();
-    }
-
-    /**
-     * Tests the game options of the alliance and vision commands and of the chat recipient's start: a game without recorded options allows no
-     * alliances.
-     *
-     * @return {@code true} if the game options allow alliances, {@code false} otherwise
-     */
-    boolean areAlliancesAllowed() {
-        return this.game.getGameSettings() instanceof ReplaySettings settings &&
-               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
+        return this.game.areAlliancesAllowed();
     }
 
 
@@ -371,7 +359,7 @@ public final class PlayerDeparture {
      * @return {@code true} if a player of the force is in the session, {@code false} otherwise and outside team games
      */
     private boolean isForceInSession(@NotNull Player leaver) {
-        if (!(this.game.getGameSettings() instanceof ReplaySettings settings) || settings.getTeamsEnabled() == 0) {
+        if (!this.game.isTeamGame()) {
             return false;
         }
 

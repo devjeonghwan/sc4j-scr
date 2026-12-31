@@ -157,6 +157,10 @@ final class PlayerDepartureTest {
      */
     private static final int ALLIES_OFF = 0;
     /**
+     * The teams option of a team game.
+     */
+    private static final int TEAMS_ON = 1;
+    /**
      * The tournament option value of a tournament game.
      */
     private static final int TOURNAMENT_ON = 1;
@@ -363,6 +367,33 @@ final class PlayerDepartureTest {
                 Assertions.assertEquals(1, storage[GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET]);
                 Assertions.assertEquals(marked ? 1 : 0, storage[DROPPED_PLAYERS_OFFSET + PARTNER], replayPlayback + " " + reason);
             }
+        }
+    }
+
+    @Test
+    void leave_session_should_keep_a_dropped_player_unmarked_while_its_force_is_in_the_session_only_in_a_multiplayer_game() {
+        for (boolean multiplayer : new boolean[]{true, false}) {
+            Game game = createRelationsGame(false, ALLIES_ON, TOURNAMENT_OFF, PlayerTypes.HUMAN);
+            GameContext context = game.getGameContext();
+
+            game.setGameSettings(new ReplaySettings(0, 0, 0, 0, 0, 0, 0, 0, ALLIES_ON, TEAMS_ON, 0, 0, 0, 0, 0,
+                                                    new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                if (game.getPlayerTable().getPlayer(slot) == null) {
+                    game.getPlayerTable().setPlayer(slot, new Player(slot, slot, PlayerTypes.NONE, PLAYER_RACE, PLAYER_TEAM + 1));
+                }
+            }
+
+            if (!multiplayer) {
+                game.setTriggerContext(new ScrTriggerContext());
+            }
+
+            context.setSessionPlayers(new int[]{ISSUER, PARTNER});
+            context.removeSessionPlayer(PARTNER);
+            game.getPlayerDeparture().leaveSession(game.getPlayerTable().requirePlayer(PARTNER), PARTNER, DROP_REASON, INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(multiplayer ? 0 : 1, context.getContextStorage()[DROPPED_PLAYERS_OFFSET + PARTNER], "multiplayer " + multiplayer);
         }
     }
 

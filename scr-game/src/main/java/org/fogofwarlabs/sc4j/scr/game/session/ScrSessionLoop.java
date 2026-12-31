@@ -655,13 +655,13 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
             this.game.getGameContext().setDisconnectResult(result);
         }
 
-        if (result != DisconnectResult.LEFT_SESSION) {
+        if (result != DisconnectResult.DISCONNECTED) {
             for (int playerId : faulty) {
                 this.dropped[playerId] = true;
             }
         }
 
-        if (result == DisconnectResult.LEFT_SESSION || faulty.contains(this.peerIds.getLocalPlayerId())) {
+        if (result == DisconnectResult.DISCONNECTED || faulty.contains(this.peerIds.getLocalPlayerId())) {
             this.holdAction(this.liveGame::dropFromSession);
         }
     }

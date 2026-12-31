@@ -75,7 +75,7 @@ public final class ChatRecipients {
 
         if (this.game.getLocalVision().isObserver()) {
             recipient = RECIPIENT_OBSERVERS;
-        } else if ((topVersusBottom || this.game.isTeamGame()) && !this.game.isReplayPlayback() && this.game.getPlayerDeparture().areAlliancesAllowed()) {
+        } else if ((topVersusBottom || this.game.isTeamGame()) && !this.game.isReplayPlayback() && this.game.areAlliancesAllowed()) {
             recipient = RECIPIENT_ALLIES;
         }
 

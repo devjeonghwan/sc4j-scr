@@ -4,7 +4,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * How a drop of stalled session members ended, as the game context keeps it. The players that respond decide: the stalled players leave while
- * at least half of the players respond, and the local player leaves otherwise.
+ * at least half of the players respond, and the local player is disconnected from the others otherwise.
  */
 public enum DisconnectResult {
     /**
@@ -12,9 +12,9 @@ public enum DisconnectResult {
      */
     HALF_DROPPED(1),
     /**
-     * Fewer players respond than stall; the local player left the session.
+     * Fewer players respond than stall; the local player is disconnected from the others.
      */
-    LEFT_SESSION(2);
+    DISCONNECTED(2);
 
     /**
      * Decides how a drop ends.
@@ -30,7 +30,7 @@ public enum DisconnectResult {
             return HALF_DROPPED;
         }
 
-        return responsive < stalled ? LEFT_SESSION : null;
+        return responsive < stalled ? DISCONNECTED : null;
     }
 
 

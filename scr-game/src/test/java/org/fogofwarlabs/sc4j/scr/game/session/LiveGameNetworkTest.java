@@ -16,9 +16,11 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.test.LockstepMapGameScenario;
@@ -367,9 +369,14 @@ final class LiveGameNetworkTest {
 
                 LiveSessionScenario.runIterations(game, live, SCHEDULED_FRAMES, SCHEDULED_FRAMES);
 
-                DisconnectResult expected = network ? DisconnectResult.HALF_DROPPED : DisconnectResult.LEFT_SESSION;
+                DisconnectResult expected = network ? DisconnectResult.HALF_DROPPED : DisconnectResult.DISCONNECTED;
 
                 Assertions.assertEquals(expected.getValue(), context[DISCONNECT_RESULT_OFFSET]);
+
+                if (!network) {
+                    Assertions.assertEquals(LocalResult.DISCONNECTED, game.findLocalResult(live.getGame()));
+                }
+
                 Assertions.assertEquals(network ? List.of(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID)) : List.of(), transport.dropped);
                 Assertions.assertEquals(2 * SCHEDULED_FRAMES, live.getGame().getCurrentFrame());
             }
@@ -637,6 +644,17 @@ final class LiveGameNetworkTest {
                 Assertions.assertEquals(1, history.getFirst().getPlayerId());
                 Assertions.assertEquals(STOP_COMMAND_TYPE, history.getFirst().getTypeId());
             }
+
+            Game game = scenario.getGame(0);
+            LiveGame live = scenario.getLiveGame(0);
+
+            game.getGameContext().setDisconnectResult(DisconnectResult.DISCONNECTED);
+
+            Assertions.assertEquals(LocalResult.DEFEAT, live.findLocalResult(game), "a drop does not count with the map settings");
+
+            game.getPlayerTable().requirePlayer(live.getLocalPlayer()).setVictoryState(Player.VICTORY_STATE_VICTORY);
+
+            Assertions.assertEquals(LocalResult.VICTORY, live.findLocalResult(game));
         }
     }
 }

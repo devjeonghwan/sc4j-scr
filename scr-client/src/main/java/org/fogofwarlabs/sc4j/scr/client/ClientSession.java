@@ -2670,6 +2670,21 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the result of the game for the local player ({@link LiveGame#findLocalResult})
+     * @throws IllegalStateException if this session has no live game
+     */
+    public @NotNull LocalResult findLocalResult() {
+        return this.requireLiveGame().findLocalResult(this.state);
+    }
+
+    /**
+     * @return {@code true} if the last drop of stalled players disconnected the local player from the others ({@link DisconnectResult#DISCONNECTED}), {@code false} otherwise
+     */
+    public boolean isDisconnected() {
+        return this.state.getGameContext().getDisconnectResult() == DisconnectResult.DISCONNECTED.getValue();
+    }
+
+    /**
      * @return the running game's trigger local player, or {@code -1} before startup
      */
     public int getTriggerLocalPlayer() {
@@ -2832,8 +2847,7 @@ public final class ClientSession implements AutoCloseable {
     public boolean areAlliancesAllowed() {
         this.requireLiveGame();
 
-        return this.state.getGameSettings() instanceof ReplaySettings settings &&
-               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
+        return this.state.areAlliancesAllowed();
     }
 
     /**

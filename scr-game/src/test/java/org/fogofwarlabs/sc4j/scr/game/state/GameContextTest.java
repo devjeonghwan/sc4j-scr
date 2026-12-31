@@ -231,13 +231,14 @@ final class GameContextTest {
 
         context.setPlayerDropped(PLAYER);
         context.setPlayerDropped(OBSERVER);
-        context.setDisconnectResult(DisconnectResult.LEFT_SESSION);
+        context.setDisconnectResult(DisconnectResult.DISCONNECTED);
         context.setRaceChoices(choices);
         context.setMusicTrack(MUSIC_TRACK);
 
         Assertions.assertArrayEquals(new byte[]{0, 1, 0, 0, 0, 0, 0, 0},
                                      Arrays.copyOfRange(storage, DROPPED_PLAYERS_OFFSET, DROPPED_PLAYERS_OFFSET + PlayerTable.PLAYABLE_PLAYER_SLOTS));
-        Assertions.assertEquals(DisconnectResult.LEFT_SESSION.getValue(), storage[DISCONNECT_RESULT_OFFSET]);
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED.getValue(), storage[DISCONNECT_RESULT_OFFSET]);
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED.getValue(), context.getDisconnectResult());
         Assertions.assertArrayEquals(choices, Arrays.copyOfRange(storage, RACE_CHOICES_OFFSET, RACE_CHOICES_OFFSET + choices.length));
         Assertions.assertEquals(MeleeGameSetup.NO_RACE_CHOICE, storage[RACE_CHOICES_OFFSET + choices.length]);
         Assertions.assertEquals(MUSIC_TRACK, context.getMusicTrack());

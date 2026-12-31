@@ -467,4 +467,34 @@ final class ProviderSessionTest {
         Assertions.assertEquals(1, event.getPlayerId());
         Assertions.assertEquals(UNKNOWN_ID, departed.getId());
     }
+
+    @Test
+    void drop_other_players_marks_them_departed_without_sending_and_keeps_the_local_player() {
+        Network network = new Network();
+
+        Assertions.assertEquals(0, network.host.dropOtherPlayers(LEAVE_REASON), "no game is in progress");
+
+        network.joinClients();
+
+        ProviderPeer dropped = network.host.getPeers().getFirst();
+        int expectedTurn = dropped.getChannel(ProviderPacket.TURN).getExpectedSequence();
+        int sent = network.fromHost.size();
+
+        Assertions.assertEquals(1, network.host.dropOtherPlayers(LEAVE_REASON));
+        Assertions.assertEquals(sent, network.fromHost.size());
+        Assertions.assertEquals(HOST_ID, network.host.getLocalId());
+        Assertions.assertEquals(FLAG_DEPARTED, dropped.getFlags() & FLAG_DEPARTED);
+        Assertions.assertEquals(expectedTurn, dropped.getDepartureTurn());
+        Assertions.assertEquals(LEAVE_REASON, dropped.getDepartureReason());
+
+        network.host.pollEvent();
+        network.host.receiveTurns(0, PLAYER_COUNT, 0);
+
+        ProviderSession.Event event = network.host.pollEvent();
+
+        Assertions.assertNotNull(event);
+        Assertions.assertEquals(EVENT_PLAYER_LEFT, event.getType());
+        Assertions.assertEquals(JOINER_ID, event.getPlayerId());
+        Assertions.assertEquals(0, network.host.dropOtherPlayers(LEAVE_REASON), "the host is alone");
+    }
 }

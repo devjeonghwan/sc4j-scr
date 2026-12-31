@@ -327,6 +327,32 @@ final class ScrSessionLoopTest {
     }
 
     @Test
+    void a_faulty_majority_ends_the_session_of_every_peer_as_disconnected() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            SessionMapGameScenario scenario = start(gameData, new int[]{0, 2, 1}, GAME_NAME);
+
+            scenario.runTicks(LEAVE_TICK);
+            scenario.getLiveGame(1).getOutgoingTurn().writeByte(0, 0);
+            scenario.getLiveGame(2).getOutgoingTurn().writeByte(0, 0);
+            scenario.runTicks(LAST_TICK);
+
+            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                LiveGame live = scenario.getLiveGame(peer);
+                PeerDeparture departure = live.getLocalDeparture();
+
+                Assertions.assertTrue(scenario.isEnded(peer), "peer " + peer);
+                Assertions.assertEquals(GameEnd.LEFT_NETWORK, scenario.getGame(peer).getEnd(), "peer " + peer);
+                Assertions.assertNotNull(departure, "peer " + peer);
+                Assertions.assertEquals(LiveGame.DROP_REASON, departure.getReason(), "peer " + peer);
+                Assertions.assertEquals(DisconnectResult.DISCONNECTED.getValue(),
+                                        readContext(scenario, peer, DISCONNECT_RESULT_OFFSET),
+                                        "peer " + peer);
+                Assertions.assertEquals(LocalResult.DISCONNECTED, live.findLocalResult(scenario.getGame(peer)), "peer " + peer);
+            }
+        }
+    }
+
+    @Test
     void a_pause_and_its_resume_hold_every_peer_at_the_same_ticks() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{1, 0}, GAME_NAME);

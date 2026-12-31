@@ -41,6 +41,7 @@ final class LanTurnTransportTest {
     private static final int CLOCK_BASE = 10_000_000;
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
+    private static final int SECOND_JOINER_PLAYER = 2;
     private static final int MAXIMUM_PLAYERS = 3;
     private static final int JOIN_STEPS = 20;
 
@@ -176,14 +177,12 @@ final class LanTurnTransportTest {
     }
 
     /**
-     * A network whose local machine is offline or not and whose connections to the participants are in one state, without games or sockets.
+     * A network without games or sockets whose connections to the participants are in one state.
      */
-    private static final class OfflineNetwork implements NetworkProvider {
-        private boolean offline;
+    private static final class IdleNetwork implements NetworkProvider {
         private @NotNull ConnectionState connectionState;
 
-        private OfflineNetwork() {
-            this.offline         = false;
+        private IdleNetwork() {
             this.connectionState = ConnectionState.CONNECTED;
         }
 
@@ -227,14 +226,6 @@ final class LanTurnTransportTest {
         @Override
         public @Nullable LinkFailure getFailure() {
             return null;
-        }
-
-        /**
-         * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
-         */
-        @Override
-        public boolean isLocalOffline() {
-            return this.offline;
         }
 
         /**
@@ -496,6 +487,29 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(0, getCountdownSeconds(transport));
     }
 
+    private int countWaitingDatagrams() {
+        return this.inboxes.values().stream().mapToInt(ArrayDeque::size).sum();
+    }
+
+    /**
+     * Checks that the host is still in its session and completes its next turn without another player.
+     *
+     * @param transport the host's transport, the departures of the others taken
+     */
+    private void assertHostPlaysAlone(@NotNull LanTurnTransport transport) {
+        Assertions.assertEquals(HOST_PLAYER, this.host.getLocalId());
+        Assertions.assertFalse(transport.hasLeft());
+        Assertions.assertNull(transport.findLocalDeparture());
+
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertEquals(List.of(HOST_PLAYER), turns.stream().map(turn -> turn.getPeer().getNumber()).toList());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+    }
+
 
     @Test
     void silent_peer_is_waited_for_then_dropped_and_leaves_the_game() {
@@ -570,7 +584,7 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void drop_press_of_a_responding_minority_leaves_the_game() {
+    void drop_press_of_a_responding_minority_drops_the_others_locally_and_the_game_goes_on() {
         this.joinClients();
         this.joinSecondClient();
 
@@ -580,47 +594,32 @@ final class LanTurnTransportTest {
 
         this.waitForSilentJoiners(transport, List.of(this.joiner, this.secondJoiner));
 
-        Assertions.assertNull(transport.findLocalDeparture());
+        int waiting = this.countWaitingDatagrams();
 
-        // One of three players responds: the press leaves instead of dropping the two others.
+        // One of three players responds: the press disconnects it from the two others.
         transport.dropWaitingPeers();
 
-        PeerDeparture departure = transport.findLocalDeparture();
-
-        Assertions.assertNotNull(departure);
-        Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
-        Assertions.assertSame(NetworkPeerUtils.getPeer(HOST_PLAYER), departure.getPeer());
-        Assertions.assertTrue(transport.hasLeft());
+        Assertions.assertEquals(waiting, this.countWaitingDatagrams(), "the drop sends nothing");
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
 
         for (ProviderPeer peer : this.host.getPeers()) {
-            Assertions.assertEquals(0, peer.getFlags() & FLAG_DEPARTED, "the others are not dropped");
+            Assertions.assertEquals(FLAG_DEPARTED, peer.getFlags() & FLAG_DEPARTED);
+            Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), peer.getDepartureReason());
         }
-    }
 
-    @Test
-    void drop_press_while_the_local_network_is_offline_leaves_the_game(@TempDir @NotNull Path folder) {
-        this.joinClients();
+        List<PeerTurn> turns = transport.receiveTurns();
 
-        OfflineNetwork network = new OfflineNetwork();
+        Assertions.assertNotNull(turns);
+        Assertions.assertEquals(Set.of(HOST_PLAYER, JOINER_PLAYER, SECOND_JOINER_PLAYER),
+                                new HashSet<>(turns.stream().map(turn -> turn.getPeer().getNumber()).toList()));
 
-        try (LanClient client = openClient(network, folder)) {
-            LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
-
-            this.waitForSilentJoiners(transport, List.of(this.joiner));
-
-            // Offline, the responding half of a two-player game leaves instead of dropping the other player.
-            network.offline = true;
-
-            transport.dropWaitingPeers();
-
-            PeerDeparture departure = transport.findLocalDeparture();
-
-            Assertions.assertNotNull(departure);
-            Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-            Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
-            Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
+        for (PeerTurn turn : turns) {
+            if (turn.getPeer().getNumber() != HOST_PLAYER) {
+                Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turn.getTurn());
+            }
         }
+
+        this.assertHostPlaysAlone(transport);
     }
 
     @Test
@@ -644,26 +643,36 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void faulty_majority_of_a_step_makes_the_local_player_leave() {
+    void faulty_majority_of_a_step_drops_the_others_locally_and_the_game_goes_on() {
         this.joinClients();
 
         LanTurnTransport transport = this.receiveFirstTurns();
 
         transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER), NetworkPeerUtils.getPeer(HOST_PLAYER)));
 
-        PeerDeparture departure = transport.findLocalDeparture();
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
+        Assertions.assertEquals(FLAG_DEPARTED, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED);
 
-        Assertions.assertEquals(DisconnectResult.LEFT_SESSION, transport.takeDisconnectResult());
-        Assertions.assertNotNull(departure);
-        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
-        Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+
+        // A faulty turn of the player alone drops no one else.
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(HOST_PLAYER)));
+
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
+
+        this.assertHostPlaysAlone(transport);
     }
 
     @Test
     void native_wait_policy_counts_down_while_an_awaited_player_connects(@TempDir @NotNull Path folder) {
         this.joinClients();
 
-        OfflineNetwork network = new OfflineNetwork();
+        IdleNetwork network = new IdleNetwork();
 
         try (LanClient client = openClient(network, folder)) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
@@ -681,7 +690,7 @@ final class LanTurnTransportTest {
     void wait_policy_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap(@TempDir @NotNull Path folder) {
         this.joinClients();
 
-        OfflineNetwork network = new OfflineNetwork();
+        IdleNetwork network = new IdleNetwork();
 
         try (LanClient client = openClient(network, folder)) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);

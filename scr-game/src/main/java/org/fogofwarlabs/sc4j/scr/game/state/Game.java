@@ -1055,6 +1055,17 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * Tests whether the options of the running game allow alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}); a game without
+     * recorded options allows none.
+     *
+     * @return {@code true} if the game options allow alliances, {@code false} otherwise
+     */
+    public boolean areAlliancesAllowed() {
+        return this.gameSettings instanceof ReplaySettings settings &&
+               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
+    }
+
+    /**
      * @return {@code true} if the game option permits cheats, {@code false} otherwise
      */
     public boolean areCheatsEnabled() {

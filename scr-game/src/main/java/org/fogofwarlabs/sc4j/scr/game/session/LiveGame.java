@@ -1411,9 +1411,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         if (this.setup.isNetwork()) {
             game.getGameContext().setSessionPlayers(this.findSessionPlayerIds());
-        }
-
-        if (this.setup.isNetwork()) {
             game.getInterfaceLink().getMessageLines().setObserverNames(this.readObserverNameBytes());
         }
 
@@ -2401,7 +2398,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         if (departure != null) {
             // A participant the others dropped was among the fewer responding ones.
             if (departure.getKind() == DepartureKind.DROPPED && this.game != null) {
-                this.game.getGameContext().setDisconnectResult(DisconnectResult.LEFT_SESSION);
+                this.game.getGameContext().setDisconnectResult(DisconnectResult.DISCONNECTED);
             }
 
             this.endByLocalDeparture(departure, SESSION_LOG_LABEL);
@@ -2685,9 +2682,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.record(received, HUMAN_PLAYER_ID, currentFrame);
 
-        // The only player of the game is then the stalled one, and leaving the session of a single player changes nothing else.
+        // The only player of the game is then the stalled one, and no other player is there to drop.
         if (turnReceived && this.game != null && isFaultyTurn(received)) {
-            this.game.getGameContext().setDisconnectResult(DisconnectResult.LEFT_SESSION);
+            this.game.getGameContext().setDisconnectResult(DisconnectResult.DISCONNECTED);
         }
 
         this.onTurnStepExecuted();
@@ -2773,6 +2770,46 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         return this.localOutcome;
+    }
+
+    /**
+     * Finds the result of the game for the local player ({@link LocalResult#decide}).
+     * <p>
+     * The result of the last drop ({@link GameContext#getDisconnectResult()}) does not count in a multiplayer game that has a single human player
+     * or uses the map settings.
+     *
+     * @param game the game
+     * @return the local result
+     */
+    public @NotNull LocalResult findLocalResult(@NotNull Game game) {
+        int localPlayer = game.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
+        Player player = localPlayer >= 0 && localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS ? game.getPlayerTable().getPlayer(localPlayer) : null;
+        int victoryState = player == null ? Player.VICTORY_STATE_NONE : player.getVictoryState();
+        int disconnectResult = this.isDropCounted(game) ? game.getGameContext().getDisconnectResult() : 0;
+
+        return LocalResult.decide(victoryState, this.isLocalObserver(), disconnectResult);
+    }
+
+    /**
+     * Tests whether the result of a drop counts for the local result: always outside a multiplayer game, and in one with several human players
+     * that does not use the map settings.
+     */
+    private boolean isDropCounted(@NotNull Game game) {
+        ScrTriggerContext triggers = game.getTriggerContext();
+
+        if (triggers == null || triggers.getMultiplayerSession() == 0) {
+            return true;
+        }
+
+        int humans = 0;
+
+        for (int playerId = 0; playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerId++) {
+            if (this.playerSlots.getSlot(playerId) != PlayerSlots.NO_SLOT) {
+                humans++;
+            }
+        }
+
+        return humans != 1 && !this.setup.isUseMapSettings();
     }
 
     /**

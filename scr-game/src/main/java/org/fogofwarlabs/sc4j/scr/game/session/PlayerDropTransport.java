@@ -15,7 +15,7 @@ import java.util.List;
 public interface PlayerDropTransport {
     /**
      * Drops players after a turn step, together with those that do not respond. The players that respond decide
-     * ({@link DisconnectResult#decide}): with fewer of them than of the others the local player leaves instead.
+     * ({@link DisconnectResult#decide}): with fewer of them than of the others the local player is disconnected from the others instead.
      *
      * @param peers the players of the step whose turns were faulty, each peer the network player ID
      */

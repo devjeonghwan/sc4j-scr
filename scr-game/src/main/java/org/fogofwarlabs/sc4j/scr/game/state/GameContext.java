@@ -959,6 +959,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
+     * @return the unsigned value of the last drop's result ({@link DisconnectResult#getValue()}), {@code 0} for none
+     */
+    public int getDisconnectResult() {
+        return Byte.toUnsignedInt(this.contextStorage[DISCONNECT_RESULT_OFFSET]);
+    }
+
+    /**
      * @return the type-7 code constants, unknown until loaded from the installed executable
      */
     public @NotNull NativeCodeConstants getCodeConstants() {
