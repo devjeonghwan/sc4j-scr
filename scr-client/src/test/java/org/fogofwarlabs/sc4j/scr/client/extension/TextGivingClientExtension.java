@@ -5,11 +5,10 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrRunListener;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,10 +18,10 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * A client extension of the tests, named by the service file of the tests, that gives one keyed text in English and Korean, registers one command,
- * declares one launch option and creates no text presenter.
+ * A client and simulation extension of the tests, named by the service files of the tests, that gives one keyed text in English and Korean,
+ * registers one command, declares one launch option and creates no text presenter and no plugin.
  */
-public final class TextGivingClientExtension implements ScrClientExtension {
+public final class TextGivingClientExtension implements ScrClientExtension, ScrSimulationExtension {
     /**
      * The key of the text the extension gives.
      */
@@ -100,8 +99,9 @@ public final class TextGivingClientExtension implements ScrClientExtension {
     }
 
     /**
-     * Declares launch options of the mod behind the client's own ({@link ScrLaunchOptions#SCHEMA}), once, when the mod registers its client. The
-     * game and simulation extensions get their values when the client starts ({@link ScrRunListener#onClientStarted}).
+     * Declares launch options of the mod behind the client's own. The method is called when the mod registers its client and when the client
+     * reads the options, before the run opens as well, and returns the same options each time. The values reach every listener when the client
+     * starts ({@link #onClientStarted}).
      *
      * @return {@link #LAUNCH_OPTION}
      */

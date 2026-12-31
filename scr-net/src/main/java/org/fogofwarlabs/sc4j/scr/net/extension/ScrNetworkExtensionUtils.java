@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapDownloader;
@@ -11,21 +13,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.ServiceLoader;
 
 /**
- * Calls the {@link ScrNetworkExtension} implementations that the jar of the running mod names. They are found once per class loader, with the
- * class loader of {@link ScrNetworkExtension}, so a mod jar in its own class loader finds its own implementations.
+ * Calls the {@link ScrNetworkExtension} implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrNetworkExtensionUtils {
-    private static final @NotNull List<@NotNull ScrNetworkExtension> EXTENSIONS;
-
-    static {
-        EXTENSIONS = ServiceLoader.load(ScrNetworkExtension.class, ScrNetworkExtension.class.getClassLoader())
-                                  .stream()
-                                  .map(ServiceLoader.Provider::get)
-                                  .toList();
-    }
+    private static final @NotNull List<@NotNull ScrNetworkExtension> EXTENSIONS = ScrExtensionUtils.load(ScrNetworkExtension.class);
 
     /**
      * Creates the rules of the engine session the games of a network run on: the first rules an extension creates
@@ -102,15 +95,41 @@ public final class ScrNetworkExtensionUtils {
     }
 
     /**
-     * Tells whether an extension allows computers in the human slots of a Use Map Settings lobby
-     * ({@link ScrNetworkExtension#allowsComputersInHumanSlots()}).
+     * Finds the LAN join version of the running mod: the version of the extensions that give one ({@link ScrNetworkExtension#findJoinVersion()}).
      *
-     * @return {@code true} if an extension allows them, {@code false} otherwise
+     * @return the join version, or {@code null} if no extension gives one
+     * @throws IllegalStateException if two extensions give different versions
      */
-    public static boolean allowsComputersInHumanSlots() {
-        return EXTENSIONS.stream().anyMatch(ScrNetworkExtension::allowsComputersInHumanSlots);
+    public static @Nullable Integer findJoinVersion() {
+        return findJoinVersion(EXTENSIONS);
     }
 
+    /**
+     * Finds the LAN join version that extensions give ({@link ScrNetworkExtension#findJoinVersion()}).
+     *
+     * @param extensions the extensions
+     * @return the join version, or {@code null} if no extension gives one
+     * @throws IllegalStateException if two extensions give different versions
+     */
+    static @Nullable Integer findJoinVersion(@NotNull List<@NotNull ScrNetworkExtension> extensions) {
+        Integer found = null;
+
+        for (ScrNetworkExtension extension : extensions) {
+            Integer version = extension.findJoinVersion();
+
+            if (version == null) {
+                continue;
+            }
+
+            if (found != null && !found.equals(version)) {
+                throw Exceptions.newIllegalStateException("The network extensions give the LAN join versions {0} and {1}.", found, version);
+            }
+
+            found = version;
+        }
+
+        return found;
+    }
 
     private ScrNetworkExtensionUtils() {
     }

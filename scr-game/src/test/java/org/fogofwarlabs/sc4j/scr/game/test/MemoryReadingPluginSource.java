@@ -46,6 +46,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
 
         private long writes;
         private int addressSpaces;
+        private int closes;
 
         /**
          * Creates a {@link Counting} instance without writes.
@@ -57,6 +58,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
 
             this.writes        = 0;
             this.addressSpaces = 0;
+            this.closes        = 0;
         }
 
         /**
@@ -71,6 +73,13 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
          */
         public int getAddressSpaces() {
             return this.addressSpaces;
+        }
+
+        /**
+         * @return the number of plugins of the counting that were closed
+         */
+        public int getCloses() {
+            return this.closes;
         }
     }
 
@@ -160,6 +169,16 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
 
             this.writes = reader.readLong();
         }
+
+        /**
+         * Called at most once, when the owner of the game closes the engine game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}).
+         * <p>
+         * Counts the close.
+         */
+        @Override
+        public void close() {
+            this.counting.closes++;
+        }
     }
 
     /**
@@ -195,8 +214,8 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
     }
 
     /**
-     * Creates the extension's plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so every new
-     * game, live, replay or loaded saved game, starts with a new plugin.
+     * Creates the extension's plugin of a game, once, when the game is created; the plugin lives as long as the game, so every new game, live,
+     * replay or loaded saved game, starts with a new plugin. The simulation plugins of the game exist ({@link Game#findSimulationPlugin}).
      *
      * @param game the game, attached and not yet initialized
      * @return the created plugin, or {@code null} while the thread does not count

@@ -4,10 +4,12 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -145,6 +147,21 @@ public final class ScrLaunchOptions {
      * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.
      */
     public static final @NotNull Map<@NotNull String, @NotNull String> ALIASES = Map.of("-h", HELP.getName());
+
+    /**
+     * Creates the launch options schema of the running mod: the client's own options ({@link #SCHEMA}), then those the game and the simulation
+     * extensions declare ({@link ScrExtensionRunUtils#collectLaunchOptions()}).
+     *
+     * @return the created schema
+     * @throws IllegalArgumentException if two options have the same name
+     */
+    public static @NotNull SettingsSchema createSchema() {
+        List<SettingDefinition<?>> definitions = new ArrayList<>(SCHEMA.getDefinitions());
+
+        definitions.addAll(ScrExtensionRunUtils.collectLaunchOptions());
+
+        return SettingsSchema.of(definitions);
+    }
 
     private static @NotNull LocalizedText label(@NotNull String english) {
         return LocalizedText.of(Map.of(ENGLISH, english));

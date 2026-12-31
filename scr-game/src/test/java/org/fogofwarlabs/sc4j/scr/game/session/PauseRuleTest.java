@@ -129,7 +129,7 @@ final class PauseRuleTest {
 
 
     @Test
-    void pause_rule_of_the_plugins_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
+    void pause_rule_of_the_extension_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         List<String> outcomes = new ArrayList<>();
@@ -145,23 +145,6 @@ final class PauseRuleTest {
         }
 
         Assertions.assertEquals(outcomes.getFirst(), outcomes.getLast());
-    }
-
-    @Test
-    void pause_rule_the_extension_creates_decides_without_a_simulation_plugin() throws Throwable {
-        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
-        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
-        List<String> outcomes = new ArrayList<>();
-
-        recording.setPluginCreated(false);
-        recording.setCreatedPauseRules(TimedPauseRule::new);
-
-        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
-            RecordingSimulationPluginSource.record(recording, () -> outcomes.add(this.playTimedPause(mapData, gameData)));
-        }
-
-        Assertions.assertEquals(1, outcomes.size());
-        Assertions.assertTrue(recording.getScenarios().isEmpty(), "no simulation plugin was created");
     }
 
     @Test

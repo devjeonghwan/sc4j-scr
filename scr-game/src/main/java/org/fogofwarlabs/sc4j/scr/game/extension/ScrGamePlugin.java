@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
@@ -26,8 +27,15 @@ import java.util.Locale;
 
 /**
  * The per-game state of a {@link ScrGameExtension}. A plugin reads the game and keeps presentation state of its own; it changes no simulation
- * state, so the state hash, saved games, replays and network games are the same with or without it. Its methods run on the thread that runs and draws
- * the game.
+ * state, so the state hash, saved games, replays and network games are the same with or without it.
+ * <ul>
+ *     <li>Scope: the one game it was created for.</li>
+ *     <li>Lifetime: from the creation of the game until the owner of the game closes it ({@link #close()}).</li>
+ *     <li>Thread: the thread that runs and draws the game; {@link #close()} runs on the thread of the game's owner.</li>
+ *     <li>Several extensions: the plugins are called in extension order and closed in reverse order. An input reaches the plugins until one
+ *     consumes it, and a replacement comes from the first plugin that has one; the draw lists of all are drawn. A method that differs says
+ *     so.</li>
+ * </ul>
  * <p>
  * A plugin whose state follows the game, the same on every machine, such as state it keeps from the game's EUD writes, writes and reads it with
  * the shared part of the game snapshot by also being a {@link SnapshotContributor} ({@link ScrGamePluginSystem}), so a restore, a replay seek and
@@ -125,7 +133,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Tells whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves
+     * Returns whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves
      * and the plugin's own moves ({@link LocalView#moveScreen}) still do. The client asks at every interface tick and at every input of the
      * kind, live and in replays; an input is blocked while any plugin of the game blocks it. The player's own scroll settings stay as they are.
      *
@@ -137,7 +145,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Tells whether the plugin takes key input while the triggers pause the game (the Pause Game action), when no game menu, dialog or chat box
+     * Returns whether the plugin takes key input while the triggers pause the game (the Pause Game action), when no game menu, dialog or chat box
      * is open. The client asks at every such press and delivers it ({@link #onKeyInput}) to the plugins that take it, in extension order until
      * one consumes it; it does not deliver the keys of the popup accelerators that stay with the client (the sound, music and graphics toggles,
      * the window mode and the edit keys) nor the keys that open the chat box (Enter) and the game menu (F10). A press that no plugin consumes
@@ -150,7 +158,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Tells whether the client moves the pointer to the middle of the game screen when the triggers resume the game (the Unpause Game action).
+     * Returns whether the client moves the pointer to the middle of the game screen when the triggers resume the game (the Unpause Game action).
      * The client asks at every such resume; the pointer stays where it is while any plugin of the game returns {@code false}. The cursor and the
      * accelerators the resume restores are the same either way.
      *
@@ -275,7 +283,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Tells whether the console covers no rows of the game screen, which makes the play view the whole game screen height: the selection box,
+     * Returns whether the console covers no rows of the game screen, which makes the play view the whole game screen height: the selection box,
      * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
      * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
      * ({@link #isConsoleHidden}) or the plugin's placement hides the console art ({@link ScrConsolePlacement#isArtHidden}).
@@ -413,5 +421,16 @@ public interface ScrGamePlugin {
      */
     default boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester requester) {
         return false;
+    }
+
+    /**
+     * Called at most once, when the owner of the game closes the engine game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}): the client
+     * replaced the game with another one, dropped it or closed; an engine replay player replaced the game by a restart or was closed
+     * ({@link ReplayPlayer#close()}); or the creation of the game failed after the plugin was created. The plugin releases what it holds; no other
+     * method is called afterwards. An owner that never closes the game, such as an engine replay player that is never closed, never calls it.
+     * <p>
+     * The game plugins close before the simulation plugins of the game.
+     */
+    default void close() {
     }
 }

@@ -71,7 +71,6 @@ final class ScrRoomClientsTest {
 
         Assertions.assertNotNull(rules);
         Assertions.assertNotNull(rules.findTurnSchedule());
-        Assertions.assertFalse(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
     }
 
     @Test

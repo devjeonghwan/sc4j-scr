@@ -3,26 +3,29 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrRunListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
  * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, the
- * slots its single-player create screen offers, the keys its chat line takes, its slash commands and its launch options.
- * <p>
- * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
- * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
- * the named implementations in the order of that file. The SC:R mod itself names none.
+ * keys its chat line takes and its slash commands. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
+ * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar.
+ * The SC:R mod itself names none.
+ * <ul>
+ *     <li>Scope: the client of the run, its screens and its games.</li>
+ *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}). The presenter is created when the mod registers its client, the
+ *     commands are registered when the client starts, and the texts and the chat keys are asked while the client runs.</li>
+ *     <li>Thread: the thread that loads the mod for the presenter, and the client's user interface thread for the rest.</li>
+ *     <li>Several extensions: the first presenter and the first text of a key in extension order apply. One extension is enough to allow the
+ *     caret keys. The commands of all are registered in extension order.</li>
+ * </ul>
  */
 public interface ScrClientExtension {
     /**
@@ -53,18 +56,7 @@ public interface ScrClientExtension {
     }
 
     /**
-     * Tells whether the single-player create screen offers computers for the other player slots a Use Map Settings map leaves to humans. A
-     * computer there takes the slot's map race, or the chosen race where the player chooses the race; the extension answers the same every
-     * time. When no extension offers them, those slots stay empty as in the SC:R mod.
-     *
-     * @return {@code true} if the single-player create screen offers computers in those slots, {@code false} otherwise
-     */
-    default boolean allowsComputersInHumanSlots() {
-        return false;
-    }
-
-    /**
-     * Tells whether the open chat line takes the caret keys as an edit control does: Left and Right move the caret by one character, Home and
+     * Returns whether the open chat line takes the caret keys as an edit control does: Left and Right move the caret by one character, Home and
      * End to the start and the end, and Shift held extends the selection. A caret key the chat line takes does not scroll the map until it is
      * released. When no extension allows them, the chat line leaves these keys to the map's key scroll as in the SC:R mod; the extension
      * answers the same every time.
@@ -83,15 +75,5 @@ public interface ScrClientExtension {
      * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
      */
     default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
-    }
-
-    /**
-     * Declares launch options of the mod behind the client's own ({@link ScrLaunchOptions#SCHEMA}), once, when the mod registers its client. The
-     * game and simulation extensions get their values when the client starts ({@link ScrRunListener#onClientStarted}).
-     *
-     * @return the launch options, whose names differ from those of the client and of the other extensions
-     */
-    default @NotNull List<@NotNull SettingDefinition<?>> getLaunchOptions() {
-        return List.of();
     }
 }

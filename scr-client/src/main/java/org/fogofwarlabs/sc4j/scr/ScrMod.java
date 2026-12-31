@@ -55,7 +55,7 @@ import java.util.Locale;
  * of all games of the run ({@link GameData#getMemoryLayout()}).
  * <p>
  * The client shows map texts and the texts of other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
- * The game and simulation extensions of the mod's jar hear the run open with the run's context, the client start and the run close
+ * The game and simulation extensions of the mod's jar are called when the run opens, when its client starts and when it closes
  * ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
@@ -147,7 +147,7 @@ public final class ScrMod implements Mod {
         registration.registerClient(client -> ScrClientScene.create(client, installation, locale, textPresenter,
                                                                     describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
-        registration.registerLaunchOptions(ScrClientExtensionUtils.createLaunchSchema(), ScrLaunchOptions.ALIASES);
+        registration.registerLaunchOptions(ScrLaunchOptions.createSchema(), ScrLaunchOptions.ALIASES);
 
         Game.register(registration.getGameDefinition());
         data.registerContent(registration.getGameDefinition());
@@ -191,7 +191,7 @@ public final class ScrMod implements Mod {
      *         installation and its data, adds the installation's build version to the identity, registers the installation's resource provider,
      *         the client scene with the text presenter of the mod's client extensions, the client's options ({@link ScrOptions}), the SC:R
      *         simulation and the content of the installation's data, the playback games, the native replay format and the native save format
-     *         of each {@link SaveGameKind}; then tells the game and the simulation extensions that the run opens. The installation is closed
+     *         of each {@link SaveGameKind}; then calls the game and the simulation extensions with the opened run. The installation is closed
      *         again if the registration or an extension fails.
      */
     @Override
@@ -264,8 +264,8 @@ public final class ScrMod implements Mod {
      * Releases what {@link #load} opened, in reverse order.
      *
      * @implSpec The client application releases its own resources when it returns and leaves the installation open. The simulation and then
-     *         the game extensions hear the run close; the installation (its data, storage and resource provider) is closed last, by the mod that
-     *         opened it.
+     *         the game extensions are called when the run closes; the installation (its data, storage and resource provider) is closed last,
+     *         by the mod that opened it.
      */
     @Override
     public void close() {

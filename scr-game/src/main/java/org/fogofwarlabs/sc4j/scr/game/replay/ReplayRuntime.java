@@ -1505,14 +1505,14 @@ public final class ReplayRuntime implements AutoCloseable {
     /**
      * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Closes the simulation plugins of the runtime's game ({@link Game#closeSimulationPlugins()}); the owner runs no game loop of the runtime
+     * Closes the runtime's game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}); the owner runs no game loop of the runtime
      * afterwards. A second call does nothing. A runtime over a given game ({@link #createPlayback}) whose start an engine replay player runs is
      * not closed: the game lives on in that player, which closes it through the start ({@link ReplayStart#close()}).
      *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     * @throws RuntimeException if a system's close fails: the first failure, with the later ones suppressed
      */
     @Override
     public void close() {
-        this.getGame().closeSimulationPlugins();
+        this.getGame().getEngineGame().close();
     }
 }

@@ -5,15 +5,14 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
  * Decides the Pause and Resume commands of a live game: who may pause and resume, what a pause takes, and when the game resumes by itself. A live
- * game takes its rule once at its session start, from its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), else from the
- * simulation extensions ({@link ScrSimulationExtension#createPauseRule}), else the native rule ({@link NativePauseRule}).
+ * game takes its rule once at its session start: the first one the simulation extensions create ({@link ScrSimulationExtension#createPauseRule}),
+ * else the native rule ({@link NativePauseRule}).
  * <p>
  * The game asks the queries ({@link #mayPause}, {@link #mayResume}, {@link #getPausesLeft}) also from its menu at any time; they do not change
  * the rule's state. The state changes only in {@link #onPaused}, {@link #onResumed} and {@link #shouldResume}, which run when a turn step executes,
@@ -25,7 +24,7 @@ import java.io.IOException;
  */
 public interface PauseRule extends SnapshotContributor {
     /**
-     * Tells whether a player's Pause command pauses the running game.
+     * Returns whether a player's Pause command pauses the running game.
      *
      * @param state the game's pause view
      * @param slot  the command slot of the sender, {@code -1} for an observer
@@ -34,7 +33,7 @@ public interface PauseRule extends SnapshotContributor {
     boolean mayPause(@NotNull PauseState state, int slot);
 
     /**
-     * Tells whether a player's Resume command resumes the paused game.
+     * Returns whether a player's Resume command resumes the paused game.
      *
      * @param state the game's pause view
      * @param slot  the command slot of the sender, {@code -1} for an observer
@@ -59,7 +58,7 @@ public interface PauseRule extends SnapshotContributor {
     void onResumed(@NotNull PauseState state, int slot);
 
     /**
-     * Tells whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
+     * Returns whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
      * commands.
      *
      * @param state the game's pause view, counting the step

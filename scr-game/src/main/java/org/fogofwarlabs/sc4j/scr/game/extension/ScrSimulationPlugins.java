@@ -1,13 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -21,30 +13,17 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-
 /**
  * The simulation plugins of one game ({@link ScrSimulationExtensionUtils#createPlugins}) as the simulation routines reach them: the routines report
  * their events and offer their decisions here, and this object creates the event and decision objects, captures the units they name
- * ({@link SimulationUnit}) and hands them to every plugin in extension order. A game without simulation plugins has no such object, so its
+ * ({@link SimulationUnit}) and passes them to every plugin in extension order. A game without simulation plugins has no such object, so its
  * routines create no event or decision object.
  * <p>
  * While the plugins decide a decision of one kind, an offer of the same kind is not passed on: the routine continues with its own values.
  * <p>
- * This object is the plugins' part of the game snapshot: it writes and reads the state of every plugin in extension order, and the game can
- * snapshot only while every plugin can ({@link ScrSimulationPlugin}). It mixes into the state hash the state of the plugins that are also a
- * {@link StateHashContributor}, and nothing for the others.
+ * {@link ScrSimulationPluginSystem} creates and closes the plugins and holds their state in the game snapshot and the state hash.
  */
-public final class ScrSimulationPlugins implements SnapshotContributor, StateHashContributor {
-    private static @NotNull SnapshotContributor requireContributor(@NotNull ScrSimulationPlugin plugin) {
-        if (!(plugin instanceof SnapshotContributor contributor)) {
-            throw Exceptions.newIllegalStateException("The simulation plugin {0} cannot write or read its state in the game snapshot.", plugin);
-        }
-
-        return contributor;
-    }
-
-
+public final class ScrSimulationPlugins {
     private final @NotNull Game game;
     private final @NotNull ScrSimulationPlugin @NotNull [] plugins;
 
@@ -116,7 +95,7 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
     }
 
     /**
-     * Hands a mod command to every plugin ({@link ScrSimulationPlugin#onModCommand}).
+     * Passes a mod command to every plugin ({@link ScrSimulationPlugin#onModCommand}).
      *
      * @param player the issuing player's record
      * @param data   the command data
@@ -125,117 +104,6 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
         for (ScrSimulationPlugin plugin : this.plugins) {
             plugin.onModCommand(player, data);
         }
-    }
-
-
-    /**
-     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
-     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
-     * change once the game's systems are attached.
-     *
-     * @return {@code true} if this part can write and read its state, {@code false} otherwise
-     */
-    @Override
-    public boolean canSnapshot() {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            if (!(plugin instanceof SnapshotContributor contributor) || !contributor.canSnapshot()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes only state that no other part's
-     * {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread. It never
-     * runs while the game runs a tick or while the same part writes its state for another capture. A part made of other contributors answers for them
-     * too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after every part before it and
-     * before every part after it, as a single writer writes it.
-     * <p>
-     * Every plugin must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
-     *
-     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
-     */
-    @Override
-    public boolean canCaptureConcurrently() {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            if (!SnapshotContributor.isConcurrentCaptureReady(plugin)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Writes this part of the simulation state.
-     * <p>
-     * Writes the number of plugins, then the state of every plugin in extension order.
-     *
-     * @param writer the writer of the snapshot
-     * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.plugins.length);
-
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            requireContributor(plugin).writeSnapshot(writer);
-        }
-    }
-
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early or its values do not fit this part
-     * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.plugins.length);
-
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            requireContributor(plugin).readSnapshot(reader);
-        }
-    }
-
-    /**
-     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
-     * <p>
-     * Mixes the state of every plugin that is a {@link StateHashContributor}, in extension order.
-     *
-     * @param hash  the hash being computed
-     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            if (plugin instanceof StateHashContributor contributor) {
-                contributor.contributeStateHash(hash, scope);
-            }
-        }
-    }
-
-    /**
-     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
-     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
-     * <p>
-     * Checks every plugin that is a {@link StateHashContributor}.
-     *
-     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
-     */
-    @Override
-    public boolean hasMachineState() {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            if (plugin instanceof StateHashContributor contributor && contributor.hasMachineState()) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
 
@@ -690,31 +558,5 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
      */
     private boolean isTurret(@NotNull Unit unit) {
         return (this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) != 0;
-    }
-
-    /**
-     * Closes every plugin ({@link ScrSimulationPlugin#close()}) in reverse extension order. A plugin whose close fails does not keep the later
-     * plugins from closing.
-     *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
-     */
-    public void close() {
-        RuntimeException failure = null;
-
-        for (int index = this.plugins.length - 1; index >= 0; index--) {
-            try {
-                this.plugins[index].close();
-            } catch (RuntimeException exception) {
-                if (failure == null) {
-                    failure = exception;
-                } else {
-                    failure.addSuppressed(exception);
-                }
-            }
-        }
-
-        if (failure != null) {
-            throw failure;
-        }
     }
 }

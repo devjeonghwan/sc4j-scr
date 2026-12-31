@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -36,11 +38,18 @@ final class ScrClientExtensionUtilsTest {
     }
 
     @Test
-    void create_launch_schema_should_add_the_options_of_the_mod_behind_those_of_the_client() {
+    void create_schema_should_add_the_options_of_the_mod_behind_those_of_the_client() {
         List<SettingDefinition<?>> expected = new ArrayList<>(ScrLaunchOptions.SCHEMA.getDefinitions());
 
         expected.add(TextGivingClientExtension.LAUNCH_OPTION);
 
-        Assertions.assertEquals(expected, ScrClientExtensionUtils.createLaunchSchema().getDefinitions());
+        Assertions.assertEquals(expected, ScrLaunchOptions.createSchema().getDefinitions());
+    }
+
+    @Test
+    void load_should_share_one_instance_of_a_class_named_for_two_extension_points() {
+        ScrClientExtension client = ScrExtensionUtils.load(ScrClientExtension.class).getFirst();
+
+        Assertions.assertTrue(ScrExtensionUtils.load(ScrSimulationExtension.class).stream().anyMatch(extension -> extension == client));
     }
 }
