@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -202,6 +203,11 @@ public interface ScrRoomClient extends AutoCloseable {
      * @return why the join failed ({@link ProviderSession.JoinState#REJECTED} or {@link ProviderSession.JoinState#TIMED_OUT}), or {@code null} without a failed join
      */
     ProviderSession.@Nullable JoinState getJoinFailure();
+
+    /**
+     * @return why the host refused the join, or {@code null} without a refused join or a reason of the host
+     */
+    @Nullable JoinRefusal getJoinRefusal();
 
     /**
      * @return the room of the hosted or joined game, or {@code null} outside a room

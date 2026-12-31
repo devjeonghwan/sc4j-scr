@@ -30,7 +30,14 @@ public final class JoinLaunch extends LanLaunch {
 
     private static final @NotNull String FAILURE_MESSAGE = "The LAN game at {0} cannot be joined: {1}";
 
-    private static boolean isLocal(@NotNull NetworkAddress address, @NotNull List<@NotNull NetworkAddress> localAddresses) {
+    /**
+     * Checks whether an address is one of this machine.
+     *
+     * @param address        the address
+     * @param localAddresses the addresses of this machine, at any port
+     * @return {@code true} if the address is a loopback address or one of the local addresses, {@code false} otherwise
+     */
+    static boolean isLocal(@NotNull NetworkAddress address, @NotNull List<@NotNull NetworkAddress> localAddresses) {
         return address.isLoopback() || localAddresses.contains(address.withPort(NetworkAddress.ANY_PORT));
     }
 

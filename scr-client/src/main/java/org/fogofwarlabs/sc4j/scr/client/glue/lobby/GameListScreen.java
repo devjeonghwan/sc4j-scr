@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.net.LocalInterface;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
@@ -133,33 +135,103 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Returns the message of a failed join: a missing matching saved game first, then a timeout, then the general join error.
+     * Returns the message of a failed join: a missing matching saved game first, then a room without a free slot, a wrong password, a timeout,
+     * and otherwise the general join error.
      *
      * @param glueContext the glue services
      * @param client      the client whose join failed
      * @return the message
      */
     static @NotNull String getJoinFailureText(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
-        return client.isSavedGameMissing() ? glueContext.getNetworkText().get("strERROR_NO_SAVE_FILE")
-                                           : client.getJoinFailure() == ProviderSession.JoinState.TIMED_OUT
-                                             ? glueContext.getGluText().get("bnet_joinGame_error_timeOut")
-                                             : glueContext.getNetworkText().get(JOIN_ERROR_KEY);
+        if (client.isSavedGameMissing()) {
+            return glueContext.getNetworkText().get("strERROR_NO_SAVE_FILE");
+        }
+
+        String key = findJoinFailureKey(client.getJoinRefusal(), client.getJoinFailure());
+
+        return key == null ? glueContext.getNetworkText().get(JOIN_ERROR_KEY) : glueContext.getGluText().get(key);
     }
 
     /**
-     * Finds the addresses of this machine.
+     * Finds the glue text key of a failed join.
+     *
+     * @param refusal why the host refused the join, or {@code null} for no reason of the host
+     * @param failure why the join failed, or {@code null} without a failed join
+     * @return the key, or {@code null} for the general join error
+     */
+    static @Nullable String findJoinFailureKey(@Nullable JoinRefusal refusal, ProviderSession.@Nullable JoinState failure) {
+        if (refusal == JoinRefusal.ROOM_FULL) {
+            return RoomEndTextUtils.SLOT_CLOSED_KEY;
+        }
+
+        if (refusal == JoinRefusal.WRONG_PASSWORD) {
+            return "bnet_joinGame_error_invalidPassword";
+        }
+
+        return failure == ProviderSession.JoinState.TIMED_OUT ? "bnet_joinGame_error_timeOut" : null;
+    }
+
+    /**
+     * Gives a listed game the address to connect to. A game of this machine is listed with the address of the interface that found it, which can
+     * differ between clients. The players of a game reach each other only if every client of a machine uses the same address of the machine.
+     *
+     * @param game           the listed game
+     * @param localAddresses the addresses of this machine, at any port
+     * @param networkAddress the address at which every client of this machine connects to its games, at any port, or {@code null} if it has none
+     * @return a game of this machine at the network address and the port of the game, the listed game for another machine or without a network address
+     */
+    static @NotNull ListedGame selectAddress(@NotNull ListedGame game, @NotNull List<@NotNull NetworkAddress> localAddresses,
+                                             @Nullable NetworkAddress networkAddress) {
+        NetworkAddress listed = game.getAddress();
+
+        return networkAddress == null || !JoinLaunch.isLocal(listed, localAddresses)
+               ? game
+               : new ListedGame(game.getInformation(), networkAddress.withPort(listed.getPort()), game.getRevision());
+    }
+
+    /**
+     * Finds the network interfaces of this machine.
      *
      * @param glueContext the glue services
-     * @return the addresses, at any port, or an empty list if the system cannot list them
+     * @return the interfaces in the order of the system, or an empty list if the system cannot list them
      */
-    private static @NotNull List<@NotNull NetworkAddress> findLocalAddresses(@NotNull GlueContext glueContext) {
+    private static @NotNull List<@NotNull LocalInterface> findInterfaces(@NotNull GlueContext glueContext) {
         try {
-            return glueContext.getNetwork().getInterfaces().stream().flatMap(candidate -> candidate.getAddresses().stream()).toList();
+            return glueContext.getNetwork().getInterfaces();
         } catch (IOException exception) {
             LOGGER.warning("LOCAL ADDRESSES UNAVAILABLE: " + exception.getMessage());
 
             return List.of();
         }
+    }
+
+    /**
+     * Returns the addresses of the interfaces of this machine.
+     *
+     * @param interfaces the interfaces
+     * @return the addresses, at any port
+     */
+    private static @NotNull List<@NotNull NetworkAddress> getAddresses(@NotNull List<@NotNull LocalInterface> interfaces) {
+        return interfaces.stream().flatMap(candidate -> candidate.getAddresses().stream()).toList();
+    }
+
+    /**
+     * Finds the address at which every client of this machine connects to its games: the first address of the last multicast interface other than
+     * the loopback interface.
+     *
+     * @param interfaces the interfaces in the order of the system
+     * @return the address, at any port, or {@code null} without such an interface
+     */
+    private static @Nullable NetworkAddress findNetworkAddress(@NotNull List<@NotNull LocalInterface> interfaces) {
+        NetworkAddress found = null;
+
+        for (LocalInterface candidate : interfaces) {
+            if (candidate.isMulticast() && !candidate.isLoopback()) {
+                found = candidate.getAddresses().getFirst();
+            }
+        }
+
+        return found;
     }
 
 
@@ -285,7 +357,7 @@ public final class GameListScreen extends GlueScreen {
         }
 
         if (glueContext.getLanLaunch() instanceof JoinLaunch) {
-            this.localAddresses = findLocalAddresses(glueContext);
+            this.localAddresses = getAddresses(findInterfaces(glueContext));
         }
 
         this.showGame(null);
@@ -420,8 +492,8 @@ public final class GameListScreen extends GlueScreen {
     /**
      * Called when a control is activated by a click, its hotkey, Esc or Enter.
      * <p>
-     * Ok joins the selected game, Cancel closes the room client and returns to the connection choice, Create opens the game creation. Each of them
-     * ends the launch of a LAN game to join.
+     * Ok joins the selected game ({@link #selectAddress}), Cancel closes the room client and returns to the connection choice, Create opens the
+     * game creation. Each of them ends the launch of a LAN game to join.
      *
      * @param control the control id
      */
@@ -441,7 +513,9 @@ public final class GameListScreen extends GlueScreen {
                 glueContext.setLanLaunch(null);
 
                 try {
-                    client.join(game);
+                    List<LocalInterface> interfaces = findInterfaces(glueContext);
+
+                    client.join(selectAddress(game, getAddresses(interfaces), findNetworkAddress(interfaces)));
                     this.joining = true;
                     requireBound(this.okButton).setEnabled(false);
                 } catch (IOException | RuntimeException exception) {

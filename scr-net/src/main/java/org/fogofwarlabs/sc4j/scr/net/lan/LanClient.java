@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
@@ -20,7 +21,6 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
-import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
@@ -146,6 +146,7 @@ public final class LanClient implements ScrRoomClient {
 
     private @NotNull State state;
     private ProviderSession.@Nullable JoinState joinFailure;
+    private @Nullable JoinRefusal joinRefusal;
 
     /**
      * The game flags a hosted game is created with ({@link #setGameFlags}).
@@ -203,6 +204,7 @@ public final class LanClient implements ScrRoomClient {
 
         this.state       = State.BROWSING;
         this.joinFailure = null;
+        this.joinRefusal = null;
 
         this.gameFlags = 0;
         this.turnRate  = DEFAULT_TURN_RATE;
@@ -262,6 +264,14 @@ public final class LanClient implements ScrRoomClient {
     @Override
     public ProviderSession.@Nullable JoinState getJoinFailure() {
         return this.joinFailure;
+    }
+
+    /**
+     * @return why the host refused the join, or {@code null} without a refused join or a reason of the host
+     */
+    @Override
+    public @Nullable JoinRefusal getJoinRefusal() {
+        return this.joinRefusal;
     }
 
     /**
@@ -556,7 +566,6 @@ public final class LanClient implements ScrRoomClient {
         // The lobby counts its slots, and the advertisement follows them.
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
-        this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
         this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.lobby.shareMap(map.getPath());
@@ -629,7 +638,6 @@ public final class LanClient implements ScrRoomClient {
         // The lobby counts its slots, and the advertisement follows them.
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
-        this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
         this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.advertise();
@@ -697,6 +705,7 @@ public final class LanClient implements ScrRoomClient {
         this.joinedGame       = connected == null ? game : connected;
         this.joinStarted      = connected != null;
         this.joinFailure      = null;
+        this.joinRefusal      = null;
         this.savedGameMissing = false;
         this.state            = State.JOINING;
     }
@@ -727,6 +736,7 @@ public final class LanClient implements ScrRoomClient {
                 this.joinStarted = true;
             } else if (failure != null) {
                 this.joinFailure = failure;
+                this.joinRefusal = this.network.getJoinRefusal();
                 this.state       = State.FAILED;
 
                 this.closeSession();
@@ -768,7 +778,6 @@ public final class LanClient implements ScrRoomClient {
                 }
 
                 this.lobby.setMapFolders(this.mapFolders);
-                this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
                 this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
 
                 GameInformation joined = this.getGameInformation();
@@ -1065,12 +1074,6 @@ public final class LanClient implements ScrRoomClient {
 
 
     private void closeSession() {
-        LanLobby current = this.lobby;
-
-        if (current != null) {
-            current.closeMapDownloader();
-        }
-
         LanGameAdvertisement hosted = this.advertisement;
         GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
