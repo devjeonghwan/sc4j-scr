@@ -486,6 +486,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return {@code true} if the game is a team game ({@link Game#isTeamGame()}), {@code false} otherwise
+     */
+    public boolean isTeamGame() {
+        return this.game.isTeamGame();
+    }
+
+    /**
      * @return the frame state of the game, or {@code null} before the first frame
      */
     public @Nullable GameFrame getGameFrame() {

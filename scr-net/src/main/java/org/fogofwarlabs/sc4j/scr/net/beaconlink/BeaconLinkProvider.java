@@ -843,6 +843,34 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
+     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
+     * @implSpec With a game socket open: no node of the session is registered and no channel to a participant of the game is open (an open
+     *         channel received something within its idle time).
+     */
+    @Override
+    public synchronized boolean isLocalOffline() {
+        if (this.link == null) {
+            return false;
+        }
+
+        for (LinkNode node : this.session.getNodes()) {
+            if (node.getState() == LinkNodeState.REGISTERED) {
+                return false;
+            }
+        }
+
+        for (LinkParticipant participant : this.book.getParticipants()) {
+            ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
+
+            if (channel != null && channel.getState() == ChannelState.OPEN) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Tells the state of the connection to a participant of the started game, which the waiting-for-players dialog may show for an awaited
      * player.
      *

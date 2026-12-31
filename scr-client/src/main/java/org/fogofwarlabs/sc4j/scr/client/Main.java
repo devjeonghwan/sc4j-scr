@@ -2137,7 +2137,7 @@ public final class Main implements PresentationSink {
     private @NotNull String @Nullable [] getScoreForceNames() {
         ClientSession current = this.requireSession();
         GameSettings settings = current.getView().getGameSettings();
-        boolean teamGame = current.getGame().isTeamGame();
+        boolean teamGame = current.getView().isTeamGame();
 
         if (settings == null || this.consoleView == null ||
             !teamGame && (settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0)) {

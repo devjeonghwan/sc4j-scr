@@ -45,7 +45,8 @@ import java.util.List;
  * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's
  * local interface once the game started ({@link #setWaitDialogValues}). At zero the dialog enables its Drop Players button; only its press
  * ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or every other player when fewer players respond than stall, after
- * which the game goes on with the local player alone. The waiting state never drops a participant by itself and refuses the drop of a single
+ * which the game goes on with the local player alone; it leaves instead while the local network is offline
+ * ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the drop of a single
  * participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
@@ -388,7 +389,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return {@code true} if the local player left the game ({@link #leave}), {@code false} otherwise
+     * @return {@code true} if the local player left the game (a leave, or a drop while the local network is offline), {@code false} otherwise
      */
     public boolean hasLeft() {
         return this.left;
@@ -396,7 +397,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
     /**
      * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
-     * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}. A drop never ends the session for the local participant.
+     * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}, and with {@link LiveGame#DROP_REASON} after the waiting
+     *         dialog's drop left because the local network is offline ({@link #dropWaitingPeers()}).
      */
     @Override
     public @Nullable PeerDeparture findLocalDeparture() {
@@ -670,12 +672,26 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Drops the overdue participants a person may drop now ({@link WaitingState#canRequestDrop}). A transport without waiting state ignores
      * it.
      *
-     * @implSpec Only while the countdown is at zero: drops the players through {@link #dropStalledPlayers} at once.
+     * @implSpec Only while the countdown is at zero: leaves with {@link LiveGame#DROP_REASON} while the local network is offline
+     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the players through {@link #dropStalledPlayers} at once.
      */
     @Override
     public void dropWaitingPeers() {
         synchronized (this.lock) {
             if (!this.countdown.isExpired() || this.left) {
+                return;
+            }
+
+            LanClient owner = this.client;
+
+            if (owner != null && owner.getNetwork().isLocalOffline()) {
+                LOGGER.info("LAN GAME LEAVE: the local network is offline");
+
+                this.disconnectResult = DisconnectResult.DISCONNECTED;
+
+                this.session.leave(LiveGame.DROP_REASON.getCode());
+                this.markLeft(LiveGame.DROP_REASON);
+
                 return;
             }
 
