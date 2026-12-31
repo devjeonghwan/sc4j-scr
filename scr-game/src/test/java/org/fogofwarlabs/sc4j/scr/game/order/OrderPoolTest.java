@@ -368,4 +368,36 @@ final class OrderPoolTest {
         Assertions.assertEquals(capacity + 1, pool.getCapacity(), "A longer chain adds only the missing orders.");
         Assertions.assertSame(pool.getOrder(capacity), pool.getOrder(first).getNext());
     }
+
+    @Test
+    void expand_free_list_should_take_the_added_orders_out_of_the_unit_queues() throws IOException {
+        UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, TARGET_FIELD_CAPACITY);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_ORDER_COUNT).parse(new byte[HIGHLIGHT_ORDER_COUNT * Short.BYTES]);
+        Order kept = pool.allocate(ScrOrderIds.PLAYER_GUARD, ScrUnitIds.NONE, 0, 0, null);
+
+        Assertions.assertNotNull(kept);
+
+        pool.enqueue(unit, kept, null, OrdersDat.createTypeTable(orders));
+
+        for (int chainLength : new int[]{COMMITTED_CHAIN_LENGTH, COMMITTED_CHAIN_LENGTH, COMMITTED_CHAIN_LENGTH + 1}) {
+            Order head = pool.getOrder(pool.expandFreeList(chainLength));
+
+            Assertions.assertSame(kept, unit.getFirstOrder());
+            Assertions.assertSame(kept, unit.getLastOrder());
+            Assertions.assertNull(kept.getNext());
+            Assertions.assertNull(head.getOwner());
+            Assertions.assertSame(head, pool.getFirstFreeOrder());
+            Assertions.assertEquals(1, pool.getAllocatedCount());
+
+            for (Order predecessor : new Order[]{null, kept}) {
+                Order added = pool.allocate(ScrOrderIds.TURRET_GUARD, ScrUnitIds.NONE, 0, 0, null);
+
+                Assertions.assertNotNull(added);
+
+                pool.enqueue(unit, added, predecessor, OrdersDat.createTypeTable(orders));
+            }
+        }
+    }
 }

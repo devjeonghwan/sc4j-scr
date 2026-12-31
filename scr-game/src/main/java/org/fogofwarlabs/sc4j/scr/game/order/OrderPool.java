@@ -534,9 +534,12 @@ public final class OrderPool {
     /**
      * Replaces the free list with the extended block, {@code count + 1} zeroed entries after the native capacity, as the EUD emulation's free-list
      * commit does when a map writes the classic free-list head: the first one becomes head and tail, then each further entry is inserted after the
-     * head, giving {@code new[0], new[count], ..., new[1]} ({@link OrderSlotPolicy#append}). The pool grows by the entries it lacks. The entries of
-     * an earlier commit are zeroed again; one that a unit has queued leaves the queue, and the unit's highlighted order count stays. The entries
+     * head, giving {@code new[0], new[count], ..., new[1]} ({@link OrderSlotPolicy#append}). The pool grows by the entries it lacks. The entries
      * free before leave the free list; the allocated entries outside the block return to the new list when freed.
+     * <p>
+     * The entries of an earlier commit are zeroed again. An order has one pair of links, so it is in the free list or in one queue, never in both:
+     * an entry that a unit has queued leaves the queue, whether or not the pool grows, and the unit continues with its remaining orders. The
+     * highlighted order count of the unit stays.
      *
      * @param count the length of the classic chain the map built
      * @return the pool index of {@code new[0]}
