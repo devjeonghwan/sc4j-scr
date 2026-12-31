@@ -413,24 +413,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         return created != null ? created : new NativePauseRule(game.getGameContext().getContextPauses());
     }
 
-    /**
-     * Finds the wait policy of a game's session: the first policy of its plugins in extension order ({@link ScrGamePlugin#findWaitPolicy()}).
-     *
-     * @param game the game's state
-     * @return the policy, or {@code null} for the transport's own policy
-     */
-    private static @Nullable WaitPolicy findWaitPolicy(@NotNull Game game) {
-        for (ScrGamePlugin plugin : game.getPlugins()) {
-            WaitPolicy policy = plugin.findWaitPolicy();
-
-            if (policy != null) {
-                return policy;
-            }
-        }
-
-        return null;
-    }
-
     private final @NotNull MeleeGameSetup setup;
     private final int seed;
     private final int @NotNull [] colors;
@@ -528,10 +510,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The loop that runs a session game's ticks ({@link #attachSessionLoop}), or {@code null} outside a session game.
      */
     private @Nullable ScrSessionLoop sessionLoop;
-    /**
-     * The wait policy of a session game's plugins until the session's waiting state takes it, or {@code null} once taken or without one.
-     */
-    private @Nullable WaitPolicy pendingWaitPolicy;
     /**
      * The local participant's leave of a session game ({@link #leaveNetwork()}), or {@code null} while it takes part.
      */
@@ -721,7 +699,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.sessionOutgoing   = null;
         this.peerIds           = null;
         this.sessionLoop       = null;
-        this.pendingWaitPolicy = null;
         this.sessionLeave      = null;
         this.sessionMismatches = 0;
         this.sessionHashes     = new StateHashHistory(SESSION_HASH_HISTORY_CAPACITY);
@@ -1286,11 +1263,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * game as the game's pause requester and a network game's observer names to the message lines; a single-player game also starts its Sync
      * records from this game. The game takes its pause rule here: the first one the simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
-     * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#findWaitingState()}) takes
-     * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
-     * ({@link SessionStatus#findWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
-     * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without the Dynamic Turn Rate
-     * rules.
+     * ({@link NativePauseRule}). A session game ({@link #attachSession}) runs the multiplayer timing at {@value #SESSION_TURNS_PER_SECOND} turns
+     * per second with the minimum provider turns in transit, without the Dynamic Turn Rate rules.
      *
      * @param game   the game's state
      * @param timing the game's speed configuration, whose turn-wait budget schedules the turn exchanges
@@ -1348,19 +1322,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         this.updatePauseState();
-
-        WaitingState waiting = network == null ? null : network.findWaitingState();
-        WaitPolicy waitPolicy = findWaitPolicy(game);
-
-        if (waiting != null && waitPolicy != null) {
-            waiting.setWaitPolicy(waitPolicy);
-        }
-
-        if (this.sessionStatus != null) {
-            this.pendingWaitPolicy = waitPolicy;
-
-            this.takeWaitPolicy();
-        }
 
         timing.startSession(this.isNetworkGame() ? 1 : 0, turnRate.getTurnsPerSecond(), turnRate.getNetworkTurnsPerSecond());
 
@@ -1937,20 +1898,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
     }
 
-    /**
-     * Sets the wait policy of a session game's plugins on the session's waiting state once the session has one.
-     */
-    private void takeWaitPolicy() {
-        WaitPolicy policy = this.pendingWaitPolicy;
-        WaitingState waiting = this.findWaitingState();
-
-        if (policy != null && waiting != null) {
-            waiting.setWaitPolicy(policy);
-
-            this.pendingWaitPolicy = null;
-        }
-    }
-
     private void updateSync() {
         SyncRing ring = this.syncRing;
         Game game = this.syncGame;
@@ -2189,8 +2136,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private boolean exchangeSessionTurn(@NotNull SessionStatus status) {
         GameSpeed timing = this.timing;
         PeerDeparture departure = this.findSessionDeparture(status);
-
-        this.takeWaitPolicy();
 
         if (departure != null) {
             this.endByLocalDeparture(departure, SESSION_LOG_LABEL);

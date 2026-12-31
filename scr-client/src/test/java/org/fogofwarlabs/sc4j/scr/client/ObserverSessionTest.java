@@ -1,16 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapImage;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -18,7 +25,12 @@ import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -27,11 +39,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * Checks that a client joined as an observer of a network melee game starts and runs the game with the observer's view, sends turns without
- * Sync commands and does not check the players' Sync commands.
+ * Sync commands and does not check the players' Sync commands, and that its minimap keeps remembered resources on unexplored tiles.
  */
 @RequiresInstallation
 final class ObserverSessionTest {
@@ -48,6 +61,7 @@ final class ObserverSessionTest {
 
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAMES = 300;
+    private static final int VISION_FRAMES = 20;
     private static final int STEP_LIMIT = 10_000;
 
     private static final LobbyResolution.@NotNull Options MELEE = new LobbyResolution.Options(true, false, 0, true, false);
@@ -140,6 +154,87 @@ final class ObserverSessionTest {
                 Assertions.assertArrayEquals(new byte[]{ReplayCommandIds.KEEP_ALIVE}, transport.sent.get(index), "turn " + index);
             }
         }
+    }
+
+    @Test
+    void observer_minimap_shows_resources_but_no_other_remembered_buildings_on_unexplored_tiles() throws IOException {
+        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY);
+        MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, HOST_NAME, createTable(), MELEE, GameTemplate.MELEE, GameSpeed.FASTEST, true);
+
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(gameDirectory, TestWorkUtils.getCompute());
+             ClientSession session = ClientSession.startNetwork(TestWorkUtils.getScope(), gameDirectory, installation, LocalFile.of(mapPath), setup,
+                                                                GAME_SEED, OBSERVER_PLAYER, new ObserverTransport(), TURNS_IN_TRANSIT, null)) {
+            session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
+            session.startReplay();
+
+            Game game = session.getGame();
+            InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), game.getMap().getTileset());
+
+            for (int step = 0; step < STEP_LIMIT && game.getCurrentFrame() < VISION_FRAMES; step++) {
+                session.stepFrame(false);
+            }
+
+            game.getLocalVision().acceptDialog(1 << HOST_SLOT, false);
+
+            Unit building = ClientReplayScenario.findCompletedUnits(game, COMPUTER_SLOT, ScrUnitIds.TERRAN_COMMAND_CENTER).getFirst();
+            Unit geyser = findUnseenGeyser(game);
+            int[] unremembered = drawDots(game, assets);
+
+            rememberBuilding(game, building);
+
+            Assertions.assertArrayEquals(unremembered, drawDots(game, assets), "the Command Center lies on unexplored tiles");
+
+            rememberBuilding(game, geyser);
+
+            int resourceColor = Integer.rotateRight(assets.getColorTables().getNearestColor(NearestColor.CYAN), Byte.SIZE);
+
+            Assertions.assertTrue(countDots(drawDots(game, assets), resourceColor) > countDots(unremembered, resourceColor),
+                                  "the Vespene Geyser lies on unexplored tiles");
+        }
+    }
+
+    /**
+     * Finds a Vespene Geyser on tiles the host has not explored.
+     */
+    private static @NotNull Unit findUnseenGeyser(@NotNull Game game) {
+        for (Unit geyser : ClientReplayScenario.findCompletedUnits(game, PlayerTable.NEUTRAL_PLAYER_ID, ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
+            int flags = game.getMap().getTileFlagsAtPosition(geyser.requireSprite().getX(), geyser.requireSprite().getY());
+
+            if ((flags >>> MapTileFlags.NOT_EXPLORED_SHIFT & 1 << HOST_SLOT) != 0) {
+                return geyser;
+            }
+        }
+
+        throw Exceptions.newAssertionError("The host has explored every Vespene Geyser.");
+    }
+
+    /**
+     * Lets the local view see a building on unseen tiles once and lose sight of it, which remembers the building.
+     */
+    private static void rememberBuilding(@NotNull Game game, @NotNull Unit building) {
+        building.requireSprite().setVisibilityFlags(LocalVision.ALL_PLAYERS);
+        game.getSpriteVisibility().update(building, game.getMap(), game.getLocalVision().getComparisonMask(), Integer.MAX_VALUE);
+    }
+
+    /**
+     * Draws the dots of the observer's minimap.
+     */
+    private static int @NotNull [] drawDots(@NotNull Game game, @NotNull InterfaceAssets assets) {
+        int[] dots = MinimapImage.build(new ScrGameView(game), assets, OBSERVER_PLAYER, false).getDotLayer();
+
+        Assertions.assertNotNull(dots);
+
+        return dots;
+    }
+
+    /**
+     * Counts the dot texels of a colour packed {@code 0xAARRGGBB}.
+     */
+    private static long countDots(int @NotNull [] dots, int color) {
+        return Arrays.stream(dots).filter(dot -> dot == color).count();
     }
 
     /**

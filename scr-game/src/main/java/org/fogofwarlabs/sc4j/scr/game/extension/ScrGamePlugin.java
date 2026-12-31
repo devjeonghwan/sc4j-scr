@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
@@ -14,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
-import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
@@ -383,18 +380,6 @@ public interface ScrGamePlugin {
      * @return the message, or {@code null} for the native one
      */
     default @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName, @NotNull Locale target) {
-        return null;
-    }
-
-    /**
-     * Finds the policy of the network game's waiting dialog countdown instead of the transport's own policy (the native policy
-     * {@link NativeWaitPolicy} on a LAN game). A live network game asks once, when its session starts, and sets the policy of the first plugin in
-     * extension order that returns one on its transport's waiting state ({@link WaitingState#setWaitPolicy}). The policy changes only the local
-     * countdown, nothing in the turns.
-     *
-     * @return the policy, or {@code null} for the transport's own policy
-     */
-    default @Nullable WaitPolicy findWaitPolicy() {
         return null;
     }
 
