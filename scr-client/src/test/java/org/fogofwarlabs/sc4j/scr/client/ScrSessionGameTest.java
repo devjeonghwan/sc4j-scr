@@ -310,10 +310,10 @@ final class ScrSessionGameTest {
     /**
      * Holds the rooms of one machine's network: its network, a direct directory and the room at a listed game's address.
      */
-    private static final class TestRoomNetwork implements EngineRoomClient.RoomNetwork<NetworkAddress> {
+    private static final class TestRoomAccess implements EngineRoomClient.RoomAccess<NetworkAddress> {
         private final @NotNull GameNetwork<NetworkAddress> network;
 
-        private TestRoomNetwork(@NotNull GameNetwork<NetworkAddress> network) {
+        private TestRoomAccess(@NotNull GameNetwork<NetworkAddress> network) {
             this.network = network;
         }
 
@@ -868,7 +868,7 @@ final class ScrSessionGameTest {
                                                                       new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
         EngineRoomClient<NetworkAddress> client = new EngineRoomClient<>(TestWorkUtils.getScope(), name, new TestProvider(),
-                                                                         new TestRoomNetwork(new AuthenticatedNetwork(network)),
+                                                                         new TestRoomAccess(new AuthenticatedNetwork(network)),
                                                                          IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
                                                                          new ScrLobbyMaps(mapFolders,
                                                                                           FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),

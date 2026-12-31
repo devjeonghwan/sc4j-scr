@@ -628,6 +628,43 @@ final class BeaconLinkProviderTest {
     }
 
     @Test
+    void a_client_keeps_the_refusal_of_a_failed_join_until_it_joins_again(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            List<BeaconLinkProvider> providers = new ArrayList<>();
+            BeaconLinkProvider host = openProvider(link, node, identity, providers);
+
+            host.setPassword(ROOM_PASSWORD);
+            host.setGame(createRecord(GAME_NAME), host.openGameSocket(GameProxySocket.GAME_PORT).getLocalPort());
+
+            BeaconLinkProvider network = openProvider(link, node, identity, providers);
+            LanClient client = LanClient.open(TestWorkUtils.getScope(), "guesser", network, new MapFolders(List.of(LocalFolder.of(folder)), null),
+                                              TestModAccess.createAllowing(folder).getFiles());
+
+            try {
+                runProviders(link, providers, () -> !client.getGames().isEmpty(), "the client lists the game");
+                network.setPassword("open barley");
+                client.join(client.getGames().getFirst());
+                runProviders(link, providers, () -> {
+                    client.update();
+
+                    return client.getState() == ScrRoomClient.State.FAILED;
+                }, "the host refuses the client");
+
+                Assertions.assertEquals(ProviderSession.JoinState.REJECTED, client.getJoinFailure());
+                Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, client.getJoinRefusal());
+
+                client.join(client.getGames().getFirst());
+
+                Assertions.assertNull(client.getJoinRefusal());
+            } finally {
+                client.close();
+            }
+        }
+    }
+
+    @Test
     void closed_game_socket_clears_the_failure_of_its_connection() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
