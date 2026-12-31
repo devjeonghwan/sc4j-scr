@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -442,6 +443,7 @@ public final class ScoreScreen {
         }
 
         PlayerColorRows colors = view.getPlayerTable().getPlayerColorRows();
+        GameContext context = view.getGameContext();
 
         for (int player = 0; player < MAXIMUM_ROWS; player++) {
             Player record = view.getPlayerTable().getPlayer(player);
@@ -488,8 +490,8 @@ public final class ScoreScreen {
             // A slot's colour permutation entry names the map colour the score shows, where the map's COLR section gave one.
             int color = record.getColor();
 
-            if (colors != null && color >= 0 && color < PlayerTable.PLAYABLE_PLAYER_SLOTS && colors.getMapColor(color) != 0) {
-                color = colors.getMapColor(color);
+            if (color >= 0 && color < PlayerTable.PLAYABLE_PLAYER_SLOTS && context.getMapColor(color) != 0) {
+                color = context.getMapColor(color);
             }
 
             boolean custom = colors != null && colors.hasCustomColor(player);

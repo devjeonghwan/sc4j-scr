@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
+import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
@@ -1454,6 +1455,7 @@ public final class ClientSession implements AutoCloseable {
      * The cheat flags of the previous game of the client process, of which each start of the session keeps {@link GameCheats#KEPT_FLAGS}.
      */
     private int previousCheatFlags;
+    private @NotNull LastReplayHeader lastReplayHeader;
     /**
      * The client's player colour mode, which the chat names and the HD team colours follow.
      */
@@ -1667,6 +1669,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.musicRotation      = new MusicRotation();
         this.previousCheatFlags = 0;
+        this.lastReplayHeader   = new LastReplayHeader();
         this.playerColorMode    = new PlayerColorMode();
         this.tilesetColors      = null;
 
@@ -2310,6 +2313,16 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Sets the header fields the last replay and the last game of the client process left, which the header of a live game shows
+     * ({@link ReplayInitialization#setLastReplayHeader}). A session that is not given them starts as the first game of a process.
+     *
+     * @param lastReplayHeader the header fields of the client process
+     */
+    public void setLastReplayHeader(@NotNull LastReplayHeader lastReplayHeader) {
+        this.lastReplayHeader = lastReplayHeader;
+    }
+
+    /**
      * Sets the player colour mode of the client process, which the chat names and the HD team colours follow. A session that is not given one keeps
      * its own, starting with player colours.
      *
@@ -2479,6 +2492,13 @@ public final class ClientSession implements AutoCloseable {
         ReplayRuntime current = this.runtime;
 
         return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state.getPlayerTable());
+    }
+
+    /**
+     * @return the first track of the game's music ({@link GameContext#getMusicTrack()}), or {@link Music#NONE} before the runtime exists
+     */
+    public int getMusicTrack() {
+        return this.runtime == null ? Music.NONE : this.state.getGameContext().getMusicTrack();
     }
 
     /**
@@ -3211,6 +3231,7 @@ public final class ClientSession implements AutoCloseable {
         game.getInterfaceLink().getLocalDisplay().setInterfaceSize(this.camera.getViewport().getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
         created.setHostTickSource(timing);
         created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
+        created.getInitialization().setLastReplayHeader(this.lastReplayHeader);
 
         if (this.liveGame == null && this.interactiveReplay) {
             created.useNativeReplayLocalPlayer();
@@ -3235,6 +3256,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (this.textTables != null) {
             this.textTables.install(messageLines);
+            this.storeForceNames(game.getGameContext(), this.textTables);
         }
 
         Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
@@ -3281,6 +3303,22 @@ public final class ClientSession implements AutoCloseable {
         game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.getResources()));
 
         created.setPlaybackControl(this.playbackControl);
+    }
+
+    /**
+     * Stores the localized default name of every force that the map does not name in a game context.
+     *
+     * @param context the game context
+     * @param tables  the localized texts
+     */
+    private void storeForceNames(@NotNull GameContext context, @NotNull TextTables tables) {
+        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+            if (this.getForceName(force) == null) {
+                String name = ForceNamesUtils.resolveForceName(tables.getNetwork()::get, false, null, force + 1);
+
+                context.setForceName(force, name.getBytes(StandardCharsets.UTF_8));
+            }
+        }
     }
 
     /**

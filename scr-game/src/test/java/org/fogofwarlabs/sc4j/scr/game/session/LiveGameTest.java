@@ -300,6 +300,61 @@ final class LiveGameTest {
     }
 
     /**
+     * A transport that receives one step's turns once and collects the players the game drops for faulty turns.
+     */
+    private static final class DroppingTransport implements LockstepTransport, PlayerDropTransport {
+        private final @NotNull List<@NotNull LockstepPeer> dropped;
+
+        private @Nullable List<@NotNull PeerTurn> turns;
+        private @NotNull List<@NotNull PeerDeparture> departures;
+
+        private DroppingTransport(@NotNull List<@NotNull PeerTurn> turns, @NotNull List<@NotNull PeerDeparture> departures) {
+            this.dropped = new ArrayList<>();
+
+            this.turns      = turns;
+            this.departures = departures;
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return TURNS_IN_TRANSIT;
+        }
+
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            List<PeerTurn> received = this.turns;
+
+            this.turns = null;
+
+            return received;
+        }
+
+        @Override
+        public @NotNull List<@NotNull PeerDeparture> takeDepartures() {
+            List<PeerDeparture> taken = this.departures;
+
+            this.departures = List.of();
+
+            return taken;
+        }
+
+        @Override
+        public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+            this.dropped.addAll(peers);
+        }
+
+        @Override
+        public @Nullable DisconnectResult takeDisconnectResult() {
+            return null;
+        }
+    }
+
+    /**
      * Creates a {@link LobbyResolution.Table} instance of a melee game whose eight player slots are closed but for the host's slot 0.
      *
      * @return the created {@link LobbyResolution.Table} instance
@@ -556,6 +611,11 @@ final class LiveGameTest {
         sink.submit(player, type, type.read(new CommandInput(payload)));
     }
 
+    private static byte @NotNull [] readStartCommand(byte @NotNull [] header) {
+        return Arrays.copyOfRange(header, ReplayHeaderBuilder.START_COMMAND_OFFSET,
+                                  ReplayHeaderBuilder.START_SLOTS_OFFSET + ReplayHeaderBuilder.START_SLOT_COUNT);
+    }
+
     private static byte @NotNull [] readTurn(@NotNull LiveGame game) {
         OutgoingTurnBuffer turn = game.getOutgoingTurn();
         byte[] bytes = new byte[turn.getLength()];
@@ -793,6 +853,49 @@ final class LiveGameTest {
 
         Assertions.assertEquals(1, saved.size());
         Assertions.assertArrayEquals(cut, saved.get(0));
+    }
+
+    @Test
+    void is_faulty_turn_should_count_the_markers_among_the_executing_commands() {
+        byte[] sync = {ReplayCommandIds.SYNC, 0, 0, 0, 0, 0, 0};
+        byte[] twice = Arrays.copyOf(sync, sync.length + 1);
+        byte[] late = {ReplayCommandIds.STOP, 0, ReplayCommandIds.JOINED_GAME, ReplayCommandIds.KEEP_ALIVE};
+
+        twice[sync.length] = ReplayCommandIds.KEEP_ALIVE;
+
+        Assertions.assertFalse(LiveGame.isFaultyTurn(sync));
+        Assertions.assertFalse(LiveGame.isFaultyTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE}));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(twice));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(new byte[0]));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(late), "a marker after a command that ends the turn does not count");
+    }
+
+    @Test
+    void network_turn_step_should_drop_the_players_whose_turn_has_no_marker_but_not_the_departed_ones() throws IOException {
+        LiveGame game = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER);
+        LockstepPeer departed = NetworkPeerUtils.getPeer(THIRD_PLAYER);
+        LockstepPeer faulty = NetworkPeerUtils.getPeer(SECOND_PLAYER);
+        List<PeerTurn> turns = List.of(new PeerTurn(departed, new byte[]{ReplayCommandIds.LEAVE_GAME, 3}),
+                                       new PeerTurn(faulty, new byte[]{ReplayCommandIds.STOP, 0}),
+                                       new PeerTurn(NetworkPeerUtils.getPeer(HOST_PLAYER), new byte[]{ReplayCommandIds.KEEP_ALIVE}));
+        PeerDeparture departure = new PeerDeparture(departed, DepartureKind.LEFT, LiveGame.LEAVE_REASON);
+        DroppingTransport transport = new DroppingTransport(turns, List.of(departure));
+
+        game.attachNetwork(transport, TURNS_IN_TRANSIT);
+        game.exchangeTurn(0);
+
+        Assertions.assertEquals(List.of(faulty), transport.dropped);
+        Assertions.assertEquals(2, game.getHistory().size(), "the commands of a faulty turn run");
+    }
+
+    @Test
+    void network_header_should_hold_the_start_command() throws IOException {
+        byte[] network = ReplayFile.readHeaderSection(new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER).writeReplay(0, 0));
+        MeleeGameSetup setup = new MeleeGameSetup(readMapData(), HOST_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+        byte[] single = ReplayFile.readHeaderSection(new LiveGame(setup, SEED).writeReplay(0, 0));
+
+        Assertions.assertArrayEquals(new byte[]{0x48, 0x34, 0x12, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8}, readStartCommand(network));
+        Assertions.assertArrayEquals(new byte[]{0, 0x34, 0x12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, readStartCommand(single));
     }
 
     @Test

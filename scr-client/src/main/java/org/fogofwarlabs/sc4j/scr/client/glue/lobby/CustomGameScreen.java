@@ -326,7 +326,8 @@ public final class CustomGameScreen extends FileBrowserScreen {
                                                                glueContext.isExpansion(),
                                                                this.getTemplate(),
                                                                race,
-                                                               computerRaces);
+                                                               computerRaces,
+                                                               this.readRaceChoices());
 
         // Use Map Settings opens the briefing ready room before starting the game.
         if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
@@ -334,5 +335,24 @@ public final class CustomGameScreen extends FileBrowserScreen {
         } else {
             this.leave(() -> glueContext.getNavigator().start(request));
         }
+    }
+
+    /**
+     * Reads the race boxes of the player's row and the computers' rows.
+     *
+     * @return the race choice of each row, {@link MeleeGameSetup#NO_RACE_CHOICE} for a row without a player
+     */
+    private byte @NotNull [] readRaceChoices() {
+        byte[] choices = new byte[SLOT_COUNT];
+
+        Arrays.fill(choices, (byte) MeleeGameSetup.NO_RACE_CHOICE);
+
+        for (int slot = PLAYER_SLOT; slot < SLOT_COUNT; slot++) {
+            if (slot == PLAYER_SLOT || this.slotTypes.get(slot).getSelectedValue(SLOT_CLOSED) == SLOT_COMPUTER) {
+                choices[slot] = (byte) this.slotRaces.get(slot).getSelectedValue(RACE_RANDOM);
+            }
+        }
+
+        return choices;
     }
 }

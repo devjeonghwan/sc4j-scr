@@ -608,6 +608,14 @@ final class LanSavedGameTest {
             Assertions.assertEquals(FIRST_PLAYER, playersHost.getPlayerId(informationB.getRecordSlot()));
             Assertions.assertEquals(SECOND_PLAYER, playersHost.getPlayerId(informationA.getRecordSlot()));
 
+            byte[] startSlots = playersHost.getStartSlots();
+
+            for (int slot = 0; slot < startSlots.length; slot++) {
+                Assertions.assertEquals(hostLobby.getSavedSlot(slot), startSlots[slot], "the saved slot of lobby slot " + slot);
+            }
+
+            Assertions.assertArrayEquals(startSlots, playersJoiner.getStartSlots(), "every machine holds the host's start command");
+
             Player loadedB = startSavedGame(data, clientB, hostLobby, mapPath, mapFile);
             Player loadedA = startSavedGame(data, clientA, joinerLobby, mapPath, mapFile);
 

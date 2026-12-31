@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ObserverOverlay;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
@@ -207,6 +208,7 @@ public final class ReplayStartup {
         this.game = game;
 
         MessageLines messageLines = this.game.getInterfaceLink().getMessageLines();
+        GameContext gameContext = this.game.getGameContext();
 
         try {
             messageLines.setMapStrings(mapFile.getStrings());
@@ -221,7 +223,9 @@ public final class ReplayStartup {
             messageLines.setMapStrings(null);
         }
 
-        this.game.getGameContext().setGameHeaderSection(replay.getHeaderSection());
+        ReplayLoaderUtils.storeMapTexts(gameContext, mapFile, messageLines.getMapStringSection());
+        gameContext.setGameHeaderSection(this.initialization.createGameHeaderSection(replay));
+        gameContext.setMusicTrack(this.initialization.findMusicTrack(this.game.getPlayerTable()));
         messageLines.setPlayerNames(replay.getPlayerNameBytes());
         messageLines.setMultiplayerSession(this.initialization.isMultiplayerSession());
         messageLines.setReplayPlayback(!this.initialization.isLive());

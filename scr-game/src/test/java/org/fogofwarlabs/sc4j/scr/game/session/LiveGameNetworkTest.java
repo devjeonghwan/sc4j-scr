@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
@@ -56,6 +57,7 @@ final class LiveGameNetworkTest {
     private static final int LOW_TURN_RATE = 8;
     private static final int LOOPBACK_TURNS_IN_TRANSIT = 2;
     private static final int SCHEDULED_FRAMES = 10;
+    private static final int DISCONNECT_RESULT_OFFSET = 0x2C71;
 
     /**
      * The selection history record a player's first selection takes.
@@ -170,6 +172,45 @@ final class LiveGameNetworkTest {
             }
 
             return List.of(new PeerTurn(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID), this.sent.get(this.received++)));
+        }
+    }
+
+    /**
+     * A network of one player that drops exactly half of its players for a faulty turn.
+     */
+    private static final class HalfDroppingLoopback implements LockstepTransport, PlayerDropTransport {
+        private final @NotNull LiveSessionScenario.Loopback loopback;
+        private final @NotNull List<@NotNull LockstepPeer> dropped;
+
+        private HalfDroppingLoopback() {
+            this.loopback = new LiveSessionScenario.Loopback();
+            this.dropped  = new ArrayList<>();
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return this.loopback.getTurnsInTransit();
+        }
+
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+            this.loopback.sendTurn(turn);
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return this.loopback.receiveTurns();
+        }
+
+        @Override
+        public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+            this.dropped.addAll(peers);
+        }
+
+        @Override
+        public @Nullable DisconnectResult takeDisconnectResult() {
+            return this.dropped.isEmpty() ? null : DisconnectResult.HALF_DROPPED;
         }
     }
 
@@ -292,6 +333,46 @@ final class LiveGameNetworkTest {
             Assertions.assertEquals(hostHistory.get(index).getFrame(), joinerHistory.get(index).getFrame());
             Assertions.assertEquals(hostHistory.get(index).getPlayerId(), joinerHistory.get(index).getPlayerId());
             Assertions.assertEquals(hostHistory.get(index).getTypeId(), joinerHistory.get(index).getTypeId());
+        }
+    }
+
+    @Test
+    void a_changed_sync_command_type_sets_the_disconnect_result_and_the_game_goes_on() throws IOException {
+        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            for (boolean network : new boolean[]{false, true}) {
+                LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
+                HalfDroppingLoopback transport = new HalfDroppingLoopback();
+
+                if (network) {
+                    game.attachNetwork(transport, LOOPBACK_TURNS_IN_TRANSIT);
+                }
+
+                ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                                  game.getLocalPlayer(),
+                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
+
+                live.start(0);
+                game.startSession(live.getGame(), live.getFrameTiming());
+
+                byte[] context = live.getGame().getGameContext().getContextStorage();
+
+                LiveSessionScenario.runIterations(game, live, 0, SCHEDULED_FRAMES);
+
+                Assertions.assertEquals(0, context[DISCONNECT_RESULT_OFFSET], "every turn has its Sync command");
+
+                game.getOutgoingTurn().writeByte(0, 0);
+
+                LiveSessionScenario.runIterations(game, live, SCHEDULED_FRAMES, SCHEDULED_FRAMES);
+
+                DisconnectResult expected = network ? DisconnectResult.HALF_DROPPED : DisconnectResult.LEFT_SESSION;
+
+                Assertions.assertEquals(expected.getValue(), context[DISCONNECT_RESULT_OFFSET]);
+                Assertions.assertEquals(network ? List.of(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID)) : List.of(), transport.dropped);
+                Assertions.assertEquals(2 * SCHEDULED_FRAMES, live.getGame().getCurrentFrame());
+            }
         }
     }
 

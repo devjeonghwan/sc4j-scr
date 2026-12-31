@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -22,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
@@ -180,6 +182,13 @@ final class PlayerDepartureTest {
     private static final int PARTNER_ALLIANCE = ALLIED << PARTNER * ALLIANCE_BITS;
 
     /**
+     * The Leave Game reasons of a leave and a drop, and the game context offset of the dropped players' bytes.
+     */
+    private static final int LEAVE_REASON = 3;
+    private static final int DROP_REASON = 6;
+    private static final int DROPPED_PLAYERS_OFFSET = 0x2C72;
+
+    /**
      * The slot of the player who stays in the game and wins.
      */
     private static final int VICTORY_REMAINING_SLOT = 0;
@@ -330,6 +339,29 @@ final class PlayerDepartureTest {
 
                 Assertions.assertNotNull(humanAfterDeparture);
                 Assertions.assertEquals(PLAYER_LEFT_TYPE, humanAfterDeparture.getType(), "A removed human player becomes type 10.");
+            }
+        }
+    }
+
+    @Test
+    void leave_session_should_store_the_member_count_and_mark_a_dropped_player_outside_a_replay() {
+        for (boolean replayPlayback : new boolean[]{false, true}) {
+            for (int reason : new int[]{LEAVE_REASON, DROP_REASON}) {
+                Game game = createRelationsGame(replayPlayback, ALLIES_ON, TOURNAMENT_OFF, PlayerTypes.HUMAN);
+                GameContext context = game.getGameContext();
+                Player partner = game.getPlayerTable().getPlayer(PARTNER);
+
+                Assertions.assertNotNull(partner);
+
+                context.setSessionPlayers(new int[]{ISSUER, PARTNER});
+                context.removeSessionPlayer(PARTNER);
+                game.getPlayerDeparture().leaveSession(partner, PARTNER, reason, INSTRUCTION_LIMIT);
+
+                byte[] storage = context.getContextStorage();
+                boolean marked = !replayPlayback && reason == DROP_REASON;
+
+                Assertions.assertEquals(1, storage[GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET]);
+                Assertions.assertEquals(marked ? 1 : 0, storage[DROPPED_PLAYERS_OFFSET + PARTNER], replayPlayback + " " + reason);
             }
         }
     }

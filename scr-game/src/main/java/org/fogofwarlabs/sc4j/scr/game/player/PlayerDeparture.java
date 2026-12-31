@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -180,6 +181,29 @@ public final class PlayerDeparture {
 
 
     /**
+     * Runs a Leave Game command: the command player leaves ({@link #leave}) and the game context stores the active player count
+     * ({@link GameContext#storeActivePlayerCount}). Outside replay playback the context also marks a dropped player
+     * ({@link GameContext#setPlayerDropped}); in a team game only the drop that leaves no player of the force in the session marks its player.
+     *
+     * @param issuer           the player record that issued the command
+     * @param owner            the leaving player, a team game's leader slot
+     * @param reason           the signed recorded reason byte
+     * @param instructionLimit the order and animation script budget
+     * @throws UnsupportedOperationException if the record of the leaving player is unavailable
+     */
+    public void leaveSession(@NotNull Player issuer, int owner, int reason, int instructionLimit) {
+        GameContext context = this.game.getGameContext();
+
+        this.leave(owner, reason, instructionLimit);
+
+        context.storeActivePlayerCount();
+
+        if (reason == DROP_REASON && !this.game.isReplayPlayback() && !this.isForceInSession(issuer)) {
+            context.setPlayerDropped(issuer.getId());
+        }
+    }
+
+    /**
      * Applies a leave command: the drop reason commits {@link Player#VICTORY_STATE_DROPPED}, any other reason (a departure)
      * {@link Player#VICTORY_STATE_DEFEATED} ({@link #commitVictoryState}), and either decides a defeat in the outcome of the game. The departure
      * message enters the message lines and the player's running triggers are discarded; a player that already has a victory state keeps its units
@@ -208,7 +232,7 @@ public final class PlayerDeparture {
         ScrTriggerContext triggers = this.game.getTriggerContext();
 
         if (triggers != null) {
-            triggers.clearPlayerRecords(owner);
+            triggers.discardPlayerTriggers(owner);
         }
 
         if (player.getVictoryState() != Player.VICTORY_STATE_NONE) {
@@ -334,5 +358,30 @@ public final class PlayerDeparture {
         }
 
         this.game.getLocalVision().removePlayer(owner);
+    }
+
+    /**
+     * Tests whether a team game's force still has a player in the network session.
+     *
+     * @param leaver the player that left the session
+     * @return {@code true} if a player of the force is in the session, {@code false} otherwise and outside team games
+     */
+    private boolean isForceInSession(@NotNull Player leaver) {
+        if (!(this.game.getGameSettings() instanceof ReplaySettings settings) || settings.getTeamsEnabled() == 0) {
+            return false;
+        }
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            Player member = this.game.getPlayerTable().getPlayer(slot);
+
+            // The first leave of a force changes the type of every human of it.
+            if (member != null && member.getTeam() == leaver.getTeam() &&
+                (member.getType() == PlayerTypes.HUMAN || member.getType() == PlayerTypes.PLAYER_LEFT) &&
+                this.game.getGameContext().isSessionPlayer(member.getId())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

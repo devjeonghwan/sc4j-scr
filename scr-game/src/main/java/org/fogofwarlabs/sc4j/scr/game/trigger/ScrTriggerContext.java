@@ -935,7 +935,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The records each player's walk ran last, by position in the walk ({@link ClassicTriggerWalkUtils#evaluateMirroredPlayer}).
      */
     final @NotNull WalkCache @NotNull [] walkCaches;
-    int nextScenarioString;
 
     int leaderboardType;
     int leaderboardLocation;
@@ -1043,7 +1042,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.decodedRecords           = new DecodedRecordCache();
         this.linkScratch              = new int[1];
         this.walkCaches               = ClassicTriggerWalkUtils.createWalkCaches();
-        this.nextScenarioString       = 0;
 
         this.leaderboardType     = 0;
         this.leaderboardLocation = 0;
@@ -1285,13 +1283,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public int getCountdownDisplay() {
         return this.countdownDisplay;
-    }
-
-    /**
-     * @return the map string index last stored by Set Next Scenario, or {@code 0} when none was set
-     */
-    public int getNextScenarioString() {
-        return this.nextScenarioString;
     }
 
     /**
@@ -2842,6 +2833,22 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Discards the triggers of a player whose game ended: in EUD mode the classic list of the player is released first, so its triggers stop
+     * running, then the running triggers are discarded ({@link #clearPlayerRecords}).
+     *
+     * @param player the player slot
+     */
+    public void discardPlayerTriggers(int player) {
+        ClassicTriggerMirror mirror = this.extendedDeathsMode != 0 ? ClassicTriggerWalkUtils.getMirror(this) : null;
+
+        if (mirror != null && player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            mirror.releaseList(player, (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(this));
+        }
+
+        this.clearPlayerRecords(player);
+    }
+
+    /**
      * Discards a player's running triggers. Players without records are unaffected.
      *
      * @param player the leaving player slot
@@ -3202,7 +3209,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.extendedDeathsMode);
         writer.writeBoolean(this.eudFailed);
         writer.writeInt(this.eudFailureAddress);
-        writer.writeInt(this.nextScenarioString);
 
         writer.writeInt(this.leaderboardType);
         writer.writeInt(this.leaderboardLocation);
@@ -3286,7 +3292,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.extendedDeathsMode = reader.readInt();
         this.eudFailed          = reader.readBoolean();
         this.eudFailureAddress  = reader.readInt();
-        this.nextScenarioString = reader.readInt();
 
         this.leaderboardType     = reader.readInt();
         this.leaderboardLocation = reader.readInt();
@@ -3755,7 +3760,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + this.getMissionObjectivesStringIndex(player);
         }
 
-        hash = HASH_MULTIPLIER * hash + this.nextScenarioString;
         hash = HASH_MULTIPLIER * hash + (this.unitProperties == null ? 0 : 1);
 
         if (this.unitProperties != null) {

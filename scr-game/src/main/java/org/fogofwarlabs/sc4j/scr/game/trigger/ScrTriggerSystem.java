@@ -501,13 +501,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                     continue;
                 }
 
-                ClassicTriggerMirror mirror = context.extendedDeathsMode != 0 ? ClassicTriggerWalkUtils.getMirror(context) : null;
-
-                if (mirror != null) {
-                    mirror.releaseList(player, (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context));
-                }
-
-                context.clearPlayerRecords(player);
+                context.discardPlayerTriggers(player);
             }
         }
     }

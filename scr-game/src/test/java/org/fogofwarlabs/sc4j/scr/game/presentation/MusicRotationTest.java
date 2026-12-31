@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that the music rotation draws its start only once per process and then rotates per game.
+ * Checks that the music rotation draws its start only once per process and then rotates per game, and the first track of a game's music.
  */
 final class MusicRotationTest {
     /**
@@ -28,5 +29,11 @@ final class MusicRotationTest {
         Assertions.assertEquals(SECOND_ROTATION, rotation.advance(runtimeRandom), "3 wraps to 0");
         Assertions.assertEquals(THIRD_ROTATION, rotation.advance(runtimeRandom));
         Assertions.assertEquals(1, runtimeRandom.getDrawCount(), "later games draw nothing");
+    }
+
+    @Test
+    void find_game_track_should_add_the_rotation_outside_campaigns_and_follow_the_mission_in_them() {
+        Assertions.assertEquals(8, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 0, FIRST_ROTATION));
+        Assertions.assertEquals(7, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 3, NO_ROTATION));
     }
 }

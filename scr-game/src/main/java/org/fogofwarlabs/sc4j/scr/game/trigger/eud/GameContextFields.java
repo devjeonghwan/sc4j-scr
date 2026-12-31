@@ -17,9 +17,9 @@ import java.util.List;
 /**
  * Serves game-context bytes through live simulation owners, game-start snapshots and retained context storage.
  * Frame, tileset, unit availability, expansion ({@link ContextExpansion}), pauses and start locations remain live.
- * Local player, lobby types, races, colours, forces, the active player count, the console race and the single-player byte are captured
- * once. Colour rows use their current owner; local alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values,
- * among them the local relation table, which the selection images rebuild ({@link GameContext#getLocalRelation}).
+ * Local player, lobby types, races, colours, forces, the console race and the single-player byte are captured once. Colour rows use their current
+ * owner; local alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values, among them the local relation table, which
+ * the selection images rebuild ({@link GameContext#getLocalRelation}).
  */
 final class GameContextFields {
     private static final int FIRST_OFFSET = GameStructureView.LOCAL_PLAYER_OFFSET;
@@ -109,7 +109,7 @@ final class GameContextFields {
 
     /**
      * Stores the game-start snapshots into the world's context storage, once per game: the local player, the player types,
-     * races, colours, forces, the active player count, the console race and the single-player byte.
+     * races, colours, forces, the console race and the single-player byte.
      *
      * @param localPlayer the local player, or {@code -1} when unknown
      */
@@ -117,7 +117,6 @@ final class GameContextFields {
         Game world = this.world;
         byte[] lobbyTypes = world.getGameContext().getLobbyTypes();
         byte[] lobbyRaces = world.getGameContext().getLobbyRaces();
-        int activePlayers = 0;
 
         // The game start copies the local lobby slot and the player table's types and races before the start placement: a
         // network game's lobby, otherwise the final records, which a single-player lobby keeps in place.
@@ -136,13 +135,7 @@ final class GameContextFields {
             this.writeDword(GameStructureView.PLAYER_COLORS_OFFSET + player * Integer.BYTES, record.getColor());
 
             this.storage[GameStructureView.PLAYER_FORCES_OFFSET + player] = (byte) (record.getType() == PlayerTypes.NONE ? 0 : record.getTeam() + 1);
-
-            if (record.getType() == PlayerTypes.HUMAN) {
-                activePlayers++;
-            }
         }
-
-        this.storage[GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET] = (byte) activePlayers;
 
         // The forces and force flags the game started with.
         byte[] forces = world.getGameContext().getForceSnapshot();

@@ -30,7 +30,7 @@ public final class GameStructureSection implements SaveSection {
 
     /**
      * Stores a saved game structure into the started game through its owners: the bounds of the trigger locations as whole DWORDs, every other
-     * byte on its own.
+     * byte on its own. The music track and the active player count keep the values of the start.
      *
      * @param context   the started game
      * @param structure the game structure bytes
@@ -43,6 +43,7 @@ public final class GameStructureSection implements SaveSection {
         game.getGameContext().markContextSnapshotsTaken();
 
         GameStructureView view = new GameStructureView(game, triggers);
+        int musicTrack = game.getGameContext().getMusicTrack();
         int offset = 0;
 
         while (offset < structure.length) {
@@ -57,6 +58,8 @@ public final class GameStructureSection implements SaveSection {
             }
         }
 
+        game.getGameContext().setMusicTrack(musicTrack);
+        game.getGameContext().storeActivePlayerCount();
         game.getGameContext().setElapsedBase(fields.getInt(ELAPSED_SECONDS), fields.getInt(GameStructureView.FRAME_OFFSET));
     }
 

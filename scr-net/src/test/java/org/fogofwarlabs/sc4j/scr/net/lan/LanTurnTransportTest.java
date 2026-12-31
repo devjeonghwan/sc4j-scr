@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.game.session.DisconnectResult;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
@@ -375,6 +376,21 @@ final class LanTurnTransportTest {
     }
 
     /**
+     * Creates the host's transport and receives the first turn of the host and the joiner.
+     */
+    private @NotNull LanTurnTransport receiveFirstTurns() {
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+
+        return transport;
+    }
+
+    /**
      * Lets the joiners go silent after one complete turn and runs the host's waiting dialog down to zero.
      *
      * @param transport the host's transport
@@ -533,6 +549,42 @@ final class LanTurnTransportTest {
             Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
             Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
         }
+    }
+
+    @Test
+    void faulty_player_of_a_step_is_dropped_by_the_other_half() {
+        this.joinClients();
+
+        LanTurnTransport transport = this.receiveFirstTurns();
+
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)));
+
+        Assertions.assertEquals(DisconnectResult.HALF_DROPPED, transport.takeDisconnectResult());
+        Assertions.assertNull(transport.takeDisconnectResult());
+        Assertions.assertFalse(transport.hasLeft());
+
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+    }
+
+    @Test
+    void faulty_majority_of_a_step_makes_the_local_player_leave() {
+        this.joinClients();
+
+        LanTurnTransport transport = this.receiveFirstTurns();
+
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER), NetworkPeerUtils.getPeer(HOST_PLAYER)));
+
+        PeerDeparture departure = transport.findLocalDeparture();
+
+        Assertions.assertEquals(DisconnectResult.LEFT_SESSION, transport.takeDisconnectResult());
+        Assertions.assertNotNull(departure);
+        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
+        Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
     }
 
     @Test

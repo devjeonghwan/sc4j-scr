@@ -121,7 +121,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -395,11 +394,6 @@ public final class Main implements PresentationSink {
      * How long a command reply stays in the message area.
      */
     private static final int COMMAND_REPLY_MILLISECONDS = 20_000;
-
-    /**
-     * The maximum byte length retained for the next scenario name.
-     */
-    private static final int NEXT_SCENARIO_LENGTH = 31;
 
     private static final int MINIMUM_WINDOW_WIDTH = 960;
     private static final int MINIMUM_WINDOW_HEIGHT = 640;
@@ -2128,25 +2122,14 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Decodes the bounded next-scenario map string, or returns {@code null} when none is present.
+     * Decodes the next scenario name of the game context ({@link org.fogofwarlabs.sc4j.scr.game.state.GameContext#getNextScenario()}).
      *
      * @return the next-scenario name, or {@code null} when none is present
      */
     private @Nullable String getNextScenario() {
-        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
-        MapStringSection strings = this.requireSession().getPresentation().getInterfaceLink().getMessageLines().getMapStringSection();
+        byte[] name = this.requireSession().getView().getGameContext().getNextScenario();
 
-        if (context == null || strings == null || context.getNextScenarioString() == 0) {
-            return null;
-        }
-
-        byte[] name = strings.getStringBytes(context.getNextScenarioString());
-
-        if (name == null) {
-            return null;
-        }
-
-        return LegacyTextUtils.decode(name, 0, Math.min(name.length, NEXT_SCENARIO_LENGTH));
+        return name.length == 0 ? null : LegacyTextUtils.decode(name, 0, name.length);
     }
 
     /**
@@ -4210,6 +4193,11 @@ public final class Main implements PresentationSink {
                 loadedSession.setMusicRotation(client.getMusicRotation());
                 // A game that replaces a running one (a restart) keeps cheat flags of that game, else of the last game that ended.
                 loadedSession.setPreviousCheatFlags(this.session != null ? this.session.getView().getCheatFlags() : client.getCheatFlags());
+
+                // A running game ends here, before the game that replaces it starts.
+                this.endReplayRecording();
+
+                loadedSession.setLastReplayHeader(client.getLastReplayHeader());
                 loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
@@ -4453,6 +4441,12 @@ public final class Main implements PresentationSink {
                     setup.setTemplate(template);
                 } else if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
                     setup.setHumanSlotComputers(request.getComputerRaces());
+                }
+
+                byte[] raceChoices = request.getRaceChoices();
+
+                if (raceChoices != null) {
+                    setup.setRaceChoices(raceChoices);
                 }
 
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
@@ -7004,8 +6998,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Starts the running game music: the music race of the game start ({@link ClientSession#getMusicRace}), plus the client's
-     * music rotation outside campaigns (both set by the game start).
+     * Starts the running game music at the track the game start chose ({@link ClientSession#getMusicTrack()}).
      *
      * @param game the running session
      */
@@ -7023,8 +7016,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        music.start(Music.getGameTrack(game.getMusicRace(), game.getReplay().getHeader().getCampaignMission(),
-                                       this.clientContext.getMusicRotation().getRotation()));
+        music.start(game.getMusicTrack());
     }
 
     /**
@@ -8968,7 +8960,7 @@ public final class Main implements PresentationSink {
      */
     private void closeSessionForGlue() {
         // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
-        this.replayWriter.saveAtEnd(this.session);
+        this.endReplayRecording();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -8991,6 +8983,38 @@ public final class Main implements PresentationSink {
 
         if (this.clientContext != null) {
             this.clientContext.getMusic().fadeOut();
+        }
+    }
+
+    /**
+     * Writes the replay of the running live game if it was not written yet, and takes the header fields the ended session leaves to the next
+     * live game ({@link LastReplayHeader}).
+     */
+    private void endReplayRecording() {
+        ClientSession ended = this.session;
+
+        if (ended == null) {
+            return;
+        }
+
+        this.replayWriter.saveAtEnd(ended);
+
+        if (this.clientContext == null) {
+            return;
+        }
+
+        LastReplayHeader header = this.clientContext.getLastReplayHeader();
+
+        if (!ended.isLive()) {
+            header.recordLoadedReplay(ended.getReplay().getHeader());
+
+            return;
+        }
+
+        header.recordGameEnd(Math.max(0, ended.getLastCompletedFrame()));
+
+        if (this.replayWriter.getLastWritten() != null) {
+            header.recordWrittenReplay(ended.getReplay().getHeader());
         }
     }
 

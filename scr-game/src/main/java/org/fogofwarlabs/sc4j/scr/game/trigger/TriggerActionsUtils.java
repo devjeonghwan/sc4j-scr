@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -359,32 +360,32 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes Play WAV: unless the record ignores interface actions, the sound file named by the map string ({@link #readSoundPath}) plays
+     * Executes Play WAV: unless the record ignores interface actions, the sound file named by the map string ({@link #readMapString}) plays
      * ({@link ScrTriggerContext#playSound(int, byte[])}). It always succeeds.
      */
     private static boolean executePlayWav(@NotNull ScrTriggerContext context,
                                           @NotNull ScrRunningTrigger record,
                                           TriggerDefinition.@NotNull Action action) {
         if (action.getSoundIndex() != 0 && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
-            context.playSound(context.currentPlayer, action.getSoundIndex(), readSoundPath(context, action.getSoundIndex()));
+            context.playSound(context.currentPlayer, action.getSoundIndex(), readMapString(context, action.getSoundIndex()));
         }
 
         return true;
     }
 
     /**
-     * Reads the sound file path of Play WAV and Transmission when the action runs: the map string of the index's low WORD as the strings hold
-     * it then (an EUD write to the strings changes it). No string gives an empty path.
+     * Reads a map string when an action runs, such as the sound file path of Play WAV and Transmission: the map string of the index's low WORD as
+     * the strings hold it then (an EUD write to the strings changes it). No string gives empty bytes.
      *
      * @param context     the trigger context
-     * @param stringIndex the action's sound string DWORD
-     * @return the path bytes
+     * @param stringIndex the action's string DWORD
+     * @return the string bytes
      */
-    private static byte @NotNull [] readSoundPath(@NotNull ScrTriggerContext context, int stringIndex) {
+    private static byte @NotNull [] readMapString(@NotNull ScrTriggerContext context, int stringIndex) {
         MapStringSection strings = context.world == null ? null : context.world.getInterfaceLink().getMessageLines().getMapStringSection();
-        byte[] path = strings == null ? null : strings.getStringBytes(stringIndex & WORD_MASK);
+        byte[] text = strings == null ? null : strings.getStringBytes(stringIndex & WORD_MASK);
 
-        return path == null ? new byte[0] : path;
+        return text == null ? new byte[0] : text;
     }
 
     /**
@@ -544,7 +545,7 @@ final class TriggerActionsUtils {
 
         if (player == context.localPlayer) {
             if (action.getSoundIndex() != 0) {
-                context.playSound(player, action.getSoundIndex(), readSoundPath(context, action.getSoundIndex()));
+                context.playSound(player, action.getSoundIndex(), readMapString(context, action.getSoundIndex()));
             }
 
             Game world = ScrTriggerSystem.requireWorld(context, "Transmission");
@@ -1302,13 +1303,16 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes Set Next Scenario: a nonzero string index names the scenario that the campaign flow loads after victory.
+     * Executes Set Next Scenario: a nonzero string DWORD copies the map string of its low WORD into the game context as the name of the scenario
+     * that follows the game ({@link GameContext#setNextScenario}).
      */
     private static boolean executeSetNextScenario(@NotNull ScrTriggerContext context,
                                                   @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
-        if ((action.getStringIndex() & WORD_MASK) != 0) {
-            context.nextScenarioString = action.getStringIndex() & WORD_MASK;
+        Game world = context.world;
+
+        if (world != null && action.getStringIndex() != 0) {
+            world.getGameContext().setNextScenario(readMapString(context, action.getStringIndex()));
         }
 
         return true;

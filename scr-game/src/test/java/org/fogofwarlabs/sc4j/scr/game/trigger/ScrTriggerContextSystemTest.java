@@ -325,6 +325,23 @@ final class ScrTriggerContextSystemTest {
     }
 
     @Test
+    void discard_player_triggers_should_release_the_classic_list_with_the_running_triggers() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = createWormStarter(gameData).start();
+            ScrTriggerContext context = requireContext(runtime);
+            ClassicTriggerMirror mirror = requireMirror(runtime);
+            int player = findTriggerList(mirror);
+
+            Assertions.assertNotEquals(0, context.getPlayerRecordCount(player));
+
+            context.discardPlayerTriggers(player);
+
+            Assertions.assertTrue(mirror.isEmpty(player));
+            Assertions.assertEquals(0, context.getPlayerRecordCount(player));
+        }
+    }
+
+    @Test
     void read_snapshot_should_restore_written_eud_storage_and_released_trigger_lists() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createWormStarter(gameData), PART, runtime -> {

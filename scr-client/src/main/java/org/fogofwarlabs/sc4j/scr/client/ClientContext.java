@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
+import org.fogofwarlabs.sc4j.scr.game.replay.LastReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
@@ -185,6 +186,10 @@ public final class ClientContext implements AutoCloseable {
      * The game music rotation of this client process, which every non-campaign game start advances.
      */
     private final @NotNull MusicRotation musicRotation;
+    /**
+     * The header fields the last replay and the last game of this client process left, which the next live game shows.
+     */
+    private final @NotNull LastReplayHeader lastReplayHeader;
 
     /**
      * The player colour mode of this client process, which Shift+Tab cycles in every game.
@@ -303,6 +308,8 @@ public final class ClientContext implements AutoCloseable {
         this.audio         = audio;
         this.music         = new Music(installation.getResources(), audio);
         this.musicRotation = new MusicRotation();
+
+        this.lastReplayHeader = new LastReplayHeader();
 
         this.playerColorMode = new PlayerColorMode();
 
@@ -519,6 +526,13 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull MusicRotation getMusicRotation() {
         return this.musicRotation;
+    }
+
+    /**
+     * @return the header fields the last replay and the last game of this client process left
+     */
+    public @NotNull LastReplayHeader getLastReplayHeader() {
+        return this.lastReplayHeader;
     }
 
     /**

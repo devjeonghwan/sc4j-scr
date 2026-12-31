@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
@@ -14,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -191,6 +194,10 @@ public final class ReplayInitialization {
 
     private final @NotNull RuntimeRandom runtimeRandom;
     private final int musicPlayer;
+    /**
+     * The music rotation offset of the start ({@link MusicRotation#getRotation()}).
+     */
+    private final int rotation;
 
     private final @NotNull GameSpeed frameTiming;
     private final @NotNull UnitCreationContext creationContext;
@@ -198,6 +205,7 @@ public final class ReplayInitialization {
     private final int multiplayerSession;
     private int @Nullable [] teamSlotRaces;
     private int previousCheatFlags;
+    private @NotNull LastReplayHeader lastReplayHeader;
 
     /**
      * Creates a {@link ReplayInitialization} instance for a replay.
@@ -273,6 +281,7 @@ public final class ReplayInitialization {
 
         this.runtimeRandom = runtimeRandom;
         this.musicPlayer   = musicPlayer;
+        this.rotation      = musicRotation.getRotation();
 
         this.frameTiming     = this.live
                                ? new GameSpeed(header.getSpeed(), 1, 0, speedOverrideIndex)
@@ -282,6 +291,7 @@ public final class ReplayInitialization {
         this.multiplayerSession = multiplayerSession;
         this.teamSlotRaces      = null;
         this.previousCheatFlags = 0;
+        this.lastReplayHeader   = new LastReplayHeader();
     }
 
     /**
@@ -417,6 +427,35 @@ public final class ReplayInitialization {
         this.previousCheatFlags = previousCheatFlags;
     }
 
+    /**
+     * Sets the header fields the last replay and the last game of the process left, which the header of a live game shows; all {@code 0}, as for
+     * the first game of a process, unless set. Call it before the game starts.
+     *
+     * @param lastReplayHeader the header fields of the process
+     */
+    public void setLastReplayHeader(@NotNull LastReplayHeader lastReplayHeader) {
+        this.lastReplayHeader = lastReplayHeader;
+    }
+
+    /**
+     * Creates the header section the running game shows ({@link GameContext#setGameHeaderSection}): the replay's own header in playback; in a
+     * live game that of the game without the saved flag and with the fields that no game start writes ({@link LastReplayHeader}).
+     *
+     * @param replay the replay, or the recording of the live game
+     * @return the header section, or {@code null} for a replay without one
+     */
+    public byte @Nullable [] createGameHeaderSection(@NotNull ReplayFile replay) {
+        byte[] section = replay.getHeaderSection();
+
+        if (this.live && section != null) {
+            section[ReplayHeaderBuilder.SAVED_FLAG_OFFSET] = 0;
+
+            this.lastReplayHeader.writeTo(section);
+        }
+
+        return section;
+    }
+
 
     /**
      * Finds the player whose start location the game start's screen is placed on.
@@ -442,6 +481,17 @@ public final class ReplayInitialization {
         Player player = playerTable.getPlayer(this.musicPlayer == NO_MUSIC_PLAYER ? this.localPlayer : this.musicPlayer);
 
         return player == null ? NO_MUSIC_RACE : player.getRace();
+    }
+
+    /**
+     * Finds the first track of the game music: the track of the music race ({@link #findMusicRace}) for the header's campaign mission and the
+     * music rotation of the start ({@link MusicRotation#findGameTrack}).
+     *
+     * @param playerTable the players of the game created from this initialization
+     * @return the track
+     */
+    public int findMusicTrack(@NotNull PlayerTable playerTable) {
+        return MusicRotation.findGameTrack(this.findMusicRace(playerTable), this.header.getCampaignMission(), this.rotation);
     }
 
     /**

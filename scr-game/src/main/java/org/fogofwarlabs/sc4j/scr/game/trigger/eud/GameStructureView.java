@@ -47,7 +47,8 @@ public final class GameStructureView implements GameContextBytes {
      */
     public static final int TILESET_OFFSET = 0xEC;
     /**
-     * The offset of the active player count byte: the number of human players at the game start.
+     * The offset of the active player count byte: the number of session members, observers included, at the game start and at the last departure
+     * of a player ({@link GameContext#storeActivePlayerCount()}).
      */
     public static final int ACTIVE_PLAYER_COUNT_OFFSET = 0xF1;
     /**

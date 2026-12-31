@@ -131,18 +131,18 @@ final class ScrTriggerContextTest {
      * with records, the classic trigger lists, an address space and the fallback record.
      */
     private static final int HASH_SEED = 17;
-    private static final int EMPTY_STATE_HASH = 600954001;
+    private static final int EMPTY_STATE_HASH = -2058824369;
     private static final @NotNull List<@NotNull String> EMPTY_STATE_HASH_PARTS = List.of(
             "scheduling 3a6a32510b6c2228", "leaderboard 193dbcd5e032c285", "evaluation af63bd49fd1c5dbb", "players af63bd49fd1c5dbb",
             "controls af63bd49fd1c5dbb", "objectives af63bd49fd1c5dbb", "locations af63bd49fd1c5dbb", "extended deaths af63bd49fd1c5dbb",
             "empty trigger 22d85fb801f1b909"
     );
-    private static final int STATE_HASH = -1839996046;
+    private static final int STATE_HASH = 448671028;
     private static final @NotNull List<@NotNull String> STATE_HASH_PARTS = List.of(
             "scheduling 3a7718510beb5906", "leaderboard 193dbcd5e032c285", "evaluation bf82bc495d738149", "players 1251132ba0939858",
             "records 0 af63bd49fd1c5dbb", "records 1 b0a8d41fa66cbc90", "records 2 af63bd49fd1c5dbb", "records 3 af63bd49fd1c5dbb",
             "records 4 af63bd49fd1c5dbb", "records 5 b0b9a01fa68ba634", "records 6 af63bd49fd1c5dbb", "records 7 af63bd49fd1c5dbb",
-            "controls b402929a9bcf0978", "objectives cdc83a4ad7e7aa23", "locations 3d77142cc5d435dd", "extended deaths ff63bd4af6ec5db7",
+            "controls b402929a9bcf0978", "objectives ae4e5449f658f410", "locations 3d77142cc5d435dd", "extended deaths ff63bd4af6ec5db7",
             "mirror 000ad36c65447865", "region 00590000 ClassicStorageRegion 74a47e50e6eae2c7", "empty trigger 22cd48b801490a1d"
     );
 
@@ -445,7 +445,6 @@ final class ScrTriggerContextTest {
                 context -> context.triggersEnabledWhileGated = 1,
                 context -> context.setPlayerResult(INITIALLY_ACTIVE_RESULT_PLAYER, 1),
                 context -> context.setMissionObjectivesStringIndex(UPPER_OBJECTIVES_PLAYER, MAP_STRING),
-                context -> context.nextScenarioString = MAP_STRING,
                 context -> context.loadUnitProperties(new byte[ScrTriggerContext.UNIT_PROPERTIES_SIZE]),
                 context -> context.getLocation(0).setStringIndex(MAP_STRING),
                 context -> context.extendedDeathsMode = ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE,

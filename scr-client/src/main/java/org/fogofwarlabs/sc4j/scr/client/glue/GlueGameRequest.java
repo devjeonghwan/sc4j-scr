@@ -115,6 +115,32 @@ public final class GlueGameRequest {
     }
 
     /**
+     * Creates a {@link GlueGameRequest} instance for a custom game with the races its lobby showed.
+     *
+     * @param map           the map file
+     * @param playerName    the name of the single-player ID
+     * @param expansion     whether Brood War was chosen
+     * @param template      the game type template of the create screen
+     * @param race          the player's race byte
+     * @param computerRaces the computer race bytes ({@link #createCustom(LocalFile, String, boolean, GameTemplate, int, int[])})
+     * @param raceChoices   the race choice of each lobby row ({@link MeleeGameSetup#setRaceChoices}), copied
+     * @return the created {@link GlueGameRequest} instance
+     */
+    public static @NotNull GlueGameRequest createCustom(@NotNull LocalFile map,
+                                                        @NotNull String playerName,
+                                                        boolean expansion,
+                                                        @NotNull GameTemplate template,
+                                                        int race,
+                                                        int @NotNull [] computerRaces,
+                                                        byte @NotNull [] raceChoices) {
+        GlueGameRequest request = createCustom(map, playerName, expansion, template, race, computerRaces);
+
+        request.raceChoices = raceChoices.clone();
+
+        return request;
+    }
+
+    /**
      * Creates a {@link GlueGameRequest} instance for a network game whose room reached the game start.
      *
      * @param map               the local copy of the lobby's map
@@ -173,6 +199,10 @@ public final class GlueGameRequest {
     private final @Nullable GameTemplate template;
     private final int race;
     private final int @NotNull [] computerRaces;
+    /**
+     * The race choice of each row of the custom game lobby, or {@code null} without them.
+     */
+    private byte @Nullable [] raceChoices;
 
     private @Nullable ScrRoomClient roomClient;
     private @Nullable GameCommunityChat communityChat;
@@ -199,6 +229,7 @@ public final class GlueGameRequest {
         this.template      = template;
         this.race          = race;
         this.computerRaces = computerRaces.clone();
+        this.raceChoices   = null;
 
         this.roomClient    = null;
         this.communityChat = null;
@@ -264,6 +295,13 @@ public final class GlueGameRequest {
     }
 
     /**
+     * @return a copy of the race choice of each row of the custom game lobby, or {@code null} for a request without them
+     */
+    public byte @Nullable [] getRaceChoices() {
+        return this.raceChoices == null ? null : this.raceChoices.clone();
+    }
+
+    /**
      * @return the room client of a {@link Kind#NETWORK} game, or {@code null} for another kind
      */
     public @Nullable ScrRoomClient getRoomClient() {
@@ -306,13 +344,17 @@ public final class GlueGameRequest {
      * @return the created {@link GlueGameRequest} instance
      */
     public @NotNull GlueGameRequest createWithMap(@NotNull LocalFile map) {
-        return new GlueGameRequest(this.kind,
-                                   map,
-                                   this.playerName,
-                                   this.expansion,
-                                   this.campaignMission,
-                                   this.template,
-                                   this.race,
-                                   this.computerRaces);
+        GlueGameRequest request = new GlueGameRequest(this.kind,
+                                                      map,
+                                                      this.playerName,
+                                                      this.expansion,
+                                                      this.campaignMission,
+                                                      this.template,
+                                                      this.race,
+                                                      this.computerRaces);
+
+        request.raceChoices = this.raceChoices;
+
+        return request;
     }
 }
