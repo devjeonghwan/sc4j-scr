@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.scr.data.color;
  */
 public enum ColorTable {
     /**
-     * The screen palette: {@code 256} DWORDs {@code 0x00BBGGRR}.
+     * The palette: {@code 256} DWORDs {@code 0x00BBGGRR}.
      */
     PALETTE(0x400),
     /**

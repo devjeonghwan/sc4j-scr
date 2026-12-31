@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -49,6 +52,12 @@ final class WorldRendererTest {
      * The player colour of the drawn units.
      */
     private static final int PLAYER_COLOR = 1;
+    /**
+     * A palette entry that a map writes, its value and the mask of the colour bytes.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    private static final int WRITTEN_COLOR = 0x00FF10FF;
+    private static final int RGB_MASK = 0xFFFFFF;
     /**
      * The world position of the rejected frame draws.
      */
@@ -172,6 +181,40 @@ final class WorldRendererTest {
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "a new map starts without the gray");
+            }
+        });
+    }
+
+    @RequiresInstallation
+    @Test
+    void set_color_tables_should_draw_the_world_in_the_shown_palette() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        HiddenContextScenario.run(SIZE, SIZE, "Shown palette verification", device -> {
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
+                ColorTables colors = new ColorTables();
+
+                RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
+                colors.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET);
+                renderer.setColorTables(colors);
+
+                byte[] loaded = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+
+                colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_COLOR);
+                renderer.setColorTables(colors);
+
+                Assertions.assertNotNull(loaded);
+                Assertions.assertArrayEquals(loaded, renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR));
+
+                colors.showPalette();
+                renderer.setColorTables(colors);
+
+                byte[] shown = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+                int offset = WRITTEN_ENTRY * RenderAssets.PALETTE_ENTRY_SIZE;
+
+                Assertions.assertNotNull(shown);
+                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(shown, offset) & RGB_MASK);
             }
         });
     }

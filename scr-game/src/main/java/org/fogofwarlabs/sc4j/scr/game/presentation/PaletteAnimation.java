@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the palette cycles of a game, their timers, colour ranges and optional source colours. The cycles change the palette of the game's
+ * Holds the palette cycles of a game, their timers, colour ranges and optional source colours. The cycles change the shown palette of the game's
  * {@link ColorTables}.
  * <p>
  * The timers and phases are local state, which the local section of the game's snapshot holds ({@link #writeLocalSnapshot}).
@@ -56,7 +56,7 @@ public final class PaletteAnimation implements LocalSnapshotContributor {
     /**
      * Creates a {@link PaletteAnimation} instance with initially disabled palette cycles.
      *
-     * @param colors the colours whose palette the cycles change
+     * @param colors the colours whose shown palette the cycles change
      * @param dirty  the initial redraw flag
      */
     public PaletteAnimation(@NotNull ColorTables colors, int dirty) {
@@ -148,7 +148,7 @@ public final class PaletteAnimation implements LocalSnapshotContributor {
      * @param lastColor        the inclusive last destination palette index
      * @param phase            the current source phase
      * @param sourceColorCount the unsigned source cycle length
-     * @param sourceColors     the source colours, or {@code null} to rotate the palette range
+     * @param sourceColors     the source colours, or {@code null} to rotate the range of the shown palette
      */
     public void setCycle(int index,
                          int enabled,
@@ -188,9 +188,9 @@ public final class PaletteAnimation implements LocalSnapshotContributor {
 
 
     /**
-     * Advances the enabled cycles by one update and sets the redraw flag. A cycle whose countdown runs out restarts it and rotates its palette
-     * range by one colour, or writes its source colours from the next phase. Cycles run in index order up to the first cycle with period
-     * {@code 0}.
+     * Advances the enabled cycles by one update and sets the redraw flag. A cycle whose countdown runs out restarts it and rotates its range
+     * of the shown palette by one colour, or writes its source colours from the next phase. Cycles run in index order up to the first cycle with
+     * period {@code 0}.
      */
     public void update() {
         int index = this.updateRange(0, FIRST_PASS_COLOR_LIMIT);
@@ -255,20 +255,20 @@ public final class PaletteAnimation implements LocalSnapshotContributor {
                     }
 
                     for (int color = firstColor; color <= lastColor; color++) {
-                        this.colors.setPaletteDword(color, source[phase]);
+                        this.colors.setShownPaletteDword(color, source[phase]);
 
                         if (++phase == count) {
                             phase = 0;
                         }
                     }
                 } else {
-                    int lastValue = this.colors.getPaletteDword(lastColor);
+                    int lastValue = this.colors.getShownPaletteDword(lastColor);
 
                     for (int color = lastColor; color > firstColor; color--) {
-                        this.colors.setPaletteDword(color, this.colors.getPaletteDword(color - 1));
+                        this.colors.setShownPaletteDword(color, this.colors.getShownPaletteDword(color - 1));
                     }
 
-                    this.colors.setPaletteDword(firstColor, lastValue);
+                    this.colors.setShownPaletteDword(firstColor, lastValue);
                 }
             }
 

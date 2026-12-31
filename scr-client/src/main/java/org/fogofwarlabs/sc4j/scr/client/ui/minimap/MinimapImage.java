@@ -106,7 +106,8 @@ public final class MinimapImage {
      */
     private static final int @NotNull [] RESOLUTION_SCALES = {1, 2, 4};
     /**
-     * The fog alphas of an unexplored tile (in a replay or observer view {@code 0xDA}) and of an explored tile that is not visible.
+     * The alphas of the black fog of an unexplored tile in the HD graphics (in a replay or observer view {@code 0xDA}) and of an explored tile that
+     * is not visible.
      */
     private static final int FOG_UNEXPLORED = 0xFF;
     private static final int FOG_UNEXPLORED_OBSERVER = 0xDA;
@@ -264,14 +265,12 @@ public final class MinimapImage {
             int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
             int viewMask = vision.getViewMask();
             boolean revealed = replayOrObserver && vision.isRevealed();
+            int unexplored = getUnexploredFog(assets, replayOrObserver);
 
             for (int tile = 0; tile < fog.length; tile++) {
                 int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
-                int alpha = index >= VISIBLE_FOG_INDEX
-                            ? 0
-                            : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
 
-                fog[tile] = alpha << ALPHA_SHIFT;
+                fog[tile] = index >= VISIBLE_FOG_INDEX ? 0 : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED << ALPHA_SHIFT : unexplored;
             }
 
             image.fogLayer = fog;
@@ -388,6 +387,43 @@ public final class MinimapImage {
         }
 
         return (~flags & viewMask) != 0 ? VISIBLE_FOG_INDEX : EXPLORED_FOG_INDEX;
+    }
+
+    /**
+     * Returns the fog texel of an unexplored tile: in the SD graphics the opaque palette colour nearest to black, in the HD graphics black with the
+     * fog alpha of the view.
+     *
+     * @param assets           the tileset interface assets
+     * @param replayOrObserver whether the view is a replay or an observer view
+     * @return the packed {@code 0xAARRGGBB} colour
+     */
+    private static int getUnexploredFog(@NotNull InterfaceAssets assets, boolean replayOrObserver) {
+        if (!assets.getAssetSet().isHd()) {
+            return toArgb(assets.getColorTables().getNearestColor(NearestColor.BLACK));
+        }
+
+        return (replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED) << ALPHA_SHIFT;
+    }
+
+    /**
+     * Interpolates a channel of the fog layer linearly between four texels.
+     *
+     * @param shift       the shift of the channel in a packed {@code 0xAARRGGBB} colour
+     * @param topLeft     the top left texel
+     * @param topRight    the top right texel
+     * @param bottomLeft  the bottom left texel
+     * @param bottomRight the bottom right texel
+     * @param fractionX   the position between the left and the right texels from {@code 0} to {@code 1}
+     * @param fractionY   the position between the top and the bottom texels from {@code 0} to {@code 1}
+     * @return the channel value from {@code 0} through {@code 255}
+     */
+    private static float interpolateFog(int shift, int topLeft, int topRight, int bottomLeft, int bottomRight, float fractionX, float fractionY) {
+        int left = topLeft >>> shift & CHANNEL_MASK;
+        int lowerLeft = bottomLeft >>> shift & CHANNEL_MASK;
+        float top = left + ((topRight >>> shift & CHANNEL_MASK) - left) * fractionX;
+        float bottom = lowerLeft + ((bottomRight >>> shift & CHANNEL_MASK) - lowerLeft) * fractionX;
+
+        return top + (bottom - top) * fractionY;
     }
 
     /**
@@ -537,7 +573,7 @@ public final class MinimapImage {
      */
     private boolean terrainChanged;
     /**
-     * The fog layer: one texel per tile, black with the tile's fog alpha, or {@code null} without terrain.
+     * The fog layer: one texel per tile, the fog colour with the tile's fog alpha, or {@code null} without terrain.
      */
     private int @Nullable [] fogLayer;
     /**
@@ -549,7 +585,7 @@ public final class MinimapImage {
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
     /**
-     * The colours {@link #terrainLayer} was sampled in and their change count of the palette without the colour cycles.
+     * The colours {@link #terrainLayer} was sampled in and the change count of their palette.
      */
     private @Nullable ColorTables terrainPalette;
     private long terrainPaletteChange;
@@ -682,8 +718,8 @@ public final class MinimapImage {
     }
 
     /**
-     * Returns the fog layer of the renderer path: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
-     * {@code 0xAARRGGBB}, filtered linearly when drawn.
+     * Returns the fog layer of the renderer path: {@link #getMapWidth} by {@link #getMapHeight} texels of the fog colour with the fog
+     * alpha, as {@code 0xAARRGGBB}, filtered linearly when drawn.
      *
      * @return the fog layer, or {@code null} while the terrain is hidden
      */
@@ -785,7 +821,7 @@ public final class MinimapImage {
         ColorTables palette = assets.getColorTables();
 
         if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets &&
-            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getFixedPaletteChangeCount() &&
+            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getPaletteChangeCount() &&
             previous.scale == this.scale && previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
             // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer of the previous image passes to the new image.
             terrain               = previous.terrainLayer;
@@ -812,7 +848,7 @@ public final class MinimapImage {
         this.terrainAssets = assets;
 
         this.terrainPalette       = palette;
-        this.terrainPaletteChange = palette.getFixedPaletteChangeCount();
+        this.terrainPaletteChange = palette.getPaletteChangeCount();
     }
 
     /**
@@ -885,8 +921,8 @@ public final class MinimapImage {
     }
 
     /**
-     * Composes the renderer layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the black fog,
-     * then the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
+     * Composes the renderer layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the fog, then
+     * the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
      *
      * @param terrain the terrain layer, or {@code null} while the terrain is hidden
      * @param fog     the fog layer, or {@code null}
@@ -914,18 +950,21 @@ public final class MinimapImage {
                         float fractionX = sampleX - sourceColumn;
                         int column0 = Math.clamp(sourceColumn, 0, this.mapWidth - 1);
                         int column1 = Math.clamp(sourceColumn + 1, 0, this.mapWidth - 1);
-                        int topLeft = fog[row0 + column0] >>> ALPHA_SHIFT;
-                        int topRight = fog[row0 + column1] >>> ALPHA_SHIFT;
-                        int bottomLeft = fog[row1 + column0] >>> ALPHA_SHIFT;
-                        int bottomRight = fog[row1 + column1] >>> ALPHA_SHIFT;
-                        float top = topLeft + (topRight - topLeft) * fractionX;
-                        float bottom = bottomLeft + (bottomRight - bottomLeft) * fractionX;
-                        float keep = 1 - (top + (bottom - top) * fractionY) / OverlayPass.CHANNEL_MAXIMUM;
+                        int topLeft = fog[row0 + column0];
+                        int topRight = fog[row0 + column1];
+                        int bottomLeft = fog[row1 + column0];
+                        int bottomRight = fog[row1 + column1];
+                        float alpha = interpolateFog(ALPHA_SHIFT, topLeft, topRight, bottomLeft, bottomRight, fractionX, fractionY);
+                        float cover = alpha / OverlayPass.CHANNEL_MAXIMUM;
+                        int covered = OPAQUE_ALPHA;
 
-                        color = Math.round((color >>> RED_SHIFT & CHANNEL_MASK) * keep) << RED_SHIFT |
-                                Math.round((color >>> GREEN_SHIFT & CHANNEL_MASK) * keep) << GREEN_SHIFT |
-                                Math.round((color & CHANNEL_MASK) * keep) |
-                                OPAQUE_ALPHA;
+                        for (int shift = RED_SHIFT; shift >= 0; shift -= Byte.SIZE) {
+                            float fogChannel = interpolateFog(shift, topLeft, topRight, bottomLeft, bottomRight, fractionX, fractionY);
+
+                            covered |= Math.round((color >>> shift & CHANNEL_MASK) * (1 - cover) + fogChannel * cover) << shift;
+                        }
+
+                        color = covered;
                     }
                 }
 

@@ -597,7 +597,8 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable IntFunction<@Nullable Picture> terrainPictures;
 
     /**
-     * The colours {@link #sheetTextures} and {@link #megatileTextures} were made with and their change count of the palette without colour cycles.
+     * The colours {@link #sheetTextures} and {@link #megatileTextures} were made with and the change count of their shown palette without colour
+     * cycles.
      */
     private @NotNull ColorTables texturePalette;
     private long texturePaletteChange;
@@ -772,7 +773,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.megatilePictures = new HashMap<>();
 
         this.texturePalette       = world.getColorTables();
-        this.texturePaletteChange = this.texturePalette.getFixedPaletteChangeCount();
+        this.texturePaletteChange = this.texturePalette.getFixedShownPaletteChangeCount();
 
         this.terrainMegatiles = null;
         this.terrainPictures  = null;
@@ -2046,11 +2047,11 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Closes the textures in palette colours when the palette without the colour cycles changed since they were made.
+     * Closes the textures in palette colours when the shown palette without the colour cycles changed since they were made.
      */
     private void releaseOldPaletteTextures() {
         ColorTables colors = this.world.getColorTables();
-        long change = colors.getFixedPaletteChangeCount();
+        long change = colors.getFixedShownPaletteChangeCount();
 
         if (colors == this.texturePalette && change == this.texturePaletteChange) {
             return;

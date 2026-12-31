@@ -747,13 +747,14 @@ final class HdSceneRendererTest {
 
                     int created = recorder.createdTextures;
 
-                    colors.setPaletteDword(CYCLING_ENTRY, COLOR);
+                    colors.setShownPaletteDword(CYCLING_ENTRY, COLOR);
+                    colors.setPaletteDword(FIXED_ENTRY, COLOR);
                     world.setColorTables(colors);
                     drawScene(world, scene, drawing);
 
                     Assertions.assertEquals(created, recorder.createdTextures);
 
-                    colors.setPaletteDword(FIXED_ENTRY, COLOR);
+                    colors.showPalette();
                     world.setColorTables(colors);
                     drawScene(world, scene, drawing);
 

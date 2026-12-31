@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
@@ -1626,7 +1627,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tells the pause rule of the resumed game, ends the command pause and adds the resume's notice to the game's pause notices.
+     * Calls the pause rule for the resumed game ({@link PauseRule#onResumed}), ends the command pause, shows the palette
+     * ({@link ColorTables#showPalette}) and adds the resume's notice to the game's pause notices.
      *
      * @param game      the game's state
      * @param slot      the command slot of the player whose Resume command resumed the game, {@code -1} for an observer or a resume by the rule
@@ -1637,6 +1639,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.commandPaused = false;
         this.pauseState.setPausingSlot(PauseState.NO_SLOT);
+        game.getInterfaceLink().getColorTables().showPalette();
         game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, false, automatic, this.findPausesLeft(slot)));
     }
 

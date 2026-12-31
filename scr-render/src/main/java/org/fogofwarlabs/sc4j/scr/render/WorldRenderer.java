@@ -1533,7 +1533,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         try {
             this.colorTables           = loadedColors;
-            this.uploadedPaletteChange = loadedColors.getPaletteChangeCount();
+            this.uploadedPaletteChange = loadedColors.getShownPaletteChangeCount();
 
             this.uploadPalette(loadedAssets);
             this.uploadLightingTables(loadedAssets);
@@ -2277,26 +2277,26 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets the colors the world is drawn with and uploads the palette rows if the palette changed since the last upload, retaining any active
-     * grayscale conversion. The caller calls it before each frame. The world loads its map first.
+     * Sets the colors the world is drawn with and uploads the palette rows if the shown palette changed since the last upload, retaining any
+     * active grayscale conversion. The caller calls it before each frame. The world loads its map first.
      *
      * @param colors the colors of the shown game
      */
     public void setColorTables(@NotNull ColorTables colors) {
         byte[] base = this.basePaletteRow;
 
-        if (base == null || colors == this.colorTables && colors.getPaletteChangeCount() == this.uploadedPaletteChange) {
+        if (base == null || colors == this.colorTables && colors.getShownPaletteChangeCount() == this.uploadedPaletteChange) {
             return;
         }
 
         this.colorTables           = colors;
-        this.uploadedPaletteChange = colors.getPaletteChangeCount();
+        this.uploadedPaletteChange = colors.getShownPaletteChangeCount();
 
         boolean changed = false;
 
         for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
             int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            int color = colors.getPaletteDword(index);
+            int color = colors.getShownPaletteDword(index);
             byte red = (byte) color;
             byte green = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
             byte blue = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);

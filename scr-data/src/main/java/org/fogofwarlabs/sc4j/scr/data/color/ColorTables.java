@@ -17,8 +17,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds the colours a game is drawn with: the screen palette and the tables of {@link ColorTable}. A table of palette indices gives a colour of
- * the current palette.
+ * Holds the colours a game is drawn with: the palette and the other tables of {@link ColorTable}, and the shown palette. A table of palette
+ * indices gives a colour of the palette.
+ * <p>
+ * The palette changes only when it is loaded or written. The shown palette is the copy that the colour cycles change and that colours the palette
+ * indices of the world. It takes the palette when the tables are loaded and when {@link #showPalette} is called, so a palette entry written in
+ * between colours the interface at once and the world from the next copy on.
  * <p>
  * The colours are local state of the game that its frames may write: the state hash leaves them out and the local section of the game's snapshot
  * holds them ({@link #writeLocalSnapshot}). Drawing reads the colours when it draws; what it keeps of them follows the change counts.
@@ -130,6 +134,7 @@ public final class ColorTables implements LocalSnapshotContributor {
 
 
     private final int @NotNull [] palette;
+    private final int @NotNull [] shownPalette;
     private final boolean @NotNull [] cyclingEntries;
 
     /**
@@ -138,7 +143,8 @@ public final class ColorTables implements LocalSnapshotContributor {
     private final byte @NotNull [] @NotNull [] tables;
 
     private long paletteChangeCount;
-    private long fixedPaletteChangeCount;
+    private long shownPaletteChangeCount;
+    private long fixedShownPaletteChangeCount;
     private long tableChangeCount;
 
     /**
@@ -147,6 +153,7 @@ public final class ColorTables implements LocalSnapshotContributor {
      */
     public ColorTables() {
         this.palette        = new int[PALETTE_ENTRIES];
+        this.shownPalette   = new int[PALETTE_ENTRIES];
         this.cyclingEntries = new boolean[PALETTE_ENTRIES];
 
         this.tables = new byte[ColorTable.values().length][];
@@ -155,25 +162,33 @@ public final class ColorTables implements LocalSnapshotContributor {
             this.tables[table.ordinal()] = new byte[table == ColorTable.PALETTE ? 0 : table.getSize()];
         }
 
-        this.paletteChangeCount      = 0;
-        this.fixedPaletteChangeCount = 0;
-        this.tableChangeCount        = 0;
+        this.paletteChangeCount           = 0;
+        this.shownPaletteChangeCount      = 0;
+        this.fixedShownPaletteChangeCount = 0;
+        this.tableChangeCount             = 0;
 
         this.resetConstantTables();
     }
 
     /**
-     * @return the number of changes of palette entries so far, colour cycling included
+     * @return the number of changes of palette entries so far
      */
     public long getPaletteChangeCount() {
         return this.paletteChangeCount;
     }
 
     /**
-     * @return the number of changes so far of palette entries outside the colour-cycling ranges of the tileset
+     * @return the number of changes of shown palette entries so far, colour cycling included
      */
-    public long getFixedPaletteChangeCount() {
-        return this.fixedPaletteChangeCount;
+    public long getShownPaletteChangeCount() {
+        return this.shownPaletteChangeCount;
+    }
+
+    /**
+     * @return the number of changes so far of shown palette entries outside the colour-cycling ranges of the tileset
+     */
+    public long getFixedShownPaletteChangeCount() {
+        return this.fixedShownPaletteChangeCount;
     }
 
     /**
@@ -222,9 +237,32 @@ public final class ColorTables implements LocalSnapshotContributor {
 
         this.palette[index] = value;
         this.paletteChangeCount++;
+    }
+
+    /**
+     * @param index the palette index from {@code 0} through {@code 255}
+     * @return the shown palette entry {@code 0x00BBGGRR}
+     */
+    public int getShownPaletteDword(int index) {
+        return this.shownPalette[index];
+    }
+
+    /**
+     * Sets a shown palette entry. The palette keeps its entry.
+     *
+     * @param index the palette index from {@code 0} through {@code 255}
+     * @param value the entry {@code 0x00BBGGRR}
+     */
+    public void setShownPaletteDword(int index, int value) {
+        if (this.shownPalette[index] == value) {
+            return;
+        }
+
+        this.shownPalette[index] = value;
+        this.shownPaletteChangeCount++;
 
         if (!this.cyclingEntries[index]) {
-            this.fixedPaletteChangeCount++;
+            this.fixedShownPaletteChangeCount++;
         }
     }
 
@@ -321,7 +359,8 @@ public final class ColorTables implements LocalSnapshotContributor {
 
     /**
      * Sets every table to its start values for a tileset: the palette and the palette index tables of the installation, the palette entries nearest
-     * to the interface colours ({@link #findNearestEntry}), and the tint entries and shared colours of a new game.
+     * to the interface colours ({@link #findNearestEntry}), and the tint entries and shared colours of a new game. The shown palette takes the
+     * loaded palette.
      *
      * @param resources the resource provider of the installation
      * @param tileset   the map tileset index from {@code 0} through {@code 7}
@@ -364,8 +403,18 @@ public final class ColorTables implements LocalSnapshotContributor {
         this.resetConstantTables();
 
         this.paletteChangeCount++;
-        this.fixedPaletteChangeCount++;
         this.tableChangeCount++;
+
+        this.showPalette();
+    }
+
+    /**
+     * Copies the palette into the shown palette, the entries that the colour cycles changed included.
+     */
+    public void showPalette() {
+        for (int index = 0; index < PALETTE_ENTRIES; index++) {
+            this.setShownPaletteDword(index, this.palette[index]);
+        }
     }
 
     private static byte @NotNull [] loadIndices(@NotNull ScrResourceProvider resources, @NotNull String path,
@@ -445,12 +494,12 @@ public final class ColorTables implements LocalSnapshotContributor {
     }
 
     /**
-     * Copies the palette.
+     * Copies the shown palette.
      *
      * @param destination the array receiving the {@value #PALETTE_ENTRIES} entries {@code 0x00BBGGRR}
      */
-    public void copyPalette(int @NotNull [] destination) {
-        System.arraycopy(this.palette, 0, destination, 0, PALETTE_ENTRIES);
+    public void copyShownPalette(int @NotNull [] destination) {
+        System.arraycopy(this.shownPalette, 0, destination, 0, PALETTE_ENTRIES);
     }
 
     /**
@@ -490,13 +539,14 @@ public final class ColorTables implements LocalSnapshotContributor {
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the palette, then the bytes of the other tables in the order of {@link ColorTable}.
+     * Writes the palette and the shown palette, then the bytes of the other tables in the order of {@link ColorTable}.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInts(this.palette);
+        writer.writeInts(this.shownPalette);
 
         for (byte[] bytes : this.tables) {
             writer.writeByteRange(bytes, 0, bytes.length);
@@ -514,11 +564,14 @@ public final class ColorTables implements LocalSnapshotContributor {
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         int[] colors = new int[PALETTE_ENTRIES];
+        int[] shownColors = new int[PALETTE_ENTRIES];
 
         reader.readInts(colors);
+        reader.readInts(shownColors);
 
         for (int index = 0; index < PALETTE_ENTRIES; index++) {
             this.setPaletteDword(index, colors[index]);
+            this.setShownPaletteDword(index, shownColors[index]);
         }
 
         for (byte[] bytes : this.tables) {

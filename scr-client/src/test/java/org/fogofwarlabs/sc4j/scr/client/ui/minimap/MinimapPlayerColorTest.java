@@ -9,7 +9,10 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -41,6 +44,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Starts melee games with computer players and checks that each player's minimap dots show the minimap colour of the colour slot its units use.
@@ -70,11 +74,20 @@ final class MinimapPlayerColorTest {
     private static final int PLACEMENT_SIZE_MASK = 0xFF;
     private static final int CHANNEL_MASK = 0xFF;
     private static final int ALPHA_SHIFT = 24;
-    private static final int RGB_MASK = 0xFFFFFF;
     /**
-     * The fog alphas of a visible tile, an explored tile and an unexplored tile (in a replay or observer view {@code 0xDA}).
+     * The fog of an unexplored tile in the HD graphics.
      */
-    private static final @NotNull List<Integer> FOG_ALPHAS = List.of(0x00, 0xAA, 0xDA, 0xFF);
+    private static final int OPAQUE_BLACK = 0xFF000000;
+    /**
+     * The fog of a visible tile, an explored tile and an unexplored tile in the HD graphics.
+     */
+    private static final @NotNull Set<Integer> BLACK_FOG = Set.of(0, 0xAA000000, OPAQUE_BLACK);
+    /**
+     * The palette entry that a map writes, its value and its colour in a minimap layer.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    private static final int WRITTEN_DWORD = 0x00FF00FF;
+    private static final int WRITTEN_COLOR = 0xFFFF00FF;
     private static final LobbyResolution.@NotNull Options FIXED_START_MELEE = new LobbyResolution.Options(true, false, 0, true, false);
 
     /**
@@ -210,18 +223,10 @@ final class MinimapPlayerColorTest {
             int[][] tables = gameData.getPlayerColorTables();
             MinimapImage image = draw(game, assets);
             int[] dots = readDotColors(game, image);
-            int[] fog = image.getFogLayer();
             int computers = 0;
 
             Assertions.assertNotNull(rows);
             Assertions.assertFalse(rows.isCustomColorsActive(), "a single-player game keeps no custom colors");
-            Assertions.assertNotNull(fog);
-
-            // The fog texels are black with the fog alpha in the high byte.
-            for (int texel : fog) {
-                Assertions.assertEquals(0, texel & RGB_MASK);
-                Assertions.assertTrue(FOG_ALPHAS.contains(texel >>> ALPHA_SHIFT), Integer.toHexString(texel));
-            }
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                 Player player = game.getPlayerTable().getPlayer(slot);
@@ -240,6 +245,46 @@ final class MinimapPlayerColorTest {
             }
 
             Assertions.assertEquals(START_SLOTS - 1, computers, "every computer has a town hall");
+        }
+    }
+
+    @Test
+    void only_the_sd_graphics_show_unexplored_tiles_in_the_colour_nearest_to_black() throws IOException {
+        MeleeGameSetup setup = MeleeGameSetup.load(getMapPath(), HOST_NAME, "terran", "zerg,protoss,terran", HOST_SLOT, GameSpeed.FASTEST);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = start(new LiveGame(setup, SEED), gameData, false);
+            InterfaceAssets assets = loadAssets(storage, game);
+            ColorTables colors = assets.getColorTables();
+
+            colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_DWORD);
+            colors.writeByte(ColorTable.NEAREST, NearestColor.BLACK.ordinal(), WRITTEN_ENTRY);
+
+            int[] fog = draw(game, assets).getFogLayer();
+
+            Assertions.assertNotNull(fog);
+
+            assets.setAssetSet(AssetResolver.AssetSet.HD);
+
+            int[] blackFog = draw(game, assets).getFogLayer();
+            int unexplored = 0;
+
+            Assertions.assertNotNull(blackFog);
+
+            for (int tile = 0; tile < fog.length; tile++) {
+                Assertions.assertTrue(BLACK_FOG.contains(blackFog[tile]), Integer.toHexString(blackFog[tile]));
+
+                if (blackFog[tile] == OPAQUE_BLACK) {
+                    Assertions.assertEquals(WRITTEN_COLOR, fog[tile], "tile " + tile);
+
+                    unexplored++;
+                } else {
+                    Assertions.assertEquals(blackFog[tile], fog[tile], "tile " + tile);
+                }
+            }
+
+            Assertions.assertTrue(unexplored > 0, "the start of the game leaves tiles unexplored");
         }
     }
 

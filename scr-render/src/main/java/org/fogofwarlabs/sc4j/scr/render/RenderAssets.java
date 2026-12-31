@@ -99,7 +99,7 @@ public final class RenderAssets {
      */
     public static final int REMAP_COLORS = REMAP_ROWS * REMAP_INDEX_COUNT;
     /**
-     * The palette rows of {@link #copyPalette}: the screen palette followed by the remapping rows.
+     * The palette rows of {@link #copyIndexedPalette}: the screen palette followed by the remapping rows.
      */
     static final int PALETTE_ROWS = 1 + REMAP_ROWS;
     /**
