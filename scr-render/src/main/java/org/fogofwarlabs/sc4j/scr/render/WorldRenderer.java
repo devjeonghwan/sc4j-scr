@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
@@ -212,7 +213,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * The side of a texture atlas in texels.
+     * The side of an atlas page in texels.
      */
     private static final int ATLAS_SIZE = 2048;
     /**
@@ -528,6 +529,10 @@ public final class WorldRenderer implements AutoCloseable {
 
     private static final class AtlasEntry {
         private final int texture;
+        /**
+         * The place on the atlas, or {@code null} for a frame with a texture of its own.
+         */
+        private final @Nullable TextureAtlas.Place place;
 
         private final int horizontal;
         private final int vertical;
@@ -543,14 +548,14 @@ public final class WorldRenderer implements AutoCloseable {
         private final int opaqueRight;
         private final int opaqueBottom;
 
-        private AtlasEntry(int texture,
-                           int horizontal, int vertical,
+        private AtlasEntry(int texture, @Nullable TextureAtlas.Place place,
                            int width, int height,
                            int opaqueLeft, int opaqueTop, int opaqueRight, int opaqueBottom) {
             this.texture = texture;
+            this.place   = place;
 
-            this.horizontal = horizontal;
-            this.vertical   = vertical;
+            this.horizontal = place != null ? place.getX() : 0;
+            this.vertical   = place != null ? place.getY() : 0;
 
             this.width  = width;
             this.height = height;
@@ -634,29 +639,27 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Computes the key of an atlas place size.
+     * Creates the atlas of the palette indices of the tiles and frames of a map, without pages.
      *
-     * @param width  the place width
-     * @param height the place height
-     * @return the key
+     * @param device the device that creates the pages
+     * @return the created {@link TextureAtlas} instance
      */
-    private static long getPlaceKey(int width, int height) {
-        return (long) width << Integer.SIZE | height;
+    private static @NotNull TextureAtlas createAtlas(@NotNull GraphicsDevice device) {
+        return new TextureAtlas(device, TextureSpec.of(ATLAS_SIZE, ATLAS_SIZE, TexelFormat.R8), TextureSampling.NEAREST, 0);
     }
 
     /**
      * Creates an {@link AtlasEntry} instance of pixels at a place: the place and the smallest rectangle holding every nonzero pixel (all of it
      * when none is).
      *
-     * @param texture    the atlas texture
-     * @param horizontal the left of the place in the atlas
-     * @param vertical   the top of the place in the atlas
-     * @param pixels     the row-major palette indices
-     * @param width      the place width
-     * @param height     the place height
+     * @param texture the texture slot of the place's page
+     * @param place   the place
+     * @param pixels  the row-major palette indices, of the place's size
      * @return the created {@link AtlasEntry} instance
      */
-    private static @NotNull AtlasEntry createEntry(int texture, int horizontal, int vertical, byte @NotNull [] pixels, int width, int height) {
+    private static @NotNull AtlasEntry createEntry(int texture, @NotNull TextureAtlas.Place place, byte @NotNull [] pixels) {
+        int width = place.getWidth();
+        int height = place.getHeight();
         int opaqueLeft = width;
         int opaqueTop = height;
         int opaqueRight = 0;
@@ -680,7 +683,7 @@ public final class WorldRenderer implements AutoCloseable {
             opaqueBottom = height;
         }
 
-        return new AtlasEntry(texture, horizontal, vertical, width, height, opaqueLeft, opaqueTop, opaqueRight, opaqueBottom);
+        return new AtlasEntry(texture, place, width, height, opaqueLeft, opaqueTop, opaqueRight, opaqueBottom);
     }
 
     private static int roundUpToPowerOfTwo(int value) {
@@ -805,10 +808,11 @@ public final class WorldRenderer implements AutoCloseable {
     private final int @NotNull [] lightingRowOffsets;
     private final int @NotNull [] lightingRowCounts;
 
+    /**
+     * The atlas of the palette indices of the loaded map's tiles and frames, and the texture slots of its pages in page order.
+     */
+    private @NotNull TextureAtlas atlas;
     private final @NotNull List<Integer> atlasTextures;
-    private int atlasHorizontal;
-    private int atlasVertical;
-    private int atlasRowHeight;
 
     private final @Nullable AtlasEntry @NotNull [] terrainEntries;
     /**
@@ -824,11 +828,10 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * The atlas entries of the frames and of the coverage frames of the override sheets ({@link #setImageSheet}), the one drawn least recently
-     * first, and the atlas places released by them, by size ({@link #getPlaceKey}).
+     * first.
      */
     private final @NotNull SequencedMap<SpriteSheet, AtlasEntry> sheetEntries;
     private final @NotNull SequencedMap<SpriteSheet, AtlasEntry> sheetCoverageMasks;
-    private final @NotNull Map<Long, Deque<AtlasEntry>> releasedSheetPlaces;
     /**
      * The sheet the image draws take their frames from instead of the image's installed graphics, or {@code null}.
      */
@@ -1051,10 +1054,8 @@ public final class WorldRenderer implements AutoCloseable {
         this.lightingRowOffsets = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
         this.lightingRowCounts  = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
 
-        this.atlasTextures   = new ArrayList<>();
-        this.atlasHorizontal = 0;
-        this.atlasVertical   = 0;
-        this.atlasRowHeight  = 0;
+        this.atlas         = createAtlas(device);
+        this.atlasTextures = new ArrayList<>();
 
         this.terrainEntries   = new AtlasEntry[TILE_ID_COUNT];
         this.megatileEntries  = new HashMap<>();
@@ -1065,10 +1066,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.warpFrames       = new LinkedHashMap<>();
         this.coverageMasks    = new HashMap<>();
 
-        this.sheetEntries        = new LinkedHashMap<>();
-        this.sheetCoverageMasks  = new LinkedHashMap<>();
-        this.releasedSheetPlaces = new HashMap<>();
-        this.imageSheet          = null;
+        this.sheetEntries       = new LinkedHashMap<>();
+        this.sheetCoverageMasks = new LinkedHashMap<>();
+        this.imageSheet         = null;
 
         this.assets        = null;
         this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
@@ -2155,22 +2155,14 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         if (entries.size() >= MAXIMUM_SHEET_FRAMES) {
-            AtlasEntry released = entries.pollFirstEntry().getValue();
+            TextureAtlas.Place released = entries.pollFirstEntry().getValue().place;
 
-            this.releasedSheetPlaces.computeIfAbsent(getPlaceKey(released.width, released.height), key -> new ArrayDeque<>()).push(released);
+            if (released != null) {
+                this.atlas.release(released);
+            }
         }
 
-        Deque<AtlasEntry> places = this.releasedSheetPlaces.get(getPlaceKey(frame.getWidth(), frame.getHeight()));
-
-        if (places == null || places.isEmpty()) {
-            entry = this.uploadFrame(pixels, frame.getWidth(), frame.getHeight());
-        } else {
-            AtlasEntry place = places.pop();
-
-            entry = createEntry(place.texture, place.horizontal, place.vertical, pixels, place.width, place.height);
-            this.replaceFrame(entry, pixels);
-        }
-
+        entry = this.uploadFrame(pixels, frame.getWidth(), frame.getHeight());
         entries.put(sheet, entry);
 
         this.batchTexture = 0;
@@ -2458,7 +2450,7 @@ public final class WorldRenderer implements AutoCloseable {
 
             int texture = this.addTextureSlot(warp);
 
-            entry = new AtlasEntry(texture, 0, 0, frame.getWidth(), frame.getHeight(), 0, 0, frame.getWidth(), frame.getHeight());
+            entry = new AtlasEntry(texture, null, frame.getWidth(), frame.getHeight(), 0, 0, frame.getWidth(), frame.getHeight());
             this.warpFrames.put(key, entry);
 
             this.batchTexture = 0;
@@ -3438,35 +3430,32 @@ public final class WorldRenderer implements AutoCloseable {
         this.batchTexture = 0;
     }
 
+    /**
+     * Uploads pixels to a place of the atlas.
+     *
+     * @param pixels the row-major palette indices
+     * @param width  the width in pixels
+     * @param height the height in pixels
+     * @return the atlas entry of the pixels
+     * @throws IOException if the pixels do not fit an atlas page
+     */
     private @NotNull AtlasEntry uploadFrame(byte @NotNull [] pixels, int width, int height) throws IOException {
-        if (width <= 0 || height <= 0 || width > ATLAS_SIZE || height > ATLAS_SIZE) {
+        TextureAtlas.Place place = width > 0 && height > 0 ? this.atlas.allocate(width, height) : null;
+
+        if (place == null) {
             throw Exceptions.newIOException("Sprite dimensions exceed the texture atlas: {0} by {1}", width, height);
         }
 
-        if (this.atlasHorizontal + width > ATLAS_SIZE) {
-            this.atlasHorizontal = 0;
-            this.atlasVertical += this.atlasRowHeight;
-            this.atlasRowHeight  = 0;
-        }
+        Texture page = place.getPage();
+        int pageIndex = this.atlas.getPages().indexOf(page);
 
-        if (this.atlasTextures.isEmpty() || this.atlasVertical + height > ATLAS_SIZE) {
-            Texture page = this.device.createTexture(ATLAS_SIZE, ATLAS_SIZE, TexelFormat.R8, TextureSampling.NEAREST);
-
+        if (pageIndex == this.atlasTextures.size()) {
             this.atlasTextures.add(this.addTextureSlot(page));
-            this.atlasHorizontal = 0;
-            this.atlasVertical   = 0;
-            this.atlasRowHeight  = 0;
         }
 
-        int texture = this.atlasTextures.getLast();
-        AtlasEntry entry = createEntry(texture, this.atlasHorizontal, this.atlasVertical, pixels, width, height);
+        page.write(place.getX(), place.getY(), width, height, ByteBuffer.wrap(pixels));
 
-        this.getSlotTexture(texture).write(entry.horizontal, entry.vertical, width, height, ByteBuffer.wrap(pixels));
-
-        this.atlasHorizontal += width;
-        this.atlasRowHeight = Math.max(this.atlasRowHeight, height);
-
-        return entry;
+        return createEntry(this.atlasTextures.get(pageIndex), place, pixels);
     }
 
     private void setWorldClipped(boolean clipped) {
@@ -3602,7 +3591,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Gives a texture a slot ({@link #textureSlots}).
      *
-     * @param texture the texture, closed with its slot
+     * @param texture the texture, closed with its slot ({@link #closeTextureSlot}); a page of the atlas is closed by the atlas
      * @return the slot
      */
     private int addTextureSlot(@NotNull Texture texture) {
@@ -3640,10 +3629,24 @@ public final class WorldRenderer implements AutoCloseable {
      * @param slot the slot
      */
     private void closeTextureSlot(int slot) {
+        Texture texture = this.freeTextureSlot(slot);
+
+        if (texture != null) {
+            texture.close();
+        }
+    }
+
+    /**
+     * Frees a slot without closing its texture; {@link #NO_TEXTURE} frees nothing.
+     *
+     * @param slot the slot
+     * @return the texture of the slot, or {@code null} if the slot holds none
+     */
+    private @Nullable Texture freeTextureSlot(int slot) {
         Texture texture = this.textureSlots.get(slot);
 
         if (texture == null) {
-            return;
+            return null;
         }
 
         this.textureSlots.set(slot, null);
@@ -3653,7 +3656,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.batchTexture = NO_TEXTURE;
         }
 
-        texture.close();
+        return texture;
     }
 
     private void clearMap() {
@@ -3667,17 +3670,15 @@ public final class WorldRenderer implements AutoCloseable {
         this.coverageMasks.clear();
         this.sheetEntries.clear();
         this.sheetCoverageMasks.clear();
-        this.releasedSheetPlaces.clear();
 
-        for (int index = this.atlasTextures.size() - 1; index >= 0; index--) {
-            int texture = this.atlasTextures.get(index);
-
-            IgnoreException.execute(
-                    () -> this.closeTextureSlot(texture)
-            );
+        for (int texture : this.atlasTextures) {
+            this.freeTextureSlot(texture);
         }
 
         this.atlasTextures.clear();
+        this.atlas.close();
+
+        this.atlas = createAtlas(this.device);
 
         Texture lighting = this.lightingTexture;
         Texture palette = this.paletteTexture;
@@ -3707,10 +3708,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.megatileEntries.clear();
         this.megatilePictures.clear();
 
-        this.batchTexture    = 0;
-        this.atlasRowHeight  = 0;
-        this.atlasVertical   = 0;
-        this.atlasHorizontal = 0;
+        this.batchTexture = 0;
     }
 
 

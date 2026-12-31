@@ -566,26 +566,25 @@ public final class HdRenderAssets {
     /**
      * Creates an {@link HdTerrainEffect} instance for the terrain effect pass of this tileset: water or heat distortion.
      *
-     * @param device     the graphics device
-     * @param compressed whether S3TC textures can be uploaded compressed
+     * @param device the graphics device
      * @return the created {@link HdTerrainEffect} instance
      * @throws IOException           if an effect frame is invalid
      * @throws IllegalStateException if the tileset has no terrain effect
      */
-    @NotNull HdTerrainEffect createTerrainEffect(@NotNull GraphicsDevice device, boolean compressed) throws IOException {
+    @NotNull HdTerrainEffect createTerrainEffect(@NotNull GraphicsDevice device) throws IOException {
         if (this.waterMaskFrames == null) {
             throw Exceptions.newIllegalStateException("The tileset has no terrain effect.");
         }
 
         if (this.noise != null) {
-            return HdTerrainEffect.createHeatDistortion(device, this.waterMaskFrames, this.noise, compressed);
+            return HdTerrainEffect.createHeatDistortion(device, this.waterMaskFrames, this.noise);
         }
 
         if (this.waterNormals == null || this.waterDetails == null) {
             throw Exceptions.newIllegalStateException("The tileset has no water normals.");
         }
 
-        return HdTerrainEffect.createWater(device, this.waterMaskFrames, this.waterNormals, this.waterDetails, compressed);
+        return HdTerrainEffect.createWater(device, this.waterMaskFrames, this.waterNormals, this.waterDetails);
     }
 
     /**
