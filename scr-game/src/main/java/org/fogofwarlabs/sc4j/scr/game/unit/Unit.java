@@ -195,6 +195,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      */
     private static final int RANK_INCREASE_SHIFT = 16;
     /**
+     * The mask of the three classic event bytes.
+     */
+    private static final int CLASSIC_EVENT_BYTES_MASK = 0xFFFFFF;
+    /**
      * The masks of a BYTE and a WORD field.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -773,7 +777,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the kill count integer; left out of the SC:R unit hash ({@link #computeStateHash(long)})
+     * @return the kill count BYTE; left out of the SC:R unit hash ({@link #computeStateHash(long)})
      */
     public int getKillCount() {
         return this.pool.getKillCounts().get(this.getIndex());
@@ -782,10 +786,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the kill count.
      *
-     * @param value the kill count integer, kept without narrowing
+     * @param value the kill count, truncated to a BYTE
      */
     public void setKillCount(int value) {
-        this.pool.getKillCounts().set(this.getIndex(), value);
+        this.pool.getKillCounts().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
@@ -1464,8 +1468,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Returns the four classic event bytes. The unit initializer clears them, so they hold {@code 0} unless an EUD write stored a value; the
-     * third byte is the rank increase ({@link #getRankIncrease()}).
+     * Returns the three classic event bytes, which the kill count follows. The unit initializer clears them, so they hold {@code 0} unless an EUD
+     * write stored a value; the third byte is the rank increase ({@link #getRankIncrease()}).
      *
      * @return the classic event bytes
      */
@@ -1474,12 +1478,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the four classic event bytes.
+     * Sets the three classic event bytes.
      *
-     * @param value the bytes as a little-endian DWORD
+     * @param value the bytes in little-endian order, truncated to three bytes
      */
     public void setClassicEventBytes(int value) {
-        this.pool.getClassicEventBytes().set(this.getIndex(), value);
+        this.pool.getClassicEventBytes().set(this.getIndex(), value & CLASSIC_EVENT_BYTES_MASK);
     }
 
     /**

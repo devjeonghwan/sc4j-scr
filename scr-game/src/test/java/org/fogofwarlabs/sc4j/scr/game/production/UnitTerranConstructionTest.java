@@ -89,6 +89,12 @@ final class UnitTerranConstructionTest {
     private static final int PLACE_STATE_MOVING = 1;
     private static final int CONSTRUCT_STATE_ENTERING = 3;
     private static final int CONSTRUCT_STATE_PICKING = 4;
+    /**
+     * A state value between and one after the states of the construction orders, and the build time left while an order holds one.
+     */
+    private static final int UNUSED_CONSTRUCT_STATE = 1;
+    private static final int OUTSIDE_STATE = 200;
+    private static final int OUTSIDE_STATE_BUILD_TIME = 10;
 
     /**
      * The frames the construction may take beyond the build time before the test stops it.
@@ -417,5 +423,44 @@ final class UnitTerranConstructionTest {
 
         Assertions.assertEquals(RECORD_ONE_WORD, words.get(RECORD_ONE_FRAME), "The native client's record 1 (frame 7998).");
         Assertions.assertEquals(RECORD_THREE_WORD, words.get(RECORD_THREE_FRAME), "The native client's record 3 (frame 8000).");
+    }
+
+    @Test
+    void update_incomplete_building_should_do_nothing_in_a_state_outside_the_order() {
+        Game game = ProductionScenario.createConstructionGame(gameData);
+        Unit depot = ProductionScenario.createCompletedUnit(game, ScrUnitIds.TERRAN_SUPPLY_DEPOT, DEPOT_X, DEPOT_Y, PLAYER);
+        int hitPoints = depot.getHitPoints();
+
+        depot.setPrimaryOrder(ScrOrderIds.INCOMPLETE_BUILDING);
+        depot.setPrimaryOrderState(OUTSIDE_STATE);
+        game.getUnitTerranConstruction().updateIncompleteBuilding(depot, INSTRUCTION_LIMIT);
+
+        Assertions.assertEquals(OUTSIDE_STATE, depot.getPrimaryOrderState());
+        Assertions.assertEquals(INCOMPLETE_BUILDING_ORDER, depot.getPrimaryOrder());
+        Assertions.assertEquals(hitPoints, depot.getHitPoints());
+    }
+
+    @Test
+    void update_constructing_should_resume_the_building_in_a_state_outside_the_order() {
+        Game game = ProductionScenario.createConstructionGame(gameData);
+        Unit scv = ProductionScenario.createCompletedUnit(game, ScrUnitIds.TERRAN_SCV, SCV_X, SCV_Y, PLAYER);
+        Unit depot = ProductionScenario.createCompletedUnit(game, ScrUnitIds.TERRAN_SUPPLY_DEPOT, DEPOT_X, DEPOT_Y, PLAYER);
+
+        depot.setStatus(depot.getStatus() & ~UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
+        depot.setRemainingBuildTime(OUTSIDE_STATE_BUILD_TIME);
+        depot.setParentUnit(scv);
+        scv.setOrderTargetUnit(depot);
+        scv.setPrimaryOrder(ScrOrderIds.CONSTRUCTING_BUILDING);
+
+        for (int state : new int[]{UNUSED_CONSTRUCT_STATE, OUTSIDE_STATE}) {
+            int remaining = depot.getRemainingBuildTime();
+
+            scv.setPrimaryOrderState(state);
+            game.getUnitTerranConstruction().updateConstructing(scv, INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(remaining - 1, depot.getRemainingBuildTime());
+            Assertions.assertEquals(state, scv.getPrimaryOrderState());
+            Assertions.assertEquals(CONSTRUCTING_BUILDING_ORDER, scv.getPrimaryOrder());
+        }
     }
 }

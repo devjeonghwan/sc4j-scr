@@ -209,8 +209,7 @@ public final class ScrResearchSystem implements ResearchSystem {
         int upgradeId = this.toNative(upgrade);
         int previousLevels = level - 1;
 
-        return createCost(upgrades.getMineralCost(upgradeId) + upgrades.getMineralCostFactor(upgradeId) * previousLevels,
-                          upgrades.getGasCost(upgradeId) + upgrades.getGasCostFactor(upgradeId) * previousLevels);
+        return createCost(upgrades.getMineralCost(upgradeId, previousLevels), upgrades.getGasCost(upgradeId, previousLevels));
     }
 
 

@@ -160,11 +160,7 @@ public final class UnitResearch {
         int level = upgrades.getLevel(unit.getOwnerIndex(), upgrade);
         ScrUpgradeTypeView types = this.game.requireGameData().getUpgradeTypes();
 
-        this.refund(unit,
-                    types.getMineralCost(upgrade) + types.getMineralCostFactor(upgrade) * level,
-                    types.getGasCost(upgrade) + types.getGasCostFactor(upgrade) * level,
-                    destroyed,
-                    instructionLimit);
+        this.refund(unit, types.getMineralCost(upgrade, level), types.getGasCost(upgrade, level), destroyed, instructionLimit);
     }
 
 

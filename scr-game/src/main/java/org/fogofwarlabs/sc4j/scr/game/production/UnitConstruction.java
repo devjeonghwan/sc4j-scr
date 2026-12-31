@@ -647,11 +647,12 @@ public final class UnitConstruction {
 
     /**
      * Moves the Drone above its building site and lowers it onto the footprint center. Extractor sites switch the Drone to air-level approach over
-     * the geyser; failed placement discards the queued build order and returns the Drone to idle.
+     * the geyser; failed placement discards the queued build order and returns the Drone to idle. A state value outside the order's states does
+     * nothing.
      *
      * @param drone            the landing Drone
      * @param instructionLimit the order animation budget
-     * @throws IllegalStateException if the Drone's sprite is missing or the order state is outside the order's states
+     * @throws IllegalStateException if the Drone's sprite is missing
      * @throws NullPointerException  if the world was built without game data
      */
     public void landDrone(@NotNull Unit drone, int instructionLimit) {
@@ -775,8 +776,6 @@ public final class UnitConstruction {
             }
 
             this.game.getOrders().completeOrder(drone, instructionLimit);
-        } else {
-            throw Exceptions.newIllegalStateException("Drone landing state is outside its state machine: {0}", phase);
         }
     }
 
@@ -981,11 +980,12 @@ public final class UnitConstruction {
      * build time, {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} at completion, and completion when the script signals.
      * <p>
      * A building morph into an added unit type that is no building completes as a unit: the building's creep and Larvae are left behind. A
-     * completed {@code units.dat} building is announced last ({@link ScrEvents#notifyConstructionCompleted}).
+     * completed {@code units.dat} building is announced last ({@link ScrEvents#notifyConstructionCompleted}). A state value outside the order's
+     * states only advances the build time and the hit points.
      *
      * @param building         the incomplete building
      * @param instructionLimit the animation, morph, hit point and completion budget
-     * @throws IllegalStateException         if the building's sprite, the creation context, the owner or the creep storage is missing, or the order state is outside the order's states
+     * @throws IllegalStateException         if the building's sprite, the creation context, the owner or the creep storage is missing
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit accounting is not initialized
      */
@@ -1008,9 +1008,8 @@ public final class UnitConstruction {
         }
 
         int buildTime = units.getBuildTime(buildType);
-        int phase = building.getPrimaryOrderState();
 
-        switch (phase) {
+        switch (building.getPrimaryOrderState()) {
             case MORPH_STATE_FIRST_STAGE -> {
                 if (building.getRemainingBuildTime() < buildTime * FIRST_STAGE_QUARTERS / QUARTER_DIVISOR) {
                     building.setPrimaryOrderState(MORPH_STATE_FIRST_ANIMATION);
@@ -1104,7 +1103,8 @@ public final class UnitConstruction {
 
                 return;
             }
-            default -> throw Exceptions.newIllegalStateException("Incomplete morphing state is outside its state machine: {0}", phase);
+            default -> {
+            }
         }
 
         if (building.getRemainingBuildTime() != 0) {

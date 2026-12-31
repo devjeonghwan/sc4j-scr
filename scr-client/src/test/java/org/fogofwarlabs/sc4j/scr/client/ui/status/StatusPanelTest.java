@@ -151,16 +151,6 @@ final class StatusPanelTest {
      */
     private static final char GREEN_CODE = 7;
     /**
-     * The classic unit table, the size of its entries and the entry offset of the owner byte.
-     */
-    private static final int CLASSIC_UNIT_TABLE = 0x59CCA8;
-    private static final int CLASSIC_UNIT_SIZE = 336;
-    private static final int CLASSIC_UNIT_OWNER = 0x4C;
-    /**
-     * The mask of the owner byte in the DWORD at its entry offset.
-     */
-    private static final int OWNER_MASK = 0xFF;
-    /**
      * The game-data block, the offset of its classic upgrade levels in it and the classic upgrades of a level row.
      */
     private static final int GAME_DATA = 0x57F0F0;
@@ -303,10 +293,9 @@ final class StatusPanelTest {
             InterfaceSelection selection = new InterfaceSelection(gameData.getUnitTypes());
             Unit marine = ClientReplayScenario.findCompletedUnits(game, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE).getFirst();
             ClassicAddressSpace space = ClassicAddressSpace.create(game);
-            int ownerAddress = CLASSIC_UNIT_TABLE + (marine.getIndex() - 1) * CLASSIC_UNIT_SIZE + CLASSIC_UNIT_OWNER;
             int armorUpgrade = gameData.getUnitTypes().getArmorUpgrade(marine.getUnitId());
 
-            space.writeDword(ownerAddress, space.readDword(ownerAddress) & ~OWNER_MASK | WRITTEN_OWNER);
+            marine.setOwnerIndex(WRITTEN_OWNER);
             space.writeDword(GAME_DATA + CLASSIC_LEVELS + WRITTEN_OWNER * CLASSIC_UPGRADES + armorUpgrade, WRITTEN_LEVEL);
 
             selection.set(SECOND_PLAYER, marine);

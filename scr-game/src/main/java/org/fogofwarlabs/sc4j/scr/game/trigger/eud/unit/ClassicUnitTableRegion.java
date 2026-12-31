@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAccessFailure;
@@ -23,7 +25,8 @@ import java.util.Arrays;
 /**
  * Translates the classic unit table to {@link Unit} fields, pointers and kind-dependent union members.
  * Classic slots use one-based unit pool indices. Invalid pointer values remain in per-slot shadows; zero and exact
- * entry addresses update the represented pointer and clear its shadow. An access to an unsupported field throws.
+ * entry addresses update the represented pointer and clear its shadow. An owner that is no player slot and a type past the
+ * {@code units.dat} types remain in per-slot shadows too, until a write of a valid value. An access to an unsupported field throws.
  * The timer pair reads the following DWORD, and a write stores its value to both.
  */
 public final class ClassicUnitTableRegion implements ClassicRegion {
@@ -92,6 +95,18 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
      * The classic offset of the sprite pointer.
      */
     private static final int SPRITE_POINTER = 0x0C;
+    /**
+     * The classic offset of the DWORD whose low byte is the owner.
+     */
+    private static final int OWNER = 0x4C;
+    /**
+     * The classic offset of the DWORD whose low WORD is the unit type.
+     */
+    private static final int UNIT_TYPE = 0x64;
+    /**
+     * The mask of the unit type WORD.
+     */
+    private static final int WORD_MASK = 0xFFFF;
     /**
      * The classic offset of the order target type DWORD.
      */
@@ -247,6 +262,12 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private final int @NotNull [] spriteShadowValues;
     private final boolean @NotNull [] spriteShadowSet;
 
+    private final int @NotNull [] ownerShadowValues;
+    private final boolean @NotNull [] ownerShadowSet;
+
+    private final int @NotNull [] typeShadowValues;
+    private final boolean @NotNull [] typeShadowSet;
+
     private final int @NotNull [] unionShadowValues;
     private final boolean @NotNull [] unionShadowSet;
 
@@ -288,6 +309,12 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
 
         this.spriteShadowValues = new int[ENTRY_COUNT];
         this.spriteShadowSet    = new boolean[ENTRY_COUNT];
+
+        this.ownerShadowValues = new int[ENTRY_COUNT];
+        this.ownerShadowSet    = new boolean[ENTRY_COUNT];
+
+        this.typeShadowValues = new int[ENTRY_COUNT];
+        this.typeShadowSet    = new boolean[ENTRY_COUNT];
 
         this.unionShadowValues = new int[ENTRY_COUNT * UNION_MEMBERS];
         this.unionShadowSet    = new boolean[ENTRY_COUNT * UNION_MEMBERS];
@@ -422,6 +449,16 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
             value |= (this.readNativeByte(unit, offset, field + index) & BYTE_MASK) << (index * Byte.SIZE);
         }
 
+        int slot = offset / ENTRY_SIZE;
+
+        if (field == OWNER && this.ownerShadowSet[slot]) {
+            return value & ~BYTE_MASK | this.ownerShadowValues[slot];
+        }
+
+        if (field == UNIT_TYPE && this.typeShadowSet[slot]) {
+            return value & ~WORD_MASK | this.typeShadowValues[slot];
+        }
+
         return value;
     }
 
@@ -506,6 +543,12 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
             return;
         }
 
+        if (field == OWNER) {
+            value = this.shadowInvalidOwner(offset / ENTRY_SIZE, unit, value);
+        } else if (field == UNIT_TYPE) {
+            value = this.shadowInvalidType(offset / ENTRY_SIZE, unit, value);
+        }
+
         for (int index = 0; index < Integer.BYTES; index++) {
             int nativeOffset = NATIVE_BYTE[field + index];
 
@@ -529,8 +572,8 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     /**
      * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
      * <p>
-     * Adds the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero padding bytes;
-     * the units are the pool's. Their hash is computed again only after a write or a snapshot read.
+     * Adds the flagged sprite, owner, type, union, kind and pointer shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero
+     * padding bytes; the units are the pool's. Their hash is computed again only after a write or a snapshot read.
      *
      * @param hash the hash so far
      * @return the hash with the region's own state mixed in
@@ -540,6 +583,8 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         if (!this.stateHashCurrent) {
             int state = ClassicSnapshotUtils.computeShadowsHash(0, this.spriteShadowValues, this.spriteShadowSet);
 
+            state = ClassicSnapshotUtils.computeShadowsHash(state, this.ownerShadowValues, this.ownerShadowSet);
+            state = ClassicSnapshotUtils.computeShadowsHash(state, this.typeShadowValues, this.typeShadowSet);
             state = ClassicSnapshotUtils.computeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
             state = ClassicSnapshotUtils.computeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
             state = ClassicSnapshotUtils.computeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
@@ -554,14 +599,16 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#writeShadows}) and the nonzero padding bytes; the
-     * units are the pool's.
+     * Writes the flagged sprite, owner, type, union, kind and pointer shadows ({@link ClassicSnapshotUtils#writeShadows}) and the nonzero padding
+     * bytes; the units are the pool's.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         ClassicSnapshotUtils.writeShadows(writer, this.spriteShadowValues, this.spriteShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.ownerShadowValues, this.ownerShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.typeShadowValues, this.typeShadowSet);
         ClassicSnapshotUtils.writeShadows(writer, this.unionShadowValues, this.unionShadowSet);
         ClassicSnapshotUtils.writeShadows(writer, this.kindShadowValues, this.kindShadowSet);
         ClassicSnapshotUtils.writeShadows(writer, this.pointerShadowValues, this.pointerShadowSet);
@@ -579,10 +626,56 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         this.stateHashCurrent = false;
 
         ClassicSnapshotUtils.readShadows(reader, this.spriteShadowValues, this.spriteShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.ownerShadowValues, this.ownerShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.typeShadowValues, this.typeShadowSet);
         ClassicSnapshotUtils.readShadows(reader, this.unionShadowValues, this.unionShadowSet);
         ClassicSnapshotUtils.readShadows(reader, this.kindShadowValues, this.kindShadowSet);
         ClassicSnapshotUtils.readShadows(reader, this.pointerShadowValues, this.pointerShadowSet);
         ClassicSnapshotUtils.readNonZero(reader, this.paddingBytes);
+    }
+
+    /**
+     * Keeps an owner byte that is no player slot only in the shadow of the slot; a valid owner clears the shadow.
+     *
+     * @param slot  the classic slot
+     * @param unit  the slot's unit
+     * @param value the DWORD of the write
+     * @return the DWORD to store, with the unit's own owner in place of an invalid one
+     */
+    private int shadowInvalidOwner(int slot, @NotNull Unit unit, int value) {
+        int owner = value & BYTE_MASK;
+
+        this.ownerShadowSet[slot] = owner >= PlayerTable.PLAYER_SLOTS;
+
+        if (!this.ownerShadowSet[slot]) {
+            return value;
+        }
+
+        this.ownerShadowValues[slot] = owner;
+
+        return value & ~BYTE_MASK | unit.getOwnerIndex();
+    }
+
+    /**
+     * Keeps a type WORD past the {@code units.dat} types only in the shadow of the slot; a valid type clears the shadow.
+     *
+     * @param slot  the classic slot
+     * @param unit  the slot's unit
+     * @param value the DWORD of the write
+     * @return the DWORD to store, with the unit's own type in place of an invalid one
+     */
+    private int shadowInvalidType(int slot, @NotNull Unit unit, int value) {
+        int type = value & WORD_MASK;
+
+        this.typeShadowSet[slot] = type >= UnitsDat.UNIT_COUNT;
+
+        if (!this.typeShadowSet[slot]) {
+            return value;
+        }
+
+        this.typeShadowValues[slot] = type;
+
+        return value & ~WORD_MASK | unit.getUnitId();
     }
 
     private int readKind(int offset, @NotNull Unit unit, int field) {

@@ -74,10 +74,6 @@ public final class UnitAttack {
      * The {@code weapons.dat} damage factor of a weapon that launches two bullets per attack.
      */
     private static final int TWO_BULLET_DAMAGE_FACTOR = 2;
-    /**
-     * The forward offset operand that selects the weapon's own forward offset.
-     */
-    private static final int WEAPON_FORWARD_OFFSET = -1;
 
     /**
      * The bullet appearance box is the target box shrunk on each side by its size divided by this.
@@ -1044,10 +1040,9 @@ public final class UnitAttack {
      *
      * @param unit             the script unit
      * @param weaponNumber     {@code 1} for the ground weapon, otherwise the air weapon
-     * @param forwardOffset    the launch offset, or {@code -1} for the weapon's own offset
      * @param instructionLimit the bullet sprite instruction budget
      */
-    public void attackWith(@NotNull Unit unit, int weaponNumber, int forwardOffset, int instructionLimit) {
+    public void attackWith(@NotNull Unit unit, int weaponNumber, int instructionLimit) {
         if (unit.getOrderTargetUnit() == null) {
             return;
         }
@@ -1056,7 +1051,22 @@ public final class UnitAttack {
                      ? this.game.getUnitTargeting().getGroundWeapon(unit)
                      : this.game.getUnitTargeting().getAirWeapon(unit);
 
-        this.attackWithWeapon(unit, weapon, forwardOffset, instructionLimit);
+        this.attackWithWeapon(unit, weapon, instructionLimit);
+    }
+
+    /**
+     * Applies the {@code attkshiftproj} script operation: stores the operand as the {@code weapons.dat} forward offset of the unit's ground weapon,
+     * where it stays for every later launch of that weapon, then launches the ground weapon ({@link #attackWith}). The offset is stored without an
+     * order target too.
+     *
+     * @param unit             the script unit
+     * @param forwardOffset    the forward offset in pixels, an unsigned byte
+     * @param instructionLimit the bullet sprite instruction budget
+     * @throws NullPointerException if the world was built without game data
+     */
+    public void attackShifted(@NotNull Unit unit, int forwardOffset, int instructionLimit) {
+        this.game.requireGameData().getWeaponTypes().setForwardOffset(this.game.getUnitTargeting().getGroundWeapon(unit), forwardOffset);
+        this.attackWith(unit, GROUND_WEAPON_NUMBER, instructionLimit);
     }
 
     /**
@@ -1069,10 +1079,7 @@ public final class UnitAttack {
         Unit target = unit.getOrderTargetUnit();
 
         if (target != null) {
-            this.attackWith(unit,
-                            (target.getStatus() & UnitStatusFlags.FLYING) == 0 ? GROUND_WEAPON_NUMBER : AIR_WEAPON_NUMBER,
-                            WEAPON_FORWARD_OFFSET,
-                            instructionLimit);
+            this.attackWith(unit, (target.getStatus() & UnitStatusFlags.FLYING) == 0 ? GROUND_WEAPON_NUMBER : AIR_WEAPON_NUMBER, instructionLimit);
         }
     }
 
@@ -1085,28 +1092,17 @@ public final class UnitAttack {
      * @throws NullPointerException if the world was built without game data
      */
     public void attackWithWeapon(@NotNull Unit unit, int weapon, int instructionLimit) {
-        this.attackWithWeapon(unit, weapon, WEAPON_FORWARD_OFFSET, instructionLimit);
-    }
-
-    /**
-     * Launches the weapon once, or twice for two-bullet weapons.
-     *
-     * @param unit             the script unit
-     * @param weapon           the {@code weapons.dat} index
-     * @param forwardOffset    the launch offset, or {@code -1} for the weapon's own offset
-     * @param instructionLimit the bullet sprite budget
-     * @throws NullPointerException if the world was built without game data
-     */
-    private void attackWithWeapon(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
-        this.launch(unit, weapon, forwardOffset, instructionLimit);
+        this.launch(unit, weapon, instructionLimit);
 
         if (this.game.requireGameData().getWeaponTypes().getDamageFactor(weapon) == TWO_BULLET_DAMAGE_FACTOR) {
-            this.launch(unit, weapon, forwardOffset, instructionLimit);
+            this.launch(unit, weapon, instructionLimit);
         }
     }
 
     /**
-     * Creates one bullet of the weapon where its behavior places it, with the weapon's own launch offset ({@link #launch(Unit, int, int, int)}).
+     * Creates one bullet of the weapon where its behavior places it: at the target appearance point, at the order target position or at the
+     * weapon's forward and upward offsets from the unit, two unsigned bytes; an appear-at-target-unit weapon without an order target and a weapon
+     * that launches no bullets ({@link ProjectilePhase#launchesBullets}) create none.
      *
      * @param unit             the attacking unit, whose order target the bullet takes
      * @param weapon           the {@code weapons.dat} index
@@ -1116,23 +1112,6 @@ public final class UnitAttack {
      * @throws NullPointerException  if the world was built without game data
      */
     @Nullable ProjectilePhase.Bullet launch(@NotNull Unit unit, int weapon, int instructionLimit) {
-        return this.launch(unit, weapon, WEAPON_FORWARD_OFFSET, instructionLimit);
-    }
-
-    /**
-     * Creates one bullet of the weapon where its behavior places it: at the target appearance point, at the order target position or at the
-     * forward and upward offsets from the unit; an appear-at-target-unit weapon without an order target and a weapon that launches no bullets
-     * ({@link ProjectilePhase#launchesBullets}) create none.
-     *
-     * @param unit             the script unit
-     * @param weapon           the {@code weapons.dat} index
-     * @param forwardOffset    the launch offset, or {@code -1} for the weapon's own offset
-     * @param instructionLimit the bullet sprite budget
-     * @return the created bullet, or {@code null} if none was created
-     * @throws IllegalStateException if the weapon launches from the unit and the unit has no sprite
-     * @throws NullPointerException  if the world was built without game data
-     */
-    private @Nullable ProjectilePhase.Bullet launch(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
         ScrWeaponTypeView weapons = this.game.requireGameData().getWeaponTypes();
         int behavior = weapons.getBehavior(weapon);
         int positionX;
@@ -1154,11 +1133,10 @@ public final class UnitAttack {
             positionY = (short) unit.getOrderTargetY();
         } else {
             Sprite sprite = unit.requireSprite();
-            int offset = forwardOffset == WEAPON_FORWARD_OFFSET ? (byte) weapons.getForwardOffset(weapon) : forwardOffset;
-            long vector = FlingyMotionUtils.calculateDirectionVector(unit.getHeading(), offset);
+            long vector = FlingyMotionUtils.calculateDirectionVector(unit.getHeading(), weapons.getForwardOffset(weapon));
 
             positionX = sprite.getX() + (int) vector;
-            positionY = sprite.getY() + (int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) - (byte) weapons.getUpwardOffset(weapon);
+            positionY = sprite.getY() + (int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) - weapons.getUpwardOffset(weapon);
         }
 
         if (!this.game.getProjectilePhase().launchesBullets(weapon)) {

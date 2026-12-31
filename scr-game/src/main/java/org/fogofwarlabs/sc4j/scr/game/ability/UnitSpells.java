@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitMorphing;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitResearch;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -653,7 +652,7 @@ public final class UnitSpells {
     }
 
     private int getEnergyCost(int technology) {
-        return this.game.requireGameData().getTechTypes().getEnergyCost(technology) << FIXED_POINT_FRACTION_BITS;
+        return UnitEnergy.getTechnologyCost(this.game.requireGameData(), technology);
     }
 
 
@@ -700,8 +699,9 @@ public final class UnitSpells {
         ScrOrderTypeView orders = this.game.requireGameData().getOrderTypes();
         int order = unit.getPrimaryOrder();
         int technology = orders.getTechnology(order);
+        int cost = this.getEnergyCost(technology);
 
-        if (technology != UnitResearch.NO_TECHNOLOGY && !this.game.getUnitEnergy().hasEnergy(unit, this.getEnergyCost(technology))) {
+        if (!this.game.getUnitEnergy().hasEnergy(unit, cost)) {
             this.game.getInterfaceLink().getCommandErrorEvents().raiseNotEnoughEnergy(this.game, unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
@@ -735,10 +735,7 @@ public final class UnitSpells {
                     return;
                 }
 
-                if (technology != UnitResearch.NO_TECHNOLOGY) {
-                    this.game.getUnitEnergy().spend(unit, this.getEnergyCost(technology));
-                }
-
+                this.game.getUnitEnergy().spend(unit, cost);
                 this.reportSpellCast(unit, technology, target, unit.getOrderTargetX(), unit.getOrderTargetY());
 
                 int cooldown = this.game.getUnitAttack().getModifiedCooldown(unit, weapon) +

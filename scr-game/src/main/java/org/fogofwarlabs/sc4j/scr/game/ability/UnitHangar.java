@@ -118,6 +118,11 @@ public final class UnitHangar {
     private static final int CARRIER_LAUNCH_DELAY = 7;
     private static final int REAVER_LAUNCH_DELAY = 60;
     /**
+     * The {@link ScrOrderIds#CARRIER_IGNORE2} states: starting the move, attacking while it runs.
+     */
+    private static final int IGNORING_STATE_START = 0;
+    private static final int IGNORING_STATE_MOVING = 1;
+    /**
      * The distance in map pixels in front of a Reaver at which its Scarab appears.
      */
     private static final int SCARAB_LAUNCH_DISTANCE = 25;
@@ -652,6 +657,37 @@ public final class UnitHangar {
             }
         } else {
             unit.setPrimaryOrderCountdown(0);
+        }
+    }
+
+    /**
+     * Executes {@link ScrOrderIds#CARRIER_IGNORE2}: moves to the order position first, then attacks as a Reaver ({@link #updateReaver}) or, for every
+     * other unit type, as a Carrier ({@link #updateCarrier}). A Reaver with an order target continues with {@link ScrOrderIds#REAVER_FIGHT}.
+     *
+     * @param unit             the unit of the order
+     * @param instructionLimit the order and script budget
+     * @throws IllegalStateException if a fighter or the unit has no sprite
+     * @throws NullPointerException  if the world was built without game data
+     */
+    public void updateIgnoringMove(@NotNull Unit unit, int instructionLimit) {
+        if (unit.getPrimaryOrderState() == IGNORING_STATE_START) {
+            if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+                return;
+            }
+
+            unit.setPrimaryOrderState(IGNORING_STATE_MOVING);
+        }
+
+        if (!this.game.requireGameData().getUnitTypes().isReaver(unit.getUnitId())) {
+            this.updateCarrier(unit, instructionLimit);
+
+            return;
+        }
+
+        this.updateReaver(unit, instructionLimit);
+
+        if (unit.getOrderTargetUnit() != null) {
+            unit.setPrimaryOrder(ScrOrderIds.REAVER_FIGHT);
         }
     }
 

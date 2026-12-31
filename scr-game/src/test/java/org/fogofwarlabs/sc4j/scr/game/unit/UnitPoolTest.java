@@ -606,7 +606,42 @@ final class UnitPoolTest {
         Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(NEUTRAL_PLAYER));
         Assertions.assertEquals(SECOND_UNIT, pool.getNextOwnerIndex(THIRD_UNIT));
         Assertions.assertEquals(THIRD_UNIT, pool.getPreviousOwnerIndex(SECOND_UNIT));
-        Assertions.assertThrows(IllegalStateException.class, () -> pool.moveToOwnerList(pool.getUnit(FOURTH_UNIT), OTHER_OWNER));
+    }
+
+    @Test
+    void owner_unlink_should_replace_only_a_head_that_is_the_unit() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+
+        for (int allocated = 0; allocated < POOL_CAPACITY; allocated++) {
+            UnitPoolScenario.allocate(pool);
+        }
+
+        for (int index = FIRST_UNIT; index <= FOURTH_UNIT; index++) {
+            Unit unit = pool.getUnit(index);
+            int owner = index == FOURTH_UNIT ? OTHER_OWNER : FIRST_OWNER;
+
+            unit.setStatus(UnitStatusFlags.GROUNDED_BUILDING);
+            unit.setOwnerIndex(owner);
+            pool.prependToOwnerList(unit, owner);
+            pool.insertCreatedUnit(unit);
+        }
+
+        // The head of its list names another owner without joining that owner's list.
+        pool.getUnit(THIRD_UNIT).setOwnerIndex(OTHER_OWNER);
+        pool.moveToOwnerList(pool.getUnit(THIRD_UNIT), NEUTRAL_PLAYER);
+        pool.getUnit(THIRD_UNIT).setOwnerIndex(NEUTRAL_PLAYER);
+
+        Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(FIRST_OWNER));
+        Assertions.assertEquals(FOURTH_UNIT, pool.getFirstOwnerIndex(OTHER_OWNER));
+        Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(NEUTRAL_PLAYER));
+        Assertions.assertEquals(NO_UNIT, pool.getPreviousOwnerIndex(SECOND_UNIT));
+
+        pool.getUnit(SECOND_UNIT).setOwnerIndex(OTHER_OWNER);
+        pool.transferUnitToDead(pool.getUnit(SECOND_UNIT), false);
+
+        Assertions.assertEquals(FOURTH_UNIT, pool.getFirstOwnerIndex(OTHER_OWNER), "The removal keeps the head of the other owner.");
+        Assertions.assertEquals(NO_UNIT, pool.getPreviousOwnerIndex(FIRST_UNIT));
+        Assertions.assertEquals(NO_UNIT, pool.getNextOwnerIndex(SECOND_UNIT));
     }
 
     @Test
