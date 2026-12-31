@@ -42,9 +42,9 @@ import java.util.Locale;
  * ({@link SnapshotContributor#canSnapshot()}) makes the game unable to snapshot.
  * <p>
  * A plugin turns local input into simulation input only through mod commands: it sees the local keyboard, mouse, chat lines and command card
- * buttons ({@link #onKeyInput}, {@link #onMouseInput}, {@link #onChatInput}, {@link #onButtonInput}) and queues mod commands of the local player
- * through the game's submitter ({@link InterfaceLink#getModCommandSubmitter()}), which a live session supplies after the plugin is created; the
- * game's simulation plugins receive them at the same frame on every machine.
+ * buttons ({@link #onKeyInput}, {@link #onMouseInput}, {@link #onMouseWheelInput}, {@link #onChatInput}, {@link #onButtonInput}) and queues mod
+ * commands of the local player through the game's submitter ({@link InterfaceLink#getModCommandSubmitter()}), which a live session supplies after
+ * the plugin is created; the game's simulation plugins receive them at the same frame on every machine.
  * <p>
  * It reads the local camera and centers the local view through the game's local view
  * ({@link InterfaceLink#getLocalView()}): the screen position of the last frame ({@link LocalView#getScreenX()}, {@link LocalView#getScreenY()})
@@ -93,6 +93,18 @@ public interface ScrGamePlugin {
      * @return {@code true} if the plugin consumed the press, which then reaches neither the later plugins nor the game, {@code false} otherwise
      */
     default boolean onMouseInput(@NotNull ScrMouseInput input) {
+        return false;
+    }
+
+    /**
+     * Called when the local player turns the mouse wheel over the map of a running game, live or replayed, before the client's own wheel zoom. The
+     * plugins see an input in extension order until one consumes it. The client delivers a movement over the map view only: not over the console,
+     * its minimap and dialogs or the replay side bar, nor while a game menu or dialog is open; the open message history takes the wheel first.
+     *
+     * @param input the wheel input
+     * @return {@code true} if the plugin consumed the movement, which then reaches neither the later plugins nor the game, {@code false} otherwise
+     */
+    default boolean onMouseWheelInput(@NotNull ScrMouseWheelInput input) {
         return false;
     }
 

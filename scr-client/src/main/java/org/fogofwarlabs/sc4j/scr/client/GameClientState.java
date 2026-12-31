@@ -551,7 +551,7 @@ final class GameClientState implements ClientState {
     /**
      * Takes a pointer movement, a button or a wheel movement on the map, the map step of the input route: a pointer move follows the map pointer
      * ({@link #moveMapPointer}), a button goes to the minimap and the map while the console is shown ({@link #handleInterfaceButton}), else
-     * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement scrolls the messages or zooms ({@link #onScrolled}).
+     * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement goes to {@link #onScrolled}.
      *
      * @param event the event
      * @return {@code true} if the map took the event, {@code false} otherwise and for a pointer move
@@ -743,14 +743,19 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles a mouse wheel movement.
+     * Handles a mouse wheel movement: the open message history scrolls, else the game's plugins see it ({@link #turnPluginWheel}), else the camera
+     * zooms.
      *
      * @param verticalOffset the vertical wheel offset, negative toward the user
-     * @return {@code true} if the message history scrolled or the camera zoomed, {@code false} otherwise
+     * @return {@code true} if the message history scrolled, a plugin consumed the movement or the camera zoomed, {@code false} otherwise
      */
     boolean onScrolled(double verticalOffset) {
         // The open message history consumes wheel events first.
         if (verticalOffset != 0 && this.main.scrollChatHistory(verticalOffset < 0)) {
+            return true;
+        }
+
+        if (verticalOffset != 0 && this.turnPluginWheel(verticalOffset)) {
             return true;
         }
 
@@ -1024,6 +1029,67 @@ final class GameClientState implements ClientState {
         this.main.applyLocalViewWrite();
 
         return consumed;
+    }
+
+    /**
+     * Delivers a mouse wheel movement to the game's plugins while the pointer is on the map view ({@link Main#isOnMapView()}), not on the minimap
+     * or the replay side bar, and no game dialog is open ({@link Main#isGameDialogOpen()}), with the map position under the pointer.
+     *
+     * @param verticalOffset the vertical wheel offset, negative toward the user
+     * @return {@code true} if a plugin consumed the movement, {@code false} otherwise
+     */
+    private boolean turnPluginWheel(double verticalOffset) {
+        ClientSession session = this.main.session;
+
+        if (session == null || !this.main.isOnMapView() || this.main.isGameDialogOpen()) {
+            return false;
+        }
+
+        float x = this.main.pointer.getX();
+        float y = this.main.pointer.getY();
+
+        if (ConsoleView.isInsideMinimap(this.main.findMinimapGeometry(x, y)) || this.main.requireConsoleView().isSideBarHit(x, y)) {
+            return false;
+        }
+
+        ScrGamePlugin[] plugins = session.getView().getPlugins();
+
+        if (plugins.length == 0) {
+            return false;
+        }
+
+        this.main.supplyLocalInterface();
+
+        ClientCamera camera = session.getCamera();
+        boolean consumed = this.pluginInput.turnWheel(plugins, verticalOffset, this.findHeldPluginModifiers(), camera.getMapPixelX(x),
+                                                      camera.getMapPixelY(y));
+
+        this.main.applyLocalViewWrite();
+
+        return consumed;
+    }
+
+    /**
+     * Finds the modifier mask game plugins see from the keys that are down, for an input event without a modifier mask.
+     *
+     * @return the held Shift, Control and Alt keys ({@link ScrInputModifiers} bits)
+     */
+    private int findHeldPluginModifiers() {
+        int modifiers = 0;
+
+        if (this.main.isWindowKeyDown(Key.LEFT_SHIFT) || this.main.isWindowKeyDown(Key.RIGHT_SHIFT)) {
+            modifiers |= ScrInputModifiers.SHIFT;
+        }
+
+        if (this.main.isWindowKeyDown(Key.LEFT_CONTROL) || this.main.isWindowKeyDown(Key.RIGHT_CONTROL)) {
+            modifiers |= ScrInputModifiers.CONTROL;
+        }
+
+        if (this.main.isWindowKeyDown(Key.LEFT_ALT) || this.main.isWindowKeyDown(Key.RIGHT_ALT)) {
+            modifiers |= ScrInputModifiers.ALT;
+        }
+
+        return modifiers;
     }
 
     /**

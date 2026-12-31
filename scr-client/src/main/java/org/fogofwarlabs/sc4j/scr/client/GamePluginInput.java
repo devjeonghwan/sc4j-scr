@@ -4,13 +4,15 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrKeyInput;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseWheelInput;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 
 /**
- * Delivers the local key and mouse button input of a running game to the game's plugins ({@link ScrGamePlugin#onKeyInput},
- * {@link ScrGamePlugin#onMouseInput}) in extension order until one consumes it. The caller decides which presses reach the plugins.
+ * Delivers the local key, mouse button and mouse wheel input of a running game to the game's plugins ({@link ScrGamePlugin#onKeyInput},
+ * {@link ScrGamePlugin#onMouseInput}, {@link ScrGamePlugin#onMouseWheelInput}) in extension order until one consumes it. The caller decides which
+ * presses and wheel movements reach the plugins.
  * <p>
  * A release is delivered when its press was, and a mouse release is withheld from the game when a plugin consumed its press. A key press while
  * the triggers pause the game, and its release, reach only the plugins that take keys then
@@ -163,6 +165,28 @@ final class GamePluginInput {
         }
 
         return state == CONSUMED;
+    }
+
+    /**
+     * Delivers a mouse wheel movement to the plugins.
+     *
+     * @param plugins   the game's plugins in extension order
+     * @param delta     the movement in wheel notches, positive away from the user
+     * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
+     * @param mapX      the map X under the pointer in map pixels
+     * @param mapY      the map Y under the pointer in map pixels
+     * @return {@code true} if a plugin consumed the movement, {@code false} otherwise
+     */
+    boolean turnWheel(@NotNull ScrGamePlugin @NotNull [] plugins, double delta, int modifiers, int mapX, int mapY) {
+        ScrMouseWheelInput input = new ScrMouseWheelInput(delta, modifiers, mapX, mapY);
+
+        for (ScrGamePlugin plugin : plugins) {
+            if (plugin.onMouseWheelInput(input)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
