@@ -1801,8 +1801,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * <p>
      * Writes the region count and a digest of the region layout, the bases of the regions the last trigger read and write hold
      * ({@link #isRegionHeld()}), {@code 0} for none, then the state of every region in address order ({@link ClassicRegion#writeSnapshot}). The
-     * lookup caches and the running record overlay, which is set only while a record runs, are not
-     * written.
+     * lookup caches and the running record overlay, which is set only while a record runs, are not written.
      *
      * @param writer the writer of the snapshot
      */

@@ -90,7 +90,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public static final int UNIT_PROPERTIES_SIZE = 0x500;
     /**
-     * The player argument that starts the active-player walk ({@link #getNextActivePlayer}).
+     * The position argument that starts the active-player walk ({@link #getNextWalkPosition}).
      */
     public static final int WALK_START = -1;
 
@@ -179,11 +179,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The offset of the location-name string WORD in a location record of the game context, as in an {@code MRGN} record.
      */
     private static final int LOCATION_STRING_OFFSET = MapLocations.LOCATION_STRING_OFFSET;
-
-    /**
-     * The leader slot of a force without a leader in the active-player walk.
-     */
-    private static final int NO_TEAM_LEADER = -1;
 
     /**
      * The campaign missions from this one on cannot skip transmissions.
@@ -774,28 +769,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Reads the leader slots of the forces so that each slot leads only the first force that names it.
-     *
-     * @param slots the leader slot BYTE of each force ({@link #teamLeaderSlots})
-     * @return the leader slot of each force, {@link #NO_TEAM_LEADER} for a force without one or one that names the leader of an earlier force
-     */
-    private static int @NotNull [] createDistinctLeaders(int slots) {
-        int[] distinctLeaders = new int[PlayerTable.FORCE_COUNT];
-
-        for (int force = 0; force < distinctLeaders.length; force++) {
-            distinctLeaders[force] = (byte) (slots >>> force * Byte.SIZE);
-
-            for (int earlier = 0; earlier < force; earlier++) {
-                if (distinctLeaders[force] == distinctLeaders[earlier]) {
-                    distinctLeaders[force] = NO_TEAM_LEADER;
-                }
-            }
-        }
-
-        return distinctLeaders;
-    }
-
-    /**
      * Returns the index in {@link #fallbackRecord} of a trigger-globals offset past the initially active bytes.
      *
      * @param offset the unsigned byte offset from the pending result bytes
@@ -866,10 +839,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     boolean evaluationControlsInitialized;
     int evaluationStopFlags;
     int currentPlayer;
-    int @Nullable [] teamLeaders;
+    /**
+     * Whether the active-player walk visits the leaders of the forces ({@link #teamLeaderSlots}) instead of slots {@code 0}-{@code 7}.
+     */
+    boolean teamWalk;
     /**
      * The leader slot BYTE of each force, force {@code 1} in the lowest, whether the walk visits them or not: those of the game start, all
-     * {@code 0} in a game that started without teams. The hash mixes them while the walk visits them ({@link #teamLeaders}).
+     * {@code 0} in a game that started without teams. The hash mixes them while the walk visits them ({@link #teamWalk}).
      */
     int teamLeaderSlots;
     boolean currentPlayerInitialized;
@@ -1020,7 +996,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationControlsInitialized = false;
         this.evaluationStopFlags           = 0;
         this.currentPlayer                 = 0;
-        this.teamLeaders                   = null;
+        this.teamWalk                      = false;
         this.teamLeaderSlots               = 0;
         this.currentPlayerInitialized      = false;
         this.playerRecords                 = null;
@@ -1405,7 +1381,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Creates the classic trigger lists once, appending a node for every running trigger of every player of the active-player walk
-     * ({@link #getNextActivePlayer}) in walk and list order, and returns their regions for the EUD address space.
+     * ({@link #getNextWalkPosition}) in walk and list order, and returns their regions for the EUD address space.
      *
      * @param firstNodeBase the classic address the allocator gives the first node
      * @return the list-head region followed by the node regions
@@ -1419,8 +1395,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
             ClassicTriggerMirror mirror = new ClassicTriggerMirror(firstNodeBase);
 
-            for (int player = this.getNextActivePlayer(WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = this.getNextActivePlayer(player)) {
+            for (int position = this.getNextWalkPosition(WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = this.getNextWalkPosition(position)) {
+                int player = this.getWalkPlayer(position);
                 ScrRunningTrigger[] records = this.playerRecords[player];
 
                 for (int index = 0; index < records.length; index++) {
@@ -1587,9 +1564,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Sets the leader slots of a team network game, which the active-player walk ({@link #getNextActivePlayer}) visits in force order instead of
-     * slots {@code 0}-{@code 7}. A slot can lead only one force: a repeated slot leads only the first force that names it. Only a game with a
-     * multiplayer session and the teams option starts with leaders; a written option starts and ends the walk later ({@link #setTeamWalk}).
+     * Sets the leader slots of a team network game, which the active-player walk ({@link #getNextWalkPosition}) visits in force order instead of
+     * slots {@code 0}-{@code 7}. Only a game with a multiplayer session and the teams option starts with leaders; a written option starts and ends
+     * the walk later ({@link #setTeamWalk}).
      *
      * @param leaders the leader slot of forces {@code 1}-{@code 4}, a value outside {@code 0}-{@code 7} for none, or {@code null} without leaders
      */
@@ -1608,62 +1585,37 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Starts or ends the walk of the force leaders, as a written teams option does.
      *
-     * @param enabled whether the active-player walk visits the leaders the game started with, for a game that started without teams slot {@code 0}
-     *                alone, instead of slots {@code 0}-{@code 7}
+     * @param enabled whether the active-player walk visits the leader of each force instead of slots {@code 0}-{@code 7}; in a game that started
+     *                without teams slot {@code 0} leads all four forces
      */
     public void setTeamWalk(boolean enabled) {
-        this.teamLeaders = enabled ? createDistinctLeaders(this.teamLeaderSlots) : null;
+        this.teamWalk = enabled;
     }
 
     /**
-     * @return the leader slots of forces {@code 1}-{@code 4} the active-player walk visits, {@code -1} for none, or {@code null} without leaders
-     */
-    public int @Nullable [] getTeamLeaders() {
-        return this.teamLeaders;
-    }
-
-    /**
-     * Returns the next player of the active-player walk, which every trigger player loop, player group and the alliance and messaging dialogs
-     * share: in a team network game ({@link #setTeamLeaders}) the walk visits the force leaders in force order, otherwise slots {@code 0}-{@code 7};
-     * either way it skips the players {@link Player#isActive} rejects at the time of the step.
+     * Returns the next position of the active-player walk, which every trigger player loop, player group and the alliance and messaging dialogs
+     * share: in a team network game ({@link #setTeamLeaders}) a position is the index of a force, otherwise a slot {@code 0}-{@code 7}. The walk
+     * skips the positions whose player ({@link #getWalkPlayer}) is no playable slot or is rejected by {@link Player#isActive} at the time of the
+     * step. It visits a player that leads several forces once for each of them.
      *
-     * @param player the player the walk returned last, or {@link #WALK_START}
-     * @return the next active player, or {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} at the end of the walk
+     * @param position the position the walk returned last, or {@link #WALK_START}
+     * @return the next position, or {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} at the end of the walk
      * @throws IllegalStateException if the classic players have not been bound
      */
-    public int getNextActivePlayer(int player) {
+    public int getNextWalkPosition(int position) {
         Player[] players = this.players;
-        int[] leaders = this.teamLeaders;
 
         if (players == null) {
             throw Exceptions.newIllegalStateException("Classic trigger players have not been initialized.");
         }
 
-        if (leaders == null) {
-            for (int next = player + 1; next < PlayerTable.PLAYABLE_PLAYER_SLOTS; next++) {
-                if (players[next].isActive()) {
-                    return next;
-                }
-            }
+        int end = this.teamWalk ? PlayerTable.FORCE_COUNT : PlayerTable.PLAYABLE_PLAYER_SLOTS;
 
-            return PlayerTable.PLAYABLE_PLAYER_SLOTS;
-        }
+        for (int next = position + 1; next < end; next++) {
+            int player = this.getWalkPlayer(next);
 
-        int force = 0;
-
-        if (player != WALK_START) {
-            while (force < leaders.length && leaders[force] != player) {
-                force++;
-            }
-
-            force++;
-        }
-
-        for (; force < leaders.length; force++) {
-            int leader = leaders[force];
-
-            if (leader >= 0 && leader < PlayerTable.PLAYABLE_PLAYER_SLOTS && players[leader].isActive()) {
-                return leader;
+            if (player < PlayerTable.PLAYABLE_PLAYER_SLOTS && players[player].isActive()) {
+                return next;
             }
         }
 
@@ -1671,18 +1623,28 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Lists the players of one whole active-player walk ({@link #getNextActivePlayer}).
+     * Returns the player at a position of the active-player walk. A loop reads it before its body, which can change the leaders and the walk.
      *
-     * @return the active player slots, in walk order
+     * @param position the position {@link #getNextWalkPosition} returned
+     * @return the player slot
+     */
+    public int getWalkPlayer(int position) {
+        return this.teamWalk ? this.teamLeaderSlots >>> position * Byte.SIZE & BYTE_MASK : position;
+    }
+
+    /**
+     * Lists the players of one whole active-player walk ({@link #getNextWalkPosition}).
+     *
+     * @return the active player slots, in walk order, a player that leads several forces once for each of them
      * @throws IllegalStateException if the classic players have not been bound
      */
     public int @NotNull [] getActivePlayers() {
         int[] active = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         int count = 0;
 
-        for (int player = this.getNextActivePlayer(WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = this.getNextActivePlayer(player)) {
-            active[count++] = player;
+        for (int position = this.getNextWalkPosition(WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = this.getNextWalkPosition(position)) {
+            active[count++] = this.getWalkPlayer(position);
         }
 
         return Arrays.copyOf(active, count);
@@ -2820,11 +2782,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         switch (base) {
-            case GameStructureView.TEAM_LEADERS_OFFSET -> {
-                this.teamLeaderSlots = value;
-
-                this.setTeamWalk(this.teamLeaders != null);
-            }
+            case GameStructureView.TEAM_LEADERS_OFFSET -> this.teamLeaderSlots = value;
             case COUNTDOWN_OFFSET -> this.countdownTimer = value;
             case ELAPSED_OFFSET -> this.elapsedClockTicks = value;
             case LEADERBOARD_COMPUTERS_OFFSET -> this.leaderboardComputers = value;
@@ -3244,7 +3202,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.currentPlayer);
 
         writer.writeInt(this.teamLeaderSlots);
-        writer.writeBoolean(this.teamLeaders != null);
+        writer.writeBoolean(this.teamWalk);
         writer.writeBoolean(this.currentPlayerInitialized);
         this.writeRecordSnapshot(writer);
         writer.writeInt(this.currentRecordPlayer);
@@ -3324,10 +3282,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationStopFlags           = reader.readInt();
         this.currentPlayer                 = reader.readInt();
         this.teamLeaderSlots               = reader.readInt();
-
-        this.setTeamWalk(reader.readBoolean());
-
-        this.currentPlayerInitialized = reader.readBoolean();
+        this.teamWalk                      = reader.readBoolean();
+        this.currentPlayerInitialized      = reader.readBoolean();
         this.readRecordSnapshot(reader);
         this.currentRecordPlayer       = reader.readInt();
         this.currentRecordIndex        = reader.readInt();
@@ -3713,11 +3669,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + this.currentPlayer;
         }
 
-        hash = HASH_MULTIPLIER * hash + (this.teamLeaders == null ? 0 : 1);
+        hash = HASH_MULTIPLIER * hash + (this.teamWalk ? 1 : 0);
 
-        if (this.teamLeaders != null) {
-            for (int leader : this.teamLeaders) {
-                hash = HASH_MULTIPLIER * hash + leader;
+        if (this.teamWalk) {
+            for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+                hash = HASH_MULTIPLIER * hash + (byte) (this.teamLeaderSlots >>> force * Byte.SIZE);
             }
         }
 

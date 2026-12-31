@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
@@ -328,8 +329,11 @@ final class LanSavedGameTest {
         Assertions.assertNotNull(actualTriggers);
         Assertions.assertEquals(expected.isTeamGame(), actual.isTeamGame(), message);
         Assertions.assertEquals(expected.requireSelection().getTeamSize(), actual.requireSelection().getTeamSize(), message);
-        Assertions.assertArrayEquals(expectedTriggers.getTeamLeaders(), actualTriggers.getTeamLeaders(), message);
         Assertions.assertArrayEquals(expectedTriggers.getActivePlayers(), actualTriggers.getActivePlayers(), message);
+
+        for (int offset = GameStructureView.TEAM_LEADERS_OFFSET; offset < GameStructureView.TEAM_LEADERS_OFFSET + Integer.BYTES; offset++) {
+            Assertions.assertEquals(expectedTriggers.readGameDataByte(offset), actualTriggers.readGameDataByte(offset), message);
+        }
     }
 
     /**

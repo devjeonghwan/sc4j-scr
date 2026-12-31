@@ -264,8 +264,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.passRunning = true;
 
         try {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
 
@@ -418,8 +420,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static void propagateResults(@NotNull ScrTriggerContext context, @Nullable Game world, int instructionLimit) {
         boolean winner = false;
 
-        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = context.getNextActivePlayer(player)) {
+        for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = context.getNextWalkPosition(position)) {
+            int player = context.getWalkPlayer(position);
+
             if (context.getPlayerResult(player) >= TriggerPlayerResults.VICTORY) {
                 winner = true;
 
@@ -428,8 +432,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         }
 
         if (winner) {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 if (context.getPlayerResult(player) != TriggerPlayerResults.NONE) {
                     continue;
                 }

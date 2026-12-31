@@ -715,17 +715,19 @@ final class TriggerActionsUtils {
             return true;
         }
 
-        int selected = TriggerPlayersUtils.resolveSinglePlayer(context, action.getPlayerSelector());
+        int single = TriggerPlayersUtils.resolveSinglePlayer(context, action.getPlayerSelector());
 
-        if (selected >= 0) {
-            TriggerScoreActionsUtils.setResources(context, selected, modifier, action.getUnitType(), action.getSecondaryOperand());
+        if (single >= 0) {
+            TriggerScoreActionsUtils.setResources(context, single, modifier, action.getUnitType(), action.getSecondaryOperand());
 
             return true;
         }
 
-        for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, action.getPlayerSelector(), ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, action.getPlayerSelector(), selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, action.getPlayerSelector(), ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, action.getPlayerSelector(), position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, action.getPlayerSelector(), position);
+
             TriggerScoreActionsUtils.setResources(context, selected, modifier, action.getUnitType(), action.getSecondaryOperand());
         }
 
@@ -764,14 +766,16 @@ final class TriggerActionsUtils {
 
         Game world = ScrTriggerSystem.requireWorld(context, "Kill and Remove Unit");
         int selector = action.getPlayerSelector();
-        int selected = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
+        int single = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
 
-        if (selected >= 0) {
-            world.getTriggerUnitActions().removeUnits(context, selected, action.getUnitType(), location, limit, remove);
+        if (single >= 0) {
+            world.getTriggerUnitActions().removeUnits(context, single, action.getUnitType(), location, limit, remove);
         } else {
-            for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 world.getTriggerUnitActions().removeUnits(context, selected, action.getUnitType(), location, limit, remove);
             }
         }
@@ -934,9 +938,11 @@ final class TriggerActionsUtils {
         int scoreType = action.getUnitType() & WORD_MASK;
         int selector = action.getPlayerSelector();
 
-        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             if (selected < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                 context.setScore(selected, scoreType, modifier, action.getSecondaryOperand());
             }
@@ -1012,9 +1018,11 @@ final class TriggerActionsUtils {
         int properties = action.getSecondaryOperand();
 
         for (int round = 0; round < count; round++) {
-            for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 if (selected >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     continue;
                 }
@@ -1264,21 +1272,23 @@ final class TriggerActionsUtils {
         Game world = ScrTriggerSystem.requireWorld(context, "Set Alliance Status");
         int status = action.getUnitType();
         int selector = action.getPlayerSelector();
-        int selected = Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) >= 0
-                       ? -1
-                       : selector == TriggerPlayerSelectors.NONE
-                         ? TriggerPlayerSelectors.NONE
-                         : TriggerPlayersUtils.resolveSinglePlayer(context, selector);
+        int single = Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) >= 0
+                     ? -1
+                     : selector == TriggerPlayerSelectors.NONE
+                       ? TriggerPlayerSelectors.NONE
+                       : TriggerPlayersUtils.resolveSinglePlayer(context, selector);
 
         int relation = status == STATUS_ALLY ? PlayerRelations.ALLIED
                                              : status == STATUS_ALLIED_VICTORY ? PlayerRelations.ALLIED_VICTORY : PlayerRelations.ENEMY;
 
-        if (selected >= 0) {
-            setAllianceStatus(context, player, selected, relation);
+        if (single >= 0) {
+            setAllianceStatus(context, player, single, relation);
         } else if (Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) < 0) {
-            for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 setAllianceStatus(context, player, selected, relation);
             }
         }

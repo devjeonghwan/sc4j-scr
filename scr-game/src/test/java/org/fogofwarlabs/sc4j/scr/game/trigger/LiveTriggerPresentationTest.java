@@ -81,6 +81,11 @@ final class LiveTriggerPresentationTest {
     private static final int NO_LEADER = -1;
     private static final int @NotNull [] TEAM_LEADERS = {FIRST_LEADER, SECOND_LEADER, NO_LEADER, NO_LEADER};
     /**
+     * Leaders that name slot 0 for three forces, and the number of these forces.
+     */
+    private static final int @NotNull [] REPEATED_LEADERS = {FIRST_LEADER, SECOND_LEADER, FIRST_LEADER, FIRST_LEADER};
+    private static final int FIRST_LEADER_FORCES = 3;
+    /**
      * The opponents of a team leader when only the other leader counts.
      */
     private static final int LEADER_OPPONENTS = 1;
@@ -615,6 +620,32 @@ final class LiveTriggerPresentationTest {
         Assertions.assertEquals(RESOURCE_AMOUNT, players[SECOND_LEADER].getMinerals());
         Assertions.assertEquals(0, players[FIRST_MEMBER].getMinerals(), "A member that leads no force is in no player group.");
         Assertions.assertEquals(0, players[SECOND_MEMBER].getMinerals());
+    }
+
+    @Test
+    void triggers_and_player_groups_take_a_repeated_leader_once_for_each_of_its_forces() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+        int opponents = FIRST_LEADER_FORCES * LEADER_OPPONENTS + LEADER_OPPONENTS;
+
+        writeCondition(record, TriggerConditionIds.OPPONENTS, TriggerPlayerSelectors.ALL_PLAYERS, opponents, TriggerModifiers.EXACTLY, 0);
+        writeAction(record, 0, TriggerActionIds.SET_RESOURCES, 0, 0, 0,
+                    TriggerPlayerSelectors.ALL_PLAYERS, RESOURCE_AMOUNT, TriggerModifiers.ADD, 0);
+        record.putInt(TriggerRecordCodec.FLAGS_OFFSET, TriggerFlags.EXECUTION_PRESERVE);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET + FIRST_LEADER, (byte) 1);
+
+        Player[] players = createTeamPlayers();
+        ScrTriggerContext context = createTeamNetworkContext(players, records);
+
+        context.setTeamLeaders(REPEATED_LEADERS);
+
+        ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
+        ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
+
+        Assertions.assertEquals(FIRST_LEADER_FORCES * FIRST_LEADER_FORCES * RESOURCE_AMOUNT, players[FIRST_LEADER].getMinerals(),
+                                "The trigger runs for each force the owner leads, and so does its action.");
+        Assertions.assertEquals(FIRST_LEADER_FORCES * RESOURCE_AMOUNT, players[SECOND_LEADER].getMinerals());
+        Assertions.assertEquals(0, players[FIRST_MEMBER].getMinerals());
     }
 
     @Test

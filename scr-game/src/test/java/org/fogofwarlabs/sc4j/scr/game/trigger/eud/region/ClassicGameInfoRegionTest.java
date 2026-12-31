@@ -8,8 +8,10 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
@@ -63,6 +65,10 @@ final class ClassicGameInfoRegionTest {
     private static final int TWO_TEAMS = 2;
     private static final int TWO_TEAM_SIZE = 4;
     private static final int UNSUPPORTED_TEAMS = 9;
+    /**
+     * The players of the active-player walk of the leaders in a game that started without teams: slot 0 for each force.
+     */
+    private static final int @NotNull [] START_LEADERS = new int[PlayerTable.FORCE_COUNT];
 
     private static final int START_TURN_RATE = 8;
     private static final int CHANGED_TURN_RATE = 12;
@@ -107,7 +113,13 @@ final class ClassicGameInfoRegionTest {
 
     private static @NotNull ScrTriggerContext createTriggers(int multiplayerSession) {
         ScrTriggerContext triggers = new ScrTriggerContext();
+        Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
+        for (int slot = 0; slot < players.length; slot++) {
+            players[slot] = new Player(slot, slot, PlayerTypes.HUMAN, 0, 0);
+        }
+
+        triggers.initializeClassicPlayerRecords(players);
         triggers.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(),
                                       new PlayerRelations(new int[PlayerTable.PLAYER_SLOTS], false, false, false),
                                       new int[]{0, 0, multiplayerSession, 0, 0});
@@ -193,7 +205,7 @@ final class ClassicGameInfoRegionTest {
 
         Assertions.assertTrue(game.isTeamGame());
         Assertions.assertEquals(TWO_TEAM_SIZE, game.requireSelection().getTeamSize());
-        Assertions.assertNotNull(triggers.getTeamLeaders());
+        Assertions.assertArrayEquals(START_LEADERS, triggers.getActivePlayers());
 
         region.writeByte(TEAMS, UNSUPPORTED_TEAMS);
 
@@ -202,7 +214,7 @@ final class ClassicGameInfoRegionTest {
         region.writeByte(TEAMS, 0);
 
         Assertions.assertFalse(game.isTeamGame());
-        Assertions.assertNull(triggers.getTeamLeaders());
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, triggers.getActivePlayers().length);
     }
 
     @Test
@@ -226,13 +238,13 @@ final class ClassicGameInfoRegionTest {
 
             region.writeByte(ALLIES, 1);
 
-            Assertions.assertNull(triggers.getTeamLeaders(), "Another option leaves the walk as it is.");
+            Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, triggers.getActivePlayers().length, "Another option leaves the walk as it is.");
 
             region.writeByte(TEAMS, TWO_TEAMS);
 
             Assertions.assertEquals(network, game.isTeamGame());
             Assertions.assertEquals(network ? TWO_TEAM_SIZE : 0, game.requireSelection().getTeamSize());
-            Assertions.assertEquals(network, triggers.getTeamLeaders() != null);
+            Assertions.assertEquals(network ? START_LEADERS.length : PlayerTable.PLAYABLE_PLAYER_SLOTS, triggers.getActivePlayers().length);
         }
     }
 

@@ -98,9 +98,11 @@ final class ExtendedDeathsUtils {
 
         int total = 0;
 
-        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             player < PlayerTable.PLAYER_SLOTS;
-             player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int player = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             total += readPlayerDeaths(context, player, unitType, mask);
         }
 
@@ -155,9 +157,11 @@ final class ExtendedDeathsUtils {
             return;
         }
 
-        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             writePlayerDeaths(context, selected, unitType, modifier, amount, mask, masked);
         }
     }

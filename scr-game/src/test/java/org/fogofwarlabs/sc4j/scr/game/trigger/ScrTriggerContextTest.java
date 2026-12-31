@@ -208,16 +208,42 @@ final class ScrTriggerContextTest {
 
 
     @Test
-    void get_next_active_player_should_walk_the_team_leaders_in_force_order() {
+    void get_next_walk_position_should_walk_the_team_leaders_in_force_order() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertEquals(FIRST_LEADER, context.getNextActivePlayer(ScrTriggerContext.WALK_START));
-        Assertions.assertEquals(SECOND_LEADER, context.getNextActivePlayer(FIRST_LEADER));
-        Assertions.assertEquals(FOURTH_LEADER, context.getNextActivePlayer(SECOND_LEADER), "A force without a leader is skipped.");
-        Assertions.assertEquals(WALK_END, context.getNextActivePlayer(FOURTH_LEADER));
+        Assertions.assertEquals(0, context.getNextWalkPosition(ScrTriggerContext.WALK_START));
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "A force without a leader is skipped.");
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(3));
+        Assertions.assertEquals(FIRST_LEADER, context.getWalkPlayer(0));
+        Assertions.assertEquals(SECOND_LEADER, context.getWalkPlayer(1));
+        Assertions.assertEquals(FOURTH_LEADER, context.getWalkPlayer(3));
+    }
+
+    @Test
+    void get_next_walk_position_should_keep_its_position_when_the_walk_changes() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "The walk goes on with the force after the second one.");
+
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(4, context.getNextWalkPosition(3), "The walk goes on with the slot after slot 3.");
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(4), "No force follows position 4.");
     }
 
     @Test
@@ -236,13 +262,13 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void set_team_leaders_should_keep_a_repeated_slot_only_for_its_first_force() {
+    void get_active_players_should_visit_a_repeated_leader_once_for_each_of_its_forces() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER}, context.getActivePlayers());
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER}, context.getActivePlayers());
     }
 
     @Test
@@ -255,14 +281,16 @@ final class ScrTriggerContextTest {
         source.setContext(context);
         target.setContext(restored);
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        restored.initializeClassicPlayerRecords(createHumans());
         context.setTeamWalk(false);
 
-        Assertions.assertNull(context.getTeamLeaders());
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length);
 
         SystemSnapshotScenario.copySnapshot(source, target);
         restored.setTeamWalk(true);
 
-        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}, restored.getTeamLeaders());
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, FOURTH_LEADER}, restored.getActivePlayers());
     }
 
     @Test
@@ -270,28 +298,29 @@ final class ScrTriggerContextTest {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
 
         Assertions.assertEquals(FIRST_LEADER, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET));
         Assertions.assertEquals(0xFF, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2), "A force without a leader reads 0xFF.");
 
         context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, WRITTEN_LEADER);
 
-        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, WRITTEN_LEADER, FOURTH_LEADER}, context.getTeamLeaders());
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, WRITTEN_LEADER, FOURTH_LEADER}, context.getActivePlayers());
 
         context.setTeamWalk(false);
         context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, NO_LEADER);
 
-        Assertions.assertNull(context.getTeamLeaders(), "A write starts no walk.");
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length, "A write starts no walk of the leaders.");
     }
 
     @Test
-    void set_team_walk_should_visit_slot_0_alone_in_a_game_that_started_without_leaders() {
+    void set_team_walk_should_visit_slot_0_for_every_force_in_a_game_that_started_without_leaders() {
         ScrTriggerContext context = new ScrTriggerContext();
 
-        context.setTeamWalk(true);
         context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(true);
 
-        Assertions.assertArrayEquals(new int[]{0}, context.getActivePlayers());
+        Assertions.assertArrayEquals(new int[PlayerTable.FORCE_COUNT], context.getActivePlayers());
     }
 
     @Test
