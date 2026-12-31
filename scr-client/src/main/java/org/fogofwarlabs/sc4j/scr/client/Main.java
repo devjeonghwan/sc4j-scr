@@ -110,6 +110,8 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -160,6 +162,7 @@ import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -495,7 +498,6 @@ public final class Main implements PresentationSink {
     private static final int PERCENT_SCALE = 100;
 
     private static final int DRAG_OUTLINE_THICKNESS = 1;
-    private static final int DRAG_OUTLINE_COLOR = 0x10FC18FF;
 
     private static final int PLACEMENT_VALID_COLOR = 0x1AFF1A40;
     private static final int PLACEMENT_INVALID_COLOR = 0xFF1A1A40;
@@ -1532,9 +1534,9 @@ public final class Main implements PresentationSink {
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
 
-        this.screenOverlay       = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
-        this.consoleSurfaces     = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
-        this.screenOverlayCycled = new int[PaletteAnimation.COLOR_COUNT];
+        this.screenOverlay       = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
+        this.consoleSurfaces     = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
+        this.screenOverlayCycled = new int[ColorTables.PALETTE_ENTRIES];
 
         this.pluginPainter    = null;
         this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
@@ -3456,6 +3458,8 @@ public final class Main implements PresentationSink {
      * Draws the glue's current screen and its popups over the whole framebuffer, with the loading panel while the client's loading runs.
      */
     void drawGlue() {
+        this.updateColors();
+
         boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
         RenderTarget target = null;
 
@@ -4711,6 +4715,28 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Gives the colours of the shown game to the world renderer, the console and the glue over the game.
+     */
+    private void updateColors() {
+        ColorTables colors = this.session != null ? this.requireSession().getColorTables() : null;
+        GlueCanvas canvas = this.glueState.getCanvas();
+
+        if (canvas != null) {
+            canvas.setGameColors(colors);
+        }
+
+        if (colors == null) {
+            return;
+        }
+
+        this.requireRenderer().setColorTables(colors);
+
+        if (this.consoleView != null) {
+            this.consoleView.setColorTables(colors);
+        }
+    }
+
+    /**
      * Draws the game frame into the window's target: the world of the running game with its console, the glue over the game while it shows
      * something there, and the developer texts; a loading frame shows the loading message in place of the world.
      *
@@ -4738,6 +4764,8 @@ public final class Main implements PresentationSink {
                                  viewport == null ? 1 : viewport.getZoom());
 
         ClientProfile profile = this.requireClientProfile();
+
+        this.updateColors();
 
         if (camera != null && loadingMessage == null) {
             ChkUnit selectedUnit = this.requireSession().getSelectedPlacement();
@@ -5608,22 +5636,20 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates a {@link ScrColorCycleLayer} instance that cycles the display palette of the shown session's game: on the session's host clock,
-     * under the ColorCycle option, the host window's minimized state and the game's pause, its colours shown by the world renderer.
+     * Creates a {@link ScrColorCycleLayer} instance that cycles the palette of the shown session's game: on the session's host clock, under the
+     * ColorCycle option, the host window's minimized state and the game's pause.
      *
      * @param session the shown session
      * @return the created {@link ScrColorCycleLayer} instance
      */
     private @NotNull ScrColorCycleLayer createColorCycleLayer(@NotNull ClientSession session) {
-        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
-
         return new ScrColorCycleLayer(session.getHostTickClock(), new ScrColorCycleLayer.Context() {
             /**
-             * @return the display palette of the shown game, or {@code null} while no palette cycles
+             * @return {@code true} if the shown game has colours that cycle, {@code false} otherwise
              */
             @Override
-            public @Nullable PaletteAnimation findCyclingPalette() {
-                return session.findCyclingPalette();
+            public boolean hasCyclingColors() {
+                return session.hasCyclingColors();
             }
 
             /**
@@ -5651,15 +5677,11 @@ public final class Main implements PresentationSink {
             }
 
             /**
-             * Shows the current colours of the cycled palette.
+             * Advances the colour cycles of the shown game by one step.
              */
             @Override
-            public void showPaletteColors() {
-                WorldRenderer shownRenderer = Main.this.renderer;
-
-                if (shownRenderer != null && session.copyDisplayPalette(colors)) {
-                    shownRenderer.setPaletteColors(colors);
-                }
+            public void advanceColorCycles() {
+                session.advanceColorCycles();
             }
         });
     }
@@ -6123,7 +6145,8 @@ public final class Main implements PresentationSink {
                 this.getInterfaceRenderer().drawRectangle(left, top,
                                                           camera.worldToScreenX(world.getDragRight()) - left,
                                                           camera.worldToScreenY(world.getDragBottom()) - top,
-                                                          DRAG_OUTLINE_THICKNESS, DRAG_OUTLINE_COLOR);
+                                                          DRAG_OUTLINE_THICKNESS,
+                                                          this.requireSession().getColorTables().getSharedColor(SharedColor.GREEN));
             }
 
             this.drawPlacementGrid(camera);
@@ -6179,10 +6202,11 @@ public final class Main implements PresentationSink {
 
         if (this.isConsoleDrawn()) {
             SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
-            boolean iconPalette = resourceIcons != null && this.requireSession().copyDisplayPalette(this.screenOverlayCycled);
+
+            this.requireSession().getColorTables().copyPalette(this.screenOverlayCycled);
 
             console.setPlacement(placement);
-            console.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
+            console.setResourceIcons(resourceIcons, this.screenOverlayCycled);
 
             console.prepare(model, this.gameViewport);
         }
@@ -6275,6 +6299,7 @@ public final class Main implements PresentationSink {
                               : quality == HdRenderAssets.Quality.HD2 ? AssetResolver.AssetSet.HD2 : AssetResolver.AssetSet.HD);
         }
 
+        painter.setCodeColors(this.requireSession().getColorTables().copyTextColors());
         painter.setTextPresenter(this.textPresenter, GameLocaleUtils.toLocale(this.requireSession().getLocale()));
         display.setTextMeasure(painter);
         display.setConsoleRectangles(this.consoleView != null && !this.requireSession().getView().isConsoleHidden() ? this.consoleView : null);
@@ -6369,10 +6394,11 @@ public final class Main implements PresentationSink {
     private void drawScreenOverlay(@Nullable ScrScreenOverlay overlay, @NotNull ScreenOverlayTexture texture) {
         InterfaceRenderer interfaceRenderer = this.getInterfaceRenderer();
 
-        if (overlay == null || overlay.getShownCount() == 0 || interfaceRenderer == null ||
-            !this.requireSession().copyDisplayPalette(this.screenOverlayCycled)) {
+        if (overlay == null || overlay.getShownCount() == 0 || interfaceRenderer == null) {
             return;
         }
+
+        this.requireSession().getColorTables().copyPalette(this.screenOverlayCycled);
 
         Texture drawn = texture.update(interfaceRenderer, overlay, this.screenOverlayCycled);
         float scale = (float) this.viewHeight / overlay.getHeight();
@@ -10027,7 +10053,8 @@ public final class Main implements PresentationSink {
 
     /**
      * Composes the drawn frame once per present, the same over every screen: the status overlay ({@link #composeOverlay}, over the window
-     * unless it is drawn already), then the placed cursor over the window.
+     * unless it is drawn already), then the placed cursor over the window. The frame of a game is then multiplied by its shared white
+     * ({@link WorldRenderer#multiplyFrame}).
      */
     private void composeFrame() {
         ClientContext client = this.clientContext;
@@ -10051,6 +10078,10 @@ public final class Main implements PresentationSink {
         }
 
         interfaceRenderer.end();
+
+        if (this.session != null && this.findGameScene() != null) {
+            this.requireRenderer().multiplyFrame();
+        }
     }
 
     /**
@@ -10092,7 +10123,8 @@ public final class Main implements PresentationSink {
             interfaceRenderer.begin(this.framebufferWidth, this.framebufferHeight);
         }
 
-        this.statusOverlay.draw(interfaceRenderer, canvas != null ? canvas : this.gameViewport, fonts.getFont(InterfaceFonts.SMALL));
+        this.statusOverlay.draw(interfaceRenderer, canvas != null ? canvas : this.gameViewport, fonts.getFont(InterfaceFonts.SMALL),
+                                this.session == null ? InterfaceText.GAME_CODE_COLORS : this.requireSession().getColorTables().copyTextColors());
         interfaceRenderer.end();
     }
 

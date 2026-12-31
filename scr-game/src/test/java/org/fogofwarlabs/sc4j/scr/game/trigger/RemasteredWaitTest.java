@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -76,6 +77,7 @@ final class RemasteredWaitTest {
     private static final int FIRST_VALUE = 0x00112233;
     private static final int SECOND_VALUE = 0x00445566;
     private static final int MINERALS = 50;
+    private static final int GRAY_STEP = 0x010101;
 
     /**
      * The snapshot part of a trigger context ({@link ScrTriggerContext#writeSnapshot}).
@@ -109,13 +111,13 @@ final class RemasteredWaitTest {
         }
     }
 
-    private static @NotNull ScrTriggerContext createContext(@NotNull MemoryLayout layout, byte @NotNull [] records) {
+    private static @NotNull ScrTriggerContext createContext(@NotNull MemoryLayout layout, @NotNull ColorTables colors, byte @NotNull [] records) {
         int[] types = new int[PlayerTable.PLAYER_SLOTS];
 
         types[OWNER] = PlayerTypes.HUMAN;
 
         Player[] players = TriggerPlayerScenario.createPlayers(types, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
-        ScrTriggerContext context = new ScrTriggerContext(layout);
+        ScrTriggerContext context = new ScrTriggerContext(layout, colors);
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -130,8 +132,25 @@ final class RemasteredWaitTest {
         return context;
     }
 
+    private static @NotNull ScrTriggerContext createContext(@NotNull MemoryLayout layout, byte @NotNull [] records) {
+        return createContext(layout, new ColorTables(), records);
+    }
+
     private static @NotNull ScrTriggerContext createContext(@NotNull MemoryLayout layout) {
         return createContext(layout, new byte[0]);
+    }
+
+    /**
+     * Creates colour tables whose palette entries are grays of their own index.
+     */
+    private static @NotNull ColorTables createGrayColors() {
+        ColorTables colors = new ColorTables();
+
+        for (int index = 0; index < ColorTables.PALETTE_ENTRIES; index++) {
+            colors.setPaletteDword(index, index * GRAY_STEP);
+        }
+
+        return colors;
     }
 
     private static @NotNull ByteBuffer createOwnerRecord(byte @NotNull [] records) {
@@ -239,7 +258,8 @@ final class RemasteredWaitTest {
 
     @Test
     void the_waiting_bytes_of_an_x86_text_colour_are_cleared_down_to_the_timer_of_player_2() {
-        ScrTriggerContext context = createContext(MemoryLayout.X86);
+        ColorTables colors = createGrayColors();
+        ScrTriggerContext context = createContext(MemoryLayout.X86, colors, new byte[0]);
         MemoryLayout layout = MemoryLayout.X86;
 
         Assertions.assertTrue(context.isWaiting(X86_TEXT_PLAYER), "The Storm crypt table blocks the first write.");
@@ -262,7 +282,7 @@ final class RemasteredWaitTest {
             Assertions.assertFalse(context.isWaiting(X86_TEXT_CHAIN[index - 1]));
         }
 
-        Assertions.assertEquals(FIRST_VALUE, context.getWaitTimer(X86_TEXT_PLAYER));
+        Assertions.assertEquals(colors.getPaletteColor(FIRST_VALUE >>> Byte.SIZE), colors.getTextColor(0));
         Assertions.assertEquals(1, context.getWaitTimer(OTHER_PLAYER));
         Assertions.assertFalse(context.isWaiting(OTHER_PLAYER));
     }
@@ -273,7 +293,8 @@ final class RemasteredWaitTest {
 
         putWaitOf(createOwnerRecord(records), 0, X64_TEXT_PLAYER, FIRST_VALUE);
 
-        ScrTriggerContext context = createContext(MemoryLayout.X64, records);
+        ColorTables colors = createGrayColors();
+        ScrTriggerContext context = createContext(MemoryLayout.X64, colors, records);
 
         runPass(context);
 
@@ -283,18 +304,31 @@ final class RemasteredWaitTest {
 
         Assertions.assertTrue(context.isWaiting(OWNER));
         Assertions.assertEquals(FIRST_VALUE, context.getWaitTimer(OWNER));
-        Assertions.assertEquals(0, context.getWaitTimer(X64_TEXT_PLAYER));
+        Assertions.assertEquals(0, colors.getTableChangeCount());
     }
 
     @Test
     void only_x86_reaches_memory_before_the_trigger_globals() {
-        ScrTriggerContext x86 = createContext(MemoryLayout.X86);
+        ColorTables colors = new ColorTables();
+        ScrTriggerContext x86 = createContext(MemoryLayout.X86, colors, new byte[0]);
         ScrTriggerContext x64 = createContext(MemoryLayout.X64);
 
         x86.beginWait(X86_PALETTE_PLAYER, FIRST_VALUE);
 
-        Assertions.assertEquals(FIRST_VALUE, x86.getWaitTimer(X86_PALETTE_PLAYER));
+        Assertions.assertEquals(FIRST_VALUE, colors.getPaletteDword(0));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> x64.isWaiting(X86_PALETTE_PLAYER));
+    }
+
+    @Test
+    void a_colour_written_by_a_wait_changes_no_hash() {
+        ScrTriggerContext first = createContext(MemoryLayout.X86);
+        ScrTriggerContext second = createContext(MemoryLayout.X86);
+
+        first.beginWait(X86_PALETTE_PLAYER, FIRST_VALUE);
+        second.beginWait(X86_PALETTE_PLAYER, SECOND_VALUE);
+
+        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> first.getWaitTimer(X86_PALETTE_PLAYER));
     }
 
     @Test

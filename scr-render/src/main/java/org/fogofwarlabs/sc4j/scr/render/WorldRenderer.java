@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -194,6 +196,13 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int PALETTE_COLOR_BLUE_SHIFT = 16;
 
     /**
+     * The largest factor of {@link #multiplyFrame}, which turns every channel but {@code 0} white, and the blending of a pass that adds the frame
+     * times the drawn colour to itself.
+     */
+    private static final float MAXIMUM_FRAME_FACTOR = 256;
+    private static final @NotNull BlendMode FRAME_GAIN = BlendMode.of(BlendFactor.DESTINATION_COLOR, BlendFactor.ONE);
+
+    /**
      * The mask of an unsigned byte.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -366,6 +375,7 @@ public final class WorldRenderer implements AutoCloseable {
                                                            uniform int shadowRow;
                                                            uniform int shadowStacking;
                                                            uniform int cloakValue;
+                                                           uniform vec4 shadowColor;
                                                            uniform float distortionScale;
                                                            layout(location = 0) out vec4 resultColor;
                                                            layout(location = 1) out vec4 resultEffect;
@@ -409,7 +419,7 @@ public final class WorldRenderer implements AutoCloseable {
                                                                }
                                                                if (indexed == 2 || indexed == 13) {
                                                                    float shadow = texture(paletteTexture, sampleCoordinates).r;
-                                                                   resultColor = vec4(sampled.rgb * (1.0 - shadow * 0.5), sampled.a);
+                                                                   resultColor = vec4(mix(sampled.rgb, shadowColor.rgb, shadow * 0.5), sampled.a);
                                                                    resultEffect = vec4(0.0);
                                                                    if (indexed == 13) {
                                                                        // The paused game's gray: the palette's luminance weights 0x4D, 0x97 and 0x1C.
@@ -491,9 +501,9 @@ public final class WorldRenderer implements AutoCloseable {
                                                                        // A partly transparent shadow leaves no single palette index; the index stays.
                                                                        resultIndex = vec4(darkIndex, 0.0, 0.0, coverage == 1.0 ? 1.0 : 0.0);
                                                                        if (shadowStacking != 0) {
-                                                                           // Shadow Stacking (sprite_solid_frag.glsl, solid color (0, 0, 0, 0.5), multiply alpha
+                                                                           // Shadow Stacking (sprite_solid_frag.glsl, shadow color at alpha 0.5, multiply alpha
                                                                            // 0): every shadow darkens the color below it by half its sprite alpha.
-                                                                           resultColor = vec4(0.0, 0.0, 0.0, 0.5 * coverage);
+                                                                           resultColor = vec4(shadowColor.rgb, 0.5 * coverage);
                                                                            resultEffect = vec4(0.0);
                                                                        } else {
                                                                            // sprite_effect.glsl SPRITE_SHADOW: the shadow channel at the sprite alpha times the
@@ -756,6 +766,7 @@ public final class WorldRenderer implements AutoCloseable {
     private final @NotNull IntUniform shadowStackingUniform;
     private final @NotNull IntUniform cloakValueUniform;
     private final @NotNull FloatUniform distortionScaleUniform;
+    private final @NotNull Vector4Uniform shadowColorUniform;
 
     /**
      * The textures the program samples on its image unit, by slot ({@link #NO_TEXTURE} names none). Atlas entries, batches and held quads name
@@ -766,11 +777,21 @@ public final class WorldRenderer implements AutoCloseable {
 
     private final int whiteTexture;
 
+    /**
+     * The colors the world is drawn with and the palette change count of the palette rows last uploaded.
+     */
+    private @NotNull ColorTables colorTables;
+    private long uploadedPaletteChange;
+
     private @Nullable Texture paletteTexture;
     /**
-     * Palette row {@code 0} (RGB, palette index in alpha), the base of the live player rows.
+     * Palette row {@code 0} (RGB, palette index in alpha), the base of the remapping rows and the live player rows.
      */
     private byte @Nullable [] basePaletteRow;
+    /**
+     * The palette rows {@code 0..16} the map was loaded with (RGB, palette index in alpha).
+     */
+    private byte @Nullable [] loadedPaletteRows;
     /**
      * The player color rows last uploaded as palette rows {@code 17..28}.
      */
@@ -974,9 +995,9 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private @Nullable RenderPass pass;
     /**
-     * Whether the draws blend by their alpha ({@link BlendMode#ALPHA}) rather than replace ({@link BlendMode#REPLACE}).
+     * How the draws combine with the draw target.
      */
-    private boolean blending;
+    private @NotNull BlendMode blendMode;
     /**
      * The texture on the palette unit: the palette, or the world's effect target while the world frame is composed.
      */
@@ -1004,6 +1025,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.shadowStackingUniform  = this.program.getIntUniform("shadowStacking");
         this.cloakValueUniform      = this.program.getIntUniform("cloakValue");
         this.distortionScaleUniform = this.program.getFloatUniform("distortionScale");
+        this.shadowColorUniform     = this.program.getVector4Uniform("shadowColor");
 
         this.textureSlots     = new ArrayList<>();
         this.freeTextureSlots = new ArrayDeque<>();
@@ -1016,8 +1038,12 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.whiteTexture = this.addTextureSlot(white);
 
-        this.paletteTexture   = null;
-        this.basePaletteRow   = null;
+        this.colorTables           = new ColorTables();
+        this.uploadedPaletteChange = 0;
+
+        this.paletteTexture    = null;
+        this.basePaletteRow    = null;
+        this.loadedPaletteRows = null;
         this.playerColorRows  = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
         this.paletteGrayscale = false;
 
@@ -1137,7 +1163,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.drawTarget         = null;
         this.pass               = null;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = null;
 
         this.closed = false;
@@ -1498,11 +1524,17 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         RenderAssets loadedAssets = RenderAssets.load(resources, content, tileset);
+        ColorTables loadedColors = new ColorTables();
+
+        loadedColors.load(resources, tileset);
 
         this.flush();
         this.clearMap();
 
         try {
+            this.colorTables           = loadedColors;
+            this.uploadedPaletteChange = loadedColors.getPaletteChangeCount();
+
             this.uploadPalette(loadedAssets);
             this.uploadLightingTables(loadedAssets);
 
@@ -1554,7 +1586,8 @@ public final class WorldRenderer implements AutoCloseable {
                          paletteColors, colorRows.length,
                          SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
 
-        this.basePaletteRow = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.basePaletteRow    = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.loadedPaletteRows = colorRows;
         // A new map's palette starts as loaded (a pause of the previous game does not carry over).
         this.paletteGrayscale = false;
 
@@ -1691,7 +1724,7 @@ public final class WorldRenderer implements AutoCloseable {
         RenderTarget target = this.getWorldTarget();
 
         this.drawTarget         = target;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         // Clears the world target to black before drawing terrain.
@@ -1705,6 +1738,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.framebufferUniform.set(targetWidth, targetHeight);
         this.shadowRowUniform.set(this.lightingRowOffsets[RenderAssets.LIGHTING_TABLE_NAMES.length - 1] + SHADOW_LIGHTING_ROW);
         this.shadowStackingUniform.set(this.shadowStacking ? 1 : 0);
+        this.shadowColorUniform.set(this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.RED),
+                                    this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.GREEN),
+                                    this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.BLUE), 1);
     }
 
     /**
@@ -2143,24 +2179,41 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
+     * @return the colors the world is drawn with: those of the last {@link #setColorTables}, else the start colors of the loaded map's tileset
+     */
+    public @NotNull ColorTables getColorTables() {
+        return this.colorTables;
+    }
+
+    /**
      * Copies the palette a player color draws with: the screen palette with indices {@code 8..15} remapped by the player color's row, the live row
-     * of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}.
+     * of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}. For the other player colors, the entries of the color cycles keep the
+     * colors the map was loaded with.
      *
      * @param playerColor the player color index {@code 0..15}, or {@link SceneRenderer#PLAYER_COLOR}{@code + player}
      * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first, or {@code null} before a map is loaded
      */
     public byte @Nullable [] copyPlayerColorPalette(int playerColor) {
-        RenderAssets loadedAssets = this.assets;
         byte[] base = this.basePaletteRow;
+        byte[] loadedRows = this.loadedPaletteRows;
 
-        if (loadedAssets == null || base == null) {
+        if (this.assets == null || base == null || loadedRows == null) {
             return null;
         }
 
         if (playerColor < SceneRenderer.PLAYER_COLOR) {
-            int row = Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1;
+            int remapRow = Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1;
+            byte[] colors = Arrays.copyOfRange(loadedRows, remapRow * RenderAssets.PALETTE_BYTES, (remapRow + 1) * RenderAssets.PALETTE_BYTES);
 
-            return Arrays.copyOfRange(loadedAssets.copyPalette(), row * RenderAssets.PALETTE_BYTES, (row + 1) * RenderAssets.PALETTE_BYTES);
+            for (int offset = 0; offset < colors.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
+                int shown = colors[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+
+                if (!this.colorTables.isCyclingEntry(shown)) {
+                    System.arraycopy(base, shown * RenderAssets.PALETTE_ENTRY_SIZE, colors, offset, RenderAssets.PALETTE_FOURTH);
+                }
+            }
+
+            return colors;
         }
 
         int player = Math.min(playerColor - SceneRenderer.PLAYER_COLOR, SceneRenderer.PLAYER_COLOR_ROWS - 1);
@@ -2219,29 +2272,34 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.paletteGrayscale = grayscale;
-        this.uploadScreenPaletteRow(base);
+        this.uploadScreenPaletteRows(base);
         this.uploadPlayerColorRows(base);
     }
 
     /**
-     * Sets screen palette RGB colors and updates the player rows, retaining any active grayscale conversion.
+     * Sets the colors the world is drawn with and uploads the palette rows if the palette changed since the last upload, retaining any active
+     * grayscale conversion. The caller calls it before each frame. The world loads its map first.
      *
-     * @param colors the {@code 256} packed {@code 0x00BBGGRR} colors
+     * @param colors the colors of the shown game
      */
-    public void setPaletteColors(int @NotNull [] colors) {
+    public void setColorTables(@NotNull ColorTables colors) {
         byte[] base = this.basePaletteRow;
 
-        if (base == null) {
+        if (base == null || colors == this.colorTables && colors.getPaletteChangeCount() == this.uploadedPaletteChange) {
             return;
         }
 
+        this.colorTables           = colors;
+        this.uploadedPaletteChange = colors.getPaletteChangeCount();
+
         boolean changed = false;
 
-        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES && index < colors.length; index++) {
+        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
             int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            byte red = (byte) colors[index];
-            byte green = (byte) (colors[index] >> PALETTE_COLOR_GREEN_SHIFT);
-            byte blue = (byte) (colors[index] >> PALETTE_COLOR_BLUE_SHIFT);
+            int color = colors.getPaletteDword(index);
+            byte red = (byte) color;
+            byte green = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
+            byte blue = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);
 
             if (base[offset] == red && base[offset + RenderAssets.PALETTE_GREEN] == green && base[offset + RenderAssets.PALETTE_BLUE] == blue) {
                 continue;
@@ -2259,18 +2317,33 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        this.uploadScreenPaletteRow(base);
+        this.uploadScreenPaletteRows(base);
         this.uploadPlayerColorRows(base);
     }
 
-    private void uploadScreenPaletteRow(byte @NotNull [] base) {
+    /**
+     * Uploads the screen palette row and the remapping rows {@code 1..16} in the colors of the screen palette.
+     *
+     * @param loadedBase the screen palette row
+     */
+    private void uploadScreenPaletteRows(byte @NotNull [] loadedBase) {
         Texture palette = this.paletteTexture;
+        byte[] loadedRows = this.loadedPaletteRows;
 
-        if (palette != null) {
-            byte[] row = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(base) : base;
-
-            palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, 1, ByteBuffer.wrap(row));
+        if (palette == null || loadedRows == null) {
+            return;
         }
+
+        byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
+        byte[] rows = loadedRows.clone();
+
+        for (int offset = 0; offset < rows.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
+            int shown = rows[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+
+            System.arraycopy(base, shown * RenderAssets.PALETTE_ENTRY_SIZE, rows, offset, RenderAssets.PALETTE_FOURTH);
+        }
+
+        palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, RenderAssets.PALETTE_ROWS, ByteBuffer.wrap(rows));
     }
 
     private void uploadPlayerColorRows(byte @NotNull [] loadedBase) {
@@ -2659,7 +2732,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     public void endExternalWorldPass() {
         this.drawTarget         = this.worldTarget;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
         this.worldClipped       = false;
         this.batchTexture       = NO_TEXTURE;
@@ -2699,7 +2772,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.drawTarget   = this.device.getWindowTarget();
-        this.blending     = false;
+        this.blendMode    = BlendMode.REPLACE;
         this.worldClipped = false;
 
         // Restores the window viewport for screen-space overlays and interface drawing.
@@ -2728,7 +2801,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.flush();
         }
 
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture  = 0;
@@ -2809,17 +2882,67 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.drawTarget   = this.device.getWindowTarget();
-        this.blending     = false;
+        this.blendMode    = BlendMode.REPLACE;
         this.worldClipped = false;
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
 
         this.presentComposedClassicWorld();
 
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture     = 0;
         this.sdPresentPending = false;
+    }
+
+    /**
+     * Multiplies the drawn window frame by {@link SharedColor#WHITE} without its alpha. A channel below {@code 0} counts as {@code 0}, one above
+     * {@value #MAXIMUM_FRAME_FACTOR} as {@value #MAXIMUM_FRAME_FACTOR}. The caller calls it after everything of the frame is drawn.
+     */
+    public void multiplyFrame() {
+        float red = this.getFrameFactor(ColorTables.RED);
+        float green = this.getFrameFactor(ColorTables.GREEN);
+        float blue = this.getFrameFactor(ColorTables.BLUE);
+
+        if (red == 1 && green == 1 && blue == 1) {
+            return;
+        }
+
+        this.flush();
+        this.drawTarget = this.device.getWindowTarget();
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
+
+        // One pass adds the frame up to once to itself.
+        this.blendMode = FRAME_GAIN;
+
+        while (red > 1 || green > 1 || blue > 1) {
+            float redGain = Math.clamp(red - 1, 0, 1);
+            float greenGain = Math.clamp(green - 1, 0, 1);
+            float blueGain = Math.clamp(blue - 1, 0, 1);
+
+            this.fillFrame(redGain, greenGain, blueGain);
+
+            red   /= 1 + redGain;
+            green /= 1 + greenGain;
+            blue  /= 1 + blueGain;
+        }
+
+        this.blendMode = BlendMode.MULTIPLY;
+        this.fillFrame(red, green, blue);
+
+        this.blendMode = BlendMode.ALPHA;
+    }
+
+    private float getFrameFactor(int channel) {
+        return Math.clamp(this.colorTables.getSharedChannel(SharedColor.WHITE, channel), 0, MAXIMUM_FRAME_FACTOR);
+    }
+
+    private void fillFrame(float red, float green, float blue) {
+        int color = Math.round(red * BYTE_MASK) << 3 * Byte.SIZE | Math.round(green * BYTE_MASK) << 2 * Byte.SIZE |
+                    Math.round(blue * BYTE_MASK) << Byte.SIZE | BYTE_MASK;
+
+        this.fillRectangle(0, 0, this.framebufferWidth, this.framebufferHeight, color);
+        this.flush();
     }
 
     /**
@@ -3175,7 +3298,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private void composeSd() {
         this.bindSdCompose(this.sdSourceWidth * SD_COMPOSE_SCALE, this.sdSourceHeight * SD_COMPOSE_SCALE);
-        this.blending = false;
+        this.blendMode = BlendMode.REPLACE;
         this.framebufferUniform.set(this.sdTargetWidth, this.sdTargetHeight);
 
         TextureSampling filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? TextureSampling.LINEAR : TextureSampling.NEAREST;
@@ -3449,7 +3572,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         current = this.device.beginPass(target);
-        current.setBlendMode(this.blending ? BlendMode.ALPHA : BlendMode.REPLACE);
+        current.setBlendMode(this.blendMode);
 
         if (this.worldClipped) {
             current.setScissor(0, 0, this.viewWidth, this.viewHeight);

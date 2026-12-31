@@ -357,11 +357,7 @@ final class RenderAssetsTest {
     void render_assets_load_creep_edges_lighting_tables_and_even_sized_marine_frames() throws IOException {
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, JUNGLE_TILESET);
-            byte[] palette = assets.copyPalette();
 
-            palette[0] ^= 1;
-
-            Assertions.assertFalse(Arrays.equals(palette, assets.copyPalette()), "the palette is a copy");
             Assertions.assertEquals(CREEP_EDGE_FRAME_COUNT, assets.getCreepEdgeFrameCount());
 
             for (int tableIndex = 0; tableIndex < RenderAssets.LIGHTING_TABLE_NAMES.length; tableIndex++) {

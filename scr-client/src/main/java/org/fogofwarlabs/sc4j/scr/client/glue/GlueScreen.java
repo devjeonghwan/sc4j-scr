@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -135,7 +137,11 @@ public abstract class GlueScreen {
      */
     private static final int FLIC_BUTTON_TIMER = 0x48;
     private static final int MOUSE_OVER_INTERVAL_MILLISECONDS = 200;
-    private static final int POPUP_DIM_COLOR = 0x00000096;
+    /**
+     * The alpha of the dim behind a popup, and the alpha bits of a packed colour.
+     */
+    private static final int POPUP_DIM_ALPHA = 0x96;
+    private static final int ALPHA_MASK = 0xFF;
 
     private static final @NotNull String ANCHOR_TOP_RIGHT_FLAG = "RC_ANCHOR_TOPRIGHT";
     private static final @NotNull String ANCHOR_CENTER_FLAG = "RC_ANCHOR_CENTER";
@@ -257,6 +263,13 @@ public abstract class GlueScreen {
      */
     private static @NotNull ControlDefinition createDetachedDefinition(int control) {
         return ControlDefinition.builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
+    }
+
+    private static int getDimColor(@NotNull GlueCanvas canvas) {
+        ColorTables gameColors = canvas.getGameColors();
+        int black = gameColors != null ? gameColors.getSharedColor(SharedColor.BLACK) : 0;
+
+        return black & ~ALPHA_MASK | POPUP_DIM_ALPHA;
     }
 
     private final @NotNull String dialogName;
@@ -1377,7 +1390,7 @@ public abstract class GlueScreen {
             case RECT -> {
                 if (ScrDialogControlUtils.hasFlag(control, POPUP_BACKGROUND_FLAG)) {
                     // Dim the full interface behind a popup background control.
-                    canvas.fillRectangle(0, 0, canvas.getInterfaceWidth(), GlueCanvas.INTERFACE_HEIGHT, POPUP_DIM_COLOR);
+                    canvas.fillRectangle(0, 0, canvas.getInterfaceWidth(), GlueCanvas.INTERFACE_HEIGHT, getDimColor(canvas));
 
                     return;
                 }

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
@@ -24,9 +26,9 @@ import java.io.IOException;
  * <p>
  * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
  * the interface values of each tick and the turn limits) are a per-tick machine input of the game ({@link #writeMachineInputs}); the local state
- * that the ticks also write (the message lines, the local selection, the other interface values and the overridden strings) is part of the local
- * section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the game's local
- * action journal ({@link #runLocalAction}).
+ * that the ticks also write (the message lines, the local selection, the other interface values, the overridden strings and the colours) is part of
+ * the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the
+ * game's local action journal ({@link #runLocalAction}).
  */
 public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
     /**
@@ -53,6 +55,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
+
+    private final @NotNull ColorTables colorTables;
+    private final @NotNull PaletteAnimation paletteAnimation;
 
     private final @NotNull LocalKeyStates localKeyStates;
     private final @NotNull LocalInterfaceState localInterface;
@@ -120,6 +125,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
+
+        this.colorTables      = new ColorTables();
+        this.paletteAnimation = new PaletteAnimation(this.colorTables, 0);
 
         this.localKeyStates     = new LocalKeyStates();
         this.localInterface     = new LocalInterfaceState();
@@ -209,6 +217,20 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @NotNull StatTextOverrides getStatTextOverrides() {
         return this.statTextOverrides;
+    }
+
+    /**
+     * @return the colours the game is drawn with, which the triggers can write
+     */
+    public @NotNull ColorTables getColorTables() {
+        return this.colorTables;
+    }
+
+    /**
+     * @return the colour cycles of the palette of {@link #getColorTables()}, without a cycle before {@link #loadColors}
+     */
+    public @NotNull PaletteAnimation getPaletteAnimation() {
+        return this.paletteAnimation;
     }
 
     /**
@@ -462,6 +484,18 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
 
     /**
+     * Sets the colours and the colour cycles to those of a new game on a tileset. A game that nothing draws does not need them.
+     *
+     * @param resources the resource provider of the installation
+     * @param tileset   the map tileset index from {@code 0} through {@code 7}
+     * @throws IOException if the tileset index is unsupported or a colour table is missing or malformed
+     */
+    public void loadColors(@NotNull ScrResourceProvider resources, int tileset) throws IOException {
+        this.colorTables.load(resources, tileset);
+        this.paletteAnimation.setTilesetCycles(tileset);
+    }
+
+    /**
      * Runs a write to the local state of the game, such as the local selection, through the game's local action journal
      * ({@link LocalActionJournal#run}): a write of the client between ticks is kept and applied again after a restore that undid it, a write
      * inside a run of a tick is applied only. Without a journal the write is applied at once.
@@ -600,8 +634,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
      * Writes the message lines ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface
-     * values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings
-     * ({@link StatTextOverrides#writeLocalSnapshot}).
+     * values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}), the overridden strings
+     * ({@link StatTextOverrides#writeLocalSnapshot}), the colours ({@link ColorTables#writeLocalSnapshot}) and the colour cycles
+     * ({@link PaletteAnimation#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -615,6 +650,8 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
         this.localInterface.writeLocalSnapshot(writer);
         this.statTextOverrides.writeLocalSnapshot(writer);
+        this.colorTables.writeLocalSnapshot(writer);
+        this.paletteAnimation.writeLocalSnapshot(writer);
     }
 
     /**
@@ -633,5 +670,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
         this.localInterface.readLocalSnapshot(reader);
         this.statTextOverrides.readLocalSnapshot(reader);
+        this.colorTables.readLocalSnapshot(reader);
+        this.paletteAnimation.readLocalSnapshot(reader);
     }
 }

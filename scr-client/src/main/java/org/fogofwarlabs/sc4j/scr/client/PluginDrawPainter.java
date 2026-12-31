@@ -130,6 +130,7 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
     private @NotNull ScrTextPresenter textPresenter;
     private @NotNull Locale textTarget;
+    private int @NotNull [] codeColors;
 
     private float originX;
     private float originY;
@@ -153,11 +154,21 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
         this.textPresenter = ScrTextPresenter.UNCHANGED;
         this.textTarget    = Locale.ROOT;
+        this.codeColors    = InterfaceText.GAME_CODE_COLORS;
 
         this.originX   = 0;
         this.originY   = 0;
         this.scale     = 1;
         this.unitScale = 1;
+    }
+
+    /**
+     * Sets the colours of the text colour codes.
+     *
+     * @param codeColors the packed {@code 0xRRGGBBAA} colours of codes {@code 0..31}
+     */
+    void setCodeColors(int @NotNull [] codeColors) {
+        this.codeColors = codeColors;
     }
 
     /**
@@ -370,7 +381,7 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
         this.textTransform.set(this.toScreenX(x), this.toScreenY(y), this.unitScale);
         InterfaceText.drawAligned(this.canvas, this.textTransform, shownFonts.getFont(font.ordinal()), shown, 0, 0, format, toCanvasColor(color),
-                                  InterfaceText.GAME_CODE_COLORS);
+                                  this.codeColors);
     }
 
     /**

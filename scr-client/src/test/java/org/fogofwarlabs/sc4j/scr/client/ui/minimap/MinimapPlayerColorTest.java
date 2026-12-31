@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -59,10 +60,6 @@ final class MinimapPlayerColorTest {
      */
     private static final int NO_LOCAL_PLAYER = -1;
     private static final int TILE_SIZE = 32;
-    /**
-     * The nearest-colour target of the resource dots.
-     */
-    private static final int RESOURCE_TARGET = 0x00FFFF;
     /**
      * Halves a placement box size to its center offset.
      */
@@ -288,7 +285,7 @@ final class MinimapPlayerColorTest {
                 Assertions.assertEquals(0, rows.getMinimapPlayerColor(slot, assets::getPaletteColor), "slot " + slot);
             }
 
-            int resourceColor = toArgb(assets.getNearestPaletteColor(RESOURCE_TARGET));
+            int resourceColor = toArgb(assets.getColorTables().getNearestColor(NearestColor.CYAN));
             int[] layer = image.getDotLayer();
 
             Assertions.assertNotNull(layer);

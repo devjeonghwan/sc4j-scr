@@ -365,7 +365,8 @@ public final class ReplayStartup {
             throw Exceptions.newIllegalArgumentException("Replay trigger outcomes require eight players.");
         }
 
-        ScrTriggerContext triggers = new ScrTriggerContext(this.game.requireGameData().getMemoryLayout());
+        ScrTriggerContext triggers = new ScrTriggerContext(this.game.requireGameData().getMemoryLayout(),
+                                                          this.game.getInterfaceLink().getColorTables());
         Player[] triggerPlayers = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int player = 0; player < triggerPlayers.length; player++) {

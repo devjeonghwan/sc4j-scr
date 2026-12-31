@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -213,21 +214,31 @@ final class PaletteAnimationTest {
      */
     private static final int REPEATED_BYTE_STEP = 0x01010101;
 
+    private static @NotNull ColorTables createColors(int @NotNull [] palette) {
+        ColorTables colors = new ColorTables();
+
+        for (int index = 0; index < palette.length; index++) {
+            colors.setPaletteDword(index, palette[index]);
+        }
+
+        return colors;
+    }
+
     /**
      * Decodes the fixture cycle records without reading their padding bytes.
      *
      * @param records the cycle records
-     * @param palette the current palette
+     * @param colors  the colour tables with the current palette
      * @param sources the optional colour sources in record order
      * @param dirty   the initial redraw flag
      * @return the decoded animation
      * @throws IllegalArgumentException if the source flag of a record does not match {@code sources}
      */
     private static @NotNull PaletteAnimation decodeAnimation(byte @NotNull [] records,
-                                                             int @NotNull [] palette,
+                                                             @NotNull ColorTables colors,
                                                              int @NotNull [] @Nullable [] sources,
                                                              int dirty) {
-        PaletteAnimation animation = new PaletteAnimation(palette, dirty);
+        PaletteAnimation animation = new PaletteAnimation(colors, dirty);
 
         for (int index = 0; index < CAPTURE_CYCLE_COUNT; index++) {
             int offset = index * CAPTURE_CYCLE_STRIDE;
@@ -286,7 +297,8 @@ final class PaletteAnimationTest {
         records[SOURCE_COLOR_COUNT_OFFSET] = COPIED_SOURCE_COLOR_COUNT;
         sources[FIRST_CYCLE]               = new int[]{FIRST_SOURCE_COLOR, SECOND_SOURCE_COLOR};
 
-        PaletteAnimation cycle = decodeAnimation(records, new int[PaletteAnimation.COLOR_COUNT], sources, INITIAL_DIRTY);
+        ColorTables colors = new ColorTables();
+        PaletteAnimation cycle = decodeAnimation(records, colors, sources, INITIAL_DIRTY);
 
         records[ENABLED_OFFSET] = 0;
         sources[FIRST_CYCLE][0] = CHANGED_SOURCE_COLOR;
@@ -296,15 +308,15 @@ final class PaletteAnimationTest {
 
         cycle.update();
 
-        Assertions.assertEquals(SECOND_SOURCE_COLOR, cycle.getColor(FIRST_PALETTE_COLOR));
-        Assertions.assertEquals(FIRST_SOURCE_COLOR, cycle.getColor(SECOND_PALETTE_COLOR), "the cycle keeps a copy of its source colors");
+        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getPaletteDword(FIRST_PALETTE_COLOR));
+        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getPaletteDword(SECOND_PALETTE_COLOR), "the cycle keeps a copy of its source colors");
         Assertions.assertEquals(SET_DIRTY, cycle.getDirty());
 
         cycle.update();
 
-        Assertions.assertEquals(FIRST_SOURCE_COLOR, cycle.getColor(FIRST_PALETTE_COLOR));
-        Assertions.assertEquals(SECOND_SOURCE_COLOR, cycle.getColor(SECOND_PALETTE_COLOR));
-        Assertions.assertEquals(UNWRITTEN_COLOR, cycle.getColor(THIRD_PALETTE_COLOR));
+        Assertions.assertEquals(FIRST_SOURCE_COLOR, colors.getPaletteDword(FIRST_PALETTE_COLOR));
+        Assertions.assertEquals(SECOND_SOURCE_COLOR, colors.getPaletteDword(SECOND_PALETTE_COLOR));
+        Assertions.assertEquals(UNWRITTEN_COLOR, colors.getPaletteDword(THIRD_PALETTE_COLOR));
     }
 
     @Test
@@ -324,7 +336,8 @@ final class PaletteAnimationTest {
 
         sources[FIRST_CYCLE] = new int[0];
 
-        PaletteAnimation cycle = decodeAnimation(records, new int[PaletteAnimation.COLOR_COUNT], sources, INITIAL_DIRTY);
+        ColorTables colors = new ColorTables();
+        PaletteAnimation cycle = decodeAnimation(records, colors, sources, INITIAL_DIRTY);
 
         Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, cycle::update);
 
@@ -334,8 +347,8 @@ final class PaletteAnimationTest {
         assertCycles(records, cycle);
         Assertions.assertEquals(INITIAL_DIRTY, cycle.getDirty());
 
-        for (int colorIndex = 0; colorIndex < PaletteAnimation.COLOR_COUNT; colorIndex++) {
-            Assertions.assertEquals(UNWRITTEN_COLOR, cycle.getColor(colorIndex));
+        for (int colorIndex = 0; colorIndex < ColorTables.PALETTE_ENTRIES; colorIndex++) {
+            Assertions.assertEquals(UNWRITTEN_COLOR, colors.getPaletteDword(colorIndex));
         }
     }
 
@@ -347,7 +360,8 @@ final class PaletteAnimationTest {
         records[PERIOD_OFFSET]             = WRAPPING_PERIOD;
         records[UNREAD_SOURCE_BYTE_OFFSET] = UNREAD_SOURCE_BYTE;
 
-        PaletteAnimation cycle = decodeAnimation(records, new int[PaletteAnimation.COLOR_COUNT], new int[CAPTURE_CYCLE_COUNT][], INITIAL_DIRTY);
+        ColorTables colors = new ColorTables();
+        PaletteAnimation cycle = decodeAnimation(records, colors, new int[CAPTURE_CYCLE_COUNT][], INITIAL_DIRTY);
 
         cycle.update();
 
@@ -368,7 +382,9 @@ final class PaletteAnimationTest {
 
             input.get(expected);
 
-            PaletteAnimation cycle = PaletteAnimation.createForTileset(tileset, new int[PaletteAnimation.COLOR_COUNT], CAPTURE_DIRTY);
+            PaletteAnimation cycle = new PaletteAnimation(new ColorTables(), CAPTURE_DIRTY);
+
+            cycle.setTilesetCycles(tileset);
 
             assertCycles(expected, cycle);
             Assertions.assertEquals(CAPTURE_DIRTY, cycle.getDirty());
@@ -381,7 +397,7 @@ final class PaletteAnimationTest {
     void matches_native_empty_descriptor_cycle_initialization_cases() throws Exception {
         byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_PALETTE_EMPTY_INITIALIZATION, EMPTY_INITIALIZATION_CAPTURE_HASH);
         ByteBuffer input = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-        int[] palette = new int[PaletteAnimation.COLOR_COUNT];
+        int[] palette = new int[ColorTables.PALETTE_ENTRIES];
 
         for (int index = 0; index < palette.length; index++) {
             palette[index] = index * REPEATED_BYTE_STEP;
@@ -396,7 +412,10 @@ final class PaletteAnimationTest {
 
             input.get(expected);
 
-            PaletteAnimation animation = PaletteAnimation.createForTileset(tileset, palette, CAPTURE_DIRTY);
+            ColorTables colors = createColors(palette);
+            PaletteAnimation animation = new PaletteAnimation(colors, CAPTURE_DIRTY);
+
+            animation.setTilesetCycles(tileset);
 
             assertCycles(expected, animation);
             Assertions.assertEquals(CAPTURE_DIRTY, animation.getDirty());
@@ -409,7 +428,7 @@ final class PaletteAnimationTest {
             Assertions.assertEquals(SET_DIRTY, animation.getDirty());
 
             for (int index = 0; index < palette.length; index++) {
-                Assertions.assertEquals(palette[index], animation.getColor(index));
+                Assertions.assertEquals(palette[index], colors.getPaletteDword(index));
             }
         }
 
@@ -426,18 +445,18 @@ final class PaletteAnimationTest {
 
             input.get(records);
 
-            int[] palette = new int[PaletteAnimation.COLOR_COUNT];
+            int[] palette = new int[ColorTables.PALETTE_ENTRIES];
 
-            for (int color = 0; color < PaletteAnimation.COLOR_COUNT; color++) {
+            for (int color = 0; color < ColorTables.PALETTE_ENTRIES; color++) {
                 palette[color] = input.getInt();
             }
 
             int[][] sources = new int[CAPTURE_CYCLE_COUNT][];
 
             for (int sourceIndex = 0; sourceIndex < CAPTURE_CYCLE_COUNT; sourceIndex++) {
-                int[] source = new int[PaletteAnimation.COLOR_COUNT];
+                int[] source = new int[ColorTables.PALETTE_ENTRIES];
 
-                for (int color = 0; color < PaletteAnimation.COLOR_COUNT; color++) {
+                for (int color = 0; color < ColorTables.PALETTE_ENTRIES; color++) {
                     source[color] = input.getInt();
                 }
 
@@ -446,7 +465,8 @@ final class PaletteAnimationTest {
                 }
             }
 
-            PaletteAnimation cycle = decodeAnimation(records, palette, sources, index);
+            ColorTables colors = createColors(palette);
+            PaletteAnimation cycle = decodeAnimation(records, colors, sources, index);
 
             cycle.update();
 
@@ -456,8 +476,8 @@ final class PaletteAnimationTest {
 
             assertCycles(expectedRecords, cycle);
 
-            for (int color = 0; color < PaletteAnimation.COLOR_COUNT; color++) {
-                Assertions.assertEquals(input.getInt(), cycle.getColor(color), "Palette case " + index + " color " + color);
+            for (int color = 0; color < ColorTables.PALETTE_ENTRIES; color++) {
+                Assertions.assertEquals(input.getInt(), colors.getPaletteDword(color), "Palette case " + index + " color " + color);
             }
 
             Assertions.assertEquals(input.getInt(), cycle.getDirty());

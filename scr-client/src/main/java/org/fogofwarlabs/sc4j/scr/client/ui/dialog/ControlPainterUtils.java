@@ -485,7 +485,7 @@ public final class ControlPainterUtils {
      * @param focused whether the field has the keyboard focus
      */
     public static void drawFieldBorder(@NotNull DialogPainter painter, float left, float top, float width, float height, boolean focused) {
-        drawRing(painter, left - 1, top - 1, width + RING_GROWTH, height + RING_GROWTH, focused ? FOCUS : BORDER_OUTER);
+        drawRing(painter, left - 1, top - 1, width + RING_GROWTH, height + RING_GROWTH, focused ? FOCUS : painter.getListBorderColor());
         drawRing(painter, left, top, width, height, BORDER_INNER);
     }
 

@@ -22,9 +22,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
-import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
@@ -49,6 +47,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -58,7 +57,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -84,7 +82,6 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
-import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1380,10 +1377,6 @@ public final class ClientSession implements AutoCloseable {
      * The client's player colour mode, which the chat names and the HD team colours follow.
      */
     private @NotNull PlayerColorMode playerColorMode;
-    /**
-     * The packed {@code 0xRRGGBBAA} colour of each palette index of the map's tileset, or {@code null} before the first startup.
-     */
-    private @Nullable IntUnaryOperator tilesetColors;
 
     private int screenWidth;
     private int screenHeight;
@@ -1458,11 +1451,6 @@ public final class ClientSession implements AutoCloseable {
     private @Nullable TextTables textTables;
 
     private @Nullable NativeCodeConstants codeConstants;
-    /**
-     * The display palette of the shown game's tileset, which the colour cycle cycles ({@link #findCyclingPalette}): created before a runtime
-     * starts ({@link #createDisplayPalette}) and set once it started, {@code null} while the session has no started runtime.
-     */
-    private @Nullable PaletteAnimation displayPalette;
 
     private @Nullable LocalFile mapArchive;
     private boolean mapCompatibility;
@@ -1567,6 +1555,8 @@ public final class ClientSession implements AutoCloseable {
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
         this.selectedPlacement = null;
 
+        this.state.getInterfaceLink().loadColors(installation.getResources(), this.mapFile.getTileset());
+
         this.closed      = false;
         this.runtime     = null;
         this.gameSession = null;
@@ -1590,7 +1580,6 @@ public final class ClientSession implements AutoCloseable {
         this.musicRotation      = new MusicRotation();
         this.previousCheatFlags = 0;
         this.playerColorMode    = new PlayerColorMode();
-        this.tilesetColors      = null;
 
         this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
         this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
@@ -1626,8 +1615,7 @@ public final class ClientSession implements AutoCloseable {
         this.messageLayout = null;
         this.textTables    = null;
 
-        this.codeConstants  = null;
-        this.displayPalette = null;
+        this.codeConstants = null;
 
         this.mapArchive        = null;
         this.mapCompatibility  = false;
@@ -2616,12 +2604,10 @@ public final class ClientSession implements AutoCloseable {
      * Returns the colour a player is shown in under the client's player colour mode ({@link PlayerColorUtils#getShownColor}).
      *
      * @param player the player slot
-     * @return the packed {@code 0xRRGGBBAA} colour, or {@code 0} before the first startup or without player colour rows
+     * @return the packed {@code 0xRRGGBBAA} colour, or {@code 0} without player colour rows
      */
     public int getShownColor(int player) {
-        IntUnaryOperator colors = this.tilesetColors;
-
-        return colors == null ? 0 : getShownColor(this.state, colors, this.playerColorMode.getMode(), player);
+        return getShownColor(this.state, this.getColorTables()::getPaletteColor, this.playerColorMode.getMode(), player);
     }
 
     /**
@@ -3064,13 +3050,10 @@ public final class ClientSession implements AutoCloseable {
             this.useGame(this.runtime.getGame());
             this.prepareRuntime(this.runtime, this.hostTiming, previousVision);
 
-            PaletteAnimation displayPalette = this.createDisplayPalette();
             ScrSoundPlayer soundPlayer = this.listenToSounds(this.runtime);
 
             this.runtime.setSeekBack(this.liveGame == null);
             this.runtime.start(this.hostTiming.readElapsedTicks());
-
-            this.displayPalette = displayPalette;
 
             SaveGameFile saved = this.restoredGame;
 
@@ -3186,13 +3169,9 @@ public final class ClientSession implements AutoCloseable {
             this.textTables.install(messageLines);
         }
 
-        Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
-        // The palette's colours are 0xAARRGGBB; the chat and the scene take them as 0xRRGGBBAA.
-        IntUnaryOperator tilesetColors = index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA);
+        ColorTables colors = game.getInterfaceLink().getColorTables();
 
-        this.tilesetColors = tilesetColors;
-
-        messageLines.setNameColors(slot -> getShownColor(game, tilesetColors, this.playerColorMode.getMode(), slot));
+        messageLines.setNameColors(slot -> getShownColor(game, colors::getPaletteColor, this.playerColorMode.getMode(), slot));
         messageLines.setTeamForceNames(slot -> this.isTeamGame()
                                                ? this.getForceDisplayName(game.getPlayerTable().requirePlayer(slot).getTeam())
                                                : null);
@@ -3348,28 +3327,6 @@ public final class ClientSession implements AutoCloseable {
         if (this.codeConstants != null) {
             target.getGameContext().getCodeConstants().copyFrom(this.codeConstants);
         }
-    }
-
-    /**
-     * Creates the display palette of the session's map that the colour cycle cycles: the {@code .wpe} palette of the map's tileset
-     * ({@link ScrResourceKeys#ofTilesetPalette}) from the resource provider, with the colour cycles of the tileset
-     * ({@link PaletteAnimation#createForTileset}).
-     *
-     * @return the created {@link PaletteAnimation} instance, its colours packed {@code 0x00BBGGRR}
-     * @throws IOException                   if the tileset's palette cannot be read
-     * @throws UnsupportedOperationException if the tileset is not one of the eight native tilesets
-     */
-    private @NotNull PaletteAnimation createDisplayPalette() throws IOException {
-        int tileset = this.mapFile.getTileset();
-        Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
-        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
-
-        // The palette's colours are 0xAARRGGBB; the display palette holds them as 0x00BBGGRR.
-        for (int index = 0; index < colors.length; index++) {
-            colors[index] = Integer.reverseBytes(palette.getColor(index)) >>> Byte.SIZE;
-        }
-
-        return PaletteAnimation.createForTileset(tileset, colors, 0);
     }
 
     private void refreshPendingCommand() {
@@ -4057,7 +4014,6 @@ public final class ClientSession implements AutoCloseable {
         this.attachCodeConstants(initialState);
 
         this.runtime           = null;
-        this.displayPalette    = null;
         this.tickEffects       = null;
         this.soundPlayer       = null;
         this.hostTiming        = null;
@@ -4086,11 +4042,15 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Makes a game the session's game state, with a new view and presentation over it; the simulation plugins of the game it replaces close
-     * ({@link Game#closeSimulationPlugins()}). A failing close is logged and the game still replaces the old one.
+     * ({@link Game#closeSimulationPlugins()}). A failing close is logged and the game still replaces the old one. The game starts with the colours of
+     * a new game ({@link InterfaceLink#loadColors}).
      *
-     * @param game the game
+     * @param game the game, not started yet
+     * @throws IOException if the colour tables cannot be read
      */
-    private void useGame(@NotNull Game game) {
+    private void useGame(@NotNull Game game) throws IOException {
+        game.getInterfaceLink().loadColors(this.getResources(), this.mapFile.getTileset());
+
         if (this.state != game) {
             IgnoreException.execute(
                     this.state::closeSimulationPlugins
@@ -4667,33 +4627,28 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the started game's display palette, or {@code null} before the start and after a runtime failure
+     * @return the colours of the game
      */
-    public @Nullable PaletteAnimation findCyclingPalette() {
-        ReplayRuntime current = this.runtime;
-
-        return current == null || current.getFailure() != null ? null : this.displayPalette;
+    public @NotNull ColorTables getColorTables() {
+        return this.state.getInterfaceLink().getColorTables();
     }
 
     /**
-     * Copies the current display palette of the game, colour cycling applied.
-     *
-     * @param colors receives {@code 256} packed {@code 0x00BBGGRR} colours
-     * @return {@code true} if the colours were copied, {@code false} if the game has no display palette
-     * @throws IndexOutOfBoundsException if the array holds fewer than {@code 256} colours
+     * @return {@code true} if the game is started and has not failed, {@code false} otherwise
      */
-    public boolean copyDisplayPalette(int @NotNull [] colors) {
-        PaletteAnimation palette = this.displayPalette;
+    public boolean hasCyclingColors() {
+        ReplayRuntime current = this.runtime;
 
-        if (palette == null) {
-            return false;
-        }
+        return current != null && current.getFailure() == null;
+    }
 
-        for (int index = 0; index < PaletteAnimation.COLOR_COUNT; index++) {
-            colors[index] = palette.getColor(index);
-        }
+    /**
+     * Advances the colour cycles of the game by one step as a local action ({@link InterfaceLink#runLocalAction}).
+     */
+    public void advanceColorCycles() {
+        InterfaceLink link = this.state.getInterfaceLink();
 
-        return true;
+        link.runLocalAction(link.getPaletteAnimation()::update);
     }
 
     /**

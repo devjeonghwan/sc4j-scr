@@ -10,9 +10,12 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -375,6 +378,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private final @NotNull SheetFrameRecords frameRecords;
 
     private @Nullable GluePalette palette;
+    private @Nullable ColorTables gameColors;
     private boolean gameFontsActive;
 
     private float interfaceWidth;
@@ -418,6 +422,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         this.frameRecords    = frameRecords;
 
         this.palette         = null;
+        this.gameColors      = null;
         this.gameFontsActive = false;
 
         this.interfaceWidth = INTERFACE_WIDTH;
@@ -792,6 +797,30 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      */
     public void setGameFontsActive(boolean gameFontsActive) {
         this.gameFontsActive = gameFontsActive;
+    }
+
+    /**
+     * Sets the colours of the game the glue is shown over.
+     *
+     * @param colors the colours of the game, or {@code null} without a game
+     */
+    public void setGameColors(@Nullable ColorTables colors) {
+        this.gameColors = colors;
+    }
+
+    /**
+     * @return the colours of the game the glue is shown over, or {@code null} without a game
+     */
+    public @Nullable ColorTables getGameColors() {
+        return this.gameColors;
+    }
+
+    /**
+     * @return the colour of the outer ring of a list's border
+     */
+    @Override
+    public int getListBorderColor() {
+        return this.gameColors != null ? this.gameColors.getNearestColor(NearestColor.GRAY_30) : ControlPainterUtils.BORDER_OUTER;
     }
 
     /**

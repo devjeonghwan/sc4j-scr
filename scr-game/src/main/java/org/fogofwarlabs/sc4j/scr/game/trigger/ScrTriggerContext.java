@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
@@ -20,6 +22,8 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.RemasteredAddressSpace;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.RemasteredRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ColorTableRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -974,11 +978,21 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game.
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game and colours that nothing draws with.
      *
      * @param memoryLayout the memory layout of the program whose memory a player index past player {@code 7} reaches
      */
     public ScrTriggerContext(@NotNull MemoryLayout memoryLayout) {
+        this(memoryLayout, new ColorTables());
+    }
+
+    /**
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game.
+     *
+     * @param memoryLayout the memory layout of the program whose memory a player index past player {@code 7} reaches
+     * @param colors       the colours of the game, which writes to the memory reach
+     */
+    public ScrTriggerContext(@NotNull MemoryLayout memoryLayout, @NotNull ColorTables colors) {
         this.waitingPlayers    = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.fallbackRecord    = new byte[UNUSED_GLOBALS_SIZE + TriggerRecordCodec.RECORD_SIZE];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -1073,8 +1087,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.actionRegistry    = TriggerActionsUtils.createRegistry();
         this.conditionOperands = new TriggerConditionOperands();
 
-        this.remasteredMemory = new RemasteredAddressSpace(memoryLayout, List.of(new PlayerGlobalsRegion(this, memoryLayout),
-                                                                                 new FallbackRecordRegion(this, memoryLayout)));
+        List<RemasteredRegion> regions = new ArrayList<>();
+
+        regions.add(new PlayerGlobalsRegion(this, memoryLayout));
+        regions.add(new FallbackRecordRegion(this, memoryLayout));
+
+        for (ColorTable table : ColorTable.values()) {
+            regions.add(new ColorTableRegion(colors, table, memoryLayout));
+        }
+
+        this.remasteredMemory = new RemasteredAddressSpace(memoryLayout, regions);
 
         this.timers   = new ScrTriggerTimers(this);
         this.messages = this::displayMessage;

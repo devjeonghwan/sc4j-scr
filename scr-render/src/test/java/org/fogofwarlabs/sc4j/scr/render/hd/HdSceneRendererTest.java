@@ -2,16 +2,22 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
 import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
@@ -57,6 +63,13 @@ final class HdSceneRendererTest {
      * The Jungle tileset and a tile ID of it (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int JUNGLE_TILESET = 4;
+    /**
+     * A palette entry of a colour cycle of the Jungle tileset, one outside the cycles and a colour.
+     */
+    private static final int CYCLING_ENTRY = 1;
+    private static final int FIXED_ENTRY = 0x6F;
+    private static final int COLOR = 0x00FF00FF;
+    private static final @NotNull String INDEXED_PICTURE = "game/twire.pcx";
     private static final int TILE = 0x20;
 
     /**
@@ -104,17 +117,20 @@ final class HdSceneRendererTest {
     }
 
     /**
-     * Records the sizes of the sprite and team colour textures bound at each draw; everything else is the wrapped device's.
+     * Records the sizes of the sprite and team colour textures bound at each draw and counts the created textures; everything else
+     * is the wrapped device's.
      */
     private static final class TextureBindingDevice implements GraphicsDevice {
         private final @NotNull GraphicsDevice device;
 
         private final @NotNull List<int[]> draws;
+        private int createdTextures;
 
         private TextureBindingDevice(@NotNull GraphicsDevice device) {
             this.device = device;
 
-            this.draws = new ArrayList<>();
+            this.draws           = new ArrayList<>();
+            this.createdTextures = 0;
         }
 
         /**
@@ -179,6 +195,8 @@ final class HdSceneRendererTest {
          */
         @Override
         public @NotNull Texture createTexture(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+            this.createdTextures++;
+
             return this.device.createTexture(layout, sampling);
         }
 
@@ -682,6 +700,64 @@ final class HdSceneRendererTest {
                                                                entry.getLayerWidth(teamColorLayer), entry.getLayerHeight(teamColorLayer)),
                                               label);
                     }
+                } finally {
+                    scene.close();
+                }
+            }
+        });
+    }
+
+    @Test
+    void palette_textures_are_kept_over_a_cycling_color_and_remade_after_a_fixed_color() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        HiddenContextScenario.run(SIZE, SIZE, "HD palette texture verification", device -> {
+            TextureBindingDevice recorder = new TextureBindingDevice(device);
+            int[] tiles = new int[MAP_TILES * MAP_TILES];
+
+            Arrays.fill(tiles, TILE);
+
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+                 WorldRenderer world = new WorldRenderer(recorder)) {
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+
+                ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+                ColorTables colors = new ColorTables();
+                HdRenderAssets assets = RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD);
+                HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
+                SpriteSheet picture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(INDEXED_PICTURE));
+                ScrImageSheet sheet = new ScrImageSheet() {
+                    @Override
+                    public int getFrameCount() {
+                        return 1;
+                    }
+
+                    @Override
+                    public @NotNull SpriteSheet getFrame(int frameIndex) {
+                        return picture;
+                    }
+                };
+                Scene drawing = renderer -> renderer.drawImageSheet(sheet, ZEALOT, 0, SceneRenderer.DRAW_FUNCTION_NORMAL, 0, 0,
+                                                                    SPRITE_X, SPRITE_Y, false);
+
+                try {
+                    colors.load(resources, JUNGLE_TILESET);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    int created = recorder.createdTextures;
+
+                    colors.setPaletteDword(CYCLING_ENTRY, COLOR);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created, recorder.createdTextures);
+
+                    colors.setPaletteDword(FIXED_ENTRY, COLOR);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created + 1, recorder.createdTextures);
                 } finally {
                     scene.close();
                 }

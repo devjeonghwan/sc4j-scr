@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHallucination;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
@@ -639,8 +638,8 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in its retained relation colour: a solid selection circle
-     * through the circle backend, every other image through relation drawing with its current frame and horizontal flip.
+     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in the colour of its circle group: a solid
+     * selection circle through the circle backend, every other image through relation drawing with its current frame and horizontal flip.
      *
      * @param scene    the scene backend
      * @param sprite   the image's sprite
@@ -652,20 +651,17 @@ public final class WorldSceneExtraction {
                                      @NotNull SpriteImage image,
                                      @NotNull Consumer<String> warnings) {
         int imageType = image.getImageTypeId();
-        int color = image.getModifierData1() & BYTE_MASK;
-        int relation = color == SelectionImages.COLOR_OWN
-                       ? SceneRenderer.RELATION_OWN
-                       : color == SelectionImages.COLOR_ALLIED ? SceneRenderer.RELATION_NEUTRAL : SceneRenderer.RELATION_ENEMY;
+        int circleGroup = image.getModifierData1() & BYTE_MASK;
         int imageX = sprite.getX() + image.getOffsetX();
         int imageY = sprite.getY() + image.getOffsetY();
 
         try {
             if (((imageType - ImageIds.SELECTION_CIRCLE_22PIXELS) & WORD_MASK) < SOLID_CIRCLE_IMAGES) {
-                scene.drawSelectionCircle(imageType, relation, imageX, imageY);
+                scene.drawSelectionCircle(imageType, circleGroup, imageX, imageY);
             } else {
                 scene.drawRelationImage(imageType,
                                         image.getDrawnFrameIndex(),
-                                        relation,
+                                        circleGroup,
                                         imageX,
                                         imageY,
                                         (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0);

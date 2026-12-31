@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -16,7 +17,8 @@ public enum MemoryLayout {
         0xB7EC00L, 0x10126DCL,
         0xDB8690L, 0xDB90A0L,
         0xDB8704L, 0xDB870CL, 0xDB8714L, 0xDB8734L, 0xDB873CL,
-        0xDBCB90L),
+        0xDBCB90L,
+        0xBA9068L, 0xDCB608L, 0xDCB730L, 0xB95F40L, 0xDB20B8L, 0xB308A8L, 0xB3CA58L),
     /**
      * The 64-bit program: addresses only go forward from a table.
      */
@@ -24,7 +26,8 @@ public enum MemoryLayout {
         0xE41400L, 0x138F934L,
         0x10B0D30L, 0x10B17B0L,
         0x10B0E08L, 0x10B0E10L, 0x10B0E18L, 0x10B0E38L, 0x10B0E40L,
-        0x10B55D0L);
+        0x10B55D0L,
+        0xE7E040L, 0x10C4560L, 0x10C46A0L, 0xE61BE8L, 0x10A4658L, 0xDDF288L, 0xDEF7E8L);
 
     private static final @NotNull StormCrypt STORM_CRYPT = new StormCrypt();
 
@@ -45,11 +48,21 @@ public enum MemoryLayout {
 
     private final long cryptTableAddress;
 
+    private final long paletteAddress;
+    private final long textColorsAddress;
+    private final long nearestColorsAddress;
+    private final long circleColorsAddress;
+    private final long wireframeColorsAddress;
+    private final long tintAddress;
+    private final long sharedColorsAddress;
+
     MemoryLayout(int pointerSize, long addressMask,
                  long zeroedDataAddress, long zeroedDataEnd,
                  long triggerGlobalsAddress, long triggerGlobalsEnd,
                  long playerResultsAddress, long waitingAddress, long waitTimersAddress, long initiallyActiveAddress, long currentRecordAddress,
-                 long cryptTableAddress) {
+                 long cryptTableAddress,
+                 long paletteAddress, long textColorsAddress, long nearestColorsAddress, long circleColorsAddress, long wireframeColorsAddress,
+                 long tintAddress, long sharedColorsAddress) {
         this.pointerSize = pointerSize;
         this.addressMask = addressMask;
 
@@ -66,6 +79,14 @@ public enum MemoryLayout {
         this.currentRecordAddress   = currentRecordAddress;
 
         this.cryptTableAddress = cryptTableAddress;
+
+        this.paletteAddress         = paletteAddress;
+        this.textColorsAddress      = textColorsAddress;
+        this.nearestColorsAddress   = nearestColorsAddress;
+        this.circleColorsAddress    = circleColorsAddress;
+        this.wireframeColorsAddress = wireframeColorsAddress;
+        this.tintAddress            = tintAddress;
+        this.sharedColorsAddress    = sharedColorsAddress;
     }
 
     /**
@@ -129,6 +150,24 @@ public enum MemoryLayout {
      */
     public long getTriggerGlobalsEnd() {
         return this.triggerGlobalsEnd;
+    }
+
+    /**
+     * Returns the address of the first byte of a table of the colours the program draws with.
+     *
+     * @param table the colour table
+     * @return the address
+     */
+    public long getColorTableAddress(@NotNull ColorTable table) {
+        return switch (table) {
+            case PALETTE -> this.paletteAddress;
+            case TEXT -> this.textColorsAddress;
+            case NEAREST -> this.nearestColorsAddress;
+            case CIRCLES -> this.circleColorsAddress;
+            case WIREFRAME -> this.wireframeColorsAddress;
+            case TINT -> this.tintAddress;
+            case SHARED -> this.sharedColorsAddress;
+        };
     }
 
     /**

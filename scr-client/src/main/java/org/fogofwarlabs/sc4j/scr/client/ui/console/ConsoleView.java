@@ -45,6 +45,9 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
@@ -585,10 +588,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int VISION_ROWS = 9;
     /**
-     * The light minimap border palette target.
+     * The colours of the light and the dark sides of the minimap border.
      */
-    private static final int MINIMAP_BORDER_LIGHT = 0xD0D0D0;
-    private static final int MINIMAP_BORDER_DARK = 0xA0A0A0;
+    private static final @NotNull NearestColor MINIMAP_BORDER_LIGHT = NearestColor.GRAY_D0;
+    private static final @NotNull NearestColor MINIMAP_BORDER_DARK = NearestColor.GRAY_A0;
     /**
      * The HD video and static offset below the portrait control top ({@code 5} pixels).
      */
@@ -777,6 +780,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
 
     private @Nullable InterfaceAssets assets;
+    /**
+     * The packed colours of the text colour codes of the shown game ({@link #setColorTables}).
+     */
+    private int @NotNull [] codeColors;
     private @Nullable ConsoleLayout layout;
     private @Nullable ConsoleLayout sdLayout;
     private float layoutWidth;
@@ -797,7 +804,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
      */
     private int portraitMode;
-    private int @Nullable [] portraitNoiseColors;
     private @Nullable PortraitPlayer portraitPlayer;
     /**
      * Whether the last client frame showed a portrait (the portrait timers act only then).
@@ -1069,6 +1075,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull TilesetSource tilesets,
                        @NotNull PlayerColorMode colorMode) {
         this.assets       = null;
+        this.codeColors   = InterfaceText.GAME_CODE_COLORS;
         this.layout       = null;
         this.sdLayout     = null;
         this.layoutWidth  = 0.0f;
@@ -1082,10 +1089,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.leaderboardLayout  = null;
         this.leaderboardCreated = null;
 
-        this.portraitMode        = PORTRAITS_ANIMATED;
-        this.portraitNoiseColors = null;
-        this.portraitPlayer      = null;
-        this.portraitShown       = false;
+        this.portraitMode   = PORTRAITS_ANIMATED;
+        this.portraitPlayer = null;
+        this.portraitShown  = false;
 
         this.portraitStillClock    = 0L;
         this.portraitStillUnit     = null;
@@ -2145,6 +2151,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * Sets the colours of the shown game, which the console draws with. The caller calls it before each frame, after {@link #loadTileset}.
+     *
+     * @param colors the colours of the shown game
+     */
+    public void setColorTables(@NotNull ColorTables colors) {
+        this.codeColors = colors.copyTextColors();
+        this.painter.setCodeColors(this.codeColors);
+
+        if (this.assets != null) {
+            this.assets.setColorTables(colors);
+        }
+    }
+
+    /**
      * @param players the player table
      * @param player  the player slot
      * @return the colour the player is shown in ({@link PlayerColorUtils#getPlayerColor}) {@code 0xRRGGBBAA}, or {@code 0} before the assets are loaded
@@ -2842,7 +2862,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String text = Integer.toString(this.apmValue);
         float left = kind.calculateApmTextRight(interfaceWidth) - font.measure(text, true);
 
-        InterfaceText.drawAt(this.renderer, console, font, text, left, kind.getApmPenY(), interfaceWidth - 1, this.apmColorCode);
+        InterfaceText.drawAt(this.renderer, console, font, text, left, kind.getApmPenY(), interfaceWidth - 1, this.apmColorCode, this.codeColors);
     }
 
     /**
@@ -2862,7 +2882,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                   clipRight, ConsoleLayout.INTERFACE_HEIGHT - 1);
         int left = layout.calculateTextLeft(bounds.getWidth());
 
-        InterfaceText.drawAt(this.renderer, transform, font, text, left, layout.getTop(), clipRight, SELECTED_FONT_COLOR_CODE);
+        InterfaceText.drawAt(this.renderer, transform, font, text, left, layout.getTop(), clipRight, SELECTED_FONT_COLOR_CODE, this.codeColors);
     }
 
     /**
@@ -2954,6 +2974,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                right - penX, control.getHeight(),
                                RESOURCE_TEXT_FORMAT,
                                RESOURCE_TEXT_COLOR_CODE,
+                               this.codeColors,
                                true);
         }
     }
@@ -3077,6 +3098,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            control.getWidth() - shiftLeft, control.getHeight(),
                            LEADERBOARD_TEXT_FORMAT,
                            LEADERBOARD_TEXT_COLOR_CODE,
+                           this.codeColors,
                            true);
     }
 
@@ -3123,7 +3145,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         ScrUnitTypeView units = model.getView().requireGameData().getUnitTypes();
-        Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, model.getView().getUnitQueries()::getMaximumHitPoints);
+        Wireframe wireframe = Wireframe.createStatusWireframe(selection,
+                                                              units,
+                                                              loaded.getColorTables(),
+                                                              model.getView().getUnitQueries()::getMaximumHitPoints);
 
         if (wireframe != null && this.isConsoleControlDrawn(panel, MAIN_WIREFRAME_CONTROL)) {
             DialogLayout.Control control = panel.getControl(MAIN_WIREFRAME_CONTROL);
@@ -3217,7 +3242,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String sheet = isStandardDefinition(loaded) ? cargo ? TRANSPORT_SHEET : GROUP_SHEET : WIREFRAME_SHEET;
         float x = control.getX() + (control.getWidth() - boxWidth) / 2f;
         float y = control.getY() + (control.getHeight() - boxHeight) / 2f;
-        Wireframe wireframe = Wireframe.createSlotWireframe(unit, units, model.getView().getUnitQueries()::getMaximumHitPoints);
+        Wireframe wireframe = Wireframe.createSlotWireframe(unit,
+                                                            units,
+                                                            loaded.getColorTables(),
+                                                            model.getView().getUnitQueries()::getMaximumHitPoints);
 
         this.drawWireframe(console,
                            loaded,
@@ -3230,7 +3258,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the colour of its {@code twire.pcx} entry; the strip
+     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the colour of its wireframe entry; the strip
      * frame and the cell entries come from the {@link Wireframe}.
      */
     private void drawWireframe(@NotNull ConsoleLayout console,
@@ -3257,6 +3285,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int cellPixels = stripSize.getHeight();
         int cells = stripSize.getWidth() / Math.max(1, cellPixels);
         float scale = console.getScale();
+        ColorTables colors = loaded.getColorTables();
 
         for (int cell = 0; cell < Math.min(Wireframe.CELL_COUNT, cells); cell++) {
             int entry = wireframe.getCellEntry(cell);
@@ -3265,7 +3294,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 continue;
             }
 
-            int color = entry < 0 ? Wireframe.NO_SHIELD_COLOR : loaded.getWireframeColor(entry);
+            int color = entry < 0 ? colors.getSharedColor(SharedColor.BLACK) : colors.getWireframeColor(entry);
             // The cell UV is inset by half a texel: linear filtering at the exact cell edge samples the neighboring cell.
             float left = (cell * cellPixels + HALF_TEXEL) / stripSize.getWidth();
             float right = ((cell + 1) * cellPixels - HALF_TEXEL) / stripSize.getWidth();
@@ -3349,7 +3378,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float x = right - font.measure(value, true);
         float y = IconTextUtils.calculateTop(bottom, nudge, font.getMeasuredHeight(value), font.isTrueType(value), font.getMinimumTop(value));
 
-        InterfaceText.drawAt(this.renderer, console, font, value, x + shiftX, y + shiftY, right + shiftX, Tooltip.TEXT_COLOR_CODE);
+        InterfaceText.drawAt(this.renderer, console, font, value, x + shiftX, y + shiftY, right + shiftX, Tooltip.TEXT_COLOR_CODE, this.codeColors);
     }
 
     private void drawSheetFrame(@NotNull ConsoleLayout console,
@@ -3664,6 +3693,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                rightX - startX + 1, bottom - top + 1,
                                MENU_BUTTON_FORMAT,
                                menuHovered ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON,
+                               this.codeColors,
                                false);
         }
     }
@@ -3721,7 +3751,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             InterfaceText.drawAt(this.renderer, console,
                                  font, prompt,
                                  label.getX(), label.getY(), label.getX() + label.getWidth() - 1,
-                                 DialogPainter.CODE_TEXT);
+                                 DialogPainter.CODE_TEXT,
+                                 this.codeColors);
         }
 
         float editLeft = editControl.getX() + (float) Math.ceil(font.measure(prompt, true) + font.measure(" ", true));
@@ -3856,7 +3887,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float textY = label.getY();
         float textRight = label.getX() + label.getWidth() - 1 + label.getHeight() + PLAYER_LABEL_GAP;
 
-        InterfaceText.drawAt(this.renderer, console, this.bigFont, entry.getName(), textX, textY, textRight, DialogPainter.CODE_TEXT);
+        InterfaceText.drawAt(this.renderer, console,
+                             this.bigFont, entry.getName(),
+                             textX, textY, textRight,
+                             DialogPainter.CODE_TEXT,
+                             this.codeColors);
     }
 
     private void drawVisionCheckBox(@NotNull ScrDialog popup,
@@ -4497,6 +4532,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            control.getWidth(), control.getHeight(),
                            format,
                            colorCode,
+                           this.codeColors,
                            false);
     }
 
@@ -4586,7 +4622,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             int lineColor = substitute == null ? lines.getColor(line) : substitute.getColor();
             int style = substitute == null ? lines.getStyle(line) : substitute.getStyle();
             // A chat line starts in the sender's player colour (its colour struct), others in their style code.
-            int color = lineColor != 0 ? lineColor : InterfaceFont.getCodeColor(style);
+            int color = lineColor != 0 ? lineColor : InterfaceText.getCodeColor(this.codeColors, style);
 
             InterfaceText.drawColored(this.renderer,
                                       console,
@@ -4596,7 +4632,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                       width - MESSAGE_WIDTH_MARGIN + 1, MessageAreaUtils.ROW_STEP,
                                       LTEXT_FORMAT,
                                       color,
-                                      InterfaceText.GAME_CODE_COLORS,
+                                      this.codeColors,
                                       true);
         }
 
@@ -4611,6 +4647,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                0, MessageAreaUtils.STATUS_ROW, console.getInterfaceWidth(), MessageAreaUtils.ROW_STEP,
                                CTEXT_FORMAT,
                                MessageLines.STYLE_SYSTEM_LINE,
+                               this.codeColors,
                                false);
         }
     }
@@ -4698,17 +4735,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         InterfaceAssets loaded = this.assets;
 
-        if (loaded != null && this.portraitNoiseColors == null) {
-            // The colour table: the palette entries nearest to 16 grays.
-            int[] colors = new int[PortraitStatic.GRAYS.length];
-
-            for (int index = 0; index < colors.length; index++) {
-                colors[index] = loaded.getNearestPaletteColor(PortraitStatic.GRAYS[index]);
-            }
-
-            this.portraitNoiseColors = colors;
-
-            player.getStatic().setColors(colors);
+        if (loaded != null) {
+            player.getStatic().setColors(loaded.getColorTables());
         }
 
         // A still portrait shows its clip at the time the unit or portrait came up.
@@ -4896,8 +4924,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceAssets styleAssets = this.assets;
 
         if (styleAssets != null) {
-            this.tooltip.setStyle(styleAssets.getNearestPaletteColor(Tooltip.FILL_TARGET),
-                                  styleAssets.getNearestPaletteColor(Tooltip.BORDER_TARGET),
+            ColorTables colors = styleAssets.getColorTables();
+
+            this.tooltip.setStyle(colors.getNearestColor(NearestColor.BLACK), colors.getNearestColor(NearestColor.BLUE), this.codeColors,
                                   !isStandardDefinition(styleAssets));
         }
 
@@ -5069,7 +5098,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                     left + Tooltip.PEN_START_X, top,
                                     left + clipRight,
                                     LTEXT_FORMAT,
-                                    Tooltip.TEXT_COLOR_CODE);
+                                    Tooltip.TEXT_COLOR_CODE,
+                                    this.codeColors);
 
         float costY = top + text.getBottom();
         float costPen = Tooltip.PEN_START_X;
@@ -5087,7 +5117,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             String amount = Integer.toString(cost.getAmount());
             float numberPen = costPen + iconSize.getInterfaceWidth() + COST_NUMBER_GAP;
 
-            InterfaceText.drawAt(this.renderer, console, font, amount, left + numberPen, costY, left + clipRight, Tooltip.TEXT_COLOR_CODE);
+            InterfaceText.drawAt(this.renderer, console,
+                                 font, amount,
+                                 left + numberPen, costY, left + clipRight,
+                                 Tooltip.TEXT_COLOR_CODE,
+                                 this.codeColors);
 
             costPen = this.getCostNumberRight(font, cost.getAmount(), numberPen, clipRight);
         }
@@ -5362,8 +5396,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private void drawMinimapBorder(@NotNull ConsoleLayout console, float left, float top, int width, int height, float minimapScale,
                                    @NotNull InterfaceAssets loaded) {
         float scale = console.getScale();
-        int light = loaded.getNearestPaletteColor(MINIMAP_BORDER_LIGHT);
-        int dark = loaded.getNearestPaletteColor(MINIMAP_BORDER_DARK);
+        int light = loaded.getColorTables().getNearestColor(MINIMAP_BORDER_LIGHT);
+        int dark = loaded.getColorTables().getNearestColor(MINIMAP_BORDER_DARK);
         float drawnWidth = width * minimapScale;
         float drawnHeight = height * minimapScale;
 
@@ -6130,6 +6164,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     private void releaseTextures() {
+        // The assets are shared with the map previews of the menus.
+        if (this.assets != null) {
+            this.assets.setColorTables(null);
+        }
+
         IgnoreException.execute(
                 this::releaseMinimapTextures,
                 this::releaseConsoleArt,

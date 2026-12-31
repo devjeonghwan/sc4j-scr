@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -114,9 +116,9 @@ public final class MinimapImage {
      */
     private static final int DOT_BORDER = 0xFF000000;
     /**
-     * Preview dots of other owners: nearest RGB({@code 0,75,227}).
+     * The colour of preview dots of other owners.
      */
-    private static final int PREVIEW_OTHER_TARGET = 0x004BE3;
+    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
      * Weighted pixels of sampler {@code 2}: the pixel and weight pairs of the sampled minitile.
@@ -128,12 +130,12 @@ public final class MinimapImage {
     private static final int @NotNull [][] SAMPLER_RIGHT = {{40, 1}, {48, 2}, {56, 1}};
 
     /**
-     * The nearest-colour targets of the minimap dots (computed per tileset palette).
+     * The colours of the minimap dots.
      */
-    private static final int OWN_UNIT_TARGET = 0x00E32B;
-    private static final int RESOURCE_TARGET = 0x00FFFF;
-    private static final int ALLY_TARGET = 0xFFFF4F;
-    private static final int ENEMY_TARGET = 0xCF0000;
+    private static final @NotNull NearestColor OWN_UNIT_COLOR = NearestColor.GREEN;
+    private static final @NotNull NearestColor RESOURCE_COLOR = NearestColor.CYAN;
+    private static final @NotNull NearestColor ALLY_COLOR = NearestColor.YELLOW;
+    private static final @NotNull NearestColor ENEMY_COLOR = NearestColor.RED;
 
     /**
      * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
@@ -279,6 +281,10 @@ public final class MinimapImage {
             image.baseTiles       = previous.baseTiles;
             image.liveTiles       = previous.liveTiles;
             image.terrainAssets   = previous.terrainAssets;
+
+            image.terrainPalette       = previous.terrainPalette;
+            image.terrainPaletteChange = previous.terrainPaletteChange;
+
             previous.terrainLayer = null;
         }
 
@@ -340,11 +346,11 @@ public final class MinimapImage {
             int color;
 
             if (unitTypes.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
-                color = assets.getNearestPaletteColor(RESOURCE_TARGET);
+                color = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
             } else if (unit.getOwner() < PlayerTable.PLAYER_SLOTS) {
                 color = assets.getPaletteColor(assets.getMinimapPlayerIndex(unit.getOwner()));
             } else {
-                color = assets.getNearestPaletteColor(PREVIEW_OTHER_TARGET);
+                color = assets.getColorTables().getNearestColor(PREVIEW_OTHER_COLOR);
             }
 
             image.drawRectangle(unit.getX(), unit.getY(), unitTypes, type, true, color);
@@ -542,6 +548,11 @@ public final class MinimapImage {
     private int @Nullable [] baseTiles;
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
+    /**
+     * The colours {@link #terrainLayer} was sampled in and their change count of the palette without the colour cycles.
+     */
+    private @Nullable ColorTables terrainPalette;
+    private long terrainPaletteChange;
 
     private int colorMode;
     private @NotNull Map<Integer, int[]> blinks;
@@ -594,6 +605,9 @@ public final class MinimapImage {
         this.baseTiles     = null;
         this.liveTiles     = null;
         this.terrainAssets = null;
+
+        this.terrainPalette       = null;
+        this.terrainPaletteChange = 0;
 
         this.colorMode   = PlayerColorMode.PLAYER_COLORS;
         this.blinks      = new HashMap<>();
@@ -768,9 +782,11 @@ public final class MinimapImage {
         }
 
         int[] terrain;
+        ColorTables palette = assets.getColorTables();
 
-        if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets && previous.scale == this.scale &&
-            previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
+        if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets &&
+            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getFixedPaletteChangeCount() &&
+            previous.scale == this.scale && previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
             // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer of the previous image passes to the new image.
             terrain               = previous.terrainLayer;
             previous.terrainLayer = null;
@@ -794,6 +810,9 @@ public final class MinimapImage {
         this.baseTiles     = base;
         this.liveTiles     = live;
         this.terrainAssets = assets;
+
+        this.terrainPalette       = palette;
+        this.terrainPaletteChange = palette.getFixedPaletteChangeCount();
     }
 
     /**
@@ -984,9 +1003,9 @@ public final class MinimapImage {
             sorted[fill[owners[entry]]++] = indices[entry];
         }
 
-        // The nearest palette entries of the fixed dot colours, searched once per pass.
-        this.ownUnitColor  = assets.getNearestPaletteColor(OWN_UNIT_TARGET);
-        this.resourceColor = assets.getNearestPaletteColor(RESOURCE_TARGET);
+        // The fixed dot colours, read once per pass.
+        this.ownUnitColor  = assets.getColorTables().getNearestColor(OWN_UNIT_COLOR);
+        this.resourceColor = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
 
         for (int owner = PlayerTable.PLAYER_SLOTS - 1; owner >= 0; owner--) {
             if (!replay && owner == localPlayer) {
@@ -1120,7 +1139,7 @@ public final class MinimapImage {
             int color;
 
             if (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
-                color = assets.getNearestPaletteColor(RESOURCE_TARGET);
+                color = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
             } else {
                 color = this.getOwnerColor(view, assets, ghost.getOwner(), replay);
             }
@@ -1160,7 +1179,7 @@ public final class MinimapImage {
         PlayerRelations relations = view.getPlayerTable().getPlayerRelations();
         boolean allied = relations != null && owner < PlayerTable.PLAYER_SLOTS && relations.getAlliance(this.localPlayer, owner) != 0;
 
-        return assets.getNearestPaletteColor(allied ? ALLY_TARGET : ENEMY_TARGET);
+        return assets.getColorTables().getNearestColor(allied ? ALLY_COLOR : ENEMY_COLOR);
     }
 
 

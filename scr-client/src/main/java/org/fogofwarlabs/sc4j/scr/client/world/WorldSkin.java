@@ -101,7 +101,7 @@ public final class WorldSkin {
     public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
         if (this.classicScene == null || !this.classicScene.isDrawingWith(renderer)) {
             this.closeClassicScene();
-            this.classicScene = new ClassicSceneRenderer(renderer, resources, tileset);
+            this.classicScene = new ClassicSceneRenderer(renderer, resources);
         }
 
         return this.classicScene;
