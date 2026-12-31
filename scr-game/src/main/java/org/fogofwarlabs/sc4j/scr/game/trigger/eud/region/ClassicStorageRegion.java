@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -119,7 +120,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
             0x663DCC, 0x4, 0x6644F4, 0x4, 0x6645DC, 0x4, 0x6646C4, 0x4, 0x6647AC, 0x4, 0x664894, 0x4,
             0x66497C, 0x4, 0x66FD0C, 0x4, 0x68C238, 0x4, 0x6CEFF0, 0x8, 0x6D0F24, 0x4, 0x6D1234, 0x4,
             // Zero-initialized storage that only the emulation's initializer refers to.
-            0x5193A0, 0xAB0, 0x597238, 0x4, 0x68C1E0, 0x4, 0x6D5E1C, 0x4, 0x19046134, 0x4, 0x190913D8, 0x4
+            ClassicStatusTableRegion.BASE, 0xAB0, 0x597238, 0x4, 0x68C1E0, 0x4, 0x6D5E1C, 0x4, 0x19046134, 0x4, 0x190913D8, 0x4
     };
 
     /**
@@ -213,15 +214,33 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage.
+     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage in the memory layout
+     * {@link MemoryLayout#X64}.
      *
      * @return the storage regions
      */
     public static @NotNull List<ClassicRegion> createEmulatorStorageRegions() {
+        return createEmulatorStorageRegions(MemoryLayout.X64);
+    }
+
+    /**
+     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage in a memory layout.
+     * <p>
+     * The status panel table is storage only in {@link MemoryLayout#X64}; {@link MemoryLayout#X86} has a {@link ClassicStatusTableRegion} there.
+     *
+     * @param layout the memory layout of the game
+     * @return the storage regions
+     */
+    public static @NotNull List<ClassicRegion> createEmulatorStorageRegions(@NotNull MemoryLayout layout) {
         List<ClassicRegion> regions = new ArrayList<>();
 
         for (int index = 0; index < EMULATOR_STORAGE.length; index += STORAGE_RECORD_LENGTH) {
             int base = EMULATOR_STORAGE[index];
+
+            if (base == ClassicStatusTableRegion.BASE && layout == MemoryLayout.X86) {
+                continue;
+            }
+
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
             regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, StorageKind.EMULATOR));
@@ -354,8 +373,8 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
      * own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
      * <p>
-     * The regions of {@link #createEmulatorStorageRegions()}, {@link #createEmulatorStorageRegion} and {@link #createMachineEmulatorStorageRegion}
-     * are emulation storage.
+     * The regions of {@link #createEmulatorStorageRegions(MemoryLayout)}, {@link #createEmulatorStorageRegion} and
+     * {@link #createMachineEmulatorStorageRegion} are emulation storage.
      *
      * @return {@code true} if the region is emulation storage, {@code false} otherwise
      */

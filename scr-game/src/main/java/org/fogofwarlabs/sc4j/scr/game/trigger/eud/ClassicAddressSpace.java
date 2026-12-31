@@ -1274,6 +1274,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
         }
 
+        if (world.requireGameData().getMemoryLayout() == MemoryLayout.X86) {
+            space.add(new ClassicStatusTableRegion(world.getGameContext().getHostStatusTable()));
+        }
+
         space.statText = ClassicStatTextRegion.load(world.requireGameData());
         space.add(space.statText);
 
@@ -1625,7 +1629,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @param fields the game-context fields, which hold the console race
      */
     private void addEmulatorStorageRegions(@NotNull Game world, @NotNull GameContextFields fields) {
-        this.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        this.addAll(ClassicStorageRegion.createEmulatorStorageRegions(world.requireGameData().getMemoryLayout()));
 
         NativeCodeConstants codeConstants = world.getGameContext().getCodeConstants();
 

@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * Creates classic pointer regions, their storage and the optional map string, count-grid and script regions.
  * Unbound buffers read zero and ignore writes; unsupported host buffers reject access. Map-dependent regions follow
- * the string section at aligned addresses. Available game data supplies the three converted wireframe buffers.
+ * the string section at aligned addresses. Available game data supplies the three wireframe buffers.
  */
 public final class ClassicDynamicRegionsUtils {
     /**
@@ -605,8 +605,7 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * Creates the pointer regions, the unbound pointee buffers, the map string section region and, with the game data,
-     * the three wireframe buffers, the GRP files with 64-bit frame offsets cut at the descriptor's size
-     * ({@link #createWireframeCanvas}).
+     * the three wireframe buffers in the memory layout of the game data ({@link #createWireframeBuffer}).
      *
      * @param strings  the map string section, or {@code null}
      * @param gameData the installed game data, or {@code null} to leave the wireframe copies unrepresented
@@ -711,11 +710,13 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         if (gameData != null) {
+            MemoryLayout layout = gameData.getMemoryLayout();
+
             for (int index = 0; index < WIREFRAME_FILES.length; index++) {
                 byte[] copy;
 
                 try {
-                    copy = createWireframeCanvas(gameData.readInstalledFile(WIREFRAME_FILES[index]), WIREFRAME_SIZES[index]);
+                    copy = createWireframeBuffer(gameData.readInstalledFile(WIREFRAME_FILES[index]), WIREFRAME_SIZES[index], layout);
                 } catch (IOException exception) {
                     throw Exceptions.newUncheckedIOException(exception, "The EUD wireframe copy needs {0}.", WIREFRAME_FILES[index]);
                 }
@@ -725,6 +726,20 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         return regions;
+    }
+
+    /**
+     * Creates the bytes of a wireframe buffer: in {@link MemoryLayout#X86} the installed file, in {@link MemoryLayout#X64} the file with widened
+     * frame entries ({@link #createWireframeCanvas}). The result is cut or padded with zeros to the buffer size.
+     *
+     * @param file   the installed GRP file
+     * @param size   the buffer size
+     * @param layout the memory layout of the game
+     * @return the buffer
+     * @throws IOException if the file is not a GRP whose frame table fits
+     */
+    static byte @NotNull [] createWireframeBuffer(byte @NotNull [] file, int size, @NotNull MemoryLayout layout) throws IOException {
+        return layout == MemoryLayout.X86 ? Arrays.copyOf(file, size) : createWireframeCanvas(file, size);
     }
 
     /**

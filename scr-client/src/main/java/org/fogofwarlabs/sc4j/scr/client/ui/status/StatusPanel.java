@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -599,37 +600,31 @@ public final class StatusPanel {
         // Single-unit panels publish the active unit hit points before building their controls.
         presentation.getInterfaceLink().getLocalInterface().setStatusPanelCacheEntry(0, active.getHitPoints());
 
-        int type = active.getUnitId();
+        int row = ScrUnitIds.requireValidOrAdded(active.getUnitId());
+        // A type without a row shows the unit view.
+        StatusFunction function = row == ScrUnitIds.NONE ? StatusFunction.DRAW_UNIT : view.getGameContext().getHostStatusTable().getDrawFunction(row);
 
-        switch (ScrUnitIds.requireValidOrAdded(type)) {
-            case ScrUnitIds.ZERG_OVERLORD, ScrUnitIds.HERO_YGGDRASILL -> this.populateOverlordView(active);
-            case ScrUnitIds.TERRAN_DROPSHIP, ScrUnitIds.PROTOSS_SHUTTLE, ScrUnitIds.TERRAN_BUNKER -> this.populateTransportView(active);
-            case ScrUnitIds.PROTOSS_CARRIER, ScrUnitIds.HERO_WARBRINGER, ScrUnitIds.HERO_GANTRITHOR,
-                 ScrUnitIds.PROTOSS_REAVER -> this.populateHangarView(active);
-            case ScrUnitIds.ZERG_EGG, ScrUnitIds.ZERG_COCOON, ScrUnitIds.ZERG_LURKER_EGG -> this.populateEggView(active);
-            case ScrUnitIds.PROTOSS_DARK_ARCHON, ScrUnitIds.PROTOSS_ARCHON -> this.populateArchonView(active);
-            case ScrUnitIds.TERRAN_VULTURE_SPIDER_MINE, ScrUnitIds.POWERUP_URAJ_CRYSTAL, ScrUnitIds.POWERUP_KHALIS_CRYSTAL,
-                 ScrUnitIds.SPECIAL_FLOOR_MISSILE_TRAP, ScrUnitIds.SPECIAL_FLOOR_GUN_TRAP, ScrUnitIds.SPECIAL_WALL_MISSILE_TRAP,
-                 ScrUnitIds.SPECIAL_WALL_FLAME_TRAP, ScrUnitIds.SPECIAL_RIGHT_WALL_MISSILE_TRAP, ScrUnitIds.SPECIAL_RIGHT_WALL_FLAME_TRAP,
-                 ScrUnitIds.POWERUP_FLAG, ScrUnitIds.POWERUP_YOUNG_CHRYSALIS, ScrUnitIds.POWERUP_PSI_EMITTER, ScrUnitIds.POWERUP_DATA_DISK,
-                 ScrUnitIds.POWERUP_KHAYDARIN_CRYSTAL, ScrUnitIds.POWERUP_MINERAL_CLUSTER_TYPE_1, ScrUnitIds.POWERUP_MINERAL_CLUSTER_TYPE_2,
-                 ScrUnitIds.POWERUP_PROTOSS_GAS_ORB_TYPE_1, ScrUnitIds.POWERUP_PROTOSS_GAS_ORB_TYPE_2, ScrUnitIds.POWERUP_ZERG_GAS_SAC_TYPE_1,
-                 ScrUnitIds.POWERUP_ZERG_GAS_SAC_TYPE_2, ScrUnitIds.POWERUP_TERRAN_GAS_TANK_TYPE_1,
-                 ScrUnitIds.POWERUP_TERRAN_GAS_TANK_TYPE_2 -> this.populateItemView(active);
-            case ScrUnitIds.TERRAN_GOLIATH_TURRET, ScrUnitIds.TERRAN_NUCLEAR_MISSILE, ScrUnitIds.HERO_ALAN_SCHEZAR_TURRET,
-                 ScrUnitIds.SPELL_SCANNER_SWEEP, ScrUnitIds.SPECIAL_CARGO_SHIP, ScrUnitIds.SPECIAL_MERCENARY_GUNSHIP, ScrUnitIds.SPELL_DISRUPTION_WEB,
-                 ScrUnitIds.UNUSED_ZERG_MARKER, ScrUnitIds.UNUSED_TERRAN_MARKER, ScrUnitIds.UNUSED_PROTOSS_MARKER, ScrUnitIds.SPECIAL_FLOOR_HATCH,
-                 ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR, ScrUnitIds.SPECIAL_RIGHT_UPPER_LEVEL_DOOR, ScrUnitIds.SPECIAL_PIT_DOOR,
-                 ScrUnitIds.SPECIAL_RIGHT_PIT_DOOR, ScrUnitIds.PROTOSS_SCARAB, ScrUnitIds.SPECIAL_MAP_REVEALER, ScrUnitIds.UNUSED_TERRAN1,
-                 ScrUnitIds.UNUSED_ZERG2, ScrUnitIds.UNUSED_PROTOSS1 -> this.populateEmptyView(active);
-            default -> {
-                if (type >= ScrUnitIds.TERRAN_COMMAND_CENTER && type <= ScrUnitIds.SPELL_DARK_SWARM ||
-                    type == ScrUnitIds.SPECIAL_START_LOCATION) {
-                    this.populateBuildingView(active);
-                } else {
-                    this.populateUnitView(active);
-                }
-            }
+        this.populateView(active, function);
+    }
+
+    /**
+     * Populates the view of a draw function. Another function leaves the panel empty.
+     *
+     * @param unit     the displayed unit
+     * @param function the function
+     */
+    private void populateView(@NotNull Unit unit, @NotNull StatusFunction function) {
+        switch (function) {
+            case DRAW_NAME -> this.populateEmptyView(unit);
+            case DRAW_ITEM -> this.populateItemView(unit);
+            case DRAW_UNIT -> this.populateUnitView(unit);
+            case DRAW_EGG -> this.populateEggView(unit);
+            case DRAW_ARCHON -> this.populateArchonView(unit);
+            case DRAW_HANGAR -> this.populateHangarView(unit);
+            case DRAW_BUILDING -> this.populateBuildingView(unit);
+            case DRAW_TRANSPORT -> this.populateTransportView(unit);
+            case DRAW_OVERLORD -> this.populateOverlordView(unit);
+            default -> this.mode = NO_MODE;
         }
     }
 

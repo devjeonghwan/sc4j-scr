@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.jetbrains.annotations.NotNull;
@@ -179,6 +180,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     private final @NotNull NativeCodeConstants codeConstants;
 
     private final @NotNull HostButtonSets hostButtonSets;
+    private final @NotNull HostStatusTable hostStatusTable;
     /**
      * The minimap color BYTE of visible tiles; EUD writes change it.
      */
@@ -233,6 +235,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         }
 
         this.hostButtonSets  = new HostButtonSets();
+        this.hostStatusTable = new HostStatusTable();
         this.visibleFogLevel = DEFAULT_VISIBLE_FOG_LEVEL;
         this.lastErrorBytes  = null;
 
@@ -552,6 +555,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     public @NotNull HostButtonSets getHostButtonSets() {
         return this.hostButtonSets;
+    }
+
+    /**
+     * @return the status panel table of the game, which the snapshot of the classic address space holds, not the snapshot of this context
+     */
+    public @NotNull HostStatusTable getHostStatusTable() {
+        return this.hostStatusTable;
     }
 
     /**

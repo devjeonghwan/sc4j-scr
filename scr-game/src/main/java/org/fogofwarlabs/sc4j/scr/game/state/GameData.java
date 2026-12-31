@@ -798,7 +798,8 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * @return the memory layout of the games, which gives the memory that a trigger action reaches past its own table
+     * @return the memory layout of the games, which gives the memory that a trigger action reaches past its own table, and the classic wireframe
+     *         buffers and status panel table
      */
     public @NotNull MemoryLayout getMemoryLayout() {
         return this.memoryLayout;
