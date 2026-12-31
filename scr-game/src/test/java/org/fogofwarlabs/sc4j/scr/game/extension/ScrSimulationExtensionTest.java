@@ -36,6 +36,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -251,16 +252,16 @@ final class ScrSimulationExtensionTest {
 
     /**
      * A layout of the native game parts that keeps what the game holds when its parts are created and read: the state hash when the parts are
-     * created, the first created unit when the leading parts are read and the first psi provider when the trailing parts are read.
+     * created, the number of units when the leading parts are read and the first psi provider when the trailing parts are read.
      */
     private static final class ProbingPartLayout implements SaveLayout {
         private long createdStateHash;
-        private int leadingUnitIndex;
+        private int leadingUnitCount;
         private int trailingProviderIndex;
 
         private ProbingPartLayout() {
             this.createdStateHash      = 0L;
-            this.leadingUnitIndex      = -1;
+            this.leadingUnitCount      = -1;
             this.trailingProviderIndex = -1;
         }
 
@@ -283,7 +284,7 @@ final class ScrSimulationExtensionTest {
 
         @Override
         public void readLeadingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
-            this.leadingUnitIndex = context.getGame().getUnitSystem().requireUnitPool().getFirstCreatedIndex(true);
+            this.leadingUnitCount = context.getGame().getUnitSystem().requireUnitPool().getAllocatedCount();
         }
 
         @Override
@@ -1061,10 +1062,13 @@ final class ScrSimulationExtensionTest {
 
             LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
             ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+            UnitPool units = loaded.getGame().getUnitSystem().requireUnitPool();
+            int startedUnitCount = units.getAllocatedCount();
 
             SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
 
-            Assertions.assertEquals(0, layout.leadingUnitIndex, "the leading parts are read before the pool parts create the units");
+            Assertions.assertEquals(startedUnitCount, layout.leadingUnitCount, "the leading parts are read before the pool parts replace the units");
+            Assertions.assertNotEquals(startedUnitCount, units.getAllocatedCount(), "the pool parts replace the units of the started game");
             Assertions.assertEquals(0, layout.trailingProviderIndex, "the trailing parts are read before the Pylons join the provider list");
             Assertions.assertNotEquals(0, loaded.getGame().getPsi().getFirstProviderIndex(), "the saved Pylon joins the provider list");
         });
