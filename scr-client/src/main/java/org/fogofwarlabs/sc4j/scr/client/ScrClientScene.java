@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -53,7 +54,8 @@ public abstract class ScrClientScene implements ClientScene {
     /**
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
      * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in
-     * for the launch options {@code --data} and {@code --locale}.
+     * for the launch options {@code --data} and {@code --locale}. A client that a program controls shows its games to the control
+     * ({@link Main#connectControl}).
      *
      * @param client        the engine client
      * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
@@ -94,8 +96,14 @@ public abstract class ScrClientScene implements ClientScene {
         ReplayRequest replay = request.findReplay();
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
+        ClientControl control = client.findControl();
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                replay == null ? null : replay.getFile(), request.isInputScripted(), request.isHidden());
+                                replay == null ? null : replay.getFile(),
+                                request.isInputScripted(), control != null, request.isHidden());
+
+        if (control != null) {
+            main.connectControl(control);
+        }
 
         return new GameScene(main);
     }

@@ -148,7 +148,8 @@ def externalTestProperties = [
     'sc4j.replays',               // STARDATA replay corpus root (stardata_original_replays)
     'sc4j.replays.limit',         // corpus file limit of the replay parse test
     'sc4j.maps',                  // the client's maps folder with the large EUD maps (scr-client/build/install/sc4j/maps)
-    'sc4j.corpus'                 // replay corpus folder that the corpus survey plays (any folder layout)
+    'sc4j.corpus',                // replay corpus folder that the corpus survey plays (any folder layout)
+    'sc4j.wasmtime.dir'           // extracted wasmtime C API release archive of this platform, for the script tests
 ]
 
 plugins.withType(JavaLibraryPlugin).configureEach {
@@ -212,6 +213,9 @@ plugins.withType(JavaLibraryPlugin).configureEach {
     [integrationTest, corpusTest].each { task ->
         task.configure {
             externalTestProperties.each { name -> systemProperty name, providers.gradleProperty(name).getOrElse('') }
+            // The script runtime of the engine loads its library from this folder.
+            systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath',
+                           providers.gradleProperty('sc4j.wasmtime.dir').map { folder -> folder + '/lib' }.getOrElse('')
             // Changed external inputs must rerun the tier.
             outputs.upToDateWhen { false }
         }

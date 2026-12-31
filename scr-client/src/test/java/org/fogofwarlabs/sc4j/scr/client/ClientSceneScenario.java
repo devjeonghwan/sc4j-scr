@@ -10,7 +10,10 @@ import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -25,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
@@ -47,6 +51,33 @@ final class ClientSceneScenario implements AutoCloseable {
                                             CompletableFuture::completedFuture);
     }
 
+    /**
+     * Creates a {@link ClientSceneScenario} instance whose client has a control, which holds each game the client loads before its first frame.
+     *
+     * @param directory the folder of the test install
+     * @param options   the launch options by name
+     * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     */
+    static @NotNull ClientSceneScenario openControlled(@NotNull Path directory,
+                                                       @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
+                                                                                                                      SettingValuesException, ModException {
+        return new ClientSceneScenario(directory, options, null, true);
+    }
+
+    /**
+     * Creates a {@link ClientSceneScenario} instance whose client has a control and plays a replay.
+     *
+     * @param directory the folder of the test install
+     * @param options   the launch options by name
+     * @param replay    the replay file
+     * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     */
+    static @NotNull ClientSceneScenario openControlledReplay(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
+                                                             @NotNull Path replay) throws IOException, ManifestException, SettingValuesException,
+                                                                                          ModException {
+        return new ClientSceneScenario(directory, options, replay, true);
+    }
+
 
     private final @NotNull ModHost host;
     private final @NotNull SceneClient client;
@@ -62,9 +93,19 @@ final class ClientSceneScenario implements AutoCloseable {
      */
     ClientSceneScenario(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
                                                                                                                 SettingValuesException, ModException {
-        LaunchRequest request = new LaunchRequest.Builder().setOptions(SettingValues.resolve(ScrLaunchOptions.SCHEMA, options)).build();
+        this(directory, options, null, false);
+    }
 
-        this.host   = openHost(directory);
+    private ClientSceneScenario(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, @Nullable Path replay,
+                                boolean controlled) throws IOException, ManifestException, SettingValuesException, ModException {
+        this.host = openHost(directory);
+
+        LaunchRequest request = new LaunchRequest.Builder()
+                .setOptions(SettingValues.resolve(ScrLaunchOptions.SCHEMA, options))
+                .setReplay(replay != null ? ReplayRequest.find(LocalFile.of(replay), this.host.getRun().getReplays().getFormats()) : null)
+                .setControlPort(controlled ? 0 : null)
+                .build();
+
         this.client = new SceneClient(this.host.getRun(), request, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
                                       new AudioMixer(new SilentAudioDevice(() -> 0)));
 
@@ -86,6 +127,13 @@ final class ClientSceneScenario implements AutoCloseable {
      */
     @NotNull Main getMain() {
         return this.main;
+    }
+
+    /**
+     * @return the control of the client's games
+     */
+    @NotNull SimulationControl getControl() {
+        return Objects.requireNonNull(this.client.findControl()).getSimulation();
     }
 
     /**
@@ -145,6 +193,43 @@ final class ClientSceneScenario implements AutoCloseable {
         }
 
         Assertions.fail("The condition did not hold within " + LOADING_FRAME_LIMIT + " frames.");
+    }
+
+    /**
+     * Runs a number of client frames.
+     *
+     * @param frames the number of frames
+     * @throws IOException if a frame fails
+     */
+    void runFrames(int frames) throws IOException {
+        for (int frame = 0; frame < frames; frame++) {
+            this.runFrame();
+        }
+    }
+
+    /**
+     * Runs client frames until the control shows a held game.
+     *
+     * @throws IOException if a frame fails
+     */
+    void runToHeldGame() throws IOException {
+        this.runFrames(() -> this.getControl().getState() == SimulationControl.State.HELD);
+    }
+
+    /**
+     * Advances the held game, or the next one that loads, and runs client frames until the advance is done.
+     *
+     * @param ticks the most ticks to run
+     * @return the advance
+     * @throws IOException if a frame fails
+     */
+    @NotNull SimulationAdvance advance(int ticks) throws IOException {
+        SimulationAdvance advance = new SimulationAdvance.Builder(ticks).build();
+
+        this.getControl().advance(advance);
+        this.runFrames(advance::isDone);
+
+        return advance;
     }
 
     /**

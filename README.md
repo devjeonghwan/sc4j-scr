@@ -22,6 +22,7 @@ Supported game build: StarCraft: Remastered 1.23.10.13515.
 - [Install](#install)
 - [Build from source](#build-from-source)
 - [Start a map](#start-a-map)
+- [Control a run from outside](#control-a-run-from-outside)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
@@ -72,11 +73,32 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--race <race>` | local race: `terran`, `zerg`, `protoss` or `random` |
 | `--computer <races>` | races of the computer slots, comma-separated |
 | `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest) |
+| `--random-seed <number>` | random seed of the game; without it the seed comes from the clock |
 | `--lan` | hosts the map as a LAN game on UDP port 6118 and starts it once the lobby's start checks pass; excludes `--slot` and `--name` |
 
 A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. A map the client cannot host shows the create game error, then the LAN game list.
 
-The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>`. A hidden run with an input script plays on as a player's game does, through the end of the game and the score screen.
+The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` or `--control <port>`. A hidden run with an input script or a control plays on as a player's game does, through the end of the game and the score screen.
+
+## Control a run from outside
+
+With the runtime's `--control <port>`, before `--`, a program plays or tests a map over a WebSocket: it runs the game frame by frame, presses keys, clicks, takes pictures and runs JavaScript in the client. Port `0` picks a free one; the runtime prints the address as `SC4J control: ws://...`.
+
+```powershell
+.\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
+```
+
+The game is held before its first frame until the program advances it. Two controlled runs with the same map, seed and input are the same in every frame. `--control` excludes `--lan`, `--seek`, `--inspect-map` and `--focus-unit`.
+
+The scripts have the engine's object `control` and three objects of the mod:
+
+| Object | Use |
+|---|---|
+| `memory` | reads and searches the memory at the addresses that EUD maps use |
+| `view` | moves the view and converts between positions on the map and in the window |
+| `simulation` | gives the frame and a hash of the game state |
+
+`scr-control.d.ts` declares them, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`. The requests and the object `control` are described in the engine's [mod guide](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.md).
 
 ## Tests
 
@@ -91,6 +113,7 @@ The runtime's `--hidden`, before `--`, runs the client without showing its windo
 | `sc4j.replays` | replay corpus root (`sc4j.replays.limit`: files to parse) |
 | `sc4j.maps` | maps, including large EUD maps |
 | `sc4j.corpus` | replays that the corpus survey plays |
+| `sc4j.wasmtime.dir` | extracted wasmtime C API release of the platform, for the tests that run scripts |
 
 ## Repository layout
 

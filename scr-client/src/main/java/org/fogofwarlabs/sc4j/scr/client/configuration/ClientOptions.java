@@ -268,13 +268,14 @@ public final class ClientOptions {
     /**
      * Creates a {@link ClientOptions} instance from the values of the launch options ({@link ScrLaunchOptions#SCHEMA}) and the replay of the
      * launch request: the run's options and engine display settings first, then the launch options given, with relative paths and the client
-     * folders below a given root. A hidden run, {@code --help}, a client without a run and a run whose options are ignored (a data folder that is
-     * not a path) start from the defaults of the options and keep the menus' choices for the run only. The created instance applies the options
-     * the menus change later to its live values.
+     * folders below a given root. A hidden run, a controlled run, {@code --help}, a client without a run and a run whose options are ignored (a data
+     * folder that is not a path) start from the defaults of the options and keep the menus' choices for the run only. The created instance
+     * applies the options the menus change later to its live values.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
      * @param replayPath    the replay of the launch request, or {@code null} for none
      * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
+     * @param controlled    whether the launch request lets a program control the client from outside
      * @param hidden        whether the launch request hides the client's window
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
@@ -282,7 +283,7 @@ public final class ClientOptions {
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
     public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replayPath, boolean inputScripted,
-                                                boolean hidden, @NotNull InstallLayout layout,
+                                                boolean controlled, boolean hidden, @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean help = isSet(launchOptions, ScrLaunchOptions.HELP);
         Integer frames = launchOptions.find(ScrLaunchOptions.FRAMES.getKey());
@@ -402,8 +403,16 @@ public final class ClientOptions {
             }
         }
 
-        if (hidden && frameLimit == 0 && !inputScripted && !help) {
-            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames or --input-script.");
+        if (hidden && frameLimit == 0 && !inputScripted && !controlled && !help) {
+            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames, --input-script or --control.");
+        }
+
+        if (controlled && lan && !help) {
+            throw Exceptions.newIllegalArgumentException("--control excludes --lan.");
+        }
+
+        if (controlled && (seekFrame >= 0 || inspectMap || focusUnit >= 0) && !help) {
+            throw Exceptions.newIllegalArgumentException("--control excludes --seek, --inspect-map and --focus-unit.");
         }
 
         if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {
@@ -451,18 +460,21 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--pointer requires --replay, --melee, --ums or --campaign.");
         }
 
-        // The run's options first, then only the launch options actually given. A hidden run and --help start from the defaults and keep the
-        // menus' choices for this run only.
-        OptionStore store = hidden || help || run == null ? OptionStore.createDefaults() : run;
+        // The run's options first, then only the launch options actually given. A hidden or controlled run and --help start from the defaults and
+        // keep the menus' choices for this run only.
+        OptionStore store = hidden || controlled || help || run == null ? OptionStore.createDefaults() : run;
         SettingValues values = store.getOptions();
         boolean extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
         boolean customHotkeys = DEFAULT_CUSTOM_HOTKEYS;
         boolean logFile = !hidden && DEFAULT_LOG_FILE;
         String dataFolder = null;
 
-        // A hidden run opens no tips at a mission start and writes no log file.
-        if (hidden) {
+        // A hidden or controlled run opens no tips at a mission start; a hidden run writes no log file.
+        if (hidden || controlled) {
             values.set(ScrOptions.SHOW_TIPS, false);
+        }
+
+        if (hidden) {
             values.set(ScrOptions.LOG_FILE, false);
         }
 
@@ -540,7 +552,7 @@ public final class ClientOptions {
                                                   previewSteps,
                                                   focusUnit, unitFrame, mirrorUnit,
                                                   imageAnimation, imageSteps,
-                                                  hidden,
+                                                  controlled, hidden,
                                                   inspectMap || focusUnit >= 0,
                                                   playRequested,
                                                   speedIndex,
@@ -836,6 +848,7 @@ public final class ClientOptions {
     private final int imageAnimation;
     private final int imageSteps;
 
+    private final boolean controlled;
     private final boolean hidden;
     private float contentScale;
     private boolean noGrab;
@@ -890,6 +903,7 @@ public final class ClientOptions {
      * @param mirrorUnit            whether the unit preview is mirrored
      * @param imageAnimation        the iscript animation to preview, or {@code -1} for none
      * @param imageSteps            the iscript preview step count
+     * @param controlled            whether a program controls the client from outside
      * @param hidden                whether the client runs without a visible window
      * @param inspectMap            whether map inspection is enabled
      * @param playRequested         whether replay playback starts immediately
@@ -922,7 +936,7 @@ public final class ClientOptions {
                           int previewSteps,
                           int focusUnit, int unitFrame, boolean mirrorUnit,
                           int imageAnimation, int imageSteps,
-                          boolean hidden,
+                          boolean controlled, boolean hidden,
                           boolean inspectMap,
                           boolean playRequested,
                           int speedIndex,
@@ -976,6 +990,7 @@ public final class ClientOptions {
         this.imageAnimation = imageAnimation;
         this.imageSteps     = imageSteps;
 
+        this.controlled   = controlled;
         this.hidden       = hidden;
         this.contentScale = 1;
         this.noGrab       = !DEFAULT_MOUSE_CONFINE;
@@ -1099,6 +1114,13 @@ public final class ClientOptions {
      */
     public boolean isMirrorUnit() {
         return this.mirrorUnit;
+    }
+
+    /**
+     * @return {@code true} if a program controls the client from outside ({@code --control}), {@code false} otherwise
+     */
+    public boolean isControlled() {
+        return this.controlled;
     }
 
     /**
@@ -1354,8 +1376,8 @@ public final class ClientOptions {
     }
 
     /**
-     * Returns the store of the run's options and engine settings that keeps the menus' choices. A hidden run, {@code --help}, a client without a
-     * run and a run whose options are ignored have a store of the defaults, kept for the run only.
+     * Returns the store of the run's options and engine settings that keeps the menus' choices. A hidden run, a controlled run, {@code --help}, a
+     * client without a run and a run whose options are ignored have a store of the defaults, kept for the run only.
      *
      * @return the store of the menus' choices
      */

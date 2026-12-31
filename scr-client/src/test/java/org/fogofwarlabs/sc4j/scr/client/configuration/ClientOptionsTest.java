@@ -136,6 +136,42 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_run_a_hidden_window_with_a_control_without_a_frame_limit() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0");
+
+        Assertions.assertTrue(options.isHidden());
+        Assertions.assertTrue(options.isControlled());
+        Assertions.assertEquals(0, options.getFrameLimit());
+        Assertions.assertFalse(ClientLaunchScenario.createOptions("--ums", "b.scx").isControlled());
+    }
+
+    @Test
+    void create_should_reject_a_lan_game_and_the_options_that_move_a_replay_with_a_control() {
+        List<List<String>> refused = List.of(List.of("--ums", "b.scx", "--lan"), List.of("--replay", "a.rep", "--seek", "20"),
+                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"));
+
+        for (List<String> arguments : refused) {
+            List<String> controlled = new ArrayList<>(arguments);
+
+            controlled.addAll(List.of("--control", "0"));
+
+            Assertions.assertDoesNotThrow(() -> ClientLaunchScenario.createOptions(arguments.toArray(String[]::new)), arguments::toString);
+            Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions(controlled.toArray(String[]::new)),
+                                    arguments::toString);
+        }
+    }
+
+    @Test
+    void create_should_turn_the_startup_tips_off_for_a_controlled_run_and_read_no_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of("game.showTips", true, "game.tipNumber", 7L));
+        ClientOptions controlled = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store, "--control", "0");
+
+        Assertions.assertFalse(controlled.getInterfaceSettings().isTipsShown());
+        Assertions.assertEquals(0, controlled.getInterfaceSettings().getTipNumber());
+        Assertions.assertNotSame(store, controlled.getOptionStore(), "a controlled run keeps the menus' choices for the run only");
+    }
+
+    @Test
     void create_should_give_a_hidden_window_its_content_scale() throws SettingValuesException {
         Assertions.assertEquals(1, ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getContentScale());
         Assertions.assertEquals(2, ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "2").getContentScale());
@@ -246,7 +282,7 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_reject_control_and_recording_options_as_unknown() {
-        for (String option : new String[]{"--control", "--recording", "--save-recording", "--control-steps", "--move-to"}) {
+        for (String option : new String[]{"--recording", "--save-recording", "--control-steps", "--move-to"}) {
             SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class,
                                                                        () -> ClientLaunchScenario.createOptions("--replay", "test.rep", option));
 

@@ -241,10 +241,10 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's
-     * simulation ({@link ClientSession#runFrame()}).
+     * simulation ({@link ClientSession#runFrame()}). A replay keeps its driver when it restarts over a new simulation.
      */
     private final class FrameDriver implements SimulationDriver {
-        private final @NotNull Simulation simulation;
+        private @NotNull Simulation simulation;
 
         /**
          * Creates a {@link FrameDriver} instance over the runtime's simulation.
@@ -261,6 +261,15 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public @NotNull Simulation getSimulation() {
             return this.simulation;
+        }
+
+        /**
+         * Sets the simulation the driver runs from now on.
+         *
+         * @param simulation the simulation of the restarted game
+         */
+        private void setSimulation(@NotNull Simulation simulation) {
+            this.simulation = simulation;
         }
 
         /**
@@ -1435,6 +1444,10 @@ public final class ClientSession implements AutoCloseable {
      * The engine game session of the started game over the runtime's replay player ({@link #getGameSession()}), or {@code null} before the start.
      */
     private @Nullable GameSession gameSession;
+    /**
+     * The driver of the game session, which every restart of the replay keeps, or {@code null} before the start.
+     */
+    private @Nullable FrameDriver frameDriver;
 
     /**
      * The host uptime clock of the client platform, which the host timing of each start reads ({@link #setHostTickClock}).
@@ -1671,6 +1684,7 @@ public final class ClientSession implements AutoCloseable {
         this.closed      = false;
         this.runtime     = null;
         this.gameSession = null;
+        this.frameDriver = null;
 
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
@@ -2162,6 +2176,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public boolean isFinished() {
         return this.playbackFailure == null && this.runtime != null && this.runtime.getSession() != null && this.runtime.getSession().isFinished();
+    }
+
+    /**
+     * @return {@code true} if the session is closed, {@code false} otherwise
+     */
+    public boolean isClosed() {
+        return this.closed;
     }
 
     /**
@@ -3352,7 +3373,16 @@ public final class ClientSession implements AutoCloseable {
                             @NotNull ScrSoundPlayer soundPlayer) {
         this.closeGameSession();
 
-        this.gameSession = this.createGameSession(new FrameDriver(simulation), commandTypes);
+        FrameDriver driver = this.frameDriver;
+
+        if (driver == null) {
+            driver           = new FrameDriver(simulation);
+            this.frameDriver = driver;
+        } else {
+            driver.setSimulation(simulation);
+        }
+
+        this.gameSession = this.createGameSession(driver, commandTypes);
         this.tickEffects = simulation.getEffects();
         this.soundPlayer = soundPlayer;
 

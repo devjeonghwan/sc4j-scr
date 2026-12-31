@@ -16,13 +16,14 @@ import java.util.Map;
 
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
- * the launch request, its {@code --input-script <file>} the launch request's input script and its {@code --hidden} hides the window; the other
- * arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA}, {@link ScrLaunchOptions#ALIASES}). The
- * run's options come from a store of saved option values.
+ * the launch request, its {@code --input-script <file>} the launch request's input script, its {@code --control <port>} the control port and its
+ * {@code --hidden} hides the window; the other arguments are read against the launch options schema and its aliases
+ * ({@link ScrLaunchOptions#SCHEMA}, {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of saved option values.
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
+    private static final @NotNull String CONTROL_OPTION = "--control";
     private static final @NotNull String HIDDEN_OPTION = "--hidden";
 
     /**
@@ -84,12 +85,19 @@ public final class ClientLaunchScenario {
             optionArguments.subList(inputScriptIndex, inputScriptIndex + 2).clear();
         }
 
+        int controlIndex = optionArguments.indexOf(CONTROL_OPTION);
+        boolean controlled = controlIndex >= 0;
+
+        if (controlled) {
+            optionArguments.subList(controlIndex, controlIndex + 2).clear();
+        }
+
         boolean hidden = optionArguments.remove(HIDDEN_OPTION);
 
         Map<String, Object> values = SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES, optionArguments);
         SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, values);
 
-        return ClientOptions.create(launchOptions, replay == null ? null : LocalFile.of(replay), inputScripted, hidden, layout, run);
+        return ClientOptions.create(launchOptions, replay == null ? null : LocalFile.of(replay), inputScripted, controlled, hidden, layout, run);
     }
 
     private ClientLaunchScenario() {

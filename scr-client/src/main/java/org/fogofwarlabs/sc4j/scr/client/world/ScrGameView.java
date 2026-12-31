@@ -59,6 +59,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -490,6 +491,17 @@ public final class ScrGameView implements GameView {
      */
     public @Nullable ScrTriggerContext getTriggerContext() {
         return this.game.getTriggerContext();
+    }
+
+    /**
+     * Returns a read-only view of the game's EUD memory ({@link Game#getMemoryView()}), valid until the next tick.
+     *
+     * @return the view, on the thread that runs the game
+     * @throws UnsupportedOperationException if the game has no unit accounting or a player colour lies outside the remapping tables
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public @NotNull ClassicMemoryView getMemoryView() {
+        return this.game.getMemoryView();
     }
 
     /**

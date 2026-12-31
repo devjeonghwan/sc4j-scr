@@ -22,6 +22,7 @@ SC:R 모드는 스타크래프트: 리마스터를 [SC4J](https://github.com/fog
 - [설치](#설치)
 - [소스에서 빌드](#소스에서-빌드)
 - [맵 시작](#맵-시작)
+- [밖에서 조종하기](#밖에서-조종하기)
 - [테스트](#테스트)
 - [저장소 구성](#저장소-구성)
 - [문서](#문서)
@@ -72,11 +73,32 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `--race <race>` | 로컬 종족: `terran`, `zerg`, `protoss`, `random` |
 | `--computer <races>` | 컴퓨터 슬롯의 종족, 쉼표로 구분 |
 | `--game-speed <speed>` | 게임 속도, `0`(Slowest)부터 `6`(Fastest)까지 |
+| `--random-seed <number>` | 게임의 난수 시드. 없으면 시계에서 정함 |
 | `--lan` | 맵을 UDP 6118 포트의 LAN 게임으로 열고 로비의 시작 검사를 통과하면 시작. `--slot`, `--name`과 함께 쓸 수 없음 |
 
 `--lan`으로 시작한 게임은 멀티플레이 게임의 규칙으로 진행됩니다. 로비는 로컬 종족과, 밀리에서는 `--computer`의 컴퓨터 슬롯을 받습니다. 클라이언트가 열 수 없는 맵은 게임 생성 오류를 보여 준 뒤 LAN 게임 목록으로 갑니다.
 
-`--` 앞에 쓰는 런타임의 `--hidden`은 창과 소리 없이 클라이언트를 실행합니다. `--smoke`, `--frames <count>`, 또는 런타임의 `--input-script <file>`이 필요합니다. 입력 스크립트가 있는 숨김 실행은 플레이어의 게임처럼 게임 종료와 점수 화면까지 진행됩니다.
+`--` 앞에 쓰는 런타임의 `--hidden`은 창과 소리 없이 클라이언트를 실행합니다. `--smoke`, `--frames <count>`, 또는 런타임의 `--input-script <file>`이나 `--control <port>`가 필요합니다. 입력 스크립트를 쓰거나 밖에서 조종하는 숨김 실행은 플레이어의 게임처럼 게임 종료와 점수 화면까지 진행됩니다.
+
+## 밖에서 조종하기
+
+런타임의 `--control <port>`를 `--` 앞에 쓰면 다른 프로그램이 WebSocket으로 맵을 플레이하거나 테스트할 수 있습니다. 게임을 프레임 단위로 진행하고, 키를 누르고, 클릭하고, 화면을 찍고, 클라이언트 안에서 JavaScript를 실행합니다. 포트가 `0`이면 빈 포트를 고릅니다. 런타임은 주소를 `SC4J control: ws://...`로 출력합니다.
+
+```powershell
+.\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
+```
+
+게임은 첫 프레임 앞에서 멈춰 있고, 프로그램이 진행시켜야 움직입니다. 맵, 시드, 입력이 같으면 두 번 실행해도 모든 프레임이 같습니다. `--lan`, `--seek`, `--inspect-map`, `--focus-unit`과 함께 쓸 수 없습니다.
+
+스크립트에서는 엔진의 `control` 객체와 이 모드의 객체 세 개를 씁니다.
+
+| 객체 | 용도 |
+|---|---|
+| `memory` | EUD 맵이 쓰는 주소의 메모리를 읽고 찾기 |
+| `view` | 화면을 옮기고 맵 좌표와 창 좌표를 서로 변환 |
+| `simulation` | 진행한 프레임과 게임 상태의 해시 |
+
+선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다. 요청과 `control` 객체는 엔진의 [모드 가이드](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.ko.md)에 설명되어 있습니다.
 
 ## 테스트
 
@@ -91,6 +113,7 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `sc4j.replays` | 리플레이 코퍼스 루트(`sc4j.replays.limit`: 파싱할 파일 수) |
 | `sc4j.maps` | 큰 EUD 맵을 포함한 맵 |
 | `sc4j.corpus` | 코퍼스 조사가 재생하는 리플레이 |
+| `sc4j.wasmtime.dir` | 스크립트를 실행하는 테스트에 쓰는, 압축을 푼 플랫폼용 wasmtime C API 릴리즈 |
 
 ## 저장소 구성
 
