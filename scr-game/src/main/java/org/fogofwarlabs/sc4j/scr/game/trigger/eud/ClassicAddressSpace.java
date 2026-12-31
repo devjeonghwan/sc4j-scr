@@ -1939,8 +1939,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Tells whether a write of the aligned DWORD that holds an address leaves the byte at the address unchanged: the region of the DWORD ignores
-     * the write ({@link ClassicRegion#isWriteIgnored(int)}) or ends before the byte.
+     * Returns whether a write of the aligned DWORD that holds an address leaves the byte at the address unchanged: the region of the DWORD
+     * ignores the write ({@link ClassicRegion#isWriteIgnored(int)}) or ends before the byte.
      *
      * @param address the classic address of a byte in an aligned DWORD that can be read
      * @return {@code true} if the write is ignored, {@code false} otherwise

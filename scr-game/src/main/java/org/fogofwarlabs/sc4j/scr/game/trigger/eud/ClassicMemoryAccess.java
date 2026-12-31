@@ -180,14 +180,15 @@ public final class ClassicMemoryAccess {
     }
 
     /**
-     * Returns the address space of the game, which is created if it is missing. The space is not created for a write that the temporary space
-     * already refuses.
+     * Returns the address space of the game. If it is missing, the write is first checked in the temporary space, and the space of the game is
+     * created only if that check does not refuse the write. A refusal as {@link ClassicMemoryRefusal#UNSUPPORTED} does not count in a game with
+     * extended Deaths triggers or memory sources, since the address can be in a region that the temporary space does not have.
      *
      * @param triggers the trigger context
      * @param address  the classic address of the first byte to write
      * @param length   the number of bytes to write
      * @return the address space
-     * @throws ClassicMemoryRefusalException if the temporary space refuses the write
+     * @throws ClassicMemoryRefusalException if the space is missing and the check in the temporary space refuses the write
      * @throws UnsupportedOperationException if SC4J cannot provide the memory of the game
      */
     private @NotNull ClassicAddressSpace requireSpace(@NotNull ScrTriggerContext triggers, int address, int length) {

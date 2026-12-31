@@ -43,7 +43,7 @@ public interface ClassicRegion extends SnapshotContributor {
     int getSize();
 
     /**
-     * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+     * Returns whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
      * life of the region; the address space reads it when the region is added.
      *
      * @return {@code true} if writes are ignored, {@code false} otherwise
@@ -53,8 +53,8 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
-     * Tells whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the answer may depend on
-     * the offset and on the current state of the game.
+     * Returns whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the result can depend
+     * on the offset and on the current state of the game.
      *
      * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
      * @return {@code true} if the write is ignored, {@code false} otherwise

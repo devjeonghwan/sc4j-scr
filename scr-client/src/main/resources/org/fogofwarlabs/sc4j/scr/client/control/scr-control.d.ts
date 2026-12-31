@@ -10,9 +10,9 @@
 
 /**
  * The reason of a failed call. "eudFailure": StarCraft: Remastered has no memory at the address and ends a game that accesses it. "unsupported":
- * SC4J does not support the address, or a write has a value that SC4J does not support there. "noGame": no game is loaded; for a write also: the
- * game ended or was left. "readOnly": the address ignores writes. "gameNotWritable": the game is a network game or a replay, or one of its ticks
- * runs, as in a listener of `control.on("tick")`.
+ * SC4J does not support the address, or a write has a value that SC4J does not support there. "noGame": no game is loaded; for the
+ * functions of `view` also: the game was left; for a write also: the game ended or was left. "readOnly": the address ignores writes.
+ * "gameNotWritable": the game is a network game or a replay, or one of its ticks runs, as in a listener of `control.on("tick")`.
  */
 type ScrErrorCode = "eudFailure" | "unsupported" | "noGame" | "readOnly" | "gameNotWritable";
 

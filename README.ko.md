@@ -97,7 +97,7 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `memory` | 클래식 스타크래프트 메모리 배치를 읽고 검색하고 씀. SC4J는 EUD 트리거가 없는 게임을 포함한 모든 게임에서 이 배치를 제공 |
 | `view` | 화면을 옮기고 맵, 게임 화면, 창의 좌표를 서로 변환 |
 
-유닛, 플레이어, 자원 같은 게임 상태는 `memory`로 읽습니다. 싱글플레이 게임에서는 쓸 수도 있습니다. 주소는 [외부 프로그램용 게임 메모리](docs/control-memory.ko.md)에 있습니다. 두 객체의 선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다.
+유닛, 플레이어, 자원 같은 게임 상태는 `memory`로 읽습니다. 유닛 한도가 3,400인 게임에서는 유닛 대부분을 읽을 수 없습니다. 싱글플레이 게임에서는 쓸 수도 있습니다. 주소는 [외부 프로그램용 게임 메모리](docs/control-memory.ko.md)에 있습니다. 두 객체의 선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다.
 
 이벤트 `Game.ended`에 종료 이유가 들어 있습니다. 게임 종료로 진행이 중단되면 `Game.advance` 응답의 `end`에도 같은 이유가 들어 있습니다.
 

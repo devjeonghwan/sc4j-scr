@@ -68,11 +68,11 @@ public final class ScrSimulationEndUtils {
     public static final @NotNull String TICK_PHASE = "tick";
 
     /**
-     * Creates the end of a game that is decided for its local player.
+     * Creates the end of a game that is decided for its local player. The outcome screen is {@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or
+     * {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN}.
      *
      * @param session the session of the game
-     * @param screen  the outcome screen of the local player ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or
-     *                {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN}), which is used if the player has no victory state
+     * @param screen  the outcome screen of the local player, used if the player has no victory state
      * @return the created {@link SimulationEnd} instance
      */
     public static @NotNull SimulationEnd createOutcome(@NotNull ClientSession session, int screen) {

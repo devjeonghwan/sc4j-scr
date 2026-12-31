@@ -142,6 +142,13 @@ final class ControlledScriptTest {
         return this.evaluate("(() => { try { return [" + expression + "]; } catch (error) { return error.name + ' ' + error.code; } })()");
     }
 
+    /**
+     * Evaluates an expression that throws and returns the message of the error as JSON.
+     */
+    private @NotNull String evaluateMessage(@NotNull String expression) {
+        return this.evaluate("(() => { try { return [" + expression + "]; } catch (error) { return error.message; } })()");
+    }
+
     private float evaluateNumber(@NotNull String expression) {
         return Float.parseFloat(this.evaluate(expression));
     }
@@ -271,6 +278,7 @@ final class ControlledScriptTest {
         Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
         Assertions.assertEquals(address, end.getDetails().get(ScrSimulationEndUtils.ADDRESS_DETAIL));
         Assertions.assertEquals("[\"noGame\",null]", this.evaluateRefusal("memory.write(0x57F0F0, 1)"));
+        Assertions.assertEquals("\"No game runs, or the running game has ended.\"", this.evaluateMessage("memory.write(0x57F0F0, 1)"));
         Assertions.assertEquals(String.valueOf(address - Integer.BYTES * 2), this.evaluate("memory.read(" + (address - Integer.BYTES) + ")"));
     }
 
@@ -314,5 +322,6 @@ final class ControlledScriptTest {
 
         Assertions.assertEquals(this.evaluate("control.getTick()"), this.evaluate("memory.read(" + FRAME_COUNTER_ADDRESS + ")"));
         Assertions.assertEquals("\"Error noGame\"", this.evaluateError("view.toMap(1, 1)"));
+        Assertions.assertEquals("\"No game runs.\"", this.evaluateMessage("view.toMap(1, 1)"));
     }
 }

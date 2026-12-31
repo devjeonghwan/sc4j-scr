@@ -50,8 +50,7 @@ final class RunPacing {
     }
 
     /**
-     * @return {@code true} if every pass prepares the interface that the next tick reads, also a pass without a drawn frame, {@code false} if only
-     *         the drawn frames prepare it
+     * @return {@code true} if every pass prepares the interface that the next tick reads, {@code false} if only the drawn frames do
      */
     boolean isPreparingInterface() {
         return this.controlled;
@@ -65,8 +64,7 @@ final class RunPacing {
     }
 
     /**
-     * @return {@code true} if the run ends when its game ends, which is a hidden run without an input script and without a control,
-     *         {@code false} otherwise
+     * @return {@code true} if the run is hidden and has neither an input script nor a control, so it ends with its game, {@code false} otherwise
      */
     boolean isEndingWithGame() {
         return this.hidden && !this.controlled && !this.client.get().isInputScripted();

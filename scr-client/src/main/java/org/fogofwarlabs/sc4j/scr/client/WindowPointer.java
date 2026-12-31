@@ -40,8 +40,7 @@ final class WindowPointer {
     }
 
     /**
-     * @return {@code true} if the input comes from an input script or a control and does not depend on the window's pointer and focus,
-     *         {@code false} otherwise
+     * @return {@code true} if an input script or a control gives the input, whatever the pointer and focus of the window, {@code false} otherwise
      */
     boolean isInputDriven() {
         return this.inputScripted.getAsBoolean() || this.controlled;

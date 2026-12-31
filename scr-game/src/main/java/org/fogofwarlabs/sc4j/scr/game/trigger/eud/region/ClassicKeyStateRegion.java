@@ -60,8 +60,8 @@ public final class ClassicKeyStateRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the answer may depend on
-     * the offset and on the current state of the game.
+     * Returns whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the result can depend
+     * on the offset and on the current state of the game.
      *
      * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
      * @return {@code true} if the write is ignored, {@code false} otherwise

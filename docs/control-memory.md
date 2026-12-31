@@ -26,7 +26,7 @@ The tables are not complete. They list the regions that a program usually needs.
 | Alignment | a read may start at any address. SC4J reads the aligned DWORDs that contain the bytes. The same applies to a write |
 | Map position | pixels from the upper left corner of the map; a tile is 32 pixels |
 | Player | slots 0 through 11. Slots 0 through 7 play; slot 11 is neutral |
-| Pointer | the address of an entry of the unit table, or 0 for none |
+| Pointer | the address of a unit ([Units](#units)), or 0 for none |
 | Limits | one read or write has at most 1,048,576 bytes; a search pattern has 1 through 4,096 bytes |
 | Access | reads in every game, writes only in a single-player game ([Writes](#writes)) |
 
@@ -70,7 +70,7 @@ All addresses are checked before the first byte is stored. A refused write fails
 - A field can be shorter than its DWORD without another field after it, such as the BYTE `0x640B58`. The remaining bytes of the DWORD are `readOnly`: write such a field with `writeBytes` in its own length.
 - A DWORD of a unit entry can have no value for the type of the unit. Its bytes read 0 and are `readOnly`.
 - A write of the DWORD `0xE0` of a unit entry also stores its value in the next DWORD.
-- The keys, the pointer, the mouse buttons and the position of the view follow the input, which replaces written values. `view.centerOn` moves the view.
+- The keys, the pointer, the mouse buttons and the position of the view follow the input, which replaces written values. The keys `0x596A48` through `0x596A53`, among them the digits, are `readOnly`. `view.centerOn` moves the view.
 - The results of the players at `0x58D700` decide the end of the game. A later write of 0 does not undo it.
 - A wrong link in the memory of the triggers can form a cycle. The game then ends with the reason `stalled` when the `tickTimeLimit` of the advance is reached.
 
@@ -150,6 +150,8 @@ Each table has 228 × 12 DWORDs: address = table + (unit type × 12 + slot) × 4
 | `0x6283F8` | 12 pointers | first unit of each player |
 | `0x6284B8` | 12 pointers | units that the local player has selected |
 | `0x6284E8` | 8 × 12 pointers | units that each player has selected |
+
+The unit table contains every unit only in a game with a limit of 1,700 units: a map with EUD triggers, a game created without extended unit limits, or a replay or saved game with this limit. The limit of any other game is 3,400 units. Most units of such a game are not in the table: their pointers are addresses from `0x6283E8`, after the end of the table, and these units cannot be read or written.
 
 To visit the active units, start at the pointer in `0x628430` and continue with the field `0x04` of each entry until it is 0. For the units of one player, start at that player's pointer from `0x6283F8` and continue with the field `0x6C`. An entry that is in none of these lists can contain the values of an earlier unit.
 

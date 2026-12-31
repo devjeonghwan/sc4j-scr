@@ -143,8 +143,8 @@ final class ScrControlApi implements ScriptConsoleApi {
         return pattern;
     }
 
-    private static @NotNull ScriptRefusalException newNoGameException() {
-        return ScriptRefusalException.newError("No game is loaded.").setProperty(CODE_PROPERTY, NO_GAME_CODE);
+    private static @NotNull ScriptRefusalException newNoGameException(@NotNull String message) {
+        return ScriptRefusalException.newError(message).setProperty(CODE_PROPERTY, NO_GAME_CODE);
     }
 
     /**
@@ -301,7 +301,7 @@ final class ScrControlApi implements ScriptConsoleApi {
             ClientSession session = this.games.findSession();
 
             if (session == null) {
-                throw newNoGameException();
+                throw newNoGameException("No game is loaded.");
             }
 
             try {
@@ -317,7 +317,7 @@ final class ScrControlApi implements ScriptConsoleApi {
             ClientSession session = this.games.findUnendedSession();
 
             if (session == null) {
-                throw newNoGameException();
+                throw newNoGameException("No game runs, or the running game has ended.");
             }
 
             try {
@@ -344,7 +344,7 @@ final class ScrControlApi implements ScriptConsoleApi {
             }
 
             if (session == null) {
-                throw newNoGameException();
+                throw newNoGameException("No game runs.");
             }
 
             return function.apply(x, y, session.getCamera());

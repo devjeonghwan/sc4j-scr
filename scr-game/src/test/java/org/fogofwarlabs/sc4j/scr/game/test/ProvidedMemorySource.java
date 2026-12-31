@@ -54,7 +54,7 @@ public final class ProvidedMemorySource implements ScrGameExtension {
     }
 
     /**
-     * Tells whether the extension provides EUD memory to the simulation ({@link #createMemorySource}); it answers the same for every game, so
+     * Returns whether the extension provides EUD memory to the simulation ({@link #createMemorySource}). The result is the same for every game, so
      * the mod's game identity is known before any game starts.
      *
      * @return {@code true}

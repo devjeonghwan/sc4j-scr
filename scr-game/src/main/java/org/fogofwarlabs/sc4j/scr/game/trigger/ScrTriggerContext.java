@@ -1390,8 +1390,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * does, which changes the state of the game.
      *
      * @return the address space
-     * @throws UnsupportedOperationException if the game uses other {@link ScrTriggerSystem.ExtendedDeathsOperations} or cannot create the address
-     *                                       space
+     * @throws UnsupportedOperationException if the game uses other {@link ScrTriggerSystem.ExtendedDeathsOperations} or cannot create the space
      */
     public @NotNull ClassicAddressSpace requireAddressSpace() {
         if (ExtendedDeathsUtils.getExtendedDeathsOperations(this) instanceof ClassicAddressSpace space) {
