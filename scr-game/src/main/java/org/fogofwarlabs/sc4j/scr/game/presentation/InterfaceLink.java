@@ -127,10 +127,10 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
 
-        this.localPlayerIds     = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
-        this.localKeyStates     = new LocalKeyStates();
-        this.localInterface     = new LocalInterfaceState();
-        this.localView          = new LocalView();
+        this.localPlayerIds      = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
+        this.localKeyStates      = new LocalKeyStates();
+        this.localInterface      = new LocalInterfaceState();
+        this.localView           = new LocalView();
         this.localDisplay        = new LocalDisplay();
         this.drawnSpriteRows     = new DrawnSpriteRows();
         this.localSelection      = new HeadlessLocalSelection();

@@ -242,8 +242,8 @@ public final class ConsoleModel {
 
     /**
      * Sets the local player whose own local selection array is shown in live play (copies into the panel): it starts empty and
-     * changes only through the local selection input, the lifecycle removal of a unit and direct writes, never through executed
-     * selection commands.
+     * changes only through the local selection input, the lifecycle removal of a unit, direct writes and the correction after a repeated tick
+     * ({@link LocalSelection#correctSelection}), never through executed selection commands.
      *
      * @param player the local player, or {@code -1} to show the synchronized selection (replays, other players)
      */
@@ -365,7 +365,7 @@ public final class ConsoleModel {
 
         boolean local = this.localSelection || player == this.ownLocalPlayer && perspective == CommandCard.Perspective.PLAYER;
 
-        // A shown local selection array changes only through local selections, raw writes and the lifecycle removal of a unit.
+        // A shown local selection array changes only through local selections, raw writes, removals and corrections.
         if (!local && perspective == CommandCard.Perspective.NATIVE_REPLAY) {
             Unit[] previous = this.copySelection();
 

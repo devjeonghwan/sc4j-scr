@@ -2436,6 +2436,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return;
         }
 
+        ScrSessionLoop loop = this.sessionLoop;
+
+        if (loop != null) {
+            loop.onTurnSent(turn);
+        }
+
         org.fogofwarlabs.sc4j.engine.player.Player player = state.getEngineGame().getPlayer(this.localSlot);
 
         ReplayCommandUtils.walk(turn, 0, turn.length, (data, offset, length) -> {

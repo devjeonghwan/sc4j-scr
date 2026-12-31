@@ -71,7 +71,7 @@ public final class SavedGameStartUtils {
      * <p>
      * The options a map can write while the game runs become ones the game can start with: a victory condition without a trigger resource for the
      * subtype value becomes none, and the teams option is set only for a multiplayer game of a team game type ({@link GameTemplate#isTeamType}),
-     * since a map can write both the option and the team leaders of the file. The load applies the saved options after the start
+     * since a map of another game type can write both the option and the team leaders of the file. The load applies the saved options after the start
      * ({@link SaveGameUtils#read}).
      *
      * @param file the saved game

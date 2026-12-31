@@ -603,6 +603,15 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
+     * Notes a turn of the local player that the live game sent for the correction of the selection ({@link SelectionCorrection#onTurnSent}).
+     *
+     * @param turn the turn bytes
+     */
+    void onTurnSent(byte @NotNull [] turn) {
+        this.game.getInterfaceLink().getSelectionCorrection().onTurnSent(countSelectionCommands(turn));
+    }
+
+    /**
      * Holds an action that the run of the tick whose command point runs asked for, such as the write of a captured saved game, until the session
      * confirms the tick; a confirmed tick that runs again from an earlier snapshot holds none, since its first confirmed run ran it.
      *

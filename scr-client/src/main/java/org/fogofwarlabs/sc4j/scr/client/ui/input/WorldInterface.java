@@ -242,16 +242,17 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         /**
-         * Sends a right click ({@code 0x60}) at the pressed point and records its marker; a local selection sends nothing.
+         * Sends a right click ({@code 0x60}) at the pressed point and records its marker, if the shown unit takes the commands of the player
+         * ({@link #isCommanded}).
          *
          * @param issuer the map input's issuer, which submits the right click
          * @param target the pressed point and the unit picked there
          * @param queued whether Shift is held
-         * @return {@code true} if the right click was sent, {@code false} for a local selection
+         * @return {@code true} if the right click was sent, {@code false} otherwise
          */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
-            if (target == null || WorldInterface.this.console.isLocalSelection()) {
+            if (target == null || !WorldInterface.this.isCommanded(WorldInterface.this.console.getPanelSelection().getActiveUnit())) {
                 return false;
             }
 
@@ -1308,6 +1309,17 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
+     * Tests whether a shown unit takes the commands of the player whose console is shown: the player owns it and no local-only selection of the
+     * replay viewer shows it.
+     *
+     * @param unit the first shown unit, or {@code null} for an empty selection
+     * @return {@code true} if the unit takes the player's commands, {@code false} otherwise
+     */
+    private boolean isCommanded(@Nullable Unit unit) {
+        return unit != null && unit.getOwnerIndex() == this.console.getPlayer() && (this.executesCommands || !this.console.isLocalSelection());
+    }
+
+    /**
      * Sends a minimap right click: command {@code 0x60} at the clicked minimap pixel's map point with no unit target (unit type
      * {@link CommandInput#NO_UNIT_TYPE}), queued with Shift, then the acknowledgement and the move marker.
      *
@@ -1317,9 +1329,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the click
      */
     public @NotNull CommandInput.Result handleMinimapRightClick(int mapX, int mapY, boolean queued) {
-        Unit first = this.console.getPanelSelection().getActiveUnit();
-
-        if (!this.executesCommands || first == null || first.getOwnerIndex() != this.console.getPlayer() || this.console.isLocalSelection()) {
+        if (!this.executesCommands || !this.isCommanded(this.console.getPanelSelection().getActiveUnit())) {
             return CommandInput.Result.IGNORED;
         }
 
@@ -1437,7 +1447,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             // An assign or add operation forgets the last recall.
             this.lastRecalledGroup = NO_GROUP;
 
-            if (this.console.getSelection().getCount() == 0 || this.console.isLocalSelection()) {
+            if (!this.isCommanded(this.console.getSelection().getUnit(0))) {
                 return CommandInput.Result.IGNORED;
             }
 
@@ -1718,8 +1728,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * the player's units, or a selection command sends the local ones. Called after a tick when a comparison is ready
      * ({@link SelectionCorrection#isReady()}).
      * <p>
-     * A command removes the units the local selection lacks while a group is left, and otherwise selects the local units. Units of another player in
-     * the local selection stay, since no command selects them. No sound plays. The replay viewer does nothing.
+     * A command removes the units the local selection lacks while a group is left, and otherwise selects the local units. A selected unit of another
+     * player keeps the units shown with it. No sound plays. The replay viewer does nothing.
      *
      * @param slot          the slot of the local player's selection
      * @param commandUnsent whether the local selection has the result of a command that was not sent
@@ -1735,11 +1745,6 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         List<Unit> shown = this.getLeadingUnits();
-
-        if (!shown.isEmpty() && shown.getFirst().getOwnerIndex() != this.console.getCommandPlayer()) {
-            return;
-        }
-
         List<Unit> selected = new ArrayList<>();
 
         for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
@@ -1752,6 +1757,11 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
         // A recall may store the units in another order than the local selection.
         if (new HashSet<>(selected).equals(new HashSet<>(shown))) {
+            return;
+        }
+
+        // The local selection also shows the second unit hatched from another player's egg, which no command selects.
+        if (!shown.isEmpty() && shown.getFirst().getOwnerIndex() != this.console.getCommandPlayer() && selected.contains(shown.getFirst())) {
             return;
         }
 

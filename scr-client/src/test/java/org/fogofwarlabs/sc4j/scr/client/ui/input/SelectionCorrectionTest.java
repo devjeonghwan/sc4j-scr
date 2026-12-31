@@ -103,11 +103,12 @@ final class SelectionCorrectionTest {
             /**
              * Changes the unit.
              *
-             * @param game the game
-             * @param unit the unit
+             * @param game        the game
+             * @param unit        the unit
+             * @param otherPlayer the player of the other peer
              */
             @Override
-            void apply(@NotNull Game game, @NotNull Unit unit) {
+            void apply(@NotNull Game game, @NotNull Unit unit, int otherPlayer) {
                 game.getUnitSpells().applyLockdown(unit, RunningGameScenario.INSTRUCTION_LIMIT);
             }
         },
@@ -115,22 +116,37 @@ final class SelectionCorrectionTest {
             /**
              * Changes the unit.
              *
-             * @param game the game
-             * @param unit the unit
+             * @param game        the game
+             * @param unit        the unit
+             * @param otherPlayer the player of the other peer
              */
             @Override
-            void apply(@NotNull Game game, @NotNull Unit unit) {
+            void apply(@NotNull Game game, @NotNull Unit unit, int otherPlayer) {
                 game.getUnitLifecycle().kill(unit, RunningGameScenario.INSTRUCTION_LIMIT);
+            }
+        },
+        GIFT {
+            /**
+             * Changes the unit.
+             *
+             * @param game        the game
+             * @param unit        the unit
+             * @param otherPlayer the player of the other peer
+             */
+            @Override
+            void apply(@NotNull Game game, @NotNull Unit unit, int otherPlayer) {
+                game.getUnitOwnership().giveUnit(unit, otherPlayer, RunningGameScenario.INSTRUCTION_LIMIT);
             }
         };
 
         /**
          * Changes the unit.
          *
-         * @param game the game
-         * @param unit the unit
+         * @param game        the game
+         * @param unit        the unit
+         * @param otherPlayer the player of the other peer
          */
-        abstract void apply(@NotNull Game game, @NotNull Unit unit);
+        abstract void apply(@NotNull Game game, @NotNull Unit unit, int otherPlayer);
     }
 
     /**
@@ -257,7 +273,7 @@ final class SelectionCorrectionTest {
             scope.beginCommandDispatch();
 
             try {
-                this.change.apply(game, RunningGameScenario.findSelectableUnits(game, leadingPlayer)[0]);
+                this.change.apply(game, RunningGameScenario.findSelectableUnits(game, leadingPlayer)[0], commandingPlayer);
             } finally {
                 scope.endCommandDispatch();
             }
@@ -423,6 +439,19 @@ final class SelectionCorrectionTest {
 
             scenario.assertSelectedFrom(1);
             Assertions.assertEquals(List.of(ReplayCommandIds.SELECT_121, ReplayCommandIds.SELECT_121), scenario.findSelectionCommands());
+            scenario.session.assertSameEnd();
+        }
+    }
+
+    @Test
+    void a_recalled_first_unit_that_the_repeated_tick_gives_away_leaves_the_local_selection() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            CorrectionScenario scenario = new CorrectionScenario(gameData, allied -> allied, UnitChange.GIFT);
+
+            scenario.assignGroup();
+            scenario.play(scenario::recallGroup);
+
+            scenario.assertSelectedFrom(1);
             scenario.session.assertSameEnd();
         }
     }

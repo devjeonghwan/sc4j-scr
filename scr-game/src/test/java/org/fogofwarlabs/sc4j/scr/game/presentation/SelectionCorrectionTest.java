@@ -139,4 +139,27 @@ final class SelectionCorrectionTest {
 
         Assertions.assertFalse(this.correction.isReady());
     }
+
+    @Test
+    void a_command_that_a_map_wrote_into_the_sent_turn_counts_as_sent() {
+        this.correction.onCommand(false);
+        this.correction.onCommand(true);
+        this.correction.onTurnSent(2);
+        this.correction.onExecution(1);
+
+        Assertions.assertFalse(this.correction.isReady());
+
+        this.correction.onExecution(1);
+
+        Assertions.assertTrue(this.correction.isReady());
+    }
+
+    @Test
+    void a_command_that_a_map_cut_from_the_sent_turn_does_not_count() {
+        this.correction.onCommand(false);
+        this.correction.onCommand(true);
+        this.correction.onTurnSent(0);
+
+        Assertions.assertTrue(this.correction.isReady());
+    }
 }

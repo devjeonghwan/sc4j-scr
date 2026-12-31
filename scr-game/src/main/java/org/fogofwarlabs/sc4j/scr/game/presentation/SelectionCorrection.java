@@ -20,6 +20,10 @@ import java.io.IOException;
  */
 public final class SelectionCorrection implements LocalSnapshotContributor {
     private long sentCommands;
+    /**
+     * The number of the sent commands that wait in the outgoing turn.
+     */
+    private int queuedCommands;
     private long executedCommands;
     private boolean due;
     private boolean commandUnsent;
@@ -29,6 +33,7 @@ public final class SelectionCorrection implements LocalSnapshotContributor {
      */
     public SelectionCorrection() {
         this.sentCommands     = 0L;
+        this.queuedCommands   = 0;
         this.executedCommands = 0L;
         this.due              = false;
         this.commandUnsent    = false;
@@ -57,10 +62,21 @@ public final class SelectionCorrection implements LocalSnapshotContributor {
     public void onCommand(boolean sent) {
         if (sent) {
             this.sentCommands++;
+            this.queuedCommands++;
         } else {
             this.due           = true;
             this.commandUnsent = true;
         }
+    }
+
+    /**
+     * Notes that the outgoing turn was sent. A map can write the turn, so it may hold other commands than the noted ones.
+     *
+     * @param count the number of selection commands in the sent turn
+     */
+    public void onTurnSent(int count) {
+        this.sentCommands   += count - this.queuedCommands;
+        this.queuedCommands = 0;
     }
 
     /**
