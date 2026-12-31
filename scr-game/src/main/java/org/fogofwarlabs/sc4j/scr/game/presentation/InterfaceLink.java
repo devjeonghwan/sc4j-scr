@@ -64,6 +64,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     private final @NotNull LocalDisplay localDisplay;
     private final @NotNull DrawnSpriteRows drawnSpriteRows;
     private @NotNull LocalSelection localSelection;
+    private final @NotNull SelectionCorrection selectionCorrection;
     private @NotNull LocalInterfaceMode localInterfaceMode;
 
     /**
@@ -130,10 +131,11 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localKeyStates     = new LocalKeyStates();
         this.localInterface     = new LocalInterfaceState();
         this.localView          = new LocalView();
-        this.localDisplay       = new LocalDisplay();
-        this.drawnSpriteRows    = new DrawnSpriteRows();
-        this.localSelection     = new HeadlessLocalSelection();
-        this.localInterfaceMode = LocalInterfaceMode.NONE;
+        this.localDisplay        = new LocalDisplay();
+        this.drawnSpriteRows     = new DrawnSpriteRows();
+        this.localSelection      = new HeadlessLocalSelection();
+        this.selectionCorrection = new SelectionCorrection();
+        this.localInterfaceMode  = LocalInterfaceMode.NONE;
 
         this.outgoingTurn     = null;
         this.latencyTurns     = UNSUPPLIED;
@@ -272,6 +274,13 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @NotNull LocalSelection getLocalSelection() {
         return this.localSelection;
+    }
+
+    /**
+     * @return the state that decides when the local selection is compared with the player's selection after a restore
+     */
+    public @NotNull SelectionCorrection getSelectionCorrection() {
+        return this.selectionCorrection;
     }
 
     /**
@@ -666,8 +675,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
      * Writes the player IDs of the local machine ({@link LocalPlayerIds#writeLocalSnapshot}), the message lines
-     * ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface values the ticks write
-     * ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
+     * ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the state of the selection correction
+     * ({@link SelectionCorrection#writeLocalSnapshot}), the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and
+     * the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -680,6 +690,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
             writer.writeInt(this.localSelection.getSelectedPoolIndex(position));
         }
 
+        this.selectionCorrection.writeLocalSnapshot(writer);
         this.localInterface.writeLocalSnapshot(writer);
         this.statTextOverrides.writeLocalSnapshot(writer);
     }
@@ -699,6 +710,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
             this.localSelection.setSelectedPoolIndexRaw(position, reader.readInt());
         }
 
+        this.selectionCorrection.readLocalSnapshot(reader);
         this.localInterface.readLocalSnapshot(reader);
         this.statTextOverrides.readLocalSnapshot(reader);
     }

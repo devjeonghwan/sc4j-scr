@@ -655,6 +655,10 @@ final class LiveGameNetworkTest {
             game.getPlayerTable().requirePlayer(live.getLocalPlayer()).setVictoryState(Player.VICTORY_STATE_VICTORY);
 
             Assertions.assertEquals(LocalResult.VICTORY, live.findLocalResult(game));
+
+            game.getInterfaceLink().getLocalPlayerIds().setLocalPlayer(scenario.getLiveGame(1).getLocalPlayer());
+
+            Assertions.assertEquals(LocalResult.VICTORY, live.findLocalResult(game), "a map that changes the local player keeps the result");
         }
     }
 }

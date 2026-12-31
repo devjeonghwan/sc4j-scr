@@ -22,6 +22,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.SelectionCorrection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -227,6 +229,33 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         return marked[0];
     }
 
+    /**
+     * Tests whether a command is a selection or hotkey command.
+     */
+    private static boolean isSelectionCommand(int typeId) {
+        return switch (typeId) {
+            case ReplayCommandIds.SELECT, ReplayCommandIds.SELECT_ADD, ReplayCommandIds.SELECT_REMOVE,
+                 ReplayCommandIds.SELECT_121, ReplayCommandIds.SELECT_ADD_121, ReplayCommandIds.SELECT_REMOVE_121,
+                 ReplayCommandIds.HOTKEY -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Counts the selection and hotkey commands of a held turn.
+     */
+    private static int countSelectionCommands(byte @NotNull [] turn) {
+        int[] count = new int[1];
+
+        ReplayCommandUtils.walk(turn, 0, turn.length, (data, offset, length) -> {
+            if (isSelectionCommand(Byte.toUnsignedInt(data[offset]))) {
+                count[0]++;
+            }
+        });
+
+        return count[0];
+    }
+
     private final @NotNull LiveGame liveGame;
     private final @NotNull ReplaySession replaySession;
     private final @NotNull Game game;
@@ -380,14 +409,25 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
-     * Notes the frames completed after the tick; those of a recorded tick that wait for its run go to the replay
-     * ({@link LiveGame#recordConfirmedFrames}).
+     * After a first run, corrects the local player's selection ({@link LocalSelection#correctSelection}) when a comparison is ready
+     * ({@link SelectionCorrection#isReady()}). Then notes the frames completed after the tick; those of a recorded tick that wait for its run go to
+     * the replay ({@link LiveGame#recordConfirmedFrames}).
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
      */
     @Override
     public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        SelectionCorrection correction = this.game.getInterfaceLink().getSelectionCorrection();
+
+        if (!this.simulation.isRerun() && correction.isReady()) {
+            boolean commandUnsent = correction.isCommandUnsent();
+
+            correction.complete();
+
+            this.game.getInterfaceLink().getLocalSelection().correctSelection(this.liveGame.getLocalSlot(), commandUnsent);
+        }
+
         int frames = this.game.getCurrentFrame();
 
         if (this.framesPending && tick == this.firstEndTick - 1) {
@@ -551,6 +591,18 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
+     * Notes a command of the local player that the live game queued ({@link LiveGame#submit}) for the correction of the selection
+     * ({@link SelectionCorrection#onCommand}). The command of a repeated tick is not sent.
+     *
+     * @param typeId the command type byte
+     */
+    void onCommandQueued(int typeId) {
+        if (isSelectionCommand(typeId)) {
+            this.game.getInterfaceLink().getSelectionCorrection().onCommand(!this.isRerunning());
+        }
+    }
+
+    /**
      * Holds an action that the run of the tick whose command point runs asked for, such as the write of a captured saved game, until the session
      * confirms the tick; a confirmed tick that runs again from an earlier snapshot holds none, since its first confirmed run ran it.
      *
@@ -565,7 +617,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     /**
      * Records the departures of the logged ticks up to a tick, the players dropped at the previous turn step and the held commands as the turns
      * of a turn step, in native order, at the frame about to execute, and clears the commands: every present player sends a turn, also one
-     * without commands. Then drops the players whose turn was faulty ({@link #dropFaultyPlayers}).
+     * without commands. The local player's selection commands count as executed ({@link SelectionCorrection#onExecution}). Then drops the players
+     * whose turn was faulty ({@link #dropFaultyPlayers}).
      */
     private void recordTurnStep(int tick) {
         List<PeerTurn> turns = new ArrayList<>();
@@ -589,6 +642,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
 
                 if (this.present[playerId] && isMarkedTurn(turn)) {
                     faulty.add(playerId);
+                }
+
+                if (playerId == this.peerIds.getLocalPlayerId()) {
+                    this.game.getInterfaceLink().getSelectionCorrection().onExecution(countSelectionCommands(turn));
                 }
             }
 

@@ -145,4 +145,17 @@ public interface LocalSelection {
     default void removeUnitWithCommand(@NotNull Unit unit) {
         this.removeUnit(unit);
     }
+
+    /**
+     * Makes the local selection and the local player's {@link UnitSelection} hold the same units, when they do not: the local selection takes over
+     * the player's units, or a selection command sends the local ones. Called after a tick when a comparison is ready
+     * ({@link SelectionCorrection#isReady()}).
+     * <p>
+     * The default implementation does nothing.
+     *
+     * @param slot          the slot of the local player's selection
+     * @param commandUnsent whether the local selection has the result of a command that was not sent
+     */
+    default void correctSelection(int slot, boolean commandUnsent) {
+    }
 }

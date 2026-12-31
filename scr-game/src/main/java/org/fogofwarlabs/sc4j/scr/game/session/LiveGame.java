@@ -1341,7 +1341,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         command[0] = (byte) typeId;
         System.arraycopy(payload, 0, command, 1, payload.length);
 
-        return this.outgoingTurn.queue(command);
+        boolean queued = this.outgoingTurn.queue(command);
+        ScrSessionLoop loop = this.sessionLoop;
+
+        if (queued && loop != null) {
+            loop.onCommandQueued(typeId);
+        }
+
+        return queued;
     }
 
     /**
@@ -2773,7 +2780,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Finds the result of the game for the local player ({@link LocalResult#decide}).
+     * Finds the result of the game for the local player ({@link LocalResult#decide}), whose slot ({@link #getLocalPlayer()}) stays the same when
+     * the map changes the local player IDs of the interface.
      * <p>
      * The result of the last drop ({@link GameContext#getDisconnectResult()}) does not count in a multiplayer game that has a single human player
      * or uses the map settings.
@@ -2782,8 +2790,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the local result
      */
     public @NotNull LocalResult findLocalResult(@NotNull Game game) {
-        int localPlayer = game.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
-        Player player = localPlayer >= 0 && localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS ? game.getPlayerTable().getPlayer(localPlayer) : null;
+        Player player = this.localPlayer < PlayerTable.PLAYABLE_PLAYER_SLOTS ? game.getPlayerTable().getPlayer(this.localPlayer) : null;
         int victoryState = player == null ? Player.VICTORY_STATE_NONE : player.getVictoryState();
         int disconnectResult = this.isDropCounted(game) ? game.getGameContext().getDisconnectResult() : 0;
 

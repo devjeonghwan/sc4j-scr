@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
@@ -124,6 +125,22 @@ public final class ConsoleModel {
     }
 
     /**
+     * Returns the player whose units the local player commands. In live play it is the local player of the game at the time of the call
+     * ({@link LocalPlayerIds#getLocalPlayer()}), which a tick may change before the next update shows it.
+     *
+     * @return the local player of the game in live play, or the player whose console is shown otherwise
+     */
+    public int getCommandPlayer() {
+        if (this.ownLocalPlayer == NO_OWN_LOCAL_PLAYER) {
+            return this.player;
+        }
+
+        int localPlayer = this.presentation.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
+
+        return localPlayer == LocalPlayerIds.NONE ? this.player : localPlayer;
+    }
+
+    /**
      * @return the player's race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
      */
     public int getRace() {
@@ -205,7 +222,8 @@ public final class ConsoleModel {
     /**
      * Sets one local selection slot without issuing a command or playing a sound; an unallocated pool slot leaves the slot empty. The panels
      * show it after the next refresh that the local interface state asks to copy the selection
-     * ({@link LocalInterfaceState#requestSelectionRefresh}).
+     * ({@link LocalInterfaceState#requestSelectionRefresh}). Without an own local selection ({@link #setOwnLocalSelection}) the slots become a
+     * local-only selection.
      *
      * @param position  the slot from {@code 0} through {@code 11}
      * @param poolIndex the pool slot to store, or {@code 0}
@@ -216,8 +234,10 @@ public final class ConsoleModel {
 
         this.selection.setSlot(this.player, position, unit);
 
-        this.localSelection   = true;
-        this.pendingSelection = false;
+        if (this.ownLocalPlayer == NO_OWN_LOCAL_PLAYER) {
+            this.localSelection   = true;
+            this.pendingSelection = false;
+        }
     }
 
     /**

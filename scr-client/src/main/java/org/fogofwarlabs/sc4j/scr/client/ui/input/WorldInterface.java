@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.SelectionCorrection;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -41,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -1456,7 +1458,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     /**
      * Recalls a control group: the group's live, shown own units (multi-selectable ones unless the group holds a single unit) are selected locally
      * with the selection sound, targeting and placement end, and command {@code 0x13} type {@code 1} is sent. A second recall within
-     * {@link #DOUBLE_RECALL_MILLISECONDS} milliseconds centers the camera.
+     * {@link #DOUBLE_RECALL_MILLISECONDS} milliseconds centers the camera. A group without such a unit changes and sends nothing.
      *
      * @param group the control group or selection history group
      * @param now   a monotonic clock in milliseconds
@@ -1465,19 +1467,18 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private @NotNull CommandInput.Result recallGroup(int group, long now) {
         List<Unit> units = this.getGroupUnits(group, false);
 
+        if (units.isEmpty()) {
+            return CommandInput.Result.IGNORED;
+        }
+
         this.cancelMode();
 
-        if (!units.isEmpty() && this.responses != null) {
+        if (this.responses != null) {
             this.responses.respondToSelection(units);
         }
 
         // Selects the recalled units locally before the command goes out.
-        if (units.isEmpty()) {
-            this.console.followSynchronizedSelection();
-        } else {
-            this.console.showPendingSelection(units.toArray(new Unit[0]));
-        }
-
+        this.console.showPendingSelection(units.toArray(new Unit[0]));
         this.issuer.submit(this.hotkeyType, new ReplayHotkeyCommand(CONTROL_GROUP_RECALL, group));
 
         if (group == this.lastRecalledGroup && now - this.lastRecallTime < DOUBLE_RECALL_MILLISECONDS) {
@@ -1713,6 +1714,58 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
+     * Makes the local selection and the local player's {@link UnitSelection} hold the same units, when they do not: the local selection takes over
+     * the player's units, or a selection command sends the local ones. Called after a tick when a comparison is ready
+     * ({@link SelectionCorrection#isReady()}).
+     * <p>
+     * A command removes the units the local selection lacks while a group is left, and otherwise selects the local units. Units of another player in
+     * the local selection stay, since no command selects them. No sound plays. The replay viewer does nothing.
+     *
+     * @param slot          the slot of the local player's selection
+     * @param commandUnsent whether the local selection has the result of a command that was not sent
+     */
+    @Override
+    public void correctSelection(int slot, boolean commandUnsent) {
+        ScrGameView view = this.console.getView();
+        UnitSelection selections = view.getSelection();
+        UnitPool pool = view.getUnitSystem().getUnitPool();
+
+        if (!this.executesCommands || selections == null || pool == null) {
+            return;
+        }
+
+        List<Unit> shown = this.getLeadingUnits();
+
+        if (!shown.isEmpty() && shown.getFirst().getOwnerIndex() != this.console.getCommandPlayer()) {
+            return;
+        }
+
+        List<Unit> selected = new ArrayList<>();
+
+        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
+            int poolIndex = selections.getSelectedPoolIndexRaw(slot, position);
+
+            if (poolIndex != 0) {
+                selected.add(pool.getUnit(poolIndex));
+            }
+        }
+
+        // A recall may store the units in another order than the local selection.
+        if (new HashSet<>(selected).equals(new HashSet<>(shown))) {
+            return;
+        }
+
+        if (!commandUnsent) {
+            this.console.showPendingSelection(selected.toArray(new Unit[0]));
+        } else if (shown.size() > 1 && selected.containsAll(shown)) {
+            selected.removeAll(shown);
+            this.sendSelection(ReplayCommandIds.SELECT_REMOVE_121, selected, pool);
+        } else {
+            this.sendSelection(ReplayCommandIds.SELECT_121, shown, pool);
+        }
+    }
+
+    /**
      * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
      * building type ({@link UnitOrderEligibility#canPlace} for the local player), also when there is no active unit. Nothing happens outside
      * placement.
@@ -1777,7 +1830,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
         chosen.add(second);
 
-        if (egg.getOwnerIndex() != this.console.getPlayer()) {
+        if (egg.getOwnerIndex() != this.console.getCommandPlayer()) {
             // Another player's egg shown in the local array: the array takes both units; no command selects them.
             this.console.showLocalSelection(chosen.toArray(new Unit[0]));
 
@@ -1899,7 +1952,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         Unit first = chosen.getFirst();
         UnitPool pool = this.console.getView().getUnitSystem().getUnitPool();
 
-        if (first.getOwnerIndex() != this.console.getPlayer() || pool == null) {
+        if (first.getOwnerIndex() != this.console.getCommandPlayer() || pool == null) {
             this.console.showLocalSelection(first);
 
             if (sound && this.responses != null) {
@@ -1979,20 +2032,10 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the removal, {@link CommandInput.Result#IGNORED} if the unit is not selected
      */
     private @NotNull CommandInput.Result submitRemoval(@NotNull Unit unit) {
-        InterfaceSelection selection = this.console.getSelection();
         UnitPool pool = this.console.getView().getUnitSystem().getUnitPool();
-        List<Unit> kept = new ArrayList<>();
-        int count = 0;
+        List<Unit> kept = this.getLeadingUnits();
 
-        while (count < InterfaceSelection.CAPACITY && selection.getUnit(count) != null) {
-            Unit selected = selection.getUnit(count++);
-
-            if (selected != unit) {
-                kept.add(selected);
-            }
-        }
-
-        if (pool == null || kept.size() == count) {
+        if (pool == null || !kept.removeIf(selected -> selected == unit)) {
             return CommandInput.Result.IGNORED;
         }
 
@@ -2005,6 +2048,26 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         return CommandInput.Result.COMMAND;
+    }
+
+    /**
+     * @return the units before the first empty slot of the local selection, in slot order
+     */
+    private @NotNull List<Unit> getLeadingUnits() {
+        InterfaceSelection selection = this.console.getSelection();
+        List<Unit> units = new ArrayList<>();
+
+        for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
+            Unit unit = selection.getUnit(slot);
+
+            if (unit == null) {
+                break;
+            }
+
+            units.add(unit);
+        }
+
+        return units;
     }
 
     /**

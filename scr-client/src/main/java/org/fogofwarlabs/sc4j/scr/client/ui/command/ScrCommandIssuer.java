@@ -17,9 +17,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Issues the commands of the SC:R game interface as an engine {@link CommandIssuer}: the native command types of a command registry
- * ({@link #getCommandType}), submitted for the player whose console is shown. The steps from input to command are those of one engine
- * {@link StandardCommandIssuer} over the console's selection, the interface mode's targeting and the SC:R picker. The standard issuer asks for
- * the shown player at each use, so it follows the console when the console shows another player (a replay viewer switching players).
+ * ({@link #getCommandType}), submitted for the console's command player ({@link ConsoleModel#getCommandPlayer()}). The steps from input to command
+ * are those of one engine {@link StandardCommandIssuer} over the console's selection, the interface mode's targeting and the SC:R picker. The
+ * standard issuer asks for the player at each use, so it follows a change of the local player and a console that shows another player (a replay
+ * viewer switching players).
  * <p>
  * The command card, the map clicks, the hotkeys, the minimap pings and the selections submit through it; the sink decides where the commands
  * go (the outgoing turn of a live game, the replay viewer's refusal).
@@ -33,7 +34,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
     /**
      * Creates a {@link ScrCommandIssuer} instance without a default action.
      *
-     * @param console      the console whose shown player issues, whose selection the commands are for and whose mode holds the pending action
+     * @param console      the console whose command player issues, whose selection the commands are for and whose mode holds the pending action
      * @param sink         the receiver of the commands
      * @param commandTypes the native command types by type byte
      * @param picker       the finder of the target the player points at
@@ -55,11 +56,12 @@ public final class ScrCommandIssuer implements CommandIssuer {
 
     /**
      * @return the local player who issues the commands, or {@code null} for an observer
-     * @implSpec The engine player of the console's shown player slot, or {@code null} if the game has no player in the slot.
+     * @implSpec The engine player of the console's command player ({@link ConsoleModel#getCommandPlayer()}), or {@code null} if the game has no
+     *         player in the slot.
      */
     @Override
     public @Nullable Player findPlayer() {
-        return this.console.getView().findPlayer(this.console.getPlayer());
+        return this.console.getView().findPlayer(this.console.getCommandPlayer());
     }
 
     /**

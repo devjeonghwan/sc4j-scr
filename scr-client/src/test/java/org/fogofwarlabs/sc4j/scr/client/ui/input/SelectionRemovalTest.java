@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -68,6 +69,8 @@ final class SelectionRemovalTest {
 
     private static final int CENTER_DIVISOR = 2;
 
+    private static final int CONTROL_GROUP = 5;
+
     /**
      * The comparison mask of a player slot that sees no tile of the map.
      */
@@ -112,6 +115,7 @@ final class SelectionRemovalTest {
         private void stepFrames(int frames) {
             for (int frame = 0; frame < frames; frame++) {
                 this.session.stepFrame(false);
+                this.console.changeOwnLocalPlayer(this.session.getLocalPlayer());
                 this.console.update(this.session.getLocalPlayer(), CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             }
         }
@@ -300,6 +304,61 @@ final class SelectionRemovalTest {
             melee.stepFrames(COMMAND_FRAMES);
 
             melee.assertSelected(second);
+        }
+    }
+
+    @Test
+    void a_unit_should_leave_the_selected_group_in_the_tick_that_changes_the_local_player() throws IOException {
+        try (MeleeInterface melee = new MeleeInterface()) {
+            int player = melee.session.getLocalPlayer();
+            Unit first = melee.createUnit(ScrUnitIds.TERRAN_VULTURE, player, FIRST_UNIT_OFFSET_X, UNIT_OFFSET_Y);
+            Unit second = melee.createUnit(ScrUnitIds.TERRAN_VULTURE, player, SECOND_UNIT_OFFSET_X, UNIT_OFFSET_Y);
+            LocalPlayerIds localPlayerIds = melee.game.getInterfaceLink().getLocalPlayerIds();
+
+            melee.select(first, second);
+            localPlayerIds.setLocalPlayer(1 - player);
+            melee.stepFrames(1);
+            melee.run(() -> {
+                localPlayerIds.setLocalPlayer(player);
+                melee.world.removeUnitWithCommand(first);
+            });
+            melee.stepFrames(COMMAND_FRAMES);
+
+            melee.assertSelected(second);
+        }
+    }
+
+    @Test
+    void a_recall_of_a_group_of_loaded_units_keeps_the_selection_and_the_group() throws IOException {
+        try (MeleeInterface melee = new MeleeInterface()) {
+            int player = melee.session.getLocalPlayer();
+            Unit dropship = melee.createUnit(ScrUnitIds.TERRAN_DROPSHIP, player, FIRST_UNIT_OFFSET_X, UNIT_OFFSET_Y);
+            Unit first = melee.createUnit(ScrUnitIds.TERRAN_MARINE, player, SECOND_UNIT_OFFSET_X, UNIT_OFFSET_Y);
+            Unit second = melee.createUnit(ScrUnitIds.TERRAN_MARINE, player, THIRD_UNIT_OFFSET_X, UNIT_OFFSET_Y);
+            UnitSelection selection = melee.game.requireSelection();
+
+            melee.select(first, second);
+
+            Assertions.assertEquals(CommandInput.Result.COMMAND, melee.world.handleControlGroupKey(CONTROL_GROUP, true, false, false, 0L));
+
+            melee.stepFrames(COMMAND_FRAMES);
+            melee.run(() -> {
+                melee.game.getUnitTransport().load(dropship, first, RunningGameScenario.INSTRUCTION_LIMIT);
+                melee.game.getUnitTransport().load(dropship, second, RunningGameScenario.INSTRUCTION_LIMIT);
+            });
+            melee.select(dropship);
+
+            int firstHandle = selection.getControlGroupHandle(player, CONTROL_GROUP, 0);
+            int secondHandle = selection.getControlGroupHandle(player, CONTROL_GROUP, 1);
+
+            Assertions.assertEquals(CommandInput.Result.IGNORED, melee.world.handleControlGroupKey(CONTROL_GROUP, false, false, false, 0L));
+
+            melee.stepFrames(COMMAND_FRAMES);
+
+            melee.assertSelected(dropship);
+            Assertions.assertNotEquals(0, secondHandle, "the group holds both units");
+            Assertions.assertEquals(firstHandle, selection.getControlGroupHandle(player, CONTROL_GROUP, 0));
+            Assertions.assertEquals(secondHandle, selection.getControlGroupHandle(player, CONTROL_GROUP, 1));
         }
     }
 
