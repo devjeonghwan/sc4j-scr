@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -23,7 +22,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Checks waiting player lines, countdown visibility, drop eligibility by the waiting state rather than the countdown, local waiting stamps
+ * Checks waiting player lines, countdown visibility, drop eligibility by the waiting state rather than the countdown
  * and the presses that go to the plugins.
  */
 final class NetworkWaitDialogTest {
@@ -55,10 +54,6 @@ final class NetworkWaitDialogTest {
     private static final int NOT_WAITING = -1;
     private static final int WAIT_SECONDS = 45;
     private static final int AUTOMATIC_DROP_SECONDS = 58;
-    private static final int OPEN_CLOCK = 1000;
-    private static final int WAIT_CLOCK = 5000;
-    private static final int DROP_CLOCK = 50000;
-    private static final int CLOSE_CLOCK = 51000;
 
     /**
      * Creates the definition of {@code timeout.ui.json}: Drop ({@code 2}), the countdown ({@code -30}) and the twelve name lines.
@@ -88,13 +83,12 @@ final class NetworkWaitDialogTest {
     void update_should_show_waited_players_and_countdown_until_drop_is_allowed() {
         DialogDefinition definition = createTimeoutDialogDefinition();
         NetworkWaitDialog wait = new NetworkWaitDialog(definition);
-        LocalInterfaceState local = new LocalInterfaceState();
 
-        wait.update(NOT_WAITING, false, List.of(), local, OPEN_CLOCK);
+        wait.update(NOT_WAITING, false, List.of());
 
         Assertions.assertNull(wait.getOpenDialog());
 
-        wait.update(WAIT_SECONDS, false, List.of("Player B"), local, WAIT_CLOCK);
+        wait.update(WAIT_SECONDS, false, List.of("Player B"));
 
         ScrDialog dialog = wait.getOpenDialog();
 
@@ -112,28 +106,24 @@ final class NetworkWaitDialogTest {
 
         Assertions.assertNotNull(dropControl);
         Assertions.assertFalse(dialog.isEnabled(dropControl));
-        Assertions.assertEquals(WAIT_SECONDS, local.getStallCountdown());
 
-        wait.update(0, true, List.of("Player B"), local, DROP_CLOCK);
+        wait.update(0, true, List.of("Player B"));
 
         Assertions.assertFalse(dialog.isVisible(countdownControl));
         Assertions.assertTrue(dialog.isEnabled(dropControl));
 
-        // Closing stores the host clock in the waiting stamp.
-        wait.update(NOT_WAITING, false, List.of(), local, CLOSE_CLOCK);
+        wait.update(NOT_WAITING, false, List.of());
 
         Assertions.assertNull(wait.getOpenDialog());
-        Assertions.assertEquals(CLOSE_CLOCK, local.getStallStamp());
     }
 
     @Test
     void update_should_enable_drop_while_a_player_may_be_dropped_before_the_countdown_ends() {
         DialogDefinition definition = createTimeoutDialogDefinition();
         NetworkWaitDialog wait = new NetworkWaitDialog(definition);
-        LocalInterfaceState local = new LocalInterfaceState();
 
         // A disconnected player may be dropped at once while the countdown runs to its automatic drop.
-        wait.update(AUTOMATIC_DROP_SECONDS, true, List.of("Player B"), local, WAIT_CLOCK);
+        wait.update(AUTOMATIC_DROP_SECONDS, true, List.of("Player B"));
 
         ScrDialog dialog = wait.getOpenDialog();
         ControlDefinition countdownControl = definition.findControl(COUNTDOWN);
@@ -145,10 +135,9 @@ final class NetworkWaitDialogTest {
         Assertions.assertEquals("0:58", dialog.requireControl(COUNTDOWN).getReplacedText());
         Assertions.assertTrue(dialog.isVisible(countdownControl));
         Assertions.assertTrue(dialog.isEnabled(dropControl));
-        Assertions.assertEquals(AUTOMATIC_DROP_SECONDS, local.getStallCountdown());
 
         // A countdown at 0 without a player a person may drop keeps Drop Players disabled.
-        wait.update(0, false, List.of("Player B"), local, DROP_CLOCK);
+        wait.update(0, false, List.of("Player B"));
 
         Assertions.assertFalse(dialog.isVisible(countdownControl));
         Assertions.assertFalse(dialog.isEnabled(dropControl));

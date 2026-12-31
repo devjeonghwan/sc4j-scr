@@ -49,7 +49,7 @@ public final class PaletteAnimation {
     /**
      * The tileset index of Space Platform.
      */
-    private static final int SPACE_PLATFORM_TILESET = 1;
+    public static final int SPACE_PLATFORM_TILESET = 1;
     /**
      * The tileset index of Installation.
      */

@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InMemorySavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -198,22 +199,28 @@ final class LiveGameTest {
     private static final int RESTART_LOOP_LIMIT = 100;
 
     /**
-     * A waiting state with a fixed countdown, whose awaited participants have the connection states of a function.
+     * The host clock of the waiting dialog's stamps, and the time after which a dialog counts from its full countdown again, in milliseconds.
+     */
+    private static final int HOST_CLOCK = 500_000;
+    private static final int RESUME_MILLISECONDS = 120_000;
+
+    /**
+     * A waiting state with a countdown the test sets, whose awaited participants have the connection states of a function.
      */
     private static final class FixedWaitingState implements WaitingState {
         private final @NotNull List<@NotNull LockstepPeer> awaited;
-        private final long countdownMillis;
         private final @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections;
 
+        private long countdownMillis;
         private @NotNull WaitPolicy policy;
 
         private FixedWaitingState(@NotNull List<@NotNull LockstepPeer> awaited, long countdownMillis,
                                   @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
-            this.awaited         = awaited;
-            this.countdownMillis = countdownMillis;
-            this.connections     = connections;
+            this.awaited     = awaited;
+            this.connections = connections;
 
-            this.policy = WaitPolicy.NEVER_HOLDS;
+            this.countdownMillis = countdownMillis;
+            this.policy          = WaitPolicy.NEVER_HOLDS;
         }
 
         @Override
@@ -295,6 +302,61 @@ final class LiveGameTest {
 
         @Override
         public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return null;
+        }
+    }
+
+    /**
+     * A transport that receives one step's turns once and collects the players the game drops for faulty turns.
+     */
+    private static final class DroppingTransport implements LockstepTransport, PlayerDropTransport {
+        private final @NotNull List<@NotNull LockstepPeer> dropped;
+
+        private @Nullable List<@NotNull PeerTurn> turns;
+        private @NotNull List<@NotNull PeerDeparture> departures;
+
+        private DroppingTransport(@NotNull List<@NotNull PeerTurn> turns, @NotNull List<@NotNull PeerDeparture> departures) {
+            this.dropped = new ArrayList<>();
+
+            this.turns      = turns;
+            this.departures = departures;
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return TURNS_IN_TRANSIT;
+        }
+
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            List<PeerTurn> received = this.turns;
+
+            this.turns = null;
+
+            return received;
+        }
+
+        @Override
+        public @NotNull List<@NotNull PeerDeparture> takeDepartures() {
+            List<PeerDeparture> taken = this.departures;
+
+            this.departures = List.of();
+
+            return taken;
+        }
+
+        @Override
+        public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+            this.dropped.addAll(peers);
+        }
+
+        @Override
+        public @Nullable DisconnectResult takeDisconnectResult() {
             return null;
         }
     }
@@ -556,6 +618,11 @@ final class LiveGameTest {
         sink.submit(player, type, type.read(new CommandInput(payload)));
     }
 
+    private static byte @NotNull [] readStartCommand(byte @NotNull [] header) {
+        return Arrays.copyOfRange(header, ReplayHeaderBuilder.START_COMMAND_OFFSET,
+                                  ReplayHeaderBuilder.START_SLOTS_OFFSET + ReplayHeaderBuilder.START_SLOT_COUNT);
+    }
+
     private static byte @NotNull [] readTurn(@NotNull LiveGame game) {
         OutgoingTurnBuffer turn = game.getOutgoingTurn();
         byte[] bytes = new byte[turn.getLength()];
@@ -733,6 +800,45 @@ final class LiveGameTest {
 
     @RequiresInstallation
     @Test
+    void publish_wait_countdown_should_store_the_count_and_the_close_stamp_in_the_local_interface() throws IOException {
+        LiveGame live = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        FixedWaitingState waiting = new FixedWaitingState(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND,
+                                                          peer -> ConnectionState.CONNECTED);
+
+        live.attachNetwork(new AwaitingTransport(waiting), TURNS_IN_TRANSIT);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(live.getSetup().getMapData()), gameData,
+                                                                 live.getLocalPlayer(),
+                                                                 RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                 RunningGameScenario.INSTRUCTION_LIMIT);
+            LocalInterfaceState local = runtime.getGame().getInterfaceLink().getLocalInterface();
+
+            runtime.start(0);
+            runtime.getGame().getInterfaceLink().getMessageLines().setHostClock(() -> HOST_CLOCK);
+            live.startSession(runtime.getGame(), runtime.getFrameTiming());
+
+            Assertions.assertEquals(HOST_CLOCK - RESUME_MILLISECONDS, local.getStallStamp(), "the first dialog starts from the full countdown");
+
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(WAIT_COUNTDOWN, local.getStallCountdown());
+
+            waiting.countdownMillis = -1L;
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(HOST_CLOCK, local.getStallStamp());
+            Assertions.assertEquals(WAIT_COUNTDOWN, local.getStallCountdown(), "the closed dialog leaves its last count");
+
+            local.setStallStamp(0);
+            live.publishWaitCountdown();
+
+            Assertions.assertEquals(0, local.getStallStamp(), "without a wait nothing is stored");
+        }
+    }
+
+    @RequiresInstallation
+    @Test
     void request_restart_game_should_end_a_single_player_game_for_a_restart() throws IOException {
         byte[] mapData = readMapData();
         MeleeGameSetup setup = new MeleeGameSetup(mapData, HOST_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
@@ -793,6 +899,53 @@ final class LiveGameTest {
 
         Assertions.assertEquals(1, saved.size());
         Assertions.assertArrayEquals(cut, saved.get(0));
+    }
+
+    @Test
+    void is_faulty_turn_should_count_the_markers_among_the_executing_commands() {
+        byte[] sync = {ReplayCommandIds.SYNC, 0, 0, 0, 0, 0, 0};
+        byte[] twice = Arrays.copyOf(sync, sync.length + 1);
+        byte[] late = {ReplayCommandIds.STOP, 0, ReplayCommandIds.JOINED_GAME, ReplayCommandIds.KEEP_ALIVE};
+
+        twice[sync.length] = ReplayCommandIds.KEEP_ALIVE;
+
+        Assertions.assertFalse(LiveGame.isFaultyTurn(sync));
+        Assertions.assertFalse(LiveGame.isFaultyTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE}));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(twice));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(new byte[0]));
+        Assertions.assertTrue(LiveGame.isFaultyTurn(late), "a marker after a command that ends the turn does not count");
+    }
+
+    @Test
+    void network_turn_step_should_drop_the_players_whose_turn_has_no_marker_but_not_the_departed_ones() throws IOException {
+        LiveGame game = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER);
+        LockstepPeer departed = NetworkPeerUtils.getPeer(THIRD_PLAYER);
+        LockstepPeer faulty = NetworkPeerUtils.getPeer(SECOND_PLAYER);
+        List<PeerTurn> turns = List.of(new PeerTurn(departed, new byte[]{ReplayCommandIds.LEAVE_GAME, 3}),
+                                       new PeerTurn(faulty, new byte[]{ReplayCommandIds.STOP, 0}),
+                                       new PeerTurn(NetworkPeerUtils.getPeer(HOST_PLAYER), new byte[]{ReplayCommandIds.KEEP_ALIVE}));
+        PeerDeparture departure = new PeerDeparture(departed, DepartureKind.LEFT, LiveGame.LEAVE_REASON);
+        DroppingTransport transport = new DroppingTransport(turns, List.of(departure));
+
+        game.attachNetwork(transport, TURNS_IN_TRANSIT);
+        game.exchangeTurn(0);
+
+        Assertions.assertEquals(List.of(faulty), transport.dropped);
+        Assertions.assertEquals(2, game.getHistory().size(), "the commands of a faulty turn run");
+    }
+
+    @Test
+    void network_header_should_hold_the_start_command() throws IOException {
+        byte[] networkReplay = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER).writeReplay(0, 0);
+        byte[] network = ReplayFile.readHeaderSection(networkReplay);
+        MeleeGameSetup setup = new MeleeGameSetup(readMapData(), HOST_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+        byte[] singleReplay = new LiveGame(setup, SEED).writeReplay(0, 0);
+        byte[] single = ReplayFile.readHeaderSection(singleReplay);
+
+        Assertions.assertArrayEquals(new byte[]{0x48, 0x34, 0x12, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8}, readStartCommand(network));
+        Assertions.assertArrayEquals(new byte[]{0, 0x34, 0x12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, readStartCommand(single));
+        Assertions.assertTrue(ReplayFile.parse(networkReplay).isNetworkGame());
+        Assertions.assertFalse(ReplayFile.parse(singleReplay).isNetworkGame());
     }
 
     @Test

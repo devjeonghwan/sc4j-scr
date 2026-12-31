@@ -82,28 +82,6 @@ public final class Music implements AutoCloseable {
     private static final @NotNull Set<Integer> FOURTH_TRACKS = Set.of(4, 8, 12);
 
     /**
-     * The first game track of each race: Zerg, Terran and Protoss.
-     */
-    private static final int @NotNull [] RACE_TRACKS = {1, 5, 9};
-    /**
-     * The first StarCraft campaign mission of each race: Zerg, Terran and Protoss.
-     */
-    private static final int @NotNull [] ORIGINAL_CAMPAIGN_STARTS = {12, 1, 22};
-    /**
-     * The first Brood War campaign mission of each race: Zerg, Terran and Protoss.
-     */
-    private static final int @NotNull [] EXPANSION_CAMPAIGN_STARTS = {49, 40, 32};
-
-    /**
-     * The number of initial race tracks used by the campaign cycle.
-     */
-    private static final int CAMPAIGN_TRACK_CYCLE = 3;
-    /**
-     * The offset that selects the fourth track of a Brood War mission at cycle position {@code 0}.
-     */
-    private static final int EXPANSION_FOURTH_TRACK_OFFSET = 3;
-
-    /**
      * Track records indexed by track ID.
      */
     private static final @NotNull List<Track> TRACKS = List.of(new Track("", TrackType.NONE, false, NONE),
@@ -198,34 +176,6 @@ public final class Music implements AutoCloseable {
         }
 
         return next;
-    }
-
-    /**
-     * Selects the game track of a race: outside campaigns the race's first track plus the rotation, in campaigns the track of the mission's
-     * position in the race's three-track cycle; a Brood War mission at cycle position {@code 0} takes the race's fourth track.
-     *
-     * @param race            the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
-     * @param campaignMission the campaign mission, {@code 0} outside campaigns
-     * @param rotation        the rotation from {@code 0} to {@code 3}
-     * @return the track ID
-     */
-    public static int getGameTrack(int race, int campaignMission, int rotation) {
-        boolean knownRace = race >= 0 && race < RACE_TRACKS.length;
-        int base = knownRace ? RACE_TRACKS[race] : NONE;
-
-        if (campaignMission == NO_CAMPAIGN_MISSION) {
-            return base + rotation;
-        }
-
-        if (!knownRace) {
-            return base;
-        }
-
-        boolean expansion = campaignMission > LAST_ORIGINAL_MISSION;
-        int distance = campaignMission - (expansion ? EXPANSION_CAMPAIGN_STARTS : ORIGINAL_CAMPAIGN_STARTS)[race];
-        int offset = Integer.remainderUnsigned(distance, CAMPAIGN_TRACK_CYCLE);
-
-        return base + offset + (expansion && offset == 0 ? EXPANSION_FOURTH_TRACK_OFFSET : 0);
     }
 
     /**

@@ -601,6 +601,13 @@ final class ProjectilePhaseTest {
         Assertions.assertEquals(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH + 1, pool.getCapacity());
         Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
         Assertions.assertSame(pool.findFirstFree(), context.getBullet(first));
+
+        context.getBullet(first).setHeading(WRAPPED_HEADING);
+
+        Assertions.assertEquals(first, context.expandFreeList(ADDED_CHAIN_LENGTH));
+        Assertions.assertEquals(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH + 1, pool.getCapacity(), "The same bullets are listed again.");
+        Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
+        Assertions.assertEquals(0, context.getBullet(first).getHeading());
         Assertions.assertThrows(IllegalStateException.class, () -> new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY));
     }
 

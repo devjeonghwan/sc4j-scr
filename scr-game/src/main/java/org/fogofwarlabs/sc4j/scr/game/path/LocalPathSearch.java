@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.path;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -650,8 +649,8 @@ public final class LocalPathSearch {
                 this.adjustedDestination[UnitPositioning.Y_INDEX] = (short) (position >>> WORD_BITS);
 
                 if (TerrainRegionLookupUtils.adjustDestination(this.terrainRegions,
-                                                               game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                               game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                               game.getMap().getPixelWidth(),
+                                                               game.getMap().getPixelHeight(),
                                                                request.collisionLeft,
                                                                request.collisionTop,
                                                                request.collisionRight,
@@ -729,7 +728,7 @@ public final class LocalPathSearch {
                                           (int) request.targetUnitIndex,
                                           (short) destinationPosition, (short) (destinationPosition >>> WORD_BITS),
                                           request.exclusionRectangle);
-        this.resetVisited(game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
+        this.resetVisited(game.getMap().getPixelWidth());
 
         this.nodeCount             = 1;
         this.heapCount             = 1;

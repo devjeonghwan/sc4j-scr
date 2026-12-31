@@ -10,12 +10,14 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UpgradesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -51,6 +53,20 @@ import java.util.stream.Stream;
 @RequiresInstallation
 final class ReplayLoaderUtilsTest {
     private static final int INSPECTION_INSTRUCTION_LIMIT = 4096;
+
+    /**
+     * The size of a map of an {@code SPRP} section and a short {@code FORC} section, and the game context offsets of the texts they name.
+     */
+    private static final int MAP_TEXTS_SIZE = 32;
+    private static final int MAP_TITLE_OFFSET = 0xD50;
+    private static final int FORCE_NAMES_OFFSET = 0xE4CC;
+
+    /**
+     * The names of a map in the Korean code page, and the size of its string section.
+     */
+    private static final @NotNull String LEGACY_TITLE = "테란";
+    private static final @NotNull String LEGACY_FORCE_NAME = "저그";
+    private static final int LEGACY_STRINGS_SIZE = 16;
 
     /**
      * The header fields the fixture replay writes beside the ones {@link ReplayHeaderBuilder} names.
@@ -293,6 +309,24 @@ final class ReplayLoaderUtilsTest {
                                                               gameData,
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               INSPECTION_INSTRUCTION_LIMIT);
+    }
+
+    private static void putSection(@NotNull ByteBuffer map, @NotNull String name, byte @NotNull [] payload) {
+        map.put(name.getBytes(StandardCharsets.US_ASCII)).putInt(payload.length).put(payload);
+    }
+
+    /**
+     * Reads the text at an offset of the game context up to its terminating zero.
+     */
+    private static @NotNull String readContextText(@NotNull GameContext context, int offset) {
+        byte[] storage = context.getContextStorage();
+        int end = offset;
+
+        while (storage[end] != 0) {
+            end++;
+        }
+
+        return new String(storage, offset, end - offset, StandardCharsets.UTF_8);
     }
 
     /**
@@ -559,6 +593,46 @@ final class ReplayLoaderUtilsTest {
         Game rejected = createFixtureInspectionGame(2, 1, 1, 0, 0, new byte[0], malformed);
 
         Assertions.assertNull(rejected.getPlayerTable().getPlayerUpgrades());
+    }
+
+    @Test
+    void store_map_texts_should_name_the_forces_that_the_map_does_not_name() throws IOException {
+        ByteBuffer map = ByteBuffer.allocate(MAP_TEXTS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        byte[] strings = "\2\0\6\0\14\0Title\0North\0".getBytes(StandardCharsets.US_ASCII);
+
+        // The title is string 1, force 1 has string 2 and the other forces no string; the section ends before their names.
+        putSection(map, ChkFile.SCENARIO_PROPERTIES_SECTION, new byte[]{1, 0, 0, 0});
+        putSection(map, ChkFile.FORCE_SECTION, new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 2, 0});
+
+        GameContext context = new GameContext(null, new GameMap(1, 1, 0, new int[1]));
+
+        ReplayLoaderUtils.storeMapTexts(context, ChkFile.parseTolerant(map.array()), new MapStringSection(strings, false));
+
+        Assertions.assertEquals("Title", readContextText(context, MAP_TITLE_OFFSET));
+        Assertions.assertEquals("North", readContextText(context, FORCE_NAMES_OFFSET));
+        Assertions.assertEquals("Force 2", readContextText(context, FORCE_NAMES_OFFSET + GameContext.FORCE_NAME_SIZE));
+        Assertions.assertEquals("Force 4", readContextText(context, FORCE_NAMES_OFFSET + 3 * GameContext.FORCE_NAME_SIZE));
+    }
+
+    @Test
+    void store_map_texts_should_convert_legacy_names_and_mark_missing_ones() throws IOException {
+        ByteBuffer map = ByteBuffer.allocate(MAP_TEXTS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer strings = ByteBuffer.allocate(LEGACY_STRINGS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        // String 1 is a Korean title and string 2 a Korean force name, both CP949; force 2 names a string the map does not have.
+        strings.putShort((short) 2).putShort((short) 6).putShort((short) 11);
+        strings.put(LEGACY_TITLE.getBytes("MS949")).put((byte) 0).put(LEGACY_FORCE_NAME.getBytes("MS949"));
+
+        putSection(map, ChkFile.SCENARIO_PROPERTIES_SECTION, new byte[]{1, 0, 0, 0});
+        putSection(map, ChkFile.FORCE_SECTION, new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 9, 0});
+
+        GameContext context = new GameContext(null, new GameMap(1, 1, 0, new int[1]));
+
+        ReplayLoaderUtils.storeMapTexts(context, ChkFile.parseTolerant(map.array()), new MapStringSection(strings.array(), false));
+
+        Assertions.assertEquals(LEGACY_TITLE, readContextText(context, MAP_TITLE_OFFSET));
+        Assertions.assertEquals(LEGACY_FORCE_NAME, readContextText(context, FORCE_NAMES_OFFSET));
+        Assertions.assertEquals("<MISSING>", readContextText(context, FORCE_NAMES_OFFSET + GameContext.FORCE_NAME_SIZE));
     }
 
     @Test

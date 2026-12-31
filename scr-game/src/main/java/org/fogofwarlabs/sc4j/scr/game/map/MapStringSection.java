@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -78,6 +79,10 @@ public final class MapStringSection {
      */
     private static final int NO_BLOCK = -1;
     /**
+     * The text of a string index the section has no string for.
+     */
+    private static final @NotNull String MISSING_TEXT = "<MISSING>";
+    /**
      * The mask of one unsigned byte.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -93,6 +98,31 @@ public final class MapStringSection {
      * Little-endian DWORD access to {@link #bytes} at any offset.
      */
     private static final @NotNull VarHandle DWORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+
+    /**
+     * Reads a string of a section that may be missing as UTF-8 text; a string in a legacy code page is converted
+     * ({@link LegacyTextUtils#decode}).
+     *
+     * @param strings     the section, or {@code null} for a map without a readable string section
+     * @param stringIndex the one-based string index, {@code 0} for no string
+     * @return the UTF-8 bytes, {@code <MISSING>} when the lookup finds no string, empty without strings or for index {@code 0}
+     */
+    public static byte @NotNull [] readText(@Nullable MapStringSection strings, int stringIndex) {
+        if (strings == null || stringIndex == 0) {
+            return new byte[0];
+        }
+
+        byte[] text = strings.getStringBytes(stringIndex);
+
+        if (text != null) {
+            return LegacyTextUtils.decode(text, 0, text.length).getBytes(StandardCharsets.UTF_8);
+        }
+
+        boolean empty = strings.bytes.length < (strings.extended ? EXTENDED_ENTRY_SIZE : ENTRY_SIZE) && strings.registeredStrings.isEmpty();
+
+        return empty ? new byte[0] : MISSING_TEXT.getBytes(StandardCharsets.UTF_8);
+    }
+
 
     private final byte @NotNull [] bytes;
     private final boolean extended;

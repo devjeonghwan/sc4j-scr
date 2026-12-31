@@ -1066,6 +1066,10 @@ public final class ReplayRuntime implements AutoCloseable {
 
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
+            game.getGameContext().setConsoleRace(this.initialization.findConsoleRace(game));
+            game.getGameContext().setMusicTrack(this.initialization.findMusicTrack(game));
+            game.getChatRecipients().start();
+
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
@@ -1090,7 +1094,6 @@ public final class ReplayRuntime implements AutoCloseable {
                                                                   0, 0,
                                                                   0);
 
-            frameRunner.setReplayFlag(!this.initialization.isLive());
             this.frameRunner = frameRunner;
 
             ReplayCommandExecutor commandExecutor = new ReplayCommandExecutor(this.instructionLimit, (int) this.replay.getHeader().getFrames());

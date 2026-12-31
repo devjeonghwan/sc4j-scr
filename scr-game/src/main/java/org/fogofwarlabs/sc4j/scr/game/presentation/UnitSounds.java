@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -265,8 +264,8 @@ public final class UnitSounds implements SoundEffects {
         GameMap map = this.game.getMap();
 
         if (soundId == SILENT_SOUND ||
-            (positionX & WORD_MASK) >= map.getWidth() * TerrainTileset.TILE_SIZE ||
-            (positionY & WORD_MASK) >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+            (positionX & WORD_MASK) >= map.getPixelWidth() ||
+            (positionY & WORD_MASK) >= map.getPixelHeight()) {
             return;
         }
 

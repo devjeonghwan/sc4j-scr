@@ -264,6 +264,35 @@ final class CreepFieldTest {
     }
 
     @Test
+    void fill_tile_should_place_the_creep_in_the_loaded_size_and_its_flags_in_the_written_size() throws IOException {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = RunningGameScenario.start(data).getGame();
+            GameMap map = game.getMap();
+            CreepField creep = game.getCreepField();
+
+            Assertions.assertNotNull(creep);
+
+            map.setSize(map.getWidth() / 2, map.getHeight());
+
+            int tileX = 1;
+            int tileY = 1;
+
+            while (!creep.fillTile(game, tileX, tileY)) {
+                tileX++;
+
+                if (tileX == map.getWidth()) {
+                    tileX = 1;
+                    tileY++;
+                }
+            }
+
+            Assertions.assertTrue(TerrainTileset.isCreepTile(map.getTileId(map.getLoadedTileIndex(tileX, tileY))));
+            Assertions.assertFalse(TerrainTileset.isCreepTile(map.getTileId(tileX, tileY)));
+            Assertions.assertNotEquals(0, map.getTileFlags(tileX, tileY) & MapTileFlags.HAS_CREEP);
+        }
+    }
+
+    @Test
     void fill_tile_should_add_creep_once_to_a_tile_that_can_take_it() throws IOException {
         try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = RunningGameScenario.start(data).getGame();

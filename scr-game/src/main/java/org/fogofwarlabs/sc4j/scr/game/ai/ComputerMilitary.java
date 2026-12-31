@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitComputerFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -444,8 +443,8 @@ public final class ComputerMilitary {
                 int scatteredX = (int) offset + centerX;
                 int scatteredY = (int) (offset >> HIGH_DWORD_SHIFT) + centerY;
 
-                if (scatteredX >= 0 && scatteredX < this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE &&
-                    scatteredY >= 0 && scatteredY < this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE &&
+                if (scatteredX >= 0 && scatteredX < this.game.getMap().getPixelWidth() &&
+                    scatteredY >= 0 && scatteredY < this.game.getMap().getPixelHeight() &&
                     terrain.getComponent(this.game.getComputerTerrain().getRegion(scatteredX, scatteredY)) ==
                     terrain.getComponent(this.game.getComputerTerrain().getRegion(positionX, positionY))) {
                     positionX = scatteredX;

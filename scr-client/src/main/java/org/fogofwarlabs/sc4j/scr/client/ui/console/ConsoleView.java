@@ -24,7 +24,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.PanelSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
@@ -61,8 +61,8 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.render.ui.*;
@@ -683,6 +683,19 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public static int toMinimapTargetY(int @NotNull [] minimap) {
         return Math.clamp(minimap[MINIMAP_LOCAL_Y_INDEX], 0, minimap[MINIMAP_HEIGHT_INDEX] - 1) * minimap[MINIMAP_PIXEL_SCALE_INDEX];
+    }
+
+    /**
+     * Finds the frame of a wireframe sheet a unit is drawn with: the frame of its type, or the one the game's triggers show instead
+     * ({@link ScrGameView#findShownWireframe}).
+     *
+     * @param model     the console model
+     * @param sheet     the wireframe sheet
+     * @param wireframe the unit's wireframe
+     * @return the frame
+     */
+    private static int findShownWireframe(@NotNull ConsoleModel model, ClassicWireframeRegion.@NotNull Sheet sheet, @NotNull Wireframe wireframe) {
+        return model.getView().findShownWireframe(sheet, model.getView().requireGameData().getWireframe(wireframe.getFrame()));
     }
 
     /**
@@ -2200,7 +2213,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return this.text.getString(MENU_TOOLTIP);
         }
 
-        Unit active = model.getSelection().getActiveUnit();
+        Unit active = model.getPanelSelection().getActiveUnit();
         StatusPanel.Control shown = this.statusPanel.getControl(control.getId());
 
         if (active == null || shown == null) {
@@ -3033,7 +3046,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (greed) {
-            int race = Math.clamp(model.getRace(), 0, ScrRaceIds.PLAYABLE_COUNT - 1);
+            int race = model.getView().getGameContext().getConsoleRace();
 
             this.drawLeaderboardIcon(viewport, loaded, dialog.getControl(Leaderboard.MINERALS_ICON), ResourceBar.MINERAL_ICON);
             this.drawLeaderboardIcon(viewport, loaded, dialog.getControl(Leaderboard.GAS_ICON), race + ResourceBar.FIRST_GAS_ICON);
@@ -3110,7 +3123,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     private void drawSelection(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        InterfaceSelection selection = model.getSelection();
+        PanelSelection selection = model.getPanelSelection();
         boolean replay = model.getPerspective() == CommandCard.Perspective.NATIVE_REPLAY;
 
         this.statusPanel.update(model.getView(), model.getPresentation(), selection, replay, model.getPlayer());
@@ -3131,7 +3144,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.drawWireframe(console,
                                loaded,
                                wireframe,
-                               model.getView().requireGameData().getWireframe(wireframe.getFrame()),
+                               findShownWireframe(model, ClassicWireframeRegion.Sheet.SELECTED, wireframe),
                                WIREFRAME_SHEET,
                                control.getX(), control.getY(),
                                MAIN_WIREFRAME_SIZE, MAIN_WIREFRAME_SIZE,
@@ -3222,7 +3235,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.drawWireframe(console,
                            loaded,
                            wireframe,
-                           model.getView().requireGameData().getWireframe(wireframe.getFrame()),
+                           findShownWireframe(model, cargo ? ClassicWireframeRegion.Sheet.CARGO : ClassicWireframeRegion.Sheet.GROUP, wireframe),
                            sheet,
                            x, y,
                            boxWidth, boxHeight,
@@ -4662,7 +4675,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         player.setSkin(this.hdScale == 0 ? null : this.skin);
         player.setAddedGraphics(model.getView().requireGameData().getAddedGraphics());
 
-        Unit active = model.getSelection().getActiveUnit();
+        Unit active = model.getPanelSelection().getActiveUnit();
         int portrait = active == null || !model.getView().requireGameData().getUnitTypes().hasEntry(active.getUnitId())
                        ? -1
                        : model.getView().requireGameData().getUnitTypes().getPortrait(active.getUnitId());
@@ -4909,7 +4922,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (button != null) {
             int slot = this.hoveredSlot;
-            Unit active = model.getSelection().getActiveUnit();
+            Unit active = model.getPanelSelection().getActiveUnit();
             int owner = active != null ? active.getOwnerIndex() : model.getPlayer();
             ButtonTooltip built = ButtonTooltip.build(model.getView(),
                                                       this.text,
@@ -4919,7 +4932,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                       card.getDisabledString(slot),
                                                       active,
                                                       owner,
-                                                      model.getRace());
+                                                      model.getView().getGameContext().getConsoleRace());
 
             if (built != null && !built.getText().isEmpty()) {
                 hover   = "command:" + slot + ":" + built.getText() + ":" + built.getCosts().size();
@@ -5098,7 +5111,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                              @NotNull InterfaceAssets loaded,
                              float viewLeft, float viewTop, float viewWidth, float viewHeight) throws IOException {
         ScrGameView view = model.getView();
-        GameMap map = view.getMap();
+        int mapWidth = view.getShownMapWidth();
+        int mapHeight = view.getShownMapHeight();
 
         if (!this.timers.isArmed(this.minimapPings, MINIMAP_REFRESH_TIMER)) {
             this.armMinimapTimers((int) this.sceneClock.getAsLong());
@@ -5107,8 +5121,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // A multiplayer game refreshes after every turn step; a frame can run without one.
         boolean turn = this.multiplayerGame && view.getTurnCount() != this.minimapTurn;
 
-        if (this.minimapImage == null || this.minimapRefresh || turn || this.minimapWidth != map.getWidth() ||
-            this.minimapHeight != map.getHeight() || this.minimapState != view) {
+        if (this.minimapImage == null || this.minimapRefresh || turn || this.minimapWidth != mapWidth ||
+            this.minimapHeight != mapHeight || this.minimapState != view) {
             // Whether a unit blinked during this dot pass (every listed blink still has a nonzero count).
             this.minimapBlinked = !this.minimapBlinks.isEmpty();
 
@@ -5124,8 +5138,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.uploadMinimapLayers(image);
 
             this.minimapImage   = image;
-            this.minimapWidth   = map.getWidth();
-            this.minimapHeight  = map.getHeight();
+            this.minimapWidth   = mapWidth;
+            this.minimapHeight  = mapHeight;
             this.minimapState   = view;
             this.minimapRefresh = false;
             this.minimapTurn    = view.getTurnCount();

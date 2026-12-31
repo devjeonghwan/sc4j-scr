@@ -136,7 +136,8 @@ public final class MinimapImage {
     private static final int ENEMY_TARGET = 0xCF0000;
 
     /**
-     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
+     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side. The bitmap holds at least one
+     * dot of the smallest size.
      *
      * @param mapWidth  the map width in tiles
      * @param mapHeight the map height in tiles
@@ -151,12 +152,13 @@ public final class MinimapImage {
         }
 
         if (longer == MEDIUM_MAP_SIDE || longer == STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, mapWidth, mapHeight, 1, 0, scale);
+            return new MinimapImage(mapWidth, mapHeight, Math.max(mapWidth, MINIMUM_DOT_SIZE), Math.max(mapHeight, MINIMUM_DOT_SIZE), 1, 0, scale);
         }
 
         if (longer == LARGE_MAP_SIDE || longer == MAXIMUM_MAP_SIDE) {
             return new MinimapImage(mapWidth, mapHeight,
-                                    mapWidth / REDUCED_BITMAP_DIVISOR, mapHeight / REDUCED_BITMAP_DIVISOR,
+                                    Math.max(mapWidth / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
+                                    Math.max(mapHeight / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
                                     REDUCED_BITMAP_DIVISOR, 0, scale);
         }
 
@@ -226,7 +228,9 @@ public final class MinimapImage {
         GameMap map = view.getMap();
         LocalVision vision = view.getLocalVision();
         boolean replayOrObserver = vision.isReplayOrObserver();
-        MinimapImage image = createImage(map.getWidth(), map.getHeight(), getRendererScale(map.getWidth(), map.getHeight(), DEFAULT_RESOLUTION));
+        int mapWidth = view.getShownMapWidth();
+        int mapHeight = view.getShownMapHeight();
+        MinimapImage image = createImage(mapWidth, mapHeight, getRendererScale(mapWidth, mapHeight, DEFAULT_RESOLUTION));
 
         image.colorMode   = colorMode;
         image.blinks      = blinks;
@@ -257,14 +261,15 @@ public final class MinimapImage {
         // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) is filled again
         // on every refresh.
         if (showTerrain) {
-            image.updateTerrain(map, view.createTileReader(), assets, previous);
+            image.updateTerrain(view, assets, previous);
 
-            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
+            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[mapWidth * mapHeight];
             int viewMask = vision.getViewMask();
             boolean revealed = replayOrObserver && vision.isRevealed();
 
             for (int tile = 0; tile < fog.length; tile++) {
-                int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
+                int flags = map.hasTileFlags() ? map.getTileFlags(view.getMapTileIndex(tile)) : 0;
+                int index = getFogIndex(flags, replayOrObserver, viewMask, revealed);
                 int alpha = index >= VISIBLE_FOG_INDEX
                             ? 0
                             : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
@@ -749,20 +754,20 @@ public final class MinimapImage {
     /**
      * Updates changed terrain samples and transfers compatible previous terrain storage.
      *
-     * @param map      the map, whose overlay tiles the samples show first
-     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param view     the game view, whose map's overlay tiles the samples show first, then the tiles of its terrain
      * @param assets   the tileset assets
      * @param previous the previous image, or {@code null}
      */
-    private void updateTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
-                               @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
-        int[] base = new int[map.getWidth() * map.getHeight()];
+    private void updateTerrain(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
+        GameMap map = view.getMap();
+        IntUnaryOperator tileIds = view.createTileReader();
+        int[] base = new int[this.mapWidth * this.mapHeight];
         int[] live = new int[base.length];
 
         for (int tile = 0; tile < base.length; tile++) {
             live[tile] = tileIds.applyAsInt(tile);
 
-            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(tile) : 0;
+            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(view.getMapTileIndex(tile)) : 0;
 
             base[tile] = retained != 0 ? retained : live[tile];
         }

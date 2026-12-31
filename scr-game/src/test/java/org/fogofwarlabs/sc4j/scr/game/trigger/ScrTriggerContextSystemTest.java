@@ -7,14 +7,13 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStormArchives;
@@ -58,6 +57,16 @@ final class ScrTriggerContextSystemTest {
     private static final int WRITTEN_VALUE = 0x5A5A5A5A;
 
     /**
+     * The game options the rerun test writes, the allies, teams, cheats and tournament bytes and the starting minerals DWORD, with the written
+     * values, and the ticks it runs again.
+     */
+    private static final int OPTION_BYTES = ClassicGameInfoRegion.BASE + 0x7C;
+    private static final int STARTING_MINERALS = ClassicGameInfoRegion.BASE + 0x84;
+    private static final int TOURNAMENT_MODE = 0x01000000;
+    private static final int ADDED_MINERALS = 50;
+    private static final int RERUN_TICKS = 3;
+
+    /**
      * The aligned DWORDs of each classic region the region test writes at most, and the bits it flips in each before the capture and after it.
      */
     private static final int SAMPLED_DWORDS = 8;
@@ -66,10 +75,10 @@ final class ScrTriggerContextSystemTest {
 
     /**
      * The regions that take writes and show state of this machine, which stays out of the state snapshot: the key states, the mouse position
-     * of the view and the values of the local interface state.
+     * of the view, the rows of the drawn sprites and the values of the local interface state.
      */
     private static final @NotNull Set<Integer> LOCAL_REGIONS = Set.of(
-            ClassicKeyStateRegion.BASE, LocalView.MOUSE_ADDRESS,
+            ClassicKeyStateRegion.BASE, LocalView.MOUSE_ADDRESS, DrawnSpriteRows.ADDRESS,
             LocalInterfaceState.MOUSE_BUTTONS_ADDRESS, LocalInterfaceState.CHAT_MODE_ADDRESS, LocalInterfaceState.INTERFACE_TICK_ADDRESS,
             LocalInterfaceState.DISPLAYED_BUTTON_SET_ADDRESS, LocalInterfaceState.GLUE_PALETTE_ADDRESS, LocalInterfaceState.SCROLL_STEPS_ADDRESS,
             LocalInterfaceState.UNIT_SPEECH_MUTE_ADDRESS, LocalInterfaceState.SELECTION_REFRESH_ADDRESS, LocalInterfaceState.STALL_STAMP_ADDRESS,
@@ -248,6 +257,18 @@ final class ScrTriggerContextSystemTest {
         return context;
     }
 
+    private static int getDeathsOperand(int address) {
+        return (address - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    }
+
+    /**
+     * @param runtime the runtime of a running game
+     * @return the options of the game
+     */
+    private static @NotNull ReplaySettings requireSettings(@NotNull ReplayRuntime runtime) {
+        return Assertions.assertInstanceOf(ReplaySettings.class, runtime.getGame().getGameSettings());
+    }
+
     /**
      * @param runtime the runtime of a running EUD game
      * @return the classic address space the trigger context of the game made
@@ -325,6 +346,23 @@ final class ScrTriggerContextSystemTest {
     }
 
     @Test
+    void discard_player_triggers_should_release_the_classic_list_with_the_running_triggers() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = createWormStarter(gameData).start();
+            ScrTriggerContext context = requireContext(runtime);
+            ClassicTriggerMirror mirror = requireMirror(runtime);
+            int player = findTriggerList(mirror);
+
+            Assertions.assertNotEquals(0, context.getPlayerRecordCount(player));
+
+            context.discardPlayerTriggers(player);
+
+            Assertions.assertTrue(mirror.isEmpty(player));
+            Assertions.assertEquals(0, context.getPlayerRecordCount(player));
+        }
+    }
+
+    @Test
     void read_snapshot_should_restore_written_eud_storage_and_released_trigger_lists() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(createWormStarter(gameData), PART, runtime -> {
@@ -359,8 +397,18 @@ final class ScrTriggerContextSystemTest {
             int firstNode = mirror.getRegions().get(1).getBase();
 
             for (int address : WRITTEN_ADDRESSES) {
-                assertChangesStateHash(context, () -> space.writeDword(address, WRITTEN_VALUE), String.format("The write to 0x%08X", address));
+                if (address != LOCAL_PLAYER) {
+                    assertChangesStateHash(context, () -> space.writeDword(address, WRITTEN_VALUE), String.format("The write to 0x%08X", address));
+                }
             }
+
+            int stateHash = space.computeStateHash(0);
+            int machineStateHash = space.computeMachineStateHash(0);
+
+            space.writeDword(LOCAL_PLAYER, WRITTEN_VALUE);
+
+            Assertions.assertEquals(stateHash, space.computeStateHash(0), "The shadow of the local player follows the machine.");
+            Assertions.assertNotEquals(machineStateHash, space.computeMachineStateHash(0));
 
             assertChangesStateHash(context, () -> space.writeDword(IMAGES_ISCRIPT, INVALID_ISCRIPT), "The invalid iscript id");
             assertChangesStateHash(context, () -> space.writeDword(firstNode + Integer.BYTES, WRITTEN_VALUE), "The node link");
@@ -454,6 +502,46 @@ final class ScrTriggerContextSystemTest {
             Assertions.assertNull(context.extendedDeathsOperations, "The address space is made again at its next use.");
             Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(PART.apply(source.getGame())),
                                          SystemSnapshotScenario.captureSnapshot(PART.apply(target.getGame())));
+        }
+    }
+
+    @Test
+    void rerun_should_repeat_the_option_writes_that_a_restore_to_before_the_first_eud_access_undid() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = RunningGameScenario.start(gameData);
+            RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
+            ScrTriggerContext context = requireContext(runtime);
+            long minerals = requireSettings(runtime).getStartingMinerals();
+
+            // The tick listener writes as Set Deaths does.
+            runtime.getSimulation().addTickListener((game, tick) -> {
+                ScrTriggerSystem.ExtendedDeathsOperations memory = ExtendedDeathsUtils.getExtendedDeathsOperations(context);
+
+                memory.setExtendedDeaths(getDeathsOperand(OPTION_BYTES), 0, TriggerModifiers.SET_TO, TOURNAMENT_MODE);
+                memory.setExtendedDeaths(getDeathsOperand(STARTING_MINERALS), 0, TriggerModifiers.ADD, ADDED_MINERALS);
+            });
+
+            Assertions.assertNull(context.extendedDeathsOperations, "A melee game makes no EUD address space.");
+            Assertions.assertTrue(runtime.getGame().areCheatsEnabled());
+
+            scenario.capture();
+
+            long[] hashes = scenario.runTicks(RERUN_TICKS);
+
+            Assertions.assertFalse(runtime.getGame().areCheatsEnabled(), "The written DWORD clears the cheats byte.");
+            Assertions.assertEquals(minerals + RERUN_TICKS * ADDED_MINERALS, requireSettings(runtime).getStartingMinerals());
+
+            scenario.restore();
+
+            Assertions.assertNull(context.extendedDeathsOperations);
+            Assertions.assertEquals(minerals, requireSettings(runtime).getStartingMinerals());
+            Assertions.assertEquals(0, requireSettings(runtime).getTournamentMode());
+            Assertions.assertTrue(runtime.getGame().areCheatsEnabled());
+
+            Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "The state hashes of the run again.");
+            Assertions.assertEquals(minerals + RERUN_TICKS * ADDED_MINERALS, requireSettings(runtime).getStartingMinerals());
+            Assertions.assertEquals(1, requireSettings(runtime).getTournamentMode());
+            Assertions.assertFalse(runtime.getGame().areCheatsEnabled());
         }
     }
 

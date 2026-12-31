@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
+import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -269,6 +270,38 @@ final class UnitTurretTest {
 
                     assertIdle(game, tank);
                     assertIdle(game, Objects.requireNonNull(tank.getSubunit()));
+                }
+            });
+        }
+    }
+
+    @Test
+    void unit_update_runs_a_turret_with_the_player_type_of_its_own_owner(@NotNull InstallationTestResources resources) throws IOException {
+        try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                Game game = runtime.getGame();
+
+                for (int turretOwner : new int[]{RunningGameScenario.COMPUTER, RunningGameScenario.HUMAN}) {
+                    int tankOwner = turretOwner == RunningGameScenario.COMPUTER ? RunningGameScenario.HUMAN : RunningGameScenario.COMPUTER;
+                    int tankPlayerType = game.requireFrame().getOwnerPlayerTypes()[tankOwner];
+                    Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE, TANK_X, TANK_Y, tankOwner);
+                    Unit turret = tank.getSubunit();
+
+                    Assertions.assertNotNull(turret);
+
+                    turret.setOwnerIndex(turretOwner);
+                    turret.setPrimaryOrder(ScrOrderIds.GUARD);
+                    turret.setPrimaryOrderCountdown(0);
+
+                    game.getUnitOrders().update(tank, tankPlayerType, RunningGameScenario.INSTRUCTION_LIMIT);
+
+                    int guardOrder = turretOwner == RunningGameScenario.COMPUTER ? ScrOrderIds.COMPUTER_AI : ScrOrderIds.PLAYER_GUARD;
+
+                    Assertions.assertEquals(guardOrder, turret.getPrimaryOrder());
+                    Assertions.assertDoesNotThrow(() -> game.getUnitOrders().updateHidden(new UnitMovement.Context(0, 0),
+                                                                                          tank,
+                                                                                          tankPlayerType,
+                                                                                          RunningGameScenario.INSTRUCTION_LIMIT));
                 }
             });
         }

@@ -139,6 +139,24 @@ final class MapStringSectionTest {
     }
 
     @Test
+    void read_text_should_convert_a_legacy_string_and_name_a_missing_one() throws IOException {
+        MapStringSection section = createSection();
+
+        section.registerString("테란".getBytes("MS949"));
+
+        Assertions.assertArrayEquals(encode("ab"), MapStringSection.readText(section, 1));
+        Assertions.assertArrayEquals(encode("테란"), MapStringSection.readText(section, STRING_COUNT + 1));
+        Assertions.assertArrayEquals(encode("<MISSING>"), MapStringSection.readText(section, STRING_COUNT + 2));
+    }
+
+    @Test
+    void read_text_should_give_no_text_for_index_0_and_without_strings() {
+        Assertions.assertEquals(0, MapStringSection.readText(createSection(), 0).length);
+        Assertions.assertEquals(0, MapStringSection.readText(null, 1).length);
+        Assertions.assertEquals(0, MapStringSection.readText(new MapStringSection(new byte[1], false), 1).length);
+    }
+
+    @Test
     void register_string_should_reject_a_nul() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createSection().registerString(new byte[]{'a', 0, 'b'}));
     }

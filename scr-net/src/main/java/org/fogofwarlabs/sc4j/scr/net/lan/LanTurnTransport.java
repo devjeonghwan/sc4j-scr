@@ -42,11 +42,12 @@ import java.util.List;
  * The transport is its own waiting state ({@link #findWaitingState()}). The players a waiting receive misses are its awaited participants,
  * whose wait counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds.
  * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at {@value #WAIT_COUNTDOWN_SECONDS} seconds, or two
- * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second. At zero the dialog enables
- * its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or leaves when fewer players
- * respond than stall or the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant
- * by itself and refuses the drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure
- * ({@link #findLocalDeparture()}) ends the game.
+ * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's
+ * local interface once the game started ({@link #setWaitDialogValues}). At zero the dialog enables its Drop Players button; only its press
+ * ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or every other player when fewer players respond than stall, after
+ * which the game goes on with the local player alone; it leaves instead while the local network is offline
+ * ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the drop of a single
+ * participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
@@ -59,7 +60,7 @@ import java.util.List;
  * The first turn the started game sends sets the session's keep-alive interval from the lobby's
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
+public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, PlayerDropTransport, WaitDialogTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
     /**
@@ -166,6 +167,14 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      */
     private final int @NotNull [] waitStatuses;
     /**
+     * The turn statuses of the last receive that took every turn, which the drop of players with faulty turns decides on.
+     */
+    private final int @NotNull [] turnStatuses;
+    /**
+     * The result of the last drop until the game takes it ({@link #takeDisconnectResult()}), or {@code null} for none.
+     */
+    private @Nullable DisconnectResult disconnectResult;
+    /**
      * The policy that may hold the countdown ({@link WaitPolicy#holdsCountdown}).
      */
     private @NotNull WaitPolicy waitPolicy;
@@ -237,6 +246,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitPolicy    = new NativeWaitPolicy();
         this.countdownHeld = false;
+
+        this.turnStatuses     = new int[LobbyTable.RECORDS];
+        this.disconnectResult = null;
 
         this.left               = false;
         this.localDeparture     = null;
@@ -377,7 +389,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return {@code true} if the local player left the game (a leave, or fewer players responding than stalled), {@code false} otherwise
+     * @return {@code true} if the local player left the game (a leave, or a drop while the local network is offline), {@code false} otherwise
      */
     public boolean hasLeft() {
         return this.left;
@@ -386,7 +398,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}, and with {@link LiveGame#DROP_REASON} after the waiting
-     *         dialog's drop left because fewer players respond than stall or the local network is offline ({@link #dropWaitingPeers()}).
+     *         dialog's drop left because the local network is offline ({@link #dropWaitingPeers()}).
      */
     @Override
     public @Nullable PeerDeparture findLocalDeparture() {
@@ -434,6 +446,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     public void setWaitPolicy(@NotNull WaitPolicy policy) {
         synchronized (this.lock) {
             this.waitPolicy = policy;
+        }
+    }
+
+    /**
+     * Sets the values the waiting dialog counts in from its next opening on.
+     *
+     * @param values the values
+     */
+    @Override
+    public void setWaitDialogValues(@NotNull WaitDialogValues values) {
+        synchronized (this.lock) {
+            this.countdown.setValues(values);
         }
     }
 
@@ -517,6 +541,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                     if (turn != null) {
                         turns.add(new PeerTurn(NetworkPeerUtils.getPeer(slot), turn));
                     }
+                }
+
+                for (int slot = 0; slot < this.turnStatuses.length; slot++) {
+                    this.turnStatuses[slot] = batch.getStatus(slot);
                 }
 
                 this.receivedTurns++;
@@ -645,7 +673,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * it.
      *
      * @implSpec Only while the countdown is at zero: leaves with {@link LiveGame#DROP_REASON} while the local network is offline
-     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the stalled players or leaves through {@link #dropStalledPlayers} at once.
+     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the players through {@link #dropStalledPlayers} at once.
      */
     @Override
     public void dropWaitingPeers() {
@@ -658,6 +686,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
             if (owner != null && owner.getNetwork().isLocalOffline()) {
                 LOGGER.info("LAN GAME LEAVE: the local network is offline");
+
+                this.disconnectResult = DisconnectResult.DISCONNECTED;
+
                 this.session.leave(LiveGame.DROP_REASON.getCode());
                 this.markLeft(LiveGame.DROP_REASON);
 
@@ -665,6 +696,47 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
 
             this.dropStalledPlayers(this.waitStatuses);
+        }
+    }
+
+    /**
+     * Drops players after a turn step, together with those that do not respond. The players that respond decide
+     * ({@link DisconnectResult#decide}): with fewer of them than of the others the local player is disconnected from the others instead.
+     *
+     * @param peers the players of the step whose turns were faulty, each peer the network player ID
+     * @implSpec Runs the waiting dialog's drop ({@link #dropStalledPlayers}) on the statuses of the last receive that took every turn, in which the
+     *         faulty players do not respond. A session that the local player left drops nobody, and the local player is not dropped by itself.
+     */
+    @Override
+    public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+        synchronized (this.lock) {
+            if (this.left) {
+                return;
+            }
+
+            for (LockstepPeer peer : peers) {
+                LOGGER.warning("LAN GAME FAULTY TURN: player " + peer.getNumber());
+
+                this.turnStatuses[peer.getNumber()] = ProviderSession.TURN_PRESENT;
+            }
+
+            this.dropStalledPlayers(this.turnStatuses);
+        }
+    }
+
+    /**
+     * Takes the result of the last drop, also of one the waiting-for-players dialog made.
+     *
+     * @return the result, or {@code null} if no drop since the previous call has one
+     */
+    @Override
+    public @Nullable DisconnectResult takeDisconnectResult() {
+        synchronized (this.lock) {
+            DisconnectResult result = this.disconnectResult;
+
+            this.disconnectResult = null;
+
+            return result;
         }
     }
 
@@ -721,8 +793,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * Runs the waiting dialog's drop.
      * <p>
-     * The present players of the eight player slots that do not respond are stalled. When fewer respond than stall the local player leaves,
-     * otherwise every stalled player and observer is dropped with reason {@link LiveGame#DROP_REASON}.
+     * The present players of the eight player slots that do not respond are stalled. When fewer respond than stall every other player and
+     * observer is dropped for the local machine only ({@link ProviderSession#dropOtherPlayers}), otherwise every stalled player and observer is
+     * dropped for all, each with reason {@link LiveGame#DROP_REASON}. Keeps the result for the game ({@link #takeDisconnectResult()}).
      *
      * @param statuses the turn statuses of the room slots
      */
@@ -742,10 +815,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
         }
 
-        if (present - stalled < stalled) {
-            LOGGER.info(String.format("LAN GAME LEAVE: %d of %d players stalled", stalled, present));
-            this.session.leave(LiveGame.DROP_REASON.getCode());
-            this.markLeft(LiveGame.DROP_REASON);
+        DisconnectResult result = DisconnectResult.decide(present, stalled);
+
+        if (result != null) {
+            this.disconnectResult = result;
+        }
+
+        if (result == DisconnectResult.DISCONNECTED) {
+            int dropped = this.session.dropOtherPlayers(LiveGame.DROP_REASON.getCode());
+
+            if (dropped > 0) {
+                LOGGER.info(String.format("LAN GAME DISCONNECTED: %d of %d players stalled, %d others dropped", stalled, present, dropped));
+            }
 
             return;
         }

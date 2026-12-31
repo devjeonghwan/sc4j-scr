@@ -1318,6 +1318,8 @@ public final class LanLobby implements ScrGameRoom {
 
         SavedGamePlayers players = new SavedGamePlayers();
 
+        players.setStartSlots(this.startBytes);
+
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
             MeleeGameSetup.PlayerRecord record = this.table.getRecord(index);
             int savedSlot = this.startBytes[index] & BYTE_MASK;

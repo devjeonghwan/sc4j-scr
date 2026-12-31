@@ -49,6 +49,10 @@ public final class MeleeGameSetup {
      * The race entry of a human slot without a computer ({@link #setHumanSlotComputers}).
      */
     public static final int NO_COMPUTER = -1;
+    /**
+     * The race choice of a custom game's lobby slot without a player ({@link #getRaceChoices()}).
+     */
+    public static final int NO_RACE_CHOICE = 7;
 
     private static final int MAXIMUM_GAME_SPEED = 6;
 
@@ -617,6 +621,11 @@ public final class MeleeGameSetup {
     private int @NotNull [] humanSlotComputerRaces;
 
     /**
+     * The races the custom game lobby showed in its rows ({@link #setRaceChoices}), or {@code null} for those the setup plays with.
+     */
+    private byte @Nullable [] raceChoices;
+
+    /**
      * A network game's lobby table, or {@code null} for single player.
      */
     private LobbyResolution.@Nullable Table networkTable;
@@ -704,6 +713,7 @@ public final class MeleeGameSetup {
         this.classicLimits = false;
 
         this.humanSlotComputerRaces = new int[0];
+        this.raceChoices            = null;
 
         this.networkTable   = null;
         this.networkOptions = null;
@@ -768,6 +778,7 @@ public final class MeleeGameSetup {
         this.classicLimits = false;
 
         this.humanSlotComputerRaces = new int[0];
+        this.raceChoices            = null;
 
         this.networkTable   = null;
         this.networkOptions = null;
@@ -962,6 +973,13 @@ public final class MeleeGameSetup {
         }
 
         return slot;
+    }
+
+    /**
+     * @return the network player ID of every observer record of the lobby table, {@code -1} for an empty one; empty outside a network game
+     */
+    public int @NotNull [] getObserverIds() {
+        return this.networkTable == null ? new int[0] : this.networkTable.observerId.clone();
     }
 
     /**
@@ -1248,6 +1266,48 @@ public final class MeleeGameSetup {
         }
 
         this.humanSlotComputerRaces = races.clone();
+    }
+
+    /**
+     * Returns the race choices of a single-player custom game's lobby, one per lobby row: the human's in the first row, the computers' in theirs
+     * and {@link #NO_RACE_CHOICE} in a row without a player. Without the lobby's own choices ({@link #setRaceChoices}) they are the races the
+     * setup plays with, the computers in the rows after the human.
+     *
+     * @return a copy of the eight race choices, or {@code null} for a network game, a campaign mission or a game loaded from a saved game
+     */
+    public byte @Nullable [] getRaceChoices() {
+        if (this.networkTable != null || this.campaignMission != 0 || this.savedHeader != null) {
+            return null;
+        }
+
+        if (this.raceChoices != null) {
+            return this.raceChoices.clone();
+        }
+
+        byte[] choices = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        Arrays.fill(choices, (byte) NO_RACE_CHOICE);
+
+        choices[0] = (byte) this.humanRace;
+
+        for (int row = 1; row < choices.length; row++) {
+            if (!this.useMapSettings && row <= this.computerRaces.length) {
+                choices[row] = (byte) this.computerRaces[row - 1];
+            } else if (row < this.humanSlotComputerRaces.length && this.humanSlotComputerRaces[row] != NO_COMPUTER) {
+                choices[row] = (byte) this.humanSlotComputerRaces[row];
+            }
+        }
+
+        return choices;
+    }
+
+    /**
+     * Sets the race choices the custom game lobby showed when the game was started, before random races were drawn.
+     *
+     * @param raceChoices the eight race choices ({@link #getRaceChoices()}), copied
+     */
+    public void setRaceChoices(byte @NotNull [] raceChoices) {
+        this.raceChoices = raceChoices.clone();
     }
 
     /**

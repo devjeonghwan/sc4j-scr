@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.status;
 
-import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.SelectedUnits;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -116,7 +116,7 @@ public final class Wireframe {
      * @param maximumHitPoints the whole maximum hit points of a unit ({@link UnitQueries#getMaximumHitPoints(Unit)})
      * @return the created {@link Wireframe} instance, or {@code null} if the selection does not hold exactly one unit
      */
-    public static @Nullable Wireframe createStatusWireframe(@NotNull InterfaceSelection selection, @NotNull ScrUnitTypeView units,
+    public static @Nullable Wireframe createStatusWireframe(@NotNull SelectedUnits selection, @NotNull ScrUnitTypeView units,
                                                             @NotNull ToIntFunction<Unit> maximumHitPoints) {
         Unit active = selection.getActiveUnit();
 

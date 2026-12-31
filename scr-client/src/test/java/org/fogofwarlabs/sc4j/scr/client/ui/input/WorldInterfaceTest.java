@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -47,7 +48,7 @@ import java.util.Map;
 
 /**
  * Verifies the map interaction in replay states: picking, selection and control group commands, right clicks, markers, cursors, building
- * placement and its end when the game changes, Select Larva and hatched units joining the selection.
+ * placement and its end when the game changes, Select Larva, hatched units joining the selection and removed units leaving it.
  */
 @RequiresInstallation
 final class WorldInterfaceTest {
@@ -139,6 +140,7 @@ final class WorldInterfaceTest {
     private static final int RIGHT_CLICK_OPCODE = 0x60;
     private static final int TARGETED_ORDER_OPCODE = 0x61;
     private static final int SELECT_OPCODE = 0x63;
+    private static final int SELECT_REMOVE_OPCODE = 0x65;
 
     /**
      * A pointer state of fixed answers for the cursor resolver.
@@ -177,6 +179,19 @@ final class WorldInterfaceTest {
 
     private static @NotNull ClientSession startAtInteractionFrame() throws IOException {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
+    }
+
+    /**
+     * Selects units as the interface does: sets the local selection and copies it for the panels.
+     *
+     * @param console the console model
+     * @param player  the player whose selection is shown
+     * @param units   the units, none for an empty selection
+     */
+    private static void select(@NotNull ConsoleModel console, int player, @NotNull Unit @NotNull ... units) {
+        console.getSelection().set(player, units);
+        console.getPresentation().getInterfaceLink().getLocalInterface().requestSelectionRefresh();
+        console.getPanelSelection().refresh();
     }
 
     private static @NotNull Unit findIdleWorker(@NotNull Game game) {
@@ -294,6 +309,9 @@ final class WorldInterfaceTest {
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
             WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
+
+            // The game's local human is the player whose commands the interface gives.
+            game.getInterfaceLink().setLocalPlayerIds(new LocalPlayerIds(0, 0));
 
             UnitPicker picker = new UnitPicker(new ScrGameView(game));
 
@@ -470,7 +488,7 @@ final class WorldInterfaceTest {
 
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
 
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
@@ -535,9 +553,9 @@ final class WorldInterfaceTest {
             WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
-            console.getSelection().set(1);
+            select(console, 1);
 
             Assertions.assertNull(console.getSelection().getActiveUnit());
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an empty selection keeps placement mode");
@@ -592,20 +610,20 @@ final class WorldInterfaceTest {
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
             world.recheckPlacement();
 
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an SCV that can build keeps the placement");
 
-            console.getSelection().set(1, commandCenter);
+            select(console, 1, commandCenter);
             world.recheckPlacement();
 
             Assertions.assertEquals(-1, world.getPlacementType(), "a Command Center cannot place a Supply Depot");
 
-            console.getSelection().set(1, worker);
+            select(console, 1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
-            console.getSelection().set(1);
+            select(console, 1);
             world.recheckPlacement();
 
             Assertions.assertEquals(-1, world.getPlacementType(), "a placement without an active unit ends");
@@ -628,7 +646,7 @@ final class WorldInterfaceTest {
             game.getInterfaceLink().setLocalSelection(world);
             game.getInterfaceLink().setLocalInterfaceMode(world);
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
-            console.getSelection().set(1, workers.get(0), workers.get(1));
+            select(console, 1, workers.get(0), workers.get(1));
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, workers.get(0));
             scope.beginCommandDispatch();
 
@@ -954,6 +972,67 @@ final class WorldInterfaceTest {
             Assertions.assertEquals(List.of(egg, second), findSelectedUnits(game, submitted.getLast()));
             Assertions.assertEquals(SELECTED_PAIR, console.getSelection().getCount());
             Assertions.assertSame(second, console.getSelection().getUnit(1));
+        }
+    }
+
+    @Test
+    void remove_unit_with_command_should_send_the_removed_unit_or_the_single_unit_left() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+            List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 0, TERRAN_WORKER);
+            Unit first = workers.get(0);
+            Unit second = workers.get(1);
+            Unit third = workers.get(2);
+
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
+            RecordingCommandSink sink = new RecordingCommandSink();
+            List<RecordingCommandSink.Command> submitted = sink.getCommands();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
+
+            select(console, 0, first, second, third);
+            world.removeUnitWithCommand(second);
+
+            Assertions.assertEquals(SELECT_REMOVE_OPCODE, submitted.getLast().getOpcode());
+            Assertions.assertEquals(List.of(second), findSelectedUnits(game, submitted.getLast()));
+            Assertions.assertEquals(SELECTED_PAIR, console.getSelection().getCount());
+            Assertions.assertFalse(console.getSelection().contains(second));
+
+            world.removeUnitWithCommand(first);
+
+            Assertions.assertEquals(SELECT_OPCODE, submitted.getLast().getOpcode());
+            Assertions.assertEquals(List.of(third), findSelectedUnits(game, submitted.getLast()));
+
+            world.removeUnitWithCommand(third);
+
+            Assertions.assertEquals(SELECT_OPCODE, submitted.getLast().getOpcode());
+            Assertions.assertEquals(List.of(), findSelectedUnits(game, submitted.getLast()));
+            Assertions.assertEquals(0, console.getSelection().getCount());
+
+            int commands = submitted.size();
+
+            world.removeUnitWithCommand(third);
+
+            Assertions.assertEquals(commands, submitted.size(), "a unit that is not selected sends nothing");
+        }
+    }
+
+    @Test
+    void remove_unit_with_command_should_send_nothing_in_the_replay_viewer() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+            CommandSink sink = new EncodedCommandSink((player, opcode, payload) -> Assertions.fail("the viewer sends no selection"));
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), false, () -> CLOCK_TIME);
+            List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 0, TERRAN_WORKER);
+
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            select(console, 0, workers.get(0), workers.get(1));
+            world.removeUnitWithCommand(workers.get(0));
+
+            Assertions.assertEquals(1, console.getSelection().getCount());
+            Assertions.assertSame(workers.get(1), console.getSelection().getUnit(0));
         }
     }
 }

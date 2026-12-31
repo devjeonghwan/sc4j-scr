@@ -1408,6 +1408,31 @@ public final class ProviderSession {
     }
 
     /**
+     * Drops every other player for the local machine only: each is marked departed at its expected turn with the reason and nothing is sent. The
+     * local player keeps its ID and the session goes on without the others. The departures take effect when their turn is reached, as for a
+     * leave.
+     *
+     * @param reason the departure reason
+     * @return the number of players marked departed, {@code 0} without a game in progress or without another player
+     */
+    public int dropOtherPlayers(int reason) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
+            return 0;
+        }
+
+        int dropped = 0;
+
+        for (ProviderPeer peer : this.peers) {
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
+                peer.setDeparture(peer.getChannel(ProviderPacket.TURN).getExpectedSequence(), reason);
+                dropped++;
+            }
+        }
+
+        return dropped;
+    }
+
+    /**
      * Processes one datagram payload from the provider. Malformed packets are dropped.
      *
      * @param source  the sender's address

@@ -63,6 +63,17 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
+     * Returns the size of the range the region serves to the access after one it served: an address in that range stays with the region although
+     * another region starts there ({@link ClassicAddressSpace}). Past {@link #getSize()} the region reads {@code 0} and drops writes. The answer
+     * stays the same for the life of the region; the address space reads it when the region is added.
+     *
+     * @return the size in bytes, {@link #getSize()} for a region that no other region starts in
+     */
+    default int getReach() {
+        return this.getSize();
+    }
+
+    /**
      * Returns the array that holds the region's bytes from offset {@code 0} when every read of the region gives the bytes the array holds at
      * that moment: the address space then reads aligned DWORDs from the array instead of calling {@link #readDword}. Writes still go through
      * the region. The array stays the same for the life of the region; the address space reads it when the region is added.
@@ -198,15 +209,27 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
-     * Applies a SetDeaths modification to an aligned DWORD. Set To stores the amount without reading the current value;
-     * other modifiers read and modify it. Regions that apply the modifier more than once override this method.
+     * Computes the DWORD an unmasked SetDeaths modification of an aligned DWORD stores ({@link #writeModified}). Set To stores the amount without
+     * reading the current value; other modifiers read and modify it. A region that stores the amount whatever the modifier overrides this method.
+     *
+     * @param offset   the byte offset of the DWORD, with four bytes inside the region
+     * @param modifier the trigger modifier ({@link TriggerModifiers})
+     * @param amount   the amount
+     * @return the DWORD
+     */
+    default int computeModified(int offset, int modifier, int amount) {
+        return modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.readDword(offset), modifier, amount);
+    }
+
+    /**
+     * Applies an unmasked SetDeaths modification to an aligned DWORD: stores the DWORD of {@link #computeModified}.
      *
      * @param offset   the byte offset of the DWORD, with four bytes inside the region
      * @param modifier the trigger modifier ({@link TriggerModifiers})
      * @param amount   the amount
      */
     default void writeModified(int offset, int modifier, int amount) {
-        this.writeDword(offset, modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.readDword(offset), modifier, amount));
+        this.writeDword(offset, this.computeModified(offset, modifier, amount));
     }
 
 

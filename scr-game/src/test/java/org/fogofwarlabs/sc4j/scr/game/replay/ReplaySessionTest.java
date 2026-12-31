@@ -22,10 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -75,6 +72,10 @@ final class ReplaySessionTest {
      * The commands of a network game's startup turn among the fixture's three frame-0 commands.
      */
     private static final int STARTUP_TURN_COMMANDS = 2;
+    /**
+     * An active player that a command or an EUD write leaves.
+     */
+    private static final int WRITTEN_ACTIVE_PLAYER = 3;
 
     /**
      * A Select command of one unit that a map queues into the outgoing turn.
@@ -610,6 +611,54 @@ final class ReplaySessionTest {
         Assertions.assertEquals(List.of(0, 0, 1), commandTurns, "The startup turn's two commands see 0, the frame's command 1.");
         Assertions.assertEquals(2, state.getTurnCount(), "The startup turn step and the frame's turn step.");
         Assertions.assertEquals(replay.getCommands(), session.getExecutedCommands());
+    }
+
+    @Test
+    void replay_playback_should_restore_the_active_player_in_a_turn_step_without_recorded_commands() throws IOException {
+        ReplayFile replay = createReplay(REPLAY_FRAMES);
+        Game state = createGame(true);
+        LocalPlayerIds ids = state.getInterfaceLink().getLocalPlayerIds();
+
+        state.setReplayPlayback(true);
+
+        ReplaySession session = new ReplaySession(state, replay, (currentState, command) -> {
+        }, createFrameRunner(state));
+
+        ids.setLocalPlayer(0);
+
+        // The first loop runs the startup turn step and every recorded command.
+        this.stepPaused(session);
+
+        Assertions.assertTrue(isSameCommands(replay.getCommands(), session.getExecutedCommands()));
+
+        ids.setActivePlayer(WRITTEN_ACTIVE_PLAYER);
+        this.stepPaused(session);
+
+        Assertions.assertEquals(List.of(), session.getExecutedCommands());
+        Assertions.assertEquals(0, ids.getActivePlayer());
+    }
+
+    @Test
+    void replay_playback_should_restore_the_active_player_after_the_startup_turn_commands() throws IOException {
+        ReplayFile replay = createReplay(REPLAY_FRAMES);
+        Game state = createGame(true);
+        LocalPlayerIds ids = state.getInterfaceLink().getLocalPlayerIds();
+        List<Integer> activePlayers = new ArrayList<>();
+
+        state.setReplayPlayback(true);
+
+        ReplaySession session = new ReplaySession(state, replay, (currentState, command) -> {
+            activePlayers.add(ids.getActivePlayer());
+            ids.setActivePlayer(WRITTEN_ACTIVE_PLAYER);
+        }, createFrameRunner(state));
+
+        session.setStartupTurnCommandCount(() -> STARTUP_TURN_COMMANDS);
+        ids.setLocalPlayer(0);
+        ids.setActivePlayer(0);
+
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> this.step(session, GameSpeed.FASTEST_DURATION));
+        Assertions.assertEquals(List.of(0, WRITTEN_ACTIVE_PLAYER, 0), activePlayers, "The startup turn's two commands, then the frame's command.");
+        Assertions.assertEquals(0, ids.getActivePlayer());
     }
 
     @Test

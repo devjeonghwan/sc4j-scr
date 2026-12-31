@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
+import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
@@ -44,6 +45,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
+import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -151,18 +153,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final int WHISPER_KIND = 1;
     /**
-     * All sixteen chat recipient bits.
-     */
-    private static final int CHAT_ALL_RECIPIENTS_MASK = 0xFFFF;
-    /**
-     * The chat mask bit selecting observer recipients.
-     */
-    private static final int CHAT_OBSERVER_RECIPIENT_MASK = 0x8000;
-    /**
-     * The player ID nibble used for chat recipient bits.
-     */
-    private static final int CHAT_PLAYER_ID_MASK = 0xF;
-    /**
      * The two prefix bytes preceding network chat text.
      */
     private static final int CHAT_TEXT_OFFSET = 2;
@@ -193,10 +183,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
-    /**
-     * The time the stall stamp lies before the interface clock at a start, in milliseconds.
-     */
-    private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
      * The minimum host time between network save requests.
      */
@@ -1227,8 +1213,6 @@ public final class ClientSession implements AutoCloseable {
         session.sessionNetwork = network;
         session.sessionLatency = liveGame.getLatency();
 
-        session.selectChatRecipient();
-
         return session;
     }
 
@@ -1352,7 +1336,7 @@ public final class ClientSession implements AutoCloseable {
      * @param localInterface the local interface
      */
     private static void resetSelectionPanels(@NotNull LocalInterfaceState localInterface) {
-        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
+        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         localInterface.setPortraitRefresh(1);
         localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
     }
@@ -1453,6 +1437,7 @@ public final class ClientSession implements AutoCloseable {
      * The cheat flags of the previous game of the client process, of which each start of the session keeps {@link GameCheats#KEPT_FLAGS}.
      */
     private int previousCheatFlags;
+    private @NotNull LastReplayHeader lastReplayHeader;
     /**
      * The client's player colour mode, which the chat names and the HD team colours follow.
      */
@@ -1597,10 +1582,6 @@ public final class ClientSession implements AutoCloseable {
     private int sessionLatency;
 
     /**
-     * The recipient slot, force or special chat target.
-     */
-    private int chatRecipient;
-    /**
      * The formatted chat recipient label.
      */
     private @NotNull String chatLabel;
@@ -1640,8 +1621,7 @@ public final class ClientSession implements AutoCloseable {
         this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, this.gameData);
         this.view              = new ScrGameView(this.state, installation.getResources());
         this.presentation      = new ScrPresentation(this.state);
-        this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                  this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+        this.camera            = new ClientCamera(this.state.getMap().getPixelWidth(), this.state.getMap().getPixelHeight());
         this.selectedPlacement = null;
 
         this.closed      = false;
@@ -1666,6 +1646,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.musicRotation      = new MusicRotation();
         this.previousCheatFlags = 0;
+        this.lastReplayHeader   = new LastReplayHeader();
         this.playerColorMode    = new PlayerColorMode();
         this.tilesetColors      = null;
 
@@ -1726,8 +1707,7 @@ public final class ClientSession implements AutoCloseable {
         this.sessionNetwork = null;
         this.sessionLatency = 0;
 
-        this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
-        this.chatLabel     = "";
+        this.chatLabel = "";
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;
@@ -2241,10 +2221,24 @@ public final class ClientSession implements AutoCloseable {
 
         if (paused) {
             this.pausedMode = timing.getMode();
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
         } else if (this.pausedMode == PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
+    }
+
+    /**
+     * Rebuilds the speed configuration of the shown replay ({@link GameSpeed#configure}) and refreshes the display of the local interface.
+     *
+     * @param timing  the speed configuration
+     * @param setting the speed setting
+     * @param factor  the factor
+     * @param mode    the mode byte
+     */
+    private void configureTiming(@NotNull GameSpeed timing, int setting, int factor, int mode) {
+        timing.configure(setting, factor, mode);
+
+        this.state.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -2306,6 +2300,16 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setPreviousCheatFlags(int previousCheatFlags) {
         this.previousCheatFlags = previousCheatFlags;
+    }
+
+    /**
+     * Sets the header fields the last replay and the last game of the client process left, which the header of a live game shows
+     * ({@link ReplayInitialization#setLastReplayHeader}). A session that is not given them starts as the first game of a process.
+     *
+     * @param lastReplayHeader the header fields of the client process
+     */
+    public void setLastReplayHeader(@NotNull LastReplayHeader lastReplayHeader) {
+        this.lastReplayHeader = lastReplayHeader;
     }
 
     /**
@@ -2472,12 +2476,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the race the game music starts with ({@link ReplayInitialization#findMusicRace}), or {@link ReplayInitialization#NO_MUSIC_RACE}
+     * @return the first track of the game's music ({@link GameContext#getMusicTrack()}), or {@link Music#NONE} before the runtime exists
      */
-    public int getMusicRace() {
-        ReplayRuntime current = this.runtime;
-
-        return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state.getPlayerTable());
+    public int getMusicTrack() {
+        return this.runtime == null ? Music.NONE : this.state.getGameContext().getMusicTrack();
     }
 
     /**
@@ -2612,11 +2614,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the local human's player slot (owner and start slot)
+     * Returns the player whose units the interface shows as the local human's own ({@link LocalPlayerIds#getLocalPlayer()}): the owner of the local
+     * human's units ({@link LiveGame#getLocalPlayer()}) unless the game's map set another player.
+     *
+     * @return the local player
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalPlayer() {
-        return this.requireLiveGame().getLocalPlayer();
+        int player = this.state.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
+        int commandPlayer = this.requireLiveGame().getLocalPlayer();
+
+        return player == LocalPlayerIds.NONE ? commandPlayer : player;
     }
 
     /**
@@ -2650,6 +2658,21 @@ public final class ClientSession implements AutoCloseable {
      */
     public int getLiveOutcome() {
         return this.requireLiveGame().getLocalOutcome();
+    }
+
+    /**
+     * @return the result of the game for the local player ({@link LiveGame#findLocalResult})
+     * @throws IllegalStateException if this session has no live game
+     */
+    public @NotNull LocalResult findLocalResult() {
+        return this.requireLiveGame().findLocalResult(this.state);
+    }
+
+    /**
+     * @return {@code true} if the last drop of stalled players disconnected the local player from the others ({@link DisconnectResult#DISCONNECTED}), {@code false} otherwise
+     */
+    public boolean isDisconnected() {
+        return this.state.getGameContext().getDisconnectResult() == DisconnectResult.DISCONNECTED.getValue();
     }
 
     /**
@@ -2736,6 +2759,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Publishes the waiting-for-players countdown in the local interface state ({@link LiveGame#publishWaitCountdown()}).
+     */
+    public void publishNetworkWaitCountdown() {
+        if (this.liveGame != null) {
+            this.liveGame.publishWaitCountdown();
+        }
+    }
+
+    /**
      * @return {@code true} if the waiting dialog's Drop Players may drop a player ({@link LiveGame#canDropWaitingPlayers}), {@code false} otherwise
      */
     public boolean canDropNetworkWaitingPlayers() {
@@ -2791,12 +2823,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if a network game has its template teams option set, {@code false} otherwise
+     * @return {@code true} if a network game has its teams option set, {@code false} otherwise
      */
     public boolean isTeamGame() {
         LiveGame game = this.liveGame;
 
-        return game != null && game.isNetworkGame() && game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
+        return game != null && game.isNetworkGame() && this.state.isTeamGame();
     }
 
     /**
@@ -2804,9 +2836,9 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public boolean areAlliancesAllowed() {
-        int[] options = this.requireLiveGame().getSetup().getTemplateOptions();
+        this.requireLiveGame();
 
-        return PlayerRelations.areAlliancesAllowed(options[GameTemplate.ALLIES], options[GameTemplate.TOURNAMENT]);
+        return this.state.areAlliancesAllowed();
     }
 
     /**
@@ -2814,7 +2846,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int @NotNull [] getLocalAlliances() {
-        int local = this.requireLiveGame().getLocalPlayer();
+        int local = this.getLocalPlayer();
         int[] alliances = new int[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < alliances.length; player++) {
@@ -2829,23 +2861,24 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalSharedVision() {
-        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.requireLiveGame().getLocalPlayer()) & SHARED_VISION_MASK;
+        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.getLocalPlayer()) & SHARED_VISION_MASK;
     }
 
     /**
-     * @return the current chat recipient slot, force or special recipient value
+     * @return the current chat recipient slot, force or special recipient value of the game context ({@link GameContext#getChatRecipient()})
      */
     public int getChatRecipient() {
-        return this.chatRecipient;
+        return this.state.getGameContext().getChatRecipient();
     }
 
     /**
-     * Sets the chat recipient slot, force or special recipient value.
+     * Chooses the chat recipient slot, force or special recipient value ({@link ChatRecipients#choose}).
      *
-     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}
+     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}, observers
+     *                  {@code 10}
      */
     public void setChatRecipient(int recipient) {
-        this.chatRecipient = recipient;
+        this.state.getChatRecipients().choose(recipient);
     }
 
     /**
@@ -2856,71 +2889,24 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
-     * bit {@code 15} selects observers.
+     * Builds the chat mode's unsigned 16-bit recipient mask ({@link ChatRecipients}).
      *
      * @param mode the chat mode
-     * @return the mask
+     * @return the mask, {@code 0} for a mode that sends to nobody
      * @throws IllegalStateException if this session has no live game
      */
     public int getRecipientMask(int mode) {
-        LiveGame game = this.requireLiveGame();
-        int local = game.getLocalPlayer();
-        boolean team = game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
-        int mask = 0;
+        this.requireLiveGame();
 
-        switch (mode) {
-            case ChatPrompt.MODE_ALL -> mask = CHAT_ALL_RECIPIENTS_MASK;
-            case ChatPrompt.MODE_OBSERVERS -> mask = CHAT_OBSERVER_RECIPIENT_MASK;
-            case ChatPrompt.MODE_ALLIES -> {
-                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-                    if (this.state.getPlayerTable().requirePlayerRelations().getAlliance(local, slot) == 0) {
-                        continue;
-                    }
+        ChatRecipients recipients = this.state.getChatRecipients();
 
-                    if (team) {
-                        mask |= this.getForceMask(this.state.getPlayerTable().requirePlayer(slot).getTeam());
-                    } else {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            case ChatPrompt.MODE_RECIPIENT -> {
-                if (team) {
-                    mask = this.getForceMask(this.state.getPlayerTable().requirePlayer(local).getTeam()) | this.getForceMask(this.chatRecipient);
-                } else {
-                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_ID_MASK);
-
-                    if (this.chatRecipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-
-        return mask & CHAT_ALL_RECIPIENTS_MASK;
-    }
-
-    /**
-     * Builds the chat recipient mask of the human players belonging to a force.
-     *
-     * @param force the force
-     * @return the recipient bits of the force's human players
-     */
-    private int getForceMask(int force) {
-        int mask = 0;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Player player = this.state.getPlayerTable().requirePlayer(slot);
-
-            if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & CHAT_PLAYER_ID_MASK);
-            }
-        }
-
-        return mask;
+        return switch (mode) {
+            case ChatPrompt.MODE_ALL -> ChatRecipients.ALL_MASK;
+            case ChatPrompt.MODE_ALLIES -> recipients.createAlliesMask();
+            case ChatPrompt.MODE_RECIPIENT -> recipients.createRecipientMask();
+            case ChatPrompt.MODE_OBSERVERS -> ChatRecipients.OBSERVERS_MASK;
+            default -> 0;
+        };
     }
 
     /**
@@ -2934,7 +2920,7 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        if (game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
+        if (this.state.getGameContext().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
             return true;
         }
 
@@ -3075,7 +3061,7 @@ public final class ClientSession implements AutoCloseable {
         int now = (int) this.interfaceClock.getAsLong();
 
         localInterface.startInterfaceTick(now);
-        localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
+        localInterface.startStallStamp(now);
     }
 
     /**
@@ -3207,8 +3193,10 @@ public final class ClientSession implements AutoCloseable {
         Game game = created.getGame();
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
+        game.getInterfaceLink().getLocalDisplay().setInterfaceSize(this.camera.getViewport().getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
         created.setHostTickSource(timing);
         created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
+        created.getInitialization().setLastReplayHeader(this.lastReplayHeader);
 
         if (this.liveGame == null && this.interactiveReplay) {
             created.useNativeReplayLocalPlayer();
@@ -3233,6 +3221,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (this.textTables != null) {
             this.textTables.install(messageLines);
+            this.storeForceNames(game.getGameContext(), this.textTables);
         }
 
         Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
@@ -3279,6 +3268,22 @@ public final class ClientSession implements AutoCloseable {
         game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.getResources()));
 
         created.setPlaybackControl(this.playbackControl);
+    }
+
+    /**
+     * Stores the localized default name of every force that the map does not name in a game context.
+     *
+     * @param context the game context
+     * @param tables  the localized texts
+     */
+    private void storeForceNames(@NotNull GameContext context, @NotNull TextTables tables) {
+        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+            if (this.getForceName(force) == null) {
+                String name = ForceNamesUtils.resolveForceName(tables.getNetwork()::get, false, null, force + 1);
+
+                context.setForceName(force, name.getBytes(StandardCharsets.UTF_8));
+            }
+        }
     }
 
     /**
@@ -3621,13 +3626,13 @@ public final class ClientSession implements AutoCloseable {
      * snapshot of the replay player's timeline, also at the replay's end, and the seek runs the replay's own frames from there, without the game
      * loops the playback ran paused. The restored game shows its captured vision and message lines, and the session drops what it derived from
      * the later loops: their queued effects. What the viewer chose carries over, as at a restart: the local selection is emptied after the
-     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal and the players the vision
-     * dialog unchecked stay ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played
-     * at. A new seek replaces the running one, and the end of a seek goes to the listener of the changes that were not presented
-     * ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
-     * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
-     * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
-     * retained as the stopping reason.
+     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal, the players the vision
+     * dialog unchecked ({@link LocalVision#keepViewerChoice}) and the saved screens ({@link GameContext#setSavedScreen}) stay, and the playback
+     * goes on unpaused at the speed setting and factor it played at. A new seek replaces the running one, and the end of a seek goes to the
+     * listener of the changes that were not presented ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick
+     * runner ({@link #canSeekBackPastFailure()}) restores a snapshot before the failed loop, which ends the failure, and the session drops the
+     * stopping reason. A seek forward of a session that cannot step and any other seek after a failure start none; only a restart
+     * ({@link #reset()}) leaves such a failure. A failed restore is retained as the stopping reason.
      * <p>
      * A replay whose game cannot snapshot ({@link ReplayRuntime#canSeekBack()}, a simulation plugin without a snapshot form) seeks back by a
      * restart instead ({@link #reset()}): the restarted replay keeps what the viewer chose as every restart does, and the seek runs forward from
@@ -3661,9 +3666,18 @@ public final class ClientSession implements AutoCloseable {
         }
 
         LocalVision vision = this.state.getLocalVision();
+        GameContext context = this.state.getGameContext();
         GameSpeed timing = current.getFrameTiming();
         boolean revealed = vision.isRevealed();
         int hiddenPlayers = vision.getHiddenPlayers();
+        int[] savedScreensX = new int[GameContext.SAVED_SCREEN_COUNT];
+        int[] savedScreensY = new int[GameContext.SAVED_SCREEN_COUNT];
+
+        for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+            savedScreensX[slot] = context.getSavedScreenX(slot);
+            savedScreensY[slot] = context.getSavedScreenY(slot);
+        }
+
         int speedSetting = timing.getSpeedIndex();
         int speedFactor = timing.getFactor();
 
@@ -3685,6 +3699,11 @@ public final class ClientSession implements AutoCloseable {
         if (back) {
             this.clearLocalSelection();
             vision.keepViewerChoice(revealed, hiddenPlayers);
+
+            for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+                context.setSavedScreen(slot, savedScreensX[slot], savedScreensY[slot]);
+            }
+
             this.resumeAfterSeekBack(speedSetting, speedFactor);
         }
 
@@ -3731,6 +3750,8 @@ public final class ClientSession implements AutoCloseable {
             selection.setSelectedPoolIndexRaw(position, LocalSelection.EMPTY_SLOT);
         }
 
+        // The panels show the emptied selection.
+        this.state.getInterfaceLink().getLocalInterface().requestSelectionRefresh();
         this.presentation.getSelectionImages().rebuildNodes();
         this.localInterfaceMode.leaveModes();
     }
@@ -3756,7 +3777,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         if (timing.getMode() != PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
 
         this.restoreReplaySpeed(setting, factor);
@@ -3991,8 +4012,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
-     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
-     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the listener of the changes that were not
+     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its display refreshes
+     * ({@link InterfaceLink#requestDisplayRefresh}) with the restored selection of its panels. Then the listener of the changes that were not
      * presented hears the restore ({@link #setResyncListener}).
      */
     private void onRestore() {
@@ -4004,10 +4025,7 @@ public final class ClientSession implements AutoCloseable {
             effects.dropQueued();
         }
 
-        InterfaceLink link = this.state.getInterfaceLink();
-
-        resetSelectionPanels(link.getLocalInterface());
-        link.requestDisplayRefresh();
+        this.state.getInterfaceLink().requestDisplayRefresh();
 
         if (this.resyncListener != null) {
             this.resyncListener.run();
@@ -4165,7 +4183,7 @@ public final class ClientSession implements AutoCloseable {
         if (this.interactiveReplay && this.runtime.getSession() != null) {
             this.runtime.configureSpeed(setting, factor, timing.getMode());
         } else {
-            timing.configure(setting, factor, timing.getMode());
+            this.configureTiming(timing, setting, factor, timing.getMode());
         }
     }
 
@@ -4339,30 +4357,13 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
-     * Then selects the allies as the chat recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
      *
      * @param client the room client whose network the game runs on
      * @param chat   the game messages of the game
-     * @throws IllegalStateException if this session has no live game
      */
     public void attachNetworkChat(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
         this.roomClient = client;
         this.gameChat   = chat;
-
-        this.selectChatRecipient();
-    }
-
-    /**
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @throws IllegalStateException if this session has no live game
-     */
-    private void selectChatRecipient() {
-        LiveGame game = this.requireLiveGame();
-        int[] options = game.getSetup().getTemplateOptions();
-        boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
-
-        this.chatRecipient = teams && this.areAlliancesAllowed() ? ChatPrompt.RECIPIENT_ALLIES : ChatPrompt.RECIPIENT_ALL;
     }
 
     /**
@@ -4417,7 +4418,8 @@ public final class ClientSession implements AutoCloseable {
      * @param format the box's format
      */
     public void formatChatLabel(@NotNull String format) {
-        String recipient = this.isTeamGame() ? this.getForceDisplayName(this.chatRecipient) : this.getPlayerName(this.chatRecipient);
+        int chosen = this.getChatRecipient();
+        String recipient = this.isTeamGame() ? this.getForceDisplayName(chosen) : this.getPlayerName(chosen);
 
         this.chatLabel = format.replace(CHAT_LABEL_PLACEHOLDER, recipient);
 
@@ -4437,16 +4439,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
+     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not. A mode other
+     * than {@link ChatPrompt#MODE_ALL} through {@link ChatPrompt#MODE_OBSERVERS} sends and shows nothing.
      *
      * @param line the typed line
-     * @param mode the chat mode the box was open in
+     * @param mode the chat mode when the line was submitted
      */
     public void sendNetworkChat(@NotNull String line, int mode) {
         ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (chat == null || game == null) {
+        if (chat == null || game == null || mode < ChatPrompt.MODE_ALL || mode > ChatPrompt.MODE_OBSERVERS) {
             return;
         }
 
@@ -4460,7 +4463,7 @@ public final class ClientSession implements AutoCloseable {
         int local = game.getLocalPlayer();
         // Bit 15 stands for the observers (IDs 0x80..0x83).
         int mask = this.getRecipientMask(mode);
-        boolean sent = mask == CHAT_ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
+        boolean sent = mask == ChatRecipients.ALL_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
 
         if (!sent) {
             return;
@@ -4487,7 +4490,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private static int @NotNull [] getRecipientIds(int mask) {
         IntStream players = IntStream.range(0, CHAT_PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
-        IntStream observers = (mask & CHAT_OBSERVER_RECIPIENT_MASK) == 0
+        IntStream observers = (mask & ChatRecipients.OBSERVERS_MASK) == 0
                               ? IntStream.empty()
                               : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
 
@@ -4495,8 +4498,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
-     * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
+     * Receives chat and whispers with a known sender that the receive filter lets through ({@link ChatRecipients#isReceived}) and a terminated
+     * nonempty text within the receive limit, then shows the attached community's whispers and command answers
+     * ({@link GameCommunityChat#takeWrites}).
      * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
      */
     public void receiveNetworkChat() {
@@ -4550,6 +4554,12 @@ public final class ClientSession implements AutoCloseable {
                 continue;
             }
 
+            if (!this.state.getChatRecipients().isReceived(message.getSender())) {
+                LOGGER.info(label + " MESSAGE DROPPED (receive filter): " + received);
+
+                continue;
+            }
+
             byte[] text = Arrays.copyOfRange(data, CHAT_TEXT_OFFSET, end);
 
             LOGGER.info(label + " CHAT: " + received + " (slot " + slot + "), text " + text.length + " bytes, shown as " +
@@ -4587,9 +4597,10 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Queues a local player's command into the next outgoing turn for execution and recording.
-     * Pause and Resume commands remain outside the recorded command stream.
+     * Pause and Resume commands remain outside the recorded command stream. The command of the interface's player ({@link #getLocalPlayer()}) is
+     * issued by the local human's slot ({@link LiveGame#getLocalPlayer()}).
      *
-     * @param player  the issuing player slot; must be the local player
+     * @param player  the issuing player slot: the interface's player or the local human's slot
      * @param opcode  the command type byte
      * @param payload the command bytes after the type byte
      * @return {@code true} if queued, {@code false} otherwise
@@ -4599,7 +4610,7 @@ public final class ClientSession implements AutoCloseable {
     public boolean submitLocalCommand(int player, int opcode, byte @NotNull [] payload) {
         LiveGame game = this.requireLiveGame();
 
-        if (player != game.getLocalPlayer()) {
+        if (player != game.getLocalPlayer() && player != this.getLocalPlayer()) {
             throw Exceptions.newIllegalArgumentException("Only the local player {0} issues commands, not {1}.", game.getLocalPlayer(), player);
         }
 

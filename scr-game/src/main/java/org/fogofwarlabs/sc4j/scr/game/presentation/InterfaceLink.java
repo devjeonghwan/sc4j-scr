@@ -4,8 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -23,10 +26,10 @@ import java.io.IOException;
  * the client that shows the game.
  * <p>
  * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
- * the interface values of each tick and the turn limits) are a per-tick machine input of the game ({@link #writeMachineInputs}); the local state
- * that the ticks also write (the message lines, the local selection, the other interface values and the overridden strings) is part of the local
- * section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the game's local
- * action journal ({@link #runLocalAction}).
+ * the interface values of each tick, the rows of the drawn sprites and the turn limits) are a per-tick machine input of the game
+ * ({@link #writeMachineInputs}); the local state that the ticks also write (the message lines, the local selection, the other interface values and
+ * the overridden strings) is part of the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state
+ * between ticks run through the game's local action journal ({@link #runLocalAction}).
  */
 public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
     /**
@@ -54,11 +57,14 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
 
+    private @NotNull LocalPlayerIds localPlayerIds;
     private final @NotNull LocalKeyStates localKeyStates;
     private final @NotNull LocalInterfaceState localInterface;
     private final @NotNull LocalView localView;
     private final @NotNull LocalDisplay localDisplay;
+    private final @NotNull DrawnSpriteRows drawnSpriteRows;
     private @NotNull LocalSelection localSelection;
+    private final @NotNull SelectionCorrection selectionCorrection;
     private @NotNull LocalInterfaceMode localInterfaceMode;
 
     /**
@@ -121,12 +127,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
 
-        this.localKeyStates     = new LocalKeyStates();
-        this.localInterface     = new LocalInterfaceState();
-        this.localView          = new LocalView();
-        this.localDisplay       = new LocalDisplay();
-        this.localSelection     = new HeadlessLocalSelection();
-        this.localInterfaceMode = LocalInterfaceMode.NONE;
+        this.localPlayerIds      = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
+        this.localKeyStates      = new LocalKeyStates();
+        this.localInterface      = new LocalInterfaceState();
+        this.localView           = new LocalView();
+        this.localDisplay        = new LocalDisplay();
+        this.drawnSpriteRows     = new DrawnSpriteRows();
+        this.localSelection      = new HeadlessLocalSelection();
+        this.selectionCorrection = new SelectionCorrection();
+        this.localInterfaceMode  = LocalInterfaceMode.NONE;
 
         this.outgoingTurn     = null;
         this.latencyTurns     = UNSUPPLIED;
@@ -219,6 +228,13 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
+     * @return the player IDs of the local machine, which hold no player until the game's units are created
+     */
+    public @NotNull LocalPlayerIds getLocalPlayerIds() {
+        return this.localPlayerIds;
+    }
+
+    /**
      * @return the local key states, a local input that EUD maps can read
      */
     public @NotNull LocalKeyStates getLocalKeyStates() {
@@ -247,10 +263,24 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
+     * @return the visibility rows of the sprites the local view last collected for drawing, a local input that EUD maps can read
+     */
+    public @NotNull DrawnSpriteRows getDrawnSpriteRows() {
+        return this.drawnSpriteRows;
+    }
+
+    /**
      * @return the local interface's selection the simulation reports to, or a {@link HeadlessLocalSelection} without a local interface
      */
     public @NotNull LocalSelection getLocalSelection() {
         return this.localSelection;
+    }
+
+    /**
+     * @return the state that decides when the local selection is compared with the player's selection after a restore
+     */
+    public @NotNull SelectionCorrection getSelectionCorrection() {
+        return this.selectionCorrection;
     }
 
     /**
@@ -341,6 +371,17 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @Nullable ScrCameraZoom getCameraZoom() {
         return this.cameraZoom;
+    }
+
+    /**
+     * Sets the player IDs of the local machine, which the message lines share.
+     *
+     * @param localPlayerIds the player IDs the game's unit creation reads
+     */
+    public void setLocalPlayerIds(@NotNull LocalPlayerIds localPlayerIds) {
+        this.localPlayerIds = localPlayerIds;
+
+        this.messageLines.setLocalPlayerIds(localPlayerIds);
     }
 
     /**
@@ -500,6 +541,21 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
+     * Removes a unit that no longer shares a selection from the local selection with a selection command
+     * ({@link LocalSelection#removeUnitWithCommand}) when it is locally selected and the interface shows more than one unit; a unit selected alone
+     * stays.
+     *
+     * @param unit the unit
+     */
+    public void deselectFromGroup(@NotNull Unit unit) {
+        Sprite sprite = unit.getSpriteOrNull();
+
+        if (sprite != null && (sprite.getFlags() & Sprite.FLAG_SELECTED) != 0 && this.localInterface.getInterfaceUnitCount() > 1) {
+            this.localSelection.removeUnitWithCommand(unit);
+        }
+    }
+
+    /**
      * Requests fresh display panels of the local interface at the game's start ({@link DisplayRefreshListener#onDisplayStart}); without a
      * listener nothing happens.
      *
@@ -518,16 +574,32 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Requests a refresh of the local interface's display state ({@link DisplayRefreshListener#onDisplayRefresh}); without a listener nothing
-     * happens.
+     * Requests a refresh of the local interface's display state: the interface builds its status panel again and refreshes the portrait
+     * ({@link LocalInterfaceState#requestPanelRefresh}), then the listener refreshes its panels
+     * ({@link DisplayRefreshListener#onDisplayRefresh}).
      *
      * @throws UnsupportedOperationException if the listener refuses the refresh
      */
     public void requestDisplayRefresh() {
+        this.localInterface.requestPanelRefresh();
+
         DisplayRefreshListener listener = this.displayRefreshListener;
 
         if (listener != null) {
             listener.onDisplayRefresh();
+        }
+    }
+
+    /**
+     * Requests a refresh of the local interface's display state ({@link #requestDisplayRefresh}) for a change only the owner of the unit sees:
+     * nothing happens unless the local player owns the unit. A replay view has no unit of the local player.
+     *
+     * @param unit the changed unit
+     * @throws UnsupportedOperationException if the listener refuses the refresh
+     */
+    public void requestOwnerDisplayRefresh(@NotNull Unit unit) {
+        if (unit.getOwnerIndex() == this.localPlayerIds.getLocalPlayer()) {
+            this.requestDisplayRefresh();
         }
     }
 
@@ -566,7 +638,8 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * Writes the current values that the next tick reads.
      * <p>
      * Writes the view ({@link LocalView#writeMachineInputs}), the key states ({@link LocalKeyStates#writeMachineInputs}), the interface values
-     * of each tick ({@link LocalInterfaceState#writeMachineInputs}) and the turn limits.
+     * of each tick ({@link LocalInterfaceState#writeMachineInputs}), the rows of the drawn sprites ({@link DrawnSpriteRows#writeMachineInputs}) and
+     * the turn limits.
      *
      * @param writer the writer of the values
      */
@@ -575,6 +648,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localView.writeMachineInputs(writer);
         this.localKeyStates.writeMachineInputs(writer);
         this.localInterface.writeMachineInputs(writer);
+        this.drawnSpriteRows.writeMachineInputs(writer);
 
         writer.writeInt(this.latencyTurns);
         writer.writeInt(this.maximumTurnBytes);
@@ -591,6 +665,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localView.readMachineInputs(reader);
         this.localKeyStates.readMachineInputs(reader);
         this.localInterface.readMachineInputs(reader);
+        this.drawnSpriteRows.readMachineInputs(reader);
 
         this.latencyTurns     = reader.readInt();
         this.maximumTurnBytes = reader.readInt();
@@ -599,20 +674,23 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the message lines ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the interface
-     * values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and the overridden strings
-     * ({@link StatTextOverrides#writeLocalSnapshot}).
+     * Writes the player IDs of the local machine ({@link LocalPlayerIds#writeLocalSnapshot}), the message lines
+     * ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the state of the selection correction
+     * ({@link SelectionCorrection#writeLocalSnapshot}), the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and
+     * the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.localPlayerIds.writeLocalSnapshot(writer);
         this.messageLines.writeLocalSnapshot(writer);
 
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {
             writer.writeInt(this.localSelection.getSelectedPoolIndex(position));
         }
 
+        this.selectionCorrection.writeLocalSnapshot(writer);
         this.localInterface.writeLocalSnapshot(writer);
         this.statTextOverrides.writeLocalSnapshot(writer);
     }
@@ -625,12 +703,14 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.localPlayerIds.readLocalSnapshot(reader);
         this.messageLines.readLocalSnapshot(reader);
 
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {
             this.localSelection.setSelectedPoolIndexRaw(position, reader.readInt());
         }
 
+        this.selectionCorrection.readLocalSnapshot(reader);
         this.localInterface.readLocalSnapshot(reader);
         this.statTextOverrides.readLocalSnapshot(reader);
     }
