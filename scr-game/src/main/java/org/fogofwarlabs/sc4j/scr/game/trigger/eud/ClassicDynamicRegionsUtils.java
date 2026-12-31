@@ -138,11 +138,16 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * The regions of flags {@code 0x0006} without a host (reads give {@code 0} and writes are ignored: the bound length is
-     * {@code 0}), {base, size} rows (each region covers up to the next region's base).
+     * {@code 0}), {base, size, reach} rows: each region covers up to the next region's base and reaches ({@link ClassicRegion#getReach()}) to the
+     * end of its native range.
      */
     private static final int @NotNull [] HOSTLESS = {
-            0x0050CDC0, 0x101, 0x00512708, 0x4C, 0x006CEFF8, 0x4B0, 0x006D1200, 0x34, 0x1505E670, 0x400
+            0x0050CDC0, 0x101, 0x101, 0x00512708, 0x4C, 0x4C, 0x006CEFF8, 0x4B0, 0x4B0, 0x006D1200, 0x34, 0x9E22, 0x1505E670, 0x400, 0x400
     };
+    /**
+     * The number of values per row of {@link #HOSTLESS}.
+     */
+    private static final int HOSTLESS_ROW_SIZE = 3;
 
     /**
      * The wireframe files of the buffers of types {@code 0x13}, {@code 0x14} and {@code 0x15} (the last three fixed pointers).
@@ -335,10 +340,12 @@ public final class ClassicDynamicRegionsUtils {
     private static final class Unbound implements ClassicRegion {
         private final int base;
         private final int size;
+        private final int reach;
 
-        Unbound(int base, int size) {
-            this.base = base;
-            this.size = size;
+        Unbound(int base, int size, int reach) {
+            this.base  = base;
+            this.size  = size;
+            this.reach = reach;
         }
 
         /**
@@ -355,6 +362,29 @@ public final class ClassicDynamicRegionsUtils {
         @Override
         public int getSize() {
             return this.size;
+        }
+
+        /**
+         * Returns the size of the range the region serves to the access after one it served: an address in that range stays with the region
+         * although another region starts there ({@link ClassicAddressSpace}). Past {@link #getSize()} the region reads {@code 0} and drops writes.
+         * The answer stays the same for the life of the region; the address space reads it when the region is added.
+         *
+         * @return the size in bytes, {@link #getSize()} for a region that no other region starts in
+         */
+        @Override
+        public int getReach() {
+            return this.reach;
+        }
+
+        /**
+         * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+         * life of the region; the address space reads it when the region is added.
+         *
+         * @return {@code true} if writes are ignored, {@code false} otherwise; always {@code true} for an unbound buffer
+         */
+        @Override
+        public boolean isWriteIgnored() {
+            return true;
         }
 
 
@@ -656,11 +686,11 @@ public final class ClassicDynamicRegionsUtils {
         regions.add(new StorageDword(TYPE_19_POINTER, getTypeNineteenBase(stringSize)));
 
         for (int index = 0; index < UNBOUND.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
-            regions.add(new Unbound(UNBOUND[index], UNBOUND[index + 1]));
+            regions.add(new Unbound(UNBOUND[index], UNBOUND[index + 1], UNBOUND[index + 1]));
         }
 
-        for (int index = 0; index < HOSTLESS.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
-            regions.add(new Unbound(HOSTLESS[index], HOSTLESS[index + 1]));
+        for (int index = 0; index < HOSTLESS.length; index += HOSTLESS_ROW_SIZE) {
+            regions.add(new Unbound(HOSTLESS[index], HOSTLESS[index + 1], HOSTLESS[index + 2]));
         }
 
         for (int index = 0; index < NODE_LISTS.length; index += NODE_LIST_ROW_SIZE) {

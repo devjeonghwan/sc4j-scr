@@ -44,6 +44,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
+import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -3207,6 +3208,7 @@ public final class ClientSession implements AutoCloseable {
         Game game = created.getGame();
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
+        game.getInterfaceLink().getLocalDisplay().setInterfaceSize(this.camera.getViewport().getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
         created.setHostTickSource(timing);
         created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
 

@@ -270,6 +270,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private @Nullable IntSupplier startupTurnCommandCount;
 
     /**
+     * Whether the session's commands come from the replay's blocks; a live game's session supplies its own.
+     */
+    private final boolean replayCommands;
+
+    /**
      * The local player's sent turns on their way back during replay playback, or {@code null} in a live game, whose
      * session exchanges the turns.
      */
@@ -346,7 +351,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.blockEnd     = 0;
         this.blockPending = false;
 
-        this.savePoints     = game.isReplayPlayback() ? replay.getSavePoints() : List.of();
+        this.replayCommands = game.isReplayPlayback();
+
+        this.savePoints     = this.replayCommands ? replay.getSavePoints() : List.of();
         this.saveHandler    = null;
         this.savePointIndex = 0;
 
@@ -358,7 +365,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.startupTurnCommandCount = null;
 
         // A live game's session supplies its own outgoing turn and turn limits; replay playback starts single-player ones.
-        OutgoingTurnBuffer outgoingTurn = game.isReplayPlayback() ? new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES) : null;
+        OutgoingTurnBuffer outgoingTurn = this.replayCommands ? new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES) : null;
         LoopbackTurns loopbackTurns = outgoingTurn == null ? null : new LoopbackTurns(outgoingTurn);
 
         this.loopbackTurns    = loopbackTurns;
@@ -971,7 +978,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         int currentFrame = this.game.getCurrentFrame();
         boolean turnStep = this.timing.takeFrameBudget();
 
-        if (this.game.isReplayPlayback()) {
+        if (this.replayCommands) {
             this.selectReplayBlock(currentFrame);
         } else if (turnStep) {
             this.selectLiveCommands(currentFrame);

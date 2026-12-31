@@ -194,10 +194,7 @@ final class ExtendedDeathsUtils {
             return;
         }
 
-        int previous = memory.readExtendedDeaths(player, unitType);
-        int result = PlayerScores.modify(previous & mask, modifier, amount & mask);
-
-        memory.setExtendedDeaths(player, unitType, TriggerModifiers.SET_TO, previous & ~mask | result & mask);
+        memory.setMaskedExtendedDeaths(player, unitType, modifier, amount, mask);
     }
 
     /**
@@ -210,7 +207,7 @@ final class ExtendedDeathsUtils {
      */
     static int readGameDataByte(@NotNull ScrTriggerContext context, int contextOffset) {
         int address = ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset;
-        int dword = getExtendedDeathsOperations(context).readExtendedDeaths(getDwordOperand(address), 0);
+        int dword = getExtendedDeathsOperations(context).readTriggerState(getDwordOperand(address), 0);
 
         return dword >>> (address & ClassicRegion.DWORD_OFFSET_MASK) * Byte.SIZE & BYTE_MASK;
     }
@@ -228,10 +225,9 @@ final class ExtendedDeathsUtils {
         int address = ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset;
         ScrTriggerSystem.ExtendedDeathsOperations memory = getExtendedDeathsOperations(context);
         int operand = getDwordOperand(address);
-        int dword = memory.readExtendedDeaths(operand, 0);
+        int dword = memory.readTriggerState(operand, 0);
 
-        memory.setExtendedDeaths(operand, 0, TriggerModifiers.SET_TO,
-                                 LittleEndianUtils.replaceByte(dword, (address & ClassicRegion.DWORD_OFFSET_MASK) * Byte.SIZE, value));
+        memory.writeTriggerState(operand, 0, LittleEndianUtils.replaceByte(dword, (address & ClassicRegion.DWORD_OFFSET_MASK) * Byte.SIZE, value));
     }
 
     /**
@@ -243,8 +239,7 @@ final class ExtendedDeathsUtils {
      * @throws UnsupportedOperationException if the address space does not serve the DWORD
      */
     static void writeGameDataDword(@NotNull ScrTriggerContext context, int contextOffset, int value) {
-        getExtendedDeathsOperations(context).setExtendedDeaths(getDwordOperand(ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset), 0,
-                                                               TriggerModifiers.SET_TO, value);
+        getExtendedDeathsOperations(context).writeTriggerState(getDwordOperand(ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset), 0, value);
     }
 
     /**

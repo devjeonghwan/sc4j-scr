@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -23,10 +24,10 @@ import java.io.IOException;
  * the client that shows the game.
  * <p>
  * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
- * the interface values of each tick and the turn limits) are a per-tick machine input of the game ({@link #writeMachineInputs}); the local state
- * that the ticks also write (the message lines, the local selection, the other interface values and the overridden strings) is part of the local
- * section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the game's local
- * action journal ({@link #runLocalAction}).
+ * the interface values of each tick, the rows of the drawn sprites and the turn limits) are a per-tick machine input of the game
+ * ({@link #writeMachineInputs}); the local state that the ticks also write (the message lines, the local selection, the other interface values and
+ * the overridden strings) is part of the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state
+ * between ticks run through the game's local action journal ({@link #runLocalAction}).
  */
 public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
     /**
@@ -58,6 +59,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     private final @NotNull LocalInterfaceState localInterface;
     private final @NotNull LocalView localView;
     private final @NotNull LocalDisplay localDisplay;
+    private final @NotNull DrawnSpriteRows drawnSpriteRows;
     private @NotNull LocalSelection localSelection;
     private @NotNull LocalInterfaceMode localInterfaceMode;
 
@@ -125,6 +127,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localInterface     = new LocalInterfaceState();
         this.localView          = new LocalView();
         this.localDisplay       = new LocalDisplay();
+        this.drawnSpriteRows    = new DrawnSpriteRows();
         this.localSelection     = new HeadlessLocalSelection();
         this.localInterfaceMode = LocalInterfaceMode.NONE;
 
@@ -244,6 +247,13 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @NotNull LocalDisplay getLocalDisplay() {
         return this.localDisplay;
+    }
+
+    /**
+     * @return the visibility rows of the sprites the local view last collected for drawing, a local input that EUD maps can read
+     */
+    public @NotNull DrawnSpriteRows getDrawnSpriteRows() {
+        return this.drawnSpriteRows;
     }
 
     /**
@@ -566,7 +576,8 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * Writes the current values that the next tick reads.
      * <p>
      * Writes the view ({@link LocalView#writeMachineInputs}), the key states ({@link LocalKeyStates#writeMachineInputs}), the interface values
-     * of each tick ({@link LocalInterfaceState#writeMachineInputs}) and the turn limits.
+     * of each tick ({@link LocalInterfaceState#writeMachineInputs}), the rows of the drawn sprites ({@link DrawnSpriteRows#writeMachineInputs}) and
+     * the turn limits.
      *
      * @param writer the writer of the values
      */
@@ -575,6 +586,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localView.writeMachineInputs(writer);
         this.localKeyStates.writeMachineInputs(writer);
         this.localInterface.writeMachineInputs(writer);
+        this.drawnSpriteRows.writeMachineInputs(writer);
 
         writer.writeInt(this.latencyTurns);
         writer.writeInt(this.maximumTurnBytes);
@@ -591,6 +603,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localView.readMachineInputs(reader);
         this.localKeyStates.readMachineInputs(reader);
         this.localInterface.readMachineInputs(reader);
+        this.drawnSpriteRows.readMachineInputs(reader);
 
         this.latencyTurns     = reader.readInt();
         this.maximumTurnBytes = reader.readInt();

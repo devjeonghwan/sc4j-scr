@@ -1090,7 +1090,6 @@ public final class ReplayRuntime implements AutoCloseable {
                                                                   0, 0,
                                                                   0);
 
-            frameRunner.setReplayFlag(!this.initialization.isLive());
             this.frameRunner = frameRunner;
 
             ReplayCommandExecutor commandExecutor = new ReplayCommandExecutor(this.instructionLimit, (int) this.replay.getHeader().getFrames());

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
@@ -60,6 +61,44 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
          * @param amount        the action DWORD
          */
         void setExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount);
+
+        /**
+         * Sets the masked bits of a DWORD selected by already encoded operands: reads the DWORD, applies the modifier to its masked bits and the
+         * masked amount and stores the result with the unmasked bits it read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param modifier      the encoded action modifier
+         * @param amount        the action DWORD
+         * @param mask          the mask
+         */
+        default void setMaskedExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount, int mask) {
+            int previous = this.readExtendedDeaths(playerOperand, unitOperand);
+
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, PlayerScores.modifyMasked(previous, modifier, amount, mask));
+        }
+
+        /**
+         * Reads a DWORD that the trigger system uses itself, not as a Deaths condition: the read does not count as the last trigger read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @return all bits of the selected DWORD
+         */
+        default int readTriggerState(int playerOperand, int unitOperand) {
+            return this.readExtendedDeaths(playerOperand, unitOperand);
+        }
+
+        /**
+         * Stores a DWORD that the trigger system uses itself, not as a Set Deaths action: the write does not count as the last trigger write.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param value         the DWORD
+         */
+        default void writeTriggerState(int playerOperand, int unitOperand, int value) {
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, value);
+        }
     }
 
     /**

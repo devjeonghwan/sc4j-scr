@@ -6,10 +6,8 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAccessFailure;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicSnapshotUtils;
@@ -26,7 +24,7 @@ import java.util.Arrays;
  * Translates the classic unit table to {@link Unit} fields, pointers and kind-dependent union members.
  * Classic slots use one-based unit pool indices. Invalid pointer values remain in per-slot shadows; zero and exact
  * entry addresses update the represented pointer and clear its shadow. An access to an unsupported field throws.
- * The timer pair write also updates the following DWORD after applying its modifier a second time.
+ * The timer pair reads the following DWORD, and a write stores its value to both.
  */
 public final class ClassicUnitTableRegion implements ClassicRegion {
     /**
@@ -111,7 +109,7 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
      */
     private static final int NATIVE_TIMER_PAIR = 0x144;
     /**
-     * The native offset of the DWORD that the timer pair write stores the second helper result into.
+     * The native offset of the DWORD after the timer pair, which a timer pair write also stores and a timer pair read returns.
      */
     private static final int NATIVE_TIMER_PAIR_NEXT = 0x148;
     /**
@@ -187,13 +185,13 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         return (int) (relative / ENTRY_SIZE) + 1;
     }
 
-    private static void writeTimerPair(@NotNull Unit unit, int bytes, int next) {
+    private static void writeTimerPair(@NotNull Unit unit, int value) {
         for (int index = 0; index < Integer.BYTES; index++) {
-            NativeUnitFields.writeByte(unit, NATIVE_TIMER_PAIR + index, bytes >>> (index * Byte.SIZE));
+            NativeUnitFields.writeByte(unit, NATIVE_TIMER_PAIR + index, value >>> (index * Byte.SIZE));
         }
 
         for (int index = 0; index < Integer.BYTES; index++) {
-            NativeUnitFields.writeByte(unit, NATIVE_TIMER_PAIR_NEXT + index, next >>> (index * Byte.SIZE));
+            NativeUnitFields.writeByte(unit, NATIVE_TIMER_PAIR_NEXT + index, value >>> (index * Byte.SIZE));
         }
     }
 
@@ -398,7 +396,7 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
             int value = 0;
 
             for (int index = 0; index < Integer.BYTES; index++) {
-                value |= (NativeUnitFields.readByte(unit, NATIVE_TIMER_PAIR + index) & BYTE_MASK) << (index * Byte.SIZE);
+                value |= (NativeUnitFields.readByte(unit, NATIVE_TIMER_PAIR_NEXT + index) & BYTE_MASK) << (index * Byte.SIZE);
             }
 
             return value;
@@ -471,7 +469,7 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         }
 
         if (field == TIMER_PAIR) {
-            writeTimerPair(unit, value, value);
+            writeTimerPair(unit, value);
 
             return;
         }
@@ -526,31 +524,6 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
                 NativeUnitFields.writeByte(unit, nativeOffset, value >>> (index * Byte.SIZE));
             }
         }
-    }
-
-    /**
-     * Applies a SetDeaths modification to an aligned DWORD. Set To stores the amount without reading the current value;
-     * other modifiers read and modify it. For the timer pair, applies the modifier to that result a second time and stores
-     * it in the following DWORD.
-     *
-     * @param offset   the byte offset of the DWORD, with four bytes inside the region
-     * @param modifier the trigger modifier ({@link TriggerModifiers})
-     * @param amount   the amount
-     */
-    @Override
-    public void writeModified(int offset, int modifier, int amount) {
-        if (offset % ENTRY_SIZE != TIMER_PAIR) {
-            ClassicRegion.super.writeModified(offset, modifier, amount);
-
-            return;
-        }
-
-        // Update the timer pair with the first result and the following DWORD with the second.
-        Unit unit = this.getUnit(offset);
-        int first = modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.readDword(offset), modifier, amount);
-        int second = modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(first, modifier, amount);
-
-        writeTimerPair(unit, first, second);
     }
 
     /**

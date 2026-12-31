@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
 
@@ -139,9 +140,13 @@ public final class SpriteDrawOrder {
      * @param viewHeight the view height in map pixels
      * @param mapHeight  the map height in tiles
      * @param vision     the vision of the local view
+     * @param drawnRows  the visibility rows, which receive the collected sprites instead of those of the last collection
      * @return the number of ordered sprites
      */
-    int collect(@NotNull SpritePool sprites, int cameraRow, int viewHeight, int mapHeight, @NotNull LocalVision vision) {
+    int collect(@NotNull SpritePool sprites,
+                int cameraRow, int viewHeight, int mapHeight,
+                @NotNull LocalVision vision,
+                @NotNull DrawnSpriteRows drawnRows) {
         boolean replayOrObserver = vision.isReplayOrObserver();
         int viewMask = vision.getViewMask();
         boolean mapRevealed = replayOrObserver && vision.isRevealed();
@@ -154,12 +159,15 @@ public final class SpriteDrawOrder {
 
         this.heapCount = 0;
 
+        drawnRows.clear();
+
         for (int row = firstRow; row <= lastRow; row++) {
             for (int poolIndex = sprites.getFirstRowIndex(row); poolIndex >= 0; poolIndex = sprites.getNextRowIndex(poolIndex)) {
                 Sprite sprite = sprites.getSprite(poolIndex);
 
                 if (isSeen(sprite, replayOrObserver, viewMask, mapRevealed)) {
                     this.push(computeKey(sprite), poolIndex);
+                    drawnRows.add(sprite, mapHeight, vision.getComparisonMask());
                 }
             }
         }

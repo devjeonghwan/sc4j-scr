@@ -358,7 +358,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
     private boolean cheatsEnabled;
-    private boolean replayPlayback;
+    /**
+     * The replay flag, nonzero while the world plays a replay.
+     */
+    private int replayFlag;
     private @Nullable PlayerSlots playerSlots;
 
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
@@ -556,7 +559,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.rulesVersion   = setup.getRulesVersion();
         this.gameSettings   = null;
         this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
-        this.replayPlayback = false;
+        this.replayFlag     = 0;
         this.playerSlots    = null;
 
         this.engineGame      = null;
@@ -1067,7 +1070,14 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * @return {@code true} if the world plays a replay, {@code false} otherwise
      */
     public boolean isReplayPlayback() {
-        return this.replayPlayback;
+        return this.replayFlag != 0;
+    }
+
+    /**
+     * @return the replay flag: {@code 1} in replay playback and {@code 0} in a live game, or the value an EUD write stored
+     */
+    public int getReplayFlag() {
+        return this.replayFlag;
     }
 
     /**
@@ -1076,7 +1086,17 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * @param replayPlayback {@code true} if the world plays a replay
      */
     public void setReplayPlayback(boolean replayPlayback) {
-        this.replayPlayback = replayPlayback;
+        this.replayFlag = replayPlayback ? 1 : 0;
+    }
+
+    /**
+     * Sets the replay flag. A nonzero value makes the rules that ask {@link #isReplayPlayback()} take the game for a replay; the running replay
+     * session keeps the source of its commands.
+     *
+     * @param replayFlag the replay flag
+     */
+    public void setReplayFlag(int replayFlag) {
+        this.replayFlag = replayFlag;
     }
 
     /**
@@ -3086,7 +3106,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the temporary creep flag of the map tiles
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the replay flag, the temporary creep flag of the map tiles
      * ({@link GameMap#writeLocalSnapshot}), the local state of the interface link ({@link InterfaceLink#writeLocalSnapshot}), the local vision
      * ({@link LocalVision#writeLocalSnapshot}) and the linked selection nodes ({@link SelectionImages#writeLocalSnapshot}), the values that follow
      * the local machine and that the state hash and {@link #writeSnapshot} leave out.
@@ -3096,6 +3116,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
         this.runtimeRandom.writeSnapshot(writer);
+
+        writer.writeInt(this.replayFlag);
+
         this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.writeLocalSnapshot(writer);
         this.localVision.writeLocalSnapshot(writer);
@@ -3111,6 +3134,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.runtimeRandom.readSnapshot(reader);
+
+        this.replayFlag = reader.readInt();
+
         this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.readLocalSnapshot(reader);
         this.localVision.readLocalSnapshot(reader);

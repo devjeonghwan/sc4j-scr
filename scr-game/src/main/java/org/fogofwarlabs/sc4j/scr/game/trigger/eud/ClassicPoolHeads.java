@@ -280,14 +280,20 @@ public final class ClassicPoolHeads {
     /**
      * Counts a classic chain through readable map string-section links.
      *
-     * @param space the address space the chain is read through
-     * @param head  the classic address of the first node, or {@code 0}
+     * @param space the address space the head and the chain are read through
+     * @param base  the classic address of the head, which holds the address of the first node or {@code 0}
      * @return the number of nodes, or {@code -1} when a link is unreadable or outside the map string section
      * @throws UnsupportedOperationException if the chain exceeds {@link #CHAIN_LIMIT} nodes
      */
-    private static int countChainNodes(@NotNull ClassicAddressSpace space, int head) {
+    private static int countChainNodes(@NotNull ClassicAddressSpace space, int base) {
         int count = 0;
         int[] word = new int[1];
+
+        if (!space.readQuietly(base, word)) {
+            return -1;
+        }
+
+        int head = word[0];
 
         for (int node = head; node != 0; count++) {
             if (count >= CHAIN_LIMIT) {
@@ -347,7 +353,7 @@ public final class ClassicPoolHeads {
 
             list.modified = false;
 
-            int count = countChainNodes(space, list.first.value);
+            int count = countChainNodes(space, list.first.base);
 
             if (count >= 0) {
                 list.expand.applyAsInt(count);

@@ -66,10 +66,10 @@ final class ScrTriggerContextSystemTest {
 
     /**
      * The regions that take writes and show state of this machine, which stays out of the state snapshot: the key states, the mouse position
-     * of the view and the values of the local interface state.
+     * of the view, the rows of the drawn sprites and the values of the local interface state.
      */
     private static final @NotNull Set<Integer> LOCAL_REGIONS = Set.of(
-            ClassicKeyStateRegion.BASE, LocalView.MOUSE_ADDRESS,
+            ClassicKeyStateRegion.BASE, LocalView.MOUSE_ADDRESS, DrawnSpriteRows.ADDRESS,
             LocalInterfaceState.MOUSE_BUTTONS_ADDRESS, LocalInterfaceState.CHAT_MODE_ADDRESS, LocalInterfaceState.INTERFACE_TICK_ADDRESS,
             LocalInterfaceState.DISPLAYED_BUTTON_SET_ADDRESS, LocalInterfaceState.GLUE_PALETTE_ADDRESS, LocalInterfaceState.SCROLL_STEPS_ADDRESS,
             LocalInterfaceState.UNIT_SPEECH_MUTE_ADDRESS, LocalInterfaceState.SELECTION_REFRESH_ADDRESS, LocalInterfaceState.STALL_STAMP_ADDRESS,

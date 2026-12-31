@@ -324,7 +324,8 @@ public final class WorldSceneExtraction {
             // Collects the rows from the camera's top tile row and the view height in map pixels.
             int cameraRow = Math.floorDiv((int) Math.floor(renderer.getCameraY()), TerrainTileset.TILE_SIZE);
             int viewHeight = (int) Math.ceil(renderer.getViewHeight() / renderer.getScale());
-            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision);
+            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision,
+                                                     gameView.getDrawnSpriteRows());
 
             for (int orderIndex = 0; orderIndex < spriteCount; orderIndex++) {
                 Sprite sprite = sprites.getSprite(this.drawOrder.getPoolIndex(orderIndex));

@@ -60,6 +60,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -525,6 +526,13 @@ public final class ScrGameView implements GameView {
      */
     public int getRandomCallCount() {
         return this.game.getRandom().getTotalRandomCounts();
+    }
+
+    /**
+     * @return the visibility rows of the drawn sprites, which the world view fills when it collects the sprites
+     */
+    public @NotNull DrawnSpriteRows getDrawnSpriteRows() {
+        return this.game.getInterfaceLink().getDrawnSpriteRows();
     }
 
     /**
