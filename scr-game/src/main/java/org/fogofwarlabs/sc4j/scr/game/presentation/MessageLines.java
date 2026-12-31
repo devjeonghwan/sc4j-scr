@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
@@ -417,7 +418,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
     private @NotNull LocalPlayerIds localPlayerIds;
     private boolean multiplayerSession;
-    private boolean replayPlayback;
+    private @Nullable BooleanSupplier replayFlag;
     private @Nullable IntUnaryOperator nameColors;
     private @Nullable IntFunction<@Nullable String> teamForceNames;
 
@@ -467,7 +468,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
         this.localPlayerIds     = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
         this.multiplayerSession = false;
-        this.replayPlayback     = false;
+        this.replayFlag         = null;
         this.nameColors         = null;
         this.teamForceNames     = null;
 
@@ -762,16 +763,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Sets the local commanded player used to select the own-chat style.
-     *
-     * @param localPlayer the local commanded player, or {@code -1} for none (replay playback)
-     */
-    public void setLocalPlayer(int localPlayer) {
-        this.setLocalPlayerIds(new LocalPlayerIds(localPlayer, localPlayer));
-    }
-
-    /**
-     * Sets the player IDs whose local player has the own-chat style, except in replay playback ({@link #setReplayPlayback}).
+     * Sets the player IDs whose local player has the own-chat style, except in replay playback ({@link #setReplayFlag}).
      *
      * @param localPlayerIds the player IDs of the local machine
      */
@@ -780,12 +772,12 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Sets whether chat uses the replay playback format.
+     * Sets the source of the game's replay flag, which every chat line reads to choose the replay playback format.
      *
-     * @param replayPlayback whether the game is a replay's playback
+     * @param replayFlag tells whether the game replays, or {@code null} for lines that always use the live format
      */
-    public void setReplayPlayback(boolean replayPlayback) {
-        this.replayPlayback = replayPlayback;
+    public void setReplayFlag(@Nullable BooleanSupplier replayFlag) {
+        this.replayFlag = replayFlag;
     }
 
     /**
@@ -1095,13 +1087,15 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
             return;
         }
 
+        BooleanSupplier flag = this.replayFlag;
+        boolean replaying = flag != null && flag.getAsBoolean();
         byte[] senderName = observer ? this.observerNames[sender - PlayerTable.FIRST_OBSERVER_SLOT] : this.playerNames[sender];
-        byte[] name = this.replayPlayback ? TerminatedStringUtils.copyPrintableText(senderName, REPLAY_CHAT_NAME_LIMIT)
-                                          : TerminatedStringUtils.cutTextWithoutControlBytes(senderName, CHAT_NAME_SIZE);
-        boolean own = !this.replayPlayback && sender == this.localPlayerIds.getLocalPlayer();
+        byte[] name = replaying ? TerminatedStringUtils.copyPrintableText(senderName, REPLAY_CHAT_NAME_LIMIT)
+                                : TerminatedStringUtils.cutTextWithoutControlBytes(senderName, CHAT_NAME_SIZE);
+        boolean own = !replaying && sender == this.localPlayerIds.getLocalPlayer();
         TextSource source = own ? null : TextSource.CHAT;
 
-        if (this.replayPlayback) {
+        if (replaying) {
             byte[] line = new byte[name.length + REPLAY_CHAT_PREFIX_SIZE + text.length];
 
             System.arraycopy(name, 0, line, 0, name.length);

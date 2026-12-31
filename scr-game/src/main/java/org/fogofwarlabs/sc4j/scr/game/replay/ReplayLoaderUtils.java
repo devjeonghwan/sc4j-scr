@@ -642,21 +642,15 @@ public final class ReplayLoaderUtils {
 
         context.setMapTitle(properties == null || properties.length < Short.BYTES
                             ? new byte[0]
-                            : readMapString(strings, LittleEndianUtils.readUnsigned16(properties, 0)));
+                            : MapStringSection.readString(strings, LittleEndianUtils.readUnsigned16(properties, 0)));
 
         for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
             int name = LittleEndianUtils.readUnsigned16(forces, FORCE_NAMES + force * Short.BYTES);
 
             context.setForceName(force, name == 0
                                         ? (DEFAULT_FORCE_NAME + (force + 1)).getBytes(StandardCharsets.UTF_8)
-                                        : readMapString(strings, name));
+                                        : MapStringSection.readString(strings, name));
         }
-    }
-
-    private static byte @NotNull [] readMapString(@Nullable MapStringSection strings, int stringIndex) {
-        byte[] text = strings == null ? null : strings.getStringBytes(stringIndex);
-
-        return text == null ? new byte[0] : text;
     }
 
     /**

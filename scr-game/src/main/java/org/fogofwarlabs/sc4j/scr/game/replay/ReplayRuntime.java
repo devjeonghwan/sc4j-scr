@@ -28,7 +28,6 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
@@ -1069,7 +1068,7 @@ public final class ReplayRuntime implements AutoCloseable {
 
             game.getGameContext().setConsoleRace(this.initialization.findConsoleRace(game));
             game.getGameContext().setMusicTrack(this.initialization.findMusicTrack(game));
-            game.getChatRecipients().start(ReplayInitialization.getNativeGameType(this.replay.getHeader()) == GameTemplate.TYPE_TOP_VS_BOTTOM);
+            game.getChatRecipients().start();
 
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {

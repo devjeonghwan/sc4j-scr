@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -17,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -81,20 +79,6 @@ final class ClassicAddressSpaceTest {
      */
     private static final int OWNER_POINTER = 0x68C234;
     private static final int OWNER_LIST = 0x82F280;
-
-    /**
-     * The game information of the machine that created a network game and of a machine that joined it.
-     */
-    private static final int CREATED_PLAYERS_CURRENT = 1;
-    private static final int JOINED_PLAYERS_CURRENT = 2;
-    private static final int CREATED_GAME_STATE = 1;
-    private static final int JOINED_GAME_STATE = 0;
-    private static final int SLOT_COUNT = 8;
-    private static final int SPEED = 6;
-    private static final @NotNull String NETWORK_GAME_NAME = "Game";
-    private static final @NotNull String CREATOR_NAME = "First";
-    private static final @NotNull String JOINER_NAME = "Second";
-    private static final @NotNull String MAP_NAME = "Map";
 
     /**
      * Addresses of regions with state of their own: an image entry, zero-initialized storage, the local player, the first active unit and a
@@ -200,20 +184,18 @@ final class ClassicAddressSpaceTest {
     }
 
     /**
-     * Creates the address space of one machine of a network game: the regions of {@link #createSnapshotSpace} with the machine's local player, the
-     * game information block of the machine's game header and the console area tables, filled for the machine's console race.
+     * Creates the address space of one machine of a network game: the regions of {@link #createSnapshotSpace} with the machine's local player, and
+     * the console area tables, filled for the machine's console race.
      *
      * @param localPlayerId the player the local player regions serve
      * @param consoleRace   the console race of the local player
-     * @param header        the game header section of the machine
      * @return the created address space
      */
-    private static @NotNull ClassicAddressSpace createMachineSpace(int localPlayerId, int consoleRace, byte @NotNull [] header) {
+    private static @NotNull ClassicAddressSpace createMachineSpace(int localPlayerId, int consoleRace) {
         ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE, localPlayerId);
 
         space.add(new ClassicStorageRegion(OWNER_POINTER, new byte[Integer.BYTES]));
         space.writeDword(OWNER_POINTER, OWNER_LIST);
-        space.add(new ClassicGameInfoRegion(header));
 
         for (int row = 0; row < CONSOLE_AREA_TABLES.length; row += CONSOLE_AREA_TABLE_ROW_SIZE) {
             int table = CONSOLE_AREA_TABLES[row];
@@ -265,21 +247,6 @@ final class ClassicAddressSpaceTest {
         Assertions.assertEquals(first.getNames(), second.getNames());
 
         return first.findDifferentParts(second);
-    }
-
-    /**
-     * Creates the game header section of one machine of a network game.
-     *
-     * @param playersCurrent the present player count of the machine's game information
-     * @param gameState      the game information byte that tells a created game from a joined one
-     * @param humanName      the local human
-     * @return the header bytes
-     */
-    private static byte @NotNull [] createMachineHeader(int playersCurrent, int gameState, @NotNull String humanName) {
-        return new ReplayHeaderBuilder().setHostName(NETWORK_GAME_NAME)
-                                        .setCounts(playersCurrent, SLOT_COUNT, SPEED, gameState)
-                                        .setNames(humanName, MAP_NAME)
-                                        .build();
     }
 
 
@@ -521,10 +488,8 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void compute_state_hash_should_be_equal_for_machines_with_other_local_players() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
 
         first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
@@ -539,10 +504,8 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void contribute_state_hash_parts_should_name_the_shared_region_that_differs() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
         StateHashBreakdown breakdown = createBreakdown(first);
 
         Assertions.assertFalse(breakdown.getNames().contains(String.format("region %08X ClassicStorageRegion", CONSOLE_AREAS)),
@@ -557,22 +520,19 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void contribute_state_hash_parts_should_name_the_machine_regions_of_a_full_breakdown() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
         StateHashBreakdown breakdown = createBreakdown(first, StateScope.MACHINE);
         int zergTableAddress = CONSOLE_AREA_TABLES[ZERG_CONSOLE_RACE * CONSOLE_AREA_TABLE_ROW_SIZE];
         String terranTable = String.format("machine region %08X ClassicStorageRegion", CONSOLE_AREAS);
         String zergTable = String.format("machine region %08X ClassicStorageRegion", zergTableAddress);
-        String gameInfo = String.format("region %08X ClassicGameInfoRegion", ClassicGameInfoRegion.BASE);
         List<String> different = findDifferentParts(breakdown, createBreakdown(second, StateScope.MACHINE));
 
         Assertions.assertTrue(breakdown.getNames().contains(terranTable), "The regions that follow the machine are named parts.");
         Assertions.assertEquals(createBreakdown(first).getNames(),
                                 breakdown.getNames().stream().filter(name -> !name.startsWith("machine ")).toList(),
                                 "The shared breakdown holds the other parts.");
-        Assertions.assertTrue(different.containsAll(List.of(zergTable, terranTable, gameInfo)), "The machine state of every region is in its part.");
+        Assertions.assertTrue(different.containsAll(List.of(zergTable, terranTable)), "The machine state of every region is in its part.");
     }
 
     @Test

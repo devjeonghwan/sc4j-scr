@@ -7,11 +7,14 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.RerunScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
@@ -56,6 +59,16 @@ final class ScrTriggerContextSystemTest {
     private static final int INVALID_ISCRIPT = 0x19B;
 
     private static final int WRITTEN_VALUE = 0x5A5A5A5A;
+
+    /**
+     * The game options the rerun test writes, the allies, teams, cheats and tournament bytes and the starting minerals DWORD, with the written
+     * values, and the ticks it runs again.
+     */
+    private static final int OPTION_BYTES = ClassicGameInfoRegion.BASE + 0x7C;
+    private static final int STARTING_MINERALS = ClassicGameInfoRegion.BASE + 0x84;
+    private static final int TOURNAMENT_MODE = 0x01000000;
+    private static final int ADDED_MINERALS = 50;
+    private static final int RERUN_TICKS = 3;
 
     /**
      * The aligned DWORDs of each classic region the region test writes at most, and the bits it flips in each before the capture and after it.
@@ -246,6 +259,18 @@ final class ScrTriggerContextSystemTest {
         Assertions.assertNotNull(context);
 
         return context;
+    }
+
+    private static int getDeathsOperand(int address) {
+        return (address - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    }
+
+    /**
+     * @param runtime the runtime of a running game
+     * @return the options of the game
+     */
+    private static @NotNull ReplaySettings requireSettings(@NotNull ReplayRuntime runtime) {
+        return Assertions.assertInstanceOf(ReplaySettings.class, runtime.getGame().getGameSettings());
     }
 
     /**
@@ -481,6 +506,46 @@ final class ScrTriggerContextSystemTest {
             Assertions.assertNull(context.extendedDeathsOperations, "The address space is made again at its next use.");
             Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(PART.apply(source.getGame())),
                                          SystemSnapshotScenario.captureSnapshot(PART.apply(target.getGame())));
+        }
+    }
+
+    @Test
+    void rerun_should_repeat_the_option_writes_that_a_restore_to_before_the_first_eud_access_undid() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = RunningGameScenario.start(gameData);
+            RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
+            ScrTriggerContext context = requireContext(runtime);
+            long minerals = requireSettings(runtime).getStartingMinerals();
+
+            // The tick listener writes as Set Deaths does.
+            runtime.getSimulation().addTickListener((game, tick) -> {
+                ScrTriggerSystem.ExtendedDeathsOperations memory = ExtendedDeathsUtils.getExtendedDeathsOperations(context);
+
+                memory.setExtendedDeaths(getDeathsOperand(OPTION_BYTES), 0, TriggerModifiers.SET_TO, TOURNAMENT_MODE);
+                memory.setExtendedDeaths(getDeathsOperand(STARTING_MINERALS), 0, TriggerModifiers.ADD, ADDED_MINERALS);
+            });
+
+            Assertions.assertNull(context.extendedDeathsOperations, "A melee game makes no EUD address space.");
+            Assertions.assertTrue(runtime.getGame().areCheatsEnabled());
+
+            scenario.capture();
+
+            long[] hashes = scenario.runTicks(RERUN_TICKS);
+
+            Assertions.assertFalse(runtime.getGame().areCheatsEnabled(), "The written DWORD clears the cheats byte.");
+            Assertions.assertEquals(minerals + RERUN_TICKS * ADDED_MINERALS, requireSettings(runtime).getStartingMinerals());
+
+            scenario.restore();
+
+            Assertions.assertNull(context.extendedDeathsOperations);
+            Assertions.assertEquals(minerals, requireSettings(runtime).getStartingMinerals());
+            Assertions.assertEquals(0, requireSettings(runtime).getTournamentMode());
+            Assertions.assertTrue(runtime.getGame().areCheatsEnabled());
+
+            Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "The state hashes of the run again.");
+            Assertions.assertEquals(minerals + RERUN_TICKS * ADDED_MINERALS, requireSettings(runtime).getStartingMinerals());
+            Assertions.assertEquals(1, requireSettings(runtime).getTournamentMode());
+            Assertions.assertFalse(runtime.getGame().areCheatsEnabled());
         }
     }
 

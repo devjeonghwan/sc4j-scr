@@ -34,8 +34,8 @@ import java.util.Arrays;
  * <p>
  * The engine game registers this system under {@link #KEY}. The state hash mixes the context values the later frames read, and the state
  * snapshot holds every value of the context: the values of this machine (the chat filter, mask and recipient, the music track, the console race,
- * the saved screens, the local relation table, the force names and the visible fog level) in its local section ({@link #writeLocalSnapshot}), the
- * others in its shared part.
+ * the saved screens, the local relation table, the force names, the machine's bytes of the game information and the visible fog level) in its local
+ * section ({@link #writeLocalSnapshot}), the others in its shared part.
  */
 public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -77,6 +77,14 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private static final int CONTEXT_LOBBY_COLOR_NONE = 0x16;
     /**
+     * The game context offset of the chat receive filter WORD ({@link #getChatReceiveFilter()}).
+     */
+    private static final int CHAT_RECEIVE_FILTER_OFFSET = 0xE8;
+    /**
+     * The game context offset of the chat send mask WORD ({@link #getChatSendMask()}).
+     */
+    private static final int CHAT_SEND_MASK_OFFSET = 0xEA;
+    /**
      * The game context offset of the game music track WORD.
      */
     private static final int MUSIC_TRACK_OFFSET = 0xEE;
@@ -89,6 +97,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     private static final int RACE_CHOICES_OFFSET = 0x176;
     /**
+     * The game context offset of the saved screens: the signed x and y WORDs of each ({@link #getSavedScreenX}).
+     */
+    private static final int SAVED_SCREENS_OFFSET = 0x180;
+    /**
      * The game context offset of the map file path.
      */
     private static final int MAP_PATH_OFFSET = 0xC4C;
@@ -96,6 +108,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The game context offset of the map title.
      */
     private static final int MAP_TITLE_OFFSET = 0xD50;
+    /**
+     * The game context offset of the chat recipient BYTE ({@link #getChatRecipient()}).
+     */
+    private static final int CHAT_RECIPIENT_OFFSET = 0x2C70;
     /**
      * The game context offset of the disconnect result byte.
      */
@@ -112,22 +128,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The game context offset of the force names: {@link #FORCE_NAME_SIZE} bytes per force.
      */
     private static final int FORCE_NAMES_OFFSET = 0xE4CC;
-    /**
-     * The game context offset of the chat receive filter WORD ({@link #getChatReceiveFilter()}).
-     */
-    private static final int CHAT_RECEIVE_FILTER_OFFSET = 0xE8;
-    /**
-     * The game context offset of the chat send mask WORD ({@link #getChatSendMask()}).
-     */
-    private static final int CHAT_SEND_MASK_OFFSET = 0xEA;
-    /**
-     * The game context offset of the saved screens: the signed x and y WORDs of each ({@link #getSavedScreenX}).
-     */
-    private static final int SAVED_SCREENS_OFFSET = 0x180;
-    /**
-     * The game context offset of the chat recipient BYTE ({@link #getChatRecipient()}).
-     */
-    private static final int CHAT_RECIPIENT_OFFSET = 0x2C70;
     /**
      * The game context offset of the map colors: one byte per playable slot.
      */
@@ -146,10 +146,33 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
                                                                      {LOCAL_RELATIONS_OFFSET, PlayerTable.PLAYER_SLOTS},
                                                                      {FORCE_NAMES_OFFSET, PlayerTable.FORCE_COUNT * FORCE_NAME_SIZE}};
     /**
-     * The length of the fields at the start of the game header section that differ per machine: the engine byte, the frame count and the campaign
-     * mission, which a game start leaves as the client process has them. A state snapshot holds them as it holds the {@link #LOCAL_RANGES}.
+     * The ranges of the game header section that differ per machine, the offset and the length of each in ascending order: the engine byte, the
+     * frame count and the campaign mission, which a game start leaves as the client process has them, the present player count, the byte that
+     * tells a created game from a joined one, and the game name, which holds the local human of a network game. A state snapshot holds them as it
+     * holds the {@link #LOCAL_RANGES}.
      */
-    private static final int LOCAL_HEADER_SIZE = ReplayHeaderBuilder.START_COMMAND_OFFSET;
+    private static final int @NotNull [] @NotNull [] LOCAL_HEADER_RANGES = {
+            {0, ReplayHeaderBuilder.START_COMMAND_OFFSET},
+            {ReplayHeaderBuilder.PLAYERS_CURRENT_OFFSET, Byte.BYTES},
+            {ReplayHeaderBuilder.GAME_STATE_OFFSET, Byte.BYTES},
+            {ReplayHeaderBuilder.GAME_NAME_OFFSET, ReplayHeaderBuilder.GAME_NAME_SIZE}
+    };
+    /**
+     * The size of the game information block, up to the player records of the game header.
+     */
+    private static final int GAME_INFORMATION_SIZE = ReplayHeaderBuilder.PLAYERS_OFFSET - GAME_INFORMATION_OFFSET;
+    /**
+     * The offset of the game options in the game information block, which run to its end.
+     */
+    private static final int GAME_INFORMATION_OPTIONS_OFFSET = ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GAME_INFORMATION_OFFSET;
+    /**
+     * The ranges of the game information block that differ per machine: those of the {@link #LOCAL_HEADER_RANGES} in the block.
+     */
+    private static final int @NotNull [] @NotNull [] LOCAL_INFORMATION_RANGES = {
+            {ReplayHeaderBuilder.PLAYERS_CURRENT_OFFSET - GAME_INFORMATION_OFFSET, Byte.BYTES},
+            {ReplayHeaderBuilder.GAME_STATE_OFFSET - GAME_INFORMATION_OFFSET, Byte.BYTES},
+            {ReplayHeaderBuilder.GAME_NAME_OFFSET - GAME_INFORMATION_OFFSET, ReplayHeaderBuilder.GAME_NAME_SIZE}
+    };
     /**
      * The zeros the shared state snapshot holds in place of a local range, as long as the longest one; never changed.
      */
@@ -223,8 +246,63 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         return observer >= 0 && observer < PlayerTable.OBSERVER_SLOTS ? 1 << PlayerTable.PLAYABLE_PLAYER_SLOTS + observer : 0;
     }
 
+    /**
+     * Tests whether a byte of the game information block differs per machine.
+     *
+     * @param offset the byte offset in the block
+     * @return {@code true} if the byte lies in one of the {@link #LOCAL_INFORMATION_RANGES}, {@code false} otherwise
+     */
+    private static boolean isLocalInformation(int offset) {
+        for (int[] range : LOCAL_INFORMATION_RANGES) {
+            if (offset >= range[0] && offset < range[0] + range[1]) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Writes values into the shared part of a state snapshot, with zeros in place of their local ranges.
+     *
+     * @param writer the writer of the snapshot
+     * @param values the values
+     * @param ranges the local ranges of the values, none longer than {@link #NO_LOCAL_VALUES}
+     */
+    private static void writeSharedValues(@NotNull StateSnapshotWriter writer, byte @NotNull [] values, int @NotNull [] @NotNull [] ranges) {
+        int offset = 0;
+
+        writer.writeInt(values.length);
+
+        for (int[] range : ranges) {
+            writer.writeByteRange(values, offset, range[0] - offset);
+            writer.writeByteRange(NO_LOCAL_VALUES, 0, range[1]);
+
+            offset = range[0] + range[1];
+        }
+
+        writer.writeByteRange(values, offset, values.length - offset);
+    }
+
+    /**
+     * Writes the local ranges of values into the local section of a state snapshot.
+     *
+     * @param writer the writer of the snapshot
+     * @param values the values
+     * @param ranges the local ranges of the values
+     */
+    private static void writeLocalValues(@NotNull StateSnapshotWriter writer, byte @NotNull [] values, int @NotNull [] @NotNull [] ranges) {
+        for (int[] range : ranges) {
+            writer.writeByteRange(values, range[0], range[1]);
+        }
+    }
+
 
     private final @NotNull GameMap map;
+    /**
+     * The game whose options follow the game information, or {@code null} before the context is attached.
+     */
+    private @Nullable Game game;
 
     /**
      * The context tileset WORD once an EUD write replaced it, {@link #MAP_TILESET} while it is the map's.
@@ -313,7 +391,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * @param map      the map (the default context tileset)
      */
     public GameContext(@Nullable GameData gameData, @NotNull GameMap map) {
-        this.map = map;
+        this.map  = map;
+        this.game = null;
 
         this.contextTileset = MAP_TILESET;
         this.gameSeed       = 0;
@@ -418,7 +497,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.gameHeaderSection = gameHeaderSection;
         this.gameInformation   = gameHeaderSection == null
                                  ? null
-                                 : Arrays.copyOfRange(gameHeaderSection, GAME_INFORMATION_OFFSET, ReplayHeaderBuilder.PLAYERS_OFFSET);
+                                 : Arrays.copyOfRange(gameHeaderSection, GAME_INFORMATION_OFFSET, GAME_INFORMATION_OFFSET + GAME_INFORMATION_SIZE);
     }
 
     /**
@@ -437,7 +516,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     public int getGameType() {
         byte[] information = this.gameInformation;
 
-        return information == null ? 0 : information[ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GAME_INFORMATION_OFFSET] & BYTE_MASK;
+        return information == null ? 0 : information[GAME_INFORMATION_OPTIONS_OFFSET] & BYTE_MASK;
     }
 
     /**
@@ -891,8 +970,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * @param track the track in the low sixteen bits
      */
     public void setMusicTrack(int track) {
-        this.contextStorage[MUSIC_TRACK_OFFSET]     = (byte) track;
-        this.contextStorage[MUSIC_TRACK_OFFSET + 1] = (byte) (track >>> Byte.SIZE);
+        this.writeContextWord(MUSIC_TRACK_OFFSET, track);
     }
 
     /**
@@ -1028,14 +1106,18 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        this.game = game.getSystem(Game.SYSTEM_KEY);
+
         game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the context tileset an EUD write replaced, if one did, and the next scenario name. The full pass then mixes the length of the last
-     * error string ({@code -1} while its value is unknown) and its bytes; the shared pass leaves it out, as only the status line reads it.
+     * Mixes the context tileset an EUD write replaced, if one did, the next scenario name, and the offset and value of each game information byte
+     * that changed since the game start. The full pass then mixes the changed game information bytes of this machine and the length of the last
+     * error string ({@code -1} while its value is unknown) and its bytes; the shared pass leaves these out, as the machines of a game differ in
+     * the former and only the status line reads the latter.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -1050,9 +1132,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
             hash.mix(value & BYTE_MASK);
         }
 
+        this.mixGameInformation(hash, false);
+
         if (scope != StateScope.MACHINE) {
             return;
         }
+
+        this.mixGameInformation(hash, true);
 
         byte[] error = this.lastErrorBytes;
 
@@ -1069,7 +1155,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
      * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
-     * The machine state is the last error string ({@link #contributeStateHash}).
+     * The machine state is the changed game information of this machine and the last error string ({@link #contributeStateHash}).
      *
      * @return {@code true}
      */
@@ -1098,10 +1184,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
-     * pool limits, the elapsed-time base, the lobby, the session members, the lobby colors, the pauses, the context storage, the committed
-     * {@code stat_txt} table, the map file, the button sets and the last error string. Writing changes no state. The local values of the header
-     * section and the context storage are zeros here; they and the visible fog level are written in the local section
+     * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the game information, the force
+     * snapshot, the pool limits, the elapsed-time base, the lobby, the session members, the lobby colors, the pauses, the context storage, the
+     * committed {@code stat_txt} table, the map file, the button sets and the last error string. Writing changes no state. The local values of the
+     * header section, the game information and the context storage are zeros here; they and the visible fog level are written in the local section
      * ({@link #writeLocalSnapshot}). The {@code stat_txt} table and the map file do not change once set and are written as constant arrays
      * ({@link StateSnapshotWriter#writeConstantBytes}).
      *
@@ -1113,9 +1199,11 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeInt(this.gameSeed);
 
         if (writer.writePresence(this.gameHeaderSection)) {
-            writer.writeInt(this.gameHeaderSection.length);
-            writer.writeByteRange(NO_LOCAL_VALUES, 0, LOCAL_HEADER_SIZE);
-            writer.writeByteRange(this.gameHeaderSection, LOCAL_HEADER_SIZE, this.gameHeaderSection.length - LOCAL_HEADER_SIZE);
+            writeSharedValues(writer, this.gameHeaderSection, LOCAL_HEADER_RANGES);
+        }
+
+        if (writer.writePresence(this.gameInformation)) {
+            writeSharedValues(writer, this.gameInformation, LOCAL_INFORMATION_RANGES);
         }
 
         if (writer.writePresence(this.forceSnapshot)) {
@@ -1143,18 +1231,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeBytes(this.contextLobbyColors);
         writer.writeBytes(this.contextPauses);
 
-        writer.writeInt(this.contextStorage.length);
-
-        int offset = 0;
-
-        for (int[] range : LOCAL_RANGES) {
-            writer.writeByteRange(this.contextStorage, offset, range[0] - offset);
-            writer.writeByteRange(NO_LOCAL_VALUES, 0, range[1]);
-
-            offset = range[0] + range[1];
-        }
-
-        writer.writeByteRange(this.contextStorage, offset, this.contextStorage.length - offset);
+        writeSharedValues(writer, this.contextStorage, LOCAL_RANGES);
 
         writer.writeBoolean(this.contextSnapshotsTaken);
 
@@ -1180,7 +1257,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * The game header section and the force snapshot are restored in place; the local values keep theirs.
+     * The game header section, the game information and the force snapshot are restored in place; the local values keep theirs. The options of the
+     * game follow the game information read back ({@link Game#updateGameSettings()}).
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or its values do not fit this part
@@ -1190,9 +1268,12 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.contextTileset = reader.readInt();
         this.gameSeed       = reader.readInt();
 
-        this.gameHeaderSection = this.readGameHeaderSection(reader);
-        this.forceSnapshot     = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot);
-        this.limits            = reader.readBoolean() ? reader.readIntArray() : null;
+        this.gameHeaderSection = this.readPresentValues(reader, this.gameHeaderSection, ReplayHeaderBuilder.HEADER_SIZE, LOCAL_HEADER_RANGES);
+
+        this.readGameInformation(reader);
+
+        this.forceSnapshot = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot);
+        this.limits        = reader.readBoolean() ? reader.readIntArray() : null;
 
         this.elapsedSecondsBase = reader.readInt();
         this.elapsedFrameBase   = reader.readInt();
@@ -1206,18 +1287,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         reader.readBytes(this.contextLobbyColors);
         reader.readBytes(this.contextPauses);
 
-        reader.readLength(this.contextStorage.length);
-
-        int offset = 0;
-
-        for (int[] range : LOCAL_RANGES) {
-            reader.readByteRange(this.contextStorage, offset, range[0] - offset);
-            reader.readByteRange(this.skippedValues, 0, range[1]);
-
-            offset = range[0] + range[1];
-        }
-
-        reader.readByteRange(this.contextStorage, offset, this.contextStorage.length - offset);
+        this.readSharedValues(reader, this.contextStorage, LOCAL_RANGES);
 
         this.contextSnapshotsTaken = reader.readBoolean();
 
@@ -1235,18 +1305,20 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
      * Writes the chat receive filter, the chat send mask, the music track, the console race, the saved screens, the chat recipient, the local
-     * relation table, the force names, the local fields of the game header section and the visible fog level.
+     * relation table, the force names, the local fields of the game header section, those of the game information, and the visible fog level.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        for (int[] range : LOCAL_RANGES) {
-            writer.writeByteRange(this.contextStorage, range[0], range[1]);
-        }
+        writeLocalValues(writer, this.contextStorage, LOCAL_RANGES);
 
         if (writer.writePresence(this.gameHeaderSection)) {
-            writer.writeByteRange(this.gameHeaderSection, 0, LOCAL_HEADER_SIZE);
+            writeLocalValues(writer, this.gameHeaderSection, LOCAL_HEADER_RANGES);
+        }
+
+        if (writer.writePresence(this.gameInformation)) {
+            writeLocalValues(writer, this.gameInformation, LOCAL_INFORMATION_RANGES);
         }
 
         writer.writeInt(this.visibleFogLevel);
@@ -1260,35 +1332,118 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        for (int[] range : LOCAL_RANGES) {
-            reader.readByteRange(this.contextStorage, range[0], range[1]);
+        this.readLocalValues(reader, this.contextStorage, LOCAL_RANGES);
+
+        if (reader.readBoolean()) {
+            this.readLocalValues(reader, this.gameHeaderSection, LOCAL_HEADER_RANGES);
         }
 
         if (reader.readBoolean()) {
-            reader.readByteRange(this.gameHeaderSection != null ? this.gameHeaderSection : this.skippedValues, 0, LOCAL_HEADER_SIZE);
+            this.readLocalValues(reader, this.gameInformation, LOCAL_INFORMATION_RANGES);
         }
 
         this.visibleFogLevel = reader.readInt();
     }
 
     /**
-     * Reads the game header section into the current one if it has the written length; its local fields keep their values.
+     * Reads the game information into the current block; its local bytes keep their values. Changed game options become those of the game
+     * ({@link Game#updateGameSettings()}).
      */
-    private byte @Nullable [] readGameHeaderSection(@NotNull StateSnapshotReader reader) throws IOException {
+    private void readGameInformation(@NotNull StateSnapshotReader reader) throws IOException {
+        byte[] current = this.gameInformation;
+        byte[] options = current == null ? null : Arrays.copyOfRange(current, GAME_INFORMATION_OPTIONS_OFFSET, GAME_INFORMATION_SIZE);
+        byte[] information = this.readPresentValues(reader, current, GAME_INFORMATION_SIZE, LOCAL_INFORMATION_RANGES);
+
+        this.gameInformation = information;
+
+        if (this.game == null || information == null) {
+            return;
+        }
+
+        if (!Arrays.equals(options, Arrays.copyOfRange(information, GAME_INFORMATION_OPTIONS_OFFSET, GAME_INFORMATION_SIZE))) {
+            this.game.updateGameSettings();
+        }
+    }
+
+    /**
+     * Reads whether the snapshot holds values and the values written by {@link #writeSharedValues}, in place if there are current ones.
+     *
+     * @param reader  the reader of the snapshot
+     * @param current the current values, or {@code null} without any
+     * @param length  the length of the values
+     * @param ranges  the local ranges of the values
+     * @return the values, or {@code null} if the snapshot holds none
+     * @throws IOException if the snapshot ends early or holds values of another length
+     */
+    private byte @Nullable [] readPresentValues(@NotNull StateSnapshotReader reader, byte @Nullable [] current, int length,
+                                                int @NotNull [] @NotNull [] ranges) throws IOException {
         if (!reader.readBoolean()) {
             return null;
         }
 
-        byte[] values = reader.readByteArray();
-        byte[] current = this.gameHeaderSection;
+        byte[] values = current == null ? new byte[length] : current;
 
-        if (current == null || current.length != values.length) {
-            return values;
+        this.readSharedValues(reader, values, ranges);
+
+        return values;
+    }
+
+    /**
+     * Reads values written by {@link #writeSharedValues} in place; their local ranges keep their values.
+     *
+     * @param reader the reader of the snapshot
+     * @param values the values
+     * @param ranges the local ranges of the values
+     * @throws IOException if the snapshot ends early or holds values of another length
+     */
+    private void readSharedValues(@NotNull StateSnapshotReader reader, byte @NotNull [] values, int @NotNull [] @NotNull [] ranges) throws IOException {
+        int offset = 0;
+
+        reader.readLength(values.length);
+
+        for (int[] range : ranges) {
+            reader.readByteRange(values, offset, range[0] - offset);
+            reader.readByteRange(this.skippedValues, 0, range[1]);
+
+            offset = range[0] + range[1];
         }
 
-        System.arraycopy(values, LOCAL_HEADER_SIZE, current, LOCAL_HEADER_SIZE, values.length - LOCAL_HEADER_SIZE);
+        reader.readByteRange(values, offset, values.length - offset);
+    }
 
-        return current;
+    /**
+     * Reads the local ranges of values written by {@link #writeLocalValues} in place.
+     *
+     * @param reader the reader of the local section
+     * @param values the values, or {@code null} to skip the ranges
+     * @param ranges the local ranges of the values
+     * @throws IOException if the local section ends early
+     */
+    private void readLocalValues(@NotNull StateSnapshotReader reader, byte @Nullable [] values, int @NotNull [] @NotNull [] ranges) throws IOException {
+        for (int[] range : ranges) {
+            reader.readByteRange(values != null ? values : this.skippedValues, values != null ? range[0] : 0, range[1]);
+        }
+    }
+
+    /**
+     * Mixes the offset and value of each game information byte that differs from the game header into the hash.
+     *
+     * @param hash  the hash being computed
+     * @param local whether the bytes of this machine are mixed instead of the shared ones
+     */
+    private void mixGameInformation(@NotNull StateHash hash, boolean local) {
+        byte[] header = this.gameHeaderSection;
+        byte[] information = this.gameInformation;
+
+        if (header == null || information == null) {
+            return;
+        }
+
+        for (int offset = 0; offset < information.length; offset++) {
+            if (information[offset] != header[GAME_INFORMATION_OFFSET + offset] && isLocalInformation(offset) == local) {
+                hash.mix(offset).mix(information[offset] & BYTE_MASK);
+            }
+        }
     }
 
     /**

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;

@@ -194,7 +194,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             updateVictoryCountdown(context);
         }
 
-        context.replayObservation = replayMode != 0;
         context.world             = world;
         context.instructionLimit  = instructionLimit;
         context.waitFrameDuration = frameDuration;

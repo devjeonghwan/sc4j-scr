@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -177,18 +176,6 @@ public final class Music implements AutoCloseable {
         }
 
         return next;
-    }
-
-    /**
-     * Selects the game track of a race ({@link MusicRotation#findGameTrack}).
-     *
-     * @param race            the race: {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
-     * @param campaignMission the campaign mission, {@code 0} outside campaigns
-     * @param rotation        the rotation from {@code 0} to {@code 3}
-     * @return the track ID
-     */
-    public static int getGameTrack(int race, int campaignMission, int rotation) {
-        return MusicRotation.findGameTrack(race, campaignMission, rotation);
     }
 
     /**

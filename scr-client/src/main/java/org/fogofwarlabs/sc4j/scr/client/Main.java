@@ -121,7 +121,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -2120,7 +2119,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Decodes the next scenario name of the game context ({@link org.fogofwarlabs.sc4j.scr.game.state.GameContext#getNextScenario()}).
+     * Decodes the next scenario name of the game context ({@link GameContext#getNextScenario()}).
      *
      * @return the next-scenario name, or {@code null} when none is present
      */

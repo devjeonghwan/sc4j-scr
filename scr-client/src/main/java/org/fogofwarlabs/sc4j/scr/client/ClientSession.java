@@ -2476,15 +2476,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the race the game music starts with ({@link ReplayInitialization#findMusicRace}), or {@link ReplayInitialization#NO_MUSIC_RACE}
-     */
-    public int getMusicRace() {
-        ReplayRuntime current = this.runtime;
-
-        return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state);
-    }
-
-    /**
      * @return the first track of the game's music ({@link GameContext#getMusicTrack()}), or {@link Music#NONE} before the runtime exists
      */
     public int getMusicTrack() {

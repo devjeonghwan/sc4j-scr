@@ -148,10 +148,26 @@ final class GameContextTest {
         return new GameContext(null, new GameMap(1, 1, 0, new int[1]));
     }
 
-    private static long computeSharedHash(@NotNull GameContext context) {
+    /**
+     * Creates a game header section whose only values are those of the game information that differ per machine.
+     *
+     * @return the header bytes
+     */
+    private static byte @NotNull [] createMachineHeader() {
+        byte[] header = new byte[ReplayHeaderBuilder.HEADER_SIZE];
+
+        header[ReplayHeaderBuilder.PLAYERS_CURRENT_OFFSET] = 1;
+        header[ReplayHeaderBuilder.GAME_STATE_OFFSET]      = 1;
+
+        Arrays.fill(header, ReplayHeaderBuilder.GAME_NAME_OFFSET, ReplayHeaderBuilder.GAME_NAME_OFFSET + ReplayHeaderBuilder.GAME_NAME_SIZE, (byte) 1);
+
+        return header;
+    }
+
+    private static long computeHash(@NotNull GameContext context, @NotNull StateScope scope) {
         StateHash hash = new StateHash();
 
-        context.contributeStateHash(hash, StateScope.SHARED);
+        context.contributeStateHash(hash, scope);
 
         return hash.getValue();
     }
@@ -265,16 +281,16 @@ final class GameContextTest {
     @Test
     void next_scenario_should_change_the_state_hash_only_once_it_is_set() {
         GameContext context = createContext();
-        long initial = computeSharedHash(context);
+        long initial = computeHash(context, StateScope.SHARED);
 
         context.setMapTitle("title".getBytes(StandardCharsets.UTF_8));
         context.setMusicTrack(MUSIC_TRACK);
 
-        Assertions.assertEquals(initial, computeSharedHash(context));
+        Assertions.assertEquals(initial, computeHash(context, StateScope.SHARED));
 
         context.setNextScenario("mission02".getBytes(StandardCharsets.UTF_8));
 
-        Assertions.assertNotEquals(initial, computeSharedHash(context));
+        Assertions.assertNotEquals(initial, computeHash(context, StateScope.SHARED));
     }
 
     @Test
@@ -300,7 +316,7 @@ final class GameContextTest {
 
         setLocalValues(local);
 
-        byte[] header = new byte[ReplayHeaderBuilder.HEADER_SIZE];
+        byte[] header = createMachineHeader();
 
         Arrays.fill(header, 0, ReplayHeaderBuilder.START_COMMAND_OFFSET, (byte) 1);
 
@@ -331,6 +347,55 @@ final class GameContextTest {
         SystemSnapshotScenario.copySnapshot(new LocalPart(context), new LocalPart(other));
 
         assertLocalValues(other);
+    }
+
+    @Test
+    void game_information_of_the_machine_should_stay_out_of_the_shared_snapshot_and_be_in_the_local_section() throws IOException {
+        GameContext context = createContext();
+        GameContext other = createContext();
+
+        context.setGameHeaderSection(createMachineHeader());
+        other.setGameHeaderSection(new byte[ReplayHeaderBuilder.HEADER_SIZE]);
+
+        byte[] information = context.getGameInformation();
+
+        Assertions.assertNotNull(information);
+
+        byte[] machine = information.clone();
+
+        SystemSnapshotScenario.copySnapshot(other, context);
+
+        Assertions.assertSame(information, context.getGameInformation(), "The block is restored in place.");
+        Assertions.assertArrayEquals(machine, information, "The bytes of the machine stay.");
+
+        SystemSnapshotScenario.copySnapshot(new LocalPart(context), new LocalPart(other));
+
+        Assertions.assertArrayEquals(machine, other.getGameInformation());
+    }
+
+    @Test
+    void changed_game_information_should_change_the_hash_of_its_scope() {
+        GameContext created = createContext();
+        GameContext joined = createContext();
+
+        created.setGameHeaderSection(createMachineHeader());
+        joined.setGameHeaderSection(new byte[ReplayHeaderBuilder.HEADER_SIZE]);
+
+        long shared = computeHash(created, StateScope.SHARED);
+        long machine = computeHash(created, StateScope.MACHINE);
+        byte[] information = created.getGameInformation();
+
+        Assertions.assertNotNull(information);
+        Assertions.assertEquals(computeHash(joined, StateScope.SHARED), shared, "The machines of a game have equal shared hashes.");
+
+        information[ReplayHeaderBuilder.PLAYERS_CURRENT_OFFSET - GameContext.GAME_INFORMATION_OFFSET]++;
+
+        Assertions.assertEquals(shared, computeHash(created, StateScope.SHARED));
+        Assertions.assertNotEquals(machine, computeHash(created, StateScope.MACHINE));
+
+        information[ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GameContext.GAME_INFORMATION_OFFSET]++;
+
+        Assertions.assertNotEquals(shared, computeHash(created, StateScope.SHARED));
     }
 
     @Test

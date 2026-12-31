@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -40,9 +41,16 @@ final class ClassicGameInfoRegionTest {
     private static final int TEAMS = 0x7D;
     private static final int CHEATS = 0x7E;
     private static final int TOURNAMENT = 0x7F;
+    private static final int MINERALS = 0x84;
 
     private static final int SUBTYPE_VALUE = 3;
     private static final int CHANGED_VALUE = 0x7F;
+    private static final int ADDED_MINERALS = 50;
+
+    /**
+     * The runs of the same writes, each undone by a restore.
+     */
+    private static final int RUNS = 2;
 
     private static final int MAP_SIZE = 64;
     private static final int UNIT_CAPACITY = 16;
@@ -92,7 +100,7 @@ final class ClassicGameInfoRegionTest {
 
     @Test
     void read_byte_should_give_the_game_type_and_subtype_words_of_the_game_header() {
-        ClassicGameInfoRegion region = new ClassicGameInfoRegion(createHeader());
+        ClassicGameInfoRegion region = createRegion(createGame(), 1);
 
         Assertions.assertEquals(GameTemplate.TYPE_TOP_VS_BOTTOM, region.readByte(GAME_TYPE));
         Assertions.assertEquals(0, region.readByte(GAME_TYPE + 1));
@@ -206,17 +214,28 @@ final class ClassicGameInfoRegionTest {
     }
 
     @Test
-    void read_snapshot_should_restore_the_options_of_the_running_game() throws IOException {
+    void restored_game_information_should_show_in_the_region_and_change_the_options_of_the_game() throws IOException {
+        Game started = createGame();
         Game game = createGame();
-        ClassicGameInfoRegion source = createRegion(createGame(), 1);
-        ClassicGameInfoRegion target = createRegion(game, 1);
+        ClassicGameInfoRegion region = createRegion(game, 1);
 
-        source.writeByte(CHEATS, 1);
-        source.writeByte(TEAMS, TWO_TEAMS);
-        SystemSnapshotScenario.copySnapshot(source, target);
+        for (int run = 0; run < RUNS; run++) {
+            region.writeByte(ALLIES, 1);
+            region.writeModified(MINERALS, TriggerModifiers.ADD, ADDED_MINERALS);
 
-        Assertions.assertTrue(game.areCheatsEnabled());
-        Assertions.assertTrue(game.isTeamGame());
-        Assertions.assertEquals(TWO_TEAM_SIZE, game.requireSelection().getTeamSize());
+            ReplaySettings written = Assertions.assertInstanceOf(ReplaySettings.class, game.getGameSettings());
+
+            Assertions.assertEquals(1, written.getAlliesEnabled(), "The same write takes effect after a restore.");
+            Assertions.assertEquals(ADDED_MINERALS, written.getStartingMinerals());
+
+            SystemSnapshotScenario.copySnapshot(started.getGameContext(), game.getGameContext());
+
+            ReplaySettings restored = Assertions.assertInstanceOf(ReplaySettings.class, game.getGameSettings());
+
+            Assertions.assertEquals(0, region.readByte(ALLIES));
+            Assertions.assertEquals(0, region.readDword(MINERALS));
+            Assertions.assertEquals(0, restored.getAlliesEnabled());
+            Assertions.assertEquals(0, restored.getStartingMinerals());
+        }
     }
 }

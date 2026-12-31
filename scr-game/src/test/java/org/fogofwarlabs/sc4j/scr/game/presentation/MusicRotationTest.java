@@ -33,7 +33,19 @@ final class MusicRotationTest {
 
     @Test
     void find_game_track_should_add_the_rotation_outside_campaigns_and_follow_the_mission_in_them() {
+        // Outside campaigns: the race's first track plus the rotation.
+        Assertions.assertEquals(1, MusicRotation.findGameTrack(ScrRaceIds.ZERG, 0, SECOND_ROTATION));
         Assertions.assertEquals(8, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 0, FIRST_ROTATION));
+        Assertions.assertEquals(10, MusicRotation.findGameTrack(ScrRaceIds.PROTOSS, 0, THIRD_ROTATION));
+
+        // StarCraft campaign: (mission - first mission of the race) % 3.
+        Assertions.assertEquals(5, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 1, NO_ROTATION));
         Assertions.assertEquals(7, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 3, NO_ROTATION));
+        Assertions.assertEquals(1, MusicRotation.findGameTrack(ScrRaceIds.ZERG, 15, NO_ROTATION));
+
+        // Brood War: a cycle position of 0 plays the fourth track.
+        Assertions.assertEquals(12, MusicRotation.findGameTrack(ScrRaceIds.PROTOSS, 32, NO_ROTATION));
+        Assertions.assertEquals(10, MusicRotation.findGameTrack(ScrRaceIds.PROTOSS, 33, NO_ROTATION));
+        Assertions.assertEquals(8, MusicRotation.findGameTrack(ScrRaceIds.TERRAN, 40, NO_ROTATION));
     }
 }

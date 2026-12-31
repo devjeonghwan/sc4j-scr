@@ -43,6 +43,7 @@ import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
@@ -616,6 +617,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.pluginSystem         = new ScrGamePluginSystem(this);
         this.interfaceLink        = new InterfaceLink();
 
+        this.interfaceLink.getMessageLines().setReplayFlag(this::isReplayPlayback);
+
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();
 
@@ -1037,6 +1040,29 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public void setGameSettings(@NotNull GameSettings gameSettings) {
         this.gameSettings = gameSettings;
+    }
+
+    /**
+     * Rebuilds the game options from the game information block ({@link GameContext#getGameInformation()}), whose option bytes a write or a
+     * restored state snapshot changed. The players that create melee units keep doing so. A game without the block keeps its options.
+     */
+    public void updateGameSettings() {
+        byte[] information = this.gameContext.getGameInformation();
+
+        if (information == null) {
+            return;
+        }
+
+        GameSettings current = this.gameSettings;
+        boolean[] meleeUnitPlayers = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int player = 0; player < meleeUnitPlayers.length; player++) {
+            meleeUnitPlayers[player] = current != null && current.createsMeleeUnitsForPlayer(player);
+        }
+
+        this.gameSettings = ReplaySettings.read(information,
+                                                ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GameContext.GAME_INFORMATION_OFFSET,
+                                                meleeUnitPlayers);
     }
 
     /**

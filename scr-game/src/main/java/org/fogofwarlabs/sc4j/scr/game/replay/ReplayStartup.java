@@ -228,7 +228,6 @@ public final class ReplayStartup {
         gameContext.setGameHeaderSection(this.initialization.createGameHeaderSection(replay));
         messageLines.setPlayerNames(replay.getPlayerNameBytes());
         messageLines.setMultiplayerSession(this.initialization.isMultiplayerSession());
-        messageLines.setReplayPlayback(!this.initialization.isLive());
 
         int[] startPositions = new int[MapUnitLoader.START_POSITIONS_SIZE];
         int[] playerTypes = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];

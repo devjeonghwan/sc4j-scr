@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
@@ -24,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -239,6 +241,36 @@ final class ScrTriggerContextTest {
         context.initializeClassicPlayerRecords(createHumans());
 
         Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER}, context.getActivePlayers());
+    }
+
+    @Test
+    void set_team_walk_should_end_the_walk_of_the_leaders_and_start_it_with_those_of_the_game_start() throws IOException {
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+        ScrTriggerContextSystem source = new ScrTriggerContextSystem();
+        ScrTriggerContextSystem target = new ScrTriggerContextSystem();
+
+        source.setContext(context);
+        target.setContext(restored);
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.setTeamWalk(false);
+
+        Assertions.assertNull(context.getTeamLeaders());
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+        restored.setTeamWalk(true);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}, restored.getTeamLeaders());
+    }
+
+    @Test
+    void set_team_walk_should_visit_slot_0_alone_in_a_game_that_started_without_leaders() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamWalk(true);
+        context.initializeClassicPlayerRecords(createHumans());
+
+        Assertions.assertArrayEquals(new int[]{0}, context.getActivePlayers());
     }
 
     @Test
@@ -472,7 +504,6 @@ final class ScrTriggerContextTest {
         int initial = context.computeStateHash(0);
 
         context.getLocalPlayerIds().setLocalPlayer(OTHER_LOCAL_PLAYER);
-        context.replayObservation  = true;
         context.multiplayerSession = 1;
         context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;

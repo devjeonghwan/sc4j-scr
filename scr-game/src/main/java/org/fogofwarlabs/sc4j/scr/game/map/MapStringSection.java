@@ -94,6 +94,20 @@ public final class MapStringSection {
      */
     private static final @NotNull VarHandle DWORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
+    /**
+     * Reads the bytes of a string of a section that may be missing ({@link #getStringBytes}).
+     *
+     * @param strings     the section, or {@code null} for a map without a readable string section
+     * @param stringIndex the one-based string index
+     * @return the string bytes, empty without a section or when the lookup finds no string
+     */
+    public static byte @NotNull [] readString(@Nullable MapStringSection strings, int stringIndex) {
+        byte[] text = strings == null ? null : strings.getStringBytes(stringIndex);
+
+        return text == null ? new byte[0] : text;
+    }
+
+
     private final byte @NotNull [] bytes;
     private final boolean extended;
 

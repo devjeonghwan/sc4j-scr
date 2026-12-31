@@ -974,6 +974,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * Runs the turn step and the commands of the running game loop: takes the turn-wait budget, selects the due commands, saves at the save
      * points before the next due command ({@link #setSaveHandler}), runs the startup turn step in the first loop, the due commands with the saves
      * at the save points of the frame and the loop's turn step, then the commands-executed call.
+     * <p>
+     * A turn step makes the local player the active one after the commands, also when no command is due, as a recorded frame does.
      */
     private void runTurnStep() {
         int currentFrame = this.game.getCurrentFrame();
@@ -981,7 +983,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         boolean commandsProcessed = turnStep;
 
         if (this.replayCommands) {
-            commandsProcessed = this.selectReplayBlock(currentFrame);
+            commandsProcessed |= this.selectReplayBlock(currentFrame);
         } else if (turnStep) {
             this.selectLiveCommands(currentFrame);
         } else {
@@ -1000,9 +1002,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
             this.runDueCommands(Math.min(startupEnd, this.dueCommands.size()));
 
-            if (!this.replayCommands) {
-                this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
-            }
+            this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
 
             this.exchangeLoopbackTurn();
             this.game.incrementTurnCount();

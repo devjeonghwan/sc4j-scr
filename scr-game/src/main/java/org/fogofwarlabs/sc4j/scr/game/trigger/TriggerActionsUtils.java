@@ -383,9 +383,8 @@ final class TriggerActionsUtils {
      */
     private static byte @NotNull [] readMapString(@NotNull ScrTriggerContext context, int stringIndex) {
         MapStringSection strings = context.world == null ? null : context.world.getInterfaceLink().getMessageLines().getMapStringSection();
-        byte[] text = strings == null ? null : strings.getStringBytes(stringIndex & WORD_MASK);
 
-        return text == null ? new byte[0] : text;
+        return MapStringSection.readString(strings, stringIndex & WORD_MASK);
     }
 
     /**

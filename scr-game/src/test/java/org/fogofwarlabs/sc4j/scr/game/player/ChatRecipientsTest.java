@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -80,10 +82,11 @@ final class ChatRecipientsTest {
         return game;
     }
 
-    private static void assertStart(@NotNull Game game, boolean topVersusBottom, int recipient, int sendMask, @NotNull String message) {
+    private static void assertStart(@NotNull Game game, int gameType, int recipient, int sendMask, @NotNull String message) {
         GameContext context = game.getGameContext();
 
-        game.getChatRecipients().start(topVersusBottom);
+        context.setGameHeaderSection(new ReplayHeaderBuilder().setGameType(gameType, 0).build());
+        game.getChatRecipients().start();
 
         Assertions.assertEquals(recipient, context.getChatRecipient(), message);
         Assertions.assertEquals(sendMask, context.getChatSendMask(), message);
@@ -97,12 +100,15 @@ final class ChatRecipientsTest {
 
         replay.setReplayPlayback(true);
 
-        assertStart(createGame(LOCAL_PLAYER, NO_TEAMS), false, ChatRecipients.RECIPIENT_ALL, LOCAL_BIT | ALLY_BIT, "a game without teams");
-        assertStart(createGame(LOCAL_PLAYER, NO_TEAMS), true, ChatRecipients.RECIPIENT_ALLIES, LOCAL_BIT | ALLY_BIT, "a Top vs Bottom game");
-        assertStart(createGame(LOCAL_PLAYER, TEAM_SIZE), false, ChatRecipients.RECIPIENT_ALLIES, LOCAL_BIT | ALLY_BIT | ENEMY_BIT,
-                    "a team game names every human of the allies' forces");
-        assertStart(replay, true, ChatRecipients.RECIPIENT_ALL, LOCAL_BIT | ALLY_BIT | ENEMY_BIT, "a replay");
-        assertStart(createGame(PlayerTable.FIRST_OBSERVER_SLOT, NO_TEAMS), false, ChatRecipients.RECIPIENT_OBSERVERS, 0, "an observer has no allies");
+        assertStart(createGame(LOCAL_PLAYER, NO_TEAMS), GameTemplate.TYPE_MELEE, ChatRecipients.RECIPIENT_ALL, LOCAL_BIT | ALLY_BIT,
+                    "a game without teams");
+        assertStart(createGame(LOCAL_PLAYER, NO_TEAMS), GameTemplate.TYPE_TOP_VS_BOTTOM, ChatRecipients.RECIPIENT_ALLIES, LOCAL_BIT | ALLY_BIT,
+                    "a Top vs Bottom game");
+        assertStart(createGame(LOCAL_PLAYER, TEAM_SIZE), GameTemplate.TYPE_MELEE, ChatRecipients.RECIPIENT_ALLIES,
+                    LOCAL_BIT | ALLY_BIT | ENEMY_BIT, "a team game names every human of the allies' forces");
+        assertStart(replay, GameTemplate.TYPE_TOP_VS_BOTTOM, ChatRecipients.RECIPIENT_ALL, LOCAL_BIT | ALLY_BIT | ENEMY_BIT, "a replay");
+        assertStart(createGame(PlayerTable.FIRST_OBSERVER_SLOT, NO_TEAMS), GameTemplate.TYPE_MELEE, ChatRecipients.RECIPIENT_OBSERVERS, 0,
+                    "an observer has no allies");
     }
 
     @Test
@@ -152,7 +158,7 @@ final class ChatRecipientsTest {
         Game game = createGame(LOCAL_PLAYER, NO_TEAMS);
         ChatRecipients recipients = game.getChatRecipients();
 
-        recipients.start(false);
+        recipients.start();
         game.getGameContext().setChatReceiveFilter(ChatRecipients.ALL_MASK & ~ENEMY_BIT);
 
         Assertions.assertTrue(recipients.isReceived(ALLY + PLAYER_ID_OFFSET));

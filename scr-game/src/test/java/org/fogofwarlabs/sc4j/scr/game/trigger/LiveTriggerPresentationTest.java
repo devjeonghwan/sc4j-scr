@@ -398,7 +398,11 @@ final class LiveTriggerPresentationTest {
                                                   0,
                                                   0);
 
-        TriggerEvents events = runUntilEvents(context, REPLAY_GAME);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.setReplayFlag(REPLAY_GAME);
+
+        TriggerEvents events = runUntilEvents(context, REPLAY_GAME, world);
 
         Assertions.assertEquals(1, events.getCount(), "Play WAV is silent while replaying; Display Text has no replay check.");
         assertEvent(events, 0, TEXT_EVENT, 5, 0, 0);

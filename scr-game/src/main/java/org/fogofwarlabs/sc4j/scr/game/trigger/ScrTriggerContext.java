@@ -772,6 +772,26 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Copies the leader slots of the forces so that each slot leads only the first force that names it.
+     *
+     * @param leaders the leader slot of each force
+     * @return the copy, with {@link #NO_TEAM_LEADER} for a force that names the leader of an earlier one
+     */
+    private static int @NotNull [] createDistinctLeaders(int @NotNull [] leaders) {
+        int[] distinctLeaders = leaders.clone();
+
+        for (int force = 1; force < distinctLeaders.length; force++) {
+            for (int earlier = 0; earlier < force; earlier++) {
+                if (distinctLeaders[force] == distinctLeaders[earlier]) {
+                    distinctLeaders[force] = NO_TEAM_LEADER;
+                }
+            }
+        }
+
+        return distinctLeaders;
+    }
+
+    /**
      * Returns the index in {@link #fallbackRecord} of a trigger-globals offset past the initially active bytes.
      *
      * @param offset the unsigned byte offset from the pending result bytes
@@ -843,6 +863,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     int evaluationStopFlags;
     int currentPlayer;
     int @Nullable [] teamLeaders;
+    /**
+     * The leader slots the game started with, or {@code null} without leaders; outside the hash, as they never change.
+     */
+    int @Nullable [] startTeamLeaders;
     boolean currentPlayerInitialized;
     @NotNull ScrRunningTrigger @Nullable [] @NotNull [] playerRecords;
     int currentRecordPlayer;
@@ -854,10 +878,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The Pause Game or Unpause Game a plugin requested for the next trigger step; outside the hash, as the trigger step takes it.
      */
     int pauseRequest;
-    /**
-     * Whether the trigger update runs a replay playback; outside the hash, as a live game and its replay differ in it.
-     */
-    boolean replayObservation;
     /**
      * The order and iscript budget of the trigger actions; outside the hash, as the caller of each trigger update supplies it.
      */
@@ -996,6 +1016,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationStopFlags           = 0;
         this.currentPlayer                 = 0;
         this.teamLeaders                   = null;
+        this.startTeamLeaders              = null;
         this.currentPlayerInitialized      = false;
         this.playerRecords                 = null;
         this.currentRecordPlayer           = 0;
@@ -1004,7 +1025,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.phaseGate                     = 0;
         this.triggersEnabledWhileGated     = 0;
         this.pauseRequest                  = NO_PAUSE_REQUEST;
-        this.replayObservation             = false;
         this.instructionLimit              = 0;
 
         this.world               = null;
@@ -1440,8 +1460,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param world the world
      */
     public void setWorld(@NotNull Game world) {
-        this.world             = world;
-        this.replayObservation = world.isReplayPlayback();
+        this.world = world;
     }
 
     /**
@@ -1565,28 +1584,29 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Sets the leader slots of a team network game, which the active-player walk ({@link #getNextActivePlayer}) visits in force order instead of
      * slots {@code 0}-{@code 7}. A slot can lead only one force: a repeated slot leads only the first force that names it. Only a game with a
-     * multiplayer session and the teams option has leaders.
+     * multiplayer session and the teams option starts with leaders; a written option starts and ends the walk later ({@link #setTeamWalk}).
      *
      * @param leaders the leader slot of forces {@code 1}-{@code 4}, a value outside {@code 0}-{@code 7} for none, or {@code null} without leaders
      */
     public void setTeamLeaders(int @Nullable [] leaders) {
-        if (leaders == null) {
+        this.startTeamLeaders = leaders == null ? null : createDistinctLeaders(leaders);
+        this.teamLeaders      = this.startTeamLeaders;
+    }
+
+    /**
+     * Starts or ends the walk of the force leaders, as a written teams option does.
+     *
+     * @param enabled whether the active-player walk visits the leaders the game started with, for a game that started without teams slot {@code 0}
+     *                alone, instead of slots {@code 0}-{@code 7}
+     */
+    public void setTeamWalk(boolean enabled) {
+        if (!enabled) {
             this.teamLeaders = null;
 
             return;
         }
 
-        int[] distinctLeaders = leaders.clone();
-
-        for (int force = 1; force < distinctLeaders.length; force++) {
-            for (int earlier = 0; earlier < force; earlier++) {
-                if (distinctLeaders[force] == distinctLeaders[earlier]) {
-                    distinctLeaders[force] = NO_TEAM_LEADER;
-                }
-            }
-        }
-
-        this.teamLeaders = distinctLeaders;
+        this.teamLeaders = this.startTeamLeaders == null ? createDistinctLeaders(new int[PlayerTable.FORCE_COUNT]) : this.startTeamLeaders;
     }
 
     /**
@@ -2049,7 +2069,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * @param path        the sound file path
      */
     void playSound(int player, int stringIndex, byte @NotNull [] path) {
-        if (this.replayObservation || player != this.getLocalPlayer()) {
+        Game world = this.world;
+
+        if (world != null && world.isReplayPlayback() || player != this.getLocalPlayer()) {
             return;
         }
 
@@ -3213,6 +3235,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             writer.writeInts(this.teamLeaders);
         }
 
+        if (writer.writePresence(this.startTeamLeaders)) {
+            writer.writeInts(this.startTeamLeaders);
+        }
+
         writer.writeBoolean(this.currentPlayerInitialized);
         this.writeRecordSnapshot(writer);
         writer.writeInt(this.currentRecordPlayer);
@@ -3221,7 +3247,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.phaseGate);
         writer.writeInt(this.triggersEnabledWhileGated);
         writer.writeInt(this.pauseRequest);
-        writer.writeBoolean(this.replayObservation);
         writer.writeInt(this.instructionLimit);
 
         writer.writeBytes(this.initiallyActive);
@@ -3293,6 +3318,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.evaluationStopFlags           = reader.readInt();
         this.currentPlayer                 = reader.readInt();
         this.teamLeaders                   = reader.readBoolean() ? reader.readIntArray() : null;
+        this.startTeamLeaders              = reader.readBoolean() ? reader.readIntArray() : null;
 
         this.currentPlayerInitialized = reader.readBoolean();
         this.readRecordSnapshot(reader);
@@ -3302,7 +3328,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.phaseGate                 = reader.readInt();
         this.triggersEnabledWhileGated = reader.readInt();
         this.pauseRequest              = reader.readInt();
-        this.replayObservation         = reader.readBoolean();
         this.instructionLimit          = reader.readInt();
 
         reader.readBytes(this.initiallyActive);
@@ -3574,7 +3599,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * trigger walk to a diagnostic hash, one part after the other in the order of the parts of {@link #contributeStateHashParts}.
      * <p>
      * The hash leaves out the state that follows the local player or the playback, so every machine and a replay of the game hash equal games: the local
-     * player, the replay observation, the multiplayer session flag, which a network game sets and its replay playback clears, the victory countdown,
+     * player, the multiplayer session flag, which a network game sets and its replay playback clears, the victory countdown,
      * the outcome display, the pending Center View and the state of the address space that follows the machine ({@link #computeMachineStateHash}). It
      * also leaves out the wait frame duration and the instruction limit, which the caller of an update supplies, the pass flag, which is
      * {@code false} between updates, the pause request, which an update takes, and the countdown display, which is presentation.
