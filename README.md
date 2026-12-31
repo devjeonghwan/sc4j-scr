@@ -88,7 +88,7 @@ With the runtime's `--control <port>`, before `--`, a program plays or tests a m
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
 ```
 
-The game is held before its first frame until the program advances it. Two controlled runs with the same map, seed and input are the same in every frame. `--control` excludes `--lan`, `--seek`, `--inspect-map` and `--focus-unit`.
+The game is held before its first frame until the program advances it. Two controlled runs with the same map, seed and input are the same in every frame. `--control` excludes `--lan`, `--seek`, `--inspect-map`, `--focus-unit` and `--pointer`.
 
 The scripts have the engine's object `control` and three objects of the mod:
 
@@ -99,6 +99,17 @@ The scripts have the engine's object `control` and three objects of the mod:
 | `simulation` | gives the frame and a hash of the game state |
 
 `scr-control.d.ts` declares them, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`. The requests and the object `control` are described in the engine's [mod guide](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.md).
+
+Why a game ended, in the event `Game.ended` and in the answer of the advance it stopped:
+
+| `reason` | Meaning | `details` |
+|---|---|---|
+| `outcome` | the local player won, lost or drew | `result`: `victory`, `defeat` or `draw` |
+| `finished` | the replay ran its last frame | `frames`: the frames it ran |
+| `eudFailure` | the map used an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
+| `unsupported` | the game reached something that SC4J does not support | `phase`: `load`, `start` or `frame`; `boundary`: the step of the game that failed, if known |
+| `error` | the game failed | as for `unsupported` |
+| `left` | the game was left, for example by Restart Game | |
 
 ## Tests
 

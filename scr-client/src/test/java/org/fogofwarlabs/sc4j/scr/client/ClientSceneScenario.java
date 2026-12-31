@@ -1,12 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -25,6 +30,9 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +69,22 @@ final class ClientSceneScenario implements AutoCloseable {
     static @NotNull ClientSceneScenario openControlled(@NotNull Path directory,
                                                        @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
                                                                                                                       SettingValuesException, ModException {
-        return new ClientSceneScenario(directory, options, null, true);
+        return new ClientSceneScenario(directory, options, null, true, false);
+    }
+
+    /**
+     * Creates a {@link ClientSceneScenario} instance whose client has a control and a minimized window, which has no framebuffer.
+     *
+     * @param directory the folder of the test install
+     * @param options   the launch options by name
+     * @return the created {@link ClientSceneScenario} instance, closed by the caller
+     */
+    static @NotNull ClientSceneScenario openControlledMinimized(@NotNull Path directory,
+                                                                @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException,
+                                                                                                                               ManifestException,
+                                                                                                                               SettingValuesException,
+                                                                                                                               ModException {
+        return new ClientSceneScenario(directory, options, null, true, true);
     }
 
     /**
@@ -75,13 +98,34 @@ final class ClientSceneScenario implements AutoCloseable {
     static @NotNull ClientSceneScenario openControlledReplay(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
                                                              @NotNull Path replay) throws IOException, ManifestException, SettingValuesException,
                                                                                           ModException {
-        return new ClientSceneScenario(directory, options, replay, true);
+        return new ClientSceneScenario(directory, options, replay, true, false);
+    }
+
+    /**
+     * Creates the window of a minimized client: a headless window without a framebuffer.
+     */
+    private static @NotNull HostWindow createMinimizedWindow() {
+        HostWindow window = new HeadlessPlatform().createHost().createWindow(WindowSettings.builder("Minimized", FRAME_WIDTH, FRAME_HEIGHT).build());
+        InvocationHandler handler = (proxy, method, arguments) -> {
+            if (method.getName().startsWith("getFramebuffer")) {
+                return 0;
+            }
+
+            try {
+                return method.invoke(window, arguments);
+            } catch (InvocationTargetException exception) {
+                throw exception.getCause();
+            }
+        };
+
+        return (HostWindow) Proxy.newProxyInstance(HostWindow.class.getClassLoader(), new Class<?>[]{HostWindow.class}, handler);
     }
 
 
     private final @NotNull ModHost host;
     private final @NotNull SceneClient client;
     private final @NotNull Main main;
+    private final boolean minimized;
 
     private long time;
 
@@ -93,11 +137,11 @@ final class ClientSceneScenario implements AutoCloseable {
      */
     ClientSceneScenario(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options) throws IOException, ManifestException,
                                                                                                                 SettingValuesException, ModException {
-        this(directory, options, null, false);
+        this(directory, options, null, false, false);
     }
 
     private ClientSceneScenario(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, @Nullable Path replay,
-                                boolean controlled) throws IOException, ManifestException, SettingValuesException, ModException {
+                                boolean controlled, boolean minimized) throws IOException, ManifestException, SettingValuesException, ModException {
         this.host = openHost(directory);
 
         LaunchRequest request = new LaunchRequest.Builder()
@@ -106,12 +150,20 @@ final class ClientSceneScenario implements AutoCloseable {
                 .setControlPort(controlled ? 0 : null)
                 .build();
 
-        this.client = new SceneClient(this.host.getRun(), request, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
-                                      new AudioMixer(new SilentAudioDevice(() -> 0)));
+        ImageCanvas canvas = new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT);
+        AudioMixer audio = new AudioMixer(new SilentAudioDevice(() -> 0));
+
+        this.client = minimized
+                      ? new SceneClient(new HeadlessPlatform(), this.host.getRun(), request,
+                                        new ClientDisplay(createMinimizedWindow(), this.host.getRun().getContext().getSettings()),
+                                        canvas, audio, new HeadlessCursorSurface())
+                      : new SceneClient(this.host.getRun(), request, canvas, audio);
 
         this.client.start(this.host.findClient());
 
-        this.main = ((ScrClientScene) this.client.getScenes().requireScene()).getMain();
+        this.main      = ((ScrClientScene) this.client.getScenes().requireScene()).getMain();
+        this.minimized = minimized;
+
         this.time = 0L;
     }
 
@@ -174,7 +226,7 @@ final class ClientSceneScenario implements AutoCloseable {
     void runFrame() throws IOException {
         this.time += FRAME_MILLISECONDS;
 
-        this.client.runFrame(this.time, FRAME_WIDTH, FRAME_HEIGHT);
+        this.client.runFrame(this.time, this.minimized ? 0 : FRAME_WIDTH, this.minimized ? 0 : FRAME_HEIGHT);
     }
 
     /**

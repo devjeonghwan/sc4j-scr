@@ -84,6 +84,10 @@ public final class ScrClientControl implements AutoCloseable {
     private @Nullable ClientSession session;
     private boolean retained;
     private @Nullable SimulationPacer pacer;
+    /**
+     * Whether the last game waits for its pacer: a session game has none before its network session exists.
+     */
+    private boolean pacerAwaited;
 
     private boolean ended;
 
@@ -95,9 +99,10 @@ public final class ScrClientControl implements AutoCloseable {
     public ScrClientControl(@NotNull SimulationControl simulation) {
         this.simulation = simulation;
 
-        this.session  = null;
-        this.retained = false;
-        this.pacer    = null;
+        this.session      = null;
+        this.retained     = false;
+        this.pacer        = null;
+        this.pacerAwaited = false;
 
         this.ended = false;
     }
@@ -132,8 +137,8 @@ public final class ScrClientControl implements AutoCloseable {
 
 
     /**
-     * Shows a loaded game before its first frame; the control holds it. The session kept of the last game closes. A game whose start failed ends
-     * at once.
+     * Shows a loaded game before its first frame; the control holds it unless it is a network game. A session game is shown once its network
+     * session exists ({@link #follow}). The session kept of the last game closes. A game whose start failed ends at once.
      *
      * @param loaded the session of the game
      */
@@ -151,6 +156,8 @@ public final class ScrClientControl implements AutoCloseable {
             this.pacer = activePacer;
 
             this.simulation.show(gameSession, activePacer);
+        } else {
+            this.pacerAwaited = true;
         }
 
         if (loaded.findFailure() != null) {
@@ -159,14 +166,15 @@ public final class ScrClientControl implements AutoCloseable {
     }
 
     /**
-     * Follows the shown game to the game session and the pacer it runs on now, which a restart of a replay replaces.
+     * Follows the shown game to the game session and the pacer it runs on now, which a restart of a replay replaces, and shows a game that waited
+     * for its pacer.
      *
      * @param current the session the client runs, or {@code null} without one
      */
     public void follow(@Nullable ClientSession current) {
         GameSession shown = this.simulation.findSession();
 
-        if (shown == null || current == null || current != this.session) {
+        if (shown == null && !this.pacerAwaited || current == null || current != this.session) {
             return;
         }
 
@@ -177,7 +185,8 @@ public final class ScrClientControl implements AutoCloseable {
             return;
         }
 
-        this.pacer = activePacer;
+        this.pacer        = activePacer;
+        this.pacerAwaited = false;
 
         this.simulation.show(gameSession, activePacer);
     }
@@ -188,7 +197,8 @@ public final class ScrClientControl implements AutoCloseable {
     public void leave() {
         this.simulation.leave();
 
-        this.pacer = null;
+        this.pacer        = null;
+        this.pacerAwaited = false;
     }
 
     /**
@@ -287,7 +297,8 @@ public final class ScrClientControl implements AutoCloseable {
 
     private void end(@NotNull SimulationEnd end) {
         if (!this.ended) {
-            this.ended = true;
+            this.ended        = true;
+            this.pacerAwaited = false;
 
             this.simulation.end(end);
         }

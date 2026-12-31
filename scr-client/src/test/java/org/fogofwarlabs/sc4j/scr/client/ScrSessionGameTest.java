@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
@@ -699,6 +701,48 @@ final class ScrSessionGameTest {
                 Assertions.assertNull(host.client.getNetworkGame(), "the game took the network game over");
                 Assertions.assertTrue(session.canStep(), session.getStatus());
                 Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
+            } finally {
+                // The client closes the game, whose departure waits for the test's clock.
+                host.session = main.session;
+                this.leaveGames();
+                host.session = null;
+            }
+        }
+    }
+
+    @Test
+    void a_controlled_client_shows_the_game_of_a_room_as_a_running_game(@TempDir @NotNull Path folder) throws Exception {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
+
+        Machine host = this.machines.getFirst();
+        LocalFile hostMap = host.client.getMapPath();
+
+        Assertions.assertNotNull(hostMap);
+
+        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST,
+                                                                GlueNavigator.Destination.MAIN_MENU);
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
+            Main main = scenario.getMain();
+            SimulationControl control = scenario.getControl();
+            SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
+
+            scenario.runToMenus();
+
+            GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) scenario.getScene()).getInputState());
+
+            scenario.getClient().getScenes().switchTo(new GlueScene(main, glue, new StartScreen(request)));
+            control.advance(advance);
+
+            try {
+                scenario.runFrames(() -> main.session != null);
+                scenario.runFrames(2);
+
+                Assertions.assertSame(main.requireSession().getGameSession(), control.findSession());
+                Assertions.assertEquals(SimulationControl.State.RUNNING, control.getState());
+                Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, advance.findStop(), "a network game does not advance");
             } finally {
                 // The client closes the game, whose departure waits for the test's clock.
                 host.session = main.session;

@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
-import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicReadRefusal;
 import org.jetbrains.annotations.NotNull;
@@ -227,7 +226,8 @@ public final class ScrControlApi implements ScriptConsoleApi {
                   .defineFunction("scrCenterView", 2, this.onView(this::centerView))
                   .defineFunction("scrMapToWindow", 2, this.onView((x, y, camera) -> createPoint(camera.worldToScreenX(x), camera.worldToScreenY(y))))
                   .defineFunction("scrWindowToMap", 2, this.onView((x, y, camera) -> createPoint(camera.screenToWorldX(x), camera.screenToWorldY(y))))
-                  .defineFunction("scrScreenToWindow", 2, this.onView(this::convertScreenPosition))
+                  .defineFunction("scrScreenToWindow", 2,
+                                  this.onView((x, y, camera) -> createPoint(camera.gameScreenToScreenX(x), camera.gameScreenToScreenY(y))))
                   .defineFunction("scrGetFrame", 0, this.onSimulation(session -> session.getSimulation().getTick()))
                   .defineFunction("scrGetStateHash", 0,
                                   this.onSimulation(session -> HexFormat.of().toHexDigits(session.getSimulation().computeTickHash())))
@@ -252,15 +252,15 @@ public final class ScrControlApi implements ScriptConsoleApi {
 
     private @NotNull ScriptFunction onView(@NotNull ViewFunction function) {
         return call -> {
-            double x = call.getDouble(0);
-            double y = call.getDouble(1);
+            float x = (float) call.getDouble(0);
+            float y = (float) call.getDouble(1);
             ClientCamera camera = this.client.findCamera();
 
-            if (!Double.isFinite(x) || !Double.isFinite(y)) {
+            if (!Float.isFinite(x) || !Float.isFinite(y)) {
                 throw new ScriptException(ScriptErrorType.RANGE_ERROR, "A position must be finite");
             }
 
-            return camera != null ? function.convert((float) x, (float) y, camera) : createNoGame();
+            return camera != null ? function.convert(x, y, camera) : createNoGame();
         };
     }
 
@@ -277,11 +277,5 @@ public final class ScrControlApi implements ScriptConsoleApi {
         this.client.centerView(mapX, mapY);
 
         return createPoint(camera.getX(), camera.getY());
-    }
-
-    private @NotNull Object convertScreenPosition(float surfaceX, float surfaceY, @NotNull ClientCamera camera) {
-        GameViewport viewport = this.client.getViewport();
-
-        return createPoint(viewport.surfaceToScreenX(surfaceX), viewport.surfaceToScreenY(surfaceY));
     }
 }

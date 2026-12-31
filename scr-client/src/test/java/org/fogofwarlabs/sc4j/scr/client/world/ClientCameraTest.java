@@ -79,6 +79,14 @@ final class ClientCameraTest {
     private static final float NEXT_PIXEL_POINTER = 6.0f;
     private static final int POINTER_PIXEL = 2;
 
+    /**
+     * Windows whose scale to the game screen is no whole number.
+     */
+    private static final int[][] INEXACT_WINDOWS = {{1280, 800}, {1366, 768}, {1920, 1080}};
+    private static final int GAME_COLUMNS = 640;
+    private static final int GAME_ROWS = 480;
+    private static final float GAME_PIXEL_ZOOM = 2.3f;
+
     private static final float FINE_TOLERANCE = 0.0001f;
     private static final float POSITION_TOLERANCE = 0.001f;
     private static final float MAP_EDGE_TOLERANCE = 0.01f;
@@ -118,6 +126,16 @@ final class ClientCameraTest {
         camera.pan(-PAN_DISTANCE, -PAN_DISTANCE);
 
         return camera;
+    }
+
+    private static void checkGameScreen(@NotNull ClientCamera camera) {
+        for (int column = 0; column < GAME_COLUMNS; column++) {
+            Assertions.assertEquals(column, camera.toGameScreenX(camera.gameScreenToScreenX(column)));
+        }
+
+        for (int row = 0; row < GAME_ROWS; row++) {
+            Assertions.assertEquals(row, camera.toGameScreenY(camera.gameScreenToScreenY(row)));
+        }
     }
 
     @Test
@@ -542,6 +560,27 @@ final class ClientCameraTest {
         camera.pan(0, PAN_DISTANCE);
 
         Assertions.assertEquals(MAP_SIZE, camera.screenToWorldY(viewport.getPlayRows()), MAP_EDGE_TOLERANCE);
+    }
+
+    @Test
+    void the_middle_of_a_game_screen_pixel_converts_back_to_the_pixel() {
+        for (int[] window : INEXACT_WINDOWS) {
+            GameViewport viewport = createViewport(window[0], window[1], true);
+            ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+            camera.setViewport(viewport);
+            camera.setNativeZoom();
+            camera.centerOn(ENGINE_MOVE_X, ENGINE_MOVE_Y);
+
+            Assertions.assertTrue(camera.isNativeZoom());
+            Assertions.assertEquals(0, camera.toGameScreenX(viewport.getGameLeft() + FINE_TOLERANCE));
+            checkGameScreen(camera);
+
+            camera.zoomAt(GAME_PIXEL_ZOOM / camera.getZoom(), VIEWPORT_CENTER_X, VIEWPORT_CENTER_Y);
+
+            Assertions.assertFalse(camera.isNativeZoom());
+            checkGameScreen(camera);
+        }
     }
 
     @Test

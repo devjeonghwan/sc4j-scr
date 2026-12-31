@@ -88,7 +88,7 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --random-seed 1"
 ```
 
-게임은 첫 프레임 앞에서 멈춰 있고, 프로그램이 진행시켜야 움직입니다. 맵, 시드, 입력이 같으면 두 번 실행해도 모든 프레임이 같습니다. `--lan`, `--seek`, `--inspect-map`, `--focus-unit`과 함께 쓸 수 없습니다.
+게임은 첫 프레임 앞에서 멈춰 있고, 프로그램이 진행시켜야 움직입니다. 맵, 시드, 입력이 같으면 두 번 실행해도 모든 프레임이 같습니다. `--lan`, `--seek`, `--inspect-map`, `--focus-unit`, `--pointer`와 함께 쓸 수 없습니다.
 
 스크립트에서는 엔진의 `control` 객체와 이 모드의 객체 세 개를 씁니다.
 
@@ -99,6 +99,17 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `simulation` | 진행한 프레임과 게임 상태의 해시 |
 
 선언은 `scr.jar`의 `org/fogofwarlabs/sc4j/scr/client/control/scr-control.d.ts`에 있습니다. 요청과 `control` 객체는 엔진의 [모드 가이드](https://github.com/fogofwarlabs/sc4j/blob/main/docs/mod-guide.ko.md)에 설명되어 있습니다.
+
+게임이 끝난 이유는 `Game.ended` 이벤트와, 그 때문에 멈춘 진행 요청의 응답에 들어 있습니다.
+
+| `reason` | 뜻 | `details` |
+|---|---|---|
+| `outcome` | 로컬 플레이어의 승리, 패배, 무승부 | `result`: `victory`, `defeat`, `draw` 중 하나 |
+| `finished` | 리플레이가 마지막 프레임까지 진행됨 | `frames`: 진행한 프레임 수 |
+| `eudFailure` | 맵이 StarCraft: Remastered가 지원하지 않는 EUD 주소를 씀 | `address`와 `code`(게임의 알림에 나오는 번호) |
+| `unsupported` | SC4J가 지원하지 않는 기능에 도달함 | `phase`: `load`, `start`, `frame` 중 하나. `boundary`: 실패한 게임 단계(알 수 있을 때) |
+| `error` | 게임이 실패함 | `unsupported`와 같음 |
+| `left` | 게임에서 나감(예: 게임 재시작) | |
 
 ## 테스트
 

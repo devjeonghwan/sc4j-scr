@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.control;
 
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
-import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -13,11 +11,6 @@ public interface ScrControlledClient {
      * @return the camera of the shown game, or {@code null} without a game
      */
     @Nullable ClientCamera findCamera();
-
-    /**
-     * @return the geometry of the client's window and game screen
-     */
-    @NotNull GameViewport getViewport();
 
 
     /**

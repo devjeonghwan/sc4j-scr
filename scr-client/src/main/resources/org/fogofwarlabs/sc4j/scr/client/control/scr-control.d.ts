@@ -66,12 +66,19 @@ declare const view: {
     /** Converts a window position to a map position. */
     toMap(x: number, y: number): ScrPoint;
 
-    /** Converts a position on the game screen, 480 rows high as EUD maps read the mouse, to a window position. */
+    /**
+     * Converts a pixel of the game screen, whose rows EUD maps count from 0 to 479, to the window position of its middle. With the pointer there,
+     * the map reads this pixel as its mouse position.
+     */
     screenToWindow(x: number, y: number): ScrPoint;
 };
 
 /**
  * The state of the last game.
+ *
+ * Besides the reasons of the engine, a game ends (`Game.ended`) with "eudFailure", details `address` and `code`, or "unsupported". The details of
+ * "unsupported" and "error" are `phase` ("load", "start" or "frame") and `boundary`, the step of the game that failed; those of "finished" are
+ * `frames`.
  */
 declare const simulation: {
     /** The number of frames the game ran. */

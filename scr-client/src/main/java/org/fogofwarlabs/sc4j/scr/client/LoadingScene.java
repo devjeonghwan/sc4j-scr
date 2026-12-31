@@ -134,7 +134,8 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * @param scene the scene that loaded
      * @param time  the client time in milliseconds
      * @implSpec Uncovers the covered scene ({@link SceneSwitcher#uncover}), which closes this scene, and hands the rest of the pass over to it
-     *         ({@link ScrClientScene#continuePass}).
+     *         ({@link ScrClientScene#continuePass}) at the client's scene time ({@link Main#getSceneTime}), which the load of a controlled run
+     *         moves to the start of the game.
      */
     @Override
     protected final void finishLoading(@NotNull ClientScene scene, long time) {
@@ -142,7 +143,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
 
         this.requireClient().getScenes().uncover();
 
-        covered.continuePass(time);
+        covered.continuePass(this.main.getSceneTime());
     }
 
     /**

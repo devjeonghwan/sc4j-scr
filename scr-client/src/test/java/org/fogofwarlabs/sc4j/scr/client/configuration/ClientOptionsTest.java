@@ -146,9 +146,10 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_a_lan_game_and_the_options_that_move_a_replay_with_a_control() {
+    void create_should_reject_a_lan_game_and_the_options_that_move_a_replay_or_the_pointer_with_a_control() {
         List<List<String>> refused = List.of(List.of("--ums", "b.scx", "--lan"), List.of("--replay", "a.rep", "--seek", "20"),
-                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"));
+                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"),
+                                             List.of("--replay", "a.rep", "--pointer", "10,10"));
 
         for (List<String> arguments : refused) {
             List<String> controlled = new ArrayList<>(arguments);

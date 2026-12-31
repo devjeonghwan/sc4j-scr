@@ -7,14 +7,21 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -125,6 +132,46 @@ final class ControlledGameTest {
     }
 
     /**
+     * Advances a game and then the same game restarted, whose load has no loading frames, and returns the full hash and the time of the interface
+     * clock of both.
+     *
+     * @param idleFrames the client frames between a load and the advance, or {@code -1} for an advance asked for before the load
+     */
+    private static @NotNull List<@NotNull Long> playTwice(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options,
+                                                          int idleFrames) throws Exception {
+        List<Long> states = new ArrayList<>();
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
+            playGame(scenario, idleFrames, states);
+
+            Objects.requireNonNull(scenario.getMain().requireSession().getLiveGame()).requestRestartGame();
+
+            Assertions.assertEquals(SimulationAdvance.Stop.ENDED, scenario.advance(Integer.MAX_VALUE).findStop());
+
+            playGame(scenario, idleFrames, states);
+        }
+
+        return states;
+    }
+
+    private static void playGame(@NotNull ClientSceneScenario scenario, int idleFrames, @NotNull List<@NotNull Long> states) throws IOException {
+        if (idleFrames >= 0) {
+            scenario.runToHeldGame();
+            scenario.runFrames(idleFrames);
+        }
+
+        advance(scenario, CLOCK_TICKS);
+
+        byte[] bytes = new byte[Integer.BYTES];
+        ClassicMemoryView memory = scenario.getMain().requireSession().getView().getMemoryView();
+
+        Assertions.assertEquals(bytes.length, memory.read(LocalInterfaceState.INTERFACE_TICK_ADDRESS, bytes, 0, bytes.length));
+
+        states.add(computeHash(scenario));
+        states.add((long) ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt());
+    }
+
+    /**
      * Compares a game advanced at once with one advanced in parts, between which the host time goes on.
      */
     private void checkSplitAdvances(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int ticks) throws Exception {
@@ -140,6 +187,17 @@ final class ControlledGameTest {
             }
 
             Assertions.assertEquals(expected, computeHash(scenario), directory::toString);
+        }
+    }
+
+    @Test
+    void the_interface_clock_does_not_depend_on_when_the_first_advance_is_asked_for(@TempDir @NotNull Path directory) throws Exception {
+        for (String map : List.of(GameTestResources.MAP_EUD_COMPUTER, GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE)) {
+            Map<String, Object> options = createMapOptions(map);
+            List<Long> expected = playTwice(directory.resolve("while"), options, -1);
+
+            Assertions.assertEquals(expected, playTwice(directory.resolve("after"), options, 0), map);
+            Assertions.assertEquals(expected, playTwice(directory.resolve("idle"), options, IDLE_FRAMES), map);
         }
     }
 

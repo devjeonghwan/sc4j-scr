@@ -33,6 +33,8 @@ dependencies {
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-beaconlink-api:$sc4jVersion")
     // The engine's mod host booted in the test process (TestModHost) of the mod entry tests.
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine:$sc4jVersion")
+    // The program that sends requests to the control port of a client (DevToolsClientScenario).
+    testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine-script:$sc4jVersion")
 
     nativeLibraries project(path: ':scr-render', configuration: 'nativeLibraries')
     nativeLibraries "org.lwjgl:lwjgl-openal:$LWJGL_VERSION:$LWJGL_NATIVES"

@@ -279,11 +279,6 @@ public final class Main implements PresentationSink {
     private static final int ATTACK_ALERT_CAMERA_MARGIN = 64;
 
     /**
-     * The tolerance for treating camera zoom as the reference zoom.
-     */
-    private static final float ZOOM_TOLERANCE = 1e-4f;
-
-    /**
      * The network pause-message key.
      */
     private static final @NotNull String PAUSED_TEXT = "strPAUSED_sd";
@@ -1264,7 +1259,7 @@ public final class Main implements PresentationSink {
     /**
      * What a controlled run tells the control of the engine client, or {@code null} in any other run ({@link #connectControl}).
      */
-    @Nullable ScrClientControl control;
+    private @Nullable ScrClientControl control;
 
     /**
      * The window-activation master fade.
@@ -1791,14 +1786,6 @@ public final class Main implements PresentationSink {
             @Override
             public @Nullable ClientCamera findCamera() {
                 return Main.this.session != null ? Main.this.requireSession().getCamera() : null;
-            }
-
-            /**
-             * @return the geometry of the client's window and game screen
-             */
-            @Override
-            public @NotNull GameViewport getViewport() {
-                return Main.this.gameViewport;
             }
 
             /**
@@ -2560,22 +2547,11 @@ public final class Main implements PresentationSink {
     void beginPass(long time) {
         this.requireClientProfile().follow(this.session);
 
-        ClientSession started = this.session;
-
         if (this.control != null) {
-            this.control.follow(started);
+            this.control.follow(this.session);
         }
 
-        if (this.interfaceClockStale && started != null && started.isPlaybackRequested()) {
-            started.stampInterfaceClock();
-        }
-
-        if (this.passClockStale) {
-            this.previousPassTime = time;
-        }
-
-        this.interfaceClockStale = false;
-        this.passClockStale      = false;
+        this.restartStaleClocks(time);
 
         this.interfaceTicksDue = this.session == null
                                  ? 0
@@ -2602,10 +2578,31 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Restarts the clocks that a game load or a loading step left behind: the pass clock, and the interface clock of a loaded game.
+     *
+     * @param time the scene time in milliseconds
+     */
+    private void restartStaleClocks(long time) {
+        ClientSession started = this.session;
+
+        if (this.interfaceClockStale && started != null && started.isPlaybackRequested()) {
+            started.stampInterfaceClock();
+        }
+
+        if (this.passClockStale) {
+            this.previousPassTime = time;
+        }
+
+        this.interfaceClockStale = false;
+        this.passClockStale      = false;
+    }
+
+    /**
      * Loads the game that waits for its load ({@link #isLoadPending}): a replay, a map of the launch options or the game the glue asked for, among
      * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
      * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. A controlled run
-     * shows the loaded game to the control, which holds it before its first frame; a replay then plays at once.
+     * shows the loaded game to the control, which holds it before its first frame; the clocks then restart at the held time, and a replay plays at
+     * once.
      *
      * @throws IOException if the load fails in a run with a frame limit
      */
@@ -2641,6 +2638,12 @@ public final class Main implements PresentationSink {
             this.playing = this.playing || this.requireSession().canStep();
 
             this.control.show(this.requireSession());
+
+            if (this.isClockHeld()) {
+                this.interfaceTicksDue = 0;
+
+                this.restartStaleClocks(this.getSceneTime());
+            }
         }
     }
 
@@ -3750,7 +3753,7 @@ public final class Main implements PresentationSink {
 
         if (this.session != null) {
             ClientCamera camera = this.requireSession().getCamera();
-            boolean nativeZoom = Math.abs(camera.getZoom() - camera.getNativeZoom()) < ZOOM_TOLERANCE;
+            boolean nativeZoom = camera.isNativeZoom();
 
             this.updateGameViewport();
 
@@ -3796,6 +3799,12 @@ public final class Main implements PresentationSink {
         }
 
         this.advancePlayback(elapsedMilliseconds);
+
+        // A frame of the playback, of a seek or of a paused replay stopped the game.
+        if (this.control != null && this.session != null) {
+            this.control.endWithFailure(this.requireSession());
+        }
+
         this.sendStagedLatency();
 
         // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
@@ -4137,19 +4146,17 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Tells the control of a controlled run why the shown game runs no further frame: the failure that stopped it, the end of the replay, or a
-     * Restart Game command, which leaves the game.
+     * Tells the control of a controlled run why the shown game runs no further frame: the end of the replay, or a Restart Game command, which
+     * leaves the game. The control hears of a failure after the playback of the pass ({@link #updateInput}).
      */
     private void tellEnd() {
         ClientSession stopped = this.requireSession();
 
-        if (this.control == null) {
+        if (this.control == null || stopped.findFailure() != null) {
             return;
         }
 
-        if (stopped.findFailure() != null) {
-            this.control.endWithFailure(stopped);
-        } else if (!stopped.isLive() && (stopped.isFinished() || stopped.isEnded())) {
+        if (!stopped.isLive() && (stopped.isFinished() || stopped.isEnded())) {
             this.control.endWithReplay(stopped.getLastCompletedFrame());
         } else if (stopped.getEnd() == GameEnd.RESTART) {
             this.control.leave();
@@ -9544,17 +9551,12 @@ public final class Main implements PresentationSink {
         this.supplyInterfacePointer();
 
         ClientCamera camera = this.requireSession().getCamera();
-        int viewX = Math.round(camera.screenToWorldX(this.gameViewport.getGameLeft()));
-        int viewY = Math.round(camera.getY());
+        int viewX = camera.getGameScreenX();
+        int viewY = camera.getGameScreenY();
 
-        boolean surface = this.consoleView != null && this.consoleView.getLayout() != null;
-        int mouseX = (int) Math.floor(surface ? this.gameViewport.toSurfaceX(this.pointerHorizontal) : this.pointerHorizontal);
-        int mouseY = (int) Math.floor(surface ? this.gameViewport.toSurfaceY(this.pointerVertical) : this.pointerVertical);
-
-        if (Math.abs(camera.getZoom() - camera.getNativeZoom()) >= ZOOM_TOLERANCE) {
-            mouseX = (int) Math.floor(camera.screenToWorldX(this.pointerHorizontal)) - viewX;
-            mouseY = (int) Math.floor(camera.screenToWorldY(this.pointerVertical)) - viewY;
-        }
+        boolean placed = this.consoleView != null && this.consoleView.getLayout() != null || !camera.isNativeZoom();
+        int mouseX = placed ? camera.toGameScreenX(this.pointerHorizontal) : (int) Math.floor(this.pointerHorizontal);
+        int mouseY = placed ? camera.toGameScreenY(this.pointerVertical) : (int) Math.floor(this.pointerVertical);
 
         this.suppliedMouseX = mouseX;
         this.suppliedMouseY = mouseY;

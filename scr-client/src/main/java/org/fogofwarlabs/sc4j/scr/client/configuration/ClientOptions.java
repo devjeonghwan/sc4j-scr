@@ -411,8 +411,8 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--control excludes --lan.");
         }
 
-        if (controlled && (seekFrame >= 0 || inspectMap || focusUnit >= 0) && !help) {
-            throw Exceptions.newIllegalArgumentException("--control excludes --seek, --inspect-map and --focus-unit.");
+        if (controlled && (seekFrame >= 0 || inspectMap || focusUnit >= 0 || isGiven(launchOptions, ScrLaunchOptions.POINTER)) && !help) {
+            throw Exceptions.newIllegalArgumentException("--control excludes --seek, --inspect-map, --focus-unit and --pointer.");
         }
 
         if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {

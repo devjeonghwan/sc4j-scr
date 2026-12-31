@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -34,6 +35,11 @@ final class ScrClientControlTest {
      */
     private static final int FRAME_COUNTER_ADDRESS = 0x57F23C;
 
+    /**
+     * The frame of a frame phase that a test leaves open, which fails the next frame of the game.
+     */
+    private static final int OPEN_PHASE_FRAME = 100;
+
     private static final int FRAME_MILLISECONDS = 16;
     /**
      * The client frames after which an open defeat box closed.
@@ -48,10 +54,6 @@ final class ScrClientControlTest {
         scenario.runToHeldGame();
 
         return scenario;
-    }
-
-    private static @NotNull ScrClientControl requireClientControl(@NotNull ClientSceneScenario scenario) {
-        return Objects.requireNonNull(scenario.getMain().control);
     }
 
     private static @NotNull SimulationEnd requireEnd(@NotNull ClientSceneScenario scenario) {
@@ -84,6 +86,20 @@ final class ScrClientControlTest {
     }
 
     @Test
+    void a_minimized_client_loads_and_advances_a_game(@TempDir @NotNull Path directory) throws Exception {
+        String map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString();
+
+        for (String renderer : List.of("sd", "hd")) {
+            Map<String, Object> options = Map.of("ums", map, "renderer", renderer);
+
+            try (ClientSceneScenario scenario = ClientSceneScenario.openControlledMinimized(directory.resolve(renderer), options)) {
+                Assertions.assertEquals(SimulationAdvance.Stop.TICKS, scenario.advance(10).findStop(), renderer);
+                Assertions.assertEquals(10, scenario.getControl().getTick(), renderer);
+            }
+        }
+    }
+
+    @Test
     void a_restarted_game_is_a_new_held_game_and_closes_the_last_one(@TempDir @NotNull Path directory) throws Exception {
         try (ClientSceneScenario scenario = openMelee(directory)) {
             ClientSession first = scenario.getMain().requireSession();
@@ -97,7 +113,7 @@ final class ScrClientControlTest {
             scenario.runToHeldGame();
 
             Assertions.assertNotSame(first, scenario.getMain().session);
-            Assertions.assertSame(scenario.getMain().session, requireClientControl(scenario).findSession());
+            Assertions.assertSame(scenario.getMain().requireSession().getGameSession(), scenario.getControl().findSession());
             Assertions.assertTrue(first.isClosed());
             Assertions.assertEquals(0, scenario.getControl().getTick());
             Assertions.assertEquals(SimulationAdvance.Stop.TICKS, scenario.advance(10).findStop());
@@ -124,14 +140,13 @@ final class ScrClientControlTest {
             scenario.getControl().release();
             scenario.runFrames(() -> scenario.getMain().session == null);
 
-            Assertions.assertSame(session, requireClientControl(scenario).findSession());
+            Assertions.assertFalse(session.isClosed());
             Assertions.assertEquals(Objects.requireNonNull(session.getGameSession()).getSimulation().getTick(), readFrameCounter(session));
             Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, requireEnd(scenario).getReason());
 
-            requireClientControl(scenario).close();
+            scenario.getClient().close();
 
             Assertions.assertTrue(session.isClosed());
-            Assertions.assertNull(requireClientControl(scenario).findSession());
         }
     }
 
@@ -195,6 +210,41 @@ final class ScrClientControlTest {
             Assertions.assertEquals(ScrClientControl.EUD_FAILURE_REASON, requireEnd(scenario).getReason());
             Assertions.assertEquals(Integer.toUnsignedLong(address), details.get(ScrClientControl.ADDRESS_DETAIL));
             Assertions.assertEquals(Integer.toUnsignedLong(~address), details.get(ScrClientControl.CODE_DETAIL));
+        }
+    }
+
+    @Test
+    void a_seek_to_an_eud_failure_ends_the_game_with_its_address(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_CIVILIZATION_DEFENSE_EUD_FAILURE);
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, REPLAY_OPTIONS, replay)) {
+            scenario.runToHeldGame();
+            scenario.getMain().playback.requestSeek(Integer.MAX_VALUE);
+            scenario.runFrames(() -> scenario.getControl().findEnd() != null);
+
+            Assertions.assertEquals(ScrClientControl.EUD_FAILURE_REASON, requireEnd(scenario).getReason());
+        }
+    }
+
+    @Test
+    void a_frame_that_fails_in_a_seek_ends_the_game_with_its_failure(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, REPLAY_OPTIONS, replay)) {
+            scenario.runToHeldGame();
+            scenario.advance(10);
+
+            ClientSession session = scenario.getMain().requireSession();
+
+            session.getGame().requireExecutionScope().beginFramePhase(OPEN_PHASE_FRAME);
+            scenario.getMain().playback.requestSeek(50);
+            scenario.runFrames(() -> scenario.getControl().findEnd() != null);
+
+            Throwable failure = session.findFailure();
+
+            Assertions.assertNotNull(failure);
+            Assertions.assertEquals(failure.getMessage(), requireEnd(scenario).getMessage());
+            Assertions.assertEquals(ScrClientControl.FRAME_PHASE, requireEnd(scenario).getDetails().get(ScrClientControl.PHASE_DETAIL));
         }
     }
 
