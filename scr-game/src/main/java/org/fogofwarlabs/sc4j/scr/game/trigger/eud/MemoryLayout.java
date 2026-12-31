@@ -6,6 +6,8 @@ import org.jetbrains.annotations.NotNull;
  * Names the StarCraft: Remastered programs whose memory a trigger can reach past its own tables ({@link RemasteredAddressSpace}), and gives the
  * places of that memory, the address arithmetic, the pointer size and the start values of the program.
  * <p>
+ * In the classic address space ({@link ClassicAddressSpace}) the wireframe buffers and the status panel table depend on the program.
+ * <p>
  * Every address is a byte offset from the start of the program image of build {@code 1.23.10.13515}.
  */
 public enum MemoryLayout {

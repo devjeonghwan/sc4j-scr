@@ -11,11 +11,14 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostValueRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatusTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -288,6 +291,54 @@ final class StatusPanelTest {
             Assertions.assertSame(marine, requireControl(panel, FIRST_MULTI_SELECTION_CONTROL).getUnit());
             Assertions.assertSame(other, requireControl(panel, FIRST_MULTI_SELECTION_CONTROL + 1).getUnit());
             Assertions.assertNull(panel.getControl(FIRST_MULTI_SELECTION_CONTROL + 2));
+        }
+    }
+
+    @Test
+    void update_should_show_the_view_of_the_written_draw_function() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            HostStatusTable table = session.getGame().getGameContext().getHostStatusTable();
+            ClassicAddressSpace space = new ClassicAddressSpace();
+            int address = ClassicStatusTableRegion.BASE + ScrUnitIds.TERRAN_MARINE * ClassicStatusTableRegion.ROW_SIZE +
+                          ClassicStatusTableRegion.DRAW_FUNCTION_OFFSET;
+
+            space.add(new ClassicStatusTableRegion(table));
+
+            StatusPanel panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(UNIT_MODE, panel.getMode());
+            Assertions.assertNotNull(panel.getControl(KILLS_CONTROL));
+
+            space.writeDword(address, StatusFunction.DRAW_NAME.getClassicAddress());
+            panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(StatusPanel.NO_MODE, panel.getMode());
+            Assertions.assertEquals("Terran Marine", requireControl(panel, UNIT_NAME_CONTROL).getText());
+            Assertions.assertNull(panel.getControl(HEALTH_CONTROL));
+
+            space.writeDword(address, 0);
+            panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(StatusPanel.NO_MODE, panel.getMode());
+            Assertions.assertNull(panel.getControl(UNIT_NAME_CONTROL), "Without a draw function the panel is empty.");
+        }
+    }
+
+    @Test
+    void update_should_show_every_draw_function_for_units_and_buildings() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            HostStatusTable table = session.getGame().getGameContext().getHostStatusTable();
+
+            for (int unitType : new int[]{ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_COMMAND_CENTER, ScrUnitIds.TERRAN_SUPPLY_DEPOT}) {
+                for (StatusFunction function : StatusFunction.values()) {
+                    table.setDrawFunction(unitType, function);
+
+                    StatusPanel panel = showMatchingUnit(session, SECOND_PLAYER, unitType, true);
+                    boolean drawing = function.compareTo(StatusFunction.DRAW_NAME) >= 0;
+
+                    Assertions.assertEquals(drawing, panel.getControl(UNIT_NAME_CONTROL) != null, function + " for unit type " + unitType);
+                }
+            }
         }
     }
 

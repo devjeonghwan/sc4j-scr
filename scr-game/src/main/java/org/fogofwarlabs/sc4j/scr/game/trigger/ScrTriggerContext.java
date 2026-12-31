@@ -3450,7 +3450,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Reads the EUD emulation state written by {@link #writeEmulationSnapshot}. A snapshot with the classic address space restores it
      * ({@link #readAddressSpaceSnapshot}); a snapshot without it drops the context's address space and trigger lists, which are created again at
-     * their next use. The fallback record execution is restored or dropped the same way, and the walk caches are cleared.
+     * their next use, and restores the default status panel table. The fallback record execution is restored or dropped the same way, and the
+     * walk caches are cleared.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early, holds an address space where the context uses other operations or values that do not fit
@@ -3465,6 +3466,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         } else if (this.extendedDeathsOperations instanceof ClassicAddressSpace) {
             this.extendedDeathsOperations = null;
             this.triggerMirror            = null;
+
+            // Only the address space changes the status panel table and writes it in snapshots.
+            if (this.world != null) {
+                this.world.getGameContext().getHostStatusTable().reset();
+            }
         }
 
         if (reader.readBoolean()) {
