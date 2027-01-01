@@ -38,14 +38,17 @@ final class GameAcceleratorHandler {
     }
 
     private final @NotNull Main main;
+    private final @NotNull GlueState glueState;
 
     /**
      * Creates a {@link GameAcceleratorHandler} instance.
      *
-     * @param main the client that owns the session and the interface
+     * @param main      the client that owns the session and the interface
+     * @param glueState the menus, whose options keep the toggled graphics
      */
-    GameAcceleratorHandler(@NotNull Main main) {
-        this.main = main;
+    GameAcceleratorHandler(@NotNull Main main, @NotNull GlueState glueState) {
+        this.main      = main;
+        this.glueState = glueState;
     }
 
     /**
@@ -178,7 +181,7 @@ final class GameAcceleratorHandler {
         switch (id) {
             case GameAccelerators.TOGGLE_MUSIC -> this.main.toggleMusicSetting();
             case GameAccelerators.TOGGLE_SOUND -> this.main.toggleSoundEffectsSetting();
-            case GameAccelerators.GRAPHICS -> this.main.toggleGraphics();
+            case GameAccelerators.GRAPHICS -> this.glueState.toggleGraphics();
             case GameAccelerators.CHAT_HISTORY -> this.main.openChatHistory();
             case GameAccelerators.MOUSE_CONFINE -> this.main.toggleMouseConfine();
             default -> {

@@ -44,7 +44,7 @@ final class GlueState implements ClientState {
     private static final @NotNull String REPLAY_LOAD_ERROR = "strERROR_LOAD_MAP";
 
     /**
-     * Selects the graphics of the whole client ({@code Main.selectGraphicsQuality}).
+     * Selects the graphics of the whole client.
      */
     interface GraphicsSelection {
         /**

@@ -66,8 +66,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
-import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
-import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
@@ -126,13 +124,10 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
-import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
-import org.fogofwarlabs.sc4j.scr.render.hd.HdAnimations;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
-import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
@@ -616,10 +611,10 @@ public final class Main implements PresentationSink {
      * The client resources for the whole run ({@link ClientContext}), opened on first use.
      */
     final @NotNull ClientContextSource contexts;
+    final @NotNull WorldGraphics graphics;
     /**
      * The client's pointer in framebuffer pixels.
      */
-    private final @NotNull WorldSkin worldSkin;
     final @NotNull WindowPointer windowPointer;
     final @NotNull ViewGeometry geometry;
     private final @NotNull WindowCursor cursor;
@@ -629,8 +624,6 @@ public final class Main implements PresentationSink {
      * How the client shows map texts and the texts of other players in the message area and the chat logs.
      */
     private final @NotNull ScrTextPresenter textPresenter;
-
-    private @Nullable WorldRenderer renderer;
 
     /**
      * The scene time of the previous pass in milliseconds, which the next pass measures its elapsed time from, and whether a game load or a
@@ -932,16 +925,13 @@ public final class Main implements PresentationSink {
         this.contexts = new ClientContextSource(sceneClient, options, this.games, this.loading, installation, beaconLink, textPresenter,
                                                 this.inputMethod, this.createDialogInput());
 
-        // The quality of HD graphics of the options is selected again when the client opens and its graphics device is known (open).
-        this.worldSkin     = new WorldSkin(options.getInitialSceneQuality());
+        this.graphics      = new WorldGraphics(sceneClient, options, this.games, this.warnings, this.loading, this.contexts);
         this.windowPointer = new WindowPointer(options, sceneClient::isInputScripted, sceneClient::canClipPointer);
-        this.geometry      = new ViewGeometry(sceneClient, options, this.games, this.worldSkin, this.windowPointer);
+        this.geometry      = new ViewGeometry(sceneClient, options, this.games, this.graphics.getSkin(), this.windowPointer);
         this.cursor        = new WindowCursor(sceneClient, options, this.games, this.contexts, this.warnings, this.geometry, this.windowPointer);
         this.playback      = new ReplayPlayback(options.getSpeedIndex());
 
         this.textPresenter = textPresenter;
-
-        this.renderer = null;
 
         this.previousPassTime = 0;
         this.passClockStale   = false;
@@ -1030,33 +1020,7 @@ public final class Main implements PresentationSink {
         this.pluginPainter    = null;
         this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
 
-        this.glueState = new GlueState(options, new GlueState.GraphicsSelection() {
-            /**
-             * @return the selected HD quality, or {@code null} for the SD graphics
-             */
-            @Override
-            public HdRenderAssets.@Nullable Quality getQuality() {
-                return Main.this.worldSkin.getQuality();
-            }
-
-            /**
-             * @return the HD quality the graphics device takes ({@link GraphicsChoice#selectHdQuality})
-             */
-            @Override
-            public HdRenderAssets.@NotNull Quality getDeviceQuality() {
-                return GraphicsChoice.selectHdQuality(Main.this.hostWindow.getGraphicsDevice().getCapabilities().getVideoMemory());
-            }
-
-            /**
-             * Selects the graphics at once: the image set of an HD quality loads once and stays with the client.
-             *
-             * @param quality the HD quality, or {@code null} for the SD graphics
-             */
-            @Override
-            public void select(HdRenderAssets.@Nullable Quality quality) {
-                Main.this.selectGraphicsQuality(quality);
-            }
-        });
+        this.glueState = new GlueState(options, this.graphics);
 
         this.display = new WindowDisplay(sceneClient, options, this.games, this.glueState);
 
@@ -1064,7 +1028,7 @@ public final class Main implements PresentationSink {
         // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
         this.glueState.setLatencyAccess(this::getShownLatency, latency -> this.pendingLatency = latency);
 
-        this.acceleratorHandler = new GameAcceleratorHandler(this);
+        this.acceleratorHandler = new GameAcceleratorHandler(this, this.glueState);
 
         this.inputRecorder = this::recordInput;
         this.clientKeys    = this::handleClientKey;
@@ -1192,8 +1156,8 @@ public final class Main implements PresentationSink {
 
         this.runPacing = new RunPacing(options, sceneClient);
 
-        this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts, this.worldSkin,
-                                             viewport, this.windowPointer, this.statusOverlay);
+        this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts,
+                                             this.graphics.getSkin(), viewport, this.windowPointer, this.statusOverlay);
         this.commands     = this.createCommandRegistry();
     }
 
@@ -1232,49 +1196,6 @@ public final class Main implements PresentationSink {
      */
     boolean isGamePending() {
         return this.games.isLoaded() || this.isLoadPending();
-    }
-
-    /**
-     * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use
-     * for the loaded map and falls back to the SD backend with a warning when its assets fail; the SD backend draws while the HD terrain
-     * preloads.
-     *
-     * @return the selected scene backend
-     */
-    private @NotNull SceneRenderer getSceneRenderer() {
-        ClientContext client = this.contexts.find();
-
-        if (client == null) {
-            throw Exceptions.newIllegalStateException("The client resources are not open.");
-        }
-
-        ClassicSceneRenderer classic = this.worldSkin.prepareClassicScene(this.requireRenderer(), client.getResources(),
-                                                                          this.games.requireSession().getView().getMap().getTileset());
-
-        if (this.worldSkin.getQuality() == null) {
-            return classic;
-        }
-
-        if (this.worldSkin.getHdScene() == null) {
-            try {
-                this.openHdScene(this.loading);
-            } catch (IOException | RuntimeException exception) {
-                this.warnings.show("HD renderer unavailable: " + exception.getMessage());
-                this.worldSkin.setQuality(null);
-
-                return classic;
-            }
-        }
-
-        HdSceneRenderer hdScene = this.worldSkin.getHdScene();
-
-        if (hdScene == null || hdScene.isPreloading()) {
-            return classic;
-        }
-
-        return this.worldSkin.prepareHdScene(this.options.getGraphicsSettings().isSmoothTurning(),
-                                             this.options.getGraphicsSettings().isEnvironmentEffects(),
-                                             this.sceneClient.getTime());
     }
 
     /**
@@ -1648,24 +1569,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the glue asset set of the selected graphics
-     */
-    private @NotNull String getGlueQualityPrefix() {
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
-
-        return quality == null ? GlueCanvas.SD_PREFIX : quality == HdRenderAssets.Quality.HD2 ? GlueCanvas.HD2_PREFIX : GlueCanvas.HD_PREFIX;
-    }
-
-    /**
-     * @return what the client's loading loads for the loading panel: the HD quality being loaded, or {@code null}
-     */
-    private @Nullable String getLoadingCaption() {
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
-
-        return quality == null ? null : quality.name();
-    }
-
-    /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
      * @param client the engine client
@@ -1717,13 +1620,11 @@ public final class Main implements PresentationSink {
         GraphicsDevice device = this.hostWindow.getGraphicsDevice();
         long videoMemory = device.getCapabilities().getVideoMemory();
 
-        this.worldSkin.setQuality(this.options.getSceneQuality(videoMemory));
-
         this.display.open();
+        this.graphics.open();
 
-        this.renderer      = new WorldRenderer(device);
         this.clientProfile = new ClientProfile(client.getProfile(), client.getUpdateSection(), client.getDrawSection(), this.worldPass,
-                                               this.worldSkin::getHdScene);
+                                               this.graphics.getSkin()::getHdScene);
         this.clientStage   = new ClientStage(client);
 
         new ProfileCommands(client.getProfile()).register(this.commands);
@@ -1771,8 +1672,7 @@ public final class Main implements PresentationSink {
         this.geometry.updateViewport();
 
         this.display.applyGamma();
-        this.requireRenderer().setShadowStacking(this.options.getGraphicsSettings().isShadowStacking());
-        this.renderer.setSdFilterMode(this.options.getGraphicsSettings().getSdFilterMode());
+        this.graphics.applySettings();
     }
 
     /**
@@ -1812,7 +1712,7 @@ public final class Main implements PresentationSink {
 
         // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
         // screen after the map loads below, with the images the game data's mods add.
-        this.ensureImageSet(this.loading);
+        this.graphics.ensureImageSet(this.loading);
 
         boolean loaded = this.loadReplay(game);
 
@@ -1987,10 +1887,10 @@ public final class Main implements PresentationSink {
                 this.gameListener::onClientClosed,
                 () -> closeResource(this.games.findSession()),
                 this.glueState::close,
-                this::closeImageSet,
-                this.worldSkin::closeClassicScene,
+                this.graphics::closeImageSet,
+                this.graphics::closeScenes,
                 this.contexts::close,
-                () -> closeResource(this.renderer)
+                this.graphics::close
         );
     }
 
@@ -2362,7 +2262,7 @@ public final class Main implements PresentationSink {
         ScrClientScene scene = ScrClientScene.find(this.sceneClient);
 
         if (scene != null && scene.isShowingMenus() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
-            this.toggleGraphics();
+            this.glueState.toggleGraphics();
 
             return true;
         }
@@ -2532,23 +2432,23 @@ public final class Main implements PresentationSink {
     void drawGlue() {
         this.updateColors();
 
-        boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
+        boolean sdFrame = this.graphics.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
         RenderTarget target = null;
 
         if (sdFrame) {
-            target = this.requireRenderer().beginSdFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
+            target = this.graphics.requireRenderer().beginSdFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
             this.glueState.setTarget(target);
         }
 
-        this.glueState.draw(this.getGlueQualityPrefix(),
+        this.glueState.draw(this.graphics.getGlueQualityPrefix(),
                             this.geometry.getSurface(),
                             this.sceneClient.getTime(),
-                            this.loading.isLoading(), this.getLoadingCaption(), this.loading.getProgress());
+                            this.loading.isLoading(), this.graphics.findLoadingCaption(), this.loading.getProgress());
 
         if (target != null) {
             this.glueState.setTarget(null);
             this.composeOverlay(target);
-            this.requireRenderer().presentSd();
+            this.graphics.requireRenderer().presentSd();
         }
     }
 
@@ -2604,10 +2504,10 @@ public final class Main implements PresentationSink {
             this.glueState.setTarget(sdTarget);
         }
 
-        this.glueState.draw(this.getGlueQualityPrefix(),
+        this.glueState.draw(this.graphics.getGlueQualityPrefix(),
                             this.geometry.getSurface(),
                             this.sceneClient.getTime(),
-                            loadingShown, this.getLoadingCaption(), this.loading.getProgress());
+                            loadingShown, this.graphics.findLoadingCaption(), this.loading.getProgress());
 
         if (sdTarget != null) {
             this.glueState.setTarget(null);
@@ -2619,11 +2519,11 @@ public final class Main implements PresentationSink {
      * popups and the cursor placement, then the glue over the game, then the status overlay.
      */
     private void drawSdInterface() {
-        RenderTarget target = this.requireRenderer().beginSdInterface();
+        RenderTarget target = this.graphics.requireRenderer().beginSdInterface();
 
         this.sdInterfaceTarget = target;
-        this.sdInterfaceWidth  = this.requireRenderer().getSdInterfaceWidth();
-        this.sdInterfaceHeight = this.requireRenderer().getSdInterfaceHeight();
+        this.sdInterfaceWidth  = this.graphics.requireRenderer().getSdInterfaceWidth();
+        this.sdInterfaceHeight = this.graphics.requireRenderer().getSdInterfaceHeight();
 
         try {
             this.drawConsole();
@@ -3234,7 +3134,7 @@ public final class Main implements PresentationSink {
             }
 
             ClientSession previousSession = this.games.findSession();
-            WorldRenderer previousRenderer = this.renderer;
+            WorldRenderer previousRenderer = this.graphics.requireRenderer();
 
             if (previousSession != null) {
                 // A previous live game that ended without writing its replay writes it now, before its session closes.
@@ -3248,7 +3148,7 @@ public final class Main implements PresentationSink {
 
             // The loaded session and renderer are installed before the previous ones close.
             this.games.setGame(new LoadedGame(loadedSession, presenter));
-            this.renderer = loadedRenderer;
+            this.graphics.setRenderer(loadedRenderer);
 
             loadedSession.setPresentationSink(this);
 
@@ -3259,9 +3159,8 @@ public final class Main implements PresentationSink {
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
             IgnoreException.execute(
-                    this.worldSkin::closeHdScene,
-                    this.worldSkin::closeClassicScene,
-                    () -> closeResource(previousRenderer),
+                    this.graphics::closeScenes,
+                    previousRenderer::close,
                     () -> {
                         if (previousSession != null) {
                             this.copyGlobalState(previousSession);
@@ -3347,7 +3246,7 @@ public final class Main implements PresentationSink {
 
             return true;
         } catch (IOException | RuntimeException exception) {
-            if (loadedRenderer != null && loadedRenderer != this.renderer) {
+            if (loadedRenderer != null && loadedRenderer != this.graphics.findRenderer()) {
                 loadedRenderer.close();
             }
 
@@ -3534,8 +3433,8 @@ public final class Main implements PresentationSink {
         current.requestSeek(seekTarget);
 
         // A seek back that did not fail goes on unpaused.
-        if (back && !current.hasPlaybackFailure() && this.renderer != null) {
-            this.renderer.setPaletteGrayscale(false);
+        if (back && !current.hasPlaybackFailure()) {
+            this.graphics.requireRenderer().setPaletteGrayscale(false);
         }
     }
 
@@ -3605,7 +3504,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        this.requireRenderer().setColorTables(colors);
+        this.graphics.requireRenderer().setColorTables(colors);
 
         if (console != null) {
             console.setColorTables(colors);
@@ -3635,49 +3534,50 @@ public final class Main implements PresentationSink {
         ClientCamera camera = !this.games.isLoaded() ? null : this.games.requireSession().getCamera();
         // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
         ViewTransform transform = camera == null ? null : camera.getCamera().getTransform();
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
+        HdRenderAssets.Quality quality = this.graphics.getQuality();
+        WorldRenderer renderer = this.graphics.requireRenderer();
 
-        this.requireRenderer().setRenderScaleLimit(quality == null ? 1 : quality.getScale());
+        renderer.setRenderScaleLimit(quality == null ? 1 : quality.getScale());
         // SD graphics draw the interface into their target before the present (drawSdInterface).
-        this.renderer.setSdInterfaceDeferred(true);
+        renderer.setSdInterfaceDeferred(true);
         this.geometry.updateViewport();
-        this.renderer.beginFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight(),
-                                 this.geometry.getViewWidth(), this.geometry.getViewHeight(),
-                                 transform == null ? 0 : transform.getCameraX(), transform == null ? 0 : transform.getCameraY(),
-                                 transform == null ? 1 : transform.getZoom());
+        renderer.beginFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight(),
+                            this.geometry.getViewWidth(), this.geometry.getViewHeight(),
+                            transform == null ? 0 : transform.getCameraX(), transform == null ? 0 : transform.getCameraY(),
+                            transform == null ? 1 : transform.getZoom());
 
         ClientProfile profile = this.requireClientProfile();
 
         this.updateColors();
 
         if (camera != null && loadingMessage == null) {
-            SceneRenderer scene = this.getSceneRenderer();
+            SceneRenderer scene = this.graphics.prepareScene();
 
             profile.getWorld().begin();
 
             try {
                 try {
-                    this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
+                    this.worldPass.draw(scene, renderer, camera.getCamera().getTransform());
                 } catch (IOException exception) {
                     this.warnings.show("World: " + exception.getMessage());
                 }
 
-                this.renderer.finishWorld();
+                renderer.finishWorld();
             } finally {
                 profile.getWorld().end();
             }
 
             profile.getOverlay().begin();
 
-            if (this.renderer.isSdPresentPending()) {
+            if (renderer.isSdPresentPending()) {
                 this.drawSdInterface();
-                this.renderer.presentSd();
+                renderer.presentSd();
             }
 
             this.drawPillarbox();
 
-            this.developerHud.drawInitializationFailure(this.renderer);
-            this.developerHud.drawPlacementOutline(this.renderer, camera);
+            this.developerHud.drawInitializationFailure(renderer);
+            this.developerHud.drawPlacementOutline(renderer, camera);
         } else {
             profile.getOverlay().begin();
 
@@ -3685,7 +3585,7 @@ public final class Main implements PresentationSink {
             if (loadingMessage == null) {
                 this.developerHud.drawOpeningHint();
             } else if (this.loadingProgress >= 0) {
-                this.developerHud.drawLoadingBar(this.renderer, loadingMessage, this.loadingProgress);
+                this.developerHud.drawLoadingBar(renderer, loadingMessage, this.loadingProgress);
             }
         }
 
@@ -3693,9 +3593,9 @@ public final class Main implements PresentationSink {
         profile.getHud().begin();
 
         this.warnings.update();
-        this.developerHud.drawHud(this.renderer, profile, loadingMessage);
+        this.developerHud.drawHud(renderer, profile, loadingMessage);
 
-        this.renderer.endFrame();
+        renderer.endFrame();
         this.developerHud.drawTexts(this.contexts.findInterfaceRenderer());
 
         profile.getHud().end();
@@ -3746,20 +3646,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the world renderer
-     * @throws IllegalStateException if the world renderer does not exist yet
-     */
-    private @NotNull WorldRenderer requireRenderer() {
-        WorldRenderer current = this.renderer;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The world renderer does not exist.");
-        }
-
-        return current;
-    }
-
-    /**
      * @return the client's input method, which shows compositions in the edit controls and the chat line
      */
     @NotNull InputMethod getInputMethod() {
@@ -3771,29 +3657,6 @@ public final class Main implements PresentationSink {
      */
     @NotNull TextClipboard getClipboard() {
         return this.clipboard;
-    }
-
-    /**
-     * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded, and queues
-     * the preload of its terrain ({@link HdTerrainLoadTask}), which reads the tiles of the game's terrain ({@link ScrGameView#createTileReader}).
-     *
-     * @param loading the loading service that runs the tasks
-     * @throws IOException if the HD images or the tileset's HD assets are unavailable
-     */
-    private void openHdScene(@NotNull LoadingService loading) throws IOException {
-        ScrGameView view = this.games.requireSession().getView();
-        IntUnaryOperator tileIds = view.createTileReader();
-        HdImageSet images = this.ensureImageSet(loading);
-
-        if (images == null) {
-            throw Exceptions.newIOException("HD images are unavailable.");
-        }
-
-        HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(),
-                                                           this.contexts.require().getHdTilesetAssets(view.getMap().getTileset()), images,
-                                                           tileIds, this.options.isHdLighting());
-
-        loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
 
     /**
@@ -3813,19 +3676,8 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        if (!this.geometry.hasFramebuffer()) {
-            return;
-        }
-
-        this.ensureImageSet(loading);
-
-        if (!loading.isLoading() && this.games.isLoaded() && this.worldSkin.isHdScenePending()) {
-            try {
-                this.openHdScene(loading);
-            } catch (IOException | RuntimeException exception) {
-                this.warnings.show("HD renderer unavailable: " + exception.getMessage());
-                this.worldSkin.setQuality(null);
-            }
+        if (this.geometry.hasFramebuffer()) {
+            this.graphics.prepareLoading(loading);
         }
     }
 
@@ -3885,85 +3737,6 @@ public final class Main implements PresentationSink {
 
         this.drawFrame((title == null ? "Loading" : title) + " " + Math.round(this.loadingProgress * PERCENT_SCALE) + "%");
         this.loadingProgress = -1;
-    }
-
-    /**
-     * Closes the current HD scene and starts loading the selected image quality before drawing it.
-     *
-     * @param quality the HD quality, or {@code null} for the SD graphics
-     */
-    private void selectGraphicsQuality(HdRenderAssets.@Nullable Quality quality) {
-        this.worldSkin.setQuality(quality);
-
-        LOGGER.debug("RENDERER: " + (quality == null ? "SD" : quality.name()));
-        this.ensureImageSet(this.loading);
-    }
-
-    /**
-     * Returns the image set of the selected quality, creating it and starting its load when the quality or the lighting path changed; the SD
-     * graphics release it.
-     *
-     * @param loading the loading service that runs the load, whose tasks a changed quality cancels
-     * @return the image set, or {@code null} for the SD graphics or when the HD anims are unavailable
-     */
-    private @Nullable HdImageSet ensureImageSet(@NotNull LoadingService loading) {
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
-        ClientContext client = this.contexts.find();
-
-        if (quality == null) {
-            if (client != null && client.getHdImages() != null) {
-                loading.cancel();
-                this.closeImageSet();
-            }
-
-            return null;
-        }
-
-        HdImageSet images = client == null ? null : client.getHdImages();
-
-        if (images != null && images.getQuality() == quality && images.isLighting() == this.options.isHdLighting()) {
-            return images;
-        }
-
-        loading.cancel();
-        this.closeImageSet();
-
-        try {
-            // The client's one storage and one image set (ClientContext), both kept for the whole run.
-            ClientContext context = this.contexts.require();
-
-            images = new HdImageSet(this.sceneClient.getUploads(),
-                                    HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()),
-                                    this.options.isHdLighting());
-            context.setHdImages(images);
-        } catch (IOException | RuntimeException exception) {
-            this.warnings.show("HD renderer unavailable: " + exception.getMessage());
-            this.worldSkin.setQuality(null);
-
-            return null;
-        }
-
-        // Queued behind the client data that opening the client context queued; only the loads above were cancelled.
-        loading.enqueue(new HdImageSetLoadTask(images));
-
-        return images;
-    }
-
-    private void closeImageSet() {
-        ClientContext client = this.contexts.find();
-
-        this.worldSkin.closeHdScene();
-
-        if (client != null) {
-            client.setHdImages(null);
-        }
-    }
-
-    /**
-     * Toggles SD and HD graphics, persisted as the options popup's HD graphics are.
-     */
-    void toggleGraphics() {
-        this.glueState.toggleGraphics();
     }
 
     private void closeConsole() {
@@ -4162,7 +3935,7 @@ public final class Main implements PresentationSink {
      */
     private void selectConsoleGraphics() {
         ConsoleView console = this.games.findConsoleView();
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
+        HdRenderAssets.Quality quality = this.graphics.getQuality();
 
         if (console != null) {
             console.setHdScale(quality == null ? 0 : quality == HdRenderAssets.Quality.HD2 ? HD2_ASSET_SCALE : HD_ASSET_SCALE);
@@ -4184,11 +3957,11 @@ public final class Main implements PresentationSink {
         float right = viewport.getGameRight();
 
         if (left > 0) {
-            this.requireRenderer().fillRectangle(0, 0, left, this.geometry.getViewHeight(), PILLARBOX_COLOR);
+            this.graphics.requireRenderer().fillRectangle(0, 0, left, this.geometry.getViewHeight(), PILLARBOX_COLOR);
         }
 
         if (right < this.geometry.getViewWidth()) {
-            this.requireRenderer().fillRectangle(right, 0, this.geometry.getViewWidth() - right, this.geometry.getViewHeight(), PILLARBOX_COLOR);
+            this.graphics.requireRenderer().fillRectangle(right, 0, this.geometry.getViewWidth() - right, this.geometry.getViewHeight(), PILLARBOX_COLOR);
         }
     }
 
@@ -4423,7 +4196,7 @@ public final class Main implements PresentationSink {
         try {
             if (this.games.requireSession().getView().hasPlugins()) {
                 // SD graphics draw the interface into the SD layer, HD graphics into the window.
-                this.preparePluginPainter(this.worldSkin.getQuality() == null ? this.geometry.toWindowFraction(SD_INTERFACE_HEIGHT) : 1);
+                this.preparePluginPainter(this.graphics.getQuality() == null ? this.geometry.toWindowFraction(SD_INTERFACE_HEIGHT) : 1);
             }
 
             this.prepareConsole(console, model);
@@ -4468,7 +4241,7 @@ public final class Main implements PresentationSink {
         LocalDisplay display = this.games.requireSession().getPresentation().getInterfaceLink().getLocalDisplay();
         GameViewport viewport = this.geometry.getViewport();
         float scale = viewport.getScale() * pixels;
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
+        HdRenderAssets.Quality quality = this.graphics.getQuality();
 
         if (scale > 0) {
             display.setScreen(viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT, scale,
@@ -6903,7 +6676,7 @@ public final class Main implements PresentationSink {
         interfaceRenderer.end();
 
         if (this.games.isLoaded() && GameScene.find(this.sceneClient) != null) {
-            this.requireRenderer().multiplyFrame();
+            this.graphics.requireRenderer().multiplyFrame();
         }
     }
 
