@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -9,7 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Checks that lobby players can reach every configured start slot.
+ * Checks that lobby players can reach every configured start slot, and the first open slot of a map's lobby.
  */
 final class LobbyResolutionStartSlotTest {
     private static final int SEED_CASE_COUNT = 64;
@@ -82,5 +83,25 @@ final class LobbyResolutionStartSlotTest {
 
         Assertions.assertEquals(Set.of(0, 1, 2, 3), reached, "every start slot, the open and the closed one too");
         Assertions.assertTrue(reached.stream().allMatch(slot -> slot < START_SLOT_COUNT), "no slot without a start location");
+    }
+
+    @Test
+    void find_first_open_slot_should_open_the_slots_of_computers_and_unit_owners_unless_the_types_are_kept() {
+        byte[] owners = {
+                PlayerTypes.NONE, PlayerTypes.CLOSED, PlayerTypes.EITHER_PREFER_COMPUTER, PlayerTypes.RESCUE_PASSIVE,
+                PlayerTypes.EITHER_PREFER_HUMAN, PlayerTypes.NEUTRAL, PlayerTypes.EITHER_PREFER_HUMAN, PlayerTypes.NONE
+        };
+
+        Assertions.assertEquals(4, LobbyResolution.findFirstOpenSlot(owners, true));
+        Assertions.assertEquals(2, LobbyResolution.findFirstOpenSlot(owners, false));
+    }
+
+    @Test
+    void find_first_open_slot_should_return_no_slot_when_none_is_open() {
+        byte[] computers = {PlayerTypes.EITHER_PREFER_COMPUTER, PlayerTypes.EITHER_PREFER_COMPUTER};
+
+        Assertions.assertEquals(-1, LobbyResolution.findFirstOpenSlot(computers, true));
+        Assertions.assertEquals(-1, LobbyResolution.findFirstOpenSlot(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS], false));
+        Assertions.assertEquals(-1, LobbyResolution.findFirstOpenSlot(null, false));
     }
 }

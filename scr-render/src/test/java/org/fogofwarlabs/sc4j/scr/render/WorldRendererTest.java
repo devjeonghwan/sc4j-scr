@@ -153,7 +153,7 @@ final class WorldRendererTest {
 
     @RequiresInstallation
     @Test
-    void set_palette_grayscale_should_gray_the_hd_world_until_the_resume_or_a_new_map() throws IOException {
+    void set_palette_grayscale_should_gray_the_frame_until_the_resume_or_a_new_map() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", device -> {
@@ -172,6 +172,17 @@ final class WorldRendererTest {
                 // The HD world frame is composed gray.
                 renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
                 renderer.endFrame();
+
+                // The SD frame draws with every filter while the gray applies.
+                renderer.setRenderScaleLimit(1);
+
+                for (int filter = 0; filter < WorldRenderer.SD_FILTER_MODES; filter++) {
+                    renderer.setSdFilterMode(filter);
+                    renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
+                    renderer.endFrame();
+                }
+
+                Assertions.assertTrue(renderer.isPaletteGrayscale(), "the graphics keep the gray");
 
                 renderer.setPaletteGrayscale(false);
 

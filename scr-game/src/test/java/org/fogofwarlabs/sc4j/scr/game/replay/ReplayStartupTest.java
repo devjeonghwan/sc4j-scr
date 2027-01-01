@@ -16,10 +16,12 @@ import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -106,6 +108,12 @@ final class ReplayStartupTest {
      * A player whose waiting byte only {@link MemoryLayout#X86} reaches, by a wrapped address.
      */
     private static final int PLAYER_BEFORE_WAITING_BYTES = -1;
+
+    /**
+     * The first slot the map of the Zerg campaign replay leaves open for a human, and a frame after a trigger pass.
+     */
+    private static final int CAMPAIGN_OPEN_SLOT = 3;
+    private static final int CAMPAIGN_PASS_FRAME = 40;
 
     private static @NotNull ReplayFile readReplay(@NotNull String name) throws IOException {
         return ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(name)));
@@ -359,6 +367,32 @@ final class ReplayStartupTest {
             runToEnd(runtime);
 
             Assertions.assertEquals(BAEKDUDAEGAN_END_FRAME, runtime.getGame().getCurrentFrame());
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void cheat_victory_of_a_replay_goes_to_the_first_open_slot_of_the_map() throws IOException {
+        ReplayFile replay = readReplay(GameTestResources.REPLAY_CAMPAIGN_ZERG);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
+
+            runtime.start(0);
+            runtime.getGame().requireFrame().getVisibility().setCheatFlags(GameCheats.THERE_IS_NO_COW_LEVEL);
+
+            while (runtime.getGame().getCurrentFrame() < CAMPAIGN_PASS_FRAME && runtime.step(GameSpeed.FASTEST_DURATION)) {
+                Assertions.assertNull(runtime.getFailure());
+            }
+
+            ScrTriggerContext triggers = runtime.getGame().getTriggerContext();
+
+            Assertions.assertNotNull(triggers);
+
+            for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
+                Assertions.assertEquals(player == CAMPAIGN_OPEN_SLOT, triggers.getPlayerResult(player) == TriggerPlayerResults.VICTORY,
+                                        "player " + player);
+            }
         }
     }
 

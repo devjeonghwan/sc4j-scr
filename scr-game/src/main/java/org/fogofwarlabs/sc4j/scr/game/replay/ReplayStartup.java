@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.StartLocation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ObserverOverlay;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
@@ -121,6 +122,10 @@ public final class ReplayStartup {
      * A team game's leader slots ({@link ReplayLoaderUtils#getTeamLeaders}), or {@code null}.
      */
     private final int @Nullable [] teamLeaders;
+    /**
+     * The first open slot of the map's lobby ({@link LobbyResolution#findFirstOpenSlot}), or {@code -1}.
+     */
+    private final int firstOpenSlot;
 
     private final @NotNull List<byte @NotNull []> mapTriggers;
     private final @NotNull List<byte @NotNull []> mapLocations;
@@ -181,6 +186,8 @@ public final class ReplayStartup {
 
         this.victoryTriggers = victory.getTriggerFile(settings.getSubtypeValue());
         this.teamLeaders     = ReplayLoaderUtils.getTeamLeaders(replay.getHeader());
+        this.firstOpenSlot   = LobbyResolution.findFirstOpenSlot(mapFile.getSection(ChkFile.OWNER_SECTION),
+                                                                 settings.usesMapSettings() || replay.isSavedGameStart());
 
         List<byte[]> mapTriggers = new ArrayList<>();
         List<byte[]> mapLocations = new ArrayList<>();
@@ -376,6 +383,7 @@ public final class ReplayStartup {
 
         // The active-player walk visits the team leaders only in a multiplayer game; it decides the initially active players.
         triggers.setTeamLeaders(this.initialization.isMultiplayerSession() ? this.teamLeaders : null);
+        triggers.setReplayPlayer(this.firstOpenSlot);
         triggers.initializeClassicPlayerRecords(triggerPlayers);
 
         for (byte[] locations : this.mapLocations) {

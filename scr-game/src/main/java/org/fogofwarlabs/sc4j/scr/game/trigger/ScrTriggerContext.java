@@ -867,6 +867,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     int localPlayer;
     /**
+     * The player whose pass result the result cheats set in replay playback ({@link #setReplayPlayer}), or {@code -1}.
+     */
+    int replayPlayer;
+    /**
      * The initially active bytes of players {@code 0}-{@code 7}, nonzero for a player the active-player walk visited when the
      * classic trigger players were bound.
      */
@@ -1032,6 +1036,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.relations           = null;
         this.computerPhase       = null;
         this.localPlayer         = 0;
+        this.replayPlayer        = -1;
         this.initiallyActive     = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.decodedSessionState = 0;
         this.multiplayerSession  = 0;
@@ -1603,6 +1608,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public @NotNull TriggerWait getWait(int player) {
         return this.playerWaits[player];
+    }
+
+    /**
+     * Sets the player whose pass result the result cheats (There Is No Cow Level, Game Over Man, Staying Alive) set in replay playback: the first
+     * open slot of the map's lobby, also when the replay's human holds another slot.
+     *
+     * @param replayPlayer the slot, or {@code -1} if no slot is open
+     */
+    public void setReplayPlayer(int replayPlayer) {
+        this.replayPlayer = replayPlayer;
     }
 
     /**
@@ -3172,6 +3187,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.instructionLimit);
 
         writer.writeInt(this.localPlayer);
+        writer.writeInt(this.replayPlayer);
         writer.writeBytes(this.initiallyActive);
         writer.writeInt(this.decodedSessionState);
         writer.writeInt(this.multiplayerSession);
@@ -3255,7 +3271,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.replayObservation         = reader.readBoolean();
         this.instructionLimit          = reader.readInt();
 
-        this.localPlayer = reader.readInt();
+        this.localPlayer  = reader.readInt();
+        this.replayPlayer = reader.readInt();
         reader.readBytes(this.initiallyActive);
         this.decodedSessionState = reader.readInt();
         this.multiplayerSession  = reader.readInt();

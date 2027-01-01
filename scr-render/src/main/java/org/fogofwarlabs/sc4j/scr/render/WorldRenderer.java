@@ -154,6 +154,14 @@ public final class WorldRenderer implements AutoCloseable {
      * The world color with the shadow composite, gray by the luminance weights of the paused game's palette ({@link PaletteGrayscaleUtils}).
      */
     private static final int MODE_GRAY_COMPOSITE = 13;
+    /**
+     * A plain copy of a texture, gray by the luminance of its colors.
+     */
+    private static final int MODE_GRAY_COPY = 14;
+    /**
+     * A bicubic copy of a texture, gray by the luminance of its colors.
+     */
+    private static final int MODE_GRAY_BICUBIC = 15;
 
     /**
      * The palette row of the opaque terrain draw, which writes every target pixel.
@@ -413,8 +421,11 @@ public final class WorldRenderer implements AutoCloseable {
                                                            void main() {
                                                                vec4 sampled = texture(imageTexture, sampleCoordinates);
                                                                resultIndex = vec4(0.0);
-                                                               if (indexed == 11 || indexed == 12) {
-                                                                   resultColor = vec4((indexed == 12 ? textureBicubic(imageTexture, sampleCoordinates) : sampled).rgb, 1.0);
+                                                               if (indexed == 11 || indexed == 12 || indexed == 14 || indexed == 15) {
+                                                                   bool bicubic = indexed == 12 || indexed == 15;
+                                                                   resultColor = vec4((bicubic ? textureBicubic(imageTexture, sampleCoordinates) : sampled).rgb, 1.0);
+                                                                   if (indexed >= 14)
+                                                                       resultColor.rgb = vec3(dot(resultColor.rgb, vec3(0.222, 0.707, 0.071)));
                                                                    resultEffect = vec4(0.0);
                                                                    return;
                                                                }
@@ -814,7 +825,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private final byte @NotNull [] playerColorRows;
     /**
-     * Whether the paused game's gray palette ({@link PaletteGrayscaleUtils}) replaces palette row {@code 0} and the player rows.
+     * Whether the paused game's gray applies ({@link #setPaletteGrayscale}).
      */
     private boolean paletteGrayscale;
 
@@ -959,6 +970,10 @@ public final class WorldRenderer implements AutoCloseable {
      * Whether the SD present to the window waits for the interface ({@link #beginSdInterface}, {@link #presentSd}).
      */
     private boolean sdPresentPending;
+    /**
+     * Whether the pending SD present shows the luminance of the frame ({@link #setPaletteGrayscale}); a frame without a world keeps its colors.
+     */
+    private boolean sdPresentGray;
     /**
      * Whether {@link #finishWorld} leaves an SD frame's present for the caller's interface ({@link #setSdInterfaceDeferred}).
      */
@@ -1144,6 +1159,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.windowScale             = 0;
 
         this.sdPresentPending    = false;
+        this.sdPresentGray       = false;
         this.sdInterfaceDeferred = false;
 
         this.sdSourceTarget  = null;
@@ -1376,6 +1392,7 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * Sets the largest world render scale: {@code 1} (one target pixel per map pixel) for the SD graphics, {@code 2} for HD2 and {@code 4} for HD.
+     * The paused game's gray follows the graphics ({@link #setPaletteGrayscale}).
      *
      * @param limit the largest scale, {@code 1}, {@code 2} or {@code 4}
      * @throws IllegalArgumentException if the limit is below {@code 1}
@@ -1385,7 +1402,17 @@ public final class WorldRenderer implements AutoCloseable {
             throw Exceptions.newIllegalArgumentException("Invalid render scale limit: {0}", limit);
         }
 
+        boolean graphicsChanged = (limit == CLASSIC_SCALE_LIMIT) != (this.renderScaleLimit == CLASSIC_SCALE_LIMIT);
+
         this.renderScaleLimit = limit;
+
+        byte[] base = this.basePaletteRow;
+
+        if (graphicsChanged && this.paletteGrayscale && base != null) {
+            this.flush();
+            this.uploadScreenPaletteRows(base);
+            this.uploadPlayerColorRows(base);
+        }
     }
 
     /**
@@ -2293,10 +2320,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets whether the paused game's gray applies: the screen palette and the player rows are gray while retaining remapping indices, so every
-     * drawing from the palette is gray; with a render scale limit above {@code 1} (the HD graphics) the world frame is also composed gray, so the
-     * terrain, units, effects and fog drawn in direct colors are gray too. The interface art drawn in direct colors keeps its colors. Loading a
-     * map clears it.
+     * Sets whether the paused game's gray applies: the entries of the screen palette are gray ({@link PaletteGrayscaleUtils}) while retaining
+     * remapping indices. With render scale limit {@code 1} (the SD graphics) the player colors keep their colors in the palette and the SD
+     * present shows the luminance of the whole frame, world and interface. With a greater limit (the HD graphics) the player colors are gray in
+     * the palette too and the world frame is composed gray; the interface art drawn in direct colors keeps its colors. Loading a map clears it.
      *
      * @param grayscale whether the gray applies
      */
@@ -2382,6 +2409,16 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
+     * Copies the written palette ({@link #copyWrittenPalette}) as the player colors are drawn: gray with the HD graphics of a paused game
+     * ({@link #setPaletteGrayscale}).
+     */
+    private byte @NotNull [] copyDrawnWrittenPalette() {
+        byte[] written = this.copyWrittenPalette();
+
+        return this.paletteGrayscale && this.renderScaleLimit > CLASSIC_SCALE_LIMIT ? PaletteGrayscaleUtils.apply(written) : written;
+    }
+
+    /**
      * Uploads the screen palette row and the remapping rows {@code 1..16}: their remapped entries in the colors of the written palette, the other
      * entries in the colors of the screen palette.
      *
@@ -2396,8 +2433,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
-        byte[] writtenBase = this.copyWrittenPalette();
-        byte[] written = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(writtenBase) : writtenBase;
+        byte[] written = this.copyDrawnWrittenPalette();
         byte[] rows = loadedRows.clone();
 
         for (int offset = 0; offset < rows.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
@@ -2412,8 +2448,7 @@ public final class WorldRenderer implements AutoCloseable {
 
     private void uploadPlayerColorRows(byte @NotNull [] loadedBase) {
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
-        byte[] writtenBase = this.copyWrittenPalette();
-        byte[] written = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(writtenBase) : writtenBase;
+        byte[] written = this.copyDrawnWrittenPalette();
         byte[] rows = this.playerColorRows;
         byte[] upload = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES];
         Texture palette = this.paletteTexture;
@@ -2856,6 +2891,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.resolveClassicWorld();
             this.composeSd();
             this.sdPresentPending = true;
+            this.sdPresentGray    = this.paletteGrayscale;
 
             if (!this.sdInterfaceDeferred) {
                 this.presentSd();
@@ -2920,6 +2956,7 @@ public final class WorldRenderer implements AutoCloseable {
         clearPass.end();
 
         this.sdPresentPending = true;
+        this.sdPresentGray    = false;
 
         return target;
     }
@@ -3451,7 +3488,13 @@ public final class WorldRenderer implements AutoCloseable {
 
         requireTexture(this.sdTexture).setSampling(filter);
         this.batchTexture = NO_TEXTURE;
-        this.selectTexture(this.sdSlot, this.sdFilterMode == SD_FILTER_BICUBIC ? MODE_BICUBIC : MODE_COPY);
+
+        if (this.sdFilterMode == SD_FILTER_BICUBIC) {
+            this.selectTexture(this.sdSlot, this.sdPresentGray ? MODE_GRAY_BICUBIC : MODE_BICUBIC);
+        } else {
+            this.selectTexture(this.sdSlot, this.sdPresentGray ? MODE_GRAY_COPY : MODE_COPY);
+        }
+
         this.appendQuad(0, 0, this.framebufferWidth, this.framebufferHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
     }
