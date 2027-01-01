@@ -886,30 +886,6 @@ final class GamePresenter implements PresentationSink, StatePart {
     }
 
     /**
-     * Starts a ping of a kind at a map position on the minimap role of the game screen's HUD
-     * ({@link MinimapDisplay#addPing(int, int, MinimapPingKind)}), while the game scene has a game screen.
-     *
-     * @param x    the map x in pixels
-     * @param y    the map y in pixels
-     * @param kind the kind of the ping, which chooses its colour
-     */
-    private void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
-        MinimapDisplay minimap = this.findMinimapDisplay();
-
-        if (minimap != null) {
-            minimap.addPing(x, y, kind);
-        }
-    }
-
-    private void storeAlert(int x, int y) {
-        ViewJumps jumps = this.games.findViewJumps();
-
-        if (jumps != null) {
-            jumps.storeAlert(x, y);
-        }
-    }
-
-    /**
      * Saves the current values, between two ticks.
      * <p>
      * Saves the running transmission and the cooldowns of the alerts and the unit speech.
@@ -934,5 +910,29 @@ final class GamePresenter implements PresentationSink, StatePart {
             this.transmission     = savedTransmission;
             this.alertCooldownEnd = savedCooldownEnd;
         };
+    }
+
+    /**
+     * Starts a ping of a kind at a map position on the minimap role of the game screen's HUD
+     * ({@link MinimapDisplay#addPing(int, int, MinimapPingKind)}), while the game scene has a game screen.
+     *
+     * @param x    the map x in pixels
+     * @param y    the map y in pixels
+     * @param kind the kind of the ping, which chooses its colour
+     */
+    private void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
+        MinimapDisplay minimap = this.findMinimapDisplay();
+
+        if (minimap != null) {
+            minimap.addPing(x, y, kind);
+        }
+    }
+
+    private void storeAlert(int x, int y) {
+        ViewJumps jumps = this.games.findViewJumps();
+
+        if (jumps != null) {
+            jumps.storeAlert(x, y);
+        }
     }
 }

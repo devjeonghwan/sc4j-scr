@@ -37,7 +37,7 @@ final class PassClock {
      * Creates a {@link PassClock} instance whose previous pass is at the scene time {@code 0}.
      *
      * @param client the engine client, which gives the scene time
-     * @param games  the client's loaded game, whose interface clock gives the interface ticks
+     * @param games  the client's loaded game, whose interface time gives the interface ticks
      */
     PassClock(@NotNull SceneClient client, @NotNull ClientGames games) {
         this.client = client;

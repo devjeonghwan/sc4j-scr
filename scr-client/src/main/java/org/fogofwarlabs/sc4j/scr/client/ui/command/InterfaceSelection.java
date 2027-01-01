@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * It is the engine {@link Selection} of the SC:R input. The selection is shared game state that selection commands change, so the engine
  * translator and other readers see it read-only. The slots keep their native holes; the engine view ({@link #getUnits()}) lists the units in
  * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}), and each call that counts
- * one tells the listeners once ({@link #addListener}), in the order they were added.
+ * one calls the listeners once ({@link #addListener}), in the order they were added.
  */
 public final class InterfaceSelection implements Selection, StatePart {
     /**
@@ -78,7 +78,7 @@ public final class InterfaceSelection implements Selection, StatePart {
     }
 
     /**
-     * @return the number of selections made through {@link #select(int, Unit...)}; a change tells that the console was recomputed for a new selection
+     * @return the number of selections made through {@link #select(int, Unit...)}
      */
     public int getSelectionCount() {
         return this.selectionCount;
@@ -392,7 +392,7 @@ public final class InterfaceSelection implements Selection, StatePart {
     /**
      * Saves the current values, between two ticks.
      * <p>
-     * Saves the slots, the shown player and the active unit. The restore counts as a change.
+     * Saves the slots, the shown player, the active unit and the number of selections. The restore counts as a change.
      *
      * @return the saved values
      */
@@ -402,6 +402,7 @@ public final class InterfaceSelection implements Selection, StatePart {
         int savedCount = this.count;
         int savedPlayer = this.player;
         Unit savedActive = this.activeUnit;
+        int savedSelections = this.selectionCount;
 
         return () -> {
             System.arraycopy(savedUnits, 0, this.units, 0, savedUnits.length);
@@ -409,6 +410,8 @@ public final class InterfaceSelection implements Selection, StatePart {
             this.count      = savedCount;
             this.player     = savedPlayer;
             this.activeUnit = savedActive;
+
+            this.selectionCount = savedSelections;
             this.changeCount++;
 
             this.notifyListeners();

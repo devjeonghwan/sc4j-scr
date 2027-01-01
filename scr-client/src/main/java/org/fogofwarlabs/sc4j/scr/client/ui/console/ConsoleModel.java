@@ -391,6 +391,34 @@ public final class ConsoleModel implements StatePart {
     }
 
     /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the selection and its source, the command card and the interface mode. The other values are read again at the next update.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues selected = this.selection.saveValues();
+        StatePart.SavedValues card = this.commandCard.saveValues();
+        StatePart.SavedValues waiting = this.mode.saveValues();
+
+        boolean savedLocal = this.localSelection;
+        boolean savedPending = this.pendingSelection;
+        int savedFrame = this.pendingFrame;
+
+        return () -> {
+            selected.restore();
+            card.restore();
+            waiting.restore();
+
+            this.localSelection   = savedLocal;
+            this.pendingSelection = savedPending;
+            this.pendingFrame     = savedFrame;
+        };
+    }
+
+    /**
      * Copies the slots of the shown selection.
      *
      * @return the selected units by slot, {@code null} for an empty slot
@@ -475,33 +503,5 @@ public final class ConsoleModel implements StatePart {
         }
 
         return true;
-    }
-
-    /**
-     * Saves the current values, between two ticks.
-     * <p>
-     * Saves the selection and its source, the command card and the interface mode. The other values are read again at the next update.
-     *
-     * @return the saved values
-     */
-    @Override
-    public StatePart.@NotNull SavedValues saveValues() {
-        StatePart.SavedValues selected = this.selection.saveValues();
-        StatePart.SavedValues card = this.commandCard.saveValues(this.selection);
-        StatePart.SavedValues waiting = this.mode.saveValues();
-
-        boolean savedLocal = this.localSelection;
-        boolean savedPending = this.pendingSelection;
-        int savedFrame = this.pendingFrame;
-
-        return () -> {
-            selected.restore();
-            card.restore();
-            waiting.restore();
-
-            this.localSelection   = savedLocal;
-            this.pendingSelection = savedPending;
-            this.pendingFrame     = savedFrame;
-        };
     }
 }

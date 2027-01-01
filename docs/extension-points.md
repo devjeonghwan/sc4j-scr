@@ -86,7 +86,7 @@ sc4jMod {
 | Extension point | the variant compiles as before while the interface is the same |
 | Overlay | the build stops when a replaced file changed, until the change is merged into the overlay file |
 
-An extension point is the convenient way for what it covers. An overlay covers the rest. A variant can use both.
+An overlay changes what has no extension point. A variant can use both.
 
 ## Registration
 
@@ -228,7 +228,7 @@ The values differ between the machines of a network game, so a simulation plugin
 After the host starts a game, the native lobby counts 120 lobby steps before the game loads. A step takes at least 50 milliseconds, so the countdown takes about 6 seconds. `ScrNetworkExtension.findStartCountdownSteps` returns another number of steps (`0` or more) or `null` for 120 steps.
 
 - `0` gives the shortest countdown. The lobby counts at least 8 steps, about 0.4 seconds. In this time the last requests of the players, the answers of the host and the game seed reach every player.
-- Every client counts for itself. Clients with different countdowns do not start the same game. A variant with a start countdown therefore needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. A variant that changes its countdown changes its LAN join version.
+- Every client counts for itself. Clients with different countdowns do not start the same game. A variant with a start countdown therefore needs its own LAN join version ([Identity](#identity)) and changes it when it changes the countdown.
 - The countdown applies to games on the local network and to Beacon.Link games with the native lobby. It also applies to saved games and before a mission briefing. The lobby shows its seconds.
 - A room that runs on the engine keeps the countdown of 6 seconds.
 
@@ -354,5 +354,5 @@ A variant with a `ScrSimulationExtension` runs games that the SC:R mod does not 
 ## Limits
 
 - `ScrContentExtension` can add unit types, weapons, images, sprites, flingies, iscripts, portraits, command icons and wireframes. The numbers of orders, upgrades and technologies are fixed.
-- The menu screens and the option dialogs have no extension point. A variant changes them with an overlay.
+- The menu screens and the option dialogs have no extension point. An overlay changes them.
 - Engine rooms (`ScrNetworkRules`) need Beacon.Link. LAN games keep the native lobby and session.

@@ -2,7 +2,7 @@
 
 **English** | [한국어](control-memory.ko.md)
 
-An external program that controls the runtime with `--control <port>` reads and writes the state of a game through the object `memory`. The addresses are those of the classic StarCraft memory layout, which EUD maps use. SC4J serves this layout from the state of the game, in every game with or without EUD triggers. It is not the memory of the SC4J process.
+An external program that controls the runtime with `--control <port>` reads and writes the state of a game through the object `memory`. The addresses are those of the classic StarCraft memory layout, which EUD maps use. SC4J serves this layout in every game, with or without EUD triggers.
 
 - [Rules](#rules)
 - [Refused reads](#refused-reads)
@@ -15,7 +15,7 @@ An external program that controls the runtime with `--control <port>` reads and 
 - [Game](#game)
 - [View and input](#view-and-input)
 
-The tables are not complete. They list the regions that a program usually needs.
+The tables list only the regions that a program usually needs.
 
 ## Rules
 
@@ -43,7 +43,8 @@ If the bytes of a read are not all readable, the read fails with the first addre
 | `unsupported` | SC4J does not serve the memory at the address |
 
 - Some fields of a unit entry are an `eudFailure` ([Units](#units)). Read a unit field by field, not the entry as a whole.
-- In a game with EUD triggers, the memory of the triggers and of the open archives is `unsupported` until the first of these triggers runs. In a game without EUD triggers, the memory of the triggers is always `unsupported`.
+- In a game with EUD triggers, the memory of the triggers and of the open archives is `unsupported` until the first of these triggers runs. In a game without EUD triggers, the memory of the triggers is always `unsupported`. As long as it is, the addresses without a region from `0x191943C8` on are `unsupported` too, and not an `eudFailure`.
+- Before the first tick, the keys and the mouse buttons ([View and input](#view-and-input)) are `unsupported`.
 - In a mod that adds its own EUD memory, this memory and every other address without a region are `unsupported`, and not an `eudFailure`, until the first EUD trigger of the game runs.
 - A search skips the memory that cannot be read.
 

@@ -288,7 +288,7 @@ public final class ClientSession implements AutoCloseable {
         /**
          * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
          * <p>
-         * Drops what the session derived from the game loops after the restored tick and tells the restore listener
+         * Drops what the session derived from the game loops after the restored tick and calls the resync listener
          * ({@link ClientSession#onRestore}).
          *
          * @param game the game in its restored state
@@ -1029,11 +1029,10 @@ public final class ClientSession implements AutoCloseable {
         this.gameSession = null;
         this.loopDriver  = null;
 
-        this.hostTickClock  = new MonotonicHostTickClock();
-        this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
-        this.soundCodecs    = SoundCodecs.WAVE;
-
+        this.hostTickClock       = new MonotonicHostTickClock();
+        this.interfaceClock      = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.interfaceTimeOffset = 0L;
+        this.soundCodecs         = SoundCodecs.WAVE;
 
         this.hostTiming = null;
 
@@ -1085,10 +1084,9 @@ public final class ClientSession implements AutoCloseable {
 
         this.codeConstants = null;
 
-        this.mapFiles = new SessionMapFiles(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
-        this.saves    = new SessionSaves(this, this.installation);
-        this.chat     = new SessionChat(this);
-
+        this.mapFiles           = new SessionMapFiles(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
+        this.saves              = new SessionSaves(this, this.installation);
+        this.chat               = new SessionChat(this);
         this.placementSelection = new PlacementSelection(this);
 
         this.gameFlags      = 0;
@@ -1426,7 +1424,6 @@ public final class ClientSession implements AutoCloseable {
     public @NotNull ClientCamera getCamera() {
         return this.camera;
     }
-
 
 
     /**
@@ -1929,7 +1926,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the listener that hears the changes of the game that the presentation sink did not present: every restore of the game, after the
+     * Sets the listener of the changes of the game that the presentation sink did not present: every restore of the game, after the
      * session dropped what it derived from the game loops after the restored tick ({@link #onRestore}), such as a seek back, and the end of a
      * seek, whose game loops are not presented ({@link #followSeekEnd}).
      *
@@ -2244,7 +2241,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
 
-
     /**
      * Starts the common replay runtime with the measured host timing ({@link HostTickClock#readElapsedTicks}).
      * Retains startup failures for inspection without publishing an executable world.
@@ -2469,7 +2465,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Adds the engine sound listener ({@link SoundEffectListener}) to the simulation of a runtime before the start, which also hears the startup
+     * Adds the engine sound listener ({@link SoundEffectListener}) to the simulation of a runtime before the start, and so also for the startup
      * phases. The listener submits the sounds of the runtime's game to the tick effect journal of the simulation; they play through a sound
      * player of the session at the session's play steps, the sounds of the startup phases at the first, before the sounds of the first loop, also
      * when the first loop's frame step is without sound ({@link #stepFrame(boolean)}). The sound player places the sounds with the session's
@@ -2497,7 +2493,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Follows the game of the runtime's simulation: the engine game session over the simulation ({@link #createGameSession}), the tick effect
      * journal of the simulation with the player of the sounds the sound listener submits to it ({@link #listenToSounds}), and the session's own
-     * tick listener ({@link #onTick}, {@link #onRestore}).
+     * tick listener ({@link #onTick}, {@link #onRestore}). The live game, the camera and the interface time are parts of the saved states of a live
+     * game.
      *
      * @param simulation   the simulation of the runtime's game: its replay player's, or the one the network session runs
      * @param commandTypes the native command types of the runtime's command dispatcher
@@ -2532,7 +2529,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Saves the interface time. Its restore sets the interface time back, from which it goes on with the interface clock.
+     * Saves the interface time of the game ({@link #getInterfaceTime()}), which goes on from the saved time after the restore.
+     *
+     * @return the saved interface time
      */
     private StatePart.@NotNull SavedValues saveInterfaceTime() {
         long time = this.getInterfaceTime();
@@ -2614,7 +2613,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
 
-
     /**
      * Executes one replay frame with measured host ticks and retains the first failure.
      * Partial state remains visible, but cannot be retried as a completed frame.
@@ -2661,12 +2659,12 @@ public final class ClientSession implements AutoCloseable {
      * Runs the game loops of the replay that some host time allows while the viewer's playback is paused, through the update of the replay
      * player ({@link ReplayRuntime#update}) at the pace of its pacer ({@link #getPacer()}): held paused ticks, each running the replay commands
      * of the current frame and the turn step, whose received turn runs the viewer's controls, without a frame. The session follows each loop
-     * after its tick ({@link #followLoop}), before the gate is asked for the next one and after the update. The update stops at a loop the gate
+     * after its tick ({@link #followLoop}), before the next one is requested and after the update. The update stops at a loop the gate
      * refuses, when the playback resumes ({@link #setReplayPaused}, which the gate may call) and at the game's end. A finished replay runs paused
      * loops too; a stopped or ended replay, a replay whose playback is not paused and a live game run none.
      *
      * @param elapsedMilliseconds the host time since the last update in milliseconds
-     * @param tickGate            asked before each loop: {@code true} if the loop may run, {@code false} if the update stops
+     * @param tickGate            called before each loop: {@code true} if the loop may run, {@code false} if the update stops
      * @return the loops that ran
      */
     public int updatePausedReplay(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
@@ -2861,7 +2859,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Ends the seek of the replay where it is ({@link ReplayRuntime#cancelSeek()}); no later update runs its loops. The listener of the
-     * changes that were not presented hears its end ({@link #followSeekEnd}); without a seek nothing changes.
+     * changes that were not presented is called at its end ({@link #followSeekEnd}); without a seek nothing changes.
      */
     public void cancelSeek() {
         if (this.runtime != null) {
@@ -2873,7 +2871,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Notes whether a seek of the replay runs. When a seek that ran at the session's last look runs no more, the listener of the changes that
-     * were not presented hears its end ({@link #setResyncListener}).
+     * were not presented is called ({@link #setResyncListener}).
      */
     private void followSeekEnd() {
         boolean seeking = this.isSeeking();
@@ -2888,14 +2886,14 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Updates the replay player of the runtime while it seeks or its playback is paused ({@link ReplayRuntime#update}), following each loop it
-     * runs after the loop's tick: before the gate is asked for the next loop and after the update. A failure of a loop or of following one is
+     * runs after the loop's tick: before the next loop is requested and after the update. A failure of a loop or of following one is
      * retained as the stopping reason, and no further loop runs.
      * <p>
      * The paused loops play their sounds. The loops of a seek play none: the replay player does not present them
      * ({@link ReplayPlayer#requestSeek}) and the tick effect journal neither queues nor plays their effects ({@link TickEffects#setPresenting}).
      *
      * @param elapsedMilliseconds the host time since the last update in milliseconds
-     * @param tickGate            asked before each loop once the loop before it was followed
+     * @param tickGate            called before each loop once the loop before it was followed
      * @return the loops that ran
      */
     private int updatePlayer(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
@@ -2961,7 +2959,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Runs the next game loop with a frame as the engine game session's tick ({@link LoopDriver}): a live game's loop runs once the players'
      * turns for its frame arrived ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once the network session
-     * exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the stopping reason.
+     * exists and the participants' inputs arrived; until then it waits as for a turn. A failed loop is retained as the stopping reason.
      *
      * @return {@code true} if a frame completed, {@code false} otherwise
      */
@@ -3032,7 +3030,7 @@ public final class ClientSession implements AutoCloseable {
      * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
      * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
      * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the listener of the changes that were not
-     * presented hears the restore ({@link #setResyncListener}).
+     * presented is called ({@link #setResyncListener}).
      */
     private void onRestore() {
         this.loopPending = false;

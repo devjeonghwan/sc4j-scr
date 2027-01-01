@@ -79,7 +79,7 @@ final class ClientSceneScenario implements AutoCloseable {
     private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
 
     /**
-     * Asks for a game as it opens.
+     * Requests a game as it opens.
      */
     private static final class StartScreen extends GlueScreen {
         private final @NotNull GlueGameRequest request;
@@ -90,11 +90,21 @@ final class ClientSceneScenario implements AutoCloseable {
             this.request = request;
         }
 
+        /**
+         * Called after the dialog is loaded: hide, disable or fill controls here.
+         *
+         * @param glueContext the shared services
+         */
         @Override
         protected void onOpen(@NotNull GlueContext glueContext) {
             glueContext.getNavigator().start(this.request);
         }
 
+        /**
+         * Called when a control is activated by a click, its hotkey, Esc or Enter.
+         *
+         * @param control the control id
+         */
         @Override
         protected void onActivate(int control) {
         }
@@ -112,11 +122,21 @@ final class ClientSceneScenario implements AutoCloseable {
             this.client = client;
         }
 
+        /**
+         * Called after the dialog is loaded: hide, disable or fill controls here.
+         *
+         * @param glueContext the shared services
+         */
         @Override
         protected void onOpen(@NotNull GlueContext glueContext) {
             glueContext.setRoomClient(this.client);
         }
 
+        /**
+         * Called when a control is activated by a click, its hotkey, Esc or Enter.
+         *
+         * @param control the control id
+         */
         @Override
         protected void onActivate(int control) {
         }
@@ -136,6 +156,11 @@ final class ClientSceneScenario implements AutoCloseable {
             this.launch = launch;
         }
 
+        /**
+         * Called after the dialog is loaded: hide, disable or fill controls here.
+         *
+         * @param glueContext the shared services
+         */
         @Override
         protected void onOpen(@NotNull GlueContext glueContext) {
             glueContext.setExpansion(true);
@@ -146,6 +171,11 @@ final class ClientSceneScenario implements AutoCloseable {
             glueContext.getNavigator().show(this.launch.getScreen());
         }
 
+        /**
+         * Called when a control is activated by a click, its hotkey, Esc or Enter.
+         *
+         * @param control the control id
+         */
         @Override
         protected void onActivate(int control) {
         }
