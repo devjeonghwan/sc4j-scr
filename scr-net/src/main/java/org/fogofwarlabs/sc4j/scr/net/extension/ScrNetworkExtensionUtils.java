@@ -86,6 +86,7 @@ public final class ScrNetworkExtensionUtils {
      * ({@link ScrNetworkExtension#findStartCountdownSteps()}).
      *
      * @return the countdown in lobby steps, or {@code null} if no extension gives one
+     * @throws IllegalStateException if the countdown is negative
      */
     public static @Nullable Integer findStartCountdownSteps() {
         return findStartCountdownSteps(EXTENSIONS);
@@ -97,14 +98,21 @@ public final class ScrNetworkExtensionUtils {
      *
      * @param extensions the extensions
      * @return the countdown in lobby steps, or {@code null} if no extension gives one
+     * @throws IllegalStateException if the countdown is negative
      */
     static @Nullable Integer findStartCountdownSteps(@NotNull List<@NotNull ScrNetworkExtension> extensions) {
         for (ScrNetworkExtension extension : extensions) {
             Integer steps = extension.findStartCountdownSteps();
 
-            if (steps != null) {
-                return steps;
+            if (steps == null) {
+                continue;
             }
+
+            if (steps < 0) {
+                throw Exceptions.newIllegalStateException("The network extensions give the negative start countdown {0}.", steps);
+            }
+
+            return steps;
         }
 
         return null;

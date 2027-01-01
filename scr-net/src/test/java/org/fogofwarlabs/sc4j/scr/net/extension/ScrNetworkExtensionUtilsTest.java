@@ -87,6 +87,13 @@ final class ScrNetworkExtensionUtilsTest {
     }
 
     @Test
+    void find_start_countdown_steps_should_reject_a_negative_countdown() {
+        List<ScrNetworkExtension> extensions = List.of(createStartCountdownExtension(-1));
+
+        Assertions.assertThrows(IllegalStateException.class, () -> ScrNetworkExtensionUtils.findStartCountdownSteps(extensions));
+    }
+
+    @Test
     void find_wait_countdown_seconds_should_take_the_countdown_of_the_first_extension_that_gives_one() {
         Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of()));
         Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createCountdownExtension(null))));
