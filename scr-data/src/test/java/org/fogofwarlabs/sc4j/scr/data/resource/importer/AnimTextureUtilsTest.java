@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
-import org.fogofwarlabs.sc4j.scr.data.test.AnimFileTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -165,7 +164,7 @@ final class AnimTextureUtilsTest {
         layers.put("diffuse", encodeTexture(ATLAS_WIDTH, ATLAS_HEIGHT, (byte) 0x40));
         layers.put("normal", encodeTexture(ATLAS_WIDTH / 2, ATLAS_HEIGHT / 2, (byte) 0x10));
 
-        AnimFile file = AnimFile.parse(AnimFileTestUtils.encodeAnim(HD_SCALE, CANVAS_WIDTH, CANVAS_HEIGHT, FRAMES, layers));
+        AnimFile file = AnimFile.parse(ImageFileWriterUtils.encodeAnim(HD_SCALE, CANVAS_WIDTH, CANVAS_HEIGHT, FRAMES, layers));
         SpriteSheet sheet = AnimTextureUtils.createSheet(file);
 
         Assertions.assertEquals(List.of(LayerRoles.COLOR, ScrLayerRoles.NORMAL), sheet.getLayers().stream().map(SheetLayer::getRole).toList());
@@ -222,7 +221,7 @@ final class AnimTextureUtilsTest {
         layers.put("extra", encodeTexture(textureWidth, textureHeight, (byte) 0x20));
         layers.put("normal", encodeTexture(textureWidth, textureHeight, (byte) 0x10));
 
-        return AnimFileTestUtils.encodeAnim(scale, CANVAS_WIDTH, CANVAS_HEIGHT, frames, layers);
+        return ImageFileWriterUtils.encodeAnim(scale, CANVAS_WIDTH, CANVAS_HEIGHT, frames, layers);
     }
 
     private static byte @NotNull [] encodeTexture(int width, int height, byte value) {

@@ -18,7 +18,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
-import org.fogofwarlabs.sc4j.scr.data.test.AnimFileTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -560,7 +559,7 @@ public final class AddedGraphicsScenario {
         layers.put("diffuse", ImageFileWriterUtils.encodeDxt5(atlasWidth, atlasHeight, diffuse));
         layers.put("teamcolor", ImageFileWriterUtils.encodeDxt5(atlasWidth, atlasHeight, team));
 
-        return AnimFileTestUtils.encodeAnim(scale, canvasUnits, canvasUnits, frames, layers);
+        return ImageFileWriterUtils.encodeAnim(scale, canvasUnits, canvasUnits, frames, layers);
     }
 
 
