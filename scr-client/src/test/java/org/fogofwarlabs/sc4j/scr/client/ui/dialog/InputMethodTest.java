@@ -23,8 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Verifies the input language mapping of keyboard layout locales, the input language of the window's input method, the language marks, the
- * caret of a composition in an edit text, the edit text a composition belongs to, a refused character and the composition a dialog hands its
- * text input edit control.
+ * caret of a composition in an edit text, the edit text a composition belongs to, a refused character and the composition a dialog passes to
+ * its text input edit control.
  */
 final class InputMethodTest {
     private static final int NO_LANGUAGE = 0;
@@ -55,7 +55,7 @@ final class InputMethodTest {
     private static final @NotNull String KANA = "かな";
 
     /**
-     * The edit controls of the dialog that hands them its composition, their rectangle and the dialog's size.
+     * The edit controls of the dialog that passes them its composition, their rectangle and the dialog's size.
      */
     private static final int EDIT_CONTROL = 1;
     private static final int OTHER_EDIT_CONTROL = 2;
@@ -293,7 +293,7 @@ final class InputMethodTest {
     }
 
     @Test
-    void dialog_should_hand_a_composition_to_its_text_input_and_end_it_with_the_focus() {
+    void dialog_should_pass_a_composition_to_its_text_input_and_end_it_with_the_focus() {
         ControlDefinition control = createEditDefinition(EDIT_CONTROL);
         ControlDefinition other = createEditDefinition(OTHER_EDIT_CONTROL);
         ScrDialog dialog = new ScrDialog(new DialogDefinition("edit", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(control, other)));

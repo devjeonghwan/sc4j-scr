@@ -2421,7 +2421,7 @@ final class ComputerRegions {
     }
 
     /**
-     * Includes every region record in the state hash.
+     * Mixes every region record into the state hash.
      *
      * @param hash the hash being computed
      */

@@ -271,7 +271,7 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_control_and_recording_options_as_unknown() {
+    void create_should_reject_recording_options_as_unknown() {
         for (String option : new String[]{"--recording", "--save-recording", "--control-steps", "--move-to"}) {
             SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class,
                                                                        () -> ClientLaunchScenario.createOptions("--replay", "test.rep", option));

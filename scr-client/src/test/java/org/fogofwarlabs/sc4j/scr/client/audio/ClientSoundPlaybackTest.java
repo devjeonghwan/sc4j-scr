@@ -432,7 +432,7 @@ final class ClientSoundPlaybackTest {
 
     /**
      * Creates the engine sound listener with a sound player of a runtime's game and adds it to the simulation of the runtime; added before the
-     * start, it hears the startup phases.
+     * start, it receives the startup phases.
      *
      * @param runtime  the runtime
      * @param playback the playback that plays the sounds

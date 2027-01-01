@@ -783,19 +783,19 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
+     * @return the colours of the game the glue is shown over, or {@code null} without a game
+     */
+    public @Nullable ColorTables getGameColors() {
+        return this.gameColors;
+    }
+
+    /**
      * Sets the colours of the game the glue is shown over.
      *
      * @param colors the colours of the game, or {@code null} without a game
      */
     public void setGameColors(@Nullable ColorTables colors) {
         this.gameColors = colors;
-    }
-
-    /**
-     * @return the colours of the game the glue is shown over, or {@code null} without a game
-     */
-    public @Nullable ColorTables getGameColors() {
-        return this.gameColors;
     }
 
     /**

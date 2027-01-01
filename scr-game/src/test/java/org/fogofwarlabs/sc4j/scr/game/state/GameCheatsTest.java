@@ -289,7 +289,7 @@ final class GameCheatsTest {
             Assertions.assertEquals(0, map.getTileFlags(tileIndex) & MapTileFlags.NOT_VISIBLE_OR_EXPLORED, "tile " + tileIndex);
         }
 
-        Assertions.assertEquals(0, scenario.getSyncMismatches());
+        Assertions.assertEquals(0, scenario.getDesyncCount());
     }
 
     @Test
@@ -319,7 +319,7 @@ final class GameCheatsTest {
             Assertions.assertTrue(countUnexploredTiles(peerGame.getMap(), scenario.getLiveGame(peer).getLocalPlayer()) > 0, "peer " + peer);
         }
 
-        Assertions.assertEquals(0, scenario.getSyncMismatches());
+        Assertions.assertEquals(0, scenario.getDesyncCount());
     }
 
     @Test

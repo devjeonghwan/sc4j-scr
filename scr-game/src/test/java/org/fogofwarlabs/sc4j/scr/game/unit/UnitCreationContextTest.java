@@ -19,7 +19,7 @@ final class UnitCreationContextTest {
 
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_and_the_completion_refresh_flag() {
+    void contribute_state_hash_should_leave_out_the_local_player_and_the_completion_refresh_flag() {
         UnitCreationContext live = new UnitCreationContext(false, true, true, false, LIVE_LOCAL_PLAYER);
         UnitCreationContext replay = new UnitCreationContext(false, true, true, true, REPLAY_LOCAL_PLAYER);
 
@@ -27,7 +27,7 @@ final class UnitCreationContextTest {
     }
 
     @Test
-    void compute_state_hash_should_change_with_the_shared_creation_inputs() {
+    void contribute_state_hash_should_change_with_the_shared_creation_inputs() {
         long hash = computeStateHash(false, false, false);
 
         Assertions.assertNotEquals(hash, computeStateHash(true, false, false));

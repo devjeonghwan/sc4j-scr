@@ -97,6 +97,7 @@ final class SpriteSystemTest {
         return game;
     }
 
+
     @Test
     void the_sprite_and_image_storage_of_a_game_are_the_slots_of_its_engine_sprite_and_image_pools() {
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), SEED);

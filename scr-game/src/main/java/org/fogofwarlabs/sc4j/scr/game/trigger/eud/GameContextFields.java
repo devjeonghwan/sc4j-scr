@@ -138,6 +138,7 @@ final class GameContextFields {
         return this.storage;
     }
 
+
     /**
      * Updates temporary fields ({@link #createTemporary}) with the current context storage and colour rows of the world.
      *

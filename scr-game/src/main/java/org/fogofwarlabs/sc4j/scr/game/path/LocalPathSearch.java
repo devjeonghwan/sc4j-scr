@@ -396,7 +396,7 @@ public final class LocalPathSearch {
     }
 
     /**
-     * Adds the retained search state written by {@link #writeSnapshot} to the state hash, every value in the same order.
+     * Mixes the retained search state written by {@link #writeSnapshot} into the state hash, every value in the same order.
      *
      * @param hash the hash being computed
      */

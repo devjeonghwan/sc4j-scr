@@ -483,7 +483,8 @@ public final class LanClient implements ScrRoomClient {
      * @param map      the map
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     @Override
     public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
@@ -498,7 +499,8 @@ public final class LanClient implements ScrRoomClient {
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @param port     the game port
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     @Override
     public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException {
@@ -671,23 +673,6 @@ public final class LanClient implements ScrRoomClient {
         this.join(game, this.network.openGameSocket(port));
     }
 
-    /**
-     * Opens the socket of a join on the game port, or on a free port if the game port cannot be opened, for example because another client on this
-     * machine uses it.
-     *
-     * @return the opened socket
-     * @throws IOException if no port can be opened
-     */
-    private @NotNull GameProxySocket openJoinSocket() throws IOException {
-        try {
-            return this.network.openGameSocket(GameProxySocket.GAME_PORT);
-        } catch (IOException exception) {
-            LOGGER.info("LAN JOIN: the game port cannot be opened, a free port is used: " + exception.getMessage());
-
-            return this.network.openGameSocket(NetworkAddress.ANY_PORT);
-        }
-    }
-
     private void join(@NotNull ListedGame game, @NotNull GameProxySocket opened) {
         ProviderSession created = this.createSession(opened);
 
@@ -708,6 +693,23 @@ public final class LanClient implements ScrRoomClient {
         this.joinRefusal      = null;
         this.savedGameMissing = false;
         this.state            = State.JOINING;
+    }
+
+    /**
+     * Opens the socket of a join on the game port, or on a free port if the game port cannot be opened, for example because another client on this
+     * machine uses it.
+     *
+     * @return the opened socket
+     * @throws IOException if no port can be opened
+     */
+    private @NotNull GameProxySocket openJoinSocket() throws IOException {
+        try {
+            return this.network.openGameSocket(GameProxySocket.GAME_PORT);
+        } catch (IOException exception) {
+            LOGGER.info("LAN JOIN: the game port cannot be opened, a free port is used: " + exception.getMessage());
+
+            return this.network.openGameSocket(NetworkAddress.ANY_PORT);
+        }
     }
 
     /**

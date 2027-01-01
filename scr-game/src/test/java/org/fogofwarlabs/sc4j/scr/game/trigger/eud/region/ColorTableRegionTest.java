@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
+package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -9,7 +9,9 @@ import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ColorTableRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.RemasteredAddressSpace;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.RemasteredRegion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -46,11 +48,22 @@ final class ColorTableRegionTest {
             this.colors = colors;
         }
 
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
             this.colors.writeLocalSnapshot(writer);
         }
 
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.colors.readLocalSnapshot(reader);
@@ -66,6 +79,7 @@ final class ColorTableRegionTest {
 
         return new RemasteredAddressSpace(layout, regions);
     }
+
 
     @ParameterizedTest
     @EnumSource(MemoryLayout.class)

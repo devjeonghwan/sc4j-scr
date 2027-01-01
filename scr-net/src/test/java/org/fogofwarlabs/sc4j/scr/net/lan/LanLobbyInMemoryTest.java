@@ -835,7 +835,7 @@ final class LanLobbyInMemoryTest {
      * Checks a start right after a join: the joiner that receives the start before its room slot cannot start the game.
      */
     @Test
-    void start_should_reach_a_joiner_after_its_slot_only_if_the_slots_are_sent() {
+    void start_reaches_a_joiner_after_its_slot_only_if_the_slots_are_sent() {
         for (boolean waiting : new boolean[]{false, true}) {
             InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 

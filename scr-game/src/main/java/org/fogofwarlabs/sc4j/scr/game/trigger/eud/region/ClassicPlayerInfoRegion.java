@@ -148,9 +148,9 @@ public final class ClassicPlayerInfoRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the name bytes the region keeps; the other record fields are the players'.
+     * Mixes the name bytes the region keeps; the other record fields are the players'.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one

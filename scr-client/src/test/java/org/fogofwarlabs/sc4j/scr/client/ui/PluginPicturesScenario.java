@@ -25,6 +25,7 @@ public final class PluginPicturesScenario implements AutoCloseable {
         }
     }
 
+
     private final @NotNull UploadService uploads;
     private final @NotNull PluginPictures pictures;
 

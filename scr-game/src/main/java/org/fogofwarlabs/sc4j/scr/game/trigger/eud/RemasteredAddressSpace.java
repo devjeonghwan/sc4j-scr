@@ -168,7 +168,7 @@ public final class RemasteredAddressSpace implements SnapshotContributor {
     }
 
     /**
-     * Adds the changed DWORDs of the storage to the state hash. Storage that holds its start values adds nothing.
+     * Mixes the changed DWORDs of the storage into the state hash. Storage that holds its start values mixes nothing.
      *
      * @param hash the hash being computed
      */

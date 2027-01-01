@@ -32,9 +32,15 @@ final class JoinLaunchTest {
     private static final @NotNull List<@NotNull NetworkAddress> LOCAL_ADDRESSES = List.of(OWN_ADDRESS.withPort(NetworkAddress.ANY_PORT),
                                                                                           SECOND_OWN_ADDRESS.withPort(NetworkAddress.ANY_PORT));
 
-    private final @NotNull SilentNetworkScenario network = new SilentNetworkScenario();
+    private final @NotNull SilentNetworkScenario network;
 
     private long now;
+
+    JoinLaunchTest() {
+        this.network = new SilentNetworkScenario();
+
+        this.now = 0;
+    }
 
     private @NotNull JoinLaunch createLaunch(@NotNull NetworkAddress address) {
         return new JoinLaunch(address, () -> this.now, ScrRaceIds.RANDOM, null, false);

@@ -18,8 +18,8 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Serves the zeroed data of the StarCraft: Remastered program ({@link MemoryLayout#getZeroedDataAddress()}) as storage, whose values nothing but
- * the triggers reads.
+ * Serves the zeroed data of the StarCraft: Remastered program ({@link MemoryLayout#getZeroedDataAddress()}) as storage that
+ * only the triggers read.
  * <p>
  * The region holds only the DWORDs that differ from their start value ({@link MemoryLayout#getStartDword}); the state hash and the state snapshot
  * hold the same DWORDs. The first write to each DWORD is logged.
@@ -135,7 +135,7 @@ public final class RemasteredStorageRegion implements RemasteredRegion, Snapshot
     }
 
     /**
-     * Adds the changed DWORDs with their offsets to the state hash. A region without changes adds nothing.
+     * Mixes the changed DWORDs with their offsets into the state hash. A region without changes mixes nothing.
      *
      * @param hash the hash being computed
      */

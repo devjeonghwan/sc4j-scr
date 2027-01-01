@@ -432,7 +432,7 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void compute_state_hash_should_change_with_the_shared_trigger_state() {
+    void contribute_state_hash_should_change_with_the_shared_trigger_state() {
         List<Consumer<ScrTriggerContext>> changes = List.of(
                 context -> context.leaderboardComputers = 0,
                 context -> context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}),
@@ -462,7 +462,7 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_and_the_playback() {
+    void contribute_state_hash_should_leave_out_the_local_player_and_the_playback() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.evaluationControlsInitialized = true;

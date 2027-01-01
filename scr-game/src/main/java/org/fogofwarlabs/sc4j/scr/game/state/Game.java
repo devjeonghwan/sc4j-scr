@@ -149,7 +149,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * extensions ({@link ScrSimulationExtensionUtils#extendDefinition}). Games with game data use the definition of their installed data, which
      * also holds the content ({@link GameData#getGameDefinition()}).
      * <p>
-     * The definition is created with the first such game and not with the {@link Game} class, which an extension can use while it is loaded.
+     * The definition is created with the first such game, not when the {@link Game} class is loaded.
      */
     private static final class ContentlessDefinition {
         private static final @NotNull GameDefinition DEFINITION = create();

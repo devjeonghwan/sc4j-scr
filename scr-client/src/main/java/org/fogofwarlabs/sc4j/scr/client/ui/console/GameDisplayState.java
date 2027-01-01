@@ -29,10 +29,6 @@ public final class GameDisplayState {
      */
     private static final int STATISTICS_CHILD_COUNT = 57;
     /**
-     * The statistics root identity of a fresh replay.
-     */
-    private static final int INITIAL_STATISTICS_IDENTITY = 16;
-    /**
      * The SHA-256 digest of the supported statistics panel definition, whose fresh replay state this class holds.
      */
     private static final @NotNull String STATISTICS_DEFINITION_DIGEST = "91ab528ba760c255e970fe7b2e04c1ca311883ea6ee45c1f552492b7b9d93d09";
@@ -583,7 +579,7 @@ public final class GameDisplayState {
                                                       0, pointerX, pointerY,
                                                       StatusButtonPanel.REPLAY_ROOT_IDENTITY});
         this.initializeReplayDisplay(controls, new int[StatusButtonPanel.BUTTON_SLOT_COUNT]);
-        this.initializeEmptySelectionStatistics(INITIAL_STATISTICS_IDENTITY, FRESH_REPLAY_STATISTICS_CHILD_FLAGS, 0);
+        this.initializeEmptySelectionStatistics(FRESH_REPLAY_STATISTICS_CHILD_FLAGS, 0);
     }
 
     /**
@@ -623,16 +619,15 @@ public final class GameDisplayState {
     }
 
     /**
-     * Supplies the statistics root and the child flags after initialization.
+     * Supplies the child flags of the statistics panel after initialization.
      *
-     * @param rootIdentity   the nonzero statistics root identity
      * @param childFlags     the retained child flags in sibling order
      * @param secondaryDirty the secondary redraw flag
-     * @throws IllegalArgumentException if {@code rootIdentity} is {@code 0} or {@code childFlags} does not hold {@code 57} values
+     * @throws IllegalArgumentException if {@code childFlags} does not hold {@code 57} values
      */
-    public void initializeEmptySelectionStatistics(long rootIdentity, int @NotNull [] childFlags, int secondaryDirty) {
-        if (rootIdentity == 0 || childFlags.length != STATISTICS_CHILD_COUNT) {
-            throw Exceptions.newIllegalArgumentException("Native statistics panel requires a nonnull type-zero root and 57 child flags.");
+    public void initializeEmptySelectionStatistics(int @NotNull [] childFlags, int secondaryDirty) {
+        if (childFlags.length != STATISTICS_CHILD_COUNT) {
+            throw Exceptions.newIllegalArgumentException("Native statistics panel requires 57 child flags.");
         }
 
         this.statisticsChildFlags     = childFlags.clone();

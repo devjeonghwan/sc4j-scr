@@ -1077,8 +1077,8 @@ public final class WorldRenderer implements AutoCloseable {
         this.paletteTexture    = null;
         this.basePaletteRow    = null;
         this.loadedPaletteRows = null;
-        this.playerColorRows  = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
-        this.paletteGrayscale = false;
+        this.playerColorRows   = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+        this.paletteGrayscale  = false;
 
         this.lightingTexture    = null;
         this.lightingRowOffsets = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
@@ -2343,7 +2343,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Sets the colors the world is drawn with and uploads the palette rows if a palette changed since the last upload, retaining any active
      * grayscale conversion. The world shows the shown palette, and the player colors the written palette ({@link ColorTables#getPaletteDword}).
-     * The caller calls it before each frame. The world loads its map first.
+     * The caller calls it before each frame. Before a map is loaded it changes nothing.
      *
      * @param colors the colors of the shown game
      */
@@ -2389,7 +2389,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Copies the written palette ({@link ColorTables#getPaletteDword}), from which the player colors take the entries of their rows.
+     * Copies the written palette ({@link ColorTables#getPaletteDword}), whose colors the remapped entries of the player colors show.
      *
      * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first
      */

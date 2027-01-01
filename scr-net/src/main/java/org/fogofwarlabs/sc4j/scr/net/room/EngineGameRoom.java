@@ -33,10 +33,10 @@ import java.util.function.IntSupplier;
  * a move to the observers into {@link RoomChange#observe()}, race and color requests into {@link RoomChange#faction} and
  * {@link RoomChange#color}, and the host's slot state changes and swaps into {@link RoomChange#slotState} and {@link RoomChange#swapSlots}.
  * <p>
- * The room's owner polls the lobby ({@link GameLobby#poll()}); the room's update ({@link #update()}) takes what the poll brought. A room guest
- * reads the room's lobby table from the map once it has it. The members that join and leave become notices, the chat lines of the lobby the
- * room's chat; a kick, a refused join, a map a guest cannot receive, a lost host and an unreachable peer become the lobby error, the
- * host's leave and the timeout.
+ * The room's owner polls the lobby ({@link GameLobby#poll()}) and then updates the room ({@link #update()}). A room guest reads the room's
+ * lobby table from the map once it has it. A member that joins or leaves adds a notice, a chat line of the lobby a chat line of the room; a
+ * kick, a refused join, a map a guest cannot receive, a lost host and an unreachable peer become the lobby error, the host's leave and the
+ * timeout.
  * <p>
  * The lobby's start begins the start countdown of the native lobby ({@link State#COUNTDOWN}): the room reaches {@link State#GAME}
  * {@value #COUNTDOWN_MILLISECONDS} ms on the room's clock after the first update that took the start.
@@ -105,7 +105,7 @@ public final class EngineGameRoom implements ScrGameRoom {
      */
     public static @NotNull EngineGameRoom createHost(@NotNull LobbyHost<?> lobby, @NotNull NetworkClock clock,
                                                      @NotNull ScrRoomTable table, @NotNull IntSupplier seedSource) {
-        return create(lobby, clock, lobby, null, seedSource, false, table);
+        return create(lobby, clock, lobby, null, false, seedSource, table);
     }
 
     /**
@@ -119,7 +119,7 @@ public final class EngineGameRoom implements ScrGameRoom {
      */
     public static @NotNull EngineGameRoom createGuest(@NotNull LobbyGuest<?> lobby, @NotNull NetworkClock clock,
                                                       @NotNull ScrLobbyMaps maps, boolean computersInHumanSlots) {
-        return create(lobby, clock, null, maps, () -> 0, computersInHumanSlots, ScrRoomTable.createUnknown(RoomGameOptions.MELEE));
+        return create(lobby, clock, null, maps, computersInHumanSlots, () -> 0, ScrRoomTable.createUnknown(RoomGameOptions.MELEE));
     }
 
     /**
@@ -127,9 +127,9 @@ public final class EngineGameRoom implements ScrGameRoom {
      */
     private static <A> @NotNull EngineGameRoom create(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock,
                                                       @Nullable LobbyHost<?> host, @Nullable ScrLobbyMaps maps,
-                                                      @NotNull IntSupplier seedSource, boolean computersInHumanSlots,
+                                                      boolean computersInHumanSlots, @NotNull IntSupplier seedSource,
                                                       @NotNull ScrRoomTable table) {
-        EngineGameRoom room = new EngineGameRoom(lobby, clock, host, maps, seedSource, computersInHumanSlots, table);
+        EngineGameRoom room = new EngineGameRoom(lobby, clock, host, maps, computersInHumanSlots, seedSource, table);
 
         lobby.addListener(new RoomListener<>(room));
 
@@ -191,7 +191,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
     private EngineGameRoom(@NotNull GameLobby<?> lobby, @NotNull NetworkClock clock,
                            @Nullable LobbyHost<?> host, @Nullable ScrLobbyMaps maps,
-                           @NotNull IntSupplier seedSource, boolean computersInHumanSlots,
+                           boolean computersInHumanSlots, @NotNull IntSupplier seedSource,
                            @NotNull ScrRoomTable table) {
         RoomState current = lobby.findRoom();
 
@@ -419,10 +419,10 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Checks whether the host has sent every change of the room slots to the other players. The start of the game can overtake a change that is
-     * not sent, and a player that did not receive its slot cannot start the game.
+     * Checks whether the host has sent every change of the room slots to the other players. The game can start before a pending change is sent,
+     * and a player that did not receive its slot cannot start the game.
      *
-     * @return {@code true} if no change of the room slots waits to be sent, {@code false} otherwise
+     * @return {@code true} if no change of the room slots is pending, {@code false} otherwise
      * @implSpec Always {@code true}: the engine's room sends the changes and the start in the order in which the host makes them.
      */
     @Override
@@ -681,8 +681,8 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Updates the room after its owner polled the lobby: takes the lobby's room, whose lobby table a guest reads once the map is here, the
-     * lobby's failure and a map the guest cannot receive, and runs the start countdown.
+     * Updates the room after its owner polled the lobby: reads the lobby's room, the lobby table of a guest once the map is here, the lobby's
+     * failure and a map the guest cannot receive, and runs the start countdown.
      */
     public void update() {
         this.updateRoom();
@@ -710,7 +710,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Takes the lobby's room: the guest's lobby table and the records.
+     * Reads the lobby's room: the guest's lobby table and the records.
      */
     private void updateRoom() {
         RoomState current = this.lobby.findRoom();

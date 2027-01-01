@@ -399,7 +399,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_change_with_every_write_of_the_regions_own_state() {
+    void contribute_state_hash_should_change_with_every_write_of_the_regions_own_state() {
         ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE);
 
         assertWriteChangesStateHash(space, IMAGE_ENTRY, WRITTEN_VALUE);
@@ -413,7 +413,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_be_equal_after_a_snapshot_read() throws IOException {
+    void contribute_state_hash_should_be_equal_after_a_snapshot_read() throws IOException {
         ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
         ClassicAddressSpace target = createSnapshotSpace(STAT_TEXT_FILE);
 
@@ -436,7 +436,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_be_equal_for_state_written_back_to_its_created_values() {
+    void contribute_state_hash_should_be_equal_for_state_written_back_to_its_created_values() {
         ClassicAddressSpace written = createSnapshotSpace(STAT_TEXT_FILE);
         ClassicAddressSpace created = createSnapshotSpace(STAT_TEXT_FILE);
 
@@ -451,7 +451,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_a_shadow_starts_from() {
+    void contribute_state_hash_should_leave_out_the_local_player_a_shadow_starts_from() {
         ClassicAddressSpace first = createSnapshotSpace(STAT_TEXT_FILE, LOCAL_PLAYER_ID);
         ClassicAddressSpace second = createSnapshotSpace(STAT_TEXT_FILE, OTHER_LOCAL_PLAYER_ID);
 
@@ -464,7 +464,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_be_equal_for_machines_with_other_local_players() {
+    void contribute_state_hash_should_be_equal_for_machines_with_other_local_players() {
         byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
         byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
         ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);

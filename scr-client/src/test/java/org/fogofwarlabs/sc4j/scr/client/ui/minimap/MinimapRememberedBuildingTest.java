@@ -29,7 +29,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
@@ -149,14 +148,6 @@ final class MinimapRememberedBuildingTest {
     }
 
     /**
-     * Lets the local view see a building on unseen tiles once and lose sight of it, which remembers the building.
-     */
-    private static void rememberBuilding(@NotNull Game game, @NotNull Unit building) {
-        building.requireSprite().setVisibilityFlags(LocalVision.ALL_PLAYERS);
-        game.getSpriteVisibility().update(building, game.getMap(), game.getLocalVision().getComparisonMask(), Integer.MAX_VALUE);
-    }
-
-    /**
      * Counts the remembered resources that the minimap shows in the resource colour.
      */
     private static int countResourceDots(@NotNull Game game, @NotNull MinimapImage image, @NotNull InterfaceAssets assets) {
@@ -225,7 +216,7 @@ final class MinimapRememberedBuildingTest {
 
                 Assertions.assertEquals(0, readDot(game, draw(game, assets), hatchery.getUnitId(), sprite), "the player has not seen the Hatchery");
 
-                rememberBuilding(game, hatchery);
+                ClientReplayScenario.rememberBuilding(game, hatchery);
 
                 expected = readDot(game, draw(game, assets), hatchery.getUnitId(), sprite);
 
@@ -285,7 +276,7 @@ final class MinimapRememberedBuildingTest {
             Unit hatchery = findHiddenHatchery(game);
             Sprite sprite = hatchery.requireSprite();
 
-            rememberBuilding(game, hatchery);
+            ClientReplayScenario.rememberBuilding(game, hatchery);
 
             Assertions.assertTrue(listRememberedBuildings(game).stream().anyMatch(entry -> entry.getSprite().getX() == sprite.getX() &&
                                                                                            entry.getSprite().getY() == sprite.getY()));

@@ -302,7 +302,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param map      the map
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException;
 
@@ -314,7 +315,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @param port     the game port
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 

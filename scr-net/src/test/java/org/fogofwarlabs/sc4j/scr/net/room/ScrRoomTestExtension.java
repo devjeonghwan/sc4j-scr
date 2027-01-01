@@ -51,7 +51,7 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * Creates the rules of the games of a network that run on the engine.
      *
      * @param session the Beacon.Link session of the network the client lists, hosts and joins its games on, or {@code null} for the local network
-     * @return the rules a test set for the session ({@link #setRules}), or {@code null} without some
+     * @return the rules a test set for the session ({@link #setRules}), or {@code null} if a test set none
      */
     @Override
     public @Nullable ScrNetworkRules createRules(@Nullable BeaconLinkSession session) {

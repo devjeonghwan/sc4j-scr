@@ -465,7 +465,7 @@ final class MapVisibilityTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_visibility_override_and_the_refresh_flags() throws IOException {
+    void contribute_state_hash_should_leave_out_the_visibility_override_and_the_refresh_flags() throws IOException {
         TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
         int[] localControls = new int[CONTROL_COUNT];
 
@@ -481,7 +481,7 @@ final class MapVisibilityTest {
     }
 
     @Test
-    void compute_state_hash_should_mix_the_display_byte_in_the_full_pass_only() throws IOException {
+    void contribute_state_hash_should_mix_the_display_byte_in_the_full_pass_only() throws IOException {
         TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
         int[] displayControls = new int[CONTROL_COUNT];
 

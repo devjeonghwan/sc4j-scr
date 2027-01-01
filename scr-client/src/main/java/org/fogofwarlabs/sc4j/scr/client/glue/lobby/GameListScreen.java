@@ -25,8 +25,7 @@ import java.util.Locale;
 
 /**
  * Lists the games of the local network (the LAN discovery), shows their advertised settings and follows game-join progress into the lobby. The
- * game of a {@link JoinLaunch} is joined as soon as it is listed.
- * Over Beacon.Link the rooms list on {@link RoomListScreen}.
+ * game of a {@link JoinLaunch} is joined as soon as it is listed. Over Beacon.Link the rooms list on {@link RoomListScreen}.
  */
 public final class GameListScreen extends GlueScreen {
     /**

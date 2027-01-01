@@ -398,7 +398,7 @@ final class UnitRegistryTest {
 
     @RequiresInstallation
     @Test
-    void compute_state_hash_should_leave_out_the_frame_duration() throws IOException {
+    void contribute_state_hash_should_leave_out_the_frame_duration() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
             Game game = Game.create(gameData, map, 0);

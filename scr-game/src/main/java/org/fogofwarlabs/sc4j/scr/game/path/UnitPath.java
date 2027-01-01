@@ -283,7 +283,7 @@ public final class UnitPath {
     }
 
     /**
-     * Adds the state written by {@link #writeSnapshot} to the state hash: the slot of the unit the workspace considers for collision
+     * Mixes the state written by {@link #writeSnapshot} into the state hash: the slot of the unit the workspace considers for collision
      * ({@code 0} for none), then the route request ({@link PathRequest#contributeStateHash}).
      *
      * @param hash the hash being computed

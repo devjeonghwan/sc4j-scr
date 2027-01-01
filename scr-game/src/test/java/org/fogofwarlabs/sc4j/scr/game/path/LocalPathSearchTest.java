@@ -195,7 +195,7 @@ final class LocalPathSearchTest {
      * An EUD write stores any band count and band record, and the snapshot writes the whole visited tables whatever their counts.
      */
     @Test
-    void compute_state_hash_should_cover_the_whole_visited_tables_whatever_their_counts() {
+    void contribute_state_hash_should_cover_the_whole_visited_tables_whatever_their_counts() {
         LocalPathSearch search = new LocalPathSearch();
         int[] boundaries = search.getVisitedBoundaries();
         long hash = StateHashTestUtils.compute(search::contributeStateHash);

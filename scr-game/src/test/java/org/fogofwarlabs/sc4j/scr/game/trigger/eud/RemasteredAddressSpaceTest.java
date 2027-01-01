@@ -81,6 +81,7 @@ final class RemasteredAddressSpaceTest {
         return new RemasteredAddressSpace(layout, List.of());
     }
 
+
     @ParameterizedTest
     @EnumSource(MemoryLayout.class)
     void the_zeroed_data_outside_the_trigger_globals_is_storage(@NotNull MemoryLayout layout) {

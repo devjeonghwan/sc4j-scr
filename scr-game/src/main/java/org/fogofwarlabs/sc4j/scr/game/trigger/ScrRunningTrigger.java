@@ -583,7 +583,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Adds what {@link #writeSnapshot} writes to the state hash: the definition of this execution, its execution state, the player it runs for,
+     * Mixes what {@link #writeSnapshot} writes into the state hash: the definition of this execution, its execution state, the player it runs for,
      * whether it keeps record bytes, whether a write changed them and the written record bytes. Kept record bytes that no write changed are the
      * bytes the definition was decoded from and add only their presence. The hash of the written record bytes is kept until the next write or
      * snapshot read.

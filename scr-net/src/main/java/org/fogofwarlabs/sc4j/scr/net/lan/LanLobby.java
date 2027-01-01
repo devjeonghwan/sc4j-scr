@@ -1782,10 +1782,10 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Checks whether the host has sent every change of the room slots to the other players. The start of the game can overtake a change that is
-     * not sent, and a player that did not receive its slot cannot start the game.
+     * Checks whether the host has sent every change of the room slots to the other players. The game can start before a pending change is sent,
+     * and a player that did not receive its slot cannot start the game.
      *
-     * @return {@code true} if no change of the room slots waits to be sent, {@code false} otherwise
+     * @return {@code true} if no change of the room slots is pending, {@code false} otherwise
      * @implSpec The start command is the first command of a turn, before the slot commands of the same turn ({@link #flushCommands}).
      */
     @Override

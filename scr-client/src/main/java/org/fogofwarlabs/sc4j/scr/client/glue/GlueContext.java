@@ -597,7 +597,7 @@ public final class GlueContext {
      *
      * @return the opened client
      * @throws IOException              if the network cannot be opened
-     * @throws IllegalArgumentException if the network does not take the name of the player
+     * @throws IllegalArgumentException if the network does not accept the name of the player
      */
     public @NotNull ScrRoomClient openLanClient() throws IOException {
         LanLaunch launch = this.lanLaunch;

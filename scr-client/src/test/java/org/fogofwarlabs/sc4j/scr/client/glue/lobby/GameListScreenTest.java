@@ -25,7 +25,11 @@ final class GameListScreenTest {
     private static final @NotNull List<@NotNull NetworkAddress> LOCAL_ADDRESSES = List.of(OWN_ADDRESS.withPort(NetworkAddress.ANY_PORT),
                                                                                           NETWORK_ADDRESS);
 
-    private final @NotNull SilentNetworkScenario network = new SilentNetworkScenario();
+    private final @NotNull SilentNetworkScenario network;
+
+    GameListScreenTest() {
+        this.network = new SilentNetworkScenario();
+    }
 
     @Test
     void select_address_should_give_a_game_of_this_machine_one_address_whatever_interface_found_it() {

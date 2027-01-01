@@ -392,11 +392,11 @@ public final class TriggerDefinition implements TriggerRecords {
 
 
     /**
-     * Adds every field of the definition to the state hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
+     * Mixes every field of the definition into the state hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
      * the execution of the record holds that bit ({@link ScrRunningTrigger#startedActions}), and a definition decoded from an exported record
      * carries the execution's bit.
      * <p>
-     * Adds the hash of the fields. The definition is immutable and keeps it from its first use.
+     * Mixes the hash of the fields. The definition is immutable and keeps it from its first use.
      *
      * @param hash the hash being computed
      */

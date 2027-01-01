@@ -265,9 +265,9 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the flagged link, owner and id shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero storage DWORDs; the sprites
+     * Mixes the flagged link, owner and id shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero storage DWORDs; the sprites
      * are the pool's. Their hash is computed again only after a write or a snapshot read.
      *
      * @param hash  the hash being computed

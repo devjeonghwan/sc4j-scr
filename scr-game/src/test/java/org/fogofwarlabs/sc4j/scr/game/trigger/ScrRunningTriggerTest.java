@@ -463,7 +463,7 @@ final class ScrRunningTriggerTest {
      * The snapshot writes the started bits of an execution apart from the record bytes, whose action flags may carry other started bits.
      */
     @Test
-    void compute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {
+    void contribute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {
         ScrRunningTrigger running = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
 
         running.startedActions = 1L << WAIT_ACTION;
@@ -495,7 +495,7 @@ final class ScrRunningTriggerTest {
     }
 
     @Test
-    void compute_state_hash_should_follow_the_written_record_bytes_and_the_player() throws IOException {
+    void contribute_state_hash_should_follow_the_written_record_bytes_and_the_player() throws IOException {
         ScrTriggerContext context = createContext(createPlayers(), OWNER);
         ScrRunningTrigger running = context.playerRecords[OWNER][0];
 

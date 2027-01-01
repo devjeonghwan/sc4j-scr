@@ -652,7 +652,7 @@ final class ProjectilePhaseTest {
     }
 
     @Test
-    void the_state_hash_should_follow_the_fields_of_a_bullet() {
+    void contribute_state_hash_should_follow_the_fields_of_a_bullet() {
         List<Consumer<ProjectilePhase.Bullet>> changes = List.of(
                 bullet -> bullet.orderState = DYING_STATE,
                 bullet -> bullet.remainingTime = 1,

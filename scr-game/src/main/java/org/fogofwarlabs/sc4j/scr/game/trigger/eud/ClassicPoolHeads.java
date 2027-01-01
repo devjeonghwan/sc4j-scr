@@ -145,9 +145,9 @@ public final class ClassicPoolHeads {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the head; the first head of a list also adds whether a write marked the list for commit.
+         * Mixes the head; the first head of a list also mixes whether a write marked the list for commit.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -321,6 +321,14 @@ public final class ClassicPoolHeads {
     }
 
     /**
+     * @return the head regions
+     */
+    public @NotNull List<ClassicRegion> getRegions() {
+        return this.regions;
+    }
+
+
+    /**
      * Sets the heads to the current free-list ends of the world's pools. Heads that were written are overwritten.
      *
      * @param world the world whose pools the heads were created for
@@ -337,14 +345,6 @@ public final class ClassicPoolHeads {
             list.modified    = false;
         }
     }
-
-    /**
-     * @return the head regions
-     */
-    public @NotNull List<ClassicRegion> getRegions() {
-        return this.regions;
-    }
-
 
     /**
      * Commits every list whose head a write modified.

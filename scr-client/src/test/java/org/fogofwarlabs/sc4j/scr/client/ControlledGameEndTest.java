@@ -133,11 +133,6 @@ final class ControlledGameEndTest {
         return session.getSimulation().computeTickHash();
     }
 
-    private static void pressEnter(@NotNull ClientSceneScenario scenario) {
-        scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
-        scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ENTER, 0));
-    }
-
     @Test
     void a_loaded_game_is_held_before_its_first_tick(@TempDir @NotNull Path directory) throws Exception {
         try (ClientSceneScenario scenario = openMelee(directory)) {
@@ -382,9 +377,9 @@ final class ControlledGameEndTest {
 
             scenario.advance(PLAYED_TICKS);
 
-            pressEnter(scenario);
+            scenario.pressKey(Key.ENTER);
             ("/seek " + SEEK_FRAME).codePoints().forEach(codePoint -> scenario.getClient().handleInput(InputEvent.createCharacterTyped(codePoint)));
-            pressEnter(scenario);
+            scenario.pressKey(Key.ENTER);
 
             scenario.runFrames(() -> scenario.getStage().getTick() == SEEK_FRAME);
 

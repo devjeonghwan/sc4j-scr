@@ -20,12 +20,12 @@ import java.util.Arrays;
  * Holds the colours a game is drawn with: the palette and the other tables of {@link ColorTable}, and the shown palette. A table of palette
  * indices gives a colour of the palette.
  * <p>
- * The palette changes only when it is loaded or written. The shown palette is the copy that the colour cycles change and that colours the palette
- * indices of the world. It takes the palette when the tables are loaded and when {@link #showPalette} is called, so a palette entry written in
- * between colours the interface at once and the world from the next copy on.
+ * The palette changes only when it is loaded or written. The shown palette is a copy of the palette that the colour cycles change; the world is
+ * drawn in its colours. The palette is copied when the tables are loaded and when {@link #showPalette} is called, so a written palette entry
+ * changes the interface immediately and the world after the next copy.
  * <p>
  * The colours are local state of the game that its frames may write: the state hash leaves them out and the local section of the game's snapshot
- * holds them ({@link #writeLocalSnapshot}). Drawing reads the colours when it draws; what it keeps of them follows the change counts.
+ * holds them ({@link #writeLocalSnapshot}). A drawing cache made from the colours is remade when the change counts differ.
  */
 public final class ColorTables implements LocalSnapshotContributor {
     /**
@@ -130,6 +130,10 @@ public final class ColorTables implements LocalSnapshotContributor {
         }
 
         return CYCLING_RANGES[tileset].clone();
+    }
+
+    private static byte @NotNull [] loadIndices(@NotNull ScrResourceProvider resources, @NotNull String path, int width, int height) throws IOException {
+        return IndexedPictureUtils.copyIndices(resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(path)), width, height);
     }
 
 
@@ -267,7 +271,7 @@ public final class ColorTables implements LocalSnapshotContributor {
     }
 
     /**
-     * Returns the colour of a text colour code. A code without a row of its own takes the first row.
+     * Returns the colour of a text colour code. A code without a row of its own has the colour of the first row.
      *
      * @param code the colour code
      * @return the packed opaque {@code 0xRRGGBBAA} colour
@@ -335,7 +339,8 @@ public final class ColorTables implements LocalSnapshotContributor {
     }
 
     /**
-     * Returns a channel of a shared colour. A channel without a number gives {@code 0}, an infinite one the largest finite value of its sign.
+     * Returns a channel of a shared colour. The value is {@code 0} for a channel that is not a number, and the largest finite value of the same
+     * sign for an infinite channel.
      *
      * @param color   the shared colour
      * @param channel {@link #RED}, {@link #GREEN}, {@link #BLUE} or {@link #ALPHA}
@@ -359,8 +364,8 @@ public final class ColorTables implements LocalSnapshotContributor {
 
     /**
      * Sets every table to its start values for a tileset: the palette and the palette index tables of the installation, the palette entries nearest
-     * to the interface colours ({@link #findNearestEntry}), and the tint entries and shared colours of a new game. The shown palette takes the
-     * loaded palette.
+     * to the interface colours ({@link #findNearestEntry}), and the tint entries and shared colours of a new game. The shown palette is
+     * set to the loaded palette.
      *
      * @param resources the resource provider of the installation
      * @param tileset   the map tileset index from {@code 0} through {@code 7}
@@ -415,11 +420,6 @@ public final class ColorTables implements LocalSnapshotContributor {
         for (int index = 0; index < PALETTE_ENTRIES; index++) {
             this.setShownPaletteDword(index, this.palette[index]);
         }
-    }
-
-    private static byte @NotNull [] loadIndices(@NotNull ScrResourceProvider resources, @NotNull String path,
-                                               int width, int height) throws IOException {
-        return IndexedPictureUtils.copyIndices(resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(path)), width, height);
     }
 
     private void resetConstantTables() {

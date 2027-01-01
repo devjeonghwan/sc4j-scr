@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names the StarCraft: Remastered programs whose memory a trigger can reach past its own tables ({@link RemasteredAddressSpace}), and gives the
- * places of that memory, the address arithmetic, the pointer size and the start values of the program.
+ * Names the StarCraft: Remastered programs whose memory a trigger can reach past its own tables ({@link RemasteredAddressSpace}), and provides
+ * the addresses of that memory, the address arithmetic, the pointer size and the start values of the program.
  * <p>
  * In the classic address space ({@link ClassicAddressSpace}) the wireframe buffers and the status panel table depend on the program.
  * <p>
@@ -22,7 +22,7 @@ public enum MemoryLayout {
         0xDBCB90L,
         0xBA9068L, 0xDCB608L, 0xDCB730L, 0xB95F40L, 0xDB20B8L, 0xB308A8L, 0xB3CA58L),
     /**
-     * The 64-bit program: addresses only go forward from a table.
+     * The 64-bit program: the index of a table element is read unsigned.
      */
     X64(Long.BYTES, -1L,
         0xE41400L, 0x138F934L,

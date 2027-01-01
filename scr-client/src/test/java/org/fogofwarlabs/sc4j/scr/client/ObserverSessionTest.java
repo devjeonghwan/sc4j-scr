@@ -30,7 +30,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -186,11 +185,11 @@ final class ObserverSessionTest {
             Unit geyser = findUnseenGeyser(game);
             int[] unremembered = drawDots(game, assets);
 
-            rememberBuilding(game, building);
+            ClientReplayScenario.rememberBuilding(game, building);
 
             Assertions.assertArrayEquals(unremembered, drawDots(game, assets), "the Command Center lies on unexplored tiles");
 
-            rememberBuilding(game, geyser);
+            ClientReplayScenario.rememberBuilding(game, geyser);
 
             int resourceColor = Integer.rotateRight(assets.getColorTables().getNearestColor(NearestColor.CYAN), Byte.SIZE);
 
@@ -212,14 +211,6 @@ final class ObserverSessionTest {
         }
 
         throw Exceptions.newAssertionError("The host has explored every Vespene Geyser.");
-    }
-
-    /**
-     * Lets the local view see a building on unseen tiles once and lose sight of it, which remembers the building.
-     */
-    private static void rememberBuilding(@NotNull Game game, @NotNull Unit building) {
-        building.requireSprite().setVisibilityFlags(LocalVision.ALL_PLAYERS);
-        game.getSpriteVisibility().update(building, game.getMap(), game.getLocalVision().getComparisonMask(), Integer.MAX_VALUE);
     }
 
     /**

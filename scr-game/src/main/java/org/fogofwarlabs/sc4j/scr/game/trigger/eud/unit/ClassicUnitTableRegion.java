@@ -585,9 +585,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero padding bytes;
+     * Mixes the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero padding bytes;
      * the units are the pool's. Their hash is computed again only after a write or a snapshot read.
      *
      * @param hash  the hash being computed

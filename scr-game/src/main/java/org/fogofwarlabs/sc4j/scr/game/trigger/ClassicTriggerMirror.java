@@ -272,7 +272,7 @@ final class ClassicTriggerMirror {
 
 
         /**
-         * Tells whether the running triggers hold the node's trigger at the node's position. A running trigger list emptied without the
+         * Returns whether the running triggers hold the node's trigger at the node's position. A running trigger list emptied without the
          * release of its classic list, or a node no release reaches, leaves the trigger only in the node.
          *
          * @param records the running triggers of every trigger player, or {@code null}
@@ -455,7 +455,7 @@ final class ClassicTriggerMirror {
     }
 
     /**
-     * Adds the values {@link #writeSnapshot} writes to the state hash: the heads, the base of the next node and the node count, then for every
+     * Mixes the values {@link #writeSnapshot} writes into the state hash: the heads, the base of the next node and the node count, then for every
      * node its base, the player and position of its running trigger, whether the running triggers still hold the trigger there
      * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution ({@link ScrRunningTrigger#contributeStateHash}), and its links.
      *
