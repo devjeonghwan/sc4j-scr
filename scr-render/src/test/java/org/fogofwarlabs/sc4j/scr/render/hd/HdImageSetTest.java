@@ -133,13 +133,43 @@ final class HdImageSetTest {
      * Draws a frame of override sheets that are not resident.
      */
     private static void drawSheets(@NotNull HdImageSet images, @NotNull List<@NotNull SpriteSheet> sheets) {
-        images.beginFrame(true, NO_BATCH);
+        images.beginFrame(NO_BATCH);
 
         for (SpriteSheet sheet : sheets) {
             Assertions.assertNull(images.acquireSheet(sheet));
         }
 
         images.endFrame();
+    }
+
+    /**
+     * Draws frames of one image until it is uploaded, in the last frame its lit or forward textures and then its diffuse layer.
+     *
+     * @param images       the images
+     * @param image        the image id
+     * @param beforeUpload runs before an upload during a frame
+     * @return the textures of the image
+     * @throws IOException if the image has no HD anim
+     */
+    private static @NotNull HdImageTextures drawImage(@NotNull HdImageSet images, int image, @NotNull Runnable beforeUpload) throws IOException {
+        long deadline = System.currentTimeMillis() + WAIT_MILLISECONDS;
+
+        while (true) {
+            images.beginFrame(beforeUpload);
+
+            try {
+                HdImageTextures textures = images.acquire(image);
+
+                if (textures != null && images.acquireDiffuse(image) != null) {
+                    return textures;
+                }
+            } finally {
+                images.endFrame();
+            }
+
+            Assertions.assertTrue(System.currentTimeMillis() < deadline, "the image is not uploaded in time");
+            Thread.yield();
+        }
     }
 
     private static void finishLoad(@NotNull HdImageSet images) {
@@ -170,16 +200,11 @@ final class HdImageSetTest {
                                                     true, device)) {
                 long budget = HD2_TEXTURE_BUDGET_MEGABYTES << MEGABYTE_SHIFT;
                 long largestResidentBytes = 0;
-                Runnable beforeUpload = () -> {
-                };
 
                 // One image per frame, its lit layers and then its diffuse layer: textures of older frames make room for the new ones.
                 for (int image = 0; image < ImagesDat.IMAGE_COUNT; image++) {
-                    images.beginFrame(false, beforeUpload);
-
                     try {
-                        images.acquire(image);
-                        images.acquireDiffuse(image);
+                        drawImage(images, image, NO_BATCH);
                     } catch (IOException exception) {
                         // An image without an HD anim uploads nothing.
                         continue;
@@ -212,13 +237,13 @@ final class HdImageSetTest {
             try (HdImageSet images = new HdImageSet(TestWorkUtils.getScope(), animations, false, device)) {
                 Assertions.assertNull(images.findLayout(MARINE_IMAGE));
 
-                images.beginFrame(false, flushes::incrementAndGet);
+                HdImageTextures forward = drawImage(images, MARINE_IMAGE, flushes::incrementAndGet);
+                int uploadFlushes = flushes.get();
 
-                HdImageTextures forward = images.acquire(MARINE_IMAGE);
+                images.beginFrame(flushes::incrementAndGet);
 
-                Assertions.assertNotNull(forward);
                 Assertions.assertSame(forward, images.acquire(MARINE_IMAGE));
-                Assertions.assertEquals(1, flushes.get());
+                Assertions.assertEquals(uploadFlushes, flushes.get(), "a resident image uploads nothing");
                 Assertions.assertSame(forward.layout, images.findLayout(MARINE_IMAGE));
 
                 HdImageTextures drawn = images.acquireSheet(override);
@@ -230,7 +255,7 @@ final class HdImageSetTest {
                     Assertions.assertTrue(System.currentTimeMillis() < deadline, "the override sheet is not uploaded in time");
                     Thread.sleep(1);
 
-                    images.beginFrame(false, flushes::incrementAndGet);
+                    images.beginFrame(flushes::incrementAndGet);
                     drawn = images.acquireSheet(override);
                     images.endFrame();
                 }
@@ -242,14 +267,7 @@ final class HdImageSetTest {
 
                 Assertions.assertEquals(0, device.getMemory().getTextureBytes(), "the other path's textures are released");
 
-                images.beginFrame(false, flushes::incrementAndGet);
-
-                HdImageTextures lit = images.acquire(MARINE_IMAGE);
-
-                images.endFrame();
-
-                Assertions.assertNotNull(lit);
-                Assertions.assertTrue(lit.lightingData);
+                Assertions.assertTrue(drawImage(images, MARINE_IMAGE, NO_BATCH).lightingData);
             }
 
             Assertions.assertEquals(0, device.getMemory().getTextureBytes(), "a closed set holds no textures");
@@ -279,9 +297,9 @@ final class HdImageSetTest {
                 Assertions.assertTrue(forwardBytes > 0);
                 Assertions.assertEquals(forwardBytes, device.getTextureBytes());
 
-                images.beginFrame(true, HdImageSetTest::failUpload);
+                images.beginFrame(HdImageSetTest::failUpload);
 
-                Assertions.assertNotNull(images.acquire(MARINE_IMAGE), "a loaded image is resident also while streaming");
+                Assertions.assertNotNull(images.acquire(MARINE_IMAGE), "a loaded image is resident");
 
                 images.endFrame();
                 images.startLoad();
@@ -295,7 +313,7 @@ final class HdImageSetTest {
 
                 finishLoad(images);
 
-                images.beginFrame(true, HdImageSetTest::failUpload);
+                images.beginFrame(HdImageSetTest::failUpload);
 
                 HdImageTextures lit = images.acquire(MARINE_IMAGE);
 
@@ -319,11 +337,9 @@ final class HdImageSetTest {
                 Assertions.assertEquals(0, images.getTextureBytes());
                 Assertions.assertEquals(0, device.getTextureBytes(), "a cancelled load holds no textures");
 
-                images.beginFrame(false, NO_BATCH);
+                drawImage(images, MARINE_IMAGE, NO_BATCH);
 
-                Assertions.assertNotNull(images.acquire(MARINE_IMAGE), "the set streams after a cancelled load");
-
-                images.endFrame();
+                Assertions.assertTrue(images.getTextureBytes() > 0, "the set uploads a drawn image after a cancelled load");
             }
         }
 

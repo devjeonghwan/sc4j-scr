@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
-import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
@@ -9,12 +9,12 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Adds one speed upgrade step ({@link Stat#TOP_SPEED}: the upgrade part of a unit's net speed modifier) when a unit type's speed upgrade applies:
- * the unit type's speed upgrade researched by the owner, the expansion BYTE of the game context for the Torrasque, and always for the heroes and
- * the Lurker with a fixed upgraded speed. The unit keeps the result as its speed upgrade status bit, which then drives its top speed,
+ * Adds one speed upgrade step ({@link ScrStats#SPEED_UPGRADE}: the upgrade part of a unit's net speed modifier) when a unit type's speed upgrade
+ * applies: the unit type's speed upgrade researched by the owner, the expansion BYTE of the game context for the Torrasque, and always for the
+ * heroes and the Lurker with a fixed upgraded speed. The unit keeps the result as its speed upgrade status bit, which then drives its top speed,
  * acceleration and turn rate; that bit stays unit state.
  */
-public final class ScrSpeedModifier extends ScrStatModifier {
+public final class ScrSpeedUpgradeModifier extends ScrStatModifier {
     /**
      * Returns the speed upgrade of a unit type.
      *
@@ -66,11 +66,11 @@ public final class ScrSpeedModifier extends ScrStatModifier {
     private final @NotNull Game game;
 
     /**
-     * Creates a {@link ScrSpeedModifier} instance for one game.
+     * Creates a {@link ScrSpeedUpgradeModifier} instance for one game.
      *
      * @param game the game whose upgrade levels the modifier reads
      */
-    public ScrSpeedModifier(@NotNull Game game) {
+    public ScrSpeedUpgradeModifier(@NotNull Game game) {
         this.game = game;
     }
 

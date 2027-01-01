@@ -197,7 +197,7 @@ try {
 | `sc-recorder` | frame recorder for StarCraft: Remastered (not in `scr.jar`) |
 | `mod.properties` | modules and compiler arguments of `scr.jar` |
 | `build-logic/` | Gradle conventions of this build and of patch mods (`org.fogofwarlabs.sc4j.scr.patch`) |
-| `docs/` | game memory for external programs, recorder file format, launcher art |
+| `docs/` | game memory for external programs, extension points, recorder file format, launcher art |
 | `licenses/` | third-party licence texts |
 
 ## Documentation
@@ -205,6 +205,7 @@ try {
 | Document | Topic |
 |---|---|
 | [Game memory for external programs](docs/control-memory.md) | addresses and rules of the script object `memory` |
+| [Extension points for variants](docs/extension-points.md) | interfaces that a mod built from the SC:R mod implements |
 | [Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md) | control port of the SC4J runtime |
 | [SCRECBIN format](docs/sc-recorder-format.md) | file format and capture of `sc-recorder` |
 | [Branding](docs/branding/README.md) | launcher icon and banners, PNG export |

@@ -25,8 +25,8 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
 import org.fogofwarlabs.sc4j.scr.game.extension.VirtualKeys;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -820,7 +820,7 @@ final class GameClientState implements ClientState {
 
     /**
      * Submits live-game text and sends discarded network text through chat, unless one of the game's plugins consumes the line
-     * ({@link ScrGamePlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
+     * ({@link ScrInputPlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
      * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link Main#switchRadioFreeZerg}).
      *
      * @param session the active session
@@ -829,7 +829,7 @@ final class GameClientState implements ClientState {
     private void submitGameText(@NotNull ClientSession session, @NotNull String line) {
         boolean consumed = false;
 
-        for (ScrGamePlugin plugin : session.getView().getGamePlugins()) {
+        for (ScrInputPlugin plugin : session.getView().getGamePlugins().getInputPlugins()) {
             if (plugin.onChatInput(line)) {
                 consumed = true;
                 break;
@@ -878,7 +878,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
+        ScrInputPlugin[] plugins = session.getView().getGamePlugins().getInputPlugins();
         boolean accelerator = triggerPaused ? GameAccelerators.find(GameAccelerators.Mode.POPUP, key, modifiers, false) != null
                                             : accelerators.isInterfaceAccelerator(key, modifiers);
 
@@ -906,7 +906,7 @@ final class GameClientState implements ClientState {
             return;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
+        ScrInputPlugin[] plugins = session.getView().getGamePlugins().getInputPlugins();
 
         if (plugins.length == 0) {
             return;
@@ -932,7 +932,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
+        ScrInputPlugin[] plugins = session.getView().getGamePlugins().getInputPlugins();
 
         if (plugins.length == 0) {
             return false;
@@ -963,7 +963,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ScrGamePlugin[] plugins = session.getView().getGamePlugins();
+        ScrInputPlugin[] plugins = session.getView().getGamePlugins().getInputPlugins();
 
         if (plugins.length == 0) {
             return false;
@@ -1711,7 +1711,8 @@ final class GameClientState implements ClientState {
                 if (waiting != null && waiting.getOpenDialog() != null && layer == waiting.getOpenDialog()) {
                     // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
                     if (this.main.session != null) {
-                        waiting.press(control, this.main.requireSession().getView().getGamePlugins(), this.main.getNetworkRequester());
+                        waiting.press(control, this.main.requireSession().getView().getGamePlugins().getWaitDialogPlugins(),
+                                      this.main.getNetworkRequester());
                     }
 
                     return true;

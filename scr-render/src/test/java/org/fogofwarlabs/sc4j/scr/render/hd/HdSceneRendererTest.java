@@ -524,6 +524,19 @@ final class HdSceneRendererTest {
         }
     }
 
+    /**
+     * Loads every image, so that a draw does not skip an image that is not uploaded yet.
+     */
+    private static void loadImages(@NotNull HdSceneRenderer scene) {
+        scene.startPreload(index -> TILE);
+
+        for (int step = 0; step < MAXIMUM_PRELOAD_STEPS && scene.isPreloading(); step++) {
+            scene.continuePreload(PRELOAD_BUDGET_NANOSECONDS);
+        }
+
+        Assertions.assertFalse(scene.isPreloading(), "the images are not loaded in time");
+    }
+
     private static void drawScene(@NotNull WorldRenderer world, @NotNull HdSceneRenderer scene, @NotNull Scene drawing) throws IOException {
         world.beginFrame(SIZE, SIZE, SIZE, SIZE, 0, 0, SCREEN_SCALE);
 
@@ -599,6 +612,8 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
+                    loadImages(scene);
+
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
                                                             renderer -> renderer.drawImage(ZEALOT, 0,
@@ -638,7 +653,6 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
-                    scene.setStreaming(true);
                     scene.startPreload(index -> TILE);
 
                     Assertions.assertTrue(scene.isPreloading());
@@ -684,6 +698,7 @@ final class HdSceneRendererTest {
 
                 try {
                     scene.setLightingEnabled(true);
+                    loadImages(scene);
 
                     for (int imageId : UNLIT_TEAM_COLOR_IMAGES) {
                         AnimFile animation = AnimFile.parse(storage.readFile(String.format(HD2_ANIMATION_PATH, imageId)));

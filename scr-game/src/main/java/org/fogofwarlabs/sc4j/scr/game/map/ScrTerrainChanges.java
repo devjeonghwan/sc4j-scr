@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -42,9 +45,10 @@ import java.util.List;
  * <p>
  * The changes are part of the simulation: every machine and every replay of a game applies the same tiles at the same place of the same frame, such
  * as the frame start of a simulation plugin ({@link org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin}). Tiles that are set and not
- * applied yet are in no state hash, state snapshot or saved game; a caller that keeps tiles over a frame saves them itself.
+ * applied yet are in no state hash, state snapshot or saved game of the game. A caller that keeps tiles over a frame writes and reads them with its
+ * own state ({@link #writeSnapshot}, {@link #readSnapshot}).
  */
-public final class ScrTerrainChanges {
+public final class ScrTerrainChanges implements SnapshotContributor {
     /**
      * The value of a tile without a change.
      */
@@ -94,6 +98,36 @@ public final class ScrTerrainChanges {
         return this.changeCount > 0;
     }
 
+    /**
+     * Returns the tile that a position of the map has after {@link #apply}: the tile that is set, otherwise the tile of the map, for a tile with
+     * creep the tile retained below it.
+     *
+     * @param tileX the horizontal coordinate in tiles
+     * @param tileY the vertical coordinate in tiles
+     * @return the tile WORD, the CV5 group shifted left by {@code 4} plus the tile's index in the group
+     * @throws IndexOutOfBoundsException if the coordinates are outside the map
+     */
+    public int getTile(int tileX, int tileY) {
+        int tileIndex = this.toTileIndex(tileX, tileY);
+        int[] changed = this.changedTiles;
+
+        if (changed != null && changed[tileIndex] != NO_CHANGE) {
+            return changed[tileIndex];
+        }
+
+        return this.game.getMap().getTerrainTileId(tileIndex);
+    }
+
+    private int toTileIndex(int tileX, int tileY) {
+        GameMap map = this.game.getMap();
+
+        if (tileX < 0 || tileX >= map.getWidth() || tileY < 0 || tileY >= map.getHeight()) {
+            throw Exceptions.newIndexOutOfBoundsException("The tile {0}, {1} is outside the map.", tileX, tileY);
+        }
+
+        return tileY * map.getWidth() + tileX;
+    }
+
 
     /**
      * Sets the new tile of a position of the map, which {@link #apply} applies.
@@ -106,11 +140,8 @@ public final class ScrTerrainChanges {
      * @throws IllegalStateException     if the map has no expanded terrain flags or overlays, or the tileset cannot be loaded
      */
     public void setTile(int tileX, int tileY, int tileId) {
+        int tileIndex = this.toTileIndex(tileX, tileY);
         GameMap map = this.game.getMap();
-
-        if (tileX < 0 || tileX >= map.getWidth() || tileY < 0 || tileY >= map.getHeight()) {
-            throw Exceptions.newIndexOutOfBoundsException("The tile {0}, {1} is outside the map.", tileX, tileY);
-        }
 
         if (!map.hasTileFlags() || !map.hasOverlayTiles()) {
             throw Exceptions.newIllegalStateException("The map tiles of a game without terrain flags do not change.");
@@ -128,8 +159,6 @@ public final class ScrTerrainChanges {
 
             this.changedTiles = changed;
         }
-
-        int tileIndex = tileY * map.getWidth() + tileX;
 
         if (changed[tileIndex] == NO_CHANGE) {
             this.changeCount++;
@@ -171,6 +200,48 @@ public final class ScrTerrainChanges {
         contours.copyFootprintControls(previous);
         paths.replaceTerrainContours(contours);
         this.updateUnits();
+    }
+
+    /**
+     * Writes the tiles that are set and not applied yet.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        int[] changed = this.changedTiles;
+
+        if (writer.writePresence(this.changeCount > 0 ? changed : null)) {
+            writer.writeInts(changed);
+        }
+    }
+
+    /**
+     * Reads the tiles that are set and not applied yet back, replacing the current ones.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit the map
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.changedTiles = null;
+        this.changeCount  = 0;
+
+        if (!reader.readBoolean()) {
+            return;
+        }
+
+        int[] changed = new int[this.game.getMap().getTileCount()];
+
+        reader.readInts(changed);
+
+        for (int tileId : changed) {
+            if (tileId != NO_CHANGE) {
+                this.changeCount++;
+            }
+        }
+
+        this.changedTiles = changed;
     }
 
     private void replaceTiles(int @NotNull [] changed, @NotNull GameMap map, @NotNull TerrainTileset terrain) {

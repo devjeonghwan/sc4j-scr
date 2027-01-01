@@ -107,7 +107,7 @@ public final class ScrWorldPass {
                 ScrGameView view = ScrWorldPass.this.context.getView();
                 IntUnaryOperator tileIds = view.createTileReader();
 
-                if (view.hasPlugins()) {
+                if (view.getGamePlugins().getTerrainPlugins().length != 0) {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds);
@@ -135,7 +135,7 @@ public final class ScrWorldPass {
             Context client = ScrWorldPass.this.context;
             ScrGameView view = client.getView();
 
-            if (!client.isPlaybackRequested() || !view.hasPlugins() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
+            if (!client.isPlaybackRequested() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
                 return;
             }
 

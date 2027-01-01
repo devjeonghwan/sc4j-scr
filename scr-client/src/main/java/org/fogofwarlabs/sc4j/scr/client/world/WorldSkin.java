@@ -128,7 +128,6 @@ public final class WorldSkin {
         try {
             scene.setLightingEnabled(lighting);
             scene.setLightingDebugView(Math.max(this.lightingDebugView, 0));
-            scene.setStreaming(true);
 
             scene.startPreload(tileIds);
         } catch (RuntimeException exception) {

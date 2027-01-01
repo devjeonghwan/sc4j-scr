@@ -54,25 +54,36 @@ public interface ScrSimulationExtension extends ScrRunListener {
      * An extension keeps a value for each unit in a column of the unit pool ({@link GameDefinition.Builder#addColumn}). The engine writes the
      * column to the state hash and to the game snapshot. The unit pool resets a column of {@link ColumnReset#ON_ALLOCATE} when it commits the
      * slot of a new unit, after the unit is initialized. While a unit is initialized its slot is not allocated and the column holds the values of
-     * the previous unit in the slot, so the extension reads the column only of an allocated slot. A saved game in the native layout does not hold
-     * the column; a layout of the extension writes and reads it ({@link #createSaveLayout}).
+     * the previous unit in the slot, so the extension reads the column only of an allocated slot and of a retired one, which is the slot of a dying
+     * unit. A saved game in the native layout does not hold the column; a layout of the extension writes and reads it ({@link #createSaveLayout}).
      * <p>
      * The systems, tick phases and pools of the SC:R simulation stay as registered; the extension adds its own. Two games of the same definition
      * run the same simulation, so what the extension adds is the same in every run of the mod.
      * <p>
-     * The SC:R simulation evaluates a stat modifier ({@link ContentRegistry#addModifier}, {@link StatModifier}) only in part:
+     * An extension changes a value of the units with a stat modifier ({@link ContentRegistry#addModifier}, {@link StatModifier}), which runs after
+     * the native rules of the value. The SC:R simulation evaluates these stats:
      * <ul>
-     *     <li>It evaluates {@link Stat#ARMOR}, {@link Stat#WEAPON_DAMAGE}, {@link Stat#WEAPON_RANGE}, {@link Stat#TARGET_ACQUISITION_RANGE},
-     *     {@link Stat#SIGHT_RANGE}, {@link ScrStats#SHIELD_ARMOR}, {@link ScrStats#MAXIMUM_ENERGY} and {@link ScrStats#HANGAR_CAPACITY}. The query
-     *     holds no unit ({@link StatQuery#findUnit()}).</li>
-     *     <li>{@link Stat#TOP_SPEED} and {@link Stat#WEAPON_COOLDOWN} are evaluated with the value {@code 0}, and a result above {@code 0}
-     *     applies the native speed or cooldown upgrade. A modifier that returns a positive value switches that upgrade on.</li>
-     *     <li>A modifier of any other stat, such as {@link Stat#HIT_POINTS} or {@link Stat#ACCELERATION}, has no effect.</li>
-     *     <li>No modifier is evaluated for an owner or a type the engine content does not have, which EUD triggers can write.</li>
+     *     <li>{@link Stat#HIT_POINTS}: the maximum hit points in {@code 1/256} points, wherever the game reads the maximum of a unit.</li>
+     *     <li>{@link Stat#TOP_SPEED}: a speed in {@code 1/256} pixels per frame after the speed upgrades, Stim Packs and Ensnare. It is the
+     *     {@code flingy.dat} top speed when the movement fields of the unit are recalculated, and the speed each iscript {@code move} instruction
+     *     gives a unit that its iscript moves, which also makes the top speed sampled from its Walking animation.</li>
+     *     <li>{@link Stat#ACCELERATION}: the {@code flingy.dat} acceleration after the same effects, a WORD, when the movement fields of the unit are
+     *     recalculated.</li>
+     *     <li>{@link Stat#WEAPON_RANGE}: the maximum range in pixels after the bonuses of the Bunker, the heroes and the range upgrades, compared
+     *     unsigned.</li>
+     *     <li>{@link Stat#ARMOR} and {@link ScrStats#SHIELD_ARMOR} in {@code 1/256} points, {@link Stat#SIGHT_RANGE} and
+     *     {@link Stat#TARGET_ACQUISITION_RANGE} in tiles, {@link ScrStats#MAXIMUM_ENERGY} in {@code 1/256} points except for a hero, and
+     *     {@link ScrStats#HANGAR_CAPACITY} for a type with a hangar.</li>
+     *     <li>{@link ScrStats#SPEED_UPGRADE} and {@link ScrStats#COOLDOWN_UPGRADE}: a result above {@code 0} gives the unit the native speed or
+     *     cooldown upgrade. They are evaluated for the unit types that have a speed upgrade or always move at their upgraded speed.</li>
+     *     <li>{@link Stat#WEAPON_DAMAGE}: the damage of a weapon for its owner, in whole points. The query names no unit and no unit type.</li>
      * </ul>
-     * The simulation plugin changes the range, the speed, the acceleration and the maximum hit points of a single unit
-     * ({@link ScrSimulationPlugin#adjustWeaponRange}, {@link ScrSimulationPlugin#adjustMovementSpeed},
-     * {@link ScrSimulationPlugin#adjustAcceleration}, {@link ScrSimulationPlugin#adjustMaximumHitPoints}).
+     * A modifier of any other engine stat, such as {@link Stat#WEAPON_COOLDOWN}, has no effect.
+     * <p>
+     * The query names the unit ({@link StatQuery#findUnit()}), except for the weapon damage. For a unit whose type or weapon the engine content does
+     * not have, or whose owner is no player of the game, which EUD triggers can write, the query names no unit type, a unit stat also no subject,
+     * and for such an owner the neutral player. A modifier runs several times a frame, and the interface also reads the maximum hit points for its
+     * display: it changes no state, allocates nothing and asks for no other stat.
      *
      * @param definition the open definition builder
      */

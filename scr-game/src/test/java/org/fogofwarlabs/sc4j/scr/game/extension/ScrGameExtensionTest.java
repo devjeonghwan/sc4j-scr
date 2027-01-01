@@ -124,7 +124,7 @@ final class ScrGameExtensionTest {
     }
 
     private static MemoryReadingPluginSource.@NotNull MemoryReadingPlugin findPlugin(@NotNull Game game) {
-        return (MemoryReadingPluginSource.MemoryReadingPlugin) game.getGamePlugins()[0];
+        return (MemoryReadingPluginSource.MemoryReadingPlugin) game.getGamePlugins().getPlugins()[0];
     }
 
     private static long computeStateHash(@NotNull ReplayRuntime runtime) {
@@ -141,8 +141,8 @@ final class ScrGameExtensionTest {
         List<List<Long>> actual = new ArrayList<>();
         long writes = MemoryReadingPluginSource.count(() -> actual.add(runStateHashes(resources, map, observed)));
 
-        Assertions.assertEquals(0, plain.getFirst().getGamePlugins().length);
-        Assertions.assertEquals(1, observed.getFirst().getGamePlugins().length);
+        Assertions.assertEquals(0, plain.getFirst().getGamePlugins().getPlugins().length);
+        Assertions.assertEquals(1, observed.getFirst().getGamePlugins().getPlugins().length);
         Assertions.assertTrue(writes > 0, "the map writes EUD memory");
         Assertions.assertEquals(FRAMES + 1, expected.size());
         Assertions.assertEquals(expected, actual.getFirst());

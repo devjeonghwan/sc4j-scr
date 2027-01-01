@@ -5,9 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
-import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrLocalClient;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,13 +89,13 @@ public final class TextGivingClientExtension implements ScrClientExtension, ScrS
      * <p>
      * Registers {@link #COMMAND_NAME}, which tells whether a game runs.
      *
-     * @param registry the slash commands of the client
-     * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
+     * @param registry    the slash commands of the client
+     * @param localClient supplies the local client of the running game, live or a replay, or {@code null} while none runs
      */
     @Override
-    public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
+    public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
         registry.register(ConsoleCommand.of(COMMAND_NAME, "", "tell whether a game runs")
-                                        .whenEmpty("tell whether a game runs", arguments -> game.get() == null ? NO_GAME_REPLY : GAME_REPLY));
+                                        .whenEmpty("tell whether a game runs", arguments -> localClient.get() == null ? NO_GAME_REPLY : GAME_REPLY));
     }
 
     /**

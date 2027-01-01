@@ -33,7 +33,8 @@ import java.util.function.IntUnaryOperator;
  * Draws HD or HD2 terrain, images and overlays into colour and effect targets, then resolves them into the world frame.
  * <p>
  * The optional deferred path adds lighting and bloom; terrain effects are drawn over masked terrain. Anim textures come from a shared or owned
- * {@link HdImageSet}. Preloading completes the image set and uploads map megatiles; otherwise images can stream and megatiles upload on first use.
+ * {@link HdImageSet}. Preloading completes the image set and uploads map megatiles; otherwise an image is drawn once it is prepared and
+ * uploaded, and megatiles upload on first use.
  */
 public final class HdSceneRenderer implements SceneRenderer {
     /**
@@ -527,7 +528,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private int lightingDebugView;
     private boolean smoothTurning;
     private boolean environmentEffects;
-    private boolean streaming;
 
     /**
      * The scene time of the drawn frame in milliseconds, which the terrain effect animates by ({@link #setSceneTime}).
@@ -734,7 +734,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.lightingDebugView  = 0;
         this.smoothTurning      = true;
         this.environmentEffects = true;
-        this.streaming          = false;
 
         this.sceneTime           = 0L;
         this.imageOverlayOffsets = null;
@@ -1063,16 +1062,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         if (this.lighting != null) {
             this.lighting.setDebugView(view);
         }
-    }
-
-    /**
-     * Sets whether new HD images use background preparation and a bounded upload time per frame. An image is skipped until ready; disabling
-     * streaming makes its first draw wait for preparation.
-     *
-     * @param streaming {@code true} to stream, {@code false} to wait
-     */
-    public void setStreaming(boolean streaming) {
-        this.streaming = streaming;
     }
 
 
@@ -2782,7 +2771,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.sceneActive = true;
 
-        this.imageSet.beginFrame(this.streaming, this.imageUploadPreparation);
+        this.imageSet.beginFrame(this.imageUploadPreparation);
 
         this.fogRequested = false;
 

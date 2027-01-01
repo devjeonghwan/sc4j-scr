@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 /**
- * A key press or release of the local player that a game plugin sees ({@link ScrGamePlugin#onKeyInput}). The key is named by its Windows
+ * A key press or release of the local player that a game plugin sees ({@link ScrInputPlugin#onKeyInput}). The key is named by its Windows
  * virtual-key code ({@link VirtualKeys}), the code the native game's key states use: both Shift, Control and Alt keys share their generic codes
  * ({@link VirtualKeys#SHIFT}, {@link VirtualKeys#CONTROL}, {@link VirtualKeys#MENU}) and keypad Enter shares the Return code
  * ({@link VirtualKeys#RETURN}).

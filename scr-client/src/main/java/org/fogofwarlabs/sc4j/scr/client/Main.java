@@ -823,7 +823,7 @@ public final class Main implements PresentationSink {
 
     /**
      * Finds the game message of an executed pause or resume that a game's plugins show instead of the native one
-     * ({@link ScrGamePlugin#findPauseNoticeText}).
+     * ({@link ScrMessagePlugin#findPauseNoticeText}).
      *
      * @param plugins the game's plugins
      * @param notice  the executed pause or resume
@@ -831,9 +831,9 @@ public final class Main implements PresentationSink {
      * @param target  the text language of the client
      * @return the first plugin's message in extension order, or {@code null} for the native one
      */
-    static @Nullable String findPauseNoticeText(@NotNull ScrGamePlugin @NotNull [] plugins, @NotNull PauseNotice notice, @NotNull String name,
+    static @Nullable String findPauseNoticeText(@NotNull ScrMessagePlugin @NotNull [] plugins, @NotNull PauseNotice notice, @NotNull String name,
                                                 @NotNull Locale target) {
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrMessagePlugin plugin : plugins) {
             String text = plugin.findPauseNoticeText(notice, name, target);
 
             if (text != null) {
@@ -846,13 +846,13 @@ public final class Main implements PresentationSink {
 
     /**
      * Tells whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
-     * where it is ({@link ScrGamePlugin#isPointerRecentredAtUnpause}).
+     * where it is ({@link ScrInputPlugin#isPointerRecentredAtUnpause}).
      *
      * @param plugins the game's plugins
      * @return {@code true} if every plugin lets the pointer move, {@code false} otherwise
      */
-    static boolean isPointerRecentredAtUnpause(@NotNull ScrGamePlugin @NotNull [] plugins) {
-        for (ScrGamePlugin plugin : plugins) {
+    static boolean isPointerRecentredAtUnpause(@NotNull ScrInputPlugin @NotNull [] plugins) {
+        for (ScrInputPlugin plugin : plugins) {
             if (!plugin.isPointerRecentredAtUnpause()) {
                 return false;
             }
@@ -6439,7 +6439,7 @@ public final class Main implements PresentationSink {
                                         })
                                         .availability("live games with the game console.")
                                         .example("/uihotkey b"));
-        ScrClientExtensionUtils.registerCommands(registry, () -> this.session == null ? null : this.session.getPresentation());
+        ScrClientExtensionUtils.registerCommands(registry, () -> this.session == null ? null : this.session.getPresentation().getInterfaceLink());
 
         return registry;
     }
@@ -7344,7 +7344,7 @@ public final class Main implements PresentationSink {
             case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
             case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
             case TriggerEvents.GAME_PAUSE -> {
-                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getGamePlugins())) {
+                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getGamePlugins().getInputPlugins())) {
                     this.moveMouseToSurface(this.gameViewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
@@ -7960,7 +7960,7 @@ public final class Main implements PresentationSink {
         }
 
         String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-        String text = findPauseNoticeText(this.requireSession().getView().getGamePlugins(), notice, name,
+        String text = findPauseNoticeText(this.requireSession().getView().getGamePlugins().getMessagePlugins(), notice, name,
                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
         if (text == null) {
@@ -8792,7 +8792,7 @@ public final class Main implements PresentationSink {
 
         if (wait != null) {
             List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
-                                                                          this.requireSession().getView().getGamePlugins(),
+                                                                          this.requireSession().getView().getGamePlugins().getWaitDialogPlugins(),
                                                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             wait.update(this.requireSession().getNetworkWaitCountdown(), this.requireSession().canDropNetworkWaitingPlayers(), waitingLines,
@@ -9224,7 +9224,7 @@ public final class Main implements PresentationSink {
     public void framePlayed(int frame) {
         ScrGameView view = this.requireSession().getView();
 
-        for (ScrGamePlugin plugin : view.getGamePlugins()) {
+        for (ScrGamePlugin plugin : view.getGamePlugins().getPlugins()) {
             plugin.onFramePlayed(frame);
         }
     }

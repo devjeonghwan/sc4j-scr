@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.function.Executable;
@@ -36,10 +35,10 @@ import java.util.function.ToIntFunction;
  * ({@link #record}).
  * <p>
  * The plugin keeps the scenarios, map MPQ archives, replay sections and saved games its games were created with and the events, mod commands and
- * frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
- * recording's replay section in its game, and allows a save and a replay as the recording says. It counts its frame starts and writes the count
- * with the game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live game and the
- * saved-game layout as the recording says.
+ * frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide, sets the recording's replay section in
+ * its game, and allows a save and a replay as the recording says. It counts its frame starts and writes the count with the game snapshot while the
+ * recording gives it a snapshot form. The extension also creates the pause rule of a live game and the saved-game
+ * layout as the recording says.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -68,7 +67,6 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         private @Nullable ToIntFunction<Game> frameProbe;
         private @Nullable Consumer<SimulationDecision> decider;
-        private @Nullable ScrSimulationPlugin adjuster;
 
         private @Nullable String replaySectionTag;
         private byte @Nullable [] writtenReplaySection;
@@ -82,8 +80,8 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private @Nullable SaveLayout saveLayout;
 
         /**
-         * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster, a replay section tag, a pause rule or a saved-game
-         * layout, which creates plugins that allow a save and a replay and have no snapshot form.
+         * Creates a {@link Recording} instance without a frame probe, a decider, a replay section tag, a pause rule or a saved-game layout,
+         * which creates plugins that allow a save and a replay and have no snapshot form.
          */
         public Recording() {
             this.scenarios       = new ArrayList<>();
@@ -103,7 +101,6 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
             this.frameProbe = null;
             this.decider    = null;
-            this.adjuster   = null;
 
             this.replaySectionTag     = null;
             this.writtenReplaySection = null;
@@ -228,15 +225,6 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * Sets the plugin whose adjustments the recording's plugins return.
-         *
-         * @param adjuster the adjuster, or {@code null} to leave every value unchanged
-         */
-        public void setAdjuster(@Nullable ScrSimulationPlugin adjuster) {
-            this.adjuster = adjuster;
-        }
-
-        /**
          * Sets the replay section the plugins read from their game's setup when they are created and the data they then set as their game's
          * replay section of the tag.
          *
@@ -297,7 +285,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
     }
 
     /**
-     * The plugin of a recording's game: it records what it receives into the recording, decides, adjusts and answers as the recording says, and
+     * The plugin of a recording's game: it records what it receives into the recording, decides and answers as the recording says, and
      * counts its frame starts, which it writes with the game snapshot while the recording gives it a snapshot form
      * ({@link Recording#setSnapshotForm}).
      */
@@ -362,63 +350,6 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             if (decider != null) {
                 decider.accept(decision);
             }
-        }
-
-        /**
-         * Adjusts the maximum range of a unit's weapon after the native bonuses, wherever the simulation reads the range.
-         *
-         * @param unit   the attacking unit or turret
-         * @param weapon the weapons.dat entry
-         * @param range  the range in pixels
-         * @return the range in pixels, compared unsigned
-         */
-        @Override
-        public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
-            ScrSimulationPlugin adjuster = this.recording.adjuster;
-
-            return adjuster != null ? adjuster.adjustWeaponRange(unit, weapon, range) : range;
-        }
-
-        /**
-         * Adjusts a movement speed of a unit after its speed modifiers.
-         *
-         * @param unit  the unit
-         * @param speed the speed in {@code 1/256} pixels per frame
-         * @return the speed in {@code 1/256} pixels per frame
-         */
-        @Override
-        public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
-            ScrSimulationPlugin adjuster = this.recording.adjuster;
-
-            return adjuster != null ? adjuster.adjustMovementSpeed(unit, speed) : speed;
-        }
-
-        /**
-         * Adjusts the acceleration of a unit after its speed modifiers, when the unit's movement fields are recalculated.
-         *
-         * @param unit         the unit
-         * @param acceleration the {@code flingy.dat} acceleration after the speed modifiers
-         * @return the acceleration, a WORD
-         */
-        @Override
-        public int adjustAcceleration(@NotNull Unit unit, int acceleration) {
-            ScrSimulationPlugin adjuster = this.recording.adjuster;
-
-            return adjuster != null ? adjuster.adjustAcceleration(unit, acceleration) : acceleration;
-        }
-
-        /**
-         * Adjusts the maximum hit points of a unit, wherever the game reads the maximum of a unit.
-         *
-         * @param unit             the unit
-         * @param maximumHitPoints the {@code units.dat} hit points of the unit's type in {@code 1/256} points
-         * @return the maximum hit points in {@code 1/256} points
-         */
-        @Override
-        public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
-            ScrSimulationPlugin adjuster = this.recording.adjuster;
-
-            return adjuster != null ? adjuster.adjustMaximumHitPoints(unit, maximumHitPoints) : maximumHitPoints;
         }
 
         /**
@@ -495,7 +426,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         @Override
         public void close() {
-            this.recording.closedPluginCounts.add(this.game.getGamePlugins().length);
+            this.recording.closedPluginCounts.add(this.game.getGamePlugins().getPlugins().length);
         }
     }
 

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
@@ -900,10 +901,41 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Applies the modifiers of a stat to a value ({@link ScrStatModifiers#apply}): through the engine rules for a player slot and entries that
-     * name content types, otherwise the SC:R effect on the native values, because the owners and type entries of the SC:R simulation may lie
-     * past the player slots and the DAT tables (values EUD wrote). A stat without an SC:R effect, and every stat before the game attaches, keeps
-     * the value.
+     * Applies the modifiers of a unit stat to a value of a unit ({@link ScrStatModifiers#apply(Stat, Unit, int)}): those of the SC:R simulation and
+     * those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat  the stat
+     * @param unit  the unit
+     * @param value the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<UnitType> stat, @NotNull Unit unit, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a weapon stat to a value of a unit's weapon ({@link ScrStatModifiers#apply(Stat, Unit, int, int)}): those of the SC:R
+     * simulation and those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat            the stat
+     * @param unit            the unit that has the weapon
+     * @param weaponTypeIndex the {@code weapons.dat} entry of the weapon
+     * @param value           the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<WeaponType> stat, @NotNull Unit unit, int weaponTypeIndex, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, weaponTypeIndex, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a stat to a value of a type without a unit ({@link ScrStatModifiers#apply(Stat, int, int, int, int)}): through the
+     * engine rules for a player slot and entries that name content types, otherwise the SC:R effect on the native values, because the owners and
+     * type entries of the SC:R simulation may lie past the player slots and the DAT tables (values EUD wrote). Every stat before the game attaches
+     * keeps the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
@@ -1832,6 +1864,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * @return the local client of this game as the extensions of the mod read it
+     */
+    public @NotNull ScrLocalClient getLocalClient() {
+        return this.interfaceLink;
+    }
+
+    /**
      * @return the behavior of every order id, created with the game; the order types' behaviors are registered in a frozen engine order registry
      */
     public @NotNull ScrOrderBehaviors getOrderBehaviors() {
@@ -1853,9 +1892,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the plugins of the running mod's game extensions in extension order ({@link ScrGamePluginSystem#getPlugins()}), empty without any and after the game closes
+     * @return the plugins of the running mod's game extensions ({@link ScrGamePluginSystem#getPlugins()}), none if no
+     *         extension created one and after the game closes
      */
-    public @NotNull ScrGamePlugin @NotNull [] getGamePlugins() {
+    public @NotNull ScrGamePlugins getGamePlugins() {
         return this.pluginSystem.getPlugins();
     }
 

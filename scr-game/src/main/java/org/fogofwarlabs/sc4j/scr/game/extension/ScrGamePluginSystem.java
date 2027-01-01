@@ -32,8 +32,6 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     public static final @NotNull SystemKey<ScrGamePluginSystem> KEY = SystemKey.of("scr-game-plugins", ScrGamePluginSystem.class);
 
-    private static final @NotNull ScrGamePlugin @NotNull [] NO_PLUGINS = new ScrGamePlugin[0];
-
     /**
      * Returns the part of the game snapshot a game plugin writes and reads.
      *
@@ -57,7 +55,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
 
     private final @NotNull Game game;
 
-    private @NotNull ScrGamePlugin @NotNull [] plugins;
+    private @NotNull ScrGamePlugins plugins;
 
     /**
      * Creates a {@link ScrGamePluginSystem} instance without plugins, which the system creates when it attaches.
@@ -67,13 +65,13 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
     public ScrGamePluginSystem(@NotNull Game game) {
         this.game = game;
 
-        this.plugins = NO_PLUGINS;
+        this.plugins = ScrGamePlugins.NONE;
     }
 
     /**
-     * @return the plugins in extension order, empty without any, before the system attaches and after it closes; the array is shared and must not be changed
+     * @return the plugins, none if no extension created one, before the system attaches and after it closes
      */
-    public @NotNull ScrGamePlugin @NotNull [] getPlugins() {
+    public @NotNull ScrGamePlugins getPlugins() {
         return this.plugins;
     }
 
@@ -102,7 +100,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public boolean canSnapshot() {
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (contributor != null && !contributor.canSnapshot()) {
@@ -127,7 +125,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public boolean canCaptureConcurrently() {
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             if (!SnapshotContributor.isConcurrentCaptureReady(plugin)) {
                 return false;
             }
@@ -145,9 +143,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.plugins.length);
+        writer.writeInt(this.plugins.getPlugins().length);
 
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (writer.writePresence(contributor)) {
@@ -164,9 +162,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.plugins.length);
+        reader.readLength(this.plugins.getPlugins().length);
 
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (reader.readPresence(contributor, "game plugin state")) {
@@ -184,9 +182,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.plugins.length);
+        writer.writeInt(this.plugins.getPlugins().length);
 
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
 
             if (writer.writePresence(contributor)) {
@@ -203,9 +201,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.plugins.length);
+        reader.readLength(this.plugins.getPlugins().length);
 
-        for (ScrGamePlugin plugin : this.plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
 
             if (reader.readPresence(contributor, "game plugin local state")) {
@@ -225,9 +223,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void close() {
-        List<ScrGamePlugin> closed = List.of(this.plugins);
+        List<ScrGamePlugin> closed = List.of(this.plugins.getPlugins());
 
-        this.plugins = NO_PLUGINS;
+        this.plugins = ScrGamePlugins.NONE;
 
         ScrPluginUtils.closeAll(closed, ScrGamePlugin::close);
     }
