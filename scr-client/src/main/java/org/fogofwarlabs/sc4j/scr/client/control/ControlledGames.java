@@ -27,7 +27,7 @@ public final class ControlledGames implements ClientGameListener {
 
         // Split the time of a longer tick into several passes: a pass of the client runs a limited number of interface ticks.
         control.getSimulationControl().setMaximumFrameTime(GameSpeed.FASTEST_DURATION);
-        control.addConsoleApi(new ScrControlApi(games));
+        control.addConsoleApi(new ScrControlApi(games, control.getSimulationControl()));
 
         return games;
     }

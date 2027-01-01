@@ -22,7 +22,18 @@ public final class ClassicMemoryRefusalException extends RuntimeException {
      * @param address the classic address of the first byte that was not written
      */
     ClassicMemoryRefusalException(@NotNull ClassicMemoryRefusal refusal, int address) {
-        super(refusal.createMessage(address));
+        this(refusal, address, refusal.createMessage(address));
+    }
+
+    /**
+     * Creates a {@link ClassicMemoryRefusalException} instance with the given message.
+     *
+     * @param refusal the reason
+     * @param address the classic address of the first byte that was not written
+     * @param message the message
+     */
+    public ClassicMemoryRefusalException(@NotNull ClassicMemoryRefusal refusal, int address, @NotNull String message) {
+        super(message);
 
         this.refusal = refusal;
         this.address = address;

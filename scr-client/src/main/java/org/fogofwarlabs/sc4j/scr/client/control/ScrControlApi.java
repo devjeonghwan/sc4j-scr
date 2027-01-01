@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptFunction;
 import org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
@@ -228,41 +229,19 @@ final class ScrControlApi implements ScriptConsoleApi {
         return memory.find(pattern, from, to);
     }
 
-    /**
-     * Writes a signed or unsigned DWORD at an address.
-     */
-    private static void writeMemory(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
-        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - Integer.BYTES);
-        int value = (int) readInteger(call, 1, "value", Integer.MIN_VALUE, MAXIMUM_DWORD);
-
-        session.writeMemory((int) address, ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array());
-    }
-
-    /**
-     * Writes bytes, which the call has as Base64, at an address.
-     */
-    private static void writeMemoryBytes(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
-        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - 1);
-        byte[] bytes = Base64.getDecoder().decode(call.getString(1));
-        long maximum = Math.min(MAXIMUM_LENGTH, ADDRESS_END - address);
-
-        if (bytes.length == 0 || bytes.length > maximum) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'bytes' must have 1 to {0} bytes.", maximum));
-        }
-
-        session.writeMemory((int) address, bytes);
-    }
-
 
     private final @NotNull ControlledGames games;
+    private final @NotNull SimulationControl simulation;
 
     /**
      * Creates a {@link ScrControlApi} instance.
      *
-     * @param games the games of the client, which give the sessions that the functions use
+     * @param games      the games of the client, which give the sessions that the functions use
+     * @param simulation the control of the ticks of the shown game
      */
-    ScrControlApi(@NotNull ControlledGames games) {
-        this.games = games;
+    ScrControlApi(@NotNull ControlledGames games, @NotNull SimulationControl simulation) {
+        this.games      = games;
+        this.simulation = simulation;
     }
 
 
@@ -277,8 +256,8 @@ final class ScrControlApi implements ScriptConsoleApi {
                   .defineFunction("read", 1, this.createMemoryFunction(ScrControlApi::readMemory))
                   .defineFunction("readBytes", 2, this.createMemoryFunction(ScrControlApi::readMemoryBytes))
                   .defineFunction("find", 3, this.createMemoryFunction(ScrControlApi::findMemory))
-                  .defineFunction("write", 2, this.createWriteFunction(ScrControlApi::writeMemory))
-                  .defineFunction("writeBytes", 2, this.createWriteFunction(ScrControlApi::writeMemoryBytes));
+                  .defineFunction("write", 2, this.createWriteFunction(this::writeMemory))
+                  .defineFunction("writeBytes", 2, this.createWriteFunction(this::writeMemoryBytes));
 
         definition.createNamespace("view")
                   .defineFunction("centerOn", 2, this.createViewFunction((x, y, camera) -> {
@@ -331,6 +310,43 @@ final class ScrControlApi implements ScriptConsoleApi {
 
             return null;
         };
+    }
+
+    /**
+     * Writes a signed or unsigned DWORD at an address.
+     */
+    private void writeMemory(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - Integer.BYTES);
+        int value = (int) readInteger(call, 1, "value", Integer.MIN_VALUE, MAXIMUM_DWORD);
+
+        this.writeMemory(session, (int) address, ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array());
+    }
+
+    /**
+     * Writes bytes into the memory of a session. A write into a network game is refused unless the game is held and no advance runs.
+     */
+    private void writeMemory(@NotNull ClientSession session, int address, byte @NotNull [] bytes) {
+        if (session.isNetworkGame() && this.simulation.getState() != SimulationControl.State.HELD) {
+            throw new ClassicMemoryRefusalException(ClassicMemoryRefusal.GAME_NOT_WRITABLE, address,
+                                                    "A network game can be written only while it is held and no advance runs.");
+        }
+
+        session.writeMemory(address, bytes);
+    }
+
+    /**
+     * Writes bytes, which the call has as Base64, at an address.
+     */
+    private void writeMemoryBytes(@NotNull ScriptCall call, @NotNull ClientSession session) throws ScriptException {
+        long address = readInteger(call, 0, ScrSimulationEndUtils.ADDRESS_DETAIL, 0, ADDRESS_END - 1);
+        byte[] bytes = Base64.getDecoder().decode(call.getString(1));
+        long maximum = Math.min(MAXIMUM_LENGTH, ADDRESS_END - address);
+
+        if (bytes.length == 0 || bytes.length > maximum) {
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'bytes' must have 1 to {0} bytes.", maximum));
+        }
+
+        this.writeMemory(session, (int) address, bytes);
     }
 
     private @NotNull ScriptFunction createViewFunction(@NotNull ViewFunction function) {

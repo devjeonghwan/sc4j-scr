@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
+import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -26,6 +28,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -44,7 +49,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -55,8 +62,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Plays LAN games of two headless SC:R clients over an in-memory network, with a control on both clients or on one of them, and verifies the hold
- * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the events of the stage, the outcome boxes and the leave
- * of a client that closes in the lobby.
+ * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the writes into the memory of the held games, the events
+ * of the stage, the outcome boxes and the leave of a client that closes in the lobby.
  */
 @RequiresInstallation
 final class ControlledLanGameTest {
@@ -90,6 +97,12 @@ final class ControlledLanGameTest {
     private static final int UNREACHED_TICKS = 1_000;
 
     private static final int CHANGED_MINERALS = 1_000;
+
+    private static final int MINERALS_ADDRESS = 0x57F0F0;
+    private static final int FIRST_UNIT_ADDRESS = 0x628430;
+    private static final int HIT_POINTS_FIELD = 0x08;
+    private static final int WRITTEN_MINERALS = 4_321;
+    private static final int WRITTEN_HIT_POINTS = 7 * 256;
 
     /**
      * Sends and receives on an endpoint of the shared network, one thread at a time: the clients keep their connections on threads of their own.
@@ -391,6 +404,35 @@ final class ControlledLanGameTest {
         Assertions.assertEquals(CommandInput.Result.COMMAND, world.getCommandInput().select(unit));
     }
 
+    private static int readDword(@NotNull ClientSession session, int address) {
+        ClassicMemoryReader memory = session.getView().getMemoryView();
+        byte[] bytes = new byte[Integer.BYTES];
+
+        Assertions.assertEquals(bytes.length, memory.read(address, bytes, 0, bytes.length));
+
+        return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
+    }
+
+    private static void writeDword(@NotNull ClientSession session, int address, int value) {
+        session.writeMemory(address, ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array());
+    }
+
+    /**
+     * Writes the minerals of the first player and the hit points of the first active unit.
+     */
+    private static void writeValues(@NotNull ClientSession session, int minerals, int hitPoints) {
+        writeDword(session, MINERALS_ADDRESS, minerals);
+        writeDword(session, readDword(session, FIRST_UNIT_ADDRESS) + HIT_POINTS_FIELD, hitPoints);
+    }
+
+    /**
+     * Writes the minerals with a script and returns {@code written}, or the code and the address of the error.
+     */
+    private static @NotNull String evaluateWrite(@NotNull DevToolsClientScenario program) {
+        return (String) program.evaluateValue("(() => { try { memory.write(" + MINERALS_ADDRESS + ", " + WRITTEN_MINERALS + "); return 'written'; } " +
+                                              "catch (error) { return error.code + ' ' + error.address; } })()").get("value");
+    }
+
 
     private final @NotNull InMemoryDatagramNetwork network;
     private final @NotNull List<@NotNull Machine> machines;
@@ -519,6 +561,106 @@ final class ControlledLanGameTest {
     }
 
     @Test
+    void equal_writes_at_the_same_tick_keep_the_games_of_both_clients_equal(@TempDir @NotNull Path folder) throws Exception {
+        this.open(folder, "host", true);
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+
+        int lastTick = 0;
+
+        // Write before the first tick and after several ticks, each time other values.
+        for (int tick : new int[]{FIRST_TICKS, SECOND_TICKS, LAST_TICKS}) {
+            for (Machine machine : this.machines) {
+                writeValues(machine.requireSession(), WRITTEN_MINERALS + lastTick, WRITTEN_HIT_POINTS + lastTick);
+                Assertions.assertEquals(WRITTEN_MINERALS + lastTick, readDword(machine.requireSession(), MINERALS_ADDRESS), machine.name);
+            }
+
+            this.advanceTo(tick);
+
+            lastTick = tick;
+        }
+
+        for (Machine machine : this.machines) {
+            Assertions.assertEquals(List.of(), machine.events.desyncCounts, machine.name);
+            Assertions.assertEquals(List.of(), machine.events.endReasons, machine.name);
+        }
+    }
+
+    @Test
+    void a_write_on_one_client_is_reported_as_a_desync(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+        this.advanceTo(FIRST_TICKS);
+
+        writeDword(host.requireSession(), MINERALS_ADDRESS, WRITTEN_MINERALS);
+
+        this.advanceAll(LAST_TICKS);
+
+        long[] hashes = this.machines.stream().mapToLong(machine -> machine.getEngineGame().computeSharedStateHash()).toArray();
+
+        Assertions.assertNotEquals(hashes[0], hashes[1]);
+
+        for (Machine machine : this.machines) {
+            Assertions.assertFalse(machine.events.desyncCounts.isEmpty(), machine.name);
+        }
+    }
+
+    @Test
+    void a_client_whose_next_tick_waits_for_the_other_player_refuses_a_write(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+        this.advance(host, UNREACHED_TICKS, SHORT_WAIT);
+
+        ClassicMemoryRefusalException refusal = Assertions.assertThrows(ClassicMemoryRefusalException.class,
+                                                                        () -> writeDword(host.requireSession(), MINERALS_ADDRESS, WRITTEN_MINERALS));
+
+        Assertions.assertEquals(ClassicMemoryRefusal.GAME_NOT_WRITABLE, refusal.getRefusal());
+        Assertions.assertEquals(MINERALS_ADDRESS, refusal.getAddress());
+
+        this.advanceTo(FIRST_TICKS);
+
+        for (Machine machine : this.machines) {
+            writeValues(machine.requireSession(), WRITTEN_MINERALS, WRITTEN_HIT_POINTS);
+        }
+
+        this.advanceTo(SECOND_TICKS);
+
+        for (Machine machine : this.machines) {
+            Assertions.assertEquals(List.of(), machine.events.desyncCounts, machine.name);
+        }
+    }
+
+    @Test
+    @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.WASMTIME})
+    void scripts_write_only_while_the_game_is_held_and_no_advance_runs(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+        this.advanceTo(FIRST_TICKS);
+
+        try (DevToolsClientScenario program = this.connect(host)) {
+            Assertions.assertEquals("written", evaluateWrite(program));
+
+            // The guest is held, so the advance of the host does not end.
+            SimulationAdvance advance = new SimulationAdvance.Builder(UNREACHED_TICKS).build();
+
+            host.scenario.getControl().advance(advance);
+
+            Assertions.assertEquals("gameNotWritable " + MINERALS_ADDRESS, evaluateWrite(program));
+            Assertions.assertFalse(advance.isDone());
+
+            host.scenario.getControl().resume();
+
+            Assertions.assertEquals("gameNotWritable " + MINERALS_ADDRESS, evaluateWrite(program));
+        }
+    }
+
+    @Test
     void each_desync_is_reported_to_both_clients(@TempDir @NotNull Path folder) throws Exception {
         Machine host = this.open(folder, "host", true);
 
@@ -533,11 +675,7 @@ final class ControlledLanGameTest {
 
         player.setMinerals(player.getMinerals() + CHANGED_MINERALS);
 
-        for (Machine machine : this.machines) {
-            machine.scenario.getControl().advance(new SimulationAdvance.Builder(LAST_TICKS - FIRST_TICKS).build());
-        }
-
-        this.runUntil(() -> this.machines.stream().allMatch(machine -> machine.getTick() == LAST_TICKS), "both clients reach tick " + LAST_TICKS);
+        this.advanceAll(LAST_TICKS);
 
         for (Machine machine : this.machines) {
             List<Integer> counts = machine.events.desyncCounts;
@@ -651,17 +789,7 @@ final class ControlledLanGameTest {
      * Advances every client to a tick and checks that both stop there with the same state.
      */
     private void advanceTo(int tick) throws Exception {
-        List<SimulationAdvance> advances = new ArrayList<>();
-
-        for (Machine machine : this.machines) {
-            SimulationAdvance advance = new SimulationAdvance.Builder(tick - machine.getTick()).build();
-
-            machine.scenario.getControl().advance(advance);
-            advances.add(advance);
-        }
-
-        this.runUntil(() -> advances.stream().allMatch(SimulationAdvance::isDone), "both advances to tick " + tick + " end");
-
+        List<SimulationAdvance> advances = this.advanceAll(tick);
         long sharedHash = this.machines.getFirst().getEngineGame().computeSharedStateHash();
 
         for (int index = 0; index < advances.size(); index++) {
@@ -674,6 +802,24 @@ final class ControlledLanGameTest {
     }
 
     /**
+     * Advances every client to a tick and returns the advances in the order of the clients after all of them ended.
+     */
+    private @NotNull List<@NotNull SimulationAdvance> advanceAll(int tick) throws Exception {
+        List<SimulationAdvance> advances = new ArrayList<>();
+
+        for (Machine machine : this.machines) {
+            SimulationAdvance advance = new SimulationAdvance.Builder(tick - machine.getTick()).build();
+
+            machine.scenario.getControl().advance(advance);
+            advances.add(advance);
+        }
+
+        this.runUntil(() -> advances.stream().allMatch(SimulationAdvance::isDone), "all advances to tick " + tick + " end");
+
+        return advances;
+    }
+
+    /**
      * Advances one client while the frames of all clients run.
      */
     private @NotNull SimulationAdvance advance(@NotNull Machine machine, int ticks, long timeLimit) throws Exception {
@@ -683,6 +829,23 @@ final class ControlledLanGameTest {
         this.runUntil(advance::isDone, "the advance of " + machine.name + " ends");
 
         return advance;
+    }
+
+    /**
+     * Connects a program to the control port of a client. The frames of all clients run while the program waits.
+     */
+    private @NotNull DevToolsClientScenario connect(@NotNull Machine machine) throws Exception {
+        String url = Objects.requireNonNull(machine.scenario.getClient().findControl()).getSocketUrl();
+
+        return DevToolsClientScenario.connect(URI.create(url).getPort(), () -> {
+            try {
+                for (Machine running : this.machines) {
+                    running.scenario.runFrame();
+                }
+            } catch (IOException exception) {
+                throw Exceptions.newUncheckedIOException(exception);
+            }
+        });
     }
 
     private void runFor(long milliseconds) throws Exception {

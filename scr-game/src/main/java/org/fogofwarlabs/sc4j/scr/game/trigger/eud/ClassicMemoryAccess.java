@@ -148,6 +148,9 @@ public final class ClassicMemoryAccess {
      * <p>
      * All addresses are checked before the first byte is stored. If a region then refuses a value, the write ends there, and the bytes before it
      * stay written.
+     * <p>
+     * The write changes only the game of this machine. The games of a network game stay equal only if every machine does the same write at the same
+     * tick. Restoring an earlier state of the game also removes the writes after that state.
      *
      * @param address the classic address of the first byte
      * @param bytes   the bytes; an empty array writes nothing
@@ -158,7 +161,7 @@ public final class ClassicMemoryAccess {
     public void write(int address, byte @NotNull [] bytes) {
         ScrTriggerContext triggers = this.world.getTriggerContext();
 
-        if (triggers == null || !this.isWritable(triggers)) {
+        if (triggers == null || !this.isWritable()) {
             throw new ClassicMemoryRefusalException(ClassicMemoryRefusal.GAME_NOT_WRITABLE, address);
         }
 
@@ -206,9 +209,8 @@ public final class ClassicMemoryAccess {
         return triggers.requireAddressSpace();
     }
 
-    private boolean isWritable(@NotNull ScrTriggerContext triggers) {
-        return this.world.hasInitializedWorldState() && !this.world.isReplayPlayback() && triggers.getMultiplayerSession() == 0 &&
-               !this.world.getEngineGame().getLocalActions().isRunning();
+    private boolean isWritable() {
+        return this.world.hasInitializedWorldState() && !this.world.isReplayPlayback() && !this.world.getEngineGame().getLocalActions().isRunning();
     }
 
 

@@ -63,6 +63,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -1316,6 +1317,10 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Writes bytes into the classic StarCraft memory layout of the game ({@link Game#writeMemory}). Call it on the thread that runs the game, between
      * two ticks.
+     * <p>
+     * A network game with a tick-stamped session ({@link InputExchange#TICK_STAMPED}) refuses the write, because the session can restore an earlier
+     * state. Any other network game refuses it while its next tick waits for a player's turn ({@link #isWaitingForTurns()}): the values that the
+     * machines compare were then taken from the state before the write.
      *
      * @param address the classic address of the first byte
      * @param bytes   the bytes; an empty array writes nothing
@@ -1324,6 +1329,18 @@ public final class ClientSession implements AutoCloseable {
      * @throws NullPointerException          if the game was built without game data
      */
     public void writeMemory(int address, byte @NotNull [] bytes) {
+        NetworkSession network = this.findNetworkSession();
+
+        if (network != null && network.getRules().getInputExchange() == InputExchange.TICK_STAMPED) {
+            throw new ClassicMemoryRefusalException(ClassicMemoryRefusal.GAME_NOT_WRITABLE, address,
+                                                    "A network game that can restore an earlier state cannot be written.");
+        }
+
+        if (this.waitingForTurns) {
+            throw new ClassicMemoryRefusalException(ClassicMemoryRefusal.GAME_NOT_WRITABLE, address,
+                                                    "The next tick has begun and waits for the other players. Write after this tick.");
+        }
+
         this.state.writeMemory(address, bytes);
     }
 

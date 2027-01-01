@@ -1921,7 +1921,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
     /**
      * Writes bytes into the classic StarCraft memory layout of the game ({@link ClassicMemoryAccess#write}), with or without EUD triggers in the map.
-     * Call it on the thread that runs the game, between two ticks of a single-player game that is not a replay.
+     * Call it on the thread that runs the game, between two ticks of a game that is not a replay. The games of a network game stay equal only if
+     * every machine does the same write at the same tick. Restoring an earlier state of the game also removes the writes after that state.
      * <p>
      * A write has the effect of Set Deaths actions of an EUD trigger on the aligned DWORDs that hold the bytes. The first write creates the address
      * space of a game that has none ({@link ScrTriggerContext#requireAddressSpace()}), which changes the state hash of the game.

@@ -114,7 +114,7 @@ Requests, events, errors and the script object `control` are described in the en
 | `memory` | reads, searches and writes the classic StarCraft memory layout, which SC4J serves in every game, with or without EUD triggers |
 | `view` | moves the view and converts between positions on the map, on the game screen and in the window |
 
-The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. In a game with a limit of 3,400 units, most units cannot be read. A single-player game can also be written. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
+The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. In a game with a limit of 3,400 units, most units cannot be read. A single-player game can also be written. A LAN game can be written while it is held; every client must do the same writes at the same tick. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
 
 The event `Game.ended` contains the reason of the end. If the end stopped an advance, the response to `Game.advance` contains the same reason in `end`:
 
