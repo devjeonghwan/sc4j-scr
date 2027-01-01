@@ -92,6 +92,20 @@ final class ClientGames {
     }
 
     /**
+     * @return the presenter of the loaded game's events
+     * @throws IllegalStateException if no game is loaded
+     */
+    @NotNull GamePresenter requirePresenter() {
+        LoadedGame current = this.game;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("No session runs.");
+        }
+
+        return current.getPresenter();
+    }
+
+    /**
      * @return {@code true} if the loaded game is a live game, {@code false} otherwise
      */
     boolean isLiveSession() {

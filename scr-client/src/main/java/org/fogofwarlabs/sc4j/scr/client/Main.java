@@ -14,8 +14,6 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
-import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
@@ -26,7 +24,9 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
-import org.fogofwarlabs.sc4j.engine.client.hud.*;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
@@ -56,7 +56,9 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.scr.client.audio.*;
+import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
+import org.fogofwarlabs.sc4j.scr.client.audio.Music;
+import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -93,7 +95,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
@@ -113,7 +114,6 @@ import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
@@ -128,14 +128,12 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -170,11 +168,6 @@ import java.util.function.IntUnaryOperator;
 public final class Main implements PresentationSink {
     private static final @NotNull Logger LOGGER = Logger.of(Main.class);
 
-    /**
-     * The unit types with a {@code units.dat} ready sound (types {@code 0..105}).
-     */
-    private static final int READY_SOUND_TYPES = 106;
-
     private static final int LEFT_MOUSE_BUTTON_MASK = 0x02;
     private static final int RIGHT_MOUSE_BUTTON_MASK = 0x08;
     private static final int MIDDLE_MOUSE_BUTTON_MASK = 0x20;
@@ -187,34 +180,10 @@ public final class Main implements PresentationSink {
      * The native key state of a released key.
      */
     private static final byte KEY_UP = 0;
-
-    private static final int ATTACK_UNIT_BLINK_COUNT = 20;
-    private static final int ATTACK_UNIT_BLINK_COLOR = 174;
-    private static final int ATTACK_AREA_BLINK_COUNT = 8;
-    private static final int ATTACK_AREA_BLINK_COLOR = 0x10;
-
-    /**
-     * The Zerg race byte of {@link MeleeGameSetup}.
-     */
-    private static final int ZERG_RACE = 0;
     /**
      * The Terran race byte of {@link MeleeGameSetup}.
      */
     private static final int TERRAN_RACE = 1;
-
-    /**
-     * The gain of a silent mixer group.
-     */
-    private static final float SILENT_GAIN = 0.0f;
-
-    /**
-     * The blink count of a talking alert.
-     */
-    private static final int ALERT_BLINK_COUNT = 8;
-    /**
-     * The colour index of notification alerts.
-     */
-    private static final int NOTIFICATION_COLOR_INDEX = 0x11;
 
     /**
      * The score screen's local player after a replay without a human record.
@@ -257,24 +226,6 @@ public final class Main implements PresentationSink {
     private static final long NO_WINDOW_MODE_TIME = Long.MIN_VALUE / 2;
 
     /**
-     * The game-frame cooldown after an off-screen attack alert.
-     */
-    private static final int ATTACK_ALERT_COOLDOWN_FRAMES = 100;
-    /**
-     * The margin in map pixels around the visible camera rectangle for attack alerts.
-     */
-    private static final int ATTACK_ALERT_CAMERA_MARGIN = 64;
-
-    /**
-     * The network pause-message key.
-     */
-    private static final @NotNull String PAUSED_TEXT = "strPAUSED_sd";
-    /**
-     * The network resume-message key.
-     */
-    private static final @NotNull String RESUMED_TEXT = "strRESUMED_s";
-
-    /**
      * The list control of the message history dialog ({@code chathist.ui.json}).
      */
     private static final int CHAT_HISTORY_LIST = 1;
@@ -287,11 +238,6 @@ public final class Main implements PresentationSink {
      * The default turns in transit for new and saved LAN games.
      */
     private static final int DEFAULT_NETWORK_TURNS_IN_TRANSIT = 3;
-
-    /**
-     * The network latency-message keys in latency order.
-     */
-    private static final @NotNull List<String> LATENCY_MESSAGES = List.of("strFIRSTLATENCY_s", "strFIRSTLATENCY_s-1", "strFIRSTLATENCY_s-2");
 
     /**
      * The numbered game-tip text table.
@@ -475,14 +421,8 @@ public final class Main implements PresentationSink {
     private static final int PLACEMENT_VALID_COLOR = 0x1AFF1A40;
     private static final int PLACEMENT_INVALID_COLOR = 0xFF1A1A40;
 
-    /**
-     * The bits of a replay ping's sender index that choose the colour of a sender outside the game's players.
-     */
-    private static final int PING_SENDER_MASK = 0xFF;
-
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
-    private static final int SMOOTH_CENTER_VIEW_FLAG = 1;
 
     /**
      * The height of the SD interface layer in pixels ({@link WorldRenderer#getSdInterfaceHeight}).
@@ -781,46 +721,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Finds the game message of an executed pause or resume that a game's plugins show instead of the native one
-     * ({@link ScrGamePlugin#findPauseNoticeText}).
-     *
-     * @param plugins the game's plugins
-     * @param notice  the executed pause or resume
-     * @param name    the name of the player whose command executed, empty for none
-     * @param target  the text language of the client
-     * @return the first plugin's message in extension order, or {@code null} for the native one
-     */
-    static @Nullable String findPauseNoticeText(@NotNull ScrGamePlugin @NotNull [] plugins, @NotNull PauseNotice notice, @NotNull String name,
-                                                @NotNull Locale target) {
-        for (ScrGamePlugin plugin : plugins) {
-            String text = plugin.findPauseNoticeText(notice, name, target);
-
-            if (text != null) {
-                return text;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Tells whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
-     * where it is ({@link ScrGamePlugin#isPointerRecentredAtUnpause}).
-     *
-     * @param plugins the game's plugins
-     * @return {@code true} if every plugin lets the pointer move, {@code false} otherwise
-     */
-    static boolean isPointerRecentredAtUnpause(@NotNull ScrGamePlugin @NotNull [] plugins) {
-        for (ScrGamePlugin plugin : plugins) {
-            if (!plugin.isPointerRecentredAtUnpause()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * The engine client the client runs on.
      */
     private final @NotNull SceneClient sceneClient;
@@ -962,11 +862,6 @@ public final class Main implements PresentationSink {
      */
     private @Nullable CursorSurface cursorSurface;
 
-    /**
-     * Whether the music is ducked for the trigger's unit speech mute.
-     */
-    private boolean musicDucked;
-
     private @Nullable String liveStopMessage;
 
     /**
@@ -974,11 +869,6 @@ public final class Main implements PresentationSink {
      * that an EUD failure ended.
      */
     private boolean sessionEndsWithNotice;
-
-    private @Nullable UnitSpeech unitSpeech;
-    private UnitSpeech.@Nullable Output unitSpeechOutput;
-
-    private long alertCooldownEnd;
 
     private @Nullable ApmTracker apmTracker;
     /**
@@ -1052,13 +942,6 @@ public final class Main implements PresentationSink {
     private final @NotNull DeveloperTextLayer developerTexts;
 
     /**
-     * The timer of the shown transmission and the mark of the transmission that the last trigger showed ({@link #showTransmission}), or
-     * {@code null} before the first.
-     */
-    final @NotNull TransmissionPortraitTimer transmissionTimer;
-    private @Nullable Object transmission;
-
-    /**
      * The fullscreen mode used when returning from windowed mode: the last one in effect. It starts with the fullscreen mode of the engine
      * settings, or with borderless if they hold windowed mode.
      */
@@ -1094,11 +977,8 @@ public final class Main implements PresentationSink {
      */
     private boolean windowFocused;
 
-    private final @NotNull List<PlayingSound> triggerSounds;
-    /**
-     * The sound effect gain last seen by {@link #updateSound}; {@code -1} before the first frame.
-     */
-    private float appliedEffectsGain;
+    private final @NotNull TriggerSounds triggerSounds;
+    private final @NotNull ClientSound sound;
 
     /**
      * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
@@ -1173,11 +1053,6 @@ public final class Main implements PresentationSink {
      * Whether a game was loaded and is not left ({@link #leaveGame}).
      */
     private boolean gameLoaded;
-
-    /**
-     * The window-activation master fade.
-     */
-    private final @NotNull MasterFade masterFade;
     /**
      * The configured pointer speed while the window is active.
      */
@@ -1327,16 +1202,9 @@ public final class Main implements PresentationSink {
         this.blankCursorSet = false;
         this.cursorSurface  = null;
 
-        this.musicDucked = false;
-
         this.liveStopMessage = null;
 
         this.sessionEndsWithNotice = false;
-
-        this.unitSpeech       = null;
-        this.unitSpeechOutput = null;
-
-        this.alertCooldownEnd = 0;
 
         this.apmTracker     = null;
         this.liveApmTracker = null;
@@ -1377,9 +1245,6 @@ public final class Main implements PresentationSink {
 
         this.developerTexts = new DeveloperTextLayer();
 
-        this.transmissionTimer = new TransmissionPortraitTimer();
-        this.transmission      = null;
-
         DisplayMode chosenMode = options.getOptionStore().getEngineSettings().get(EngineSettings.WINDOW_MODE);
 
         this.fullscreenMode = chosenMode == DisplayMode.WINDOWED ? DisplayMode.BORDERLESS : chosenMode;
@@ -1399,8 +1264,8 @@ public final class Main implements PresentationSink {
         this.pointerClip   = null;
         this.windowFocused = false;
 
-        this.triggerSounds      = new ArrayList<>();
-        this.appliedEffectsGain = -1;
+        this.triggerSounds = new TriggerSounds(options, this.games);
+        this.sound         = new ClientSound(sceneClient, options, this.games, this.contexts, this.triggerSounds);
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
 
@@ -1465,7 +1330,6 @@ public final class Main implements PresentationSink {
         this.clientStage  = null;
         this.gameLoaded   = false;
 
-        this.masterFade   = new MasterFade();
         this.pointerSpeed = new PointerSpeed(sceneClient.getPlatform().getExtras().findPointerSpeed());
 
         this.pendingLatency = NO_LATENCY;
@@ -1742,13 +1606,6 @@ public final class Main implements PresentationSink {
      */
     boolean isNetworkWaitDialogOpen() {
         return this.networkWaitDialog != null && this.networkWaitDialog.getOpenDialog() != null;
-    }
-
-    /**
-     * @return {@code true} if the running game has muted unit speech, {@code false} otherwise
-     */
-    private boolean isUnitSpeechMuted() {
-        return this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
     }
 
     /**
@@ -2162,16 +2019,6 @@ public final class Main implements PresentationSink {
         return quality == null ? null : quality.name();
     }
 
-    private @NotNull String getPlayerName(int slot) {
-        List<ReplayHeader.ReplayPlayer> players = this.games.requireSession().getReplay().getHeader().getPlayers();
-
-        if (slot >= 0 && slot < players.size() && !players.get(slot).getName().isEmpty()) {
-            return players.get(slot).getName();
-        }
-
-        return "Player " + (slot + 1);
-    }
-
     /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
@@ -2374,7 +2221,7 @@ public final class Main implements PresentationSink {
         long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
 
         this.updateInput(elapsed);
-        this.updateSound();
+        this.sound.update();
         this.updatePointerSpeed();
 
         this.previousPassTime = time;
@@ -3383,13 +3230,7 @@ public final class Main implements PresentationSink {
 
         this.pollHotkeyPress();
 
-        if (this.unitSpeech != null) {
-            this.unitSpeech.tick(this.sceneClient.getTime(), this.games.requireSession().getPresentation().getLocalInterfaceEffects());
-        }
-
-        if (this.transmissionTimer.expire((int) this.sceneClient.getTime())) {
-            this.games.requireSession().completeTransmission();
-        }
+        this.games.requirePresenter().update();
 
         this.playback.setPacer(this.games.requireSession().getPacer());
 
@@ -3436,7 +3277,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        this.receiveChat();
+        this.games.requirePresenter().receiveChat();
 
         boolean live = this.games.requireSession().isLive();
         boolean unlimited = this.playback.isUnlimited();
@@ -3689,7 +3530,7 @@ public final class Main implements PresentationSink {
 
         this.outcomeVictory = true;
         this.endPhase       = END_BOX;
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -3880,12 +3721,15 @@ public final class Main implements PresentationSink {
             if (previousSession != null) {
                 // A previous live game that ended without writing its replay writes it now, before its session closes.
                 this.replayWriter.saveAtEnd(this.games.findSession());
-
-                this.stopTriggerSounds();
             }
 
+            this.triggerSounds.stop();
+
+            GamePresenter presenter = new GamePresenter(loadedSession, loadedRenderer, this.sceneClient, this.options, this.games, this.gameViewport,
+                                                        this.cameraDriver, this.triggerSounds, this::moveMouseToSurface);
+
             // The loaded session and renderer are installed before the previous ones close.
-            this.games.setGame(new LoadedGame(loadedSession));
+            this.games.setGame(new LoadedGame(loadedSession, presenter));
             this.renderer = loadedRenderer;
 
             loadedSession.setPresentationSink(this);
@@ -3908,7 +3752,7 @@ public final class Main implements PresentationSink {
                     }
             );
 
-            this.startGameMusic(loadedSession);
+            this.sound.startGameMusic(loadedSession);
             this.resetGameInterfaceState();
 
             this.games.resetConsole();
@@ -5034,10 +4878,7 @@ public final class Main implements PresentationSink {
         ConsoleView console = shown.findConsoleView();
 
         if (current.isLive()) {
-            this.installUnitSpeech(current);
-            this.games.requireWorldInterface().getCommandInput().setFeedbackOutput(
-                    (statTextId, soundName, race) -> this.showCommandFeedback(current, statTextId, soundName, race)
-            );
+            this.games.requirePresenter().connectInterface(shown);
 
             try {
                 this.gameMenu          = new GameMenu(current.getResources(),
@@ -6027,160 +5868,28 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Skips the running transmissions and waits of the local triggers ({@link ScrTriggerContext#skipTransmissions}): a local input between
-     * frames, not recorded. Each {@link TriggerEvents#TRANSMISSION_SKIP} event hides the talking portrait; the transmission timer ends.
-     */
-    private void skipTransmissions() {
-        ConsoleView console = this.games.findConsoleView();
-        ScrTriggerContext context = this.games.requireSession().getView().getTriggerContext();
-
-        // A replay without a human player has no trigger local player (slot 8): there are no local triggers to skip.
-        if (context == null || context.getLocalPlayer() < 0 || context.getLocalPlayer() >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return;
-        }
-
-        LiveGame live = this.games.requireSession().getLiveGame();
-
-        context.skipTransmissions(live == null ? 0 : live.getSetup().getCampaignMission());
-
-        TriggerEvents events = context.getEvents();
-
-        for (int index = 0; index < events.getCount(); index++) {
-            if (events.getKind(index) == TriggerEvents.TRANSMISSION_SKIP) {
-                this.transmissionTimer.cancel();
-                this.stopTriggerSounds();
-
-                if (console != null) {
-                    console.endTransmission();
-                }
-            }
-        }
-    }
-
-    /**
      * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
-     * <p>
-     * Plays an available map WAV or transmission sound at full volume while sound effects are audible. Missing paths or files are silent.
      *
      * @param path the sound file path
      * @return the handle that stops the sound
      */
     @Override
     public @NotNull Handle playTriggerSound(byte @NotNull [] path) {
-        if (!this.options.getSoundSettings().isSoundEffectsAudible() || path.length == 0) {
-            return Handle.NONE;
-        }
-
-        ClientSession current = this.games.requireSession();
-        byte[] data = current.readMapFile(path);
-
-        if (data == null) {
-            return Handle.NONE;
-        }
-
-        PlayingSound sound = current.playMapSound(data, ClientAudio.MAXIMUM_VOLUME);
-
-        if (sound == null) {
-            return Handle.NONE;
-        }
-
-        // Finished sounds leave the list, so it holds at most the sounds the map sound channels play.
-        this.triggerSounds.removeIf(playing -> !playing.isPlaying());
-        this.triggerSounds.add(sound);
-
-        return () -> {
-            if (this.triggerSounds.remove(sound)) {
-                current.stopMapSound(sound);
-            }
-        };
+        return this.triggerSounds.play(path);
     }
 
     /**
      * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
-     * <p>
-     * Arms the transmission timer and shows the portrait; a speaking unit with a position pings the minimap there and stores the alert.
      *
      * @param unitType             the unit type of the portrait
      * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
      * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
      * @param durationMilliseconds the duration of the transmission
-     * @return the handle that ends the transmission while no later transmission replaced it
+     * @return the handle that ends the transmission
      */
     @Override
     public @NotNull Handle showTransmission(int unitType, int positionX, int positionY, int durationMilliseconds) {
-        ConsoleView console = this.games.findConsoleView();
-        Object transmission = new Object();
-
-        this.transmission = transmission;
-        this.transmissionTimer.arm((int) this.sceneClient.getTime(), durationMilliseconds);
-
-        if (console != null) {
-            console.showTransmission(unitType, durationMilliseconds, this.sceneClient.getTime());
-
-            if (positionX != TriggerEvents.NO_POSITION) {
-                this.addMinimapPing(positionX, positionY, MinimapPingKind.ALERT);
-
-                if (this.games.findViewJumps() != null) {
-                    this.games.findViewJumps().storeAlert(positionX, positionY);
-                }
-            }
-        }
-
-        return () -> {
-            if (this.transmission != transmission) {
-                return;
-            }
-
-            this.transmissionTimer.cancel();
-
-            if (console != null) {
-                console.endTransmission();
-            }
-        };
-    }
-
-    /**
-     * Applies the window's master fade as the engine client's audio fade (the master gain is the engine sound volume times the fade), stops the
-     * trigger and game sounds when the sound effects turn silent, and applies the unit-speech ducking and the game subtitles. The sound effects
-     * bus and the music follow the volumes of the client audio themselves ({@link ClientAudio}).
-     */
-    private void updateSound() {
-        ClientContext client = this.contexts.find();
-        SoundSettings sound = this.options.getSoundSettings();
-        ClientSession game = this.games.findSession();
-        boolean active = this.hostWindow.isFocused();
-        float effects = sound.getSoundEffectsGain();
-
-        this.sceneClient.setAudioFade(this.masterFade.update(this.sceneClient.getTime(), active, sound.isSoundInBackground()));
-
-        if (effects != this.appliedEffectsGain) {
-            this.appliedEffectsGain = effects;
-
-            if (effects == SILENT_GAIN && game != null) {
-                this.stopTriggerSounds();
-                game.stopSoundEffects();
-            }
-        }
-
-        if (game != null) {
-            game.setSoundEffectsEnabled(sound.isSoundEffectsAudible());
-            game.setGameSubtitles(sound.isGameSubtitles());
-        }
-
-        if (client == null) {
-            return;
-        }
-
-        Music music = client.getMusic();
-        boolean muted = game != null && game.getPresentation().getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
-
-        if (muted != this.musicDucked) {
-            this.musicDucked = muted;
-            music.setDucked(muted);
-        }
-
-        music.update(this.sceneClient.getTime(), game != null && game.isPlaybackRequested(),
-                     game == null ? Music.NONE : game.getReplay().getHeader().getCampaignMission());
+        return this.games.requirePresenter().showTransmission(unitType, positionX, positionY, durationMilliseconds);
     }
 
     /**
@@ -6198,264 +5907,29 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Starts the running game music: the music race of the game start ({@link ClientSession#getMusicRace}), plus the client's
-     * music rotation outside campaigns (both set by the game start).
-     *
-     * @param game the running session
-     */
-    private void startGameMusic(@NotNull ClientSession game) {
-        ClientContext client = this.contexts.find();
-
-        if (client == null) {
-            return;
-        }
-
-        Music music = client.getMusic();
-
-        music.setAudioSet(this.options.getAudioSet());
-        music.fadeOut();
-
-        if (!game.isPlaybackRequested()) {
-            return;
-        }
-
-        music.start(Music.getGameTrack(game.getMusicRace(), game.getReplay().getHeader().getCampaignMission(),
-                                       client.getMusicRotation().getRotation()));
-    }
-
-    /**
-     * Stops the tracked trigger sounds and clears their handles.
-     */
-    private void stopTriggerSounds() {
-        if (this.games.isLoaded()) {
-            for (PlayingSound sound : this.triggerSounds) {
-                this.games.requireSession().stopMapSound(sound);
-            }
-        }
-
-        this.triggerSounds.clear();
-    }
-
-    /**
      * Presents a command error.
-     * <p>
-     * Presents an error that every player sees, or in a live game an error of the local player, unless the error names a text key.
      *
      * @param event the error
      * @param unit  the unit of the error, or {@code null} for an error without an allocated unit or without a unit pool
      */
     @Override
     public void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
-        ClientSession live = this.games.requireSession();
-        boolean everyPlayer = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER;
-
-        if (!everyPlayer && (!live.isLive() || event.getPlayer() != live.getLocalPlayer())) {
-            return;
-        }
-
-        if (event.getTextKey() == null) {
-            this.presentCommandError(live, event, unit);
-        }
-    }
-
-    /**
-     * Presents a command error, using positioned unit speech and alert positions when the event carries a usable unit; the unit speaks only
-     * while its pool slot still holds it.
-     *
-     * @param live  the session
-     * @param event the command error
-     * @param unit  the unit of the event, or {@code null} for none
-     */
-    private void presentCommandError(@NotNull ClientSession live, @NotNull CommandErrorEvents.Event event, @Nullable PresentedUnit unit) {
-        ConsoleModel model = this.games.findConsoleModel();
-        ConsoleView console = this.games.findConsoleView();
-        String soundName = switch (event.getSound()) {
-            case SUPPLY_LIMIT, ERROR -> "SND_Z_ERROR";
-            case INSUFFICIENT_SUPPLY -> "SND_Z_NEED_POWER";
-            case INSUFFICIENT_MINERALS -> "SND_Z_NEED_MINERALS";
-            case INSUFFICIENT_GAS -> "SND_Z_NEED_GAS";
-            case BLOCKED_BUILD_LOCATION -> "SND_Z_CANT_BUILD_THERE";
-            case INVALID_BUILD_LOCATION -> "SND_Z_BUILD_INTERRUPTED";
-            case GAS_DEPLETED -> "SND_GAS_DEPLETED";
-            case ERROR_MESSAGE -> "SND_T_ERROR";
-            // NONE is text only; kinds without a mapping play nothing.
-            default -> "";
-        };
-        int race = switch (event.getRace()) {
-            case CommandErrorEvents.CONSOLE_RACE -> model == null ? 0 : model.getRace();
-            case CommandErrorEvents.NO_RACE -> 0;
-            default -> event.getRace();
-        };
-
-        boolean positioned = event.getSound() != CommandErrorEvents.Sound.ERROR && event.getSound() != CommandErrorEvents.Sound.ERROR_MESSAGE &&
-                             event.getSound() != CommandErrorEvents.Sound.NONE;
-
-        if (unit == null || !positioned) {
-            this.showCommandFeedback(live, event.getTextId(), soundName, race);
-
-            return;
-        }
-
-        if (console != null) {
-            console.showStatus(console.getText().getString(live.getView(), event.getTextId()));
-        }
-
-        UnitSpeech speech = this.unitSpeech;
-        UnitSpeech.Output output = this.unitSpeechOutput;
-        Unit speaker = unit.findUnit();
-        int sound = speech == null ? 0 : speech.getSoundId(soundName);
-
-        if (sound != 0 && output != null && output.play(sound + race, speaker, true) && speaker != null) {
-            output.talk(speaker, speech.getTalkDurationMilliseconds(output, sound + race));
-        }
-
-        if (this.games.findViewJumps() != null) {
-            this.games.findViewJumps().storeAlert(unit.getPositionX(), unit.getPositionY());
-        }
+        this.games.requirePresenter().presentCommandError(event, unit);
     }
 
     /**
      * Presents a unit notification.
-     * <p>
-     * Presents a notification of a live game's local player whose unit was allocated when its frame raised it.
      *
      * @param event the notification
      * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
      */
     @Override
     public void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
-        ClientSession live = this.games.requireSession();
-
-        if (!live.isLive() || unit == null || event.getOwner() != live.getLocalPlayer()) {
-            return;
-        }
-
-        this.presentNotification(live, event.getKind(), unit);
-    }
-
-    /**
-     * Plays a unit notification of the local player and updates the talking portrait and alert indicators; the unit speaks only while its pool
-     * slot still holds it.
-     *
-     * @param live the session
-     * @param kind the notification
-     * @param unit the unit of the notification
-     * @throws NullPointerException if the world was built without game data
-     */
-    private void presentNotification(@NotNull ClientSession live, NotificationEvents.@NotNull Kind kind, @NotNull PresentedUnit unit) {
-        UnitSpeech speech = this.unitSpeech;
-        UnitSpeech.Output output = this.unitSpeechOutput;
-        SoundSettings sound = this.options.getSoundSettings();
-
-        if (speech == null || output == null) {
-            return;
-        }
-
-        ScrUnitTypeView units = live.getView().requireGameData().getUnitTypes();
-        Unit speaker = unit.findUnit();
-        int type = unit.getType();
-        int race = UnitRacesUtils.getDisplayRace(units, type);
-        int talkSound;
-
-        switch (kind) {
-            case UNIT_READY -> {
-                if (this.isUnitSpeechMuted() || type == ScrUnitIds.PROTOSS_INTERCEPTOR || type == ScrUnitIds.PROTOSS_SCARAB) {
-                    return;
-                }
-
-                talkSound = type < READY_SOUND_TYPES ? units.getReadySound(type) : 0;
-
-                if (talkSound == 0) {
-                    return;
-                }
-
-                output.play(talkSound, speaker, sound.isUnitSpeech());
-            }
-            case WORK_DONE -> {
-                if (this.isUnitSpeechMuted()) {
-                    return;
-                }
-
-                if (race == ZERG_RACE) {
-                    talkSound = speech.getSoundId("SND_Z_WORK_DONE");
-                    output.play(talkSound, speaker, sound.isUnitSpeech());
-                } else if (race == TERRAN_RACE) {
-                    boolean worker = type == ScrUnitIds.TERRAN_SCV;
-
-                    talkSound = speech.getSoundId(worker ? "SND_T_WORK_DONE" : "SND_T_ADDON_COMPLETE");
-                    output.play(talkSound, speaker, sound.isUnitSpeech());
-                } else {
-                    talkSound = speech.getSoundId("SND_Z_WORK_DONE");
-                }
-            }
-            case RESEARCH_COMPLETE, UPGRADE_COMPLETE -> {
-                String name = kind == NotificationEvents.Kind.RESEARCH_COMPLETE ? "SND_Z_RESEARCH_COMPLETE" : "SND_Z_UPGRADE_COMPLETE";
-
-                talkSound = speech.getSoundId(name) + race;
-                output.play(talkSound, null, true);
-            }
-            case ADDON_DETACHED -> {
-                talkSound = speech.getSoundId("SND_T_DETACH_ADDON");
-                output.play(talkSound, speaker, sound.isBuildingSounds());
-            }
-            case LANDING_INTERRUPTED -> {
-                talkSound = speech.getSoundId("SND_Z_LANDING_INTERRUPTED") + race;
-                output.play(talkSound, speaker, true);
-            }
-            default -> {
-                return;
-            }
-        }
-
-        this.talkWithAlert(unit, speaker, speech.getTalkDurationMilliseconds(output, talkSound));
-    }
-
-    /**
-     * Updates a talking portrait and its camera alert, blink and minimap ping unless a transmission is armed.
-     *
-     * @param unit                 the unit of the notice, whose pool slot and position the alert shows
-     * @param speaker              the talking unit, or {@code null} once the unit's pool slot holds another unit
-     * @param durationMilliseconds the talking duration
-     */
-    private void talkWithAlert(@NotNull PresentedUnit unit, @Nullable Unit speaker, long durationMilliseconds) {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (this.transmissionTimer.isArmed() || console == null) {
-            return;
-        }
-
-        if (this.unitSpeechOutput != null && speaker != null) {
-            this.unitSpeechOutput.talk(speaker, durationMilliseconds);
-        }
-
-        if (this.games.findViewJumps() != null) {
-            this.games.findViewJumps().storeAlert(unit.getPositionX(), unit.getPositionY());
-        }
-
-        console.blinkUnit(unit.getPoolIndex(), ALERT_BLINK_COUNT, NOTIFICATION_COLOR_INDEX);
-        this.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
-    }
-
-    private void showCommandFeedback(@NotNull ClientSession live, int statTextId, @NotNull String soundName, int race) {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (console != null && statTextId != CommandInput.NO_TEXT) {
-            console.showStatus(console.getText().getString(live.getView(), statTextId));
-        }
-
-        SoundTable sounds = this.games.findSoundTable();
-        int sound = sounds == null ? 0 : sounds.getSoundId(soundName);
-
-        if (sound != 0) {
-            live.playInterfaceSound(sound + race, -1, ClientAudio.MAXIMUM_VOLUME);
-        }
+        this.games.requirePresenter().presentNotification(event, unit);
     }
 
     /**
      * Presents a minimap ping command.
-     * <p>
-     * Displays an in-bounds ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's players),
-     * or of an allied live sender as an alert ping of the local player's own or an ally ping.
      *
      * @param player    the player who pinged
      * @param positionX the horizontal map position
@@ -6463,87 +5937,13 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void presentMinimapPing(int player, int positionX, int positionY) {
-        if (this.games.findConsoleView() == null) {
-            return;
-        }
-
-        ScrGameView state = this.games.requireSession().getView();
-        GameMap map = state.getMap();
-
-        if (positionX >= map.getWidth() * TerrainTileset.TILE_SIZE || positionY >= map.getHeight() * TerrainTileset.TILE_SIZE) {
-            return;
-        }
-
-        if (this.games.isReplayControls()) {
-            org.fogofwarlabs.sc4j.engine.player.Player sender = state.findPlayer(player);
-
-            // A sender outside the game's players shows the colour of its index's low byte.
-            if (sender == null) {
-                sender = new org.fogofwarlabs.sc4j.engine.player.Player(player & PING_SENDER_MASK);
-            }
-
-            this.addMinimapPing(positionX, positionY, sender);
-
-            return;
-        }
-
-        PlayerRelations relations = state.getPlayerTable().getPlayerRelations();
-        int local = this.games.getConsolePlayer();
-
-        // An observer holds no player record, so no player is its ally.
-        if (relations == null || local >= PlayerTable.PLAYER_SLOTS || relations.getAlliance(player, local) == 0) {
-            return;
-        }
-
-        this.addMinimapPing(positionX, positionY, player == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
-    }
-
-    /**
-     * Starts a ping of a kind at a map position on the minimap role of the game screen's HUD
-     * ({@link MinimapDisplay#addPing(int, int, MinimapPingKind)}), while the game scene has a game screen.
-     *
-     * @param x    the map x in pixels
-     * @param y    the map y in pixels
-     * @param kind the kind of the ping, which chooses its colour
-     */
-    private void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
-        MinimapDisplay minimap = this.findMinimapDisplay();
-
-        if (minimap != null) {
-            minimap.addPing(x, y, kind);
-        }
-    }
-
-    /**
-     * Starts a ping in a player's colour at a map position on the minimap role of the game screen's HUD
-     * ({@link MinimapDisplay#addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player)}), while the game scene has a game screen.
-     *
-     * @param x      the map x in pixels
-     * @param y      the map y in pixels
-     * @param player the player whose colour the ping shows
-     */
-    private void addMinimapPing(int x, int y, @NotNull org.fogofwarlabs.sc4j.engine.player.Player player) {
-        MinimapDisplay minimap = this.findMinimapDisplay();
-
-        if (minimap != null) {
-            minimap.addPing(x, y, player);
-        }
-    }
-
-    /**
-     * @return the minimap role of the HUD of the game scene's game screen ({@link GameScene#findMinimapDisplay}), or {@code null} without one
-     */
-    private @Nullable MinimapDisplay findMinimapDisplay() {
-        GameScene scene = GameScene.find(this.sceneClient);
-
-        return scene != null ? scene.findMinimapDisplay() : null;
+        this.games.requirePresenter().presentMinimapPing(player, positionX, positionY);
     }
 
     /**
      * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
      * <p>
-     * Presents one trigger event for the local player: camera moves, minimap pings, the EUD failure notice and the pointer move to the middle
-     * of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds do nothing.
+     * The EUD failure notice ends the session; the other kinds show in the game ({@link GamePresenter#presentTriggerEvent}).
      *
      * @param kind   the event kind ({@link TriggerEvents})
      * @param first  the first value
@@ -6553,31 +5953,10 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void presentTriggerEvent(int kind, int first, int second, int third, int fourth) {
-        switch (kind) {
-            case TriggerEvents.CENTER_VIEW -> {
-                if (third == SMOOTH_CENTER_VIEW_FLAG) {
-                    // The local view holds the game screen size supplied before the step (supplyLocalView).
-                    LocalView view = this.games.requireSession().getPresentation().getInterfaceLink().getLocalView();
-                    GameMap map = this.games.requireSession().getView().getMap();
-                    int x = view.calculateScrollTargetX(first, map.getWidth() * TerrainTileset.TILE_SIZE);
-                    int y = view.calculateScrollTargetY(second, map.getHeight() * TerrainTileset.TILE_SIZE);
-                    ClientSession live = this.games.requireSession();
-
-                    this.cameraDriver.startCenterView(x, y, live::completeCenterView);
-                } else {
-                    this.games.requireSession().getCamera().centerGameScreenOn(first, second);
-                }
-            }
-            case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
-            case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
-            case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
-            case TriggerEvents.GAME_PAUSE -> {
-                if (first == 0 && isPointerRecentredAtUnpause(this.games.requireSession().getView().getPlugins())) {
-                    this.moveMouseToSurface(this.gameViewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
-                }
-            }
-            default -> {
-            }
+        if (kind == TriggerEvents.EUD_FAILURE_NOTICE) {
+            this.showEudFailureNotice(first != 0, second);
+        } else {
+            this.games.requirePresenter().presentTriggerEvent(kind, first, second, third);
         }
     }
 
@@ -6609,101 +5988,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Connects the unit responses of a live game: selection and acknowledgement sounds through the session's interface sound output, and the talking
-     * portrait of the speaking unit.
-     *
-     * @param live the live session
-     */
-    private void installUnitSpeech(@NotNull ClientSession live) {
-        if (this.games.findSoundTable() == null) {
-            this.unitSpeech = null;
-
-            return;
-        }
-
-        this.unitSpeech = new UnitSpeech(this.games.findSoundTable(), this.options.getSoundSettings());
-
-        UnitSpeech speech = this.unitSpeech;
-        UnitSpeech.Output output = new UnitSpeech.Output() {
-            /**
-             * @param sound the sound index
-             * @return the decoded length in milliseconds, {@code 0} if unknown
-             */
-            @Override
-            public int getLength(int sound) {
-                return live.getSoundLength(sound);
-            }
-
-            /**
-             * Requests an interface sound when enabled.
-             *
-             * @param sound   the sound index
-             * @param unit    the speaking unit, or {@code null}
-             * @param enabled whether the caller enables this response
-             * @return {@code true} if the sound started, {@code false} otherwise
-             */
-            @Override
-            public boolean play(int sound, @Nullable Unit unit, boolean enabled) {
-                return enabled && live.playInterfaceSound(sound, unit == null ? -1 : unit.getUnitId(), ClientAudio.MAXIMUM_VOLUME);
-            }
-
-            /**
-             * Requests a talking portrait for the unit.
-             *
-             * @param unit                 the speaking unit
-             * @param durationMilliseconds the talk duration in milliseconds
-             */
-            @Override
-            public void talk(@NotNull Unit unit, long durationMilliseconds) {
-                if (Main.this.games.findConsoleView() != null) {
-                    Main.this.games.requireConsoleView().showTransmission(unit.getUnitId(), durationMilliseconds, Main.this.sceneClient.getTime());
-                }
-            }
-
-            /**
-             * Explodes a critter after repeated selection clicks in a single-player game.
-             *
-             * @param unit the critter
-             */
-            @Override
-            public void explodeCritter(@NotNull Unit unit) {
-                LOGGER.debug("UI CRITTER: " + live.killCritterFromInterface(unit.getIndex()));
-            }
-        };
-
-        this.games.requireWorldInterface().setResponses(new WorldInterface.Responses() {
-            /**
-             * Responds to a new selection made by a click, a box or a type selection (with sound).
-             *
-             * @param selection the resulting selection in order
-             */
-            @Override
-            public void respondToSelection(@NotNull List<Unit> selection) {
-                speech.requestSelectionResponse(live.getView(), live.getPresentation(),
-                                                UnitSpeech.findSelectionSpeaker(live.getView(), selection),
-                                                live.getLocalPlayer(),
-                                                false, !live.isNetworkGame(),
-                                                output);
-            }
-
-            /**
-             * Responds to an order given to the active unit: a right click, a targeted order or Return Cargo.
-             *
-             * @param active the active unit
-             */
-            @Override
-            public void respondToOrderAcknowledgement(@NotNull Unit active) {
-                speech.requestOrderAcknowledgment(live.getView(), live.getPresentation(), active, live.getLocalPlayer(), false, output);
-            }
-        });
-
-        this.unitSpeechOutput = output;
-    }
-
-    /**
      * Presents an under-attack alert.
-     * <p>
-     * Presents an alert of a live game's local player ({@link #presentAttackAlert(int, PresentedUnit, int, int)}).
      *
      * @param owner     the owner of the damaged unit
      * @param poolIndex the pool slot of the damaged unit
@@ -6713,65 +5998,7 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
-        ClientSession live = this.games.requireSession();
-
-        if (live.isLive() && owner == live.getLocalPlayer()) {
-            this.presentAttackAlert(poolIndex, unit, positionX, positionY);
-        }
-    }
-
-    /**
-     * Shows a local under-attack indicator and applies the cooldown, screen margin and nearby-unit alert marks: the alert marks an alert writes
-     * keep a later alert of the same area silent. The damaged unit's alert mark and speech count while its pool slot holds no other unit, also
-     * after a later hit of the alert's frame killed it.
-     *
-     * @param poolIndex the pool slot of the damaged unit
-     * @param damaged   the damaged unit, or {@code null} when the game has no unit pool
-     * @param x         the horizontal map position of the alert
-     * @param y         the vertical map position of the alert
-     */
-    private void presentAttackAlert(int poolIndex, @Nullable PresentedUnit damaged, int x, int y) {
-        ConsoleModel model = this.games.findConsoleModel();
-        ConsoleView console = this.games.findConsoleView();
-
-        if (console == null) {
-            return;
-        }
-
-        long frame = this.games.requireSession().getLastCompletedFrame();
-
-        console.blinkUnit(poolIndex, ATTACK_UNIT_BLINK_COUNT, ATTACK_UNIT_BLINK_COLOR);
-
-        UnitSpeech speech = this.unitSpeech;
-        Unit unit = damaged == null ? null : damaged.findUnit();
-
-        if ((speech != null ? speech.isAlertCoolingDown() : frame < this.alertCooldownEnd) || unit != null && unit.getAlertMark() != 0) {
-            return;
-        }
-
-        ClientCamera camera = this.games.requireSession().getCamera();
-        float left = camera.screenToWorldX(this.gameViewport.getGameLeft()) - ATTACK_ALERT_CAMERA_MARGIN;
-        float right = camera.screenToWorldX(this.gameViewport.getGameRight()) + ATTACK_ALERT_CAMERA_MARGIN;
-        float top = camera.getY() - ATTACK_ALERT_CAMERA_MARGIN;
-        float bottom = camera.screenToWorldY(this.viewHeight) + ATTACK_ALERT_CAMERA_MARGIN;
-
-        if (x >= left && x < right && y >= top && y < bottom) {
-            return;
-        }
-
-        this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
-        this.games.requireSession().getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
-
-        this.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
-        console.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
-
-        if (this.games.findViewJumps() != null) {
-            this.games.findViewJumps().storeAlert(x, y);
-        }
-
-        if (speech != null && this.unitSpeechOutput != null && unit != null) {
-            speech.requestAttackAlert(unit, model == null ? 0 : model.getRace(), this.unitSpeechOutput);
-        }
+        this.games.requirePresenter().presentAttackAlert(owner, poolIndex, unit, positionX, positionY);
     }
 
     /**
@@ -6810,7 +6037,7 @@ public final class Main implements PresentationSink {
             menu.toggle();
 
             if (menu.isOpen()) {
-                this.stopTriggerSounds();
+                this.triggerSounds.stop();
             }
 
             return true;
@@ -7165,55 +6392,22 @@ public final class Main implements PresentationSink {
 
     /**
      * Presents a latency setting.
-     * <p>
-     * An executed Latency command names its sender ({@code strFIRSTLATENCY_s}, {@code _s-1}, {@code _s-2}) in a game message, unless it was silent.
      *
      * @param notice the latency setting
      */
     @Override
     public void presentLatencyNotice(@NotNull LatencyNotice notice) {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (console == null) {
-            return;
-        }
-
-        String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-        String format = console.getNetworkText(LATENCY_MESSAGES.get(notice.getLatency()));
-        String text = String.format(Locale.ROOT, format, name);
-
-        this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+        this.games.requirePresenter().presentLatencyNotice(notice);
     }
 
     /**
      * Presents a pause or resume.
-     * <p>
-     * Applies the pause palette and names the player in a game message, in the text a game plugin gives or the native one.
      *
      * @param notice the pause or resume
      */
     @Override
     public void presentPauseNotice(@NotNull PauseNotice notice) {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (this.renderer != null) {
-            this.renderer.setPaletteGrayscale(notice.isPaused());
-        }
-
-        if (console == null) {
-            return;
-        }
-
-        String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-        String text = findPauseNoticeText(this.games.requireSession().getView().getPlugins(), notice, name,
-                                          GameLocaleUtils.toLocale(this.games.requireSession().getLocale()));
-
-        if (text == null) {
-            text = notice.isPaused() ? String.format(Locale.ROOT, console.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
-                                     : String.format(Locale.ROOT, console.getNetworkText(RESUMED_TEXT), name);
-        }
-
-        this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+        this.games.requirePresenter().presentPauseNotice(notice);
     }
 
     /**
@@ -7302,7 +6496,7 @@ public final class Main implements PresentationSink {
         }
 
         menu.openPage(page);
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
     }
 
     /**
@@ -7473,7 +6667,7 @@ public final class Main implements PresentationSink {
             this.gameMenu.close();
         }
 
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
 
         GlueGameRequest request = GlueGameRequest.createSavedGame(load, player, expansion, mission);
@@ -7509,7 +6703,7 @@ public final class Main implements PresentationSink {
             this.gameMenu.close();
         }
 
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
 
         this.glueRequest = played;
@@ -7756,7 +6950,7 @@ public final class Main implements PresentationSink {
             }
         }
 
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
 
         if (this.gameMenu != null) {
             this.gameMenu.close();
@@ -7821,7 +7015,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
         this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, false).withChosenMission(chosenMission));
     }
@@ -7912,7 +7106,7 @@ public final class Main implements PresentationSink {
 
         score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits && replayRecorded);
         this.sessionClassicLimits = false;
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
 
         // A live game whose replay is not recorded has no replay to watch or copy.
@@ -8164,7 +7358,7 @@ public final class Main implements PresentationSink {
         if (targetingOrPlacing) {
             world.cancelMode();
         } else {
-            this.skipTransmissions();
+            this.games.requirePresenter().skipTransmissions();
         }
     }
 
@@ -8173,15 +7367,8 @@ public final class Main implements PresentationSink {
      * of the previous game (a scroll, a timer, a mode, a menu) carries into the next.
      */
     private void resetGameInterfaceState() {
-        this.transmissionTimer.cancel();
-
         // The Center View scroll belongs to the game's interface: a scroll of the previous game does not carry into this one.
         this.cameraDriver.reset();
-
-        this.unitSpeech       = null;
-        this.unitSpeechOutput = null;
-        this.alertCooldownEnd = 0;
-        this.triggerSounds.clear();
 
         this.chatModeByte = 0;
         this.chatWasOpen  = false;
@@ -8277,7 +7464,7 @@ public final class Main implements PresentationSink {
     }
 
     private void endLiveGame() {
-        this.stopTriggerSounds();
+        this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
         this.hostWindow.requestClose();
     }
@@ -8307,29 +7494,6 @@ public final class Main implements PresentationSink {
             } catch (IOException exception) {
                 this.warnings.show("Chat box: " + exception.getMessage());
             }
-        }
-    }
-
-    /**
-     * Receives pending network chat and plays the transmission sound when new message lines requested it.
-     */
-    private void receiveChat() {
-        ClientSession current = this.games.findSession();
-
-        if (current == null) {
-            return;
-        }
-
-        if (current.isNetworkGame()) {
-            current.receiveNetworkChat();
-        }
-
-        int sounds = current.getPresentation().getInterfaceLink().getMessageLines().takeTransmissionSounds();
-        SoundTable table = this.games.findSoundTable();
-        int sound = table == null || sounds == 0 ? 0 : table.getSoundId("SND_TRANSMISSION");
-
-        if (sound != 0) {
-            current.playInterfaceSound(sound, -1, ClientAudio.MAXIMUM_VOLUME);
         }
     }
 
@@ -8409,18 +7573,12 @@ public final class Main implements PresentationSink {
 
     /**
      * Presents a notification of the message lines.
-     * <p>
-     * Delivers it to the chat listener ({@link GameChatTexts}) and to the message area of the console ({@link ConsoleView#getMessageTextListener}).
      *
      * @param report the notification with the values of its write
      */
     @Override
     public void presentText(@NotNull TextReport report) {
-        ConsoleView console = this.games.findConsoleView();
-
-        GameInterface shown = this.games.findInterface();
-
-        report.deliver(shown == null ? null : shown.findChatTexts(), console == null ? null : console.getMessageTextListener());
+        this.games.requirePresenter().presentText(report);
     }
 
     /**
@@ -8462,18 +7620,12 @@ public final class Main implements PresentationSink {
 
     /**
      * Presents a completed frame.
-     * <p>
-     * Tells the game's plugins that the client played the frame ({@link ScrGamePlugin#onFramePlayed}).
      *
      * @param frame the frame
      */
     @Override
     public void framePlayed(int frame) {
-        ScrGameView view = this.games.requireSession().getView();
-
-        for (ScrGamePlugin plugin : view.getPlugins()) {
-            plugin.onFramePlayed(frame);
-        }
+        this.games.requirePresenter().framePlayed(frame);
     }
 
     /**

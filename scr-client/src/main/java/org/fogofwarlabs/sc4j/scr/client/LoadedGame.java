@@ -7,14 +7,17 @@ import org.jetbrains.annotations.NotNull;
  */
 final class LoadedGame {
     private final @NotNull ClientSession session;
+    private final @NotNull GamePresenter presenter;
 
     /**
      * Creates a {@link LoadedGame} instance.
      *
-     * @param session the session of the game, closed by the caller
+     * @param session   the session of the game, closed by the caller
+     * @param presenter presents the events of the game
      */
-    LoadedGame(@NotNull ClientSession session) {
-        this.session = session;
+    LoadedGame(@NotNull ClientSession session, @NotNull GamePresenter presenter) {
+        this.session   = session;
+        this.presenter = presenter;
     }
 
     /**
@@ -22,5 +25,12 @@ final class LoadedGame {
      */
     @NotNull ClientSession getSession() {
         return this.session;
+    }
+
+    /**
+     * @return the presenter of the game's events
+     */
+    @NotNull GamePresenter getPresenter() {
+        return this.presenter;
     }
 }

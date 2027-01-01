@@ -1634,7 +1634,7 @@ final class GameClientState implements ClientState {
 
                         LOGGER.debug("UI PANEL SELECT: " + selection);
                     } else if (dialog == layout.getPortrait() && !this.games.isReplayControls() && this.games.findConsoleModel() != null &&
-                               !this.main.transmissionTimer.isArmed()) {
+                               !this.games.requirePresenter().isTransmissionShown()) {
                         world.centerOnActiveUnit();
                     }
                 }

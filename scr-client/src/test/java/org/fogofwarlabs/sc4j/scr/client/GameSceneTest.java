@@ -19,9 +19,12 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +39,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests that the game scene of the SC:R client, run headless on the engine's offscreen scene client, ends a live game in the score screen when
- * its defeat box closes on its timer, and that a minimap drag and a selection box keep the window's pointer in their area.
+ * its defeat box closes on its timer, that a minimap drag and a selection box keep the window's pointer in their area, and that a cancelled
+ * transmission ends only while it is the shown one.
  */
 @RequiresInstallation
 final class GameSceneTest {
@@ -61,6 +65,7 @@ final class GameSceneTest {
      * The client frames the game may take to load and to reach its played frames.
      */
     private static final int LOADING_FRAME_LIMIT = 1500;
+    private static final int TRANSMISSION_MILLISECONDS = 10_000;
     /**
      * The client time after the defeat box's close within which the score screen shows.
      */
@@ -166,6 +171,26 @@ final class GameSceneTest {
             this.drag(client, play, "a selection box without confinement");
 
             Assertions.assertNull(window.findPointerClip(), "the pointer is free after the selection box");
+        }
+    }
+
+    @Test
+    void a_cancelled_transmission_ends_only_while_no_later_one_replaced_it(@TempDir @NotNull Path directory) throws Exception {
+        try (ModHost host = openHost(directory);
+             SceneClient client = createClient(host)) {
+            GamePresenter presenter = this.startGame(client, host).games.requirePresenter();
+            PresentationSink.Handle replaced = presenter.showTransmission(ScrUnitIds.TERRAN_MARINE, TriggerEvents.NO_POSITION,
+                                                                          TriggerEvents.NO_POSITION, TRANSMISSION_MILLISECONDS);
+            PresentationSink.Handle shown = presenter.showTransmission(ScrUnitIds.TERRAN_FIREBAT, TriggerEvents.NO_POSITION,
+                                                                       TriggerEvents.NO_POSITION, TRANSMISSION_MILLISECONDS);
+
+            replaced.cancel();
+
+            Assertions.assertTrue(presenter.isTransmissionShown(), "the later transmission goes on");
+
+            shown.cancel();
+
+            Assertions.assertFalse(presenter.isTransmissionShown());
         }
     }
 
