@@ -130,6 +130,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Finds the waiting dialog's countdown of the running mod: that of its network extensions, otherwise {@link #WAIT_COUNTDOWN_SECONDS}.
      *
      * @return the countdown in seconds
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     private static int findWaitCountdownSeconds() {
         Integer found = ScrNetworkExtensionUtils.findWaitCountdownSeconds();
@@ -213,7 +214,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      *
      * @param session the session the lobby ran on
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
-     * @throws IllegalArgumentException if a network extension gives a negative countdown
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump) {
         this(session, pump, new Object(), null);
@@ -227,7 +228,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
      * @param lock    the session lock
      * @param client  the client, for its packet counts in the report, or {@code null}
-     * @throws IllegalArgumentException if a network extension gives a negative countdown
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump, @NotNull Object lock, @Nullable LanClient client) {
         this(session, pump, lock, client, findWaitCountdownSeconds());

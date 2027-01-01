@@ -35,12 +35,14 @@ public interface ScrNetworkExtension {
     /**
      * Finds the countdown of the waiting dialog of the games on the native Storm session ({@link LanTurnTransport}). The dialog opens when the
      * turns of a participant are missing for {@code 2.5} seconds, also while the participant still loads the game. At the end of the countdown
-     * the dialog enables its Drop Players button. The lobby and the mission briefing do not use this countdown, and a game that runs on the
-     * engine has the times of its rules ({@link ScrNetworkRules#getWaitingTimes()}).
+     * the dialog enables its Drop Players button. A dialog that opens within two minutes after the previous one closed starts two seconds below
+     * the last count of the previous one, at least at {@code 0}. The lobby and the mission briefing do not use this countdown, and a game that
+     * runs on the engine has the times of its rules ({@link ScrNetworkRules#getWaitingTimes()}).
      * <p>
      * The countdown applies to the local client only. The clients of a game may have different countdowns: each client enables its own button,
      * and every player may press it. A press drops the players that do not respond at one turn for all clients, also for clients whose countdown
-     * still runs, or leaves the game if fewer players respond than do not respond. The method is called once per started game.
+     * still runs; a player that still loads the game may be one of them. If fewer players respond than do not respond, or the local network is
+     * offline, the press leaves the game instead. The method is called once per started game.
      *
      * @return the countdown in seconds, {@code 0} or more, or {@code null} for the {@code 45} seconds of the SC:R mod
      */

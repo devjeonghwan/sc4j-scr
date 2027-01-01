@@ -86,6 +86,7 @@ public final class ScrNetworkExtensionUtils {
      * ({@link ScrNetworkExtension#findWaitCountdownSeconds()}).
      *
      * @return the countdown in seconds, or {@code null} if no extension gives one
+     * @throws IllegalStateException if the countdown is negative
      */
     public static @Nullable Integer findWaitCountdownSeconds() {
         return findWaitCountdownSeconds(EXTENSIONS);
@@ -96,14 +97,21 @@ public final class ScrNetworkExtensionUtils {
      *
      * @param extensions the extensions
      * @return the countdown in seconds, or {@code null} if no extension gives one
+     * @throws IllegalStateException if the countdown is negative
      */
     static @Nullable Integer findWaitCountdownSeconds(@NotNull List<@NotNull ScrNetworkExtension> extensions) {
         for (ScrNetworkExtension extension : extensions) {
             Integer seconds = extension.findWaitCountdownSeconds();
 
-            if (seconds != null) {
-                return seconds;
+            if (seconds == null) {
+                continue;
             }
+
+            if (seconds < 0) {
+                throw Exceptions.newIllegalStateException("The network extensions give the negative waiting countdown {0}.", seconds);
+            }
+
+            return seconds;
         }
 
         return null;
