@@ -302,7 +302,7 @@ final class ScrRoomRulesTest {
     @Test
     void lists_the_map_title_cut_to_fit_a_room_listing() throws IOException {
         ScrRulesRoom room = ScrRulesRoom.createMeleeRoom(RoomGameOptions.MELEE);
-        ScrRoomTable table = room.getRules().getTable();
+        ScrRoomTable table = room.getTable();
 
         Assertions.assertEquals(SHORT_TITLE, new ScrRoomRules(table, SHORT_TITLE).describeMap(room.getRoom()));
 

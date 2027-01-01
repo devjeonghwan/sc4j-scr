@@ -129,7 +129,7 @@ final class ScrRoomSetupTest {
      */
     private static void assertNativeSetups(byte @NotNull [] scenario, @NotNull ScrRulesRoom room, boolean observer,
                                            int @NotNull ... members) throws IOException {
-        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getRules().getTable(), SEED);
+        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getTable(), SEED);
         LobbyTable nativeTable = createNativeStartTable(room, observer);
         String hostName = nativeTable.getRecord(room.getSlotIndex(HOST)).getName();
 

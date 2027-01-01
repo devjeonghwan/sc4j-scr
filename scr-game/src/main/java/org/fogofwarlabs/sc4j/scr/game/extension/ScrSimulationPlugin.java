@@ -6,11 +6,9 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -21,8 +19,8 @@ import org.jetbrains.annotations.NotNull;
  *     <li>Lifetime: from the creation of the game until the owner of the game closes it ({@link #close()}).</li>
  *     <li>Thread: the thread that runs the game, inside the routines that call the methods, in the same order on every machine and in every
  *     replay of the game; {@link #close()} runs on the thread of the game's owner.</li>
- *     <li>Several extensions: the plugins are called in extension order and closed in reverse order. A decision and an adjustment go through
- *     every plugin, each on the values the previous one left; a save and a replay need the permission of every plugin.</li>
+ *     <li>Several extensions: the plugins are called in extension order and closed in reverse order. A decision goes through every plugin, each on
+ *     the values the previous one left; a save and a replay need the permission of every plugin.</li>
  * </ul>
  * <p>
  * A plugin keeps the simulation deterministic: it draws no numbers from the game's random generator and keeps its own generator, seeded from the
@@ -43,9 +41,8 @@ import org.jetbrains.annotations.NotNull;
  * object; a plugin changes only the decision object there. Events ({@link #onEvent}) are reported while their routine runs, so a plugin that
  * changes the game in answer to an event keeps the event and acts on it later, at the next frame start ({@link #onFrameStarted}).
  * <p>
- * Adjustments ({@link #adjustWeaponRange}, {@link #adjustMovementSpeed}, {@link #adjustAcceleration}, {@link #adjustMaximumHitPoints}) run
- * inside the routines that compute a unit's value, often several times a frame, and the interface also reads the maximum hit points for its
- * display. A plugin answers them from its own state, without changing the game or allocating.
+ * The values of a unit, such as its weapon range or its maximum hit points, are changed by the stat modifiers of the extension
+ * ({@link ScrSimulationExtension#extendDefinition}).
  */
 public interface ScrSimulationPlugin {
     /**
@@ -75,59 +72,10 @@ public interface ScrSimulationPlugin {
     }
 
     /**
-     * Adjusts the maximum range of a unit's weapon after the native bonuses (the Bunker, the range upgrades and the heroes), wherever the
-     * simulation reads the range: the attack range tests, the target searches and the spell ranges of weapons.
-     *
-     * @param unit   the attacking unit or turret
-     * @param weapon the weapons.dat entry
-     * @param range  the range in pixels
-     * @return the range in pixels, compared unsigned
-     */
-    default int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
-        return range;
-    }
-
-    /**
-     * Adjusts a movement speed of a unit after its speed modifiers (the speed upgrades, Stim Packs and Ensnare): the {@code flingy.dat} top speed
-     * when the unit's movement fields are recalculated, and the speed each iscript {@code move} instruction gives a unit that its iscript moves,
-     * which also makes the top speed sampled from its Walking animation.
-     *
-     * @param unit  the unit
-     * @param speed the speed in {@code 1/256} pixels per frame
-     * @return the speed in {@code 1/256} pixels per frame
-     */
-    default int adjustMovementSpeed(@NotNull Unit unit, int speed) {
-        return speed;
-    }
-
-    /**
-     * Adjusts the acceleration of a unit after its speed modifiers, when the unit's movement fields are recalculated.
-     *
-     * @param unit         the unit
-     * @param acceleration the {@code flingy.dat} acceleration after the speed modifiers
-     * @return the acceleration, a WORD
-     */
-    default int adjustAcceleration(@NotNull Unit unit, int acceleration) {
-        return acceleration;
-    }
-
-    /**
-     * Adjusts the maximum hit points of a unit, wherever the game reads the maximum of a unit: the hit point limit, completion, repair,
-     * construction, the percentages of the triggers and the display.
-     *
-     * @param unit             the unit
-     * @param maximumHitPoints the {@code units.dat} hit points of the unit's type in {@code 1/256} points
-     * @return the maximum hit points in {@code 1/256} points
-     */
-    default int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
-        return maximumHitPoints;
-    }
-
-    /**
      * Called when a mod command of a player runs, at its place in the command stream of the frame. The player is the record the command's issuer
      * resolved to, the issuing player's own record also in a team game, where the other commands of every member act for the team's leader. A
      * live game queues the mod commands of the local player through the game's mod command submitter
-     * ({@link InterfaceLink#getModCommandSubmitter()}).
+     * ({@link ScrLocalClient#getModCommandSubmitter()}).
      *
      * @param player the issuing player's record
      * @param data   the command data, which every plugin of the game receives; the plugin does not change it

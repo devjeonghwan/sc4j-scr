@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
@@ -72,13 +71,6 @@ public final class ScrRoomRules implements RoomRules {
     public ScrRoomRules(@NotNull ScrRoomTable table, @NotNull String mapTitle) {
         this.table    = table;
         this.mapTitle = mapTitle;
-    }
-
-    /**
-     * @return the lobby table of the room's map and game options
-     */
-    public @NotNull ScrRoomTable getTable() {
-        return this.table;
     }
 
     /**

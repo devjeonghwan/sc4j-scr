@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.LiveMapGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -221,6 +222,7 @@ final class ScrTerrainChangesTest {
         blockAround(changes, marine, unwalkableTile, BLOCK_RADIUS);
 
         Assertions.assertTrue(changes.hasChanges());
+        Assertions.assertEquals(unwalkableTile, changes.getTile(tileX, tileY));
         Assertions.assertEquals(previousTile, map.getTerrainTileId(tileIndex), "the change is not applied yet");
 
         apply(runtime, changes);
@@ -329,6 +331,33 @@ final class ScrTerrainChangesTest {
     }
 
     @Test
+    void read_snapshot_should_give_the_tiles_of_the_written_changes(@NotNull InstallationTestResources resources) throws IOException {
+        ReplayRuntime runtime = start(resources.getGameData(), createLive());
+        Game game = runtime.getGame();
+        ScrTerrainChanges changes = new ScrTerrainChanges(game);
+        ScrTerrainChanges read = new ScrTerrainChanges(game);
+        int previousTile = game.getMap().getTerrainTileId(1);
+        int unwalkableTile = findUnwalkableTile(game);
+
+        changes.setTile(0, 0, unwalkableTile);
+        read.setTile(1, 0, unwalkableTile);
+        SystemSnapshotScenario.copySnapshot(changes, read);
+
+        Assertions.assertTrue(read.hasChanges());
+        Assertions.assertEquals(unwalkableTile, read.getTile(0, 0));
+        Assertions.assertEquals(previousTile, read.getTile(1, 0), "the snapshot replaces the current changes");
+
+        apply(runtime, read);
+
+        Assertions.assertFalse(read.hasChanges());
+        Assertions.assertEquals(unwalkableTile, game.getMap().getTerrainTileId(0));
+
+        SystemSnapshotScenario.copySnapshot(read, changes);
+
+        Assertions.assertFalse(changes.hasChanges());
+    }
+
+    @Test
     void the_same_tile_changes_give_the_same_state_in_two_runs(@NotNull InstallationTestResources resources) throws IOException {
         long first = runBlockedMarine(resources.getGameData());
         long second = runBlockedMarine(resources.getGameData());
@@ -349,6 +378,7 @@ final class ScrTerrainChangesTest {
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> changes.setTile(-1, 0, tile));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> changes.setTile(width, 0, tile));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> changes.setTile(0, height, tile));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> changes.getTile(0, height));
         Assertions.assertThrows(IllegalArgumentException.class, () -> changes.setTile(0, 0, MAXIMUM_TILE_ID + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> changes.setTile(0, 0, firstMissingGroupTile));
         Assertions.assertThrows(IllegalArgumentException.class, () -> changes.setTile(0, 0, -1));

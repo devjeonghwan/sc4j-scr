@@ -63,6 +63,7 @@ final class ScrRulesRoom {
 
 
     private final @NotNull RoomGameOptions options;
+    private final @NotNull ScrRoomTable table;
     private final @NotNull ScrRoomRules rules;
     private final @NotNull LobbyTable nativeTable;
 
@@ -73,6 +74,7 @@ final class ScrRulesRoom {
         ScrRoomTable table = ScrRoomTable.create(map, options, computersInHumanSlots);
 
         this.options     = options;
+        this.table       = table;
         this.rules       = new ScrRoomRules(table, "");
         this.nativeTable = LobbyTable.create(map, options);
 
@@ -84,6 +86,10 @@ final class ScrRulesRoom {
 
     @NotNull RoomGameOptions getOptions() {
         return this.options;
+    }
+
+    @NotNull ScrRoomTable getTable() {
+        return this.table;
     }
 
     @NotNull ScrRoomRules getRules() {
@@ -221,6 +227,6 @@ final class ScrRulesRoom {
      * Asserts that the room's lobby table equals the native table.
      */
     void assertSameTable() {
-        ScrRoomTestUtils.assertSameTable(this.nativeTable, this.rules.getTable().createTable(this.room));
+        ScrRoomTestUtils.assertSameTable(this.nativeTable, this.table.createTable(this.room));
     }
 }

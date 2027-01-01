@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
@@ -12,19 +15,29 @@ import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Checks that SC:R stat values go through the engine rules, also for queries without a subject and for the modifiers of an added type.
+ * Checks that SC:R stat values go through the engine rules, also for queries without a subject and for the modifiers of an added type, and that the
+ * modifiers of an extension change the values of a unit.
  */
 @RequiresInstallation
 final class ScrStatModifiersTest {
@@ -37,6 +50,27 @@ final class ScrStatModifiersTest {
     private static final int SIGHT_RANGE = 7;
     private static final int DAMAGE = 6;
 
+    /**
+     * The position of the created units, in map pixels.
+     */
+    private static final int POSITION_X = 512;
+    private static final int POSITION_Y = 512;
+
+    /**
+     * What the modifiers of the tests do: the range and the speed they add, and the maximum hit points they set, with eight fractional bits.
+     */
+    private static final int RANGE_BONUS = 64;
+    private static final int SPEED_BONUS = 0x80;
+    private static final int MAXIMUM_HIT_POINTS = 100 << 8;
+    /**
+     * The value the modifiers of a unit start from.
+     */
+    private static final int VALUE = 1000;
+    /**
+     * An owner BYTE the game has no player for.
+     */
+    private static final int UNKNOWN_OWNER = 200;
+
     private static @NotNull Game createGame(@NotNull GameData data) {
         Game game = Game.create(data, new GameMap(1, 1, TILESET, new int[1]), 0);
         PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(true);
@@ -46,6 +80,32 @@ final class ScrStatModifiersTest {
         game.getPlayerTable().setPlayerUpgrades(upgrades);
 
         return game;
+    }
+
+    /**
+     * Loads the installed data with modifiers in the definition of its games, as an extension adds them.
+     */
+    private static @NotNull GameData loadModified(@NotNull Consumer<@NotNull ContentRegistry> modifiers) throws IOException {
+        GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+        GameDefinition.Builder definition = Game.register(new GameDefinition.Builder());
+
+        data.registerContent(definition);
+        ScrSimulationExtensionUtils.extendDefinition(definition);
+        modifiers.accept(definition.getContent());
+        data.setGameDefinition(definition.build());
+
+        return data;
+    }
+
+    private static @NotNull Unit createUnit(@NotNull ReplayRuntime runtime, int unitType) {
+        Game game = runtime.getGame();
+        Unit[] created = new Unit[1];
+
+        RunningGameScenario.runInCommandDispatch(
+                runtime, () -> created[0] = RunningGameScenario.createUnit(game, unitType, POSITION_X, POSITION_Y, RunningGameScenario.HUMAN)
+        );
+
+        return created[0];
     }
 
 
@@ -87,7 +147,7 @@ final class ScrStatModifiersTest {
             UnitType zergling = ScrUnits.get(ScrUnitIds.ZERG_ZERGLING);
             StatQuery<UnitType> ghostQuery = new StatQuery<UnitType>(game.getEngineGame()).set(player, null, ghost, null);
             StatQuery<WeaponType> marineQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, marine, null);
-            StatQuery<WeaponType> zerglingQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, zergling, null);
+            StatQuery<UnitType> zerglingQuery = new StatQuery<UnitType>(game.getEngineGame()).set(player, null, zergling, null);
             int ghostType = ScrUnitIds.TERRAN_GHOST;
             int sight = game.getStatModifiers().applyNative(Stat.SIGHT_RANGE, PLAYER, ghostType, TypeRegistry.NO_INDEX, SIGHT_RANGE);
 
@@ -95,7 +155,7 @@ final class ScrStatModifiersTest {
 
             Assertions.assertNotEquals(SIGHT_RANGE, sight);
             Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, ghostQuery, SIGHT_RANGE));
-            Assertions.assertEquals(1, rules.apply(Stat.WEAPON_COOLDOWN, zerglingQuery, 0));
+            Assertions.assertEquals(1, rules.apply(ScrStats.COOLDOWN_UPGRADE, zerglingQuery, 0));
             Assertions.assertEquals(DAMAGE, rules.apply(Stat.WEAPON_DAMAGE, marineQuery, DAMAGE));
         }
     }
@@ -106,17 +166,15 @@ final class ScrStatModifiersTest {
             Game game = createGame(data);
             ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
             Player player = game.getEngineGame().getPlayer(PLAYER);
-            StatQuery<WeaponType> zerglingQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, ScrUnits.ZERG_ZERGLING, null);
-            int zergling = ScrUnitIds.ZERG_ZERGLING;
+            StatQuery<WeaponType> marineQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, ScrUnits.TERRAN_MARINE, null);
+            int marine = ScrUnitIds.TERRAN_MARINE;
 
-            Assertions.assertEquals(0, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, zergling, TypeRegistry.NO_INDEX, 0));
+            game.getPlayerTable().requirePlayerUpgrades().setLevel(PLAYER, ScrUpgradeIds.U_238_SHELLS, 1);
 
-            game.getPlayerTable().requirePlayerUpgrades().setLevel(PLAYER, ScrUpgradeIds.ADRENAL_GLANDS, 1);
+            int range = rules.apply(Stat.WEAPON_RANGE, marineQuery, VALUE);
 
-            Assertions.assertEquals(1, rules.apply(Stat.WEAPON_COOLDOWN, zerglingQuery, 0));
-            Assertions.assertEquals(1, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, zergling, TypeRegistry.NO_INDEX, 0));
-            Assertions.assertEquals(0, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX, 0),
-                                    "neither weapon nor unit type");
+            Assertions.assertNotEquals(VALUE, range);
+            Assertions.assertEquals(range, game.applyModifiers(Stat.WEAPON_RANGE, PLAYER, marine, TypeRegistry.NO_INDEX, VALUE));
         }
     }
 
@@ -135,6 +193,110 @@ final class ScrStatModifiersTest {
             Assertions.assertNotEquals(SIGHT_RANGE, sight);
             Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, query, SIGHT_RANGE));
             Assertions.assertEquals(sight, game.applyModifiers(Stat.SIGHT_RANGE, PLAYER, ghostCopyId, TypeRegistry.NO_INDEX, SIGHT_RANGE));
+        }
+    }
+
+    @Test
+    void modifiers_of_an_extension_change_the_values_of_one_unit() throws IOException {
+        Unit[] changed = new Unit[1];
+
+        try (GameData data = loadModified(content -> {
+            content.addModifier(Stat.WEAPON_RANGE, (query, value) -> query.findUnit() == changed[0] ? value + RANGE_BONUS : value);
+            content.addModifier(Stat.TOP_SPEED, (query, value) -> query.findUnit() == changed[0] ? value + SPEED_BONUS : value);
+            content.addModifier(Stat.ACCELERATION, (query, value) -> query.findUnit() == changed[0] ? value + SPEED_BONUS : value);
+            content.addModifier(Stat.HIT_POINTS, (query, value) -> query.findUnit() == changed[0] ? MAXIMUM_HIT_POINTS : value);
+        })) {
+            ReplayRuntime runtime = RunningGameScenario.start(data);
+            Game game = runtime.getGame();
+            Unit vulture = createUnit(runtime, ScrUnitIds.TERRAN_VULTURE);
+            Unit other = createUnit(runtime, ScrUnitIds.TERRAN_VULTURE);
+            int weapon = game.getUnitTargeting().getGroundWeapon(vulture);
+            int range = game.getUnitTargeting().getWeaponMaximumRange(vulture, weapon);
+            int topSpeed = vulture.getTopSpeed();
+            int acceleration = vulture.getAcceleration();
+            int hitPoints = game.getUnitHealth().getMaximumHitPoints(vulture);
+
+            changed[0] = vulture;
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                game.getUnitSpeed().recalculate(vulture, RunningGameScenario.INSTRUCTION_LIMIT);
+                game.getUnitSpeed().recalculate(other, RunningGameScenario.INSTRUCTION_LIMIT);
+                game.getUnitHealth().setHitPoints(vulture, MAXIMUM_HIT_POINTS + 1, RunningGameScenario.INSTRUCTION_LIMIT);
+            });
+
+            Assertions.assertEquals(range + RANGE_BONUS, game.getUnitTargeting().getWeaponMaximumRange(vulture, weapon));
+            Assertions.assertEquals(topSpeed + SPEED_BONUS, vulture.getTopSpeed());
+            Assertions.assertEquals(acceleration + SPEED_BONUS, vulture.getAcceleration());
+            Assertions.assertEquals(MAXIMUM_HIT_POINTS, vulture.getHitPoints(), "the hit points stop at the changed maximum");
+            Assertions.assertEquals(MAXIMUM_HIT_POINTS, game.getEngineGame().getSystem(CombatSystem.KEY).getMaximumHitPoints(vulture));
+
+            Assertions.assertEquals(range, game.getUnitTargeting().getWeaponMaximumRange(other, weapon));
+            Assertions.assertEquals(topSpeed, other.getTopSpeed());
+            Assertions.assertEquals(acceleration, other.getAcceleration());
+            Assertions.assertEquals(hitPoints, game.getUnitHealth().getMaximumHitPoints(other));
+        }
+    }
+
+    @Test
+    void modifiers_reach_a_unit_whose_type_or_owner_the_content_does_not_have() throws IOException {
+        List<Player> players = new ArrayList<>();
+
+        try (GameData data = loadModified(content -> {
+            content.addModifier(Stat.HIT_POINTS, (query, value) -> {
+                players.add(query.getPlayer());
+
+                return query.findUnitType() == null ? value + 1 : value;
+            });
+            content.addModifier(Stat.WEAPON_RANGE, (query, value) -> query.findUnitType() == null && query.findUnit() != null ? value + 1 : value);
+        })) {
+            ReplayRuntime runtime = RunningGameScenario.start(data);
+            Game game = runtime.getGame();
+            Unit marine = createUnit(runtime, ScrUnitIds.TERRAN_MARINE);
+
+            game.getPlayerTable().requirePlayerUpgrades().setLevel(RunningGameScenario.HUMAN, ScrUpgradeIds.U_238_SHELLS, 1);
+            marine.setUnitId(ScrUnitIds.NONE);
+            players.clear();
+
+            Assertions.assertEquals(VALUE + 1, game.applyModifiers(Stat.HIT_POINTS, marine, VALUE));
+            Assertions.assertEquals(VALUE + 1, game.applyModifiers(Stat.WEAPON_RANGE, marine, ScrWeaponIds.GAUSS_RIFLE, VALUE));
+
+            marine.setUnitId(ScrUnitIds.TERRAN_MARINE);
+            marine.setOwnerIndex(UNKNOWN_OWNER);
+
+            int range = game.getStatModifiers().applyNative(Stat.WEAPON_RANGE, UNKNOWN_OWNER, ScrUnitIds.TERRAN_MARINE, ScrWeaponIds.GAUSS_RIFLE,
+                                                            VALUE);
+
+            Assertions.assertEquals(VALUE + 1, game.applyModifiers(Stat.HIT_POINTS, marine, VALUE));
+            Assertions.assertEquals(range + 1, game.applyModifiers(Stat.WEAPON_RANGE, marine, ScrWeaponIds.GAUSS_RIFLE, VALUE));
+            Assertions.assertEquals(List.of(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN),
+                                            game.getEngineGame().getPlayer(PlayerTable.NEUTRAL_PLAYER_ID)), players);
+        }
+    }
+
+    @Test
+    void speed_and_cooldown_modifiers_switch_no_upgrade_on() throws IOException {
+        try (GameData data = loadModified(content -> {
+            content.addModifier(Stat.TOP_SPEED, (query, value) -> value + 1);
+            content.addModifier(Stat.WEAPON_COOLDOWN, (query, value) -> value + 1);
+        })) {
+            ReplayRuntime runtime = RunningGameScenario.start(data);
+            Unit zergling = createUnit(runtime, ScrUnitIds.ZERG_ZERGLING);
+
+            Assertions.assertEquals(0, zergling.getStatus() & (UnitStatusFlags.SPEED_UPGRADE | UnitStatusFlags.COOLDOWN_UPGRADE));
+        }
+    }
+
+    @Test
+    void upgrade_modifiers_give_a_unit_the_speed_and_the_cooldown_upgrade() throws IOException {
+        int upgrades = UnitStatusFlags.SPEED_UPGRADE | UnitStatusFlags.COOLDOWN_UPGRADE;
+
+        try (GameData data = loadModified(content -> {
+            content.addModifier(ScrStats.SPEED_UPGRADE, (query, value) -> 1);
+            content.addModifier(ScrStats.COOLDOWN_UPGRADE, (query, value) -> 1);
+        })) {
+            ReplayRuntime runtime = RunningGameScenario.start(data);
+            Unit zergling = createUnit(runtime, ScrUnitIds.ZERG_ZERGLING);
+
+            Assertions.assertEquals(upgrades, zergling.getStatus() & upgrades);
         }
     }
 }

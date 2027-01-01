@@ -269,7 +269,7 @@ public final class LockstepMapGameScenario {
                 throw Exceptions.newIllegalStateException("The game of peer {0} failed: {1}", peer, runtime.getFailure());
             }
 
-            for (ScrGamePlugin plugin : game.getGamePlugins()) {
+            for (ScrGamePlugin plugin : game.getGamePlugins().getPlugins()) {
                 plugin.onFramePlayed(game.getCurrentFrame());
             }
         }

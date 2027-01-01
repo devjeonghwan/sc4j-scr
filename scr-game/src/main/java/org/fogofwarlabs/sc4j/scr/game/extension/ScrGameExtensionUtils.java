@@ -25,10 +25,12 @@ public final class ScrGameExtensionUtils {
      * are closed in reverse extension order ({@link ScrGamePlugin#close()}), and a failure of the closes is suppressed in the extension's failure.
      *
      * @param game the game, attached and not yet initialized
-     * @return the created plugins in extension order, empty without any
+     * @return the created plugins, {@link ScrGamePlugins#NONE} if no extension created one
      */
-    public static @NotNull ScrGamePlugin @NotNull [] createPlugins(@NotNull Game game) {
-        return ScrPluginUtils.createAll(EXTENSIONS, extension -> extension.createPlugin(game), ScrGamePlugin::close).toArray(new ScrGamePlugin[0]);
+    public static @NotNull ScrGamePlugins createPlugins(@NotNull Game game) {
+        List<ScrGamePlugin> plugins = ScrPluginUtils.createAll(EXTENSIONS, extension -> extension.createPlugin(game), ScrGamePlugin::close);
+
+        return plugins.isEmpty() ? ScrGamePlugins.NONE : new ScrGamePlugins(plugins.toArray(new ScrGamePlugin[0]));
     }
 
     private ScrGameExtensionUtils() {

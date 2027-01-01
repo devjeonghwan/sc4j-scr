@@ -966,7 +966,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         space.mapRegionsComplete = triggerNodes && (space.archiveListAbsent || world.getGameContext().getCodeConstants().hasStormArchives());
 
         // The game's plugins observe the complete address space through a read-only view.
-        ScrGamePlugin[] plugins = world.getGamePlugins();
+        ScrGamePlugin[] plugins = world.getGamePlugins().getPlugins();
 
         if (plugins.length != 0) {
             ClassicMemoryView view = new ClassicMemoryView(space);

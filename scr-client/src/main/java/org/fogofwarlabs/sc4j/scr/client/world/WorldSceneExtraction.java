@@ -318,7 +318,7 @@ public final class WorldSceneExtraction {
             this.collectCloakViews(gameView, sprites, vision.getViewMask());
 
             ScrImageTypeView imageTable = gameView.requireGameData().getImageTypes();
-            boolean plugins = gameView.hasPlugins();
+            boolean plugins = gameView.getGamePlugins().getImagePlugins().length != 0;
 
             // Collects the rows from the camera's top tile row and the view height in map pixels.
             int cameraRow = Math.floorDiv((int) Math.floor(renderer.getCameraY()), TerrainTileset.TILE_SIZE);
@@ -466,7 +466,7 @@ public final class WorldSceneExtraction {
             IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed() ? REVEALED_TILE_FLAGS : gameView.getMap()::getTileFlags;
 
             int visibleLevel = gameView.getGameContext().getVisibleFogLevel();
-            int exploredLevel = getExploredFogLevel(visibleLevel, gameView.hasPlugins() ? gameView.findExploredFogLevel() : -1);
+            int exploredLevel = getExploredFogLevel(visibleLevel, gameView.findExploredFogLevel());
 
             scene.drawFog(tileFlags, vision.getViewMask(), visibleLevel, exploredLevel, vision.isObserver());
         }

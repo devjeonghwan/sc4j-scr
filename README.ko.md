@@ -197,7 +197,7 @@ try {
 | `sc-recorder` | 스타크래프트: 리마스터용 프레임 기록기(`scr.jar`에 없음) |
 | `mod.properties` | `scr.jar`의 모듈과 컴파일러 인자 |
 | `build-logic/` | 이 빌드와 패치 모드의 Gradle 규칙(`org.fogofwarlabs.sc4j.scr.patch`) |
-| `docs/` | 외부 프로그램용 게임 메모리, 기록기 파일 형식, 런처 그림 |
+| `docs/` | 외부 프로그램용 게임 메모리, 확장 지점, 기록기 파일 형식, 런처 그림 |
 | `licenses/` | 서드파티 라이선스 전문 |
 
 ## 문서
@@ -205,6 +205,7 @@ try {
 | 문서 | 주제 |
 |---|---|
 | [외부 프로그램용 게임 메모리](docs/control-memory.ko.md) | 스크립트 객체 `memory`의 주소와 규칙 |
+| [변형 모드용 확장 지점](docs/extension-points.ko.md) | SC:R 모드로 빌드한 모드가 구현하는 인터페이스 |
 | [클라이언트 제어](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.ko.md) | SC4J 런타임의 제어 포트 |
 | [SCRECBIN 형식](docs/sc-recorder-format.ko.md) | `sc-recorder`의 파일 형식과 캡처 |
 | [브랜딩](docs/branding/README.ko.md) | 런처 아이콘과 배너, PNG 내보내기 |

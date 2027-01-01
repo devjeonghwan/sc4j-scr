@@ -253,10 +253,8 @@ public final class UnitDamage {
      */
     private int getArmor(@NotNull Unit unit) {
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
-        int unitType = unit.getUnitId();
 
-        return this.game.applyModifiers(Stat.ARMOR, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX,
-                                        unitTypes.getArmor(unitType) << FIXED_POINT_FRACTION_BITS);
+        return this.game.applyModifiers(Stat.ARMOR, unit, unitTypes.getArmor(unit.getUnitId()) << FIXED_POINT_FRACTION_BITS);
     }
 
     /**
