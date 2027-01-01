@@ -140,8 +140,8 @@ final class GameSceneTest {
              SceneClient client = createClient(host)) {
             Main main = this.startGame(client, host);
             HostWindow window = client.getDisplay().getWindow();
-            PointerClip screen = main.gameViewport.getScreenClip();
-            PointerClip play = main.gameViewport.getPlayClip();
+            PointerClip screen = main.geometry.getViewport().getScreenClip();
+            PointerClip play = main.geometry.getViewport().getPlayClip();
             PointerClip minimap = main.games.requireConsoleView().getMinimapClip();
 
             Assertions.assertNotNull(minimap);

@@ -119,7 +119,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      */
     @Override
     protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
-        if (this.main.isLoadPending() || !this.main.hasFramebuffer() || !super.advanceLoading(scene, time)) {
+        if (this.main.isLoadPending() || !this.main.geometry.hasFramebuffer() || !super.advanceLoading(scene, time)) {
             return false;
         }
 
@@ -162,7 +162,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      *         ({@link Main#renderLoadingFrame}) while the window's framebuffer has a size.
      */
     void renderFrame() {
-        if (this.main.hasFramebuffer()) {
+        if (this.main.geometry.hasFramebuffer()) {
             this.main.renderLoadingFrame(this.requireCovered());
         }
     }

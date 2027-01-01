@@ -210,7 +210,7 @@ public abstract class ScrClientScene implements ClientScene {
 
         this.prepare(loading);
 
-        return this.main.hasFramebuffer() && loading.isLoading();
+        return this.main.geometry.hasFramebuffer() && loading.isLoading();
     }
 
     /**
@@ -374,7 +374,7 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void drawLoadingFrame();
 
     private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) {
-        if (!this.main.hasFramebuffer()) {
+        if (!this.main.geometry.hasFramebuffer()) {
             return;
         }
 

@@ -119,10 +119,10 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     @Override
     public void setZoomPercent(int percent) {
         ClientCamera camera = this.main.games.requireSession().getCamera();
-        GameViewport viewport = this.main.gameViewport;
+        GameViewport viewport = this.main.geometry.getViewport();
         float zoom = camera.getNativeZoom() * percent / PERCENT;
 
-        camera.approachZoom(zoom, (viewport.getGameLeft() + viewport.getGameRight()) * HALF, this.main.viewHeight * HALF);
+        camera.approachZoom(zoom, (viewport.getGameLeft() + viewport.getGameRight()) * HALF, this.main.geometry.getViewHeight() * HALF);
     }
 
     /**

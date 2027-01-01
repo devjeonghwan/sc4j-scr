@@ -576,8 +576,8 @@ final class GameClientState implements ClientState {
         // With /pan on, the middle button drags the camera (a client feature); the right button only without the game console:
         // with the console, a right press the interface did not take has no action on the console panel.
         if (panning && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.games.isConsoleShown())) {
-            if (pressed && this.main.windowPointer.getX() < this.main.gameViewport.getWindowWidth() &&
-                this.main.windowPointer.getY() < this.main.gameViewport.getWindowHeight()) {
+            if (pressed && this.main.windowPointer.getX() < this.main.geometry.getViewport().getWindowWidth() &&
+                this.main.windowPointer.getY() < this.main.geometry.getViewport().getWindowHeight()) {
                 this.cameraPanDrag.start(button);
                 this.beginDrag(this.cameraPanDrag);
 
@@ -758,7 +758,9 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the pointer lies inside the game view, {@code false} otherwise
      */
     private boolean isPointerInView() {
-        return this.main.windowPointer.getX() < this.main.viewWidth && this.main.windowPointer.getY() < this.main.viewHeight;
+        ViewGeometry geometry = this.main.geometry;
+
+        return this.main.windowPointer.getX() < geometry.getViewWidth() && this.main.windowPointer.getY() < geometry.getViewHeight();
     }
 
     /**
@@ -1067,7 +1069,7 @@ final class GameClientState implements ClientState {
      * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
      */
     private @Nullable PointerClip findSelectionBoxClip() {
-        return this.main.findDragClip(this.main.gameViewport.getPlayClip());
+        return this.main.findDragClip(this.main.geometry.getViewport().getPlayClip());
     }
 
     /**
@@ -1111,7 +1113,7 @@ final class GameClientState implements ClientState {
         }
 
         ClientCamera camera = this.games.requireSession().getCamera();
-        GameViewport viewport = this.main.gameViewport;
+        GameViewport viewport = this.main.geometry.getViewport();
         int viewWidth = viewport.getViewTileWidth(camera.getZoom());
         int viewHeight = viewport.getViewTileHeight(camera.getZoom());
         int tileWidth = ((viewWidth + TILE_ROUNDING_BIAS) / TerrainTileset.TILE_SIZE) << minimap[ConsoleView.MINIMAP_VIEW_SHIFT_INDEX];
@@ -1244,7 +1246,7 @@ final class GameClientState implements ClientState {
             float pointerY = this.main.windowPointer.getY();
 
             if (boxOpen) {
-                PointerClip play = this.main.gameViewport.getPlayClip();
+                PointerClip play = this.main.geometry.getViewport().getPlayClip();
 
                 pointerX = Math.max(play.getLeft(), Math.min(pointerX, play.getRight() - 1));
                 pointerY = Math.max(play.getTop(), Math.min(pointerY, play.getBottom() - 1));
@@ -1370,7 +1372,7 @@ final class GameClientState implements ClientState {
 
         int modifiers = event.getModifiers();
         ClientCamera camera = session.getCamera();
-        GameViewport viewport = this.main.gameViewport;
+        GameViewport viewport = this.main.geometry.getViewport();
         PointerClip play = viewport.getPlayClip();
         float pointerX = Math.max(play.getLeft(), Math.min(this.main.windowPointer.getX(), play.getRight() - 1));
         float pointerY = Math.max(play.getTop(), Math.min(this.main.windowPointer.getY(), play.getBottom() - 1));
