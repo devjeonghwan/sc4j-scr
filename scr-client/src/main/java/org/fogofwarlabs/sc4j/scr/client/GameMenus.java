@@ -117,7 +117,7 @@ final class GameMenus implements AutoCloseable {
          */
         @Override
         public boolean isSaveGameShown() {
-            return this.session.isSaveGameShown();
+            return this.session.getSaves().isSaveShown();
         }
 
         /**
@@ -559,7 +559,7 @@ final class GameMenus implements AutoCloseable {
     void openStartupTips() {
         GameMenu current = this.menu;
 
-        if (!this.session.isLive() || this.session.isNetworkGame() || this.session.isSavedGame() || current == null ||
+        if (!this.session.isLive() || this.session.isNetworkGame() || this.session.getSaves().isSavedGame() || current == null ||
             !this.options.getInterfaceSettings().isTipsShown()) {
             return;
         }

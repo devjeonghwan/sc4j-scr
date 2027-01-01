@@ -188,14 +188,14 @@ final class MinimapRememberedBuildingTest {
      * Saves a live game through its Save Game command.
      */
     private static void save(@NotNull ClientSession session, @NotNull Path file) {
-        session.requestSaveGame(SAVE_NAME.getBytes(StandardCharsets.UTF_8), 0);
+        session.getSaves().requestSave(SAVE_NAME.getBytes(StandardCharsets.UTF_8), 0);
 
         for (int frame = 0; frame < SAVE_WAIT_FRAMES && !Files.isRegularFile(file); frame++) {
             Assertions.assertTrue(session.stepFrame(false), session.getStatus());
         }
 
         Assertions.assertTrue(Files.isRegularFile(file), "the Save Game command wrote the file");
-        Assertions.assertNull(session.takeSaveFailure());
+        Assertions.assertNull(session.getSaves().takeFailure());
     }
 
 
@@ -212,7 +212,7 @@ final class MinimapRememberedBuildingTest {
 
             try (ClientSession live = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, installation, map, setup,
                                                                ClientSessionScenario.GAME_SEED, null)) {
-                live.setSaveDirectory(LocalFolder.of(folder));
+                live.getSaves().setDirectory(LocalFolder.of(folder));
                 live.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
                 live.startReplay();
                 advanceToFrame(live, MELEE_FRAMES);

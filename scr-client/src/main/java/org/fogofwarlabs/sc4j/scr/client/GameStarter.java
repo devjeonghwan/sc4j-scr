@@ -365,7 +365,7 @@ final class GameStarter {
     private void chooseSaveDirectory(@NotNull ClientSession session, @NotNull PendingGame game) throws IOException {
         GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
 
-        if (session.isLive() && session.getSaveDirectory() == null) {
+        if (session.isLive() && session.getSaves().getDirectory() == null) {
             GlueGameRequest request = game.findRequest();
             ClientOptions.Melee melee = this.options.getMelee();
             String player = request != null ? request.getPlayerName() : melee != null ? melee.getName() : "";
@@ -373,11 +373,11 @@ final class GameStarter {
             if (!player.isEmpty()) {
                 ClientPlayer clientPlayer = this.contexts.require().getPlayer();
 
-                session.setSaveDirectory(session.isNetworkGame() ? folders.getNetworkSaveDirectory() : folders.getSaveDirectory(clientPlayer));
+                session.getSaves().setDirectory(session.isNetworkGame() ? folders.getNetworkSaveDirectory() : folders.getSaveDirectory(clientPlayer));
             }
         } else if (!session.isLive()) {
             // The saved games of a replay played back go into the run player's single-player folder.
-            session.setSaveDirectory(folders.getSaveDirectory(this.contexts.require().getPlayer()));
+            session.getSaves().setDirectory(folders.getSaveDirectory(this.contexts.require().getPlayer()));
         }
     }
 
@@ -393,7 +393,7 @@ final class GameStarter {
 
             session.startReplay();
 
-            if (session.isSavedGame()) {
+            if (session.getSaves().isSavedGame()) {
                 this.showSavedScreen(session);
             }
         }

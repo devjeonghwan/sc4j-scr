@@ -26,13 +26,10 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
-import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
-import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
@@ -43,8 +40,6 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
-import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
@@ -58,12 +53,12 @@ import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSaveRequester;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
-import org.fogofwarlabs.sc4j.scr.game.save.*;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameSession;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
@@ -86,7 +81,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -188,14 +182,6 @@ public final class ClientSession implements AutoCloseable {
      * The time the stall stamp lies before the interface clock at a start, in milliseconds.
      */
     private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
-    /**
-     * The minimum host time between network save requests.
-     */
-    private static final long MULTIPLAYER_SAVE_INTERVAL_MILLISECONDS = 120000;
-    /**
-     * The host tick of no save sent yet.
-     */
-    private static final long NO_SAVE_TICK = Long.MIN_VALUE;
     /**
      * The milliseconds of a second, for the {@code time(0)} DWORDs of the saved game commands.
      */
@@ -302,67 +288,6 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public boolean runTick() {
             return ClientSession.this.runFrame();
-        }
-    }
-
-    /**
-     * Executes the Save Game and Load Game commands of the live session's turns.
-     */
-    private final class SavedGameCommands implements LiveGame.SavedGameHandler {
-        /**
-         * Captures the running game as a saved game on every machine executing the Save Game command ({@link #captureSavedGame}).
-         *
-         * @param time the command's time DWORD, {@code time(0)} of the issuing machine
-         * @param name the command's name bytes without terminator, as received: the file name without extension
-         * @return the write of the captured saved game
-         */
-        @Override
-        public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
-            return ClientSession.this.captureSavedGame(name, time);
-        }
-
-        /**
-         * Ends the running single-player game and starts the saved game.
-         *
-         * @param time the command's time DWORD
-         * @param name the command's name bytes without terminator, as received: the file name without extension
-         */
-        @Override
-        public void loadGame(int time, byte @NotNull [] name) {
-            LocalFolder directory = ClientSession.this.saveDirectory;
-
-            if (directory == null || !ClientSession.this.isValidSavedGameName(name)) {
-                return;
-            }
-
-            LocalFile file = findSavedGameFile(directory, name, ClientSession.this.getSaveGameKind());
-
-            if (file != null && file.exists()) {
-                ClientSession.this.requestedLoad = file;
-            }
-        }
-    }
-
-    /**
-     * Writes saved games of the replay this session plays back ({@link ClientSession#saveReplayGame}).
-     */
-    private final class ReplaySaveRequester implements ScrSaveRequester {
-        /**
-         * Creates a {@link ReplaySaveRequester} instance.
-         */
-        private ReplaySaveRequester() {
-        }
-
-        /**
-         * Writes the running game as a saved game under a name, to be continued as a player.
-         *
-         * @param name       the file name of the saved game without extension
-         * @param playerSlot the player slot the game loaded from the saved game is played as
-         * @return {@code true} if the saved game was written, {@code false} otherwise
-         */
-        @Override
-        public boolean saveGame(@NotNull String name, int playerSlot) {
-            return ClientSession.this.saveReplayGame(name, playerSlot);
         }
     }
 
@@ -723,9 +648,7 @@ public final class ClientSession implements AutoCloseable {
             session.mapCompatibility = setup.isMapCompatibility();
         }
 
-        session.restoredGame  = saved;
-        session.savedGame     = true;
-        session.saveDirectory = file.findFolder();
+        session.saves.setSavedGame(saved, file.findFolder());
 
         return session;
     }
@@ -857,7 +780,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         session.liveGame = liveGame;
-        liveGame.setSavedGameHandler(session.new SavedGameCommands());
+        liveGame.setSavedGameHandler(session.saves.createCommandHandler());
 
         return session;
     }
@@ -892,30 +815,8 @@ public final class ClientSession implements AutoCloseable {
      *
      * @return the current Unix time in seconds, truncated to an {@code int}
      */
-    private static int readUnixTime() {
+    static int readUnixTime() {
         return (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
-    }
-
-    /**
-     * Finds the file of a saved game name in the save folder.
-     *
-     * @param directory the save folder
-     * @param name      the name bytes without terminator: the file name without extension
-     * @param kind      the kind of the saved game, whose extension the file has
-     * @return the file, which need not exist, or {@code null} if the name is no file name
-     */
-    private static @Nullable LocalFile findSavedGameFile(@NotNull LocalFolder directory, byte @NotNull [] name, @NotNull SaveGameKind kind) {
-        String fileName = FileNameUtils.readFileName(name);
-
-        if (fileName == null) {
-            return null;
-        }
-
-        try {
-            return directory.getFile(fileName + kind.getExtension());
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
     }
 
     /**
@@ -1120,31 +1021,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull SoundPathResolver mapFilePaths;
 
-    /**
-     * The saved game this session restores once its runtime started ({@link #startSavedGame}), or {@code null}.
-     */
-    private @Nullable SaveGameFile restoredGame;
-    /**
-     * Whether the session started from a saved game ({@link #startSavedGame}).
-     */
-    private boolean savedGame;
-    /**
-     * The folder this game's saved games are written into and listed from: the restored saved game's own folder, else the folder the client sets
-     * ({@link #setSaveDirectory}), or {@code null} without one.
-     */
-    private @Nullable LocalFolder saveDirectory;
-    /**
-     * The saved game an executed Load Game command asked for, until the client takes it ({@link #takeRequestedLoad}).
-     */
-    private @Nullable LocalFile requestedLoad;
-    /**
-     * The {@code network.json} key of the last failed Save Game command, until the interface takes it.
-     */
-    private @Nullable String saveFailure;
-    /**
-     * The host tick of the last Save Game request.
-     */
-    private long lastSaveTick;
+    private final @NotNull SessionSaves saves;
 
     /**
      * The room client of a network game, whose monitor the community chat is attached under.
@@ -1277,12 +1154,7 @@ public final class ClientSession implements AutoCloseable {
         this.openedMapArchive  = null;
         this.mapFilePaths      = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
 
-        this.restoredGame  = null;
-        this.savedGame     = false;
-        this.saveDirectory = null;
-        this.requestedLoad = null;
-        this.saveFailure   = null;
-        this.lastSaveTick  = NO_SAVE_TICK;
+        this.saves = new SessionSaves(this, this.installation);
 
         this.roomClient     = null;
         this.gameChat       = null;
@@ -1445,6 +1317,13 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
+    /**
+     * @return the text tables of the client's locale, or {@code null} without a client
+     */
+    @Nullable TextTables findTextTables() {
+        return this.textTables;
+    }
+
 
     /**
      * @return the parsed replay
@@ -1531,6 +1410,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the running game as the engine runs it
+     */
+    org.fogofwarlabs.sc4j.engine.game.@NotNull Game getEngineGame() {
+        return this.state.getEngineGame();
+    }
+
+    /**
      * @return the read-only view of {@link #getGame()} the client reads, one per game state, replaced when the session's game state changes
      */
     public @NotNull ScrGameView getView() {
@@ -1556,6 +1442,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public @NotNull ScrPresentation getPresentation() {
         return this.presentation;
+    }
+
+    /**
+     * @return the saved games of this session's game
+     */
+    public @NotNull SessionSaves getSaves() {
+        return this.saves;
     }
 
     /**
@@ -2140,7 +2033,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the live game of this session
      * @throws IllegalStateException if this session plays a replay
      */
-    private @NotNull LiveGame requireLiveGame() {
+    @NotNull LiveGame requireLiveGame() {
         if (this.liveGame == null) {
             throw Exceptions.newIllegalStateException("This session plays a replay, not a live game.");
         }
@@ -2526,109 +2419,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
 
-    /**
-     * @return {@code true} if this session started from a saved game ({@link #startSavedGame}), {@code false} otherwise
-     */
-    public boolean isSavedGame() {
-        return this.savedGame;
-    }
-
-    /**
-     * @return the folder this game's saved games are written into and listed from, or {@code null} without one
-     */
-    public @Nullable LocalFolder getSaveDirectory() {
-        return this.saveDirectory;
-    }
-
-    /**
-     * Sets the folder this game's saved games are written into and listed from.
-     *
-     * @param saveDirectory the folder, or {@code null} without one (Save Game and Load Game are then unavailable)
-     */
-    public void setSaveDirectory(@Nullable LocalFolder saveDirectory) {
-        this.saveDirectory = saveDirectory;
-    }
-
-    /**
-     * @return the expansion and network variant of this game's saved files
-     * @throws IllegalStateException if this session has no live game
-     */
-    public @NotNull SaveGameKind getSaveGameKind() {
-        LiveGame game = this.requireLiveGame();
-
-        return SaveGameKind.of(game.getSetup().isExpansion(), game.isNetworkGame());
-    }
-
-    /**
-     * Checks whether a live game with a save folder and no extended SetDeaths mode may show Save Game. The local player must be first, and the
-     * game's simulation plugins must allow a save ({@link Game#isSaveAllowed()}).
-     *
-     * @return {@code true} if Save Game is shown, {@code false} otherwise
-     */
-    public boolean isSaveGameShown() {
-        LiveGame game = this.liveGame;
-
-        if (game == null || this.saveDirectory == null || !game.isLocalPlayerFirst() || !this.state.isSaveAllowed()) {
-            return false;
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-
-        return triggers == null || (triggers.getExtendedDeathsMode() & ScrTriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
-    }
-
-    /**
-     * Checks save availability, tournament restrictions and the interval since the last network save.
-     *
-     * @param hostTick the host clock in milliseconds
-     * @return {@code true} if the save dialog opens, {@code false} otherwise
-     * @throws IllegalStateException if this session has no live game
-     */
-    public boolean canOpenSaveDialog(long hostTick) {
-        if (!this.isSaveGameShown()) {
-            return false;
-        }
-
-        LiveGame game = this.requireLiveGame();
-
-        if (game.getSetup().getTemplate().getOption(GameTemplate.TOURNAMENT) != 0) {
-            return false;
-        }
-
-        return !game.isNetworkGame() || this.lastSaveTick == NO_SAVE_TICK || hostTick > this.lastSaveTick + MULTIPLAYER_SAVE_INTERVAL_MILLISECONDS;
-    }
-
-    /**
-     * Checks for a live single-player game with a save folder.
-     *
-     * @return {@code true} if the load dialog opens, {@code false} otherwise
-     */
-    public boolean canOpenLoadDialog() {
-        return this.liveGame != null && !this.liveGame.isNetworkGame() && this.saveDirectory != null;
-    }
-
-    /**
-     * Returns the characters a saved game name must not hold: the {@link FileNameUtils#BAD_CHARACTERS_KEY} network text of the client's locale,
-     * or {@link FileNameUtils#BAD_CHARACTERS} without text tables.
-     *
-     * @return the characters
-     */
-    private @NotNull String getBadFileCharacters() {
-        TextTables tables = this.textTables;
-
-        return tables == null ? FileNameUtils.BAD_CHARACTERS : tables.getNetwork().get(FileNameUtils.BAD_CHARACTERS_KEY);
-    }
-
-    /**
-     * Checks the name bytes of a Save Game or Load Game command as the name of a saved game file.
-     *
-     * @param name the name bytes without terminator: the file name without extension
-     * @return {@code true} if the name is a valid nonempty saved game file name ({@link FileNameUtils#isValidFileName}), {@code false} otherwise
-     */
-    private boolean isValidSavedGameName(byte @NotNull [] name) {
-        return name.length != 0 && FileNameUtils.isValidFileName(name, ReplayFile.SAVED_GAME_NAME_SIZE, this.getBadFileCharacters());
-    }
-
 
     /**
      * Starts the common replay runtime with the measured host timing ({@link HostTickClock#readElapsedTicks}).
@@ -2700,11 +2490,8 @@ public final class ClientSession implements AutoCloseable {
             this.runtime.setSeekBack(this.liveGame == null);
             this.runtime.start(this.hostTiming.readElapsedTicks());
 
-            SaveGameFile saved = this.restoredGame;
-
-            if (saved != null && this.liveGame != null && this.runtime.getFailure() == null) {
-                this.restoredGame = null;
-                SaveGameUtils.read(saved, new SaveGameContext(this.runtime, this.liveGame));
+            if (this.liveGame != null && this.runtime.getFailure() == null) {
+                this.saves.restore(this.runtime, this.liveGame);
             }
 
             if (this.liveGame != null && this.runtime.getSession() != null) {
@@ -4422,262 +4209,6 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-
-    /**
-     * Queues a save command with the current Unix time, then stores the host tick. The file is written when the command executes.
-     *
-     * @param name     the name bytes without terminator: the file name without extension
-     * @param hostTick the host clock in milliseconds
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void requestSaveGame(byte @NotNull [] name, long hostTick) {
-        this.requireLiveGame().requestSaveGame(readUnixTime(), name);
-        this.lastSaveTick = hostTick;
-    }
-
-    /**
-     * Queues a load command with the listed file's time and name.
-     *
-     * @param file the listed saved game
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void requestLoadGame(@NotNull LocalFile file) {
-        String fileName = file.getName();
-        String name = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
-        int time;
-
-        try {
-            time = (int) (file.getModifiedTime().toEpochMilli() / MILLISECONDS_PER_SECOND);
-        } catch (IOException exception) {
-            time = 0;
-        }
-
-        this.requireLiveGame().requestLoadGame(time, name.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Takes the saved game an executed Load Game command asked for: the client ends this game and starts that one.
-     *
-     * @return the saved game file, or {@code null} when none was asked for since the last call
-     */
-    public @Nullable LocalFile takeRequestedLoad() {
-        LocalFile load = this.requestedLoad;
-
-        this.requestedLoad = null;
-
-        return load;
-    }
-
-    /**
-     * Takes the failure of the last executed Save Game command.
-     *
-     * @return the {@code network.json} key of the failure, or {@code null} when none occurred since the last call
-     */
-    public @Nullable String takeSaveFailure() {
-        String failure = this.saveFailure;
-
-        this.saveFailure = null;
-
-        return failure;
-    }
-
-    /**
-     * Captures the current game as a saved game, whose write stores it in a temporary file that replaces its destination
-     * ({@link LocalFile#write}). A name whose bytes do not convert to a file name ({@link FileNameUtils#readFileName}) captures nothing,
-     * and its write opens no file and records the save error, as a capture or write failure does.
-     *
-     * @param name the command's name bytes without terminator: the file name without extension
-     * @param time the command's time DWORD
-     * @return the write of the captured saved game
-     */
-    private @NotNull Runnable captureSavedGame(byte @NotNull [] name, int time) {
-        LocalFolder directory = this.saveDirectory;
-        ReplayRuntime running = this.runtime;
-        LiveGame game = this.liveGame;
-
-        if (directory == null || running == null || game == null || running.getSession() == null) {
-            return () -> this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-        }
-
-        if (!this.isValidSavedGameName(name)) {
-            return () -> this.saveFailure = GlueSavePopup.RESERVED_FILE_NAME_KEY;
-        }
-
-        LocalFile target = findSavedGameFile(directory, name, this.getSaveGameKind());
-
-        if (target == null) {
-            return () -> {
-                LOGGER.warning("SAVE GAME FAILED: the name " + TerminatedStringUtils.readText(name) + " is no file name");
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            };
-        }
-
-        int frame = this.state.getCurrentFrame();
-        byte[] data;
-
-        try {
-            data = SaveGameUtils.write(new SaveGameContext(running, game), this.describeSavedGame(name), time).toByteArray();
-        } catch (RuntimeException exception) {
-            return () -> {
-                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            };
-        }
-
-        return () -> {
-            try {
-                target.write(data);
-                LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + frame + ")");
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            }
-        };
-    }
-
-    /**
-     * Builds the saved game banner from the client version, human names, game type, scenario, map path and EUD mode.
-     *
-     * @param name the saved game name bytes without terminator
-     * @return the banner of the saved game
-     * @throws IllegalStateException if this session has no live game
-     */
-    private @NotNull SaveGameDescription describeSavedGame(byte @NotNull [] name) {
-        LiveGame game = this.requireLiveGame();
-        MeleeGameSetup setup = game.getSetup();
-        List<String> names = game.getReplay().getPlayerNames();
-        List<String> humans = new ArrayList<>();
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && slot < names.size(); slot++) {
-            if (game.getPlayerId(slot) >= 0) {
-                humans.add(names.get(slot));
-            }
-        }
-
-        String gameType = SaveGameDescription.CUSTOM_GAME_TYPE;
-
-        try {
-            GameTemplates.Template template = GameTemplates.find(GameTemplates.load(this.installation.getResources()),
-                                                                 setup.getTemplate().getTypeId(), setup.getTemplate().getSubTypeId());
-
-            if (template != null && !template.getName().isEmpty()) {
-                gameType = template.getName();
-            }
-        } catch (IOException exception) {
-            LOGGER.debug("SAVE GAME: no template names: " + exception.getMessage());
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-        String mapPath = setup.getMapPath();
-
-        return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
-                                       game.isNetworkGame(),
-                                       name,
-                                       humans,
-                                       gameType,
-                                       setup.getScenarioName(),
-                                       mapPath == null ? "" : mapPath,
-                                       triggers == null ? 0 : triggers.getExtendedDeathsMode());
-    }
-
-    /**
-     * Returns the requester of saved games of the replay this session plays back, which writes them into the save folder
-     * ({@link #setSaveDirectory}).
-     *
-     * @return the requester, or {@code null} in a live game and without a save folder
-     */
-    public @Nullable ScrSaveRequester createReplaySaveRequester() {
-        return this.liveGame != null || this.saveDirectory == null ? null : new ReplaySaveRequester();
-    }
-
-    /**
-     * Writes the running game of the replay this session plays back as a single-player saved game in the save folder, through a temporary file
-     * that replaces its destination ({@link LocalFile#write}), and restores the game as it was before the save
-     * ({@link StateSnapshot#restore}), so the playback goes on unchanged. The save is a copy of the running game, which the simulation plugins do
-     * not hear as a save of the game ({@link SaveGameContext#isGameSave()}). The saved game names the player slot as the saving machine's own
-     * player record ({@link SaveGameContext#getRecordSlot()}), which the native Load Game plays as.
-     * <p>
-     * The save needs a running game that can take a snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}), a valid saved game
-     * name and a human player slot; a failed write leaves the game restored.
-     *
-     * @param name       the file name of the saved game without extension
-     * @param playerSlot the player slot the game loaded from the saved game is played as
-     * @return {@code true} if the saved game was written, {@code false} otherwise
-     */
-    private boolean saveReplayGame(@NotNull String name, int playerSlot) {
-        LocalFolder directory = this.saveDirectory;
-        ReplayRuntime running = this.runtime;
-        byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
-
-        if (this.liveGame != null || directory == null || running == null || running.getSession() == null || running.getFailure() != null ||
-            !this.isValidSavedGameName(nameBytes)) {
-            return false;
-        }
-
-        LocalFile target = findSavedGameFile(directory, nameBytes, SaveGameKind.of(this.replay.getHeader().getEngine() != 0, false));
-
-        if (target == null || playerSlot < 0 || playerSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return false;
-        }
-
-        Player player = this.state.getPlayerTable().getPlayer(playerSlot);
-        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
-
-        if (player == null || player.getType() != PlayerTypes.HUMAN || !engineGame.canSnapshot()) {
-            return false;
-        }
-
-        StateSnapshot before = StateSnapshot.capture(engineGame);
-        boolean written = false;
-
-        try {
-            int saveGameId = (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
-            byte[] data = SaveGameUtils.write(new SaveGameContext(running, playerSlot), this.describeReplaySave(nameBytes), saveGameId).toByteArray();
-
-            target.write(data);
-            LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + this.state.getCurrentFrame() + ", replay)");
-
-            written = true;
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-        }
-
-        try {
-            before.restore(engineGame);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-
-        return written;
-    }
-
-    /**
-     * Builds the saved game banner of a save of the replay this session plays back from the client version, the human players' names, the map
-     * name and the EUD mode.
-     *
-     * @param name the saved game name bytes without terminator
-     * @return the banner of the saved game
-     */
-    private @NotNull SaveGameDescription describeReplaySave(byte @NotNull [] name) {
-        List<String> humans = new ArrayList<>();
-
-        for (ReplayHeader.ReplayPlayer player : this.replay.getHeader().getPlayers()) {
-            if (player.getType() == PlayerTypes.HUMAN) {
-                humans.add(player.getName());
-            }
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-
-        return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
-                                       false,
-                                       name,
-                                       humans,
-                                       SaveGameDescription.CUSTOM_GAME_TYPE,
-                                       this.replay.getHeader().getMap(),
-                                       "",
-                                       triggers == null ? 0 : triggers.getExtendedDeathsMode());
-    }
 
     /**
      * Writes the live game's recorded commands through its last completed frame as the contents of a replay file.

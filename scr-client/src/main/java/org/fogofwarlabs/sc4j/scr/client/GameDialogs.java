@@ -73,13 +73,13 @@ final class GameDialogs {
      */
     void openSaveGame(boolean fromMenu) {
         ClientSession game = this.games.findSession();
-        LocalFolder directory = game == null ? null : game.getSaveDirectory();
+        LocalFolder directory = game == null ? null : game.getSaves().getDirectory();
 
-        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenSaveDialog(this.client.getTime())) {
+        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.getSaves().canOpenSaveDialog(this.client.getTime())) {
             return;
         }
 
-        String extension = game.getSaveGameKind().getExtension();
+        String extension = game.getSaves().getKind().getExtension();
 
         if (!this.openMenus()) {
             return;
@@ -118,7 +118,7 @@ final class GameDialogs {
              */
             @Override
             public boolean save(byte @NotNull [] name) {
-                game.requestSaveGame(name, GameDialogs.this.client.getTime());
+                game.getSaves().requestSave(name, GameDialogs.this.client.getTime());
 
                 return true;
             }
@@ -132,13 +132,13 @@ final class GameDialogs {
      */
     void openLoadGame(boolean fromMenu) {
         ClientSession game = this.games.findSession();
-        LocalFolder directory = game == null ? null : game.getSaveDirectory();
+        LocalFolder directory = game == null ? null : game.getSaves().getDirectory();
 
-        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenLoadDialog()) {
+        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.getSaves().canOpenLoadDialog()) {
             return;
         }
 
-        String extension = game.getSaveGameKind().getExtension();
+        String extension = game.getSaves().getKind().getExtension();
 
         if (!this.openMenus()) {
             return;
@@ -168,7 +168,7 @@ final class GameDialogs {
              */
             @Override
             public void load(@NotNull LocalFile file) {
-                game.requestLoadGame(file);
+                game.getSaves().requestLoad(file);
             }
         }, this.getConsoleRace(), loaded -> this.returnToMenu(fromMenu && !loaded));
     }

@@ -402,7 +402,7 @@ final class GameInterface implements AutoCloseable {
             world.setAltKey(() -> this.client.isKeyDown(Key.LEFT_ALT) || this.client.isKeyDown(Key.RIGHT_ALT));
         } else {
             // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
-            link.setSaveRequester(this.session.createReplaySaveRequester());
+            link.setSaveRequester(this.session.getSaves().createReplaySaveRequester());
             this.session.setLocalInterfaceMode(world);
             this.connectReplayControls(world);
         }

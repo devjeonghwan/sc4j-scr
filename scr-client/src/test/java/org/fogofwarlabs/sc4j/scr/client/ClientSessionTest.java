@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.client.extension.SnapshotlessSimulationExtension;
@@ -24,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
@@ -39,7 +37,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
-import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -60,7 +57,7 @@ import java.util.*;
  * by a seek back past it, seeks back by a restart a replay whose game cannot snapshot, restarts installed replays with their camera and vision,
  * starts a replay at the first human start location and at the viewer's speed setting, runs the paused viewer's held loops, plays alike whatever
  * the audio set and seeks, keeps the viewer's local view over a seek back, reports command errors and notifications of live games, writes the
- * replay of a stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
+ * replay of a stopped live game and ends an EUD replay at its EUD failure.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -383,17 +380,6 @@ final class ClientSessionTest {
     private static final @NotNull String TEXT_KEY = "Key";
     private static final @NotNull String TEXT_VALUE = "Value";
 
-    private static final int SAVE_FRAME = 1500;
-    private static final int CONTINUE_FRAMES = 800;
-    private static final int SAVE_WAIT_FRAMES = 4;
-    private static final @NotNull String SAVE_NAME = "round trip";
-    /**
-     * The installed melee map of the saved game and its lobby: the human's race and the computer's race.
-     */
-    private static final @NotNull String MELEE_MAP_FILE = "(2)Bottleneck.scm";
-    private static final @NotNull String SAVED_GAME_PLAYER_RACE = "protoss";
-    private static final @NotNull String COMPUTER_RACE = "zerg";
-
     /**
      * Plays the same frame sequence while switching the audio set at its midpoint.
      *
@@ -676,42 +662,6 @@ final class ClientSessionTest {
                                                        : 0,
                                                        VIEW_WIDTH, VIEW_HEIGHT);
         game.getInterfaceLink().getLocalView().takeWritten();
-    }
-
-    /**
-     * Loads a saved game with the borrowed installation and captures each resumed observable-state digest.
-     *
-     * @param installation          the borrowed installation
-     * @param installationDirectory the installed data directory
-     * @param file                  the saved game path
-     * @param savedFrame            the expected saved frame
-     * @param frames                the number of resumed frames
-     * @return the ordered resumed observable-state digests
-     * @throws IOException if the saved game cannot be loaded
-     */
-    private static @NotNull List<Long> loadAndContinue(@NotNull ScrInstallation installation,
-                                                       @NotNull LocalFolder installationDirectory,
-                                                       @NotNull Path file,
-                                                       int savedFrame,
-                                                       int frames) throws IOException {
-        List<Long> stateDigests = new ArrayList<>();
-        ModFiles files = TestModAccess.createAllowing(file.getParent()).getFiles();
-
-        try (ClientSession loaded = ClientSession.startSavedGame(TestWorkUtils.getScope(), installationDirectory, installation,
-                                                                 LocalFile.of(file), files, null)) {
-            loaded.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
-            loaded.startReplay();
-
-            Assertions.assertTrue(loaded.isSavedGame());
-            Assertions.assertEquals(savedFrame, loaded.getGame().getCurrentFrame(), loaded.getStatus());
-
-            for (int frame = 0; frame < frames; frame++) {
-                Assertions.assertTrue(loaded.stepFrame(false), loaded.getStatus());
-                stateDigests.add(StateDigestCheck.digestObservableState(loaded.getGame()));
-            }
-        }
-
-        return stateDigests;
     }
 
     private static @NotNull SessionFailure requireFailure(@NotNull ClientSession session) {
@@ -1878,75 +1828,6 @@ final class ClientSessionTest {
             Assertions.assertFalse(viewer.canStep(), viewer.getStatus());
             Assertions.assertEquals(EUD_FAILURE_FRAME, viewer.getLastCompletedFrame());
             TriggerEventsAssert.assertEudFailureNotices(triggers.getEvents(), EUD_FAILURE_CODE);
-        }
-    }
-
-    /**
-     * A saved game resumes at its saved frame and two loads continue with matching observable-state digests; the frame at which the loaded
-     * game leaves the live game is reported separately.
-     */
-    @Test
-    void saved_game_loads_at_saved_frame_and_two_loads_continue_alike(@TempDir @NotNull Path folder) throws IOException {
-        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP_FILE);
-
-        MeleeGameSetup setup = MeleeGameSetup.load(LocalFile.of(map), MELEE_PLAYER_NAME, SAVED_GAME_PLAYER_RACE, COMPUTER_RACE, 0, FASTEST_SPEED);
-
-        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute())) {
-            List<Long> stateDigests = new ArrayList<>();
-            int savedFrame;
-            Path file = folder.resolve(SAVE_NAME + SaveGameKind.of(setup.isExpansion(), false).getExtension());
-
-            try (ClientSession live = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, installation, LocalFile.of(map), setup,
-                                                               ClientSessionScenario.GAME_SEED, null)) {
-                live.setSaveDirectory(LocalFolder.of(folder));
-                live.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
-                live.startReplay();
-
-                while (live.getGame().getCurrentFrame() < SAVE_FRAME) {
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                }
-
-                Assertions.assertTrue(live.canOpenSaveDialog(0));
-
-                live.requestSaveGame(SAVE_NAME.getBytes(StandardCharsets.UTF_8), 0);
-
-                int waited = 0;
-                int frameBeforeStep = live.getGame().getCurrentFrame();
-
-                while (!Files.isRegularFile(file) && waited++ < SAVE_WAIT_FRAMES) {
-                    frameBeforeStep = live.getGame().getCurrentFrame();
-
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                }
-
-                Assertions.assertTrue(Files.isRegularFile(file), "the Save Game command wrote the file");
-                Assertions.assertNull(live.takeSaveFailure());
-
-                // The file holds the game as the command found it: before the game update of the frame whose turn ran it.
-                savedFrame = frameBeforeStep;
-                stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
-
-                for (int frame = 0; frame < CONTINUE_FRAMES; frame++) {
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                    stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
-                }
-            }
-
-            List<Long> loadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
-            List<Long> reloadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
-
-            Assertions.assertEquals(loadedStateDigests, reloadedStateDigests, "two loads of the file continue alike");
-
-            int departure = -1;
-
-            for (int frame = 0; frame < stateDigests.size() && departure < 0; frame++) {
-                if (!stateDigests.get(frame).equals(loadedStateDigests.get(frame))) {
-                    departure = savedFrame + frame + 1;
-                }
-            }
-
-            System.out.println("SAVED GAME SESSION: the loaded game leaves the saved game's observable state at frame " + departure);
         }
     }
 

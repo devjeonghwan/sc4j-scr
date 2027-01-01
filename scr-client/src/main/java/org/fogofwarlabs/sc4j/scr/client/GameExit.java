@@ -171,7 +171,7 @@ final class GameExit {
             return false;
         }
 
-        String failure = session.takeSaveFailure();
+        String failure = session.getSaves().takeFailure();
 
         if (failure != null && console != null) {
             session.getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(
@@ -179,7 +179,7 @@ final class GameExit {
             );
         }
 
-        LocalFile save = session.takeRequestedLoad();
+        LocalFile save = session.getSaves().takeRequestedLoad();
 
         if (save == null) {
             return false;
