@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
@@ -103,6 +104,35 @@ final class ClientSceneScenario implements AutoCloseable {
         @Override
         protected void onOpen(@NotNull GlueContext glueContext) {
             glueContext.setRoomClient(this.client);
+        }
+
+        @Override
+        protected void onActivate(int control) {
+        }
+    }
+
+    /**
+     * Sets the room client and the launched LAN game of the menus as it opens and goes on to the screen that carries out the launch.
+     */
+    private static final class LaunchScreen extends GlueScreen {
+        private final @NotNull ScrRoomClient client;
+        private final @NotNull LanLaunch launch;
+
+        private LaunchScreen(@NotNull ScrRoomClient client, @NotNull LanLaunch launch) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.client = client;
+            this.launch = launch;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.setExpansion(true);
+            glueContext.setMultiplayer(true);
+            glueContext.setRoomClient(this.client);
+            glueContext.setLanLaunch(this.launch);
+
+            glueContext.getNavigator().show(this.launch.getScreen());
         }
 
         @Override
@@ -398,6 +428,16 @@ final class ClientSceneScenario implements AutoCloseable {
      */
     void showRoom(@NotNull ScrRoomClient client) {
         this.showScreen(new RoomScreen(client));
+    }
+
+    /**
+     * Shows the screen that carries out a LAN game of the launch options on a room client; the menus close the client.
+     *
+     * @param client the room client
+     * @param launch the launched game
+     */
+    void showLaunch(@NotNull ScrRoomClient client, @NotNull LanLaunch launch) {
+        this.showScreen(new LaunchScreen(client, launch));
     }
 
     private void showScreen(@NotNull GlueScreen screen) {

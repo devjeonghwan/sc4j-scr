@@ -13,12 +13,16 @@ import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.HostLaunch;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.JoinLaunch;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -27,6 +31,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
@@ -36,6 +42,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
+import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
@@ -47,6 +54,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.URI;
@@ -55,6 +64,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,7 +73,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Plays LAN games of two headless SC:R clients over an in-memory network, with a control on both clients or on one of them, and verifies the hold
  * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the writes into the memory of the held games, the events
- * of the stage, the outcome boxes and the leave of a client that closes in the lobby.
+ * of the stage, the outcome boxes, the races of a launched game and the leave of a client that closes in the lobby.
  */
 @RequiresInstallation
 final class ControlledLanGameTest {
@@ -77,6 +87,10 @@ final class ControlledLanGameTest {
      */
     private static final long STEP_LIMIT = 60_000L;
     private static final long ROUND_MILLISECONDS = 1L;
+    /**
+     * The least host time in milliseconds of a round whose frames take as long as their scene time.
+     */
+    private static final long FRAME_ROUND_MILLISECONDS = 16L;
 
     /**
      * A hold in milliseconds that is longer than the wait before the waiting dialog opens.
@@ -90,6 +104,12 @@ final class ControlledLanGameTest {
      * The time in milliseconds in which a guest receives the leave of the host, which is shorter than {@link LanLobby#TIMEOUT}.
      */
     private static final long LEAVE_LIMIT = 2_000L;
+
+    /**
+     * The room slot that the guest joins and the last one of the map.
+     */
+    private static final int GUEST_SLOT = 1;
+    private static final int LAST_SLOT = 3;
 
     private static final int FIRST_TICKS = 40;
     private static final int SECOND_TICKS = 80;
@@ -165,15 +185,18 @@ final class ControlledLanGameTest {
     }
 
     /**
-     * Opens the game socket of one client on the shared network and reaches the host of a listed game at once. It publishes nothing.
+     * Opens the game sockets of one client on the shared network, each on an endpoint of its own, and reaches the host of a listed game at once. It
+     * publishes nothing.
      */
     private final class SharedNetworkProvider implements NetworkProvider {
-        private final @NotNull DatagramEndpoint endpoint;
+        private @NotNull DatagramEndpoint endpoint;
+        private boolean endpointUsed;
         private @Nullable ListedGame connected;
 
         private SharedNetworkProvider(@NotNull DatagramEndpoint endpoint) {
-            this.endpoint  = endpoint;
-            this.connected = null;
+            this.endpoint     = endpoint;
+            this.endpointUsed = false;
+            this.connected    = null;
         }
 
         /**
@@ -183,7 +206,7 @@ final class ControlledLanGameTest {
          */
         @Override
         public @NotNull List<ListedGame> getGames() {
-            return List.of();
+            return List.copyOf(ControlledLanGameTest.this.listedGames);
         }
 
         /**
@@ -255,6 +278,14 @@ final class ControlledLanGameTest {
          */
         @Override
         public @NotNull GameProxySocket openGameSocket(int port) throws IOException {
+            if (this.endpointUsed) {
+                synchronized (ControlledLanGameTest.this.network) {
+                    this.endpoint = ControlledLanGameTest.this.network.open();
+                }
+            }
+
+            this.endpointUsed = true;
+
             return GameProxySocket.open(new SharedLink(this.endpoint), this.endpoint.getLocalAddress().getPort());
         }
 
@@ -435,11 +466,13 @@ final class ControlledLanGameTest {
 
 
     private final @NotNull InMemoryDatagramNetwork network;
+    private final @NotNull List<@NotNull ListedGame> listedGames;
     private final @NotNull List<@NotNull Machine> machines;
 
     ControlledLanGameTest() {
-        this.network  = new InMemoryDatagramNetwork();
-        this.machines = new ArrayList<>();
+        this.network     = new InMemoryDatagramNetwork();
+        this.listedGames = new ArrayList<>();
+        this.machines    = new ArrayList<>();
     }
 
     @AfterEach
@@ -558,6 +591,54 @@ final class ControlledLanGameTest {
 
         this.runLobbies(() -> guest.requireLobby().hasHostLeft() || System.currentTimeMillis() >= limit, "the guest receives the leave of the host");
         Assertions.assertTrue(guest.requireLobby().hasHostLeft(), "the host left the lobby of the guest");
+    }
+
+    /**
+     * The guest was in the room before and left, so its slots keep the race of that visit and no slot waits for a race. The host then starts the
+     * game as soon as the launched guest is in the room, in any slot or in the one the launch gives it, with the shortest countdown.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {PlayerSlots.NO_SLOT, GUEST_SLOT, LAST_SLOT})
+    void launched_players_start_with_their_races_on_both_clients(int guestSlot, @TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", false);
+        Machine guest = this.open(folder, "guest", false);
+        LocalFile map = this.openLobby(folder);
+
+        for (int slot : new int[]{GUEST_SLOT, LAST_SLOT}) {
+            host.requireLobby().swapSlots(guest.requireLobby().getLocalPlayerSlot(), slot);
+            this.runLobbies(() -> guest.requireLobby().getLocalPlayerSlot() == slot, "the guest is in slot " + slot);
+            guest.requireLobby().changeRace(ScrRaceIds.TERRAN);
+            this.runLobbies(() -> host.requireLobby().getRecord(slot).getRace() == ScrRaceIds.TERRAN, "slot " + slot + " has the race");
+        }
+
+        guest.lan.leave();
+        this.runLobbies(() -> host.requireLobby().getRecord(LAST_SLOT).getType() == LobbyTable.TYPE_OPEN, "the guest left");
+
+        Map<String, Integer> playerSlots = guestSlot == PlayerSlots.NO_SLOT ? Map.of() : Map.of(guest.name, guestSlot);
+
+        this.listedGames.add(new ListedGame(Objects.requireNonNull(host.lan.getGameInformation()), host.address, 0L));
+        host.scenario.showLaunch(host.lan, new HostLaunch(map, false,
+                                                          ScrRaceIds.PROTOSS, new int[0],
+                                                          GameSpeed.FASTEST, null,
+                                                          host.address.getPort(), 2, playerSlots,
+                                                          host.name, false));
+        guest.scenario.showLaunch(guest.lan, new JoinLaunch(host.address, NetworkClock.SYSTEM, ScrRaceIds.ZERG, guest.name, false));
+        this.runRounds(() -> this.machines.stream().allMatch(machine -> machine.lan.getLobby() != null &&
+                                                                        machine.lan.getLobby().getState() == ScrGameRoom.State.GAME),
+                       "the launched game starts", true, FRAME_ROUND_MILLISECONDS);
+
+        for (Machine machine : this.machines) {
+            LanLobby lobby = machine.requireLobby();
+            Map<String, Integer> races = new HashMap<>();
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                if (PlayerSlots.isPlayerRecord(lobby.getRecord(slot))) {
+                    races.put(lobby.getRecord(slot).getName(), lobby.getRecord(slot).getRace());
+                }
+            }
+
+            Assertions.assertEquals(Map.of(host.name, ScrRaceIds.PROTOSS, guest.name, ScrRaceIds.ZERG), races, machine.name);
+        }
     }
 
     @Test
@@ -737,8 +818,10 @@ final class ControlledLanGameTest {
 
     /**
      * Hosts a game on the first client and joins it with the others.
+     *
+     * @return the map of the host
      */
-    private void openLobby(@NotNull Path folder) throws Exception {
+    private @NotNull LocalFile openLobby(@NotNull Path folder) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_FILE);
         Machine host = this.machines.getFirst();
 
@@ -761,6 +844,8 @@ final class ControlledLanGameTest {
         }
 
         this.runLobbies(host.requireLobby()::isMapTransferComplete, "every client has the map");
+
+        return map;
     }
 
     /**
@@ -858,17 +943,17 @@ final class ControlledLanGameTest {
      * Runs the frames of all open clients until the condition holds.
      */
     private void runUntil(@NotNull BooleanSupplier condition, @NotNull String name) throws Exception {
-        this.runRounds(condition, name, true);
+        this.runRounds(condition, name, true, ROUND_MILLISECONDS);
     }
 
     /**
      * Runs the lobbies of all clients until the condition holds.
      */
     private void runLobbies(@NotNull BooleanSupplier condition, @NotNull String name) throws Exception {
-        this.runRounds(condition, name, false);
+        this.runRounds(condition, name, false, ROUND_MILLISECONDS);
     }
 
-    private void runRounds(@NotNull BooleanSupplier condition, @NotNull String name, boolean frames) throws Exception {
+    private void runRounds(@NotNull BooleanSupplier condition, @NotNull String name, boolean frames, long roundMilliseconds) throws Exception {
         long limit = System.currentTimeMillis() + STEP_LIMIT;
 
         while (!condition.getAsBoolean()) {
@@ -888,7 +973,7 @@ final class ControlledLanGameTest {
                 }
             }
 
-            Thread.sleep(ROUND_MILLISECONDS);
+            Thread.sleep(roundMilliseconds);
         }
     }
 

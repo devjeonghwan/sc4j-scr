@@ -7,10 +7,11 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * A network extension of the tests, named by the service file of the tests, that gives the LAN join version the simulation extensions of the
- * tests need.
+ * tests need and the shortest start countdown of the LAN lobby.
  */
 public final class JoinVersionNetworkExtension implements ScrNetworkExtension {
     private static final int JOIN_VERSION = 6;
+    private static final int START_COUNTDOWN = 0;
 
     /**
      * Creates a {@link JoinVersionNetworkExtension} instance.
@@ -27,5 +28,18 @@ public final class JoinVersionNetworkExtension implements ScrNetworkExtension {
     @Override
     public @NotNull Integer findJoinVersion() {
         return JOIN_VERSION;
+    }
+
+    /**
+     * Finds the start countdown of the native lobby ({@link LanLobby}), on the local network and over Beacon.Link: the lobby steps from the host's
+     * start command to the game, the steps of both included. The lobby counts at least the {@code 8} steps in which the last requests of the
+     * players, the host's answers and the game seed reach every player, so {@code 0} gives the shortest countdown. The method returns the same
+     * value at every call.
+     *
+     * @return {@value #START_COUNTDOWN}
+     */
+    @Override
+    public @NotNull Integer findStartCountdownSteps() {
+        return START_COUNTDOWN;
     }
 }
