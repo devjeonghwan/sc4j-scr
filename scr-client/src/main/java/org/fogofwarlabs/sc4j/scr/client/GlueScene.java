@@ -93,22 +93,22 @@ final class GlueScene extends ScrClientScene {
     /**
      * Draws the frame of what the scene shows into the window's target, without the status overlay and the cursor.
      *
-     * @implSpec Draws the glue's current screen and its popups ({@link Main#drawGlue}).
+     * @implSpec Draws the glue's current screen and its popups ({@link ClientFrame#drawMenus}).
      */
     @Override
     void drawFrame() {
-        this.getMain().drawGlue();
+        this.getMain().frame.drawMenus();
     }
 
     /**
      * Draws the loading frame of what the scene shows into the window's target while the loading scene covers it, without the status overlay
      * and the cursor.
      *
-     * @implSpec Draws the glue's current screen with its loading panel ({@link Main#drawGlue}).
+     * @implSpec Draws the glue's current screen with its loading panel ({@link ClientFrame#drawMenus}).
      */
     @Override
     void drawLoadingFrame() {
-        this.getMain().drawGlue();
+        this.getMain().frame.drawMenus();
     }
 
     /**

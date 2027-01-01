@@ -12,17 +12,13 @@ import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
@@ -32,35 +28,21 @@ import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.debug.CommandFeed;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
-import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.MessageAreaUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.PlacementPreview;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
-import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
-import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
-import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrScreenOverlay;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
@@ -77,13 +59,9 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
-import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
-import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
-import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
-import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,7 +71,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntBinaryOperator;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -117,15 +94,6 @@ public final class Main implements PresentationSink {
     private static final @NotNull String EUD_ERROR_FORMAT = "EUD ERROR: 0x%08X";
 
     /**
-     * The targeting prompt key.
-     */
-    private static final @NotNull String TARGET_PROMPT_KEY = "strTARGET";
-    /**
-     * The placement prompt key.
-     */
-    private static final @NotNull String LOCATION_PROMPT_KEY = "strLOCATION";
-
-    /**
      * The default turns in transit for new and saved LAN games.
      */
     private static final int DEFAULT_NETWORK_TURNS_IN_TRANSIT = 3;
@@ -146,11 +114,6 @@ public final class Main implements PresentationSink {
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * Opaque black in the renderer packed RGBA layout.
-     */
-    private static final int PILLARBOX_COLOR = 0x000000FF;
-
-    /**
      * The longest elapsed time in milliseconds one pass measures from the scene time; a longer pause between passes counts as this.
      */
     private static final long MAXIMUM_PASS_MILLISECONDS = 100;
@@ -166,28 +129,8 @@ public final class Main implements PresentationSink {
      */
     private static final float CENTER_FLOAT_DIVISOR = 2.0f;
 
-    /**
-     * The packed colour that draws a texture unchanged.
-     */
-    private static final int OPAQUE_WHITE_COLOR = 0xFFFFFFFF;
-
-    private static final int HD2_ASSET_SCALE = 2;
-    private static final int HD_ASSET_SCALE = 4;
-
-    private static final int PERCENT_SCALE = 100;
-
-    private static final int DRAG_OUTLINE_THICKNESS = 1;
-
-    private static final int PLACEMENT_VALID_COLOR = 0x1AFF1A40;
-    private static final int PLACEMENT_INVALID_COLOR = 0xFF1A1A40;
-
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
-
-    /**
-     * The height of the SD interface layer in pixels ({@link WorldRenderer#getSdInterfaceHeight}).
-     */
-    private static final int SD_INTERFACE_HEIGHT = WorldRenderer.SD_TARGET_HEIGHT * WorldRenderer.SD_COMPOSE_SCALE;
 
     /**
      * Writes the running live game's replay for a tick that does not return.
@@ -542,41 +485,6 @@ public final class Main implements PresentationSink {
     private int interfaceTicksDue;
     private boolean interfaceClockStale;
 
-    /**
-     * The SD interface layer being drawn ({@link #drawSdInterface}), or {@code null}.
-     */
-    private @Nullable RenderTarget sdInterfaceTarget;
-    private int sdInterfaceWidth;
-    private int sdInterfaceHeight;
-    /**
-     * Whether this frame's interface went into the SD interface layer.
-     */
-    private boolean sdInterfaceDrawn;
-
-    /**
-     * The SC:R sections of the engine client's frame profile, created when the client opens ({@link #open}).
-     */
-    private @Nullable ClientProfile clientProfile;
-
-    /**
-     * The progress of the HD preload shown by a loading frame, or a negative value when none is shown.
-     */
-    private float loadingProgress;
-
-    /**
-     * The status texts over every screen: the frame rate and turns per second.
-     */
-    private final @NotNull StatusOverlay statusOverlay;
-
-    /**
-     * Whether the status overlay of the frame being presented is already drawn.
-     */
-    private boolean overlayComposed;
-    /**
-     * Whether the frame being presented is already composed: the status overlay and the cursor drawn over it.
-     */
-    private boolean frameComposed;
-
     final @NotNull UnitInspection inspection;
     private final @NotNull InterfaceCapture capture;
 
@@ -596,20 +504,6 @@ public final class Main implements PresentationSink {
     private final @NotNull ScoreScreens scoreScreens;
 
     /**
-     * The textures of the drawn screen overlay and of the console dialog pictures ({@link #drawScreenOverlay}), and the palette of this frame.
-     */
-    private final @NotNull ScreenOverlayTexture screenOverlay;
-    private final @NotNull ScreenOverlayTexture consoleSurfaces;
-    private final int @NotNull [] screenOverlayCycled;
-
-    /**
-     * The painter of the plugins' draw lists ({@link #preparePluginPainter}), made with the interface renderer, and the minimap placement of
-     * this frame.
-     */
-    private @Nullable PluginDrawPainter pluginPainter;
-    private final float @NotNull [] minimapPlacement;
-
-    /**
      * The out-of-game menus, shown while no session runs ({@code org.fogofwarlabs.sc4j.scr.client.glue}).
      */
     final @NotNull GlueState glueState;
@@ -624,9 +518,9 @@ public final class Main implements PresentationSink {
      */
     private @NotNull ClientGameListener gameListener;
     /**
-     * The games on the stage of the engine client, or {@code null} before the client opens.
+     * The games on the stage of the engine client.
      */
-    private @Nullable ClientStage clientStage;
+    private final @NotNull ClientStage clientStage;
     /**
      * Whether a game was loaded and is not left ({@link #leaveGame}).
      */
@@ -643,11 +537,18 @@ public final class Main implements PresentationSink {
     private @Nullable PendingGame pendingGame;
 
     /**
-     * The world pass of a running session: the SC:R world layers over the scene backend of the selected skin, then the map placements of a
-     * preview.
+     * The layer of the world pass that draws the map placements of a preview.
      */
-    private final @NotNull ScrWorldPass worldPass;
     private final @NotNull PlacementPreviewLayer placementLayer;
+    /**
+     * The SC:R sections of the engine client's frame profile.
+     */
+    private final @NotNull ClientProfile clientProfile;
+    private final @NotNull ConsolePainter consolePainter;
+    /**
+     * The picture of a frame, which the scenes draw.
+     */
+    final @NotNull ClientFrame frame;
 
     /**
      * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}).
@@ -722,20 +623,6 @@ public final class Main implements PresentationSink {
         this.interfaceTicksDue   = 0;
         this.interfaceClockStale = false;
 
-        this.sdInterfaceTarget = null;
-        this.sdInterfaceWidth  = 0;
-        this.sdInterfaceHeight = 0;
-        this.sdInterfaceDrawn  = false;
-
-        this.clientProfile = null;
-
-        this.loadingProgress = -1;
-
-        this.statusOverlay = new StatusOverlay();
-
-        this.overlayComposed = false;
-        this.frameComposed   = false;
-
         this.glueState     = new GlueState(options, this.graphics);
         this.stagedLatency = new StagedLatency(this.games, this.glueState);
         this.display       = new WindowDisplay(sceneClient, options, this.games, this.glueState);
@@ -761,19 +648,11 @@ public final class Main implements PresentationSink {
         this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, () -> this.sessionGlueRequest,
                                               this::returnToGlue);
 
-        this.screenOverlay       = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
-        this.consoleSurfaces     = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
-        this.screenOverlayCycled = new int[ColorTables.PALETTE_ENTRIES];
-
-        this.pluginPainter    = null;
-        this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
-
         this.glueState.setOptionAvailability(this::isOptionAvailable);
         // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
         this.glueState.setLatencyAccess(this.stagedLatency::getShown, this.stagedLatency::stage);
 
         this.gameListener = ClientGameListener.NONE;
-        this.clientStage  = null;
         this.gameLoaded   = false;
 
         this.appliedGameSpeedOption = options.getGameSpeed();
@@ -785,104 +664,15 @@ public final class Main implements PresentationSink {
         this.pendingGame = melee == null ? replay == null ? null : PendingGame.ofFile(replay)
                                          : melee.findLanHost() != null || melee.isBriefingShown() ? null : createPendingGame(melee);
 
-        ScrWorldPass.Context worldContext = new ScrWorldPass.Context() {
-            /**
-             * @return the running game's view
-             */
-            @Override
-            public @NotNull ScrGameView getView() {
-                return Main.this.games.requireSession().getView();
-            }
-
-            /**
-             * @return {@code true} if the game plays (its sprites are drawn), {@code false} for a map preview
-             */
-            @Override
-            public boolean isPlaybackRequested() {
-                return Main.this.games.requireSession().isPlaybackRequested();
-            }
-
-            /**
-             * Prepares the read-only interface overlay the scene layer draws with the sprites (selection, placement, markers).
-             *
-             * @return the overlay, or {@code null} when the client has none
-             */
-            @Override
-            public @Nullable WorldOverlayState prepareOverlay() {
-                return Main.this.games.findWorldInterface();
-            }
-
-            /**
-             * Reads the display colour of a player slot.
-             *
-             * @param owner the player slot
-             * @return the colour index of the slot's player, else the slot itself
-             */
-            @Override
-            public int getPlayerColor(int owner) {
-                return Main.this.getPlayerColor(owner);
-            }
-
-            /**
-             * Reads the colour a player slot is shown in under the client's player colour mode.
-             *
-             * @param player the player slot
-             * @return the packed {@code 0xRRGGBBAA} colour
-             */
-            @Override
-            public int getShownColor(int player) {
-                return Main.this.games.requireSession().getShownColor(player);
-            }
-
-            /**
-             * Copies the unit colour rows the player slots are shown with under the client's player colour mode, the rows the SD graphics remap
-             * their units with.
-             *
-             * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player colour rows
-             * @throws IOException if the rows cannot be read
-             */
-            @Override
-            public void copyShownRows(byte @NotNull [] rows) throws IOException {
-                Main.this.games.requireSession().copyShownRows(rows);
-            }
-
-            /**
-             * Shows a rendering warning.
-             *
-             * @param warning the warning text
-             */
-            @Override
-            public void setAssetWarning(@NotNull String warning) {
-                Main.this.warnings.show(warning);
-            }
-
-            /**
-             * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
-             * ({@link SceneRenderer#drawExternal}).
-             *
-             * @param target   the render target of the world view
-             * @param width    the target width in pixels
-             * @param height   the target height in pixels
-             * @param renderer the world renderer of the pass, whose camera, scale and view place the map in the target
-             */
-            @Override
-            public void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
-                Main.this.drawGroundLists(target, width, height, renderer);
-            }
-        };
-
-        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
-        this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
-
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.placementLayer.setPass(this.worldPass);
-
         this.runPacing = new RunPacing(options, sceneClient);
 
+        StatusOverlay statusOverlay = new StatusOverlay();
+
         this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts,
-                                             this.graphics.getSkin(), viewport, this.windowPointer, this.statusOverlay);
+                                             this.graphics.getSkin(), viewport, this.windowPointer, statusOverlay);
         this.commands     = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
                                                this.commandTarget);
 
@@ -904,6 +694,26 @@ public final class Main implements PresentationSink {
                                                this::loadDroppedFile);
 
         this.contexts.setDialogInput(this.input);
+
+        PluginOverlay pluginOverlay = new PluginOverlay(this.games, this.contexts, this.graphics, this.geometry, textPresenter);
+        SessionWorldContext worldContext = new SessionWorldContext(this.games, this.warnings, pluginOverlay);
+
+        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
+
+        ScrWorldPass worldPass = new ScrWorldPass(worldContext, List.of(this.placementLayer));
+
+        this.placementLayer.setPass(worldPass);
+
+        this.clientProfile = new ClientProfile(sceneClient.getProfile(), sceneClient.getUpdateSection(), sceneClient.getDrawSection(), worldPass,
+                                               this.graphics.getSkin()::getHdScene);
+        this.clientStage   = new ClientStage(sceneClient);
+
+        this.consolePainter = new ConsolePainter(sceneClient, this.games, this.contexts, this.warnings, this.graphics, this.geometry, pluginOverlay,
+                                                 this.developerHud, this.screens, this.chatPrompt, this.localInput, this.input, this.capture,
+                                                 this.cursor);
+        this.frame          = new ClientFrame(sceneClient, options, this.loading, this.games, this.contexts, this.warnings, this.graphics,
+                                              this.geometry, worldPass, this.consolePainter, this.glueState, this.developerHud, statusOverlay,
+                                              this.clientProfile);
     }
 
     /**
@@ -979,33 +789,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Returns the active placement or targeting prompt key, or {@code null} outside those modes.
-     *
-     * @return the prompt key, or {@code null} outside those modes
-     */
-    private @Nullable String getModePromptKey() {
-        WorldInterface world = this.games.findWorldInterface();
-        ConsoleModel model = this.games.findConsoleModel();
-
-        if (world != null && world.getPlacementType() >= 0) {
-            return LOCATION_PROMPT_KEY;
-        }
-
-        if (model != null && model.getMode().isTargeting()) {
-            return TARGET_PROMPT_KEY;
-        }
-
-        return null;
-    }
-
-    private int getPlayerColor(int owner) {
-        PlayerTable players = this.games.requireSession().getView().getPlayerTable();
-        Player player = owner >= 0 && owner < PlayerTable.PLAYER_SLOTS ? players.getPlayer(owner) : null;
-
-        return player != null ? player.getColor() : owner;
-    }
-
-    /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
      * @throws IOException if the world renderer cannot be created
@@ -1038,10 +821,10 @@ public final class Main implements PresentationSink {
 
     /**
      * Opens the client on the engine client: applies the display options to its window, selects the starting graphics and creates the world
-     * renderer ({@link WorldGraphics#open}), creates the SC:R sections of the frame profile ({@link ClientProfile}), registers the frame profile
-     * command ({@link ClientCommands#open}) and adds the client-wide input handlers ({@link ClientInput#open}) and the listener of the ticks that
-     * do not return ({@link StallListener}); compositions and dropped files arrive as input events. The client's scenes run the passes and render
-     * the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * renderer ({@link WorldGraphics#open}), registers the frame profile command ({@link ClientCommands#open}) and adds the client-wide input
+     * handlers ({@link ClientInput#open}) and the listener of the ticks that do not return ({@link StallListener}); compositions and dropped files
+     * arrive as input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents
+     * them.
      *
      * @throws IOException if the world renderer cannot be created
      */
@@ -1056,10 +839,6 @@ public final class Main implements PresentationSink {
 
         this.display.open();
         this.graphics.open();
-
-        this.clientProfile = new ClientProfile(client.getProfile(), client.getUpdateSection(), client.getDrawSection(), this.worldPass,
-                                               this.graphics.getSkin()::getHdScene);
-        this.clientStage   = new ClientStage(client);
 
         this.commands.open();
 
@@ -1087,7 +866,7 @@ public final class Main implements PresentationSink {
      * @param time the scene time in milliseconds
      */
     void beginPass(long time) {
-        this.requireClientProfile().follow(this.games.findSession());
+        this.clientProfile.follow(this.games.findSession());
 
         this.restartStaleClocks(time);
 
@@ -1165,7 +944,7 @@ public final class Main implements PresentationSink {
 
             this.gameLoaded = true;
             this.gameListener.onGameLoaded(this.games.requireSession());
-            this.requireClientStage().load(this.games.requireSession());
+            this.clientStage.load(this.games.requireSession());
 
             if (this.sceneClient.isTimeHeld()) {
                 this.interfaceTicksDue = 0;
@@ -1215,18 +994,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Renders the loading caption of a waiting game into the window's target, completed with the status overlay and the cursor
-     * ({@link #completeFrame}).
-     *
-     * @param caption the caption
-     */
-    void renderCaption(@NotNull String caption) {
-        this.drawFrame(caption);
-        this.completeFrame();
-    }
-
-    /**
-     * Renders the frame of a scene into the window's target, completed with the status overlay and the cursor ({@link #completeFrame}); the engine
+     * Renders the frame of a scene into the window's target, completed with the status overlay and the cursor ({@link ClientFrame#complete}); the engine
      * client presents it afterwards.
      *
      * @param shown the scene whose frame shows ({@link ScrClientScene#drawFrame})
@@ -1234,7 +1002,7 @@ public final class Main implements PresentationSink {
      */
     boolean renderFrame(@NotNull ScrClientScene shown) {
         shown.drawFrame();
-        this.completeFrame();
+        this.frame.complete();
 
         return this.automaticPlaybackStarted && !this.playback.isPlaying() && this.playback.getSeekTarget() < 0 &&
                this.runPacing.isEndingWithPlayback();
@@ -1304,20 +1072,12 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Ends the profile session of the running game, if the client opened.
+     * Ends the profile session of the running game.
      */
     private void endProfile() {
-        ClientStage stage = this.clientStage;
-        ClientProfile current = this.clientProfile;
-
         // The report of the session describes the sources that the client's profile then removes.
-        if (stage != null) {
-            stage.endProfile();
-        }
-
-        if (current != null) {
-            current.follow(null);
-        }
+        this.clientStage.endProfile();
+        this.clientProfile.follow(null);
     }
 
     /**
@@ -1412,32 +1172,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Draws the glue's current screen and its popups over the whole framebuffer, with the loading panel while the client's loading runs.
-     */
-    void drawGlue() {
-        this.updateColors();
-
-        boolean sdFrame = this.graphics.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
-        RenderTarget target = null;
-
-        if (sdFrame) {
-            target = this.graphics.requireRenderer().beginSdFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
-            this.glueState.setTarget(target);
-        }
-
-        this.glueState.draw(this.graphics.getGlueQualityPrefix(),
-                            this.geometry.getSurface(),
-                            this.sceneClient.getTime(),
-                            this.loading.isLoading(), this.graphics.findLoadingCaption(), this.loading.getProgress());
-
-        if (target != null) {
-            this.glueState.setTarget(null);
-            this.composeOverlay(target);
-            this.graphics.requireRenderer().presentSd();
-        }
-    }
-
-    /**
      * Opens the one glue over a running game when it is not open yet (a game of the launch options starts without the menus), with its empty screen
      * over the game.
      *
@@ -1468,55 +1202,6 @@ public final class Main implements PresentationSink {
             } catch (IOException | RuntimeException exception) {
                 this.warnings.show("Menus unavailable: " + exception.getMessage());
             }
-        }
-    }
-
-    /**
-     * Draws the glue over the game frame while it shows something there: its popup (the options popup of the game menu, a modal dialog) or
-     * the loading panel.
-     *
-     * @param loadingShown whether the client's loading runs (the loading panel shows)
-     */
-    private void drawGlueOverGame(boolean loadingShown) {
-        if (!this.games.isLoaded() || !this.glueState.isOverGame() || !loadingShown && !this.glueState.isPopupOpen()) {
-            return;
-        }
-
-        RenderTarget sdTarget = this.sdInterfaceTarget;
-
-        if (sdTarget != null) {
-            // The SD target: the glue keeps window coordinates, mapped onto the target.
-            this.glueState.setTarget(sdTarget);
-        }
-
-        this.glueState.draw(this.graphics.getGlueQualityPrefix(),
-                            this.geometry.getSurface(),
-                            this.sceneClient.getTime(),
-                            loadingShown, this.graphics.findLoadingCaption(), this.loading.getProgress());
-
-        if (sdTarget != null) {
-            this.glueState.setTarget(null);
-        }
-    }
-
-    /**
-     * Draws the interface of an SD frame into the renderer's SD interface layer ({@link WorldRenderer#beginSdInterface()}): the console with its
-     * popups and the cursor placement, then the glue over the game, then the status overlay.
-     */
-    private void drawSdInterface() {
-        RenderTarget target = this.graphics.requireRenderer().beginSdInterface();
-
-        this.sdInterfaceTarget = target;
-        this.sdInterfaceWidth  = this.graphics.requireRenderer().getSdInterfaceWidth();
-        this.sdInterfaceHeight = this.graphics.requireRenderer().getSdInterfaceHeight();
-
-        try {
-            this.drawConsole();
-            this.drawGlueOverGame(false);
-            this.composeOverlay(target);
-        } finally {
-            this.sdInterfaceTarget = null;
-            this.sdInterfaceDrawn  = true;
         }
     }
 
@@ -1558,7 +1243,7 @@ public final class Main implements PresentationSink {
 
         this.advancePlayback(elapsedMilliseconds);
 
-        this.requireClientStage().checkEnd();
+        this.clientStage.checkEnd();
 
         this.stagedLatency.send();
 
@@ -1572,7 +1257,7 @@ public final class Main implements PresentationSink {
             this.updateConsole();
 
             if (this.runPacing.isPreparingInterface()) {
-                this.prepareInterface();
+                this.consolePainter.prepareInterface();
             }
         }
     }
@@ -1581,7 +1266,7 @@ public final class Main implements PresentationSink {
         // A session game's network game answers the other machines between the frames, also after the local leave. The network session, which this
         // call creates, is shown before its first tick.
         this.games.requireSession().updateNetworkGame();
-        this.requireClientStage().update();
+        this.clientStage.update();
 
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
@@ -1913,10 +1598,8 @@ public final class Main implements PresentationSink {
      *
      * @param game the game to load
      * @return {@code true} if the session of the game was loaded, {@code false} if the load failed
-     * @throws IllegalStateException if the client is not open yet
      */
     private boolean loadReplay(@NotNull PendingGame game) {
-        ClientStage stage = this.requireClientStage();
         ClientSession loadedSession = null;
         WorldRenderer loadedRenderer = null;
 
@@ -2225,7 +1908,7 @@ public final class Main implements PresentationSink {
             this.glueState.showReplayLoadError();
 
             this.leaveGame();
-            stage.failLoad(exception);
+            this.clientStage.failLoad(exception);
 
             return false;
         }
@@ -2439,163 +2122,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Gives the colours of the shown game to the world renderer, the console and the glue over the game.
-     */
-    private void updateColors() {
-        ConsoleView console = this.games.findConsoleView();
-        ColorTables colors = this.games.isLoaded() ? this.games.requireSession().getColorTables() : null;
-        GlueCanvas canvas = this.glueState.getCanvas();
-
-        if (canvas != null) {
-            canvas.setGameColors(colors);
-        }
-
-        if (colors == null) {
-            return;
-        }
-
-        this.graphics.requireRenderer().setColorTables(colors);
-
-        if (console != null) {
-            console.setColorTables(colors);
-        }
-    }
-
-    /**
-     * Draws the game frame into the window's target: the world of the running game with its console, the glue over the game while it shows
-     * something there, and the developer texts; a loading frame shows the loading message in place of the world.
-     *
-     * @param loadingMessage the loading message of a loading frame, or {@code null} for the game frame
-     */
-    void drawFrame(@Nullable String loadingMessage) {
-        if (!this.geometry.hasFramebuffer()) {
-            return;
-        }
-
-        this.geometry.updateSurface();
-
-        GameInterface shownInterface = this.games.findInterface();
-        PluginPictures pluginPictures = shownInterface == null ? null : shownInterface.findPluginPictures();
-
-        if (pluginPictures != null) {
-            pluginPictures.beginFrame();
-        }
-
-        ClientCamera camera = !this.games.isLoaded() ? null : this.games.requireSession().getCamera();
-        // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
-        ViewTransform transform = camera == null ? null : camera.getCamera().getTransform();
-        HdRenderAssets.Quality quality = this.graphics.getQuality();
-        WorldRenderer renderer = this.graphics.requireRenderer();
-
-        renderer.setRenderScaleLimit(quality == null ? 1 : quality.getScale());
-        // SD graphics draw the interface into their target before the present (drawSdInterface).
-        renderer.setSdInterfaceDeferred(true);
-        this.geometry.updateViewport();
-        renderer.beginFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight(),
-                            this.geometry.getViewWidth(), this.geometry.getViewHeight(),
-                            transform == null ? 0 : transform.getCameraX(), transform == null ? 0 : transform.getCameraY(),
-                            transform == null ? 1 : transform.getZoom());
-
-        ClientProfile profile = this.requireClientProfile();
-
-        this.updateColors();
-
-        if (camera != null && loadingMessage == null) {
-            SceneRenderer scene = this.graphics.prepareScene();
-
-            profile.getWorld().begin();
-
-            try {
-                try {
-                    this.worldPass.draw(scene, renderer, camera.getCamera().getTransform());
-                } catch (IOException exception) {
-                    this.warnings.show("World: " + exception.getMessage());
-                }
-
-                renderer.finishWorld();
-            } finally {
-                profile.getWorld().end();
-            }
-
-            profile.getOverlay().begin();
-
-            if (renderer.isSdPresentPending()) {
-                this.drawSdInterface();
-                renderer.presentSd();
-            }
-
-            this.drawPillarbox();
-
-            this.developerHud.drawInitializationFailure(renderer);
-            this.developerHud.drawPlacementOutline(renderer, camera);
-        } else {
-            profile.getOverlay().begin();
-
-            // Without a replay the view is empty; the debug box says how to open one.
-            if (loadingMessage == null) {
-                this.developerHud.drawOpeningHint();
-            } else if (this.loadingProgress >= 0) {
-                this.developerHud.drawLoadingBar(renderer, loadingMessage, this.loadingProgress);
-            }
-        }
-
-        profile.getOverlay().end();
-        profile.getHud().begin();
-
-        this.warnings.update();
-        this.developerHud.drawHud(renderer, profile, loadingMessage);
-
-        renderer.endFrame();
-        this.developerHud.drawTexts(this.contexts.findInterfaceRenderer());
-
-        profile.getHud().end();
-        profile.getConsole().begin();
-
-        if (!this.sdInterfaceDrawn) {
-            this.drawConsole();
-        }
-
-        this.developerHud.drawPanel();
-
-        // A loading frame shows the loading panel (the task may have finished within this frame: it then shows 100%).
-        if (!this.sdInterfaceDrawn) {
-            this.drawGlueOverGame(loadingMessage != null);
-        }
-
-        this.sdInterfaceDrawn = false;
-
-        profile.getConsole().end();
-    }
-
-    /**
-     * @return the SC:R sections of the frame profile
-     * @throws IllegalStateException if the client is not open yet
-     */
-    private @NotNull ClientProfile requireClientProfile() {
-        ClientProfile current = this.clientProfile;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The client is not open.");
-        }
-
-        return current;
-    }
-
-    /**
-     * @return the games on the stage of the engine client
-     * @throws IllegalStateException if the client is not open yet
-     */
-    private @NotNull ClientStage requireClientStage() {
-        ClientStage current = this.clientStage;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The client is not open.");
-        }
-
-        return current;
-    }
-
-    /**
      * Queues what the client's scenes have to load: a game that waits for its load ({@link GameLoadTask}). Without one, and while the window's
      * framebuffer has a size, makes sure the image set of the selected graphics loads (at startup and after a graphics change) and creates the HD
      * scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the loading frame ({@link LoadingScene})
@@ -2638,37 +2164,6 @@ public final class Main implements PresentationSink {
         this.passClockStale = true;
     }
 
-    /**
-     * Renders a loading frame of a scene into the window's target with the screenshot due on it (the first loading frame after
-     * {@code /graphics <quality> <file>}), completed with the status overlay and the cursor ({@link #completeFrame}).
-     *
-     * @param covered the scene the loading covers, whose loading frame shows ({@link ScrClientScene#drawLoadingFrame})
-     */
-    void renderLoadingFrame(@NotNull ScrClientScene covered) {
-        covered.drawLoadingFrame();
-        this.commands.captureLoadingFrame();
-        this.completeFrame();
-    }
-
-    /**
-     * Draws the loading frame of the game scene: the glue's loading panel over the game frame while a game runs, else the loading bar.
-     */
-    void drawLoadingScreen() {
-        if (this.games.isLoaded() && this.glueState.isOverGame()) {
-            // The one loading panel of the glue (LoadingPanel) over the game frame.
-            this.drawFrame(this.loading.findTitle() == null ? "Loading" : this.loading.findTitle());
-
-            return;
-        }
-
-        this.loadingProgress = this.loading.getProgress();
-
-        String title = this.loading.findTitle();
-
-        this.drawFrame((title == null ? "Loading" : title) + " " + Math.round(this.loadingProgress * PERCENT_SCALE) + "%");
-        this.loadingProgress = -1;
-    }
-
     private void closeConsole() {
         this.cursor.release();
         this.gameClientState.closeDialogs();
@@ -2685,44 +2180,7 @@ public final class Main implements PresentationSink {
             closed.close();
         }
 
-        this.pluginPainter = null;
         this.games.setInterface(null);
-    }
-
-    /**
-     * Sets the HD scale of the console from the world skin and its aspect ratio from the graphics settings: the HD renderer uses the widescreen HD
-     * console pieces, the SD renderer the SD console at {@code 4:3}.
-     */
-    private void selectConsoleGraphics() {
-        ConsoleView console = this.games.findConsoleView();
-        HdRenderAssets.Quality quality = this.graphics.getQuality();
-
-        if (console != null) {
-            console.setHdScale(quality == null ? 0 : quality == HdRenderAssets.Quality.HD2 ? HD2_ASSET_SCALE : HD_ASSET_SCALE);
-            console.setOriginalAspectRatio(this.options.getGraphicsSettings().isOriginalAspectRatio());
-        }
-    }
-
-    /**
-     * Covers the world outside the {@code 4:3} game screen.
-     */
-    private void drawPillarbox() {
-        this.selectConsoleGraphics();
-
-        // The camera clamps against the game screen, so the map edges can scroll to the pillarbox edges.
-        this.geometry.updateViewport();
-
-        GameViewport viewport = this.geometry.getViewport();
-        float left = viewport.getGameLeft();
-        float right = viewport.getGameRight();
-
-        if (left > 0) {
-            this.graphics.requireRenderer().fillRectangle(0, 0, left, this.geometry.getViewHeight(), PILLARBOX_COLOR);
-        }
-
-        if (right < this.geometry.getViewWidth()) {
-            this.graphics.requireRenderer().fillRectangle(right, 0, this.geometry.getViewWidth() - right, this.geometry.getViewHeight(), PILLARBOX_COLOR);
-        }
     }
 
     /**
@@ -2755,7 +2213,7 @@ public final class Main implements PresentationSink {
     /**
      * Updates the console of the shown game for the state after the pass's frames ({@link GameInterface#update}): the console model of the shown
      * game state ({@link #ensureConsoleModel}), then the console with the command display of the game screen. The console's draw only prepares,
-     * lays out and draws ({@link #drawConsole}).
+     * lays out and draws ({@link ConsolePainter#draw}).
      *
      * @throws IllegalStateException if no game console exists
      */
@@ -2766,366 +2224,6 @@ public final class Main implements PresentationSink {
 
         this.games.requireInterface().update(this.games.getConsolePlayer(), this.games.isReplayControls(), !this.display.isFullScreen(),
                                              screen == null ? null : screen.getHud().findCommandDisplay());
-    }
-
-    /**
-     * Draws the console of the shown game over the world view from the console model of the pass's update ({@link #updateConsole}): prepares and
-     * lays out the console and the game screen's HUD, draws them with the plugins' draw lists, the prompt and the game popups, and places the
-     * game cursor.
-     */
-    private void drawConsole() {
-        ConsoleView console = this.games.findConsoleView();
-        ConsoleModel model = this.games.findConsoleModel();
-        WorldInterface world = this.games.findWorldInterface();
-
-        if (!this.games.isConsoleShown() || this.contexts.findInterfaceRenderer() == null || console == null || model == null || world == null) {
-            return;
-        }
-
-        try {
-            ClientCamera camera = this.games.requireSession().getCamera();
-            ScrGameView gameView = this.games.requireSession().getView();
-            GameViewport viewport = this.geometry.getViewport();
-            boolean plugins = gameView.hasPlugins();
-            PluginDrawPainter pluginPainter = plugins ? this.preparePluginPainter(this.getInterfacePixels()) : null;
-
-            this.beginConsoleTarget();
-
-            if (pluginPainter != null) {
-                pluginPainter.setSpace(camera.worldToScreenX(0), camera.worldToScreenY(0), camera.getZoom(), camera.getZoom());
-                gameView.paintDrawLists(ScrDrawList.Space.WORLD, pluginPainter);
-            }
-
-            this.developerHud.drawOverlay(this.contexts.findInterfaceRenderer(), camera);
-
-            if (world.isDragSelecting()) {
-                float left = camera.worldToScreenX(world.getDragLeft());
-                float top = camera.worldToScreenY(world.getDragTop());
-
-                this.contexts.findInterfaceRenderer().drawRectangle(left, top,
-                                                                    camera.worldToScreenX(world.getDragRight()) - left,
-                                                                    camera.worldToScreenY(world.getDragBottom()) - top,
-                                                                    DRAG_OUTLINE_THICKNESS,
-                                                                    this.games.requireSession().getColorTables().getSharedColor(SharedColor.GREEN));
-            }
-
-            this.drawPlacementGrid(camera);
-
-            if (plugins) {
-                this.drawScreenOverlay(gameView.findScreenOverlay(), this.screenOverlay);
-            }
-
-            ScrConsolePlacement placement = this.prepareConsole(console, model);
-
-            if (this.games.isConsoleDrawn()) {
-                console.setTargetResumer(this::beginConsoleTarget);
-                console.draw(model, viewport, camera);
-
-                if (placement != null) {
-                    this.drawScreenOverlay(placement.getSurfaces(), this.consoleSurfaces);
-                }
-
-                if (pluginPainter != null && console.placeMinimap(this.minimapPlacement)) {
-                    this.drawMinimapLists(gameView, pluginPainter);
-                }
-            }
-
-            if (pluginPainter != null) {
-                float scale = viewport.getScale();
-
-                pluginPainter.setSpace(viewport.toScreenX(0), viewport.toScreenY(0), scale, scale);
-                gameView.paintDrawLists(ScrDrawList.Space.SCREEN, pluginPainter);
-            }
-
-            this.drawPrompt();
-            this.games.requireMenus().draw();
-
-            if (this.cursor.takeFocusLoss()) {
-                // The window's focus loss ends the running drag.
-                this.capture.cancel();
-            }
-
-            this.input.updatePointerTarget();
-            this.cursor.placeGameCursor();
-            this.contexts.findInterfaceRenderer().end();
-        } catch (IOException | RuntimeException exception) {
-            this.warnings.show("Console: " + exception);
-        }
-    }
-
-    /**
-     * Prepares the console and lays out the game screen. If the console is drawn, its placement and resource icons are set from the game's plugins
-     * and its dialogs are loaded. The HUD layout of the screen then places the dialogs and the parts of the console.
-     *
-     * @param console the console
-     * @param model   the console model of the pass's update
-     * @return the console placement of the game's plugins, or {@code null} without one
-     * @throws IOException if the art or a dialog of the console cannot be loaded
-     */
-    private @Nullable ScrConsolePlacement prepareConsole(@NotNull ConsoleView console, @NotNull ConsoleModel model) throws IOException {
-        ScrGameView gameView = this.games.requireSession().getView();
-        boolean plugins = gameView.hasPlugins();
-        ScrConsolePlacement placement = plugins ? gameView.findConsolePlacement() : null;
-
-        if (this.games.isConsoleDrawn()) {
-            SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
-
-            this.games.requireSession().getColorTables().copyShownPalette(this.screenOverlayCycled);
-
-            console.setPlacement(placement);
-            console.setResourceIcons(resourceIcons, this.screenOverlayCycled);
-
-            console.prepare(model, this.geometry.getViewport());
-        }
-
-        GameScreen screen = GameScene.findScreen(this.sceneClient);
-
-        if (screen != null) {
-            this.screens.layOut(screen);
-        }
-
-        return placement;
-    }
-
-    /**
-     * Updates the interface state that the next frame of the shown game reads, without drawing: the graphics of the console, the geometry of the
-     * game screen, the local display of the game's plugins, the layout of the console and the element under the pointer. The drawing of a pass
-     * updates the same state.
-     */
-    private void prepareInterface() {
-        ConsoleView console = this.games.findConsoleView();
-        ConsoleModel model = this.games.findConsoleModel();
-
-        if (!this.geometry.hasFramebuffer() || this.contexts.findInterfaceRenderer() == null ||
-            console == null || model == null || this.games.findWorldInterface() == null) {
-            return;
-        }
-
-        this.selectConsoleGraphics();
-        this.geometry.updateViewport();
-
-        try {
-            if (this.games.requireSession().getView().hasPlugins()) {
-                // SD graphics draw the interface into the SD layer, HD graphics into the window.
-                this.preparePluginPainter(this.graphics.getQuality() == null ? this.geometry.toWindowFraction(SD_INTERFACE_HEIGHT) : 1);
-            }
-
-            this.prepareConsole(console, model);
-            this.input.updatePointerTarget();
-        } catch (IOException | RuntimeException exception) {
-            this.warnings.show("Console: " + exception);
-        }
-    }
-
-    /**
-     * @return the pixels of the current interface target per pixel of the window: those of the SD interface layer while one is drawn, else {@code 1}
-     */
-    private float getInterfacePixels() {
-        return this.sdInterfaceTarget != null ? this.geometry.toWindowFraction(this.sdInterfaceHeight) : 1;
-    }
-
-    /**
-     * Prepares the painter of the plugins' draw lists for this frame, made again when the interface renderer changed, and supplies the game screen
-     * of the frame to the game's local display: the interface size, the real pixels per interface unit, the graphics, the font measure and the
-     * console rectangles (none while a plugin hides the console). The painter shows the texts through the text presenter.
-     *
-     * @param pixels the pixels of the interface's target per pixel of the window
-     * @return the painter, or {@code null} without an interface renderer
-     */
-    private @Nullable PluginDrawPainter preparePluginPainter(float pixels) {
-        ClientContext client = this.contexts.find();
-        ConsoleView console = this.games.findConsoleView();
-        InterfaceRenderer interfaceRenderer = this.contexts.findInterfaceRenderer();
-
-        if (interfaceRenderer == null || client == null) {
-            return null;
-        }
-
-        PluginDrawPainter painter = this.pluginPainter;
-
-        if (painter == null || !painter.isFor(interfaceRenderer)) {
-            painter            = new PluginDrawPainter(interfaceRenderer, this.games.requireInterface().preparePluginPictures(),
-                                                       client.getGameFonts());
-            this.pluginPainter = painter;
-        }
-
-        LocalDisplay display = this.games.requireSession().getPresentation().getInterfaceLink().getLocalDisplay();
-        GameViewport viewport = this.geometry.getViewport();
-        float scale = viewport.getScale() * pixels;
-        HdRenderAssets.Quality quality = this.graphics.getQuality();
-
-        if (scale > 0) {
-            display.setScreen(viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT, scale,
-                              quality == null
-                              ? AssetResolver.AssetSet.SD
-                              : quality == HdRenderAssets.Quality.HD2 ? AssetResolver.AssetSet.HD2 : AssetResolver.AssetSet.HD);
-        }
-
-        painter.setCodeColors(this.games.requireSession().getColorTables().copyTextColors());
-        painter.setTextPresenter(this.textPresenter, GameLocaleUtils.toLocale(this.games.requireSession().getLocale()));
-        display.setTextMeasure(painter);
-        display.setConsoleRectangles(console != null && !this.games.requireSession().getView().isConsoleHidden() ? console : null);
-
-        return painter;
-    }
-
-    /**
-     * Draws the ground commands of the plugins' draw lists ({@link ScrDrawList.Space#GROUND}) into the world view's target with the interface
-     * renderer, limited to the view, at the camera of the world renderer.
-     *
-     * @param target   the render target of the world view
-     * @param width    the target width in pixels
-     * @param height   the target height in pixels
-     * @param renderer the world renderer of the pass
-     */
-    private void drawGroundLists(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
-        InterfaceRenderer interfaceRenderer = this.contexts.findInterfaceRenderer();
-        PluginDrawPainter painter = this.preparePluginPainter(this.getInterfacePixels());
-
-        if (interfaceRenderer == null || painter == null) {
-            return;
-        }
-
-        float scale = renderer.getScale();
-
-        interfaceRenderer.begin(target, width, height, 0, 0, renderer.getViewWidth(), renderer.getViewHeight());
-        painter.setSpace(-renderer.getCameraX() * scale, -renderer.getCameraY() * scale, scale, scale);
-
-        try {
-            this.games.requireSession().getView().paintDrawLists(ScrDrawList.Space.GROUND, painter);
-        } finally {
-            interfaceRenderer.end();
-        }
-    }
-
-    /**
-     * Draws the minimap commands of the plugins' draw lists on the minimap placed in {@link #minimapPlacement}, limited to the minimap bitmap,
-     * then lifts that limit, back to the game screen clip of the console drawing ({@link #beginConsoleTarget}).
-     *
-     * @param gameView the game view
-     * @param painter  the painter
-     */
-    private void drawMinimapLists(@NotNull ScrGameView gameView, @NotNull PluginDrawPainter painter) {
-        InterfaceRenderer interfaceRenderer = this.contexts.findInterfaceRenderer();
-
-        if (interfaceRenderer == null) {
-            return;
-        }
-
-        float left = this.minimapPlacement[ConsoleView.MINIMAP_SCREEN_LEFT_INDEX];
-        float top = this.minimapPlacement[ConsoleView.MINIMAP_SCREEN_TOP_INDEX];
-        float scale = this.minimapPlacement[ConsoleView.MINIMAP_SCREEN_SCALE_INDEX];
-        int clipLeft = (int) Math.floor(left);
-        int clipTop = (int) Math.floor(top);
-        int clipRight = (int) Math.ceil(left + gameView.getMap().getWidth() * TerrainTileset.TILE_SIZE * scale);
-        int clipBottom = (int) Math.ceil(top + gameView.getMap().getHeight() * TerrainTileset.TILE_SIZE * scale);
-
-        interfaceRenderer.setClip(clipLeft, clipTop, clipRight - clipLeft, clipBottom - clipTop);
-        painter.setSpace(left, top, scale, this.geometry.getViewport().getScale());
-
-        try {
-            gameView.paintDrawLists(ScrDrawList.Space.MINIMAP, painter);
-        } finally {
-            interfaceRenderer.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
-        }
-    }
-
-    /**
-     * Begins the interface drawing of the console: into the SD interface layer while one is drawn, else over the window, limited to the game screen
-     * for the whole drawing, so that a lifted clip returns to the game screen.
-     */
-    private void beginConsoleTarget() {
-        RenderTarget sdTarget = this.sdInterfaceTarget;
-        GameViewport viewport = this.geometry.getViewport();
-        int clipLeft = Math.round(viewport.getGameLeft());
-        int clipWidth = Math.round(viewport.getGameWidth());
-
-        int clipHeight = this.geometry.getViewHeight();
-        int width = this.geometry.getFramebufferWidth();
-        int height = this.geometry.getFramebufferHeight();
-
-        if (sdTarget != null) {
-            this.contexts.findInterfaceRenderer().begin(sdTarget, width, height, clipLeft, 0, clipWidth, clipHeight);
-        } else {
-            this.contexts.findInterfaceRenderer().begin(width, height, clipLeft, 0, clipWidth, clipHeight);
-        }
-    }
-
-    /**
-     * Draws a screen overlay of a plugin: the overlay scaled to the view height and centered in the game screen, each shown pixel in the display
-     * palette, the others transparent.
-     *
-     * @param overlay the overlay, or {@code null} for none
-     * @param texture the texture that shows the overlay
-     */
-    private void drawScreenOverlay(@Nullable ScrScreenOverlay overlay, @NotNull ScreenOverlayTexture texture) {
-        InterfaceRenderer interfaceRenderer = this.contexts.findInterfaceRenderer();
-
-        if (overlay == null || overlay.getShownCount() == 0 || interfaceRenderer == null) {
-            return;
-        }
-
-        this.games.requireSession().getColorTables().copyShownPalette(this.screenOverlayCycled);
-
-        Texture drawn = texture.update(interfaceRenderer, overlay, this.screenOverlayCycled);
-        float scale = (float) this.geometry.getViewHeight() / overlay.getHeight();
-        float drawnWidth = overlay.getWidth() * scale;
-        GameViewport viewport = this.geometry.getViewport();
-        float left = viewport.getGameLeft() + (viewport.getGameWidth() - drawnWidth) / CENTER_FLOAT_DIVISOR;
-
-        interfaceRenderer.drawTexture(drawn, left, 0, drawnWidth, this.geometry.getViewHeight(), OPAQUE_WHITE_COLOR);
-    }
-
-    /**
-     * Draws the selected placement footprint and any parent footprint, and supplies the view used for placement snapping.
-     *
-     * @param camera the session camera
-     * @throws NullPointerException if the world was built without game data
-     */
-    private void drawPlacementGrid(@NotNull ClientCamera camera) {
-        PlacementPreview placement = this.games.requireWorldInterface().getPlacementPreview();
-        GameViewport viewport = this.geometry.getViewport();
-
-        this.games.requireWorldInterface().setView((int) Math.floor(camera.screenToWorldX(viewport.getGameLeft())),
-                                                   (int) Math.floor(camera.getY()),
-                                                   viewport.getViewTileWidth(camera.getZoom()),
-                                                   viewport.getViewTileHeight(camera.getZoom()));
-
-        if (!placement.isVisible()) {
-            return;
-        }
-
-        ScrUnitTypeView units = this.games.requireSession().getView().requireGameData().getUnitTypes();
-
-        this.drawPlacementTiles(camera,
-                                placement.getTileX() * TerrainTileset.TILE_SIZE, placement.getTileY() * TerrainTileset.TILE_SIZE,
-                                units.getPlacementWidth(placement.getType()) / TerrainTileset.TILE_SIZE,
-                                units.getPlacementHeight(placement.getType()) / TerrainTileset.TILE_SIZE,
-                                placement::getTileCode);
-
-        int parent = placement.getParentType();
-
-        if (parent >= 0) {
-            this.drawPlacementTiles(camera,
-                                    placement.getParentPixelX(), placement.getParentPixelY(),
-                                    units.getPlacementWidth(parent) / TerrainTileset.TILE_SIZE,
-                                    units.getPlacementHeight(parent) / TerrainTileset.TILE_SIZE,
-                                    placement::getParentTileCode);
-        }
-    }
-
-    private void drawPlacementTiles(@NotNull ClientCamera camera, int left, int top, int columns, int rows, @NotNull IntBinaryOperator codes) {
-        float size = TerrainTileset.TILE_SIZE * camera.getZoom();
-
-        for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < columns; column++) {
-                int color = codes.applyAsInt(row, column) == 0 ? PLACEMENT_VALID_COLOR : PLACEMENT_INVALID_COLOR;
-
-                this.contexts.requireInterfaceRenderer().fillRectangle(camera.worldToScreenX(left + column * TerrainTileset.TILE_SIZE),
-                                                                       camera.worldToScreenY(top + row * TerrainTileset.TILE_SIZE),
-                                                                       size, size, color);
-            }
-        }
     }
 
     /**
@@ -3389,7 +2487,7 @@ public final class Main implements PresentationSink {
 
         live.retainOutcome(outcome);
 
-        this.requireClientStage().end(ScrSimulationEndUtils.createOutcome(this.games.requireSession(), outcome));
+        this.clientStage.end(ScrSimulationEndUtils.createOutcome(this.games.requireSession(), outcome));
         this.games.requireOutcomes().openOutcome();
     }
 
@@ -3515,7 +2613,7 @@ public final class Main implements PresentationSink {
             this.gameLoaded = false;
 
             this.gameListener.onGameLeft();
-            this.requireClientStage().leave();
+            this.clientStage.leave();
         }
     }
 
@@ -3548,33 +2646,6 @@ public final class Main implements PresentationSink {
         this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
         this.hostWindow.requestClose();
-    }
-
-    /**
-     * Draws the mode prompt or the open chat box above the console, while the console is drawn ({@link ClientGames#isConsoleDrawn}).
-     */
-    private void drawPrompt() {
-        EditText line = this.chatPrompt.getText();
-        String modePrompt = this.getModePromptKey();
-
-        if (line == null && this.localInput.getChatMode() == 0 && modePrompt != null && this.games.isLoaded() &&
-            this.games.requireSession().isLive() && this.games.isConsoleDrawn()) {
-            // Targeting / placement: the text-box dialog's status control 6, shown while the chat box is closed.
-            try {
-                this.games.requireConsoleView().drawModePrompt(modePrompt);
-            } catch (IOException exception) {
-                this.warnings.show("Mode prompt: " + exception.getMessage());
-            }
-        }
-
-        if (line != null && this.games.isLoaded() && this.games.isConsoleDrawn()) {
-            try {
-                // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
-                this.games.requireConsoleView().drawChatBox(line, this.chatPrompt.getScrollMode(), this.sceneClient.getTime());
-            } catch (IOException exception) {
-                this.warnings.show("Chat box: " + exception.getMessage());
-            }
-        }
     }
 
     /**
@@ -3665,94 +2736,4 @@ public final class Main implements PresentationSink {
         this.localInput.moveView(screenX, screenY, mouseX, mouseY);
     }
 
-    /**
-     * Completes the drawn frame of every screen before the engine client presents it: composes it ({@link #composeFrame}) and counts the
-     * present for the frame rate.
-     */
-    private void completeFrame() {
-        this.composeFrame();
-        this.statusOverlay.recordPresent(System.nanoTime());
-
-        this.overlayComposed = false;
-        this.frameComposed   = false;
-    }
-
-    /**
-     * Composes the drawn frame once per present, the same over every screen: the status overlay ({@link #composeOverlay}, over the window
-     * unless it is drawn already), then the placed cursor over the window. The frame of a game is then multiplied by its shared white
-     * ({@link WorldRenderer#multiplyFrame}).
-     */
-    private void composeFrame() {
-        ClientContext client = this.contexts.find();
-
-        if (this.frameComposed || client == null) {
-            return;
-        }
-
-        InterfaceRenderer interfaceRenderer = client.getInterfaceRenderer();
-
-        this.frameComposed = true;
-
-        this.composeOverlay(null);
-
-        interfaceRenderer.begin(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
-
-        try {
-            client.getCursor().drawPlaced();
-        } catch (IOException | RuntimeException exception) {
-            this.warnings.show("Cursor: " + exception.getMessage());
-        }
-
-        interfaceRenderer.end();
-
-        if (this.games.isLoaded() && GameScene.find(this.sceneClient) != null) {
-            this.graphics.requireRenderer().multiplyFrame();
-        }
-    }
-
-    /**
-     * Draws the status overlay once per present. With SD graphics it is drawn into the SD compose target before its present and resampled with
-     * the screens; otherwise over the window. The overlay uses the small font of the game's font set while a session runs, else of the menus'
-     * set, and the interface placement of the screen: the menus' canvas outside a session while the menus are open, else the game screen's
-     * ({@link GameViewport}). Turns per second show only in a network game.
-     *
-     * @param target the render target, or {@code null} for the window
-     */
-    private void composeOverlay(@Nullable RenderTarget target) {
-        ConsoleView console = this.games.findConsoleView();
-        ClientContext client = this.contexts.find();
-
-        if (this.overlayComposed || client == null) {
-            return;
-        }
-
-        InterfaceSettings settings = this.options.getInterfaceSettings();
-        LiveGame live = !this.games.isLoaded() ? null : this.games.requireSession().getLiveGame();
-        GluText glueText = console == null ? null : console.getGluText();
-        InterfaceFonts fonts = !this.games.isLoaded() ? client.getGlueFonts() : client.getGameFonts();
-        GlueCanvas canvas = !this.games.isLoaded() ? this.glueState.getCanvas() : null;
-        InterfaceRenderer interfaceRenderer = client.getInterfaceRenderer();
-
-        this.overlayComposed = true;
-
-        if (live != null && live.isNetworkGame()) {
-            String latency = glueText == null ? "" : glueText.get(StatusOverlay.getLatencyKey(this.games.requireSession().getLatency()));
-            String scan = glueText == null || !live.isTurnRateScanning() ? "" : glueText.get(StatusOverlay.getScanKey());
-
-            this.statusOverlay.update(settings, true, live.getTurnRate(), latency, scan);
-        } else {
-            this.statusOverlay.update(settings, false, 0, "", "");
-        }
-
-        if (target != null) {
-            interfaceRenderer.begin(target, this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
-        } else {
-            interfaceRenderer.begin(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
-        }
-
-        this.statusOverlay.draw(interfaceRenderer, canvas != null ? canvas : this.geometry.getViewport(), fonts.getFont(InterfaceFonts.SMALL),
-                                !this.games.isLoaded() ? InterfaceText.GAME_CODE_COLORS
-                                                       : this.games.requireSession().getColorTables().copyTextColors());
-        interfaceRenderer.end();
-    }
 }

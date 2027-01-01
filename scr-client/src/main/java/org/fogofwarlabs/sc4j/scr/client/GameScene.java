@@ -194,22 +194,22 @@ final class GameScene extends ScrClientScene {
     /**
      * Draws the frame of what the scene shows into the window's target, without the status overlay and the cursor.
      *
-     * @implSpec Draws the game's client frame ({@link Main#drawFrame}).
+     * @implSpec Draws the game's client frame ({@link ClientFrame#drawGame}).
      */
     @Override
     void drawFrame() {
-        this.getMain().drawFrame(null);
+        this.getMain().frame.drawGame();
     }
 
     /**
      * Draws the loading frame of what the scene shows into the window's target while the loading scene covers it, without the status overlay
      * and the cursor.
      *
-     * @implSpec Draws the glue's loading panel over the game, or the loading bar without a game ({@link Main#drawLoadingScreen}).
+     * @implSpec Draws the glue's loading panel over the game, or the loading bar without a game ({@link ClientFrame#drawGameLoading}).
      */
     @Override
     void drawLoadingFrame() {
-        this.getMain().drawLoadingScreen();
+        this.getMain().frame.drawGameLoading();
     }
 
     /**

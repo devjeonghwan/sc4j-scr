@@ -45,6 +45,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
+import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,6 +70,9 @@ final class GameInterface implements AutoCloseable {
      */
     private static final int VIEW_SNAP = 8;
     private static final float CENTER_FRACTION = 0.5f;
+
+    private static final int HD2_ASSET_SCALE = 2;
+    private static final int HD_ASSET_SCALE = 4;
 
     /**
      * Runs the command of the command-card slot whose hotkey press was released.
@@ -103,6 +107,10 @@ final class GameInterface implements AutoCloseable {
      * The textures of the pictures of the game's plugins, or {@code null} before their first use.
      */
     private @Nullable PluginPictures pluginPictures;
+    /**
+     * The painter of the draw lists of the game's plugins, or {@code null} before its first use.
+     */
+    private @Nullable PluginDrawPainter pluginPainter;
 
     private @Nullable ConsoleModel consoleModel;
     private @Nullable WorldInterface worldInterface;
@@ -150,6 +158,7 @@ final class GameInterface implements AutoCloseable {
         this.consoleView    = null;
         this.soundTable     = null;
         this.pluginPictures = null;
+        this.pluginPainter  = null;
 
         this.consoleModel   = null;
         this.worldInterface = null;
@@ -516,6 +525,38 @@ final class GameInterface implements AutoCloseable {
     }
 
     /**
+     * Returns the painter of the draw lists of the game's plugins, created at the first call.
+     *
+     * @return the painter, which draws with the interface renderer of the client
+     */
+    @NotNull PluginDrawPainter preparePluginPainter() {
+        PluginDrawPainter painter = this.pluginPainter;
+
+        if (painter == null) {
+            painter            = new PluginDrawPainter(this.context.getInterfaceRenderer(), this.preparePluginPictures(),
+                                                       this.context.getGameFonts());
+            this.pluginPainter = painter;
+        }
+
+        return painter;
+    }
+
+    /**
+     * Sets the HD scale of the console from the shown graphics and its aspect ratio from the graphics settings: HD graphics use the widescreen HD
+     * console pieces, SD graphics the SD console at {@code 4:3}. Does nothing without a console view.
+     *
+     * @param quality the HD quality of the shown graphics, or {@code null} for SD graphics
+     */
+    void selectGraphics(HdRenderAssets.@Nullable Quality quality) {
+        ConsoleView console = this.consoleView;
+
+        if (console != null) {
+            console.setHdScale(quality == null ? 0 : quality == HdRenderAssets.Quality.HD2 ? HD2_ASSET_SCALE : HD_ASSET_SCALE);
+            console.setOriginalAspectRatio(this.options.getGraphicsSettings().isOriginalAspectRatio());
+        }
+    }
+
+    /**
      * Draws the message area again from the line memory of the game's message lines after a change of the game that was not presented, a
      * restore or a seek ({@link ClientSession#setResyncListener}).
      */
@@ -767,5 +808,6 @@ final class GameInterface implements AutoCloseable {
 
         this.consoleView    = null;
         this.pluginPictures = null;
+        this.pluginPainter  = null;
     }
 }

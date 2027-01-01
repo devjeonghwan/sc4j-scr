@@ -159,11 +159,14 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * Renders the loading frame into the window's target, completed with the status overlay and the cursor.
      *
      * @implSpec Renders the covered scene's loading frame ({@link ScrClientScene#drawLoadingFrame}) with the screenshot due on it
-     *         ({@link Main#renderLoadingFrame}) while the window's framebuffer has a size.
+     *         ({@link ClientCommands#captureLoadingFrame}) while the window's framebuffer has a size.
      */
     void renderFrame() {
         if (this.main.geometry.hasFramebuffer()) {
-            this.main.renderLoadingFrame(this.requireCovered());
+            this.requireCovered().drawLoadingFrame();
+
+            this.main.commands.captureLoadingFrame();
+            this.main.frame.complete();
         }
     }
 

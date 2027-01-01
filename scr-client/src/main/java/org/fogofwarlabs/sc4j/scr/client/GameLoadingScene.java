@@ -66,14 +66,17 @@ final class GameLoadingScene extends LoadingScene {
     /**
      * Renders the loading frame into the window's target, completed with the status overlay and the cursor.
      *
-     * @implSpec Renders the title of the load ({@link Main#renderCaption}).
+     * @implSpec Renders the title of the load ({@link ClientFrame#drawCaption}).
      */
     @Override
     void renderFrame() {
         String title = this.getLoading().findTitle();
 
         if (title != null) {
-            this.getMain().renderCaption(title);
+            ClientFrame frame = this.getMain().frame;
+
+            frame.drawCaption(title);
+            frame.complete();
         }
     }
 }
