@@ -218,14 +218,14 @@ final class ControlledGameEndTest {
     void an_open_menu_blocks_an_advance(@TempDir @NotNull Path directory) throws Exception {
         try (ClientSceneScenario scenario = openMelee(directory)) {
             scenario.advance(ADVANCE_TICKS);
-            scenario.getMain().openGameMenuPage(GameMenu.Page.GAME);
+            scenario.getMain().games.requireMenus().openPage(GameMenu.Page.GAME);
 
             SimulationAdvance blocked = scenario.advance(ADVANCE_TICKS);
 
             Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, blocked.findStop());
             Assertions.assertEquals(0, blocked.getTicksRun());
 
-            Objects.requireNonNull(scenario.getMain().gameMenu).close();
+            scenario.getMain().games.requireMenus().closePage();
 
             Assertions.assertEquals(SimulationAdvance.Stop.TICKS, scenario.advance(ADVANCE_TICKS).findStop());
         }

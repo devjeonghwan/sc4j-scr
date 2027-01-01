@@ -11,7 +11,9 @@ import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.scr.client.configuration.*;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.HostLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.JoinLaunch;
@@ -279,10 +281,17 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return the dialogs of the open glue popups, bottom first, modal layers of the client's dialog stack (none when the glue is closed)
+     * @return {@code true} if a popup of the menus (the options popup of the game menu) is open over the game, {@code false} otherwise
      */
-    @NotNull List<ScrDialog> getPopupLayers() {
-        return this.glue == null ? List.of() : this.glue.getPopupLayers();
+    boolean isPopupOverGame() {
+        return this.isOverGame() && this.isPopupOpen();
+    }
+
+    /**
+     * @return the dialogs of the menus' open popups over the game, bottom first, modal layers of the client's dialog stack (none without a popup)
+     */
+    @NotNull List<ScrDialog> getPopupLayersOverGame() {
+        return this.glue != null && this.glue.isOverGame() ? this.glue.getPopupLayers() : List.of();
     }
 
     /**

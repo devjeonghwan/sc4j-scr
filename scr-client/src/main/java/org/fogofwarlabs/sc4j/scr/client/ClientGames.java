@@ -69,6 +69,20 @@ final class ClientGames {
     }
 
     /**
+     * @return the loaded game
+     * @throws IllegalStateException if no game is loaded
+     */
+    @NotNull LoadedGame requireGame() {
+        LoadedGame current = this.game;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("No session runs.");
+        }
+
+        return current;
+    }
+
+    /**
      * @return the session of the loaded game, or {@code null} without a game
      */
     @Nullable ClientSession findSession() {
@@ -82,13 +96,7 @@ final class ClientGames {
      * @throws IllegalStateException if no game is loaded
      */
     @NotNull ClientSession requireSession() {
-        ClientSession current = this.findSession();
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("No session runs.");
-        }
-
-        return current;
+        return this.requireGame().getSession();
     }
 
     /**
@@ -96,13 +104,7 @@ final class ClientGames {
      * @throws IllegalStateException if no game is loaded
      */
     @NotNull GamePresenter requirePresenter() {
-        LoadedGame current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("No session runs.");
-        }
-
-        return current.getPresenter();
+        return this.requireGame().getPresenter();
     }
 
     /**
@@ -110,13 +112,7 @@ final class ClientGames {
      * @throws IllegalStateException if no game is loaded
      */
     @NotNull OutcomeDialogs requireOutcomes() {
-        LoadedGame current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("No session runs.");
-        }
-
-        return current.getOutcomes();
+        return this.requireGame().getOutcomes();
     }
 
     /**
@@ -252,6 +248,47 @@ final class ClientGames {
         GameInterface current = this.gameInterface;
 
         return current == null ? null : current.getChatHistory();
+    }
+
+    /**
+     * @return the game menu of the game, or {@code null} without one
+     */
+    @Nullable GameMenus findMenus() {
+        GameInterface current = this.gameInterface;
+
+        return current == null ? null : current.findMenus();
+    }
+
+    /**
+     * @return the game menu of the game
+     * @throws IllegalStateException if there is none
+     */
+    @NotNull GameMenus requireMenus() {
+        GameMenus current = this.findMenus();
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("No game menu exists.");
+        }
+
+        return current;
+    }
+
+    /**
+     * @return {@code true} if a popup of the game is open, a page of the game menu or an outcome box, {@code false} otherwise
+     */
+    boolean isPopupOpen() {
+        GameMenus current = this.findMenus();
+
+        return current != null && current.isOpen() || this.isOutcomeOpen();
+    }
+
+    /**
+     * @return {@code true} if the waiting dialog of a network game is open, {@code false} otherwise
+     */
+    boolean isWaitDialogOpen() {
+        GameMenus current = this.findMenus();
+
+        return current != null && current.findWaitDialog() != null;
     }
 
     /**

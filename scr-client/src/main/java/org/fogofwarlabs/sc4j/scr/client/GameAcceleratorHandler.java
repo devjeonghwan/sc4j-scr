@@ -39,16 +39,19 @@ final class GameAcceleratorHandler {
 
     private final @NotNull Main main;
     private final @NotNull GlueState glueState;
+    private final @NotNull WindowDisplay display;
 
     /**
      * Creates a {@link GameAcceleratorHandler} instance.
      *
      * @param main      the client that owns the session and the interface
-     * @param glueState the menus, whose options keep the toggled graphics
+     * @param glueState the menus, whose options keep the toggled settings
+     * @param display   the display of the window, whose full screen always confines the pointer
      */
-    GameAcceleratorHandler(@NotNull Main main, @NotNull GlueState glueState) {
+    GameAcceleratorHandler(@NotNull Main main, @NotNull GlueState glueState, @NotNull WindowDisplay display) {
         this.main      = main;
         this.glueState = glueState;
+        this.display   = display;
     }
 
     /**
@@ -57,7 +60,7 @@ final class GameAcceleratorHandler {
     @NotNull GameAccelerators.Mode getMode() {
         ClientSession session = this.main.games.findSession();
 
-        if (this.main.isGamePopupOpen() || this.main.isGluePopupOverGame() || session != null && session.isTriggerPaused()) {
+        if (this.main.games.isPopupOpen() || this.glueState.isPopupOverGame() || session != null && session.isTriggerPaused()) {
             return GameAccelerators.Mode.POPUP;
         }
 
@@ -76,7 +79,7 @@ final class GameAcceleratorHandler {
     boolean isTriggerPauseOnly() {
         ClientSession session = this.main.games.findSession();
 
-        return session != null && session.isTriggerPaused() && !this.main.isGamePopupOpen() && !this.main.isGluePopupOverGame() &&
+        return session != null && session.isTriggerPaused() && !this.main.games.isPopupOpen() && !this.glueState.isPopupOverGame() &&
                !this.main.gameClientState.getChatPrompt().isOpen();
     }
 
@@ -127,7 +130,10 @@ final class GameAcceleratorHandler {
      */
     private void runPopup(int id) {
         if (id >= GameAccelerators.EDIT_SELECT_ALL && id <= GameAccelerators.EDIT_REDO) {
-            this.main.applyPopupEditOperation(TextEditOperation.values()[id - GameAccelerators.EDIT_SELECT_ALL]);
+            // The pages of the game menu and the outcome box have no edit.
+            if (this.glueState.isPopupOverGame()) {
+                this.glueState.applyEditOperation(TextEditOperation.values()[id - GameAccelerators.EDIT_SELECT_ALL]);
+            }
 
             return;
         }
@@ -153,13 +159,13 @@ final class GameAcceleratorHandler {
 
         this.runAlways(action);
 
-        if (this.main.isNetworkWaitDialogOpen()) {
+        if (this.main.games.isWaitDialogOpen()) {
             return;
         }
 
         this.runMenus(action);
 
-        if (session.isGamePaused() || this.main.isSinglePlayerPaused()) {
+        if (session.isGamePaused() || this.main.dialogs.isSinglePlayerPaused()) {
             return;
         }
 
@@ -179,13 +185,82 @@ final class GameAcceleratorHandler {
      */
     private void runAlways(int id) {
         switch (id) {
-            case GameAccelerators.TOGGLE_MUSIC -> this.main.toggleMusicSetting();
-            case GameAccelerators.TOGGLE_SOUND -> this.main.toggleSoundEffectsSetting();
+            case GameAccelerators.TOGGLE_MUSIC -> this.toggleMusic();
+            case GameAccelerators.TOGGLE_SOUND -> this.toggleSoundEffects();
             case GameAccelerators.GRAPHICS -> this.glueState.toggleGraphics();
-            case GameAccelerators.CHAT_HISTORY -> this.main.openChatHistory();
-            case GameAccelerators.MOUSE_CONFINE -> this.main.toggleMouseConfine();
+            case GameAccelerators.CHAT_HISTORY -> this.openChatHistory();
+            case GameAccelerators.MOUSE_CONFINE -> this.toggleMouseConfine();
             default -> {
             }
+        }
+    }
+
+    /**
+     * Toggles the stored music setting.
+     */
+    private void toggleMusic() {
+        LOGGER.debug("UI MUSIC: " + (this.glueState.toggleMusicEnabled() ? "on" : "off"));
+    }
+
+    /**
+     * Toggles the stored sound-effect setting.
+     */
+    private void toggleSoundEffects() {
+        LOGGER.debug("UI SOUND EFFECTS: " + (this.glueState.toggleSoundEffectsEnabled() ? "on" : "off"));
+    }
+
+    /**
+     * Toggles the stored pointer confinement while the window is not full screen.
+     */
+    void toggleMouseConfine() {
+        if (this.display.isFullScreen()) {
+            return;
+        }
+
+        LOGGER.debug("UI MOUSE CONFINE: " + (this.glueState.toggleMouseConfine() ? "on" : "off"));
+    }
+
+    /**
+     * Toggles the stored display of turns per second during a network game.
+     */
+    void toggleShowTurnRate() {
+        ClientSession session = this.main.games.findSession();
+
+        if (session == null || !session.isNetworkGame()) {
+            return;
+        }
+
+        LOGGER.debug("UI SHOW TURN RATE: " + (this.glueState.toggleShowTurnRate() ? "on" : "off"));
+    }
+
+    /**
+     * Toggles the stored frame-rate display.
+     */
+    void toggleShowFrameRate() {
+        LOGGER.debug("UI SHOW FPS: " + (this.glueState.toggleShowFrameRate() ? "on" : "off"));
+    }
+
+    /**
+     * Opens the message history of a network game.
+     */
+    private void openChatHistory() {
+        GameMenus menus = this.main.games.findMenus();
+
+        if (menus != null) {
+            menus.openChatHistory();
+        }
+    }
+
+    /**
+     * Opens a page of the game menu.
+     *
+     * @param page the page
+     */
+    private void openMenuPage(GameMenu.@NotNull Page page) {
+        GameMenus menus = this.main.games.findMenus();
+
+        if (menus != null) {
+            menus.openPage(page);
         }
     }
 
@@ -196,15 +271,15 @@ final class GameAcceleratorHandler {
      */
     private void runMenus(int id) {
         switch (id) {
-            case GameAccelerators.EXIT_PROGRAM -> this.main.openGameMenuPage(GameMenu.Page.EXIT_PROGRAM);
-            case GameAccelerators.QUIT_MISSION -> this.main.openGameMenuPage(GameMenu.Page.QUIT_MISSION);
-            case GameAccelerators.OPTIONS -> this.main.openOptionsOverGame();
-            case GameAccelerators.HELP -> this.main.openGameMenuPage(GameMenu.Page.HELP);
+            case GameAccelerators.EXIT_PROGRAM -> this.openMenuPage(GameMenu.Page.EXIT_PROGRAM);
+            case GameAccelerators.QUIT_MISSION -> this.openMenuPage(GameMenu.Page.QUIT_MISSION);
+            case GameAccelerators.OPTIONS -> this.main.dialogs.openOptions();
+            case GameAccelerators.HELP -> this.openMenuPage(GameMenu.Page.HELP);
             case GameAccelerators.LEADERBOARD_PLAYERS -> this.main.toggleLeaderboardPlayers();
             // Save and load dialogs open at depth one so Cancel closes them.
-            case GameAccelerators.SAVE_GAME -> this.main.openSaveGameDialog(false);
-            case GameAccelerators.LOAD_GAME -> this.main.openLoadGameDialog(false);
-            case GameAccelerators.GAME_MENU -> this.main.openGameMenuPage(GameMenu.Page.GAME);
+            case GameAccelerators.SAVE_GAME -> this.main.dialogs.openSaveGame(false);
+            case GameAccelerators.LOAD_GAME -> this.main.dialogs.openLoadGame(false);
+            case GameAccelerators.GAME_MENU -> this.openMenuPage(GameMenu.Page.GAME);
             case GameAccelerators.RESET_ZOOM -> this.main.resetZoom();
             // The provider-specific action has no handler here.
             case GameAccelerators.BATTLE_NET_ACTION -> {

@@ -104,6 +104,10 @@ final class GameInterface implements AutoCloseable {
     private @Nullable WorldInterface worldInterface;
     private @Nullable ScrCursorResolver cursorResolver;
     private @Nullable ViewJumps viewJumps;
+    /**
+     * The game menu of the game's state, or {@code null} before the first state.
+     */
+    private @Nullable GameMenus menus;
 
     /**
      * The message history, which every state of a live game starts anew.
@@ -146,6 +150,7 @@ final class GameInterface implements AutoCloseable {
         this.worldInterface = null;
         this.cursorResolver = null;
         this.viewJumps      = null;
+        this.menus          = null;
 
         this.chatHistory = new ChatHistory();
         this.chatTexts   = null;
@@ -198,6 +203,26 @@ final class GameInterface implements AutoCloseable {
      */
     @Nullable ViewJumps findViewJumps() {
         return this.viewJumps;
+    }
+
+    /**
+     * @return the game menu of the game's state, or {@code null} before the first {@link #setMenus}
+     */
+    @Nullable GameMenus findMenus() {
+        return this.menus;
+    }
+
+    /**
+     * Sets the game menu of a state that {@link #follow} built, and closes the menu of the previous state.
+     *
+     * @param menus the game menu
+     */
+    void setMenus(@NotNull GameMenus menus) {
+        if (this.menus != null) {
+            this.menus.close();
+        }
+
+        this.menus = menus;
     }
 
     /**

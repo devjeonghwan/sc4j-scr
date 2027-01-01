@@ -70,7 +70,7 @@ final class ClientGameListenerTest {
 
         scenario.runFrames(() -> main.games.isLoaded() && !previous.contains(main.games.findSession()) && main.games.isConsoleShown());
 
-        if (main.isSinglePlayerPaused()) {
+        if (main.dialogs.isSinglePlayerPaused()) {
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
         }

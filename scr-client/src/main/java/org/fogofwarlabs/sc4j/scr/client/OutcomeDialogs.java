@@ -42,7 +42,6 @@ final class OutcomeDialogs {
     private final @NotNull TriggerSounds triggerSounds;
     private final @NotNull AssetWarnings warnings;
     private final @NotNull ScoreScreens scores;
-    private final @NotNull Runnable menuCloser;
 
     /**
      * Whether a box is open. A box that could not be loaded is open without a dialog.
@@ -61,16 +60,14 @@ final class OutcomeDialogs {
      *
      * @param session       the session of the game
      * @param client        the engine client, whose scene time starts the timer of a defeat box
-     * @param games         the client's loaded game, whose console view gives the texts
+     * @param games         the client's loaded game, whose console view gives the texts and whose menu closes under a box
      * @param contexts      the source of the client resources, whose timers close a defeat box
      * @param triggerSounds the trigger sounds, which stop when a box opens
      * @param warnings      shows a box that cannot be loaded
      * @param scores        opens the score screen of the game
-     * @param menuCloser    closes the game menu when a box opens
      */
     OutcomeDialogs(@NotNull ClientSession session, @NotNull SceneClient client, @NotNull ClientGames games, @NotNull ClientContextSource contexts,
-                   @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings, @NotNull ScoreScreens scores,
-                   @NotNull Runnable menuCloser) {
+                   @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings, @NotNull ScoreScreens scores) {
         this.session       = session;
         this.client        = client;
         this.games         = games;
@@ -78,7 +75,6 @@ final class OutcomeDialogs {
         this.triggerSounds = triggerSounds;
         this.warnings      = warnings;
         this.scores        = scores;
-        this.menuCloser    = menuCloser;
 
         this.open = false;
         this.box  = null;
@@ -169,8 +165,7 @@ final class OutcomeDialogs {
         this.victory = true;
         this.open    = true;
 
-        this.triggerSounds.stop();
-        this.menuCloser.run();
+        this.coverGame();
     }
 
     /**
@@ -202,8 +197,20 @@ final class OutcomeDialogs {
             this.armCloseTimer(opened);
         }
 
+        this.coverGame();
+    }
+
+    /**
+     * Stops the trigger sounds and closes the page of the game menu under an opened box.
+     */
+    private void coverGame() {
+        GameMenus menus = this.games.findMenus();
+
         this.triggerSounds.stop();
-        this.menuCloser.run();
+
+        if (menus != null) {
+            menus.closePage();
+        }
     }
 
     /**

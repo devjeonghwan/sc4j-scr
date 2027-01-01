@@ -159,7 +159,7 @@ final class GameSceneTest {
 
             assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the selection box");
 
-            main.toggleMouseConfine();
+            main.acceleratorHandler.toggleMouseConfine();
             this.runFrame(client);
 
             Assertions.assertNull(window.findPointerClip(), "the pointer is free without confinement");
@@ -210,7 +210,7 @@ final class GameSceneTest {
         this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.games.isLoaded() && main.games.isConsoleShown());
 
         // The startup tips pause the single-player game; Escape closes them.
-        if (main.isSinglePlayerPaused()) {
+        if (main.dialogs.isSinglePlayerPaused()) {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS));
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
         }

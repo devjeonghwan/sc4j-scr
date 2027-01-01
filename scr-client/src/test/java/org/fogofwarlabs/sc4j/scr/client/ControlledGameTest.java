@@ -89,7 +89,7 @@ final class ControlledGameTest {
 
             scenario.runFrames(() -> main.games.isLoaded() && main.games.isConsoleShown());
 
-            if (main.isSinglePlayerPaused()) {
+            if (main.dialogs.isSinglePlayerPaused()) {
                 scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
                 scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
             }

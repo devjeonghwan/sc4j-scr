@@ -21,7 +21,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.NetworkWaitDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ReplaySideBar;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
@@ -519,7 +518,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        boolean popupOpen = this.main.isGamePopupOpen();
+        boolean popupOpen = this.games.isPopupOpen();
 
         if (hudStep == null) {
             return popupOpen;
@@ -649,8 +648,8 @@ final class GameClientState implements ClientState {
 
         // The client's own features have no keys: they are chat-line commands (/help lists them).
         // In-game popups (game menu, outcome box) take keys first, in games and in the replay viewer.
-        if (!this.chatPrompt.isOpen() && this.games.isLoaded() && (this.main.isGamePopupOpen() || key == Key.F10) &&
-            this.main.handleGameMenuKey(key)) {
+        if (!this.chatPrompt.isOpen() && this.games.isLoaded() && (this.games.isPopupOpen() || key == Key.F10) &&
+            this.handleMenuKey(key)) {
             return true;
         }
 
@@ -662,7 +661,7 @@ final class GameClientState implements ClientState {
             return true;
         }
 
-        if (this.main.handleGameMenuKey(key)) {
+        if (this.handleMenuKey(key)) {
             return true;
         }
 
@@ -709,13 +708,27 @@ final class GameClientState implements ClientState {
     }
 
     /**
+     * Passes a key to the game menu and the outcome box ({@link GameMenus#handleKey}).
+     *
+     * @param key the key
+     * @return {@code true} if a popup of the game took the key, {@code false} otherwise
+     */
+    private boolean handleMenuKey(@NotNull Key key) {
+        GameMenus menus = this.games.findMenus();
+
+        return menus != null && menus.handleKey(key);
+    }
+
+    /**
      * Handles a typed Unicode character.
      *
      * @param codePoint the Unicode code point
      * @return {@code true} if the game menu, a command hotkey or the open typed line took the character, {@code false} otherwise
      */
     boolean onCharacterTyped(int codePoint) {
-        if (!this.chatPrompt.isOpen() && this.main.pressGameMenuCharacter(codePoint)) {
+        GameMenus menus = this.games.findMenus();
+
+        if (!this.chatPrompt.isOpen() && menus != null && menus.pressCharacter(codePoint)) {
             return true;
         }
 
@@ -738,8 +751,10 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the message history scrolled or the camera zoomed, {@code false} otherwise
      */
     boolean onScrolled(double verticalOffset) {
+        GameMenus menus = this.games.findMenus();
+
         // The open message history consumes wheel events first.
-        if (verticalOffset != 0 && this.main.scrollChatHistory(verticalOffset < 0)) {
+        if (verticalOffset != 0 && menus != null && menus.scrollChatHistory(verticalOffset < 0)) {
             return true;
         }
 
@@ -827,7 +842,7 @@ final class GameClientState implements ClientState {
     /**
      * Submits live-game text and sends discarded network text through chat, unless one of the game's plugins consumes the line
      * ({@link ScrGamePlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
-     * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link Main#switchRadioFreeZerg}).
+     * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link ClientSound#switchRadioFreeZerg}).
      *
      * @param session the active session
      * @param line    the submitted text
@@ -856,7 +871,7 @@ final class GameClientState implements ClientState {
         } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
             this.main.chooseTypedMission(line);
         } else if (result == LiveGame.TEXT_CHEAT_UNCHANGED) {
-            this.main.switchRadioFreeZerg();
+            this.main.sound.switchRadioFreeZerg();
         }
 
         LOGGER.debug("CHAT: \"" + line + "\" -> " + result);
@@ -880,7 +895,7 @@ final class GameClientState implements ClientState {
         boolean triggerPaused = accelerators.isTriggerPauseOnly();
 
         if (session == null || virtualKey < 0 || key == Key.ENTER || key == Key.KEYPAD_ENTER || key == Key.F10 || !this.games.isConsoleShown() ||
-            this.main.isNetworkWaitDialogOpen() || accelerators.getMode() != GameAccelerators.Mode.PLAY && !triggerPaused) {
+            this.games.isWaitDialogOpen() || accelerators.getMode() != GameAccelerators.Mode.PLAY && !triggerPaused) {
             return false;
         }
 
@@ -1292,7 +1307,7 @@ final class GameClientState implements ClientState {
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
-            if (this.main.isGamePopupOpen()) {
+            if (this.games.isPopupOpen()) {
                 return true;
             }
 
@@ -1532,21 +1547,22 @@ final class GameClientState implements ClientState {
             this.gameDialogLayers.add(messaging);
         }
 
-        ScrDialog popup = this.main.getOpenGamePopup();
+        GameMenus menus = this.games.findMenus();
+        ScrDialog popup = menus == null ? null : menus.findPopup();
 
         if (popup != null) {
             this.gameDialogLayers.add(console.getPopupLayer(popup));
         }
 
         // The waiting-for-players modal layer appears above the console.
-        ScrDialog waiting = this.main.networkWaitDialog == null ? null : this.main.networkWaitDialog.getOpenDialog();
+        ScrDialog waiting = menus == null ? null : menus.findWaitDialog();
 
         if (waiting != null) {
             this.gameDialogLayers.add(console.getPopupLayer(waiting));
         }
 
         // The glue's popups over the game (the options popup and its confirmations), modal dialogs on top.
-        this.gameDialogLayers.addAll(this.main.getGluePopupLayers());
+        this.gameDialogLayers.addAll(this.main.glueState.getPopupLayersOverGame());
     }
 
     private void addConsoleDialog(@NotNull ConsoleDialog dialog) {
@@ -1665,18 +1681,20 @@ final class GameClientState implements ClientState {
             if (releasedControl != null) {
                 int control = releasedControl.getId();
 
+                GameMenus menus = this.games.findMenus();
+
                 if (releasedConsole != null) {
                     if (releasedConsole.getLayout() == layout.getMenu()) {
-                        if (control == CONSOLE_MENU_BUTTON && this.main.gameMenu != null && this.games.isLoaded()) {
-                            this.main.gameMenu.toggle();
+                        if (control == CONSOLE_MENU_BUTTON && menus != null) {
+                            menus.toggle();
                         }
                     } else if (releasedConsole.getLayout() == layout.getMinimap()) {
                         if (control == MINIMAP_TERRAIN_BUTTON) {
                             this.games.requireConsoleView().toggleMinimapTerrain();
                         } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.games.isReplayControls()) {
-                            this.main.openAllianceDialog();
+                            this.main.playerDialogs.openAlliances();
                         } else if (control == MINIMAP_MESSAGE_BUTTON) {
-                            this.main.openMessagingDialog();
+                            this.main.playerDialogs.openMessaging();
                         }
                     }
 
@@ -1722,25 +1740,10 @@ final class GameClientState implements ClientState {
                     return true;
                 }
 
-                NetworkWaitDialog waiting = this.main.networkWaitDialog;
-
-                if (waiting != null && waiting.getOpenDialog() != null && layer == waiting.getOpenDialog()) {
-                    // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
-                    if (this.games.isLoaded()) {
-                        waiting.press(control, this.games.requireSession().getView().getPlugins(), this.main.getNetworkRequester());
-                    }
-
-                    return true;
-                }
-
-                if (this.games.isOutcomeOpen()) {
-                    this.games.requireOutcomes().press(control);
-
-                    return true;
-                }
-
-                if (this.main.gameMenu != null) {
-                    this.main.applyMenuResult(this.main.gameMenu.press(control));
+                if (menus != null && layer == menus.findWaitDialog()) {
+                    menus.pressWaitDialog(control);
+                } else if (menus != null) {
+                    menus.press(control);
                 }
             }
 
@@ -1825,8 +1828,14 @@ final class GameClientState implements ClientState {
      */
     void performSideBarAction(ReplaySideBar.@NotNull Action action) {
         switch (action) {
-            case OPEN_DIPLOMACY -> this.main.openVisionDialog();
-            case OPEN_MENU -> this.main.openGameMenuPage(GameMenu.Page.GAME);
+            case OPEN_DIPLOMACY -> this.main.playerDialogs.openVision();
+            case OPEN_MENU -> {
+                GameMenus menus = this.games.findMenus();
+
+                if (menus != null) {
+                    menus.openPage(GameMenu.Page.GAME);
+                }
+            }
             case TOGGLED -> {
                 if (!this.games.requireConsoleView().getReplaySideBar().isShown(ReplaySideBar.Pane.MINIMAP)) {
                     this.cancelDrag(this.minimapDrag);

@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -124,5 +127,25 @@ final class ClientSound {
 
         music.start(Music.getGameTrack(game.getMusicRace(), game.getReplay().getHeader().getCampaignMission(),
                                        context.getMusicRotation().getRotation()));
+    }
+
+    /**
+     * Applies the music-only cheat in a game of a Zerg console: unless the Radio Free Zerg track is the current track, the cheat-on message and
+     * that track; otherwise the cheat-off message and the first Zerg track.
+     */
+    void switchRadioFreeZerg() {
+        ClientContext context = this.contexts.find();
+        ClientSession game = this.games.findSession();
+        ConsoleModel model = this.games.findConsoleModel();
+
+        if (context == null || game == null || model == null || model.getRace() != ScrRaceIds.ZERG) {
+            return;
+        }
+
+        Music music = context.getMusic();
+        boolean radio = music.getTrack() != Music.RADIO_FREE_ZERG_TRACK;
+
+        game.getPresentation().getInterfaceLink().getMessageLines().writeCheatChange(MessageLines.NO_SENDER_SLOT, radio);
+        music.play(radio ? Music.RADIO_FREE_ZERG_TRACK : Music.FIRST_ZERG_TRACK);
     }
 }

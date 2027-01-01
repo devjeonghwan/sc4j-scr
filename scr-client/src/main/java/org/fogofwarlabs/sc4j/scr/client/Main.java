@@ -26,12 +26,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.ColorBoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -45,7 +42,6 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
-import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
@@ -59,24 +55,20 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
-import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
-import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.*;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmAlert;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmTracker;
 import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
-import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
@@ -86,7 +78,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
@@ -104,7 +95,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -125,7 +115,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -175,23 +164,9 @@ public final class Main implements PresentationSink {
     private static final @NotNull String LOCATION_PROMPT_KEY = "strLOCATION";
 
     /**
-     * The list control of the message history dialog ({@code chathist.ui.json}).
-     */
-    private static final int CHAT_HISTORY_LIST = 1;
-
-    /**
-     * No staged latency.
-     */
-    private static final int NO_LATENCY = -1;
-    /**
      * The default turns in transit for new and saved LAN games.
      */
     private static final int DEFAULT_NETWORK_TURNS_IN_TRANSIT = 3;
-
-    /**
-     * The numbered game-tip text table.
-     */
-    private static final @NotNull String TIPS_TABLE = "tips_txt.json";
 
     private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
 
@@ -234,7 +209,6 @@ public final class Main implements PresentationSink {
      * The last virtual key of the asynchronous key range that starts at {@link VirtualKeys#DIGIT_0}.
      */
     private static final int LAST_ASYNC_VIRTUAL_KEY = 0x3B;
-    private static final int ASCII_CHARACTER_LIMIT = 0x80;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
 
@@ -269,8 +243,6 @@ public final class Main implements PresentationSink {
      * The height of the SD interface layer in pixels ({@link WorldRenderer#getSdInterfaceHeight}).
      */
     private static final int SD_INTERFACE_HEIGHT = WorldRenderer.SD_TARGET_HEIGHT * WorldRenderer.SD_COMPOSE_SCALE;
-
-    private static final int OBJECTIVES_TEXT_CONTROL = 2;
 
     /**
      * Writes the running live game's replay for a tick that does not return.
@@ -604,17 +576,6 @@ public final class Main implements PresentationSink {
      */
     private final TickWatch.@NotNull Listener stallListener;
 
-    @Nullable GameMenu gameMenu;
-
-    /**
-     * The network waiting dialog, created with the game menu.
-     */
-    @Nullable NetworkWaitDialog networkWaitDialog;
-    /**
-     * The network actions of the local player of a live network game, which its game's interface link offers to the plugins.
-     */
-    private final @NotNull ScrNetworkRequester networkRequester;
-
     /**
      * The supplied local-interface mouse-button word.
      */
@@ -717,7 +678,7 @@ public final class Main implements PresentationSink {
     final @NotNull GamePointer gamePointer;
 
     private final @NotNull TriggerSounds triggerSounds;
-    private final @NotNull ClientSound sound;
+    final @NotNull ClientSound sound;
     private final @NotNull ScoreScreens scoreScreens;
 
     /**
@@ -742,8 +703,12 @@ public final class Main implements PresentationSink {
     /**
      * The out-of-game menus, shown while no session runs ({@code org.fogofwarlabs.sc4j.scr.client.glue}).
      */
-    private final @NotNull GlueState glueState;
+    final @NotNull GlueState glueState;
+    private final @NotNull StagedLatency stagedLatency;
     private final @NotNull WindowDisplay display;
+
+    final @NotNull GameDialogs dialogs;
+    final @NotNull PlayerDialogs playerDialogs;
 
     /**
      * The running game accelerator handler.
@@ -771,11 +736,6 @@ public final class Main implements PresentationSink {
     private boolean pointerRouting;
 
     /**
-     * The game state the multiplayer game menu pages read ({@link GameMenu#refresh}).
-     */
-    private final GameMenu.@NotNull Context menuContext;
-
-    /**
      * The listener of the games the client plays ({@link #setGameListener}).
      */
     private @NotNull ClientGameListener gameListener;
@@ -788,22 +748,8 @@ public final class Main implements PresentationSink {
      */
     private boolean gameLoaded;
 
-    /**
-     * The latency staged by the options popup and sent when it closes; {@code -1} for none.
-     */
-    private int pendingLatency;
-
     private @NotNull ApmAlert apmAlert;
     private int apmAlertFrame;
-
-    /**
-     * The StarCraft Tips page's state of the running game ({@code tipnum}, {@code tip}), or {@code null} before it opens.
-     */
-    private @Nullable GameTips gameTips;
-    /**
-     * The Keystroke Help page's list while the page is open, else {@code null}.
-     */
-    private @Nullable ListBox keystrokeHelpList;
 
     /**
      * The game speed option last applied to a running single-player game ({@link #applyGameSpeedOption()}).
@@ -877,11 +823,6 @@ public final class Main implements PresentationSink {
         this.replayWriter  = new LiveReplayWriter(options);
         this.stallListener = new StallListener();
 
-        this.gameMenu = null;
-
-        this.networkWaitDialog = null;
-        this.networkRequester  = new GameNetworkRequester(this::applyNetworkMenuResult, this::dropWaitingPlayers);
-
         this.mouseButtonsWord = 0;
         this.suppliedMouseX   = 0;
         this.suppliedMouseY   = 0;
@@ -949,15 +890,18 @@ public final class Main implements PresentationSink {
         this.pluginPainter    = null;
         this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
 
-        this.glueState = new GlueState(options, this.graphics);
+        this.glueState     = new GlueState(options, this.graphics);
+        this.stagedLatency = new StagedLatency(this.games, this.glueState);
+        this.display       = new WindowDisplay(sceneClient, options, this.games, this.glueState);
 
-        this.display = new WindowDisplay(sceneClient, options, this.games, this.glueState);
+        this.dialogs       = new GameDialogs(sceneClient, this.games, this.glueState, this::openGlueOverGame);
+        this.playerDialogs = new PlayerDialogs(this.games);
 
         this.glueState.setOptionAvailability(this::isOptionAvailable);
         // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
-        this.glueState.setLatencyAccess(this::getShownLatency, latency -> this.pendingLatency = latency);
+        this.glueState.setLatencyAccess(this.stagedLatency::getShown, this.stagedLatency::stage);
 
-        this.acceleratorHandler = new GameAcceleratorHandler(this, this.glueState);
+        this.acceleratorHandler = new GameAcceleratorHandler(this, this.glueState, this.display);
 
         this.inputRecorder = this::recordInput;
         this.clientKeys    = this::handleClientKey;
@@ -966,19 +910,12 @@ public final class Main implements PresentationSink {
         this.pendingInput   = null;
         this.pointerRouting = false;
 
-        this.menuContext = this.createMenuContext();
-
         this.gameListener = ClientGameListener.NONE;
         this.clientStage  = null;
         this.gameLoaded   = false;
 
-        this.pendingLatency = NO_LATENCY;
-
         this.apmAlert      = new ApmAlert();
         this.apmAlertFrame = -1;
-
-        this.gameTips          = null;
-        this.keystrokeHelpList = null;
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
@@ -1129,47 +1066,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return {@code true} if the game menu or outcome phase holds a game popup open, {@code false} otherwise
-     */
-    boolean isGamePopupOpen() {
-        return this.gameMenu != null && this.gameMenu.isOpen() || this.games.isOutcomeOpen();
-    }
-
-    /**
-     * @return {@code true} if the menus' popup (the options popup of the game menu) is open over the game, {@code false} otherwise
-     */
-    boolean isGluePopupOverGame() {
-        return this.glueState.isOverGame() && this.glueState.isPopupOpen();
-    }
-
-    /**
-     * Returns whether a game dialog is open over the game: a game popup ({@link #isGamePopupOpen}), the menus' popup ({@link #isGluePopupOverGame}),
-     * a console dialog ({@link ConsoleView#isDialogOpen}) or the network waiting dialog ({@link #isNetworkWaitDialogOpen}).
-     *
-     * @return {@code true} if a game dialog is open over the game, {@code false} otherwise
-     */
-    boolean isGameDialogOpen() {
-        ConsoleView console = this.games.findConsoleView();
-
-        return this.isGamePopupOpen() || this.isGluePopupOverGame() || console != null && console.isDialogOpen() ||
-               this.isNetworkWaitDialogOpen();
-    }
-
-    /**
-     * @return {@code true} if a live single-player game is held by a game dialog ({@link #isGameDialogOpen}), {@code false} otherwise
-     */
-    boolean isSinglePlayerPaused() {
-        return this.games.isLiveSession() && !this.games.requireSession().isNetworkGame() && this.isGameDialogOpen();
-    }
-
-    /**
-     * @return {@code true} if the network waiting dialog has an open page, {@code false} otherwise
-     */
-    boolean isNetworkWaitDialogOpen() {
-        return this.networkWaitDialog != null && this.networkWaitDialog.getOpenDialog() != null;
-    }
-
-    /**
      * Sets the camera to the requested map top-left position, subject to its bounds.
      *
      * @param x the map column of the new top-left corner
@@ -1210,21 +1106,21 @@ public final class Main implements PresentationSink {
 
             /**
              * Tests whether a game dialog is open over the game: a menu page, a popup, a console dialog or the network waiting dialog
-             * ({@link Main#isGameDialogOpen}). An open dialog pauses the edge and key scroll but not a Center View scroll.
+             * ({@link GameDialogs#isOpen}). An open dialog pauses the edge and key scroll but not a Center View scroll.
              *
              * @return {@code true} if a game dialog is open over the game, {@code false} otherwise
              */
             @Override
             public boolean isGameDialogOpen() {
-                return Main.this.isGameDialogOpen();
+                return Main.this.dialogs.isOpen();
             }
 
             /**
-             * @return {@code true} if the Center View scroll holds its steps: a game dialog holds a live single-player game ({@link Main#isSinglePlayerPaused}), {@code false} otherwise
+             * @return {@code true} if the Center View scroll holds its steps: a game dialog holds a live single-player game ({@link GameDialogs#isSinglePlayerPaused}), {@code false} otherwise
              */
             @Override
             public boolean isCenterViewPaused() {
-                return Main.this.isSinglePlayerPaused();
+                return Main.this.dialogs.isSinglePlayerPaused();
             }
 
             /**
@@ -1291,21 +1187,6 @@ public final class Main implements PresentationSink {
         };
     }
 
-    /**
-     * Returns the staged or current network latency, or the no-latency sentinel outside a live network game.
-     *
-     * @return the shown latency, or {@link #NO_LATENCY} outside a live network game
-     */
-    private int getShownLatency() {
-        ClientSession current = this.games.findSession();
-
-        if (current == null || !current.isLive() || !current.isNetworkGame()) {
-            return NO_LATENCY;
-        }
-
-        return this.pendingLatency != NO_LATENCY ? this.pendingLatency : current.getLatency();
-    }
-
     private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
         if (key.equals(ScrOptions.GAME_SPEED)) {
             return !this.games.isLoaded() || this.games.requireSession().isLive() && !this.games.requireSession().isNetworkGame();
@@ -1325,34 +1206,6 @@ public final class Main implements PresentationSink {
         }
 
         return true;
-    }
-
-    /**
-     * @return the glue's open popups over the game, bottom first, as modal dialog layers (none without a popup)
-     */
-    @NotNull List<ScrDialog> getGluePopupLayers() {
-        return this.glueState.isOverGame() ? this.glueState.getPopupLayers() : List.of();
-    }
-
-    /**
-     * Returns the open in-game popup of live play: the victory / defeat box, else the game menu page.
-     *
-     * @return the open in-game popup, or {@code null} when none is open
-     */
-    @Nullable ScrDialog getOpenGamePopup() {
-        if (!this.games.isLoaded() || this.games.findConsoleView() == null) {
-            return null;
-        }
-
-        OutcomeDialogs outcomes = this.games.requireOutcomes();
-
-        if (outcomes.isOpen()) {
-            return outcomes.findDialog();
-        }
-
-        GameMenu menu = this.gameMenu;
-
-        return menu == null ? null : menu.getDialog();
     }
 
     /**
@@ -1401,7 +1254,7 @@ public final class Main implements PresentationSink {
      * @return the client state that owns the window's input over a game
      */
     @NotNull ClientState getGameInputState() {
-        return this.isGluePopupOverGame() ? this.glueState : this.gameClientState;
+        return this.glueState.isPopupOverGame() ? this.glueState : this.gameClientState;
     }
 
     /**
@@ -2108,20 +1961,20 @@ public final class Main implements PresentationSink {
                      : StatusOverlay.findToggle(mode, key, modifiers, type == InputEvent.Type.KEY_REPEATED);
 
         if (toggle == GameAccelerators.SHOW_FPS) {
-            this.toggleShowFrameRate();
+            this.acceleratorHandler.toggleShowFrameRate();
 
             return true;
         }
 
         if (toggle == GameAccelerators.SHOW_TURN_RATE) {
-            this.toggleShowTurnRate();
+            this.acceleratorHandler.toggleShowTurnRate();
 
             return true;
         }
 
         // The menus' popup over a game is a game popup: the popup table's accelerators run before it sees the key (its edit operations go to the
         // popup's focused edit).
-        return this.isGluePopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
+        return this.glueState.isPopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
                this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED);
     }
 
@@ -2407,7 +2260,7 @@ public final class Main implements PresentationSink {
 
         this.requireClientStage().checkEnd();
 
-        this.sendStagedLatency();
+        this.stagedLatency.send();
 
         // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
         // the state after the pass's frames. A timer that ends the game (the defeat box's close shows the score screen) leaves no console.
@@ -2517,7 +2370,7 @@ public final class Main implements PresentationSink {
             this.games.requireSession().setReplayPaused(!this.playback.isPlaying());
         }
 
-        boolean replayPopupOpen = !this.games.requireSession().isLive() && (this.isGamePopupOpen() || this.isGluePopupOverGame());
+        boolean replayPopupOpen = !this.games.requireSession().isLive() && (this.games.isPopupOpen() || this.glueState.isPopupOverGame());
 
         if (!this.playback.isPlaying() && !this.games.requireSession().isLive() && !replayPopupOpen) {
             this.runPausedReplayLoops(elapsedMilliseconds);
@@ -2525,7 +2378,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        if (!this.playback.isPlaying() || this.isSinglePlayerPaused() || replayPopupOpen) {
+        if (!this.playback.isPlaying() || this.dialogs.isSinglePlayerPaused() || replayPopupOpen) {
             this.playback.resetClock();
 
             return;
@@ -2955,7 +2808,7 @@ public final class Main implements PresentationSink {
                                                         this.cameraDriver, this.triggerSounds, this::moveMouseToSurface);
 
             OutcomeDialogs outcomes = new OutcomeDialogs(loadedSession, this.sceneClient, this.games, this.contexts, this.triggerSounds,
-                                                         this.warnings, this.scoreScreens, this::closeGameMenu);
+                                                         this.warnings, this.scoreScreens);
 
             if (previousGame != null) {
                 previousGame.getOutcomes().close();
@@ -3624,7 +3477,7 @@ public final class Main implements PresentationSink {
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
                                         @Nullable ConsoleView console, @NotNull ScrGameView view) {
         Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
-        ScrGamePopupCover popupCover = new ScrGamePopupCover(this::isGamePopupOpen);
+        ScrGamePopupCover popupCover = new ScrGamePopupCover(this.games::isPopupOpen);
 
         if (console == null) {
             return new ScrHudLayer(theme, context.getTexts(), null, popupCover);
@@ -3772,33 +3625,19 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        ClientSession current = this.games.requireSession();
-        ConsoleView console = shown.findConsoleView();
-
-        if (current.isLive()) {
+        if (this.games.requireSession().isLive()) {
             this.games.requirePresenter().connectInterface(shown);
+        }
 
-            try {
-                this.gameMenu          = new GameMenu(current.getResources(),
-                                                      current.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
-                                                      console == null ? key -> "" : console::getControlString);
-                this.networkWaitDialog = current.isNetworkGame() ? new NetworkWaitDialog(current.getResources()) : null;
-            } catch (IOException exception) {
-                this.warnings.show("Game menu: " + exception.getMessage());
-            }
+        GameMenus menus = new GameMenus(this.games.requireGame(), shown, this.sceneClient, this.textPresenter, this.options, this.glueState,
+                                        this.dialogs, this.triggerSounds, this.warnings, this::endWithoutScore, this::endLiveGame);
 
-            this.games.requireOutcomes().close();
-            this.gameTips = null;
-            this.openStartupTips();
-        } else {
-            try {
-                this.gameMenu = new GameMenu(current.getResources(), GameMenu.Mode.REPLAY,
-                                             console == null ? key -> "" : console::getControlString);
-            } catch (IOException exception) {
-                this.warnings.show("Game menu: " + exception.getMessage());
-            }
+        shown.setMenus(menus);
+        menus.open();
+        this.games.requireOutcomes().close();
 
-            this.games.requireOutcomes().close();
+        if (this.games.isConsoleShown()) {
+            menus.openStartupTips();
         }
     }
 
@@ -3834,7 +3673,7 @@ public final class Main implements PresentationSink {
             this.games.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, commands);
 
             // Hide tooltips while the game menu is open.
-            console.setSideBarTooltipsHidden(this.isGamePopupOpen());
+            console.setSideBarTooltipsHidden(this.games.isPopupOpen());
 
             if (perspective == CommandCard.Perspective.NATIVE_REPLAY) {
                 this.updateObserverStatistics();
@@ -3927,7 +3766,7 @@ public final class Main implements PresentationSink {
             }
 
             this.drawPrompt();
-            this.drawGamePopups();
+            this.games.requireMenus().draw();
 
             if (this.cursor.takeFocusLoss()) {
                 // The window's focus loss ends the running drag.
@@ -4255,116 +4094,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Opens the replay vision dialog with the replay's human and computer players (slots {@code 0..7}).
-     */
-    void openVisionDialog() {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (console == null || !this.games.isLoaded() || !this.games.requireSession().isPlaybackRequested()) {
-            return;
-        }
-
-        List<VisionDialog.Row> rows = new ArrayList<>();
-        GluText glueText = console.getGluText();
-        String[] tags = {"tag_zerg", "tag_terran", "tag_protoss"};
-
-        for (ReplayHeader.ReplayPlayer player : this.games.requireSession().getReplay().getHeader().getPlayers()) {
-            if (player.getSlotId() >= PlayerTable.PLAYABLE_PLAYER_SLOTS || player.getType() == PlayerTypes.NONE || player.getName().isEmpty()) {
-                continue;
-            }
-
-            Player record = this.games.requireSession().getView().getPlayerTable().getPlayer(player.getSlotId());
-            int race = record != null ? record.getRace() : player.getRace();
-            String tag = glueText == null ? "" : glueText.get(race >= 0 && race < ScrRaceIds.PLAYABLE_COUNT ? tags[race] : "tag_random");
-
-            rows.add(new VisionDialog.Row(player.getSlotId(), "[" + tag + "] " + player.getName(),
-                                          console.getPlayerColor(this.games.requireSession().getView().getPlayerTable(), player.getSlotId())));
-        }
-
-        List<VisionDialog.Row> shuffled = ShuffleUtils.shuffle(rows, (int) this.games.requireSession().getReplay().getHeader().getRandomSeed(),
-                                                               this.games.requireSession().getPresentation().getRuntimeRandom());
-
-        console.getVisionDialog().open(shuffled, this.games.requireSession().getView().getLocalVision());
-    }
-
-    /**
-     * Opens diplomacy rows for the active network players, using game-seeded order and the team and computer restrictions. An observer, which
-     * holds no player record, has no diplomacy.
-     */
-    void openAllianceDialog() {
-        ConsoleView console = this.games.findConsoleView();
-        ClientSession current = this.games.findSession();
-
-        if (current == null || !current.isNetworkGame() || current.isLocalObserver() || console == null) {
-            return;
-        }
-
-        int local = current.getLocalPlayer();
-        boolean allies = current.areAlliancesAllowed();
-        boolean team = current.isTeamGame();
-        List<VisionDialog.Row> players = new ArrayList<>();
-
-        for (int slot : current.getActivePlayers()) {
-            players.add(new VisionDialog.Row(slot, current.getPlayerName(slot),
-                                             console.getPlayerColor(current.getView().getPlayerTable(), slot)));
-        }
-
-        List<AllianceDialog.Row> rows = new ArrayList<>();
-
-        for (VisionDialog.Row player : ShuffleUtils.shuffle(players, current.getGameSeed(), current.getPresentation().getRuntimeRandom())) {
-            int slot = player.getPlayer();
-            boolean boxes = team ? current.getPlayerForce(slot) != current.getPlayerForce(local) : slot != local;
-            boolean computer = current.getPlayerType(slot) == PlayerTypes.COMPUTER;
-            boolean visionAllowed = current.getPresentation().getPlayerDeparture().canShareVision(local, slot);
-
-            rows.add(new AllianceDialog.Row(player, boxes, allies && !computer, !computer && visionAllowed));
-        }
-
-        console.getAllianceDialog().open(rows, current.getLocalAlliances(), current.getLocalSharedVision(), local, allies);
-    }
-
-    /**
-     * Opens network messaging recipients in reverse shuffled order, excluding computers and the local player.
-     */
-    void openMessagingDialog() {
-        ConsoleView console = this.games.findConsoleView();
-        ClientSession current = this.games.findSession();
-
-        if (current == null || !current.isNetworkGame() || console == null) {
-            return;
-        }
-
-        int local = current.getLocalPlayer();
-        List<VisionDialog.Row> players = new ArrayList<>();
-        boolean team = current.isTeamGame();
-
-        for (int slot : current.getActivePlayers()) {
-            players.add(new VisionDialog.Row(slot, current.getPlayerName(slot)));
-        }
-
-        List<VisionDialog.Row> listed = new ArrayList<>();
-        List<VisionDialog.Row> shuffled = ShuffleUtils.shuffle(players, current.getGameSeed(), current.getPresentation().getRuntimeRandom());
-
-        for (int index = shuffled.size() - 1; index >= 0; index--) {
-            int slot = shuffled.get(index).getPlayer();
-
-            if (current.getPlayerType(slot) == PlayerTypes.COMPUTER || slot == local) {
-                continue;
-            }
-
-            if (team) {
-                int force = current.getPlayerForce(slot);
-
-                listed.add(new VisionDialog.Row(force, current.getForceDisplayName(force)));
-            } else {
-                listed.add(shuffled.get(index));
-            }
-        }
-
-        console.getMessagingDialog().open(current.getChatRecipient(), listed, current.areAlliancesAllowed(), current.isLocalObserver());
-    }
-
-    /**
      * Draws the selected placement footprint and any parent footprint, and supplies the view used for placement snapping.
      *
      * @param camera the session camera
@@ -4512,9 +4241,7 @@ public final class Main implements PresentationSink {
             world.cancelMode();
         }
 
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
+        this.closeMenuPage();
 
         if (client != null && this.openGlueOverGame()) {
             this.glueState.showFatal(unsupportedAtAll ? EUD_UNSUPPORTED_AT_ALL_TEXT : EUD_UNSUPPORTED_TEXT, String.format(EUD_ERROR_FORMAT, code),
@@ -4537,384 +4264,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Handles a key for the in-game popups of live play: F10 opens or closes the game menu; Esc takes the page's default "Previous" /
-     * "Return to Game" button; a letter presses the button whose hotkey it is. Enter or Esc takes the default button of the victory / defeat box
-     * and OK on the score screen.
-     *
-     * @param key the key
-     * @return {@code true} if the key was consumed, {@code false} otherwise
-     */
-    boolean handleGameMenuKey(@NotNull Key key) {
-        if (!this.games.isLoaded()) {
-            return false;
-        }
-
-        if (this.games.isOutcomeOpen()) {
-            this.games.requireOutcomes().pressKey(key);
-
-            return true;
-        }
-
-        GameMenu menu = this.gameMenu;
-
-        if (menu == null) {
-            return false;
-        }
-
-        if (key == Key.F10) {
-            menu.toggle();
-
-            if (menu.isOpen()) {
-                this.triggerSounds.stop();
-            }
-
-            return true;
-        }
-
-        // The menu accelerators (Alt+M, Alt+H / F11, Ctrl/Alt+X, Ctrl/Alt+Q, Alt+O) are table entries of the GameAcceleratorHandler.
-        if (!menu.isOpen()) {
-            return false;
-        }
-
-        if (key == Key.ESCAPE) {
-            this.applyMenuResult(menu.escape());
-        } else if (key == Key.ENTER || key == Key.KEYPAD_ENTER) {
-            this.applyMenuResult(menu.enter());
-        } else {
-            this.pressPopupListKey(key);
-        }
-
-        return true;
-    }
-
-    /**
-     * Applies a typed character to the open game-menu page after its character-domain checks.
-     *
-     * @param codePoint the typed character
-     * @return {@code true} if the open game-menu page accepted the character domain, {@code false} otherwise
-     */
-    boolean pressGameMenuCharacter(int codePoint) {
-        ConsoleView console = this.games.findConsoleView();
-        GameMenu menu = this.gameMenu;
-
-        if (!this.games.isLoaded() || menu == null || !menu.isOpen() || this.games.isOutcomeOpen() ||
-            console == null || !Character.isBmpCodePoint(codePoint)) {
-            return false;
-        }
-
-        char key = codePoint < ASCII_CHARACTER_LIMIT ? Character.toLowerCase((char) codePoint) : (char) codePoint;
-
-        this.applyMenuResult(menu.pressHotkey(key, console::getControlString));
-
-        return true;
-    }
-
-    void applyMenuResult(GameMenu.@NotNull Result result) {
-        switch (result) {
-            case QUIT_MISSION -> {
-                if (this.games.isLoaded() && (this.games.requireSession().isNetworkGame() || !this.games.requireSession().isLive())) {
-                    this.games.requireOutcomes().quitToScore();
-                } else {
-                    this.endWithoutScore();
-                }
-            }
-            case RESTART_MISSION -> {
-                if (this.games.isLoaded() && this.games.requireSession().isLive()) {
-                    this.games.requireSession().requestRestartGame();
-                }
-            }
-            case EXIT_PROGRAM -> this.endLiveGame();
-            case OPTIONS -> this.openOptionsOverGame();
-            // Pause or resume through the turn buffer; the menu page stays open.
-            case PAUSE_GAME -> {
-                if (this.games.isLoaded()) {
-                    this.games.requireSession().requestPause();
-                }
-            }
-            case RESUME_GAME -> {
-                if (this.games.isLoaded()) {
-                    this.games.requireSession().requestResume();
-                }
-            }
-            case KEYSTROKE_HELP -> this.fillKeystrokeHelp();
-            case TIPS -> this.showTips(false);
-            case NEXT_TIP -> this.stepTip(1);
-            case PREVIOUS_TIP -> this.stepTip(-1);
-            case SAVE_GAME -> this.openSaveGameDialog(true);
-            case LOAD_GAME -> this.openLoadGameDialog(true);
-            case TIPS_AT_STARTUP -> {
-                ScrDialog dialog = this.gameMenu == null ? null : this.gameMenu.getDialog();
-                ScrControl box = dialog == null ? null : dialog.findControl(GameMenu.TIPS_AT_STARTUP_BOX);
-                GameTips tips = this.gameTips;
-
-                if (dialog != null && tips != null) {
-                    tips.setShowAtStartup(box != null && box.isChecked());
-                    this.glueState.storeTips(tips.getNumber(), tips.isShowAtStartup());
-                }
-            }
-            default -> {
-            }
-        }
-    }
-
-    /**
-     * Loads the localized keystroke-help rows and installs their popup list.
-     */
-    private void fillKeystrokeHelp() {
-        ConsoleView console = this.games.findConsoleView();
-        GameMenu menu = this.gameMenu;
-        ScrDialog dialog = menu == null ? null : menu.getDialog();
-        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), KeystrokeHelp.LIST);
-
-        if (control == null || !this.games.isLoaded() || console == null) {
-            return;
-        }
-
-        GluText table;
-
-        try {
-            table = GluText.load(this.games.requireSession().getResources(), this.contexts.getTextLocale(), KeystrokeHelp.TABLE);
-        } catch (IOException exception) {
-            this.warnings.show("Keystroke help: " + exception.getMessage());
-
-            return;
-        }
-
-        // Replace the message-history list so only one list popup remains open.
-        ChatHistory history = this.games.findChatHistory();
-
-        if (history != null) {
-            history.close();
-        }
-
-        ListBox list = console.openPopupList(dialog, control);
-
-        list.setItems(new KeystrokeHelp(table).getRows());
-        this.keystrokeHelpList = list;
-    }
-
-    /**
-     * Opens startup tips for eligible unsaved single-player live games when the option is enabled, over the shown console, which draws the game
-     * popups.
-     */
-    private void openStartupTips() {
-        ClientSession current = this.games.findSession();
-        GameMenu menu = this.gameMenu;
-
-        if (current == null || !current.isLive() || current.isNetworkGame() || current.isSavedGame() || menu == null ||
-            !this.options.getInterfaceSettings().isTipsShown() || !this.games.isConsoleShown()) {
-            return;
-        }
-
-        menu.openPage(GameMenu.Page.TIPS);
-        this.showTips(true);
-    }
-
-    /**
-     * Opens the applicable game tip and updates its startup checkbox.
-     *
-     * @param missionStart whether the tips open at the mission start
-     */
-    private void showTips(boolean missionStart) {
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        GameTips tips = this.gameTips;
-
-        if (tips == null) {
-            InterfaceSettings settings = this.options.getInterfaceSettings();
-
-            tips          = new GameTips(this.games.requireSession().getReplay().getHeader().getEngine() != 0, settings.getTipNumber(),
-                                         settings.isTipsShown());
-            this.gameTips = tips;
-        }
-
-        int number = tips.open(missionStart, this.games.requireSession().getReplay().getHeader().getCampaignMission());
-        ScrDialog dialog = this.gameMenu == null ? null : this.gameMenu.getDialog();
-        ScrControl box = dialog == null ? null : dialog.findControl(GameMenu.TIPS_AT_STARTUP_BOX);
-
-        if (box != null) {
-            box.setChecked(tips.isShowAtStartup());
-        }
-
-        this.setTipText(number);
-    }
-
-    /**
-     * Displays the next or previous game tip.
-     *
-     * @param delta the tip step, positive for the next tip and negative for the previous one
-     */
-    private void stepTip(int delta) {
-        GameTips tips = this.gameTips;
-
-        if (tips != null) {
-            this.setTipText(tips.step(delta));
-        }
-    }
-
-    /**
-     * Sets the numbered tip, selects a fitting font and persists its number and startup choice.
-     *
-     * @param number the tip number
-     */
-    private void setTipText(int number) {
-        ConsoleView console = this.games.findConsoleView();
-        GameMenu menu = this.gameMenu;
-        ScrDialog dialog = menu == null ? null : menu.getDialog();
-        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), GameMenu.TIP_TEXT);
-
-        if (control == null || !this.games.isLoaded() || console == null) {
-            return;
-        }
-
-        String text;
-
-        try {
-            text = GluText.load(this.games.requireSession().getResources(), this.contexts.getTextLocale(), TIPS_TABLE).getByNumber(number);
-        } catch (IOException exception) {
-            this.warnings.show("Tips: " + exception.getMessage());
-            text = "";
-        }
-
-        ScrControl tip = dialog.requireControl(control);
-
-        tip.setReplacedText(text);
-
-        boolean fits = console.isPopupTextFitting(control, text, InterfaceFonts.BIG);
-
-        tip.setFontSlot(fits ? InterfaceFonts.BIG : InterfaceFonts.NORMAL);
-
-        GameTips tips = this.gameTips;
-
-        if (tips != null) {
-            this.glueState.storeTips(tips.getNumber(), tips.isShowAtStartup());
-        }
-    }
-
-    /**
-     * Creates a {@link GameMenu.Context} instance that reads the running live game.
-     *
-     * @return the created {@link GameMenu.Context} instance
-     */
-    private GameMenu.@NotNull Context createMenuContext() {
-        return new GameMenu.Context() {
-            /**
-             * @return {@code true} if the game is paused, {@code false} otherwise
-             */
-            @Override
-            public boolean isPaused() {
-                return Main.this.games.isLoaded() && Main.this.games.requireSession().isGamePaused();
-            }
-
-            /**
-             * @return {@code true} if the local player's record is a human (type {@code 2}), {@code false} otherwise
-             */
-            @Override
-            public boolean isLocalPlayerHuman() {
-                LiveGame live = this.getLiveGame();
-
-                return live != null && !live.isLocalObserver();
-            }
-
-            /**
-             * @return {@code true} if the local player is the first active player of the game, {@code false} otherwise
-             */
-            @Override
-            public boolean isLocalPlayerFirst() {
-                LiveGame live = this.getLiveGame();
-
-                return live != null && live.isLocalPlayerFirst();
-            }
-
-            /**
-             * @return {@code true} if the local player is an observer, {@code false} otherwise
-             */
-            @Override
-            public boolean isLocalPlayerObserver() {
-                LiveGame live = this.getLiveGame();
-
-                return live != null && live.isLocalObserver();
-            }
-
-            /**
-             * @return {@code true} if the local player's outcome is victory ({@code 3}), {@code false} otherwise
-             */
-            @Override
-            public boolean isLocalPlayerVictorious() {
-                LiveGame live = this.getLiveGame();
-
-                return live != null && live.getLocalOutcome() == TriggerPlayerResults.VICTORY;
-            }
-
-            /**
-             * @return {@code true} if the game page permits Save Game, {@code false} otherwise
-             */
-            @Override
-            public boolean isSaveGameShown() {
-                return Main.this.games.isLoaded() && Main.this.games.requireSession().isSaveGameShown();
-            }
-
-            /**
-             * @return {@code true} if the game's pause rule lets the local player pause, {@code false} otherwise
-             */
-            @Override
-            public boolean canLocalPlayerPause() {
-                LiveGame live = this.getLiveGame();
-
-                return live != null && live.canPause(live.getLocalPlayer());
-            }
-
-            private @Nullable LiveGame getLiveGame() {
-                return !Main.this.games.isLoaded() ? null : Main.this.games.requireSession().getLiveGame();
-            }
-        };
-    }
-
-    /**
-     * @return the network actions of the local player of a live network game, which the waiting dialog's controls run
-     */
-    @NotNull ScrNetworkRequester getNetworkRequester() {
-        return this.networkRequester;
-    }
-
-    /**
-     * Applies a game menu result of the network requester ({@link ScrNetworkRequester#leaveGame()}) to a running live network game.
-     *
-     * @param result the game menu result
-     */
-    private void applyNetworkMenuResult(GameMenu.@NotNull Result result) {
-        if (this.games.isLoaded() && this.games.requireSession().isLive() && this.games.requireSession().isNetworkGame()) {
-            this.applyMenuResult(result);
-        }
-    }
-
-    /**
-     * Presses the waiting dialog's Drop Players for the running game ({@link ClientSession#dropWaitingPlayers()}).
-     */
-    private void dropWaitingPlayers() {
-        if (this.games.isLoaded()) {
-            this.games.requireSession().dropWaitingPlayers();
-        }
-    }
-
-    /**
-     * Sends a staged network latency after popups close.
-     */
-    private void sendStagedLatency() {
-        if (!this.games.isLoaded() || this.pendingLatency == NO_LATENCY || !this.getGluePopupLayers().isEmpty()) {
-            return;
-        }
-
-        if (this.games.requireSession().isLive() && this.games.requireSession().isNetworkGame()) {
-            this.games.requireSession().requestLatency(this.pendingLatency);
-        }
-
-        this.pendingLatency = NO_LATENCY;
-    }
-
-    /**
      * Presents a latency setting.
      *
      * @param notice the latency setting
@@ -4932,214 +4281,6 @@ public final class Main implements PresentationSink {
     @Override
     public void presentPauseNotice(@NotNull PauseNotice notice) {
         this.games.requirePresenter().presentPauseNotice(notice);
-    }
-
-    /**
-     * Opens the running network game chat history in its popup list.
-     */
-    void openChatHistory() {
-        ConsoleView console = this.games.findConsoleView();
-        ClientSession current = this.games.findSession();
-        GameMenu menu = this.gameMenu;
-        ChatHistory history = this.games.findChatHistory();
-
-        if (current == null || !current.isLive() || !current.isNetworkGame() || menu == null || console == null || history == null ||
-            this.games.isOutcomeOpen()) {
-            return;
-        }
-
-        menu.openPage(GameMenu.Page.CHAT_HISTORY);
-
-        ScrDialog dialog = menu.getDialog();
-        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_HISTORY_LIST);
-
-        if (control == null) {
-            return;
-        }
-
-        ListBox list = console.openPopupList(dialog, control);
-
-        this.keystrokeHelpList = null;
-        history.open(list, text -> console.measurePopupText(control, text), console.getPopupListRows(list));
-    }
-
-    /**
-     * Routes a supported navigation key to the active history or help list.
-     *
-     * @param key the key
-     */
-    private void pressPopupListKey(@NotNull Key key) {
-        ConsoleView console = this.games.findConsoleView();
-        ChatHistory history = this.games.findChatHistory();
-        ListBox list = history != null && history.getList() != null ? history.getList() : this.keystrokeHelpList;
-
-        if (list == null || console == null) {
-            return;
-        }
-
-        UiKey move = switch (key) {
-            case PAGE_UP, PAGE_DOWN, END, HOME, UP, DOWN -> UiKey.find(key);
-            default -> null;
-        };
-
-        if (move != null) {
-            console.pressPopupListKey(list, move);
-        }
-    }
-
-    /**
-     * Scrolls the open chat-history list using a wheel notch.
-     *
-     * @param down whether the notch scrolls down
-     * @return {@code true} if the open chat-history list was scrolled, {@code false} otherwise
-     */
-    boolean scrollChatHistory(boolean down) {
-        ConsoleView console = this.games.findConsoleView();
-        ChatHistory history = this.games.findChatHistory();
-        ListBox list = history == null ? null : history.getList();
-
-        if (list == null || console == null) {
-            return false;
-        }
-
-        console.scrollPopupList(list, true, down);
-
-        return true;
-    }
-
-    /**
-     * Opens a game-menu page directly and stops the running trigger sounds.
-     *
-     * @param page the game-menu page
-     */
-    void openGameMenuPage(GameMenu.@NotNull Page page) {
-        GameMenu menu = this.gameMenu;
-
-        if (!this.games.isLoaded() || menu == null || this.games.isOutcomeOpen()) {
-            return;
-        }
-
-        menu.openPage(page);
-        this.triggerSounds.stop();
-    }
-
-    /**
-     * Opens an eligible live save dialog over the game and reopens its menu after cancellation when requested.
-     *
-     * @param fromMenu whether the game menu opened the dialog
-     */
-    void openSaveGameDialog(boolean fromMenu) {
-        ClientSession game = this.games.findSession();
-        LocalFolder directory = game == null ? null : game.getSaveDirectory();
-
-        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenSaveDialog(this.sceneClient.getTime())) {
-            return;
-        }
-
-        String extension = game.getSaveGameKind().getExtension();
-
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
-
-        if (!this.openGlueOverGame()) {
-            return;
-        }
-
-        ConsoleModel model = this.games.findConsoleModel();
-
-        this.glueState.showSaveGame(new GlueSavePopup.Target() {
-            /**
-             * @return the folder the dialog lists and writes into
-             */
-            @Override
-            public @NotNull LocalFolder getDirectory() {
-                return directory;
-            }
-
-            /**
-             * @return the file name extension with its dot
-             */
-            @Override
-            public @NotNull String getExtension() {
-                return extension;
-            }
-
-            /**
-             * @return {@code true} if the dialog saves the score screen's replay, {@code false} otherwise
-             */
-            @Override
-            public boolean isReplay() {
-                return false;
-            }
-
-            /**
-             * Saves under a name: writes the replay into {@link #getDirectory()}, or sends the Save Game command whose execution writes the game.
-             *
-             * @param name the name the dialog read from its name box: the bytes cut to a saved game name buffer, without trailing spaces and without terminator
-             * @return {@code true} if the save was written or sent, {@code false} otherwise
-             */
-            @Override
-            public boolean save(byte @NotNull [] name) {
-                game.requestSaveGame(name, Main.this.sceneClient.getTime());
-
-                return true;
-            }
-        }, model == null ? 0 : model.getRace(), saved -> this.returnToGameMenu(fromMenu && !saved));
-    }
-
-    /**
-     * Opens an eligible saved-game load dialog over the game and reopens its menu after cancellation when requested.
-     *
-     * @param fromMenu whether the game menu opened the dialog
-     */
-    void openLoadGameDialog(boolean fromMenu) {
-        ClientSession game = this.games.findSession();
-        LocalFolder directory = game == null ? null : game.getSaveDirectory();
-
-        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenLoadDialog()) {
-            return;
-        }
-
-        String extension = game.getSaveGameKind().getExtension();
-
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
-
-        if (!this.openGlueOverGame()) {
-            return;
-        }
-
-        ConsoleModel model = this.games.findConsoleModel();
-
-        this.glueState.showLoadGame(new GlueLoadPopup.Source() {
-            /**
-             * @return the folder the dialog lists
-             */
-            @Override
-            public @NotNull LocalFolder getDirectory() {
-                return directory;
-            }
-
-            /**
-             * @return the file name extension with its dot
-             */
-            @Override
-            public @NotNull String getExtension() {
-                return extension;
-            }
-
-            /**
-             * Loads a saved game: sends the Load Game command in a game, or starts the game from the glue.
-             *
-             * @param file the picked file, in {@link #getDirectory()}
-             */
-            @Override
-            public void load(@NotNull LocalFile file) {
-                game.requestLoadGame(file);
-            }
-        }, model == null ? 0 : model.getRace(), loaded -> this.returnToGameMenu(fromMenu && !loaded));
     }
 
     /**
@@ -5187,9 +4328,7 @@ public final class Main implements PresentationSink {
 
         LOGGER.info("LOAD GAME: " + load);
 
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
+        this.closeMenuPage();
 
         this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
@@ -5223,9 +4362,7 @@ public final class Main implements PresentationSink {
 
         this.leaveGame();
 
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
+        this.closeMenuPage();
 
         this.triggerSounds.stop();
         this.replayWriter.saveAtEnd(this.games.findSession());
@@ -5233,89 +4370,6 @@ public final class Main implements PresentationSink {
         this.glueRequest = played;
         this.pendingGame = restarted;
         this.playback.setPlaying(false);
-    }
-
-    /**
-     * Reopens the game page when requested and the running game still allows it.
-     *
-     * @param reopen whether the game page is requested
-     */
-    private void returnToGameMenu(boolean reopen) {
-        if (reopen && this.games.isLoaded() && this.gameMenu != null && !this.games.isOutcomeOpen()) {
-            this.gameMenu.openPage(GameMenu.Page.GAME);
-        }
-    }
-
-    /**
-     * Closes the game menu and opens the glue options popup over the running game.
-     */
-    void openOptionsOverGame() {
-        if (!this.games.isLoaded() || this.games.isOutcomeOpen()) {
-            return;
-        }
-
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
-
-        if (this.openGlueOverGame()) {
-            this.glueState.showOptions();
-        }
-    }
-
-    /**
-     * Applies an edit operation of the popup accelerator table to the focused edit of the open popup: the menus' popup over the game; the in-game
-     * popups (game menu pages, outcome box) have no edit.
-     *
-     * @param operation the edit operation
-     */
-    void applyPopupEditOperation(@NotNull TextEditOperation operation) {
-        if (this.isGluePopupOverGame()) {
-            this.glueState.applyEditOperation(operation);
-        }
-    }
-
-    /**
-     * Toggles the persisted pointer-confinement setting while the window is not fullscreen.
-     */
-    void toggleMouseConfine() {
-        if (this.display.isFullScreen()) {
-            return;
-        }
-
-        LOGGER.debug("UI MOUSE CONFINE: " + (this.glueState.toggleMouseConfine() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the persisted display of turns per second during a network game.
-     */
-    void toggleShowTurnRate() {
-        if (!this.games.isLoaded() || !this.games.requireSession().isNetworkGame()) {
-            return;
-        }
-
-        LOGGER.debug("UI SHOW TURN RATE: " + (this.glueState.toggleShowTurnRate() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the persisted frame-rate display.
-     */
-    void toggleShowFrameRate() {
-        LOGGER.debug("UI SHOW FPS: " + (this.glueState.toggleShowFrameRate() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the persisted music setting.
-     */
-    void toggleMusicSetting() {
-        LOGGER.debug("UI MUSIC: " + (this.glueState.toggleMusicEnabled() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the persisted sound-effect setting.
-     */
-    void toggleSoundEffectsSetting() {
-        LOGGER.debug("UI SOUND EFFECTS: " + (this.glueState.toggleSoundEffectsEnabled() ? "on" : "off"));
     }
 
     /**
@@ -5405,15 +4459,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Closes the pages of the game menu, if there is one.
-     */
-    private void closeGameMenu() {
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
-    }
-
-    /**
      * Saves and closes a single-player game and returns to the glue without a score screen.
      */
     private void endWithoutScore() {
@@ -5447,94 +4492,6 @@ public final class Main implements PresentationSink {
 
         if (mission != null) {
             this.endWithoutScore(mission);
-        }
-    }
-
-    /**
-     * Applies the music-only cheat in a game of a Zerg console: unless the Radio Free Zerg track is the current track, the cheat-on message and
-     * that track; otherwise the cheat-off message and the first Zerg track.
-     */
-    void switchRadioFreeZerg() {
-        ClientContext client = this.contexts.find();
-        ConsoleModel model = this.games.findConsoleModel();
-
-        if (client == null || !this.games.isLoaded() || model == null || model.getRace() != ScrRaceIds.ZERG) {
-            return;
-        }
-
-        Music music = client.getMusic();
-        boolean radio = music.getTrack() != Music.RADIO_FREE_ZERG_TRACK;
-
-        this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeCheatChange(MessageLines.NO_SENDER_SLOT, radio);
-        music.play(radio ? Music.RADIO_FREE_ZERG_TRACK : Music.FIRST_ZERG_TRACK);
-    }
-
-    /**
-     * Draws the live game's popups: the game menu page, the victory / defeat box, or the score screen.
-     *
-     * @throws IOException if a popup image cannot be loaded
-     */
-    private void drawGamePopups() throws IOException {
-        ConsoleView console = this.games.findConsoleView();
-        ChatHistory history = this.games.findChatHistory();
-
-        if (!this.games.isLoaded() || console == null || history == null) {
-            return;
-        }
-
-        GameMenu menu = this.gameMenu;
-
-        if (menu != null) {
-            menu.refresh(this.menuContext, console::getControlString);
-        }
-
-        if (history.getList() != null && (menu == null || menu.getPage() != GameMenu.Page.CHAT_HISTORY)) {
-            history.close();
-            console.closePopupList();
-        }
-
-        history.update();
-
-        if (this.keystrokeHelpList != null && (menu == null || menu.getPage() != GameMenu.Page.KEYSTROKE_HELP)) {
-            this.keystrokeHelpList = null;
-            console.closePopupList();
-        }
-
-        if (!this.games.isOutcomeOpen() && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
-            // Objectives text (control 2): the local player's mission objectives map string.
-            ScrTriggerContext context = this.games.requireSession().getView().getTriggerContext();
-            int index = context == null ? 0 : context.getMissionObjectivesStringIndex(this.games.requireSession().getLocalPlayer());
-
-            ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);
-
-            if (objectives != null) {
-                String text = ShownTextUtils.presentMapText(this.textPresenter, this.games.requireSession().getMapString(index),
-                                                            GameLocaleUtils.toLocale(this.games.requireSession().getLocale()));
-
-                objectives.setReplacedText(StatText.stripColors(text));
-            }
-        }
-
-        ScrDialog dialog = this.getOpenGamePopup();
-
-        if (dialog != null) {
-            console.drawPopup(dialog);
-        }
-
-        NetworkWaitDialog wait = this.networkWaitDialog;
-
-        if (wait != null) {
-            List<String> waitingLines = NetworkWaitDialog.describePlayers(this.games.requireSession().getNetworkWaitingPlayers(),
-                                                                          this.games.requireSession().getView().getPlugins(),
-                                                                          GameLocaleUtils.toLocale(this.games.requireSession().getLocale()));
-
-            wait.update(this.games.requireSession().getNetworkWaitCountdown(), this.games.requireSession().canDropNetworkWaitingPlayers(), waitingLines,
-                        this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
-                        (int) this.sceneClient.getTime());
-
-            if (wait.getOpenDialog() != null) {
-                console.drawPopup(wait.getOpenDialog());
-            }
         }
     }
 
@@ -5590,6 +4547,28 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Closes the open page of the game menu.
+     */
+    private void closeMenuPage() {
+        GameMenus menus = this.games.findMenus();
+
+        if (menus != null) {
+            menus.closePage();
+        }
+    }
+
+    /**
+     * Ends the menu of the interface of the game ({@link GameMenus#close}).
+     */
+    private void closeGameMenus() {
+        GameMenus menus = this.games.findMenus();
+
+        if (menus != null) {
+            menus.close();
+        }
+    }
+
+    /**
      * Resets the interface state of the client that belongs to one game, at the session start, as the game's interface initialization does: nothing
      * of the previous game (a scroll, a timer, a mode, a menu) carries into the next.
      */
@@ -5600,14 +4579,10 @@ public final class Main implements PresentationSink {
         this.chatModeByte = 0;
         this.chatWasOpen  = false;
 
-        // The previous game's menu and outcome box.
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
+        // The previous game's menu.
+        this.closeGameMenus();
 
-        this.gameMenu          = null;
-        this.networkWaitDialog = null;
-        this.liveStopMessage   = null;
+        this.liveStopMessage = null;
         this.gameClientState.resetGameInterface();
     }
 
@@ -5621,12 +4596,7 @@ public final class Main implements PresentationSink {
         // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
         this.replayWriter.saveAtEnd(this.games.findSession());
 
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
-
-        this.gameMenu          = null;
-        this.networkWaitDialog = null;
+        this.closeGameMenus();
 
         LoadedGame finishedGame = this.games.findGame();
 
