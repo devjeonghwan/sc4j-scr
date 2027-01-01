@@ -1570,8 +1570,17 @@ final class LanLobbyInMemoryTest {
 
         network.runUntil(JOIN_COMMAND_MILLISECONDS, lan -> joiner.getState().compareTo(ScrGameRoom.State.JOINED) >= 0);
         host.swapSlots(HOST_SLOT, JOINER_SLOT);
+        network.runUntil(SETTLE_MILLISECONDS, lan -> {
+            boolean executed = host.getPlayerSlot(HOST_PLAYER) != HOST_SLOT;
+
+            Assertions.assertTrue(executed || host.hasPendingSlots(), "the swap is pending until it is executed, also while a player joins");
+
+            return executed;
+        });
         network.waitForSlot(JOINER_CLIENT);
         network.run(SETTLE_MILLISECONDS);
+
+        Assertions.assertFalse(host.hasPendingSlots());
 
         for (LanLobby lobby : new LanLobby[]{host, joiner}) {
             Assertions.assertEquals(JOINER_SLOT, lobby.getPlayerSlot(HOST_PLAYER), "the host took the slot it swapped with");

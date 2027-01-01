@@ -114,6 +114,19 @@ final class ClientOptionsTest {
         }
     }
 
+    /**
+     * Creates the options of a hosted LAN game from the other launch options of the host.
+     */
+    private static ClientOptions.@NotNull LanHost createLanHost(@NotNull String @NotNull ... arguments) throws SettingValuesException {
+        List<String> launched = new ArrayList<>(List.of("--ums", "b.scx", "--lan"));
+
+        launched.addAll(List.of(arguments));
+
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions(launched.toArray(String[]::new)).getMelee();
+
+        return Objects.requireNonNull(Objects.requireNonNull(melee).findLanHost());
+    }
+
 
     @Test
     void create_should_inspect_map_only_with_inspect_map_or_focus_unit() throws SettingValuesException {
@@ -334,6 +347,50 @@ final class ClientOptionsTest {
                                 () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-port", "0"));
         Assertions.assertThrows(SettingValuesException.class,
                                 () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-players", "9"));
+    }
+
+    @Test
+    void create_should_give_the_players_of_a_hosted_lan_game_their_slots() throws SettingValuesException {
+        ClientOptions.LanHost listed = createLanHost("--name", "alice", "--lan-slots", "alice:2,bob:1");
+        ClientOptions.LanHost partial = createLanHost("--name", "host", "--lan-players", "4", "--lan-slots", "a:b c:7,\uD64D\uAE38\uB3D9:0");
+
+        Assertions.assertEquals(Map.of("alice", 2, "bob", 1), listed.getPlayerSlots());
+        Assertions.assertEquals(2, listed.getPlayers(), "the listed players");
+        Assertions.assertEquals(Map.of("a:b c", 7, "\uD64D\uAE38\uB3D9", 0), partial.getPlayerSlots(), "the last colon separates the slot");
+        Assertions.assertEquals(4, partial.getPlayers());
+        Assertions.assertEquals(3, createLanHost("--name", "host", "--lan-slots", "alice:2,bob:1").getPlayers(), "the listed players and the host");
+        Assertions.assertEquals(2, createLanHost("--lan-slots", "alice:2,bob:1").getPlayers());
+        Assertions.assertEquals(Map.of(), createLanHost("--lan-players", "2").getPlayerSlots());
+    }
+
+    @Test
+    void create_should_refuse_player_slots_that_a_hosted_lan_game_cannot_give() {
+        for (String slots : List.of("alice", "alice:", ":1", "alice:8", "alice:-1", "alice:x", "alice:1,", ",alice:1", "alice:1,bob")) {
+            Assertions.assertThrows(SettingValuesException.class, () -> createLanHost("--lan-slots", slots), slots);
+        }
+
+        for (String slots : List.of("alice:1,alice:2", "alice:1,bob:1", " :1", "n".repeat(LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH + 1) + ":1")) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--lan-slots", slots), slots);
+        }
+
+        String full = "a:0,b:1,c:2,d:3,e:4,f:5,g:6,h:7";
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--lan-players", "1", "--lan-slots", "alice:1,bob:2"));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> createLanHost("--lan-players", "2", "--name", "host", "--lan-slots", "alice:1,bob:2"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--name", "host", "--lan-slots", full));
+        Assertions.assertDoesNotThrow(() -> createLanHost("--name", "a", "--lan-slots", full));
+
+        for (List<String> arguments : List.of(List.of("--ums", "b.scx"), List.of("--join", "127.0.0.1:6118"))) {
+            List<String> launched = new ArrayList<>(arguments);
+
+            launched.addAll(List.of("--lan-slots", "alice:1"));
+
+            IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions(launched.toArray(String[]::new)));
+
+            Assertions.assertEquals("--lan-slots requires --lan.", refusal.getMessage());
+        }
     }
 
     @Test
@@ -634,6 +691,7 @@ final class ClientOptionsTest {
     void create_should_skip_the_lan_refusals_under_help() throws SettingValuesException {
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--lan").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--slot", "1").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--lan-slots", "a:1,a:2").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--join", "127.0.0.1:6118").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--computer", "elf").isHelp());
     }

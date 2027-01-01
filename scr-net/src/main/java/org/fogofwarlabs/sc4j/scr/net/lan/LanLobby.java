@@ -740,6 +740,10 @@ public final class LanLobby implements ScrGameRoom {
      * the slot, clear once its slot change {@code 0x3e} executes.
      */
     private final boolean @NotNull [] pendingSlots;
+    /**
+     * The number of swaps {@code 0x45} that the host has queued and not executed yet.
+     */
+    private int pendingSwaps;
 
     /**
      * A joiner's slot changes {@code 0x3e} of human players it does not know yet, by record index: each executes once its player is known,
@@ -867,6 +871,7 @@ public final class LanLobby implements ScrGameRoom {
 
         this.pendingRequests = new boolean[PlayerSlots.PLAYER_INDEXES];
         this.pendingSlots    = new boolean[LobbyTable.RECORDS];
+        this.pendingSwaps    = 0;
 
         this.deferredSlotCommands = new byte[LobbyTable.RECORDS][];
 
@@ -1165,6 +1170,15 @@ public final class LanLobby implements ScrGameRoom {
     @Override
     public boolean isRaceSelectable(int slot) {
         return this.table.isRaceSelectable(slot);
+    }
+
+    /**
+     * @param index the record index
+     * @return {@code true} if the map and the game type give the slot to a player, whoever holds it now, {@code false} otherwise
+     */
+    @Override
+    public boolean isPlayerSlot(int index) {
+        return this.table.isPlayerSlot(index);
     }
 
     /**
@@ -1799,6 +1813,28 @@ public final class LanLobby implements ScrGameRoom {
         return true;
     }
 
+    /**
+     * Checks whether the host waits for a swap ({@link #swapSlots}), which changes the room slots only when it is executed, or holds a room slot
+     * back from joining players because of a join, a move or a swap.
+     *
+     * @return {@code true} if a swap or a change of a room slot is pending, {@code false} otherwise
+     * @implSpec The slot change of a join can release a slot before the swap that holds it is executed, so the swaps are counted apart.
+     */
+    @Override
+    public boolean hasPendingSlots() {
+        if (this.pendingSwaps > 0) {
+            return true;
+        }
+
+        for (boolean pending : this.pendingSlots) {
+            if (pending) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 
     /**
      * Shares the hosted game's map and adds the host itself: its own information returns through the message queue and its
@@ -1892,14 +1928,18 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Queues the swap {@code 0x45} of two slot bytes and sets both slots' pending flags. A source byte that names no record
-     * index ({@link PlayerSlots#getPlayerIndex}) sets no flag; the swap's execution refuses it ({@link #applySwap}).
+     * Queues the swap {@code 0x45} of two slot bytes, in place of a swap that is not sent yet, and sets both slots' pending flags. A source
+     * byte that names no record index ({@link PlayerSlots#getPlayerIndex}) sets no flag; the swap's execution refuses it ({@link #applySwap}).
      *
      * @param sourceSlot      the source slot byte
      * @param destinationSlot the destination slot ID
      */
     private void queueSwap(int sourceSlot, int destinationSlot) {
         int sourceIndex = PlayerSlots.getPlayerIndex(sourceSlot);
+
+        if (this.swapCommand == null) {
+            this.pendingSwaps++;
+        }
 
         this.swapCommand = new byte[]{ReplayCommandIds.SWAP_PLAYERS, (byte) sourceSlot, (byte) destinationSlot};
 
@@ -2375,6 +2415,7 @@ public final class LanLobby implements ScrGameRoom {
             }
             case ReplayCommandIds.SWAP_PLAYERS -> {
                 if (this.host && player == LobbyTable.HOST_PLAYER_ID) {
+                    this.pendingSwaps--;
                     this.applySwap(command[1] & BYTE_MASK, command[SECOND_ARGUMENT_OFFSET] & BYTE_MASK);
                 }
             }

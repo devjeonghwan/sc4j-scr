@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * {@code true}/{@code false}, a list option once per element) and the client reads the typed values ({@link ClientOptions#create}). No option
  * has a default. The window size ({@code --window WxH}) is a pair of integers, the camera center ({@code --camera X,Y}) a pair of decimal
  * numbers. The values of the other composite forms are strings of that form, which {@link ClientOptions} splits: the console player
- * ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules between options are {@link ClientOptions}' too.
+ * ({@code --console N[:replay]}), the replay speed label ({@code --speed}) and the player slots of a LAN game ({@code --lan-slots}). The rules
+ * between options are {@link ClientOptions}' too.
  */
 public final class ScrLaunchOptions {
     private static final @NotNull String ENGLISH = "en";
@@ -34,6 +35,10 @@ public final class ScrLaunchOptions {
 
     private static final @NotNull Pattern CONSOLE_PATTERN = Pattern.compile("[0-7](:replay)?");
     private static final @NotNull Pattern SPEED_PATTERN = Pattern.compile("(?i)(x)?(1/4|1/2|1|2|4|8|16|max)");
+    /**
+     * The form {@code <name>:<slot>,...} of {@code --lan-slots}: the last colon of an entry separates the slot, and a name has no comma.
+     */
+    private static final @NotNull Pattern LAN_SLOTS_PATTERN = Pattern.compile("[^,]+:[0-7](,[^,]+:[0-7])*");
     private static final @NotNull Pattern LOCALE_PATTERN = Pattern.compile("[A-Za-z]{4}");
     private static final @NotNull Pattern PATH_PATTERN = Pattern.compile(".*\\S.*");
 
@@ -128,6 +133,10 @@ public final class ScrLaunchOptions {
      * The number of human players, the host included, that the hosted LAN game starts with.
      */
     static final @NotNull IntegerSetting LAN_PLAYERS = number("lan-players", "Human players of the LAN game", 1, PlayerTable.PLAYABLE_PLAYER_SLOTS);
+    /**
+     * The slots of players of the hosted LAN game by name, each as the index among the player slots of the map.
+     */
+    static final @NotNull StringSetting LAN_SLOTS = text("lan-slots", "Player slots of the LAN game", LAN_SLOTS_PATTERN);
 
     /**
      * The launch options schema of the SC:R client.
@@ -141,7 +150,7 @@ public final class ScrLaunchOptions {
             ORIGINAL_ASPECT_RATIO, GAMMA, AUDIO,
             NO_GRAB, DEBUG, WINDOW,
             MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, RANDOM_SEED, NAME, SAVE, SKIP_BRIEFING,
-            LAN, LAN_PORT, LAN_PLAYERS
+            LAN, LAN_PORT, LAN_PLAYERS, LAN_SLOTS
     ));
     /**
      * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.

@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
@@ -28,6 +29,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -66,6 +69,13 @@ public final class ClientOptions {
     private static final @NotNull List<@NotNull SettingDefinition<?>> JOIN_EXCLUSIONS = List.of(
             ScrLaunchOptions.MELEE, ScrLaunchOptions.UMS, ScrLaunchOptions.CAMPAIGN, ScrLaunchOptions.LAN,
             ScrLaunchOptions.SLOT, ScrLaunchOptions.COMPUTER, ScrLaunchOptions.GAME_SPEED, ScrLaunchOptions.RANDOM_SEED
+    );
+
+    /**
+     * The launch options that require {@code --lan}.
+     */
+    private static final @NotNull List<@NotNull SettingDefinition<?>> LAN_HOST_OPTIONS = List.of(
+            ScrLaunchOptions.LAN_PORT, ScrLaunchOptions.LAN_PLAYERS, ScrLaunchOptions.LAN_SLOTS
     );
 
     /**
@@ -233,19 +243,22 @@ public final class ClientOptions {
     public static final class LanHost {
         private final int port;
         private final int players;
+        private final @NotNull Map<@NotNull String, @NotNull Integer> playerSlots;
         private final @Nullable String playerName;
 
         /**
          * Creates a {@link LanHost} instance.
          *
-         * @param port       the UDP port of the game ({@code --lan-port})
-         * @param players    the number of human players, the host included, that the game starts with ({@code --lan-players})
-         * @param playerName the name of the local player ({@code --name}), or {@code null} for the name of the client's player
+         * @param port        the UDP port of the game ({@code --lan-port})
+         * @param players     the number of human players, the host included, that the game starts with ({@code --lan-players})
+         * @param playerSlots the slots of players by name ({@code --lan-slots}), each as the index among the player slots of the map
+         * @param playerName  the name of the local player ({@code --name}), or {@code null} for the name of the client's player
          */
-        LanHost(int port, int players, @Nullable String playerName) {
-            this.port       = port;
-            this.players    = players;
-            this.playerName = playerName;
+        LanHost(int port, int players, @NotNull Map<@NotNull String, @NotNull Integer> playerSlots, @Nullable String playerName) {
+            this.port        = port;
+            this.players     = players;
+            this.playerSlots = Collections.unmodifiableMap(new LinkedHashMap<>(playerSlots));
+            this.playerName  = playerName;
         }
 
         /**
@@ -260,6 +273,13 @@ public final class ClientOptions {
          */
         public int getPlayers() {
             return this.players;
+        }
+
+        /**
+         * @return the slots of players by name, in the order of the launch option, each as the index among the player slots of the map; empty if the option is not given
+         */
+        public @NotNull Map<@NotNull String, @NotNull Integer> getPlayerSlots() {
+            return this.playerSlots;
         }
 
         /**
@@ -418,8 +438,10 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--lan excludes --slot.");
         }
 
-        if (!lan && (isGiven(launchOptions, ScrLaunchOptions.LAN_PORT) || isGiven(launchOptions, ScrLaunchOptions.LAN_PLAYERS)) && !help) {
-            throw Exceptions.newIllegalArgumentException("--lan-port and --lan-players require --lan.");
+        for (SettingDefinition<?> option : LAN_HOST_OPTIONS) {
+            if (!lan && isGiven(launchOptions, option) && !help) {
+                throw Exceptions.newIllegalArgumentException("--{0} requires --lan.", option.getName());
+            }
         }
 
         if (isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING) && ums == null && join == null && !help) {
@@ -514,15 +536,11 @@ public final class ClientOptions {
         String playerName = launchOptions.find(ScrLaunchOptions.NAME.getKey());
 
         if (playerName != null && (lan || join != null) && !help) {
-            checkLanPlayerName(playerName);
+            checkLanPlayerName(ScrLaunchOptions.NAME, playerName);
         }
 
         boolean briefingSkipped = isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING);
-        LanHost lanHost = lan
-                          ? new LanHost(readInteger(launchOptions, ScrLaunchOptions.LAN_PORT, DEFAULT_LAN_PORT),
-                                        readInteger(launchOptions, ScrLaunchOptions.LAN_PLAYERS, DEFAULT_LAN_PLAYERS),
-                                        playerName)
-                          : null;
+        LanHost lanHost = lan && !help ? createLanHost(launchOptions, playerName) : null;
         Melee meleeGame = null;
 
         if (meleeMap != null || campaign != null) {
@@ -643,16 +661,72 @@ public final class ClientOptions {
     }
 
     /**
-     * Checks that the player name of the launch options ({@code --name}) can be published in the LAN.
+     * Checks that a player name of the launch options can be published in the LAN.
      *
-     * @param name the player name
+     * @param option the launch option with the name
+     * @param name   the player name
      * @throws IllegalArgumentException if the name is blank or too long
      */
-    private static void checkLanPlayerName(@NotNull String name) {
+    private static void checkLanPlayerName(@NotNull SettingDefinition<?> option, @NotNull String name) {
         if (name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH) {
-            throw Exceptions.newIllegalArgumentException("--name of a LAN game must have 1 to {0} UTF-8 bytes and not only spaces.",
-                                                         LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH);
+            throw Exceptions.newIllegalArgumentException("A player name of a LAN game (--{0}) must have 1 to {1} UTF-8 bytes and not only spaces.",
+                                                         option.getName(), LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH);
         }
+    }
+
+    /**
+     * Creates a {@link LanHost} instance from the launch options of a hosted LAN game. Without {@code --lan-players} the game starts with the
+     * players that {@code --lan-slots} lists and the host.
+     *
+     * @param launchOptions the values of the launch options
+     * @param playerName    the name of the local player, or {@code null} for the name of the client's player, which counts as listed
+     * @return the created {@link LanHost} instance
+     * @throws IllegalArgumentException if {@code --lan-slots} has a name or a slot twice, a name that cannot be published, or too many players
+     */
+    private static @NotNull LanHost createLanHost(@NotNull SettingValues launchOptions, @Nullable String playerName) {
+        Map<String, Integer> playerSlots = parsePlayerSlots(launchOptions.find(ScrLaunchOptions.LAN_SLOTS.getKey()));
+        int listed = playerName == null || playerSlots.containsKey(playerName) ? playerSlots.size() : playerSlots.size() + 1;
+        int players = readInteger(launchOptions, ScrLaunchOptions.LAN_PLAYERS, Math.max(listed, DEFAULT_LAN_PLAYERS));
+
+        if (!playerSlots.isEmpty() && listed > Math.min(players, PlayerTable.PLAYABLE_PLAYER_SLOTS)) {
+            throw Exceptions.newIllegalArgumentException("--lan-slots needs {0} players with the host; the game has {1}.",
+                                                         listed, Math.min(players, PlayerTable.PLAYABLE_PLAYER_SLOTS));
+        }
+
+        return new LanHost(readInteger(launchOptions, ScrLaunchOptions.LAN_PORT, DEFAULT_LAN_PORT), players, playerSlots, playerName);
+    }
+
+    /**
+     * Parses the player slots of a hosted LAN game ({@code --lan-slots <name>:<slot>,...}).
+     *
+     * @param text the value of the option, or {@code null} if it is not given
+     * @return the slots by name, in the order of the entries
+     * @throws IllegalArgumentException if a name or a slot is there twice, or a name cannot be published
+     */
+    private static @NotNull Map<@NotNull String, @NotNull Integer> parsePlayerSlots(@Nullable String text) {
+        Map<String, Integer> playerSlots = new LinkedHashMap<>();
+
+        if (text == null) {
+            return playerSlots;
+        }
+
+        for (String entry : text.split(",")) {
+            int separator = entry.lastIndexOf(':');
+            String name = entry.substring(0, separator);
+            int slot = ClientValuesUtils.parseInteger("--lan-slots", entry.substring(separator + 1));
+
+            checkLanPlayerName(ScrLaunchOptions.LAN_SLOTS, name);
+
+            if (playerSlots.containsValue(slot)) {
+                throw Exceptions.newIllegalArgumentException("--lan-slots has the slot {0} twice.", slot);
+            }
+
+            if (playerSlots.put(name, slot) != null) {
+                throw Exceptions.newIllegalArgumentException("--lan-slots has the name {0} twice.", name);
+            }
+        }
+
+        return playerSlots;
     }
 
     /**
