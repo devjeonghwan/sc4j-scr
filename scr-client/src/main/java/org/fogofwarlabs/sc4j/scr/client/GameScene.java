@@ -38,6 +38,18 @@ final class GameScene extends ScrClientScene {
         return ScrClientScene.find(client) instanceof GameScene scene ? scene : null;
     }
 
+    /**
+     * Finds the game screen of the shown game session in the game scene that the window shows ({@link #getScreen}).
+     *
+     * @param client the engine client
+     * @return the game screen, or {@code null} while none is built for the session
+     */
+    static @Nullable GameScreen findScreen(@NotNull SceneClient client) {
+        GameScene scene = find(client);
+
+        return scene != null ? scene.getScreen() : null;
+    }
+
     private @Nullable GameScreen screen;
     private @Nullable ConsoleView screenConsole;
     private final @NotNull List<@NotNull ConsoleCommand> screenCommands;
@@ -202,7 +214,7 @@ final class GameScene extends ScrClientScene {
 
     /**
      * Builds the game screen of the shown game session, after the console model of the shown game state ({@link Main#ensureConsoleModel}), when
-     * its game session, the world interface's issuer or the shown console changed ({@link Main#createGameScreen}), and registers the screen's
+     * its game session, the world interface's issuer or the shown console changed ({@link GameScreenFactory#create}), and registers the screen's
      * slash commands ({@link GameScreen#registerCommands}) and those of the game's community ({@link ClientSession#registerCommunityCommands})
      * with the client's commands; a screen that cannot be built shows a warning.
      */
@@ -229,7 +241,7 @@ final class GameScene extends ScrClientScene {
         this.closeScreen();
 
         try {
-            GameScreen created = main.createGameScreen(shown, gameSession, world, console);
+            GameScreen created = main.screens.create(shown, gameSession, world, console);
 
             this.screen        = created;
             this.screenConsole = console;

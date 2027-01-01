@@ -277,9 +277,9 @@ final class ClientGames {
      * @return {@code true} if a popup of the game is open, a page of the game menu or an outcome box, {@code false} otherwise
      */
     boolean isPopupOpen() {
-        GameMenus current = this.findMenus();
+        GameInterface current = this.gameInterface;
 
-        return current != null && current.isOpen() || this.isOutcomeOpen();
+        return current != null && current.isPopupOpen();
     }
 
     /**

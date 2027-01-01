@@ -241,6 +241,28 @@ final class GameAcceleratorHandler {
     }
 
     /**
+     * Toggles the player rows of the leaderboard.
+     */
+    private void toggleLeaderboardPlayers() {
+        GameInterface shown = this.main.games.findInterface();
+
+        if (shown != null) {
+            shown.toggleLeaderboardPlayers();
+        }
+    }
+
+    /**
+     * Resets the camera zoom.
+     */
+    private void resetZoom() {
+        GameInterface shown = this.main.games.findInterface();
+
+        if (shown != null) {
+            shown.resetZoom();
+        }
+    }
+
+    /**
      * Opens the message history of a network game.
      */
     private void openChatHistory() {
@@ -275,12 +297,12 @@ final class GameAcceleratorHandler {
             case GameAccelerators.QUIT_MISSION -> this.openMenuPage(GameMenu.Page.QUIT_MISSION);
             case GameAccelerators.OPTIONS -> this.main.dialogs.openOptions();
             case GameAccelerators.HELP -> this.openMenuPage(GameMenu.Page.HELP);
-            case GameAccelerators.LEADERBOARD_PLAYERS -> this.main.toggleLeaderboardPlayers();
+            case GameAccelerators.LEADERBOARD_PLAYERS -> this.toggleLeaderboardPlayers();
             // Save and load dialogs open at depth one so Cancel closes them.
             case GameAccelerators.SAVE_GAME -> this.main.dialogs.openSaveGame(false);
             case GameAccelerators.LOAD_GAME -> this.main.dialogs.openLoadGame(false);
             case GameAccelerators.GAME_MENU -> this.openMenuPage(GameMenu.Page.GAME);
-            case GameAccelerators.RESET_ZOOM -> this.main.resetZoom();
+            case GameAccelerators.RESET_ZOOM -> this.resetZoom();
             // The provider-specific action has no handler here.
             case GameAccelerators.BATTLE_NET_ACTION -> {
             }
@@ -297,6 +319,7 @@ final class GameAcceleratorHandler {
      * @param multiplayer whether the session is a network game
      */
     private void runInGame(@NotNull ClientSession session, int id, boolean multiplayer) {
+        GameInterface shown = this.main.games.findInterface();
         WorldInterface world = this.main.games.findWorldInterface();
 
         if (GameAccelerators.isInGroupRange(id, GameAccelerators.GROUP_ADD)) {
@@ -318,13 +341,17 @@ final class GameAcceleratorHandler {
         }
 
         if (id >= GameAccelerators.VIEW_STORE && id < GameAccelerators.VIEW_STORE + GameAccelerators.VIEW_SLOTS) {
-            this.main.storeView(id - GameAccelerators.VIEW_STORE);
+            if (shown != null) {
+                shown.storeView(id - GameAccelerators.VIEW_STORE);
+            }
 
             return;
         }
 
         if (id >= GameAccelerators.VIEW_RECALL && id < GameAccelerators.VIEW_RECALL + GameAccelerators.VIEW_SLOTS) {
-            this.main.recallView(id - GameAccelerators.VIEW_RECALL);
+            if (shown != null) {
+                shown.recallView(id - GameAccelerators.VIEW_RECALL);
+            }
 
             return;
         }

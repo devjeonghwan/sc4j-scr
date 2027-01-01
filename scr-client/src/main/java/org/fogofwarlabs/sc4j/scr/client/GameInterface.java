@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -12,10 +14,12 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
@@ -30,13 +34,11 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.LocalViewAlertPosition;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
-import org.fogofwarlabs.sc4j.scr.client.world.ClientCameraZoom;
-import org.fogofwarlabs.sc4j.scr.client.world.GameScreenCamera;
-import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
-import org.fogofwarlabs.sc4j.scr.client.world.LockableCameraControl;
-import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
+import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -66,6 +68,7 @@ final class GameInterface implements AutoCloseable {
      * The alignment of a centered camera position in pixels.
      */
     private static final int VIEW_SNAP = 8;
+    private static final float CENTER_FRACTION = 0.5f;
 
     /**
      * Runs the command of the command-card slot whose hotkey press was released.
@@ -80,6 +83,7 @@ final class GameInterface implements AutoCloseable {
         LOGGER.debug("UI HOTKEY RELEASE: slot " + slot + " " + result);
     }
 
+    private final @NotNull LoadedGame game;
     private final @NotNull ClientSession session;
     private final @NotNull SceneClient client;
     private final @NotNull ClientContext context;
@@ -121,7 +125,7 @@ final class GameInterface implements AutoCloseable {
     /**
      * Creates a {@link GameInterface} instance without a console view and a console model.
      *
-     * @param session  the session of the game
+     * @param game     the loaded game
      * @param client   the engine client
      * @param context  the client resources
      * @param options  the options of the run
@@ -130,9 +134,10 @@ final class GameInterface implements AutoCloseable {
      * @param playback the playback that the commands of a replay control
      * @param warnings shows the parts of the interface that cannot be opened
      */
-    GameInterface(@NotNull ClientSession session, @NotNull SceneClient client, @NotNull ClientContext context, @NotNull ClientOptions options,
+    GameInterface(@NotNull LoadedGame game, @NotNull SceneClient client, @NotNull ClientContext context, @NotNull ClientOptions options,
                   @NotNull GameViewport viewport, @NotNull GamePointer pointer, @NotNull ReplayPlayback playback, @NotNull AssetWarnings warnings) {
-        this.session = session;
+        this.game    = game;
+        this.session = game.getSession();
         this.client  = client;
         this.context = context;
         this.options = options;
@@ -210,6 +215,13 @@ final class GameInterface implements AutoCloseable {
      */
     @Nullable GameMenus findMenus() {
         return this.menus;
+    }
+
+    /**
+     * @return {@code true} if a popup of the game is open, a page of the game menu or an outcome box, {@code false} otherwise
+     */
+    boolean isPopupOpen() {
+        return this.menus != null && this.menus.isOpen() || this.game.getOutcomes().isOpen();
     }
 
     /**
@@ -634,6 +646,109 @@ final class GameInterface implements AutoCloseable {
 
         if (released >= 0) {
             runReleasedSlot(world, press, released);
+        }
+    }
+
+    /**
+     * Updates the console for the state after a pass's frames: the console model from the recorded selection, the buttons of the command display,
+     * the console's options, the replay state, the observer inputs, the expired markers and the APM display.
+     *
+     * @param player         the player whose console is shown
+     * @param replayControls whether the console shows the controls of the replay viewer
+     * @param windowed       whether the window is not full screen
+     * @param commands       the command display of the game screen, or {@code null} without one
+     * @throws IllegalStateException if the console view or the state of the game ({@link #follow}) is missing
+     */
+    void update(int player, boolean replayControls, boolean windowed, @Nullable CommandDisplay commands) {
+        ConsoleView console = this.consoleView;
+        ConsoleModel model = this.consoleModel;
+        WorldInterface world = this.worldInterface;
+
+        if (console == null || model == null || world == null) {
+            throw Exceptions.newIllegalStateException("No game console exists.");
+        }
+
+        // The options popup changes the Mini-Map Position and the portraits at once.
+        InterfaceSettings settings = this.options.getInterfaceSettings();
+
+        console.setHdVariant(settings.isConsoleSplit() ? HdConsoleLayout.Variant.WIDE : HdConsoleLayout.Variant.CENTERED);
+        console.setPortraitMode(settings.getUnitPortraits());
+
+        try {
+            CommandCard.Perspective perspective = replayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
+            GameSpeed timing = this.session.getFrameTiming();
+            ActionRates rates = this.game.getActionRates();
+
+            model.update(player, perspective, !this.playback.isPlaying(), timing.getSpeedIndex(), timing.getFactor());
+            world.getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, commands);
+
+            // Hide tooltips while the game menu is open.
+            console.setSideBarTooltipsHidden(this.isPopupOpen());
+
+            if (replayControls) {
+                rates.updateStatistics(console);
+            }
+
+            ReplayHeader header = this.session.getReplay().getHeader();
+
+            console.setReplayState(Math.max(0, this.session.getLastCompletedFrame()), header.getFrames(), header.getSpeed(),
+                                   timing.getSpeedIndex(), timing.getFactor(), !this.playback.isPlaying(), this.playback.getSeekTarget());
+            world.expireMarkers(this.session.getView().getCurrentFrame(), WorldInterface.MARKER_LIFETIME);
+
+            console.setWindowed(windowed);
+            console.setMultiplayerButtons(this.session.hasMultiplayerMinimapButtons());
+            console.setMultiplayerGame(this.session.isLive() && this.session.isNetworkGame());
+            console.setShowTimer(settings.isGameTimer());
+
+            rates.updateDisplay(console, this.soundTable, replayControls);
+        } catch (RuntimeException exception) {
+            this.warnings.show("Console: " + exception);
+        }
+    }
+
+    /**
+     * Stores the view position in a camera slot.
+     *
+     * @param slot the slot from {@code 0} through {@code 2}
+     */
+    void storeView(int slot) {
+        if (this.viewJumps != null) {
+            this.viewJumps.saveSlot(slot);
+        }
+    }
+
+    /**
+     * Jumps to the view stored in the requested camera-jump slot.
+     *
+     * @param slot the camera-jump slot
+     */
+    void recallView(int slot) {
+        if (this.viewJumps != null) {
+            this.viewJumps.jumpToSlot(slot);
+        }
+    }
+
+    /**
+     * Resets the camera zoom around the center of the game view, unless the game's plugins block the zoom
+     * ({@link ScrGameView#isCameraInputBlocked}).
+     */
+    void resetZoom() {
+        if (this.session.getView().isCameraInputBlocked(ScrCameraInput.ZOOM)) {
+            return;
+        }
+
+        ClientCamera camera = this.session.getCamera();
+
+        camera.zoomAt(1f / camera.getZoom(), (this.viewport.getGameLeft() + this.viewport.getGameRight()) * CENTER_FRACTION,
+                      this.viewport.getWindowHeight() * CENTER_FRACTION);
+    }
+
+    /**
+     * Toggles the player rows of the leaderboard.
+     */
+    void toggleLeaderboardPlayers() {
+        if (this.consoleView != null) {
+            this.consoleView.toggleLeaderboardPlayers();
         }
     }
 

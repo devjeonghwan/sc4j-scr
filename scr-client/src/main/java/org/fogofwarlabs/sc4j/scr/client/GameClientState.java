@@ -475,7 +475,7 @@ final class GameClientState implements ClientState {
      */
     @Override
     public void onInput(@NotNull InputEvent event) {
-        GameScreen screen = this.main.getGameScreen();
+        GameScreen screen = GameScene.findScreen(this.main.getSceneClient());
 
         if (screen != null) {
             screen.handleInput(event);
@@ -1115,7 +1115,7 @@ final class GameClientState implements ClientState {
      * the game's plugins that block the minimap camera moves end the minimap drag.
      */
     private void followMinimap() {
-        if (this.main.cameraDriver.isCenterViewActive() || this.games.isCameraInputBlocked(ScrCameraInput.MINIMAP)) {
+        if (this.main.screens.getCameraDriver().isCenterViewActive() || this.games.isCameraInputBlocked(ScrCameraInput.MINIMAP)) {
             this.cancelDrag(this.minimapDrag);
 
             return;
@@ -1498,7 +1498,7 @@ final class GameClientState implements ClientState {
         if (context.getLayers().hasModal()) {
             this.cancelPointerCapture();
 
-            GameScreen screen = this.main.getGameScreen();
+            GameScreen screen = GameScene.findScreen(this.main.getSceneClient());
 
             if (screen != null) {
                 screen.getHud().cancelPress();

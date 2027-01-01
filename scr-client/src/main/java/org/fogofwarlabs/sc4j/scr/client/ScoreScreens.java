@@ -23,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,29 +50,6 @@ final class ScoreScreens {
      */
     private static final int NEXT_SCENARIO_LENGTH = 31;
     private static final int MILLISECONDS_PER_SECOND = 1000;
-    /**
-     * The complete unsigned-byte ID space of replay players.
-     */
-    private static final int REPLAY_PLAYER_ID_COUNT = 256;
-
-    /**
-     * Creates the slot of every command issuer byte of a session's game: the record index its commands act in
-     * ({@link ReplayCommandIssuer#resolve}), {@code -1} for an issuer that resolves to no record.
-     *
-     * @param session the session
-     * @return the record slot of every issuer byte, {@code -1} for an issuer that resolves to no record
-     */
-    static int @NotNull [] createCommandIssuerSlots(@NotNull ClientSession session) {
-        int[] slots = new int[REPLAY_PLAYER_ID_COUNT];
-
-        for (int issuer = 0; issuer < REPLAY_PLAYER_ID_COUNT; issuer++) {
-            ReplayCommandIssuer resolution = session.resolveCommandIssuer(issuer);
-
-            slots[issuer] = resolution.getStatus() == ReplayCommandIssuer.Status.RESOLVED ? resolution.getRecordIndex() : -1;
-        }
-
-        return slots;
-    }
 
     /**
      * Decodes the bounded next-scenario map string.
@@ -270,7 +246,7 @@ final class ScoreScreens {
                                             model == null ? ScrRaceIds.TERRAN : model.getRace(),
                                             seconds);
 
-        score.setActionsPerMinute(ScoreScreen.computeActionsPerMinute(session.getReplay().getCommands(), createCommandIssuerSlots(session),
+        score.setActionsPerMinute(ScoreScreen.computeActionsPerMinute(session.getReplay().getCommands(), ActionRates.createCommandIssuerSlots(session),
                                                                       seconds * MILLISECONDS_PER_SECOND));
         score.setMapForceNames(getMapForceNames(session));
 
