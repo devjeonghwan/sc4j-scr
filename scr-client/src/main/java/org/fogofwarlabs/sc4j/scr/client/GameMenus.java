@@ -241,7 +241,7 @@ final class GameMenus implements AutoCloseable {
 
 
     /**
-     * Creates the menu, and in a live network game the waiting dialog. If one cannot be loaded, the warnings say so and the game has none.
+     * Creates the menu, and in a live network game the waiting dialog. If one cannot be loaded, a warning is shown and the game has none.
      */
     void open() {
         ConsoleView console = this.gameInterface.findConsoleView();
@@ -307,7 +307,7 @@ final class GameMenus implements AutoCloseable {
      * Presses the button of the open page whose hotkey is a typed character.
      *
      * @param codePoint the typed character
-     * @return {@code true} if the open page took the character, {@code false} otherwise
+     * @return {@code true} if the open page accepted the character, {@code false} otherwise
      */
     boolean pressCharacter(int codePoint) {
         ConsoleView console = this.gameInterface.findConsoleView();
@@ -466,7 +466,7 @@ final class GameMenus implements AutoCloseable {
     }
 
     /**
-     * Runs what a press in the menu asks for.
+     * Runs the action of a press in the menu.
      *
      * @param result the result of the press
      */

@@ -68,7 +68,7 @@ final class TriggerSounds {
     }
 
     /**
-     * Stops the running sounds of the loaded game and forgets them; without a loaded game no sound runs.
+     * Stops the running sounds of the loaded game and removes them; without a loaded game no sound runs.
      */
     void stop() {
         ClientSession session = this.games.findSession();

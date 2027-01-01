@@ -195,7 +195,7 @@ final class GameDialogLayers {
      * @throws IOException if a dialog asset cannot be loaded
      */
     private void collect(@NotNull ConsoleLayout layout) throws IOException {
-        ConsoleView console = this.games.findConsoleView();
+        ConsoleView console = this.games.requireConsoleView();
 
         // A dialog the console placement hides and a replay's hidden pane are not in the list (ConsoleView.isConsoleDialogShown).
         for (ConsoleDialog dialog : layout.getDialogs()) {

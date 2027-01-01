@@ -80,8 +80,7 @@ final class GamePointer implements ScrCursorResolver.PointerState {
             return false;
         }
 
-        GameScene scene = GameScene.find(this.client);
-        GameScreen screen = scene == null ? null : scene.getScreen();
+        GameScreen screen = GameScene.findScreen(this.client);
 
         if (screen == null) {
             return false;

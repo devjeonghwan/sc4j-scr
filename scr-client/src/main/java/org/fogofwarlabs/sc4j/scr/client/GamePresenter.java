@@ -50,8 +50,8 @@ import java.util.Locale;
 /**
  * Presents the events of the loaded game to the local player: its texts and notices, the transmissions, the command errors, the unit
  * notifications and the alerts, with their sounds, talking portraits and minimap pings. It is the presentation sink of the game's session
- * ({@link ClientSession#setPresentationSink}), whose writes to the local input and the local view it passes on, and it ends the game on the stage with
- * the outcome of the local player.
+ * ({@link ClientSession#setPresentationSink}), whose writes to the local input and the local view it passes on, and it ends the game on the stage
+ * with the outcome of the local player.
  */
 final class GamePresenter implements PresentationSink {
     /**
@@ -139,7 +139,7 @@ final class GamePresenter implements PresentationSink {
     }
 
     /**
-     * Tells whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
+     * Returns whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
      * where it is ({@link ScrGamePlugin#isPointerRecentredAtUnpause}).
      *
      * @param plugins the game's plugins

@@ -242,7 +242,8 @@ final class ScoreScreens {
                                             model == null ? ScrRaceIds.TERRAN : model.getRace(),
                                             seconds);
 
-        score.setActionsPerMinute(ScoreScreen.computeActionsPerMinute(session.getReplay().getCommands(), ActionRates.createCommandIssuerSlots(session),
+        score.setActionsPerMinute(ScoreScreen.computeActionsPerMinute(session.getReplay().getCommands(),
+                                                                      ActionRates.createCommandIssuerSlots(session),
                                                                       seconds * MILLISECONDS_PER_SECOND));
         score.setMapForceNames(getMapForceNames(session));
 

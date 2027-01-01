@@ -253,7 +253,7 @@ final class ClientFrame {
         } else {
             this.profile.getOverlay().begin();
 
-            // Without a replay the view is empty; the debug box says how to open one.
+            // Without a replay the view is empty; the debug box shows how to open one.
             if (loadingMessage == null) {
                 this.developerHud.drawOpeningHint();
             } else if (progress >= 0) {
@@ -416,18 +416,18 @@ final class ClientFrame {
      */
     private void composeOverlay(@Nullable RenderTarget target) {
         ConsoleView console = this.games.findConsoleView();
-        ClientContext client = this.contexts.find();
+        ClientContext context = this.contexts.find();
 
-        if (this.overlayComposed || client == null) {
+        if (this.overlayComposed || context == null) {
             return;
         }
 
         InterfaceSettings settings = this.options.getInterfaceSettings();
         LiveGame live = !this.games.isLoaded() ? null : this.games.requireSession().getLiveGame();
         GluText glueText = console == null ? null : console.getGluText();
-        InterfaceFonts fonts = !this.games.isLoaded() ? client.getGlueFonts() : client.getGameFonts();
+        InterfaceFonts fonts = !this.games.isLoaded() ? context.getGlueFonts() : context.getGameFonts();
         GlueCanvas canvas = !this.games.isLoaded() ? this.glueState.getCanvas() : null;
-        InterfaceRenderer interfaceRenderer = client.getInterfaceRenderer();
+        InterfaceRenderer interfaceRenderer = context.getInterfaceRenderer();
 
         this.overlayComposed = true;
 

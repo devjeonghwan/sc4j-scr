@@ -140,7 +140,7 @@ public final class SessionSaves {
      */
     private @Nullable LocalFolder directory;
     /**
-     * The saved game an executed Load Game command asked for, until the client takes it ({@link #takeRequestedLoad}).
+     * The saved game an executed Load Game command requested, until the client takes it ({@link #takeRequestedLoad}).
      */
     private @Nullable LocalFile requestedLoad;
     /**
@@ -356,9 +356,9 @@ public final class SessionSaves {
     }
 
     /**
-     * Takes the saved game an executed Load Game command asked for: the client ends this game and starts that one.
+     * Takes the saved game an executed Load Game command requested: the client ends this game and starts that one.
      *
-     * @return the saved game file, or {@code null} if none was asked for since the last call
+     * @return the saved game file, or {@code null} if none was requested since the last call
      */
     public @Nullable LocalFile takeRequestedLoad() {
         LocalFile load = this.requestedLoad;
@@ -483,8 +483,8 @@ public final class SessionSaves {
     /**
      * Writes the running game of the replay the session plays back as a single-player saved game in the save folder, through a temporary file
      * that replaces its destination ({@link LocalFile#write}), and restores the game as it was before the save
-     * ({@link StateSnapshot#restore}), so the playback goes on unchanged. The save is a copy of the running game, which the simulation plugins do
-     * not hear as a save of the game ({@link SaveGameContext#isGameSave()}). The saved game names the player slot as the saving machine's own
+     * ({@link StateSnapshot#restore}), so the playback continues unchanged. The save is a copy of the running game, which the simulation plugins do
+     * not receive as a save of the game ({@link SaveGameContext#isGameSave()}). The saved game names the player slot as the saving machine's own
      * player record ({@link SaveGameContext#getRecordSlot()}), which the native Load Game plays as.
      * <p>
      * The save needs a running game that can take a snapshot ({@link Game#canSnapshot()}), a valid saved game

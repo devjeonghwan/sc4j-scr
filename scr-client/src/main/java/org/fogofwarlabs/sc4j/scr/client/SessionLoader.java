@@ -150,7 +150,7 @@ final class SessionLoader {
     }
 
     /**
-     * Loads a game, which takes the place of the running one. A failed load closes what it created and shows its error; the running game stays loaded
+     * Loads a game, which replaces the running one. A failed load closes what it created and shows its error; the running game stays loaded
      * if the load failed before the installation ({@link GameInstaller#install}).
      *
      * @param game the game

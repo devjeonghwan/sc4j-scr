@@ -2378,7 +2378,9 @@ public final class ClientSession implements AutoCloseable {
 
         // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
         // session keeps the local copy of the map.
-        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null ? this.replayPath : this.mapFiles.findArchiveFile();
+        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null
+                               ? this.replayPath
+                               : this.mapFiles.findArchiveFile();
 
         if (sourcePath != null) {
             created.setSourceFile(GameSourceFile.read(sourcePath));

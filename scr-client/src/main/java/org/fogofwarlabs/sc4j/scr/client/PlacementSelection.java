@@ -18,7 +18,6 @@ final class PlacementSelection {
      */
     private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
-
     private final @NotNull ClientSession session;
 
     private @Nullable ChkUnit placement;

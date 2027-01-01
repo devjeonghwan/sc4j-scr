@@ -36,8 +36,9 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Routes window input through the running game, replay or loading interface. The steps before the dialogs run as a client-wide input handler ({@link #handleLeadingInput}), the console dialogs act on the
- * dialog the layer stack hands an event ({@link #handleDialogInput}), and the game screen's route takes the rest ({@link #createInputRoute}).
+ * Routes window input through the running game, replay or loading interface. The steps before the dialogs run as a client-wide input handler
+ * ({@link #handleLeadingInput}), the console dialogs handle the events that the layer stack routes to them ({@link #handleDialogInput}), and the
+ * game screen's route handles the rest ({@link #createInputRoute}).
  * The drags of the interface run on the pointer capture of the client's layers.
  */
 final class GameClientState implements ClientState {
@@ -395,8 +396,8 @@ final class GameClientState implements ClientState {
      * Hands the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
      * parts take the buttons on them ({@link ScrHudLayer}), the cover of a game popup every button, the replay side bar a left button, the console
      * plate every button on the console art ({@link ScrConsolePlate}) while the play view ends at the console, also while the game's plugins hide
-     * the console, and the minimap of the drawn console the buttons on its bitmap ({@link ClientGames#findMinimapGeometry}); the other buttons go on to
-     * the map step. While no game popup is open, a press on the minimap goes on to the map step's minimap, and the middle button to the map
+     * the console, and the minimap of the drawn console the buttons on its bitmap ({@link ClientGames#findMinimapGeometry}); the other buttons go on
+     * to the map step. While no game popup is open, a press on the minimap goes on to the map step's minimap, and the middle button to the map
      * step's camera pan, which starts anywhere in the window. Without a game screen there is no HUD: an open game popup takes every button, and
      * the other buttons go on to the map step, which has no map view then ({@link GamePointer#isOverMap}).
      *
@@ -744,8 +745,8 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Delivers a mouse button press to the game's plugins while the pointer is on the map view ({@link GamePointer#isOverMap()}), with the map position
-     * under the pointer.
+     * Delivers a mouse button press to the game's plugins while the pointer is on the map view ({@link GamePointer#isOverMap()}), with the map
+     * position under the pointer.
      *
      * @param button    the button
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)

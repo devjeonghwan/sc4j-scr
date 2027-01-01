@@ -36,7 +36,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
     private final @NotNull ChatPrompt chatPrompt;
     private final @NotNull LocalInput localInput;
     /**
-     * The event that the recorder took last, until the dialog or the scene passes it to the active client state ({@link #takePendingInput}).
+     * The event that was recorded last, until the dialog or the scene passes it to the active client state ({@link #takePendingInput}).
      */
     private final @NotNull PendingInput pendingInput;
     private final @NotNull GameRequests requests;
@@ -224,8 +224,8 @@ final class ClientInput implements ScrDialog.InputProcedure {
     /**
      * Records the input state of an event of the engine client before the layers and the scene see it: the pointer position of a pointer move, the
      * held-button bits of a button and the native key state of a key press or release, in framebuffer pixels, which the client's screens work in.
-     * The event becomes the pending event. A button that the window reports away from the client's pointer (a pointer that a script moved) goes on
-     * at the client's pointer ({@link PendingInput#routeAtPointer}); an event of the client's pointer goes on as it is.
+     * The event becomes the pending event. A button that the window reports away from the client's pointer (a pointer that a script moved) is
+     * routed at the client's pointer ({@link PendingInput#routeAtPointer}); an event of the client's pointer is routed unchanged.
      *
      * @param event the event, its pointer position in logical units
      * @return {@code true} for a button passed on at the client's pointer, {@code false} otherwise
@@ -279,7 +279,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
      * ({@link ClientContext#moveDialogsToAnchors}).
      *
      * @param event the event, its pointer position in logical units
-     * @return {@code true} if a step took the event, {@code false} otherwise
+     * @return {@code true} if a step used the event, {@code false} otherwise
      */
     private boolean routeLeadingInput(@NotNull InputEvent event) {
         InputEvent pending = this.pendingInput.find();

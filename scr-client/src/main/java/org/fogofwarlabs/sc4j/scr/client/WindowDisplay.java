@@ -59,7 +59,7 @@ final class WindowDisplay {
 
     private int appliedGamma;
     /**
-     * The gamma ramp of {@link #appliedGamma} that {@link #applyGamma()} hands the window, or {@code null} before the first frame.
+     * The gamma ramp of {@link #appliedGamma} that {@link #applyGamma()} passes to the window, or {@code null} before the first frame.
      */
     private short @Nullable [] gammaRamp;
 

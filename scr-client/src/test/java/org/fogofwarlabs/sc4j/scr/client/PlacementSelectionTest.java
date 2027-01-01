@@ -24,7 +24,6 @@ final class PlacementSelectionTest {
     private static final int INSPECTION_VIEWPORT_CENTER = 128;
     private static final float INSPECTION_ZOOM = 2.0f;
 
-
     @Test
     void selection_and_camera_do_not_change_simulation_state(@TempDir @NotNull Path directory) throws IOException {
         try (ClientSession session = SyntheticReplayScenario.load(directory, PAUSE_COMMAND_TYPE, 0)) {

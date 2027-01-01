@@ -308,6 +308,8 @@ final class ClientGames {
     }
 
     /**
+     * Sets the player whose console is shown.
+     *
      * @param consolePlayer the player whose console is shown, or a negative value to show no console
      */
     void setConsolePlayer(int consolePlayer) {
@@ -322,6 +324,8 @@ final class ClientGames {
     }
 
     /**
+     * Sets whether the controls of the replay viewer are shown.
+     *
      * @param replayControls {@code true} to show the controls of the replay viewer, {@code false} to show a player's console
      */
     void setReplayControls(boolean replayControls) {

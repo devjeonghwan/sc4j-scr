@@ -29,8 +29,8 @@ import java.io.IOException;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Selects the graphics of the client, loads the HD images and scenes that they need, and owns the world renderer that draws them. SD graphics take
- * the place of HD graphics whose assets cannot be loaded, with a warning.
+ * Selects the graphics of the client, loads the HD images and scenes that they need, and owns the world renderer that draws them. SD graphics
+ * replace HD graphics whose assets cannot be loaded, with a warning.
  */
 final class WorldGraphics implements GlueState.GraphicsSelection, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(WorldGraphics.class);

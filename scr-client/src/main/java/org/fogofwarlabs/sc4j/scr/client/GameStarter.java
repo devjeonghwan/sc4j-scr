@@ -441,7 +441,7 @@ final class GameStarter {
     }
 
     /**
-     * Starts a game that the menus asked for.
+     * Starts a game that the menus requested.
      *
      * @param request the request of the menus
      * @return the started session

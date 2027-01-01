@@ -20,8 +20,8 @@ final class SessionPlayback {
     private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
 
     /**
-     * What a due frame of the playback did ({@link #runDueFrame}): it ran and playback goes on, a network game waits for a player's turn, or the
-     * playback stops.
+     * What a due frame of the playback did ({@link #runDueFrame}): it ran and the playback continues, a network game waits for a player's turn, or
+     * the playback stops.
      */
     private static final int FRAME_RAN = 0;
     private static final int FRAME_WAITING = 1;
@@ -66,7 +66,7 @@ final class SessionPlayback {
      * @param dialogs      the dialogs over the game, which pause a single-player game
      * @param requests     holds the request of the menus that started the game
      * @param exit         ends or restarts the game
-     * @param endNotice    the fatal notice of a game that cannot go on
+     * @param endNotice    the fatal notice of a game that cannot continue
      * @param replayWriter writes the replay of a stopped game
      */
     SessionPlayback(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientStage stage, @NotNull ReplayPlayback playback,
@@ -307,7 +307,7 @@ final class SessionPlayback {
      *
      * @param audible  whether the frame's sound events are played
      * @param deadline the host time in nanoseconds when the playback budget is spent
-     * @return {@code true} if the frame ran and the pass goes on, {@code false} if the pass stops
+     * @return {@code true} if the frame ran and the pass continues, {@code false} if the pass stops
      */
     private boolean runPacedFrame(boolean audible, long deadline) {
         if (this.pacedFrames > 0 && System.nanoTime() >= deadline) {
@@ -331,7 +331,7 @@ final class SessionPlayback {
     private int runDueFrame(boolean audible) {
         ClientSession current = this.games.requireSession();
 
-        // A network game goes on under the victory or defeat box: the turns keep flowing until the player leaves (the session's close sends the
+        // A network game continues under the victory or defeat box: the turns run until the player leaves (the session's close sends the
         // Storm leave).
         if (current.isLive() && current.getLiveOutcome() != 0 && !current.isNetworkGame()) {
             this.playback.setPlaying(false);

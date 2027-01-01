@@ -133,6 +133,8 @@ public final class ReplayPlayback {
     }
 
     /**
+     * Sets whether the frames of the game run.
+     *
      * @param playing {@code true} to run the frames of the game, {@code false} to pause the playback
      */
     void setPlaying(boolean playing) {

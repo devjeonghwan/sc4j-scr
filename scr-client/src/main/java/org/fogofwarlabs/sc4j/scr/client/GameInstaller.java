@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Makes a started session the loaded game of the client: it takes the place of the running game, which closes after its replay was stored, and gets
- * its music and its interface.
+ * Makes a started session the loaded game of the client: it replaces the running game, which closes after its replay was stored, and opens the
+ * interface and starts the music of the new one.
  */
 final class GameInstaller {
     private final @NotNull ClientGames games;

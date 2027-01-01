@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows the fatal notice of a game that cannot go on: an EUD failure, or a network game whose simulation stopped. The game returns to the menus once
- * the player closed the notice ({@link #takeClosed}).
+ * Shows the fatal notice of a game that cannot continue: an EUD failure, or a network game whose simulation stopped. The game returns to the menus
+ * once the player closed the notice ({@link #takeClosed}).
  */
 final class EndNotice {
     /**

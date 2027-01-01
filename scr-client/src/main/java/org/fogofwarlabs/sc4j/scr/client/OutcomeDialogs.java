@@ -31,7 +31,7 @@ final class OutcomeDialogs {
     private static final int CLOSE_TIMER = 0;
     /**
      * Whether a network game the local player left ({@link GameEnd#LEFT_NETWORK}) shows the victory box instead of the defeat box; either
-     * shows the disconnected text, and its default button goes on to the score screen.
+     * shows the disconnected text, and its default button opens the score screen.
      */
     private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
@@ -257,7 +257,7 @@ final class OutcomeDialogs {
      * Runs a released control of the open box ({@link OutcomeBox#press}).
      *
      * @param control the released control
-     * @return {@code true} if the box took the control, {@code false} otherwise
+     * @return {@code true} if the box accepted the control, {@code false} otherwise
      */
     boolean press(int control) {
         OutcomeBox current = this.box;
@@ -282,7 +282,7 @@ final class OutcomeDialogs {
     }
 
     /**
-     * Closes a box and goes on with the game, with the warning of a continued game in its message lines.
+     * Closes a box and continues the game, with the warning of a continued game in its message lines.
      *
      * @param closed the open box
      */

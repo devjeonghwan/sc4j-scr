@@ -261,7 +261,7 @@ final class GameInterface implements AutoCloseable {
     }
 
     /**
-     * Opens the console view; its textures follow the palette of the map's tileset. If the view cannot be opened, the warnings say so. The view
+     * Opens the console view; its textures follow the palette of the map's tileset. If the view cannot be opened, a warning is shown. The view
      * draws its message area again after a change of the game that was not presented ({@link ClientSession#setResyncListener}).
      *
      * @param tileset the tileset of the map
@@ -411,7 +411,7 @@ final class GameInterface implements AutoCloseable {
     }
 
     /**
-     * Creates the command sink of a live game: a command goes into the turn buffer of the session and executes at the next frame.
+     * Creates the command sink of a live game: a command is added to the turn buffer of the session and executes at the next frame.
      *
      * @return the command sink
      */
@@ -601,7 +601,7 @@ final class GameInterface implements AutoCloseable {
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @return {@code true} if a command button took the key, {@code false} otherwise
+     * @return {@code true} if a command button accepted the key, {@code false} otherwise
      */
     boolean pressCommandHotkey(@NotNull Key key, int modifiers) {
         return key != Key.UNKNOWN && this.pressCommandHotkey(Hotkey.of(key, modifiers), KeyModifier.SHIFT.isIn(modifiers));
@@ -613,7 +613,7 @@ final class GameInterface implements AutoCloseable {
      *
      * @param hotkey the pressed key or the typed character, with the held modifiers
      * @param queued whether the command is queued (Shift)
-     * @return {@code true} if a command button took the hotkey, {@code false} otherwise
+     * @return {@code true} if a command button accepted the hotkey, {@code false} otherwise
      */
     private boolean pressCommandHotkey(@NotNull Hotkey hotkey, boolean queued) {
         ConsoleView console = this.consoleView;
@@ -655,7 +655,7 @@ final class GameInterface implements AutoCloseable {
      * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues. The console is shown ({@link ClientGames#isConsoleShown}).
      *
      * @param codePoint the typed character
-     * @return {@code true} if a command button took it, {@code false} otherwise
+     * @return {@code true} if a command button accepted the character, {@code false} otherwise
      */
     boolean pressCommandCharacter(int codePoint) {
         if (!Character.isBmpCodePoint(codePoint) || codePoint < ' ' ||

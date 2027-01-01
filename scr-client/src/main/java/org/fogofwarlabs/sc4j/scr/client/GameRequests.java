@@ -63,7 +63,7 @@ final class GameRequests {
 
 
     /**
-     * Requests the game that the menus asked for. The game of the launch options loads with their setup, as it does without its briefing.
+     * Requests the game that the menus requested. The game of the launch options loads with their setup, as it does without its briefing.
      *
      * @param request the request of the menus
      */
@@ -148,7 +148,7 @@ final class GameRequests {
     }
 
     /**
-     * Forgets the request of the played game, which ended.
+     * Clears the request of the played game, which ended.
      */
     void clearPlayed() {
         this.played = null;

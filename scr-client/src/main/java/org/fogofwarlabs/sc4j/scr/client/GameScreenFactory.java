@@ -122,7 +122,8 @@ final class GameScreenFactory {
              */
             @Override
             public boolean isScrollPaused() {
-                ConsoleLayout layout = GameScreenFactory.this.games.findConsoleView() == null ? null : GameScreenFactory.this.games.requireConsoleView().getLayout();
+                ConsoleView console = GameScreenFactory.this.games.findConsoleView();
+                ConsoleLayout layout = console == null ? null : console.getLayout();
 
                 return layout == null || GameScreenFactory.this.capture.isPointerConfined();
             }

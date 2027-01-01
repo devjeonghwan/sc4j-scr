@@ -20,6 +20,16 @@ import java.nio.file.Path;
 final class GameRequestsTest {
     private static final @NotNull String PLAYER_NAME = "Tester";
 
+    private static @Nullable String findPendingName(@NotNull GameRequests requests) {
+        PendingGame pending = requests.findPending();
+
+        return pending == null ? null : pending.getName();
+    }
+
+    private static @NotNull LocalFile createFile(@NotNull String name) {
+        return LocalFile.of(Path.of(name).toAbsolutePath());
+    }
+
     private ScrClientScenario scenario;
 
     @BeforeEach
@@ -34,16 +44,6 @@ final class GameRequestsTest {
 
     private @NotNull GameRequests createRequests(@NotNull String @NotNull ... arguments) throws SettingValuesException {
         return new GameRequests(this.scenario.getClient(), ClientLaunchScenario.createOptions(arguments));
-    }
-
-    private static @Nullable String findPendingName(@NotNull GameRequests requests) {
-        PendingGame pending = requests.findPending();
-
-        return pending == null ? null : pending.getName();
-    }
-
-    private static @NotNull LocalFile createFile(@NotNull String name) {
-        return LocalFile.of(Path.of(name).toAbsolutePath());
     }
 
     @Test

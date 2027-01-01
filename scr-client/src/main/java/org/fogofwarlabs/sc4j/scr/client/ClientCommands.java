@@ -203,7 +203,7 @@ final class ClientCommands {
     }
 
     /**
-     * Captures the drawn loading frame if {@code /graphics <quality> <file>} asked for the first one of its load.
+     * Captures the drawn loading frame if {@code /graphics <quality> <file>} requested the first one of its load.
      */
     void captureLoadingFrame() {
         LocalFile file = this.loadingShot;

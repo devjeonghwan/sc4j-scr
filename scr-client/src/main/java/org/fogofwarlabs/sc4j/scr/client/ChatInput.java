@@ -102,7 +102,7 @@ final class ChatInput {
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @return {@code true} if the line took the key, {@code false} otherwise
+     * @return {@code true} if the line accepted the key, {@code false} otherwise
      */
     boolean pressKey(@NotNull Key key, int modifiers) {
         if (!this.prompt.isOpen()) {

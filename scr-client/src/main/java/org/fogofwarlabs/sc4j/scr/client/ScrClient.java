@@ -524,9 +524,9 @@ final class ScrClient {
      * Finishes a run whose frame loop ended normally: saves the live game's replay and reports the automatic playback's end.
      */
     void finishRun() {
-        this.replayWriter.saveAtEnd(this.games.findSession());
-
         ClientSession finished = this.games.findSession();
+
+        this.replayWriter.saveAtEnd(finished);
 
         if (this.runPacing.isPlaybackStarted() && finished != null) {
             if (finished.isFinished() || finished.getFailureBoundary() != null) {
@@ -549,7 +549,7 @@ final class ScrClient {
     private void close() {
         this.cursor.restoreSpeed();
 
-        // An exception out of the frame loop ends the running game too: write its replay before the session goes.
+        // An exception out of the frame loop ends the running game too: write its replay before the session closes.
         try {
             this.replayWriter.saveAtEnd(this.games.findSession());
         } catch (RuntimeException exception) {
@@ -557,7 +557,7 @@ final class ScrClient {
         }
 
         // A failing step is logged and the later steps still run. The session of a network game leaves over the network of the menus, which
-        // therefore closes after it; the GL objects go before the windows and the host.
+        // therefore closes after it; the GL objects are released before the windows and the host.
         IgnoreException.execute(
                 this::removeClientListeners,
                 this::endProfile,
@@ -752,5 +752,4 @@ final class ScrClient {
             this.graphics.prepareLoading(loading);
         }
     }
-
 }
