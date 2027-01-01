@@ -310,13 +310,12 @@ final class ScrGameStartSourceTest {
         ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(LocalFolder.of(hostFolder)), LocalFolder.of(hostFolder)),
                                              FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
-        ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(LocalFile.of(mapFile)), table);
         GameNetwork<NetworkAddress> network = this.open(authenticated);
         LobbyHost<NetworkAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
-                                                          maps, rules, room, HOST_NAME, "");
+                                                          maps, new ScrRoomRules(table, ""), room, HOST_NAME, "");
 
-        return this.add(lobby, network, EngineGameRoom.createHost(lobby, () -> this.millis, rules, () -> SEED));
+        return this.add(lobby, network, EngineGameRoom.createHost(lobby, () -> this.millis, table, () -> SEED));
     }
 
     private @NotNull Machine join(@NotNull Path folder, @NotNull Machine host, @NotNull String name, boolean authenticated) throws IOException {

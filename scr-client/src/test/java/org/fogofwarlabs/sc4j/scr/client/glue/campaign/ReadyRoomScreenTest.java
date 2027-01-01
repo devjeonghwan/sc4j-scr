@@ -68,7 +68,7 @@ final class ReadyRoomScreenTest {
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE));
             Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            int localPlayer = ReadyRoomScreen.readPlayers(scenario, players);
+            int localPlayer = ReadyRoomScreen.readPlayers(scenario, 0, players);
             BriefingSession session = BriefingSession.create(scenario,
                                                              UnitsDat.createTypeTable(units),
                                                              players, localPlayer,
@@ -115,7 +115,7 @@ final class ReadyRoomScreenTest {
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE));
             Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            int localPlayer = ReadyRoomScreen.readPlayers(scenario, players);
+            int localPlayer = ReadyRoomScreen.readPlayers(scenario, 0, players);
             BriefingSession session = BriefingSession.create(scenario,
                                                              UnitsDat.createTypeTable(units),
                                                              players, localPlayer,

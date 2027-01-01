@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,7 +19,7 @@ import java.util.Arrays;
  * throws {@link UnsupportedOperationException}. The other bytes (game name, map size, map name, ...) keep what EUD writes.
  * <p>
  * The present player count, the created or joined game byte and the game name, which holds the local human of a network game, follow the
- * machine: the machine state hash holds them ({@link #computeMachineStateHash}), the state hash the other bytes.
+ * machine: the full state hash holds them, the shared one only the other bytes.
  */
 public final class ClassicGameInfoRegion implements ClassicRegion {
     /**
@@ -59,14 +60,9 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     private static final int GAME_NAME = ReplayHeaderBuilder.GAME_NAME_OFFSET - HEADER_OFFSET;
 
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
 
     /**
-     * Tells whether a byte of the block follows the machine.
+     * Returns whether a byte of the block follows the machine.
      *
      * @param offset the byte offset, below {@link #SIZE}
      * @return {@code true} if the byte is the present player count, the created or joined game byte or a game name byte, {@code false} otherwise
@@ -140,50 +136,21 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the block's bytes that do not follow the machine.
+     * Mixes the block's bytes. The present player count, the created or joined game byte and the game name bytes follow the machine
+     * ({@link #isMachineOffset}), so only the full pass mixes them.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.computeBytesHash(StateScope.SHARED);
-    }
-
-    /**
-     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
-     * <p>
-     * Adds the present player count, the created or joined game byte and the game name bytes.
-     *
-     * @param hash the hash so far
-     * @return the hash with the region's machine state mixed in
-     */
-    @Override
-    public int computeMachineStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.computeBytesHash(StateScope.MACHINE);
-    }
-
-    /**
-     * Computes the hash of the block's bytes of a scope: the bytes that follow the machine ({@link #isMachineOffset}) are of the machine's
-     * scope, the others of the shared one.
-     *
-     * @param scope the scope of the bytes, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
-     * @return the hash of the bytes
-     */
-    private int computeBytesHash(@NotNull StateScope scope) {
-        boolean machineState = scope == StateScope.MACHINE;
-        int state = 1;
-
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (int offset = 0; offset < this.bytes.length; offset++) {
-            if (isMachineOffset(offset) == machineState) {
-                state = HASH_MULTIPLIER * state + this.bytes[offset];
+            if (scope == StateScope.MACHINE || !isMachineOffset(offset)) {
+                hash.mix(this.bytes[offset]);
             }
         }
-
-        return state;
     }
 
     /**

@@ -397,7 +397,7 @@ final class LanTeamMeleeGameTest {
 
             for (int index = 0; index < players; index++) {
                 Assertions.assertEquals(FRAMES, runtimes.get(index).getGame().getCurrentFrame());
-                Assertions.assertEquals(0, games.get(index).getSyncMismatches());
+                Assertions.assertEquals(0, games.get(index).getNetworkEvents().getDesyncCount());
             }
 
             // Every human selects in its own slot; a teammate's selection marks its units with the dashed team circle count

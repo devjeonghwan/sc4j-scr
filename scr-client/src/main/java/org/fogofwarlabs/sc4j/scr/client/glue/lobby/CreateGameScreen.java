@@ -66,9 +66,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * The message keys for a network that cannot be opened, a game that cannot be created and a map that cannot be read or has no start slots.
      */
-    static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
-    static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
-    static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
+    private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
+    private static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
+    private static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
 
     /**
      * The height of a drop-down's control: the local network's create game drop-downs ({@code gluCreat} {@code 17}, {@code 18}: {@code 172}

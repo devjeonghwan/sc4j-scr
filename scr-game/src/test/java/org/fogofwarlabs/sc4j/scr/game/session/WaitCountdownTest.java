@@ -75,6 +75,22 @@ final class WaitCountdownTest {
     }
 
     @Test
+    void reset_should_close_the_dialog_and_start_the_next_one_at_the_full_count() {
+        WaitCountdown countdown = new WaitCountdown(SECONDS, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS);
+
+        countdown.advance(0L);
+        countdown.advance(STEP_MILLIS + 1L);
+
+        Assertions.assertEquals(SECONDS - 1, countdown.getCount());
+
+        countdown.reset();
+
+        Assertions.assertFalse(countdown.isOpen());
+        Assertions.assertTrue(countdown.advance(STEP_MILLIS + 2L));
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+    }
+
+    @Test
     void advance_should_continue_below_the_last_count_within_the_resume_time() {
         WaitCountdown countdown = new WaitCountdown(SECONDS, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS);
 

@@ -23,7 +23,7 @@ import java.util.List;
  */
 final class PendingGameTest {
     private static final @NotNull String PLAYER_NAME = "player";
-    private static final @NotNull String MISSION = "bw-terran-1";
+    private static final @NotNull String MISSION_NAME = "campaign-1";
     private static final @NotNull String MAP_EXTENSION = ".scm";
 
     private static @NotNull GlueGameRequest createSavedGame(@NotNull LocalFile file) {
@@ -53,8 +53,8 @@ final class PendingGameTest {
 
         replaceMapPath(saved, mapPath);
 
-        PendingGame game = PendingGame.ofFile(saved);
-        List<LocalFile> files = game.findFiles(createSavedGame(saved), access.getFiles());
+        PendingGame game = PendingGame.ofRequest(createSavedGame(saved));
+        List<LocalFile> files = game.findFiles(access.getFiles());
 
         Assertions.assertEquals("game.snx", game.getName());
         Assertions.assertEquals(List.of(saved, LocalFile.of(Path.of(mapPath))), files);
@@ -80,16 +80,16 @@ final class PendingGameTest {
 
         LocalFile saved = access.getFiles().getFile("game.snx");
 
-        Assertions.assertEquals(List.of(saved), PendingGame.ofFile(saved).findFiles(createSavedGame(saved), access.getFiles()));
-        Assertions.assertEquals(List.of(saved), PendingGame.ofFile(saved).findFiles(null, access.getFiles()));
+        Assertions.assertEquals(List.of(saved), PendingGame.ofRequest(createSavedGame(saved)).findFiles(access.getFiles()));
+        Assertions.assertEquals(List.of(saved), PendingGame.ofFile(saved).findFiles(access.getFiles()));
     }
 
     @Test
     void find_files_should_be_empty_for_a_campaign_mission(@TempDir @NotNull Path storage) {
-        PendingGame game = PendingGame.ofMission(MISSION);
+        PendingGame game = PendingGame.ofRequest(GlueGameRequest.createCampaign(PLAYER_NAME, true, 1));
 
-        Assertions.assertEquals(MISSION, game.getName());
+        Assertions.assertEquals(MISSION_NAME, game.getName());
         Assertions.assertNull(game.findFile());
-        Assertions.assertEquals(List.of(), game.findFiles(null, TestModAccess.createAsking(storage).getFiles()));
+        Assertions.assertEquals(List.of(), game.findFiles(TestModAccess.createAsking(storage).getFiles()));
     }
 }

@@ -5,7 +5,6 @@
  * "unsupported". The details of "unsupported" and "error" are `phase` ("load", "start" or "tick") and, if it is known, `boundary`, the step of the
  * game that failed. The details of "stalled" are these, `milliseconds`, `player`, the slot of the player whose triggers or computer script ran,
  * and for triggers `address`, the address of the conditions of the next trigger. If the triggers form a cycle, that trigger is one of the cycle.
- * The detail of "finished" is `ticks`, the number of ticks that the replay ran.
  */
 
 /**

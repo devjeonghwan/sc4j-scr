@@ -56,11 +56,13 @@ public final class ScrSimulationPlugins {
 
 
     /**
-     * Calls {@link ScrSimulationPlugin#onFrameStarted()} of every plugin.
+     * Calls {@link ScrSimulationPlugin#onFrameStarted} of every plugin with the current frame of the game.
      */
     public void startFrame() {
+        int frame = this.game.getCurrentFrame();
+
         for (ScrSimulationPlugin plugin : this.plugins) {
-            plugin.onFrameStarted();
+            plugin.onFrameStarted(frame);
         }
     }
 
@@ -136,7 +138,7 @@ public final class ScrSimulationPlugins {
     }
 
     /**
-     * Offers an order issued to a unit ({@link OrderDecision}) and reports it ({@link OrderIssuedEvent}) unless it is rejected. The Die order and
+     * Offers an order issued to a unit ({@link OrderDecision}) and reports it ({@link OrderIssuedEvent}) unless it is cancelled. The Die order and
      * the orders of a turret are reported without a decision.
      *
      * @param unit               the receiving unit
@@ -172,7 +174,7 @@ public final class ScrSimulationPlugins {
             this.offerOrder(decision);
         }
 
-        if (!decision.isRejected() && !turret) {
+        if (!decision.isCancelled() && !turret) {
             this.report(new OrderIssuedEvent(captured,
                                              decision.getOrderId(),
                                              this.captureNullable(decision.getTargetUnit()),
@@ -261,68 +263,6 @@ public final class ScrSimulationPlugins {
         }
 
         return decided;
-    }
-
-
-    /**
-     * Adjusts the maximum range of a unit's weapon through every plugin ({@link ScrSimulationPlugin#adjustWeaponRange}).
-     *
-     * @param unit   the attacking unit or turret
-     * @param weapon the weapons.dat entry
-     * @param range  the range in pixels after the native bonuses
-     * @return the adjusted range in pixels
-     */
-    public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            range = plugin.adjustWeaponRange(unit, weapon, range);
-        }
-
-        return range;
-    }
-
-    /**
-     * Adjusts a movement speed of a unit through every plugin ({@link ScrSimulationPlugin#adjustMovementSpeed}).
-     *
-     * @param unit  the unit
-     * @param speed the speed after the speed modifiers in {@code 1/256} pixels per frame
-     * @return the adjusted speed
-     */
-    public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            speed = plugin.adjustMovementSpeed(unit, speed);
-        }
-
-        return speed;
-    }
-
-    /**
-     * Adjusts the acceleration of a unit through every plugin ({@link ScrSimulationPlugin#adjustAcceleration}).
-     *
-     * @param unit         the unit
-     * @param acceleration the acceleration after the speed modifiers
-     * @return the adjusted acceleration
-     */
-    public int adjustAcceleration(@NotNull Unit unit, int acceleration) {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            acceleration = plugin.adjustAcceleration(unit, acceleration);
-        }
-
-        return acceleration;
-    }
-
-    /**
-     * Adjusts the maximum hit points of a unit through every plugin ({@link ScrSimulationPlugin#adjustMaximumHitPoints}).
-     *
-     * @param unit             the unit
-     * @param maximumHitPoints the {@code units.dat} hit points of the unit's type in {@code 1/256} points
-     * @return the adjusted maximum hit points
-     */
-    public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
-        for (ScrSimulationPlugin plugin : this.plugins) {
-            maximumHitPoints = plugin.adjustMaximumHitPoints(unit, maximumHitPoints);
-        }
-
-        return maximumHitPoints;
     }
 
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -204,6 +205,11 @@ public interface ScrRoomClient extends AutoCloseable {
     ProviderSession.@Nullable JoinState getJoinFailure();
 
     /**
+     * @return why the host refused the join, or {@code null} without a refused join or a reason of the host
+     */
+    @Nullable JoinRefusal getJoinRefusal();
+
+    /**
      * @return the room of the hosted or joined game, or {@code null} outside a room
      */
     @Nullable ScrGameRoom getRoom();
@@ -296,7 +302,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param map      the map
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException;
 
@@ -308,7 +315,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @param port     the game port
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 
@@ -324,10 +332,11 @@ public interface ScrRoomClient extends AutoCloseable {
     void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException;
 
     /**
-     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails.
+     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails. On the local network the client uses
+     * the game port, or a free port if the game port cannot be opened.
      *
      * @param game the listed game
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException if no port can be opened
      */
     void join(@NotNull ListedGame game) throws IOException;
 

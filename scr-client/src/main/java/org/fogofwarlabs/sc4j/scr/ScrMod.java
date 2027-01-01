@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.BuildInfo;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
@@ -55,8 +56,9 @@ import java.util.Locale;
  * of all games of the run ({@link GameData#getMemoryLayout()}).
  * <p>
  * The client shows map texts and the texts of other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
- * The game and simulation extensions of the mod's jar are called when the run opens, when its client starts and when it closes
- * ({@link ScrExtensionRunUtils}).
+ * The simulation extensions of the mod's jar extend the game definition after the content is registered
+ * ({@link ScrSimulationExtensionUtils#extendDefinition}). The game and simulation extensions are called when the run opens, when its client starts
+ * and when it closes ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -151,6 +153,7 @@ public final class ScrMod implements Mod {
 
         Game.register(registration.getGameDefinition());
         data.registerContent(registration.getGameDefinition());
+        ScrSimulationExtensionUtils.extendDefinition(registration.getGameDefinition());
 
         registration.registerPlaybackGames(definition -> {
             data.setGameDefinition(definition);
@@ -190,9 +193,9 @@ public final class ScrMod implements Mod {
      * @implSpec Reads the {@code .build.info} of the installation and refuses every build other than {@value #SUPPORTED_BUILD}; then opens the
      *         installation and its data, adds the installation's build version to the identity, registers the installation's resource provider,
      *         the client scene with the text presenter of the mod's client extensions, the client's options ({@link ScrOptions}), the SC:R
-     *         simulation and the content of the installation's data, the playback games, the native replay format and the native save format
-     *         of each {@link SaveGameKind}; then calls the game and the simulation extensions with the opened run. The installation is closed
-     *         again if the registration or an extension fails.
+     *         simulation and the content of the installation's data, extended by the simulation extensions, the playback games, the native
+     *         replay format and the native save format of each {@link SaveGameKind}; then calls the game and the simulation extensions with the
+     *         opened run. The installation is closed again if the registration or an extension fails.
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {

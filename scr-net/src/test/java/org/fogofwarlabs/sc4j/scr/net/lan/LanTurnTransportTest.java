@@ -410,6 +410,32 @@ final class LanTurnTransportTest {
 
 
     @Test
+    void cleared_wait_opens_the_dialog_after_the_full_delay_with_the_full_countdown() {
+        this.joinClients();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+
+        this.waitForSilentJoiners(transport, List.of(this.joiner));
+        transport.clear();
+
+        Assertions.assertFalse(transport.isWaiting());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+
+        // Each clear starts the delay again.
+        this.now += WAIT_DELAY_MILLISECONDS;
+        transport.clear();
+        this.now += WAIT_DELAY_MILLISECONDS - 1;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+
+        this.now += 1;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
+    }
+
+    @Test
     void silent_peer_is_waited_for_then_dropped_and_leaves_the_game() {
         this.joinClients();
 

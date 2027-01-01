@@ -9,13 +9,18 @@ import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -76,6 +81,10 @@ public final class MinimapImage {
      */
     private static final int PLACEMENT_SIZE_MASK = 0xFF;
     /**
+     * The divisor of a placement box size that gives the distance from the building position to the box's first edge.
+     */
+    private static final int PLACEMENT_CENTER_DIVISOR = 2;
+    /**
      * The offset of a texel center from its corner, in texels.
      */
     private static final float TEXEL_CENTER = 0.5f;
@@ -118,10 +127,6 @@ public final class MinimapImage {
      * The renderer's dot border colour: opaque black.
      */
     private static final int DOT_BORDER = 0xFF000000;
-    /**
-     * The colour of preview dots of other owners.
-     */
-    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
      * Weighted pixels of sampler {@code 2}: the pixel and weight pairs of the sampled minitile.
@@ -139,6 +144,10 @@ public final class MinimapImage {
     private static final @NotNull NearestColor RESOURCE_COLOR = NearestColor.CYAN;
     private static final @NotNull NearestColor ALLY_COLOR = NearestColor.YELLOW;
     private static final @NotNull NearestColor ENEMY_COLOR = NearestColor.RED;
+    /**
+     * The colour of preview dots of other owners.
+     */
+    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
      * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
@@ -193,6 +202,47 @@ public final class MinimapImage {
     }
 
     /**
+     * Tests whether the players of a replay or observer view have not explored some tile of a remembered building's placement box. A revealed map
+     * has no unexplored tile, and tiles outside the map do not count.
+     *
+     * @param map    the map with tile flags
+     * @param units  the unit type definitions
+     * @param type   the unit type of the remembered building
+     * @param sprite the image of the remembered building
+     * @param vision the vision of the local view
+     * @return {@code true} if a placement-box tile is unexplored, {@code false} otherwise
+     */
+    private static boolean hasUnexploredTile(@NotNull GameMap map,
+                                             @NotNull ScrUnitTypeView units,
+                                             int type,
+                                             @NotNull Sprite sprite,
+                                             @NotNull LocalVision vision) {
+        if (vision.isRevealed()) {
+            return false;
+        }
+
+        int viewMask = vision.getViewMask();
+        int width = (short) units.getPlacementWidth(type);
+        int height = (short) units.getPlacementHeight(type);
+        int left = ((short) sprite.getX() - width / PLACEMENT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
+        int top = ((short) sprite.getY() - height / PLACEMENT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
+        int right = Math.min(map.getWidth(), left + (width + TerrainTileset.TILE_SIZE - 1) / TerrainTileset.TILE_SIZE);
+        int bottom = Math.min(map.getHeight(), top + (height + TerrainTileset.TILE_SIZE - 1) / TerrainTileset.TILE_SIZE);
+
+        for (int row = Math.max(0, top); row < bottom; row++) {
+            for (int column = Math.max(0, left); column < right; column++) {
+                int notExplored = map.getTileFlags(row * map.getWidth() + column) >>> MapTileFlags.NOT_EXPLORED_SHIFT;
+
+                if ((~notExplored & viewMask) == 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Creates a {@link MinimapImage} instance of the layered game minimap, transferring compatible terrain and dot buffers from the previous image.
      * Live units are drawn before remembered buildings.
      *
@@ -203,7 +253,7 @@ public final class MinimapImage {
      * @return the created {@link MinimapImage} instance
      */
     public static @NotNull MinimapImage build(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int localPlayer, boolean showTerrain) {
-        return build(view, assets, localPlayer, showTerrain, List.of(), PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
+        return build(view, assets, localPlayer, showTerrain, PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
     }
 
     /**
@@ -214,7 +264,6 @@ public final class MinimapImage {
      * @param assets      the tileset interface assets
      * @param localPlayer the local player, whose own units a game draws last
      * @param showTerrain whether terrain and fog are drawn
-     * @param ghosts      the remembered buildings that are not currently seen
      * @param colorMode   the player colour mode ({@link PlayerColorMode#getMode})
      * @param blinks      the blinking units by pool slot: a count and a palette index; each dot pass decrements the count and removes finished entries
      * @param blinkPhase  whether the {@code 200} ms blink phase is on
@@ -225,7 +274,6 @@ public final class MinimapImage {
                                               @NotNull InterfaceAssets assets,
                                               int localPlayer,
                                               boolean showTerrain,
-                                              @NotNull List<RememberedBuildings.Ghost> ghosts,
                                               int colorMode,
                                               @NotNull Map<Integer, int[]> blinks, boolean blinkPhase,
                                               @Nullable MinimapImage previous) {
@@ -282,10 +330,10 @@ public final class MinimapImage {
             image.fogLayer = fog;
         } else if (sameCanvas && previous.terrainLayer != null && previous.terrainAssets == assets) {
             // Tab hides the terrain layers without dropping them.
-            image.terrainLayer    = previous.terrainLayer;
-            image.baseTiles       = previous.baseTiles;
-            image.liveTiles       = previous.liveTiles;
-            image.terrainAssets   = previous.terrainAssets;
+            image.terrainLayer  = previous.terrainLayer;
+            image.baseTiles     = previous.baseTiles;
+            image.liveTiles     = previous.liveTiles;
+            image.terrainAssets = previous.terrainAssets;
 
             image.terrainPalette       = previous.terrainPalette;
             image.terrainPaletteChange = previous.terrainPaletteChange;
@@ -300,7 +348,7 @@ public final class MinimapImage {
         image.terrainShown = showTerrain;
 
         image.drawDots(view, assets, vision, localPlayer);
-        image.drawGhosts(view, assets, vision, ghosts);
+        image.drawRememberedBuildings(view, assets, vision);
 
         return image;
     }
@@ -509,6 +557,7 @@ public final class MinimapImage {
         rgba[offset + OverlayPass.RGBA_BLUE]  = (byte) color;
         rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) (color >>> ALPHA_SHIFT);
     }
+
 
     private final int mapWidth;
     private final int mapHeight;
@@ -1142,7 +1191,7 @@ public final class MinimapImage {
             int dotColor;
 
             if (localBlock) {
-                // The local player's own units: nearest RGB(0,227,43); a blinking unit takes its blink colour in the on phase.
+                // The local player's own units; a blinking unit takes its blink colour in the on phase.
                 dotColor = this.ownUnitColor;
 
                 int[] blink = this.blinks.get(index);
@@ -1157,7 +1206,7 @@ public final class MinimapImage {
                     }
                 }
             } else if (owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS && (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
-                // Neutral mineral fields and geysers: nearest RGB(0,255,255).
+                // Neutral mineral fields and geysers.
                 dotColor = this.resourceColor;
             } else {
                 if (!ownerColorKnown) {
@@ -1173,41 +1222,49 @@ public final class MinimapImage {
     }
 
     /**
-     * Draws eligible remembered buildings after the live unit pass.
+     * Draws the remembered buildings after the live unit pass: the entries of {@link GameFrame#getSecondarySpriteEffects} in list order, so a later
+     * entry covers an earlier one. A Vespene Geyser or mineral field image takes the resource colour, any other image the colour of its owner.
+     * <p>
+     * A replay view leaves out a building with a placement-box tile its players have not explored; an observer view does so for a building that is no
+     * resource.
      *
      * @param view   the game view
      * @param assets the tileset interface assets
      * @param vision the vision of the local view
-     * @param ghosts the unseen remembered buildings
      * @throws NullPointerException if the world was built without game data
      */
-    private void drawGhosts(@NotNull ScrGameView view,
-                            @NotNull InterfaceAssets assets,
-                            @NotNull LocalVision vision,
-                            @NotNull List<RememberedBuildings.Ghost> ghosts) {
-        ScrUnitTypeView units = view.requireGameData().getUnitTypes();
-        boolean replay = vision.isReplayOrObserver();
+    private void drawRememberedBuildings(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @NotNull LocalVision vision) {
+        GameFrame frame = view.getGameFrame();
 
-        for (RememberedBuildings.Ghost ghost : ghosts) {
-            int type = ghost.getType();
+        if (frame == null) {
+            return;
+        }
+
+        ScrUnitTypeView units = view.requireGameData().getUnitTypes();
+        SpriteEffectPool remembered = frame.getSecondarySpriteEffects();
+        boolean replay = vision.isReplayOrObserver();
+        boolean observer = vision.isObserver();
+
+        for (int index = remembered.getFirstActiveIndex(); index >= 0; index = remembered.getNextIndex(index)) {
+            SpriteEffect entry = remembered.getSpriteEffect(index);
+            Sprite sprite = entry.getSprite();
+            int type = entry.getRememberedUnitTypeId();
 
             if (type >= ScrUnitIds.SPECIAL_FLOOR_MISSILE_TRAP && type <= ScrUnitIds.SPECIAL_RIGHT_WALL_FLAME_TRAP) {
                 continue;
             }
 
-            if (replay && RememberedBuildings.hasUnexploredTile(view.getMap(), units, ghost, vision.getViewMask())) {
+            int spriteType = sprite.getSpriteTypeId();
+            boolean resource = spriteType == SpriteIds.VESPENE_GEYSER ||
+                               spriteType >= SpriteIds.MINERAL_FIELD_TYPE1 && spriteType <= SpriteIds.MINERAL_FIELD_TYPE3;
+
+            if (replay && !(observer && resource) && hasUnexploredTile(view.getMap(), units, type, sprite, vision)) {
                 continue;
             }
 
-            int color;
+            int color = resource ? this.resourceColor : this.getOwnerColor(view, assets, sprite.getOwner(), replay);
 
-            if (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
-                color = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
-            } else {
-                color = this.getOwnerColor(view, assets, ghost.getOwner(), replay);
-            }
-
-            this.drawRectangle(ghost.getX(), ghost.getY(), units, type, true, color);
+            this.drawRectangle(sprite.getX(), sprite.getY(), units, type, true, color);
         }
     }
 

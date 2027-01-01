@@ -1,45 +1,37 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
-import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.function.Supplier;
-
 /**
- * Determines which clock the games of a run follow, when their playback starts and what ends the run. The games of a normal run follow the host
- * time. In a controlled run ({@code --control}) they follow the client time, which the control holds and advances.
+ * Determines which clock the games of a run follow, when their playback starts and whether it ends the run. The games of a normal run follow the
+ * host time. In a controlled run ({@code --control}) they follow the client time, which the control holds and advances.
  */
 final class RunPacing {
-    private final boolean hidden;
     private final boolean controlled;
 
-    private final @NotNull Supplier<@NotNull SceneClient> client;
+    private final @NotNull SceneClient client;
+
+    /**
+     * Whether the options of the run started the playback ({@code --play}).
+     */
+    private boolean playbackStarted;
 
     /**
      * Creates a {@link RunPacing} instance.
      *
      * @param options the options of the run
-     * @param client  returns the engine client; it is called only after the engine client is open
+     * @param client  the engine client
      */
-    RunPacing(@NotNull ClientOptions options, @NotNull Supplier<@NotNull SceneClient> client) {
-        this.hidden     = options.isHidden();
+    RunPacing(@NotNull ClientOptions options, @NotNull SceneClient client) {
         this.controlled = options.isControlled();
 
         this.client = client;
-    }
 
-    /**
-     * @return {@code true} if the client time is held by a control ({@link GameStage#isClockHeld()}), {@code false} otherwise
-     */
-    boolean isClockHeld() {
-        ClientControl control = this.client.get().findControl();
-
-        return control != null && control.getStage().isClockHeld();
+        this.playbackStarted = false;
     }
 
     /**
@@ -57,17 +49,24 @@ final class RunPacing {
     }
 
     /**
-     * @return {@code true} if the run ends when a playback that the options started stops, {@code false} otherwise
+     * @return {@code true} if the options of the run started a playback, {@code false} otherwise
      */
-    boolean isEndingWithPlayback() {
-        return !this.controlled;
+    boolean isPlaybackStarted() {
+        return this.playbackStarted;
     }
 
     /**
-     * @return {@code true} if the run is hidden and has neither an input script nor a control, so it ends with its game, {@code false} otherwise
+     * @return {@code true} if the run ends when its playback stops, because the options started the playback, {@code false} otherwise
      */
-    boolean isEndingWithGame() {
-        return this.hidden && !this.controlled && !this.client.get().isInputScripted();
+    boolean isEndingWithPlayback() {
+        return this.playbackStarted && !this.controlled;
+    }
+
+    /**
+     * Marks that the options of the run started a playback.
+     */
+    void markPlaybackStarted() {
+        this.playbackStarted = true;
     }
 
 
@@ -78,13 +77,11 @@ final class RunPacing {
      * @return the host tick clock
      */
     @NotNull HostTickClock createTickClock() {
-        SceneClient current = this.client.get();
-
         if (this.controlled) {
-            return () -> (int) current.getTime();
+            return () -> (int) this.client.getTime();
         }
 
-        HostTickClock tickClock = current.getPlatform().getExtras().findTickClock();
+        HostTickClock tickClock = this.client.getPlatform().getExtras().findTickClock();
 
         return tickClock != null ? tickClock : new MonotonicHostTickClock();
     }

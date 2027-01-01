@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -14,18 +15,13 @@ import java.io.IOException;
  * status panel shows the selected unit with the draw function of its type.
  * <p>
  * A game starts with the default table. Only the EUD emulation changes it, and its region writes the table in the state hash and the state
- * snapshot ({@link #computeStateHash}, {@link #writeSnapshot}).
+ * snapshot ({@link #contributeStateHash}, {@link #writeSnapshot}).
  */
 public final class HostStatusTable implements SnapshotContributor {
     /**
      * The number of rows, one for each unit type.
      */
     public static final int ROW_COUNT = ScrUnitIds.NONE;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Returns the unit ID of a row of the default table: the unit type of the row, except for eight rows with ID {@code 0}.
@@ -102,12 +98,10 @@ public final class HostStatusTable implements SnapshotContributor {
         };
     }
 
-    private static int computeHash(int hash, @NotNull StatusFunction @NotNull [] functions) {
+    private static void contributeFunctionHash(@NotNull StateHash hash, @NotNull StatusFunction @NotNull [] functions) {
         for (StatusFunction function : functions) {
-            hash = HASH_MULTIPLIER * hash + function.getClassicAddress();
+            hash.mix(function.getClassicAddress());
         }
-
-        return hash;
     }
 
     private static void writeFunctions(@NotNull StateSnapshotWriter writer, @NotNull StatusFunction @NotNull [] functions) {
@@ -146,17 +140,6 @@ public final class HostStatusTable implements SnapshotContributor {
     }
 
     /**
-     * Restores the default table.
-     */
-    public void reset() {
-        for (int row = 0; row < ROW_COUNT; row++) {
-            this.unitIds[row]        = getDefaultUnitId(row);
-            this.checkFunctions[row] = getDefaultCheckFunction(row);
-            this.drawFunctions[row]  = getDefaultDrawFunction(row);
-        }
-    }
-
-    /**
      * Returns the unit ID a row holds. The status panel does not read it.
      *
      * @param row the unit type of the row, below {@link #ROW_COUNT}
@@ -177,7 +160,7 @@ public final class HostStatusTable implements SnapshotContributor {
     }
 
     /**
-     * Returns the check function of a row. The status panel does not read it, since it draws the selected unit again in every frame.
+     * Returns the check function of a row. The status panel does not read it.
      *
      * @param row the unit type of the row, below {@link #ROW_COUNT}
      * @return the check function
@@ -218,17 +201,26 @@ public final class HostStatusTable implements SnapshotContributor {
 
 
     /**
-     * Adds the table to a diagnostic hash.
-     *
-     * @param hash the hash so far
-     * @return the hash with the table mixed in
+     * Restores the default table.
      */
-    public int computeStateHash(int hash) {
-        for (int unitId : this.unitIds) {
-            hash = HASH_MULTIPLIER * hash + unitId;
+    public void reset() {
+        for (int row = 0; row < ROW_COUNT; row++) {
+            this.unitIds[row]        = getDefaultUnitId(row);
+            this.checkFunctions[row] = getDefaultCheckFunction(row);
+            this.drawFunctions[row]  = getDefaultDrawFunction(row);
         }
+    }
 
-        return computeHash(computeHash(hash, this.checkFunctions), this.drawFunctions);
+    /**
+     * Mixes the table into the state hash.
+     *
+     * @param hash the hash being computed
+     */
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixArray(this.unitIds);
+
+        contributeFunctionHash(hash, this.checkFunctions);
+        contributeFunctionHash(hash, this.drawFunctions);
     }
 
     /**

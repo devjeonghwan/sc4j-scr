@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -16,7 +18,6 @@ import java.util.List;
 final class RemasteredAddressSpaceTest {
     private static final int VALUE = 0x01020304;
     private static final int BYTE_VALUE = 0xAB;
-    private static final int SEED_HASH = 17;
     private static final int REGION_SIZE = 8;
 
     /**
@@ -80,6 +81,7 @@ final class RemasteredAddressSpaceTest {
         return new RemasteredAddressSpace(layout, List.of());
     }
 
+
     @ParameterizedTest
     @EnumSource(MemoryLayout.class)
     void the_zeroed_data_outside_the_trigger_globals_is_storage(@NotNull MemoryLayout layout) {
@@ -121,7 +123,9 @@ final class RemasteredAddressSpaceTest {
 
         stored.writeDword(address + REGION_SIZE, VALUE);
 
-        Assertions.assertEquals(stored.computeStateHash(SEED_HASH), space.computeStateHash(SEED_HASH), "The region's own bytes are not hashed.");
+        Assertions.assertEquals(StateHashTestUtils.compute(stored::contributeStateHash),
+                                StateHashTestUtils.compute(space::contributeStateHash),
+                                "The region's own bytes are not hashed.");
     }
 
     @Test
@@ -139,23 +143,23 @@ final class RemasteredAddressSpaceTest {
         RemasteredAddressSpace space = createSpace(layout);
         long address = layout.getZeroedDataAddress();
 
-        Assertions.assertEquals(SEED_HASH, space.computeStateHash(SEED_HASH));
+        Assertions.assertEquals(StateHash.OFFSET_BASIS, StateHashTestUtils.compute(space::contributeStateHash));
 
         space.writeDword(address, VALUE);
 
-        int changed = space.computeStateHash(SEED_HASH);
+        long changed = StateHashTestUtils.compute(space::contributeStateHash);
 
         Assertions.assertTrue(space.hasStoredChanges());
-        Assertions.assertNotEquals(SEED_HASH, changed);
+        Assertions.assertNotEquals(StateHash.OFFSET_BASIS, changed);
 
         space.writeDword(address, VALUE + 1);
 
-        Assertions.assertNotEquals(changed, space.computeStateHash(SEED_HASH));
+        Assertions.assertNotEquals(changed, StateHashTestUtils.compute(space::contributeStateHash));
 
         space.writeDword(address, layout.getStartDword(address));
 
         Assertions.assertFalse(space.hasStoredChanges());
-        Assertions.assertEquals(SEED_HASH, space.computeStateHash(SEED_HASH));
+        Assertions.assertEquals(StateHash.OFFSET_BASIS, StateHashTestUtils.compute(space::contributeStateHash));
     }
 
     @ParameterizedTest
@@ -172,7 +176,7 @@ final class RemasteredAddressSpaceTest {
 
         Assertions.assertEquals(VALUE, target.readDword(address));
         Assertions.assertEquals(0, target.readDword(address + Integer.BYTES));
-        Assertions.assertEquals(source.computeStateHash(SEED_HASH), target.computeStateHash(SEED_HASH));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash), StateHashTestUtils.compute(target::contributeStateHash));
 
         SystemSnapshotScenario.copySnapshot(createSpace(layout), target);
 

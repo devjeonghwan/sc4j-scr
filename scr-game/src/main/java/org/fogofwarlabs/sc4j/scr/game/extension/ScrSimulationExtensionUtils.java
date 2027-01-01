@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
@@ -15,8 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Creates the memory sources, the simulation plugins, the pause rules and the saved-game layouts of the {@link ScrSimulationExtension}
- * implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}), and returns the slot rule they set.
+ * Extends the game definition with the {@link ScrSimulationExtension} implementations that the jar of the running mod names
+ * ({@link ScrExtensionUtils#load}), creates their memory sources, simulation plugins, pause rules and saved-game layouts, and returns the slot
+ * rule they set.
  */
 public final class ScrSimulationExtensionUtils {
     private static final @NotNull List<@NotNull ScrSimulationExtension> EXTENSIONS = ScrExtensionUtils.load(ScrSimulationExtension.class);
@@ -28,6 +30,17 @@ public final class ScrSimulationExtensionUtils {
         return EXTENSIONS;
     }
 
+
+    /**
+     * Extends a game definition with every extension ({@link ScrSimulationExtension#extendDefinition}), in extension order.
+     *
+     * @param definition the open definition builder, with the SC:R simulation and the content of the games registered
+     */
+    public static void extendDefinition(GameDefinition.@NotNull Builder definition) {
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            extension.extendDefinition(definition);
+        }
+    }
 
     /**
      * Creates the memory sources of the extensions for a game ({@link ScrSimulationExtension#createMemorySource}).

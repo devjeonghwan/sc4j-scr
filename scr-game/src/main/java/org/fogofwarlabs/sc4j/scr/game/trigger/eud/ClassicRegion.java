@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -17,10 +19,9 @@ import java.io.IOException;
  * <p>
  * A region is a part of the state snapshot of its address space ({@link ClassicAddressSpace#writeSnapshot}): a region that shows the state of
  * a game part writes nothing, since that part writes its own state, and a region with state of its own (emulation storage, shadows of host
- * values, links) writes that state. The state hash of the address space ({@link ClassicAddressSpace#computeStateHash}) takes the same state from
- * each region ({@link #computeStateHash}), except the state that follows the machine, which the machine state hash of the address space
- * ({@link ClassicAddressSpace#computeMachineStateHash}) takes: the whole region ({@link #isMachineState()}) or a part of its own state
- * ({@link #computeMachineStateHash}).
+ * values, links) writes that state. The state hash of the address space ({@link ClassicAddressSpace#contributeStateHash}) holds the same state of
+ * each region ({@link #contributeStateHash}); the state that follows the machine, a whole region ({@link #isMachineState()}) or a part of its own
+ * state, is in the full pass only.
  */
 public interface ClassicRegion extends SnapshotContributor {
     /**
@@ -64,7 +65,7 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
-     * Tells whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset and a
+     * Returns whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset and a
      * range read give what the byte reads give.
      *
      * @return {@code true} if the region's bytes are plain memory, {@code false} otherwise
@@ -85,7 +86,7 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
-     * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
+     * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
      * own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
      *
      * @return {@code true} if the region is emulation storage, {@code false} otherwise
@@ -95,9 +96,8 @@ public interface ClassicRegion extends SnapshotContributor {
     }
 
     /**
-     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
-     * state hash of the address space leaves such a region out and its machine state hash holds it
-     * ({@link ClassicAddressSpace#computeMachineStateHash}).
+     * Returns whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
+     * shared pass of the state hash leaves such a region out, the full pass holds it ({@link ClassicAddressSpace#contributeStateHash}).
      *
      * @return {@code true} if the region follows the machine, {@code false} otherwise
      */
@@ -222,29 +222,16 @@ public interface ClassicRegion extends SnapshotContributor {
 
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * A region that shows the state of a game part adds nothing; a region with state of its own overrides this method.
+     * A region that shows the state of a game part mixes nothing; a region with state of its own overrides this method. State that each machine
+     * fills from its own local player or game information is machine state, which a region mixes only in the full pass. A region that follows the
+     * machine as a whole ({@link #isMachineState()}) is part of the full pass only.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
-    default int computeStateHash(int hash) {
-        return hash;
-    }
-
-    /**
-     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
-     * <p>
-     * A region without such state adds nothing; a region with such state overrides this method. A region that follows the machine as a whole
-     * ({@link #isMachineState()}) has the state {@link #computeStateHash} adds in the machine state hash of the address space instead.
-     *
-     * @param hash the hash so far
-     * @return the hash with the region's machine state mixed in
-     */
-    default int computeMachineStateHash(int hash) {
-        return hash;
+    default void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
     }
 
     /**

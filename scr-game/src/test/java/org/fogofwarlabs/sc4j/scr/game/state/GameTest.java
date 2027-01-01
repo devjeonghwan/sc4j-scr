@@ -615,9 +615,9 @@ final class GameTest {
 
         Assertions.assertEquals(hash, engineGame.computeStateHash(), "The creep variant stays out of the engine state hash.");
 
-        map.setTileId(0, GROUP_TWO_TILE);
+        Game other = Game.create(null, new GameMap(1, 1, 0, new int[]{GROUP_TWO_TILE}), 1);
 
-        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The tile identifiers of the other groups are in the engine state hash.");
+        Assertions.assertNotEquals(hash, other.getEngineGame().computeStateHash(), "The other tile identifiers are in the engine state hash.");
     }
 
     @Test
@@ -755,16 +755,17 @@ final class GameTest {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         Game[] games = new Game[1];
 
-        MemoryReadingPluginSource.count(counting, () -> RecordingSimulationPluginSource.record(recording, () -> games[0] = Game.create(null, createMap(), 1)));
+        MemoryReadingPluginSource.count(counting, () -> RecordingSimulationPluginSource.record(recording,
+                                                                                               () -> games[0] = Game.create(null, createMap(), 1)));
 
-        Assertions.assertEquals(1, games[0].getPlugins().length);
+        Assertions.assertEquals(1, games[0].getGamePlugins().getPlugins().length);
 
         games[0].getEngineGame().close();
         games[0].getEngineGame().close();
 
         Assertions.assertEquals(1, counting.getCloses(), "a second close closes no plugin again");
         Assertions.assertEquals(List.of(0), recording.getClosedPluginCounts(), "the game plugins are closed when the simulation plugin closes");
-        Assertions.assertEquals(0, games[0].getPlugins().length);
+        Assertions.assertEquals(0, games[0].getGamePlugins().getPlugins().length);
         Assertions.assertNull(games[0].getSimulationPlugins());
     }
 
@@ -791,7 +792,7 @@ final class GameTest {
         MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(false), () -> games[0] = Game.create(null, createMap(), 1));
         MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(true), () -> games[1] = Game.create(null, createMap(), 1));
 
-        Assertions.assertEquals(1, games[0].getPlugins().length);
+        Assertions.assertEquals(1, games[0].getGamePlugins().getPlugins().length);
         Assertions.assertFalse(games[0].getEngineGame().canSnapshot(), "a game plugin without a snapshot form keeps its game from snapshots");
         Assertions.assertTrue(games[1].getEngineGame().canSnapshot());
     }

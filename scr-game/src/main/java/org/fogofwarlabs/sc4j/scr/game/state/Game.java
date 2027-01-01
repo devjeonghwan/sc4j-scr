@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
@@ -145,10 +146,26 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private static final int NO_GAME_END = -1;
 
     /**
-     * The definition of SC:R games without game data, as {@link #register} sets it up without content; games with game data use the definition
-     * of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
+     * Holds the definition of SC:R games without game data: the SC:R simulation ({@link #register}) without content, extended by the simulation
+     * extensions ({@link ScrSimulationExtensionUtils#extendDefinition}). Games with game data use the definition of their installed data, which
+     * also holds the content ({@link GameData#getGameDefinition()}).
+     * <p>
+     * The definition is created with the first such game, not when the {@link Game} class is loaded.
      */
-    private static final @NotNull GameDefinition DEFINITION = register(new GameDefinition.Builder()).build();
+    private static final class ContentlessDefinition {
+        private static final @NotNull GameDefinition DEFINITION = create();
+
+        private static @NotNull GameDefinition create() {
+            GameDefinition.Builder definition = register(new GameDefinition.Builder());
+
+            ScrSimulationExtensionUtils.extendDefinition(definition);
+
+            return definition.build();
+        }
+
+        private ContentlessDefinition() {
+        }
+    }
 
     /**
      * Registers the SC:R simulation on a game definition: the SC:R stats ({@link ScrStats}) and upgrade effects ({@link ScrStatModifierUtils}), the
@@ -290,14 +307,14 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public static @NotNull Game create(@NotNull GameSetup setup) {
         GameData gameData = setup.getGameData();
-        GameDefinition definition = gameData != null ? gameData.getGameDefinition() : DEFINITION;
+        GameDefinition definition = gameData != null ? gameData.getGameDefinition() : ContentlessDefinition.DEFINITION;
 
         return org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getSystem(SYSTEM_KEY);
     }
 
     /**
      * Creates the definition of the games of installed data without a run: the SC:R simulation ({@link #register}) and the content of the data
-     * ({@link GameData#registerContent}).
+     * ({@link GameData#registerContent}), extended by the simulation extensions ({@link ScrSimulationExtensionUtils#extendDefinition}).
      *
      * @param installed the installed game data
      * @return the created {@link GameDefinition} instance
@@ -306,6 +323,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         GameDefinition.Builder definition = register(new GameDefinition.Builder());
 
         installed.registerContent(definition);
+        ScrSimulationExtensionUtils.extendDefinition(definition);
 
         return definition.build();
     }
@@ -883,10 +901,41 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Applies the modifiers of a stat to a value ({@link ScrStatModifiers#apply}): through the engine rules for a player slot and entries that
-     * name content types, otherwise the SC:R effect on the native values, because the owners and type entries of the SC:R simulation may lie
-     * past the player slots and the DAT tables (values EUD wrote). A stat without an SC:R effect, and every stat before the game attaches, keeps
-     * the value.
+     * Applies the modifiers of a unit stat to a value of a unit ({@link ScrStatModifiers#apply(Stat, Unit, int)}): those of the SC:R simulation and
+     * those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat  the stat
+     * @param unit  the unit
+     * @param value the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<UnitType> stat, @NotNull Unit unit, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a weapon stat to a value of a unit's weapon ({@link ScrStatModifiers#apply(Stat, Unit, int, int)}): those of the SC:R
+     * simulation and those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat            the stat
+     * @param unit            the unit that has the weapon
+     * @param weaponTypeIndex the {@code weapons.dat} entry of the weapon
+     * @param value           the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<WeaponType> stat, @NotNull Unit unit, int weaponTypeIndex, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, weaponTypeIndex, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a stat to a value of a type without a unit ({@link ScrStatModifiers#apply(Stat, int, int, int, int)}): through the
+     * engine rules for a player slot and entries that name content types, otherwise the SC:R effect on the native values, because the owners and
+     * type entries of the SC:R simulation may lie past the player slots and the DAT tables (values EUD wrote). Every stat before the game attaches
+     * keeps the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
@@ -1815,6 +1864,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * @return the local client of this game as the extensions of the mod read it
+     */
+    public @NotNull ScrLocalClient getLocalClient() {
+        return this.interfaceLink;
+    }
+
+    /**
      * @return the behavior of every order id, created with the game; the order types' behaviors are registered in a frozen engine order registry
      */
     public @NotNull ScrOrderBehaviors getOrderBehaviors() {
@@ -1836,9 +1892,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the plugins of the running mod's game extensions in extension order ({@link ScrGamePluginSystem#getPlugins()}), empty without any and after the game closes
+     * @return the plugins of the running mod's game extensions ({@link ScrGamePluginSystem#getPlugins()}), none if no
+     *         extension created one and after the game closes
      */
-    public @NotNull ScrGamePlugin @NotNull [] getPlugins() {
+    public @NotNull ScrGamePlugins getGamePlugins() {
         return this.pluginSystem.getPlugins();
     }
 
@@ -2811,13 +2868,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the state this game system keeps itself, without the values that follow the local player: the counters, the frame
-     * ({@link GameFrame#computeStateHash}), the execution scope, the foliage ({@link Foliage#computeStateHash}), the random generator, the map's
-     * tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep flag, whether the order pool
-     * is initialized, the unit strength tables and the selection ({@link UnitSelection#computeStateHash}). The orders are mixed with the engine
-     * order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
+     * ({@link GameFrame#contributeStateHash}), the execution scope, the foliage ({@link Foliage#contributeStateHash}), the random generator, the
+     * map's tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep flag, whether the order
+     * pool is initialized, the unit strength tables and the selection ({@link UnitSelection#contributeStateHash}). The orders are mixed with the
+     * engine order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
      * <p>
      * The command dispatch marker count, the call counts of the random generator and the registered map strings
-     * ({@link MapStringSection#computeRegisteredStringHash}) are machine state: the full pass mixes them, the shared pass leaves them out. The
+     * ({@link MapStringSection#contributeRegisteredStringHash}) are machine state: the full pass mixes them, the shared pass leaves them out. The
      * frame and the selection leave out their machine state in the shared pass as well.
      *
      * @param hash  the hash being computed
@@ -2838,7 +2895,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.frame != null);
 
         if (this.frame != null) {
-            hash.mix(this.frame.computeStateHash(0, scope));
+            this.frame.contributeStateHash(hash, scope);
         }
 
         hash.mixBoolean(this.executionScope != null);
@@ -2851,7 +2908,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.foliage != null);
 
         if (this.foliage != null) {
-            hash.mix(this.foliage.computeStateHash(0));
+            this.foliage.contributeStateHash(hash);
         }
 
         LcgRandom generator = this.getRandom();
@@ -2871,7 +2928,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
 
             if (mapStrings != null && mapStrings.getRegisteredStringCount() != 0) {
-                hash.mix(mapStrings.computeRegisteredStringHash(0));
+                mapStrings.contributeRegisteredStringHash(hash);
             }
         }
 
@@ -2885,7 +2942,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.selection != null);
 
         if (this.selection != null) {
-            hash.mixLong(this.selection.computeStateHash(scope));
+            this.selection.contributeStateHash(hash, scope);
         }
     }
 

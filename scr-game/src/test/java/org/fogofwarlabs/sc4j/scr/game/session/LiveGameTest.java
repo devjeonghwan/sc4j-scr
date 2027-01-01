@@ -266,6 +266,10 @@ final class LiveGameTest {
         public boolean requestDrop(@NotNull LockstepPeer peer) {
             return false;
         }
+
+        @Override
+        public void clear() {
+        }
     }
 
     /**

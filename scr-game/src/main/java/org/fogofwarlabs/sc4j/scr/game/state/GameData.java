@@ -201,6 +201,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         return gameData;
     }
 
+
     private final @NotNull CascStorage storage;
     private final @NotNull MemoryLayout memoryLayout;
     /**
@@ -798,15 +799,14 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * @return the memory layout of the games, which gives the memory that a trigger action reaches past its own table, and the classic wireframe
-     *         buffers and status panel table
+     * @return the memory layout of the games, which gives the memory past the trigger tables and the classic wireframe buffers and status panel table
      */
     public @NotNull MemoryLayout getMemoryLayout() {
         return this.memoryLayout;
     }
 
     /**
-     * @return the code constants of the installed executable ({@link NativeCodeConstants#isKnown()} tells whether it was read)
+     * @return the code constants of the installed executable ({@link NativeCodeConstants#isKnown()} returns whether it was read)
      */
     public @NotNull NativeCodeConstants getCodeConstants() {
         return this.codeConstants;

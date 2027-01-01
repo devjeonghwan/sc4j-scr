@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
@@ -38,11 +40,6 @@ public final class ClassicStatusTableRegion implements ClassicRegion {
      * The offset of the draw function in a row.
      */
     public static final int DRAW_FUNCTION_OFFSET = 2 * Integer.BYTES;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
 
     private final @NotNull HostStatusTable table;
@@ -171,23 +168,21 @@ public final class ClassicStatusTableRegion implements ClassicRegion {
 
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the table and the stored values with their offsets.
+     * Mixes the table and the stored values with their offsets.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        hash = this.table.computeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        this.table.contributeStateHash(hash);
 
         for (Map.Entry<Integer, Integer> stored : this.storedValues.entrySet()) {
-            hash = HASH_MULTIPLIER * hash + stored.getKey();
-            hash = HASH_MULTIPLIER * hash + stored.getValue();
+            hash.mix(stored.getKey());
+            hash.mix(stored.getValue());
         }
-
-        return hash;
     }
 
     /**

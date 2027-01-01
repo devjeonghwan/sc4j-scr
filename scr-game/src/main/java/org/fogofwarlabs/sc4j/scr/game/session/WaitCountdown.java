@@ -6,15 +6,15 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
 
 /**
  * Counts down a waiting dialog in whole seconds while a lockstep transport waits for overdue participants, for a network whose dialog counts
- * on its own rule rather than to the drop time of the transport's {@link WaitingPeers}. The transport
- * advances the countdown at every receive that waits for an overdue participant and closes it at the receive that takes every turn.
+ * on its own rule rather than to the drop time of the transport's {@link WaitingPeers}. The transport advances the countdown at every receive
+ * that waits for an overdue participant and closes it at the receive that takes every turn.
  * <p>
  * The first advance opens the dialog with the full count; when an earlier dialog closed at most the resume time before, the new one continues
  * from that dialog's last count less the resume reduction, at least {@code 0}. Every later advance more than one step time after the previous
  * count counts one second down, down to {@code 0}, at which the dialog allows a player to drop the overdue participants
  * ({@link LockstepTransport#dropWaitingPeers()}). The countdown never drops anybody by itself. A transport that holds the countdown
  * ({@link #hold(long)}) instead of advancing it keeps the count and restarts its second, so the first advance after the hold counts down only
- * a full step time after the last hold.
+ * a full step time after the last hold. After a reset ({@link #reset()}) the next dialog starts at the full count.
  * <p>
  * Times are milliseconds of the transport's clock. The count may be read on any thread; the transport advances and closes the countdown on
  * the thread that receives.
@@ -126,6 +126,14 @@ public final class WaitCountdown {
         if (this.count != CLOSED) {
             this.stepTime = now;
         }
+    }
+
+    /**
+     * Closes the dialog without a count to continue: the next dialog starts at the full count.
+     */
+    public void reset() {
+        this.count        = CLOSED;
+        this.closedBefore = false;
     }
 
     /**

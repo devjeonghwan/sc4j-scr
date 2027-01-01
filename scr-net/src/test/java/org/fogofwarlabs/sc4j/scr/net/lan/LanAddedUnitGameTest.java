@@ -318,7 +318,7 @@ final class LanAddedUnitGameTest {
                 UnitAccounting accounting = client.game.getPlayerTable().requireUnitAccounting();
 
                 Assertions.assertEquals(FRAMES, client.game.getCurrentFrame());
-                Assertions.assertEquals(0, client.live.getSyncMismatches());
+                Assertions.assertEquals(0, client.live.getNetworkEvents().getDesyncCount());
 
                 for (Client owner : clients) {
                     int player = owner.live.getLocalPlayer();

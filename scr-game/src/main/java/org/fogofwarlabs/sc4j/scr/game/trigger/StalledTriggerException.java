@@ -18,24 +18,24 @@ public final class StalledTriggerException extends StalledTickException {
     /**
      * Creates a {@link StalledTriggerException} instance.
      *
-     * @param tick    the tick
+     * @param runner  the runner of the tick, whose end was requested
      * @param player  the slot of the player whose triggers ran
      * @param address the classic address of the record of the next trigger
      * @return the created {@link StalledTriggerException} instance
      */
-    static @NotNull StalledTriggerException create(int tick, int player, int address) {
+    static @NotNull StalledTriggerException create(@NotNull TickRunner runner, int player, int address) {
         String message = Exceptions.format("Tick {0} did not end within its time limit. The triggers of player slot {1} ran. Next trigger: 0x{2}",
-                                           tick, player, String.format("%08X", address));
+                                           runner.getRunningTick(), player, String.format("%08X", address));
 
-        return new StalledTriggerException(tick, player, address, message);
+        return new StalledTriggerException(runner, player, address, message);
     }
 
 
     private final int player;
     private final int address;
 
-    private StalledTriggerException(int tick, int player, int address, @NotNull String message) {
-        super(tick, message);
+    private StalledTriggerException(@NotNull TickRunner runner, int player, int address, @NotNull String message) {
+        super(runner, message);
 
         this.player  = player;
         this.address = address;

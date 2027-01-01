@@ -7,7 +7,9 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,7 +17,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Verifies the menu choices of a run whose launch options set live values apart from the options: a toggle starts from the live value, and a
+ * Verifies the menu choices of a run whose launch options set run values apart from the kept options: a toggle starts from the live value, and a
  * toggle or display mode the options held already still applies to the client.
  */
 final class GlueStateOptionsTest {
@@ -45,15 +47,27 @@ final class GlueStateOptionsTest {
         }
     }
 
-    private static @NotNull GlueState createGlueState(@NotNull ClientOptions options) {
-        return new GlueState(options, new FixedSelection(options.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY)));
+    private ScrClientScenario scenario;
+
+    @BeforeEach
+    void openScenario(@TempDir @NotNull Path directory) throws Exception {
+        this.scenario = new ScrClientScenario(directory);
+    }
+
+    @AfterEach
+    void closeScenario() {
+        this.scenario.close();
+    }
+
+    private @NotNull GlueState createGlueState(@NotNull ClientOptions options) {
+        return this.scenario.createGlueState(options, new FixedSelection(options.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY)));
     }
 
     @Test
     void toggle_mouse_confine_should_confine_a_cursor_that_a_launch_option_freed(@TempDir @NotNull Path root) throws SettingValuesException {
         OptionStore store = ClientLaunchScenario.createStore(Map.of());
         ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(root), store, "--no-grab");
-        GlueState glueState = createGlueState(options);
+        GlueState glueState = this.createGlueState(options);
 
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertTrue(store.getOptions().get(ScrOptions.MOUSE_CONFINE));
@@ -71,7 +85,7 @@ final class GlueStateOptionsTest {
     void toggles_flip_the_live_values_and_keep_them(@TempDir @NotNull Path root) throws SettingValuesException {
         OptionStore store = ClientLaunchScenario.createStore(Map.of());
         ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(root), store);
-        GlueState glueState = createGlueState(options);
+        GlueState glueState = this.createGlueState(options);
 
         Assertions.assertFalse(glueState.toggleMusicEnabled());
         Assertions.assertFalse(options.getSoundSettings().isMusicEnabled());
@@ -95,7 +109,7 @@ final class GlueStateOptionsTest {
         store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(root), store, "--window", "640x480");
-        GlueState glueState = createGlueState(options);
+        GlueState glueState = this.createGlueState(options);
         long changes = store.getEngineSettings().getChangeCount();
 
         Assertions.assertEquals(DisplayMode.WINDOWED, options.getDisplayMode());

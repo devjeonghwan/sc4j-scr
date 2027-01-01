@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -370,7 +372,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
+     * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
      * own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
      * <p>
      * The regions of {@link #createEmulatorStorageRegions(MemoryLayout)}, {@link #createEmulatorStorageRegion} and
@@ -384,9 +386,8 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
-     * state hash of the address space leaves such a region out and its machine state hash holds it
-     * ({@link ClassicAddressSpace#computeMachineStateHash}).
+     * Returns whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
+     * shared pass of the state hash leaves such a region out, the full pass holds it ({@link ClassicAddressSpace#contributeStateHash}).
      *
      * @return {@code true} if the region's storage follows the machine ({@link #createMachineEmulatorStorageRegion}), {@code false} otherwise
      */
@@ -423,16 +424,18 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the region's own storage ({@link ClassicStorageChanges#computeStateHash}); a region over a host buffer adds nothing.
+     * Mixes the region's own storage ({@link ClassicStorageChanges#contributeStateHash}); a region over a host buffer mixes nothing.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        return this.changes == null ? hash : this.changes.computeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        if (this.changes != null) {
+            this.changes.contributeStateHash(hash);
+        }
     }
 
     /**

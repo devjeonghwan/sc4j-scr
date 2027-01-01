@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Determines whether a live game's next frame has no duration: its live frame duration ({@link ReplayFrameRunner#getLiveDuration()}) is {@code 0} or
- * less. Such a frame is due at once, {@value GameSpeed#UNTIMED_LIVE_FRAMES_PER_PASS} per pass of the live game loop.
+ * Determines whether a live game's next frame has no duration: its live frame duration ({@link ReplayFrameRunner#getLiveDuration()}) is
+ * {@code 0} or less. Such a frame is due at once, {@value GameSpeed#UNTIMED_LIVE_FRAMES_PER_PASS} per pass of the live game loop.
  */
 public final class LiveUntimedFrames implements UntimedTicks {
     /**

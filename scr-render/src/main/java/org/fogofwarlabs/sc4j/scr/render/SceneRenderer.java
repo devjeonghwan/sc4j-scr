@@ -423,7 +423,7 @@ public interface SceneRenderer {
      * @throws IOException if the circle image cannot be loaded
      */
     default void drawSelectionCircle(int circleImage, int circleGroup, int worldX, int worldY) throws IOException {
-        this.drawRelationImage(circleImage, 0, circleGroup, worldX, worldY, false);
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
@@ -438,7 +438,7 @@ public interface SceneRenderer {
      * @param flipped     whether the image is horizontally flipped
      * @throws IOException if the image cannot be loaded
      */
-    void drawRelationImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException;
+    void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException;
 
     /**
      * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link SharedColor#GREEN}. The frame image itself is not

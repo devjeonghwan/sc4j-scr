@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -17,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -24,7 +26,11 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -53,6 +59,56 @@ final class ClientSceneScenario implements AutoCloseable {
      * The client frames a loading may take.
      */
     private static final int LOADING_FRAME_LIMIT = 1500;
+
+    /**
+     * The dialog path of a menu screen without a dialog, and the folder of its palette.
+     */
+    private static final @NotNull String NO_DIALOG = "";
+    private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
+    /**
+     * Asks for a game as it opens.
+     */
+    private static final class StartScreen extends GlueScreen {
+        private final @NotNull GlueGameRequest request;
+
+        private StartScreen(@NotNull GlueGameRequest request) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.request = request;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.getNavigator().start(this.request);
+        }
+
+        @Override
+        protected void onActivate(int control) {
+        }
+    }
+
+    /**
+     * Sets the room client of the menus as it opens.
+     */
+    private static final class RoomScreen extends GlueScreen {
+        private final @NotNull ScrRoomClient client;
+
+        private RoomScreen(@NotNull ScrRoomClient client) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.client = client;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.setRoomClient(this.client);
+        }
+
+        @Override
+        protected void onActivate(int control) {
+        }
+    }
 
     private static @NotNull ModHost openHost(@NotNull Path directory) throws IOException, ManifestException, SettingValuesException, ModException {
         return ScrModTestResources.openHost(directory.resolve("install"), ExternalInput.INSTALLATION.getPath().toString(),
@@ -136,7 +192,7 @@ final class ClientSceneScenario implements AutoCloseable {
 
     private final @NotNull ModHost host;
     private final @NotNull SceneClient client;
-    private final @NotNull Main main;
+    private final @NotNull ScrClient scrClient;
     private final boolean minimized;
 
     private long time;
@@ -177,7 +233,7 @@ final class ClientSceneScenario implements AutoCloseable {
 
         this.client.start(this.host.findClient());
 
-        this.main      = ((ScrClientScene) this.client.getScenes().requireScene()).getMain();
+        this.scrClient = ((ScrClientScene) this.client.getScenes().requireScene()).getScrClient();
         this.minimized = minimized;
 
         this.time = 0L;
@@ -193,15 +249,22 @@ final class ClientSceneScenario implements AutoCloseable {
     /**
      * @return the SC:R client the scenes share
      */
-    @NotNull Main getMain() {
-        return this.main;
+    @NotNull ScrClient getScrClient() {
+        return this.scrClient;
+    }
+
+    /**
+     * @return the stage of the client's games
+     */
+    @NotNull GameStage getStage() {
+        return this.client.getStage();
     }
 
     /**
      * @return the control of the client's games
      */
     @NotNull SimulationControl getControl() {
-        return (SimulationControl) Objects.requireNonNull(this.client.findControl()).getStage();
+        return Objects.requireNonNull(this.client.findControl()).getSimulationControl();
     }
 
     /**
@@ -264,6 +327,16 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
+     * Presses and releases a key without modifiers.
+     *
+     * @param key the key
+     */
+    void pressKey(@NotNull Key key) {
+        this.client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, 0));
+        this.client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
+    }
+
+    /**
      * Runs a number of client frames.
      *
      * @param frames the number of frames
@@ -310,13 +383,37 @@ final class ClientSceneScenario implements AutoCloseable {
     }
 
     /**
+     * Starts a game from the menu that shows, as its screens do; the client loads the game in a later frame.
+     *
+     * @param request the game
+     */
+    void startGame(@NotNull GlueGameRequest request) {
+        this.showScreen(new StartScreen(request));
+    }
+
+    /**
+     * Shows a screen without a dialog whose menus use a room client; the menus close the client.
+     *
+     * @param client the room client
+     */
+    void showRoom(@NotNull ScrRoomClient client) {
+        this.showScreen(new RoomScreen(client));
+    }
+
+    private void showScreen(@NotNull GlueScreen screen) {
+        GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) this.getScene()).getInputState());
+
+        this.client.getScenes().switchTo(new GlueScene(this.scrClient, glue, screen));
+    }
+
+    /**
      * Runs client frames until the loading of the start is over and a menu shows.
      *
      * @throws IOException if a frame fails
      */
     void runToMenus() throws IOException {
         this.runFrames(() -> this.getCoveredScene() != null);
-        this.runFrames(() -> this.getCoveredScene() == null && !this.main.getLoading().isLoading());
+        this.runFrames(() -> this.getCoveredScene() == null && !this.scrClient.getLoading().isLoading());
 
         Assertions.assertInstanceOf(GlueScene.class, this.getScene());
     }

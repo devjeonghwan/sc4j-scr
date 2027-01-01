@@ -106,7 +106,7 @@ final class ScrSessionLoopTest {
             Assertions.assertEquals(scenario.getTurnCounts(0), scenario.getTurnCounts(peer), "peer " + peer);
             Assertions.assertEquals(describe(first), describe(live), "peer " + peer);
             Assertions.assertArrayEquals(first.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-            Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
         }
     }
 

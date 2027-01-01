@@ -1016,10 +1016,11 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Sets the seed source of the host's saved data.
+     * Sets the source of the seed of the game that this room starts as host.
      *
-     * @param seedSource the seed source
+     * @param seedSource the source, called once at the start of the game
      */
+    @Override
     public void setSeedSource(@NotNull IntSupplier seedSource) {
         this.seedSource = seedSource;
     }
@@ -1239,15 +1240,6 @@ public final class LanLobby implements ScrGameRoom {
      */
     public void setMapFolders(@NotNull MapFolders folders) {
         this.mapTransfer.setFolders(folders);
-    }
-
-    /**
-     * Sets the mod's downloader of the lobby's maps ({@link LanMapTransfer#setDownloader}); the lobby updates it with every update.
-     *
-     * @param downloader the downloader, or {@code null} for the transfer of message {@code 0x4f}
-     */
-    public void setMapDownloader(@Nullable LanMapDownloader downloader) {
-        this.mapTransfer.setDownloader(downloader);
     }
 
 
@@ -1518,12 +1510,6 @@ public final class LanLobby implements ScrGameRoom {
      * The caller runs it after {@link ProviderSession#update()}.
      */
     public void update() {
-        LanMapDownloader downloader = this.mapTransfer.getDownloader();
-
-        if (downloader != null) {
-            downloader.update();
-        }
-
         for (ProviderSession.Event event = this.session.pollEvent(); event != null; event = this.session.pollEvent()) {
             if (event.getType() == ProviderSession.EVENT_PLAYER_JOINED && this.host) {
                 this.sendGameSettings(event.getPlayerId());
@@ -1795,6 +1781,24 @@ public final class LanLobby implements ScrGameRoom {
         return shared == null || this.mapTransfer.isComplete(shared);
     }
 
+    /**
+     * Checks whether the host has sent every change of the room slots to the other players. The game can start before a pending change is sent,
+     * and a player that did not receive its slot cannot start the game.
+     *
+     * @return {@code true} if no change of the room slots is pending, {@code false} otherwise
+     * @implSpec The start command is the first command of a turn, before the slot commands of the same turn ({@link #flushCommands}).
+     */
+    @Override
+    public boolean areSlotsSent() {
+        for (byte[] command : this.slotCommands) {
+            if (command != null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
 
     /**
      * Shares the hosted game's map and adds the host itself: its own information returns through the message queue and its
@@ -1828,13 +1832,6 @@ public final class LanLobby implements ScrGameRoom {
     public void closeMapTransfer() {
         this.mapTransfer.close(this.sharedMap);
         this.sharedMap = null;
-    }
-
-    /**
-     * Closes the mod's downloader of the lobby's maps, if any ({@link LanMapTransfer#closeDownloader}).
-     */
-    public void closeMapDownloader() {
-        this.mapTransfer.closeDownloader();
     }
 
     /**

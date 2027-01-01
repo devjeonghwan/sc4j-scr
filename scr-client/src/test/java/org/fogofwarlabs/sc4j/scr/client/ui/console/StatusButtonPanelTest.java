@@ -211,10 +211,6 @@ final class StatusButtonPanelTest {
      */
     private static final int FIXTURE_PANEL_IDENTITY = 12345;
     /**
-     * The statistics root identity of the hidden statistics cases.
-     */
-    private static final int STATISTICS_ROOT_IDENTITY = 54321;
-    /**
      * The value of a set redraw or refresh flag.
      */
     private static final int SET_FLAG = 1;
@@ -456,7 +452,7 @@ final class StatusButtonPanelTest {
                 displayState.initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
                                                                              EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
                                                                              0, 0, 0, FIXTURE_PANEL_IDENTITY});
-                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeEmptySelectionStatistics(childFlags, secondaryDirty);
 
                 displayState.refreshEmptySelectionStatistics();
 
@@ -470,7 +466,7 @@ final class StatusButtonPanelTest {
 
                 childFlags[0] |= StatusButtonPanel.VISIBLE_FLAG;
 
-                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeEmptySelectionStatistics(childFlags, secondaryDirty);
 
                 displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, SET_FLAG, 0, 0});
 

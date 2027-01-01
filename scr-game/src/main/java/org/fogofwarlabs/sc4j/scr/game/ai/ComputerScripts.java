@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
@@ -158,10 +159,6 @@ final class ComputerScripts {
      * Truncates a value to a BYTE.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier of each state-hash step.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * Halves a rectangle extent to its center.
      */
@@ -608,8 +605,7 @@ final class ComputerScripts {
     }
 
     /**
-     * Runs the opcodes of a record until one stops it for this frame. A script can jump back without a wait. Before each opcode the method tests
-     * whether the end of the tick was requested.
+     * Runs the opcodes of a record until one stops it for this frame, and tests before each opcode whether the end of the tick was requested.
      *
      * @throws UnsupportedOperationException  if the record owner is outside the playable player slots or an opcode has no instruction
      * @throws StalledComputerScriptException if the end of the running tick was requested
@@ -629,7 +625,7 @@ final class ComputerScripts {
 
         while (true) {
             if (tickRunner.isStopRequested()) {
-                throw StalledComputerScriptException.create(tickRunner.getRunningTick(), owner);
+                throw StalledComputerScriptException.create(tickRunner, owner);
             }
 
             int start = this.addresses[index];
@@ -2965,32 +2961,29 @@ final class ComputerScripts {
     }
 
     /**
-     * Includes the record pool and the shared return address in the state hash.
+     * Mixes the record pool and the shared return address into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including this pool
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.firstFree;
-        hash = HASH_MULTIPLIER * hash + this.callReturn;
-        hash = HASH_MULTIPLIER * hash + this.firstActive;
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.firstFree);
+        hash.mix(this.callReturn);
+        hash.mix(this.firstActive);
 
         for (int index = 0; index < RECORD_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + this.next[index];
-            hash = HASH_MULTIPLIER * hash + this.previous[index];
-            hash = HASH_MULTIPLIER * hash + this.addresses[index];
-            hash = HASH_MULTIPLIER * hash + this.waits[index];
-            hash = HASH_MULTIPLIER * hash + this.owners[index];
-            hash = HASH_MULTIPLIER * hash + this.flags[index];
-            hash = HASH_MULTIPLIER * hash + this.left[index];
-            hash = HASH_MULTIPLIER * hash + this.top[index];
-            hash = HASH_MULTIPLIER * hash + this.right[index];
-            hash = HASH_MULTIPLIER * hash + this.bottom[index];
-            hash = HASH_MULTIPLIER * hash + this.centerX[index];
-            hash = HASH_MULTIPLIER * hash + this.centerY[index];
-            hash = HASH_MULTIPLIER * hash + (this.towns[index] == null ? -1 : this.towns[index].getPoolIndex());
+            hash.mix(this.next[index]);
+            hash.mix(this.previous[index]);
+            hash.mix(this.addresses[index]);
+            hash.mix(this.waits[index]);
+            hash.mix(this.owners[index]);
+            hash.mix(this.flags[index]);
+            hash.mix(this.left[index]);
+            hash.mix(this.top[index]);
+            hash.mix(this.right[index]);
+            hash.mix(this.bottom[index]);
+            hash.mix(this.centerX[index]);
+            hash.mix(this.centerY[index]);
+            hash.mix(this.towns[index] == null ? -1 : this.towns[index].getPoolIndex());
         }
-
-        return hash;
     }
 }

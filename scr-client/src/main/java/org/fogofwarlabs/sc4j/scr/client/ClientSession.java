@@ -13,11 +13,8 @@ import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
@@ -28,13 +25,10 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
-import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
-import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
@@ -45,27 +39,22 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
-import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
-import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
-import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSaveRequester;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
-import org.fogofwarlabs.sc4j.scr.game.save.*;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameSession;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
@@ -81,19 +70,21 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
-import org.fogofwarlabs.sc4j.scr.net.room.*;
+import org.fogofwarlabs.sc4j.scr.net.room.EngineRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrNetworkGameFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.function.*;
-import java.util.stream.IntStream;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntUnaryOperator;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 /**
  * Runs one game of the client over the common replay runtime: a replay, a single-player melee game, a campaign mission, a saved game or a network
@@ -122,89 +113,23 @@ public final class ClientSession implements AutoCloseable {
      * The separator between the race and the name index of a computer nation name key.
      */
     private static final @NotNull String NATION_NAME_KEY_SEPARATOR = "_";
-    /**
-     * The network text key of the received whisper format.
-     */
-    private static final @NotNull String WHISPER_FROM_KEY = "strWHISPER_FROM";
-    /**
-     * The placeholder of the recipient name in the chat label format.
-     */
-    private static final @NotNull String CHAT_LABEL_PLACEHOLDER = "%s";
 
-    /**
-     * The separator between the campaign directory and a map file name.
-     */
-    private static final @NotNull String CAMPAIGN_PATH_SEPARATOR = "\\";
     /**
      * The runtime phase reported before the runtime exists.
      */
     private static final @NotNull String CONSTRUCTION_PHASE = "construction";
 
     /**
-     * The ordinary chat message kind byte.
-     */
-    private static final int CHAT_KIND = 0;
-    /**
-     * The whisper message kind byte.
-     */
-    private static final int WHISPER_KIND = 1;
-    /**
-     * All sixteen chat recipient bits.
-     */
-    private static final int CHAT_ALL_RECIPIENTS_MASK = 0xFFFF;
-    /**
-     * The chat mask bit selecting observer recipients.
-     */
-    private static final int CHAT_OBSERVER_RECIPIENT_MASK = 0x8000;
-    /**
-     * The player ID nibble used for chat recipient bits.
-     */
-    private static final int CHAT_PLAYER_ID_MASK = 0xF;
-    /**
-     * The two prefix bytes preceding network chat text.
-     */
-    private static final int CHAT_TEXT_OFFSET = 2;
-    /**
-     * The prefix plus one zero terminator in a chat packet.
-     */
-    private static final int CHAT_PACKET_OVERHEAD = CHAT_TEXT_OFFSET + 1;
-    /**
-     * The exclusive ordinary player recipient ID limit.
-     */
-    private static final int CHAT_PLAYER_RECIPIENT_LIMIT = 15;
-    /**
-     * The receive text byte limit, including its terminator.
-     */
-    private static final int CHAT_RECEIVE_LIMIT = 0x50;
-
-    /**
-     * The least input delay in ticks of a session game at the Low latency: the native turns in transit at Low, one turn step a tick.
-     */
-    private static final int SESSION_BASE_DELAY = 2;
-
-    /**
      * The script, movement and local animation invocation budget.
      */
     private static final int INSTRUCTION_LIMIT = 100000;
-    /**
-     * The inspection pointer padding in screen pixels.
-     */
-    private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
     /**
      * The time the stall stamp lies before the interface clock at a start, in milliseconds.
      */
     private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
-     * The minimum host time between network save requests.
-     */
-    private static final long MULTIPLAYER_SAVE_INTERVAL_MILLISECONDS = 120000;
-    /**
-     * The host tick of no save sent yet.
-     */
-    private static final long NO_SAVE_TICK = Long.MIN_VALUE;
-    /**
-     * The milliseconds of a second, for the {@code time(0)} DWORDs of the saved game commands.
+     * The milliseconds of a second, for the {@code time(0)} values of the commands and replays.
      */
     private static final long MILLISECONDS_PER_SECOND = 1000L;
     /**
@@ -241,15 +166,15 @@ public final class ClientSession implements AutoCloseable {
      * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's
      * simulation ({@link ClientSession#runFrame()}). A replay keeps its driver when it restarts over a new simulation.
      */
-    private final class FrameDriver implements SimulationDriver {
+    private final class LoopDriver implements SimulationDriver {
         private @NotNull Simulation simulation;
 
         /**
-         * Creates a {@link FrameDriver} instance over the runtime's simulation.
+         * Creates a {@link LoopDriver} instance over the runtime's simulation.
          *
          * @param simulation the simulation of the runtime's game
          */
-        private FrameDriver(@NotNull Simulation simulation) {
+        private LoopDriver(@NotNull Simulation simulation) {
             this.simulation = simulation;
         }
 
@@ -259,6 +184,19 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public @NotNull Simulation getSimulation() {
             return this.simulation;
+        }
+
+        /**
+         * Returns the number of ticks the game ran. It does not change while the driver goes back and runs earlier ticks again.
+         *
+         * @return the number of ticks
+         * @implSpec Returns the number of ticks of a session game's network session once it exists, otherwise that of the simulation.
+         */
+        @Override
+        public int getPresentTick() {
+            NetworkSession network = ClientSession.this.findNetworkSession();
+
+            return network == null ? this.simulation.getTick() : network.getPresentTick();
         }
 
         /**
@@ -296,414 +234,6 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public boolean runTick() {
             return ClientSession.this.runFrame();
-        }
-    }
-
-    /**
-     * The engine network game of a session game: the live game's session status and outgoing sink, and the runtime's driver, over the network
-     * session that the network game creates once the room client handed the game over ({@link #take}). Before the network session exists it
-     * runs no tick, tells no departure and no waiting state, and holds a leave until the hand-over. After the local leave it keeps polling the
-     * network game until the other machines took the departure ({@link #update()}), then closes it.
-     *
-     * @param <A> the type of the network's addresses
-     */
-    private static final class SessionNetwork<A> implements SimulationDriver, SessionStatus, CommandSink {
-        private final @NotNull EngineRoomClient<A> client;
-        private final @NotNull NativePeerIds peerIds;
-
-        private @Nullable NetworkGame<A> game;
-        private @Nullable DepartureReason heldLeave;
-        private boolean closed;
-
-        /**
-         * Creates a {@link SessionNetwork} instance before the hand-over.
-         *
-         * @param client  the room client whose network game started
-         * @param peerIds the native network ids of the game's participants
-         */
-        private SessionNetwork(@NotNull EngineRoomClient<A> client, @NotNull NativePeerIds peerIds) {
-            this.client  = client;
-            this.peerIds = peerIds;
-
-            this.game      = null;
-            this.heldLeave = null;
-            this.closed    = false;
-        }
-
-        /**
-         * Sets the least input delay of this machine's delay policy.
-         *
-         * @param minimumDelay the least delay in ticks
-         */
-        private void setMinimumDelay(int minimumDelay) {
-            ScrNetworkGameFactory<A> factory = this.client.getGameFactory();
-
-            if (factory != null) {
-                factory.setMinimumDelay(minimumDelay);
-            }
-        }
-
-        /**
-         * Takes the room's network game over to the game thread, adds the live game's desync receiver and the session loop as its listeners and
-         * attaches the started runtime with its session loop: the next poll creates the network session on the runtime's simulation. A leave
-         * held before leaves now.
-         *
-         * @param runtime the started runtime, in session mode
-         * @param live    the runtime's live game
-         * @return the game messages of the network game
-         * @throws IllegalStateException if the room's game has not started or was taken already
-         */
-        private @NotNull ScrGameChat take(@NotNull ReplayRuntime runtime, @NotNull LiveGame live) {
-            ScrNetworkGameFactory<A> factory = this.client.getGameFactory();
-
-            if (factory == null) {
-                throw Exceptions.newIllegalStateException("The room client has no network game.");
-            }
-
-            ScrSessionLoop loop = new ScrSessionLoop(live, runtime, this.peerIds);
-            NetworkGame<A> taken = this.client.takeNetworkGame();
-            DepartureReason held = this.heldLeave;
-
-            taken.addDesyncListener(live::onSessionDesync);
-            taken.addDepartureListener(loop);
-            factory.attachGame(runtime, loop, live.getSessionHashes());
-
-            this.game = taken;
-
-            if (held != null) {
-                taken.leave(held);
-            }
-
-            return new EngineGameChat<>(taken, this.peerIds);
-        }
-
-        /**
-         * @return the network session, or {@code null} before it exists
-         */
-        private @Nullable NetworkSession findSession() {
-            NetworkGame<A> current = this.game;
-
-            return current == null ? null : current.findNetworkSession();
-        }
-
-        /**
-         * @return the pacer of the network game's new ticks, or {@code null} before the network session exists
-         */
-        private @Nullable SimulationPacer findPacer() {
-            NetworkGame<A> current = this.game;
-
-            return current == null ? null : current.findPacer();
-        }
-
-        /**
-         * @return the network session
-         * @throws IllegalStateException if the network session does not exist yet
-         */
-        private @NotNull NetworkSession requireSession() {
-            NetworkSession session = this.findSession();
-
-            if (session == null) {
-                throw Exceptions.newIllegalStateException("The network session does not exist yet.");
-            }
-
-            return session;
-        }
-
-        /**
-         * @return {@code true} once the network game closed, {@code false} before
-         */
-        private boolean isClosed() {
-            return this.closed;
-        }
-
-        /**
-         * @return {@code true} if this machine left the network game or holds a leave for the hand-over, {@code false} otherwise
-         */
-        private boolean isLeft() {
-            NetworkGame<A> current = this.game;
-
-            return this.heldLeave != null || current != null && current.isLeft();
-        }
-
-        /**
-         * Polls the network game until its network session exists, unless this machine left or the game is closed.
-         *
-         * @return {@code true} once the network session exists, {@code false} before
-         * @throws UncheckedIOException if the network fails
-         */
-        private boolean pollStart() {
-            NetworkGame<A> current = this.game;
-
-            if (current == null) {
-                return false;
-            }
-
-            if (!current.isStarted() && !current.isLeft() && !this.closed) {
-                try {
-                    current.poll();
-                } catch (IOException exception) {
-                    throw Exceptions.newUncheckedIOException(exception);
-                }
-            }
-
-            return current.isStarted();
-        }
-
-        /**
-         * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}) once the network
-         * session exists, unless the network game is closed: paced by the time, or unpaced as the pass asks.
-         *
-         * @param elapsedMilliseconds the client time since the previous pass in milliseconds
-         * @param unpaced             whether the pacer runs ticks regardless of the time
-         * @param tick                runs one new tick with the client's work around it: {@code true} if it ran, {@code false} if the pass stops
-         * @return the new ticks that ran
-         * @throws UncheckedIOException if the network fails
-         */
-        private int runDueTicks(long elapsedMilliseconds, boolean unpaced, @NotNull BooleanSupplier tick) {
-            NetworkGame<A> current = this.game;
-
-            if (current == null || this.closed || !this.pollStart()) {
-                return 0;
-            }
-
-            SimulationPacer pacer = current.findPacer();
-
-            if (pacer != null && pacer.isUnpaced() != unpaced) {
-                pacer.setUnpaced(unpaced);
-            }
-
-            return current.runDueTicks(elapsedMilliseconds, tick);
-        }
-
-        /**
-         * Carries out the network game's work between the ticks; after the local leave closes it once the other machines took the departure
-         * ({@link NetworkGame#isFinished()}). A failing network is logged.
-         */
-        private void update() {
-            NetworkGame<A> current = this.game;
-
-            if (current == null || this.closed) {
-                return;
-            }
-
-            try {
-                current.poll();
-            } catch (IOException | UncheckedIOException exception) {
-                LOGGER.warning("SESSION GAME NETWORK: " + exception.getMessage());
-            }
-
-            if (current.isFinished()) {
-                this.close();
-            }
-        }
-
-        /**
-         * Closes the network game once: unless its departure finished, leaves it if this machine has not left yet and answers the other
-         * machines until they took the departure, for {@value NetworkGame#DEPARTURE_MILLIS} ms at most.
-         */
-        private void close() {
-            NetworkGame<A> current = this.game;
-
-            if (this.closed) {
-                return;
-            }
-
-            this.closed = true;
-
-            if (current != null) {
-                try {
-                    if (!current.isFinished()) {
-                        current.finish();
-                    }
-                } finally {
-                    current.close();
-                }
-            }
-        }
-
-        /**
-         * @return the simulation the driver runs
-         * @throws IllegalStateException if the network session does not exist yet
-         */
-        @Override
-        public @NotNull Simulation getSimulation() {
-            return this.requireSession().getSimulation();
-        }
-
-        /**
-         * Runs the next tick of the simulation if it may run now.
-         *
-         * @return {@code true} if a new tick ran, {@code false} otherwise
-         * @throws UncheckedIOException if the network fails
-         */
-        @Override
-        public boolean runTick() {
-            NetworkGame<A> current = this.game;
-
-            if (current == null || this.closed || !this.pollStart()) {
-                return false;
-            }
-
-            return current.runTick();
-        }
-
-        /**
-         * @return the participants of the session in execution order, the local one included
-         * @throws IllegalStateException if the network session does not exist yet
-         */
-        @Override
-        public @NotNull SessionRoster getRoster() {
-            return this.requireSession().getRoster();
-        }
-
-        /**
-         * @return the departures the session took from its transport so far, in their order
-         */
-        @Override
-        public @NotNull List<@NotNull PeerDeparture> getDepartures() {
-            NetworkSession session = this.findSession();
-
-            return session == null ? List.of() : session.getDepartures();
-        }
-
-        /**
-         * Returns {@code null} before the network session exists.
-         *
-         * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
-         */
-        @Override
-        public @Nullable WaitingState findWaitingState() {
-            NetworkSession session = this.findSession();
-
-            return session == null ? null : session.findWaitingState();
-        }
-
-        /**
-         * @return what the session counted and measured so far
-         * @throws IllegalStateException if the network session does not exist yet
-         */
-        @Override
-        public @NotNull SessionStatistics getStatistics() {
-            return this.requireSession().getStatistics();
-        }
-
-        /**
-         * Returns {@code false} before the network session exists.
-         *
-         * @return {@code true} if every tick that ran is final and ran with its final inputs, {@code false} otherwise
-         */
-        @Override
-        public boolean isSettled() {
-            NetworkSession session = this.findSession();
-
-            return session != null && session.isSettled();
-        }
-
-        /**
-         * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
-         * <p>
-         * Does nothing before the network session exists.
-         */
-        @Override
-        public void dropWaitingPeers() {
-            NetworkSession session = this.findSession();
-
-            if (session != null) {
-                session.dropWaitingPeers();
-            }
-        }
-
-        /**
-         * Leaves the session through its transport ({@link LockstepTransport#leave}).
-         * <p>
-         * Before the hand-over, holds the leave until the hand-over.
-         *
-         * @param reason the departure reason, such as {@link DepartureReason#LEAVE}
-         */
-        @Override
-        public void leave(@NotNull DepartureReason reason) {
-            NetworkGame<A> current = this.game;
-
-            if (current != null) {
-                current.leave(reason);
-            } else if (this.heldLeave == null) {
-                this.heldLeave = reason;
-            }
-        }
-
-        /**
-         * Submits one command of a player.
-         *
-         * @param <C>     the command class
-         * @param player  the issuing player
-         * @param type    the command type
-         * @param command the command
-         * @throws IllegalStateException if the network session does not exist yet
-         */
-        @Override
-        public <C> void submit(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-            this.requireSession().getOutgoingSink().submit(player, type, command);
-        }
-    }
-
-    /**
-     * Executes the Save Game and Load Game commands of the live session's turns.
-     */
-    private final class SavedGameCommands implements LiveGame.SavedGameHandler {
-        /**
-         * Captures the running game as a saved game on every machine executing the Save Game command ({@link #captureSavedGame}).
-         *
-         * @param time the command's time DWORD, {@code time(0)} of the issuing machine
-         * @param name the command's name bytes without terminator, as received: the file name without extension
-         * @return the write of the captured saved game
-         */
-        @Override
-        public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
-            return ClientSession.this.captureSavedGame(name, time);
-        }
-
-        /**
-         * Ends the running single-player game and starts the saved game.
-         *
-         * @param time the command's time DWORD
-         * @param name the command's name bytes without terminator, as received: the file name without extension
-         */
-        @Override
-        public void loadGame(int time, byte @NotNull [] name) {
-            LocalFolder directory = ClientSession.this.saveDirectory;
-
-            if (directory == null || !ClientSession.this.isValidSavedGameName(name)) {
-                return;
-            }
-
-            LocalFile file = findSavedGameFile(directory, name, ClientSession.this.getSaveGameKind());
-
-            if (file != null && file.exists()) {
-                ClientSession.this.requestedLoad = file;
-            }
-        }
-    }
-
-    /**
-     * Writes saved games of the replay this session plays back ({@link ClientSession#saveReplayGame}).
-     */
-    private final class ReplaySaveRequester implements ScrSaveRequester {
-        /**
-         * Creates a {@link ReplaySaveRequester} instance.
-         */
-        private ReplaySaveRequester() {
-        }
-
-        /**
-         * Writes the running game as a saved game under a name, to be continued as a player.
-         *
-         * @param name       the file name of the saved game without extension
-         * @param playerSlot the player slot the game loaded from the saved game is played as
-         * @return {@code true} if the saved game was written, {@code false} otherwise
-         */
-        @Override
-        public boolean saveGame(@NotNull String name, int playerSlot) {
-            return ClientSession.this.saveReplayGame(name, playerSlot);
         }
     }
 
@@ -812,7 +342,7 @@ public final class ClientSession implements AutoCloseable {
             if (mission != 0) {
                 String directory = CampaignMissions.load(installation.getResources()).getDirectory(mission);
 
-                session.campaignDirectory = directory.isEmpty() ? null : directory;
+                session.mapFiles.setCampaignDirectory(directory.isEmpty() ? null : directory);
             }
         } catch (IOException | RuntimeException | Error exception) {
             session.close();
@@ -875,9 +405,7 @@ public final class ClientSession implements AutoCloseable {
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, setup, gameSeed, locale);
 
         if (FileBrowserScreen.isMapFile(mapPath)) {
-            session.mapArchive       = mapPath;
-            session.mapCompatibility = setup.isMapCompatibility();
-            session.openedMapArchive = setup.getMapArchive();
+            session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
         }
 
         return session;
@@ -946,7 +474,7 @@ public final class ClientSession implements AutoCloseable {
         MeleeGameSetup setup = MeleeGameSetup.createCampaign(scenario, humanName, index, speed, missions.isExpansion(index));
         ClientSession session = startLive(work, gameDirectory, installation, null, setup, gameSeed, locale);
 
-        session.campaignDirectory = missions.getDirectory(index);
+        session.mapFiles.setCampaignDirectory(missions.getDirectory(index));
 
         return session;
     }
@@ -983,7 +511,7 @@ public final class ClientSession implements AutoCloseable {
         if (setup.getCampaignMission() > 0) {
             CampaignMissions missions = CampaignMissions.load(installation.getResources());
 
-            session.campaignDirectory = missions.getDirectory(setup.getCampaignMission());
+            session.mapFiles.setCampaignDirectory(missions.getDirectory(setup.getCampaignMission()));
         }
 
         return session;
@@ -1060,13 +588,10 @@ public final class ClientSession implements AutoCloseable {
         ClientSession session = startLive(work, gameDirectory, installation, mapFile == null ? file : mapFile, liveGame, locale);
 
         if (mapFile != null && FileBrowserScreen.isMapFile(mapFile)) {
-            session.mapArchive       = mapFile;
-            session.mapCompatibility = setup.isMapCompatibility();
+            session.mapFiles.setArchive(mapFile, setup.isMapCompatibility(), null);
         }
 
-        session.restoredGame  = saved;
-        session.savedGame     = true;
-        session.saveDirectory = file.findFolder();
+        session.saves.setSavedGame(saved, file.findFolder());
 
         return session;
     }
@@ -1118,9 +643,7 @@ public final class ClientSession implements AutoCloseable {
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath;
-        session.mapCompatibility = setup.isMapCompatibility();
-        session.openedMapArchive = setup.getMapArchive();
+        session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
 
         return session;
     }
@@ -1155,21 +678,18 @@ public final class ClientSession implements AutoCloseable {
         SessionNetwork<A> network = new SessionNetwork<>(client, peerIds);
 
         liveGame.attachSession(network, network, peerIds);
-        network.setMinimumDelay(SESSION_BASE_DELAY + liveGame.getLatency());
+        network.setLatency(liveGame.getLatency());
         LOGGER.info("SESSION GAME RESOLVED: local slot " + liveGame.getLocalPlayer() + ", local peer " + peerIds.getLocalPeer() + ", " +
                     peerIds.getPeers().size() + " participants");
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath;
-        session.mapCompatibility = setup.isMapCompatibility();
-        session.openedMapArchive = setup.getMapArchive();
+        session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
 
-        session.roomClient     = client;
         session.sessionNetwork = network;
         session.sessionLatency = liveGame.getLatency();
 
-        session.selectChatRecipient();
+        session.chat.attach(client);
 
         return session;
     }
@@ -1198,7 +718,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         session.liveGame = liveGame;
-        liveGame.setSavedGameHandler(session.new SavedGameCommands());
+        liveGame.setSavedGameHandler(session.saves.createCommandHandler());
 
         return session;
     }
@@ -1233,30 +753,8 @@ public final class ClientSession implements AutoCloseable {
      *
      * @return the current Unix time in seconds, truncated to an {@code int}
      */
-    private static int readUnixTime() {
+    static int readUnixTime() {
         return (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
-    }
-
-    /**
-     * Finds the file of a saved game name in the save folder.
-     *
-     * @param directory the save folder
-     * @param name      the name bytes without terminator: the file name without extension
-     * @param kind      the kind of the saved game, whose extension the file has
-     * @return the file, which need not exist, or {@code null} if the name is no file name
-     */
-    private static @Nullable LocalFile findSavedGameFile(@NotNull LocalFolder directory, byte @NotNull [] name, @NotNull SaveGameKind kind) {
-        String fileName = FileNameUtils.readFileName(name);
-
-        if (fileName == null) {
-            return null;
-        }
-
-        try {
-            return directory.getFile(fileName + kind.getExtension());
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
     }
 
     /**
@@ -1318,7 +816,6 @@ public final class ClientSession implements AutoCloseable {
     private @NotNull ScrGameView view;
     private @NotNull ScrPresentation presentation;
     private final @NotNull ClientCamera camera;
-    private @Nullable ChkUnit selectedPlacement;
 
     private boolean closed;
     private @Nullable ReplayRuntime runtime;
@@ -1329,7 +826,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * The driver of the game session, or {@code null} before the start. It stays the same instance when the replay restarts.
      */
-    private @Nullable FrameDriver frameDriver;
+    private @Nullable LoopDriver loopDriver;
 
     /**
      * The host uptime clock of the client platform, which the host timing of each start reads ({@link #setHostTickClock}).
@@ -1346,10 +843,6 @@ public final class ClientSession implements AutoCloseable {
     private @NotNull SoundCodecs soundCodecs;
 
     private @Nullable HostTickSource hostTiming;
-    /**
-     * The client's watchdog of the frames, or {@code null} when the frames are not watched.
-     */
-    private @Nullable SimulationWatchdog watchdog;
 
     /**
      * The failure that stopped the game, or {@code null} while none stopped it.
@@ -1452,51 +945,11 @@ public final class ClientSession implements AutoCloseable {
 
     private @Nullable NativeCodeConstants codeConstants;
 
-    private @Nullable LocalFile mapArchive;
-    private boolean mapCompatibility;
-    private @Nullable String campaignDirectory;
-    /**
-     * The opened MPQ archive of the map file {@link #mapArchive}: the archive a live game's setup opened
-     * ({@link MeleeGameSetup#getMapArchive()}), else read once by the first map file read ({@link #readMapFile}), or {@code null} before it.
-     */
-    private @Nullable MpqArchive openedMapArchive;
-    /**
-     * The lookup of map files in the storage under the session locale and audio set, replaced when either changes.
-     */
-    private @NotNull SoundPathResolver mapFilePaths;
+    private final @NotNull SessionMapFiles mapFiles;
+    private final @NotNull SessionSaves saves;
+    private final @NotNull SessionChat chat;
+    private final @NotNull PlacementSelection placementSelection;
 
-    /**
-     * The saved game this session restores once its runtime started ({@link #startSavedGame}), or {@code null}.
-     */
-    private @Nullable SaveGameFile restoredGame;
-    /**
-     * Whether the session started from a saved game ({@link #startSavedGame}).
-     */
-    private boolean savedGame;
-    /**
-     * The folder this game's saved games are written into and listed from: the restored saved game's own folder, else the folder the client sets
-     * ({@link #setSaveDirectory}), or {@code null} without one.
-     */
-    private @Nullable LocalFolder saveDirectory;
-    /**
-     * The saved game an executed Load Game command asked for, until the client takes it ({@link #takeRequestedLoad}).
-     */
-    private @Nullable LocalFile requestedLoad;
-    /**
-     * The {@code network.json} key of the last failed Save Game command, until the interface takes it.
-     */
-    private @Nullable String saveFailure;
-    /**
-     * The host tick of the last Save Game request.
-     */
-    private long lastSaveTick;
-
-    /**
-     * The room client of a network game, whose monitor the community chat is attached under.
-     */
-    private @Nullable ScrRoomClient roomClient;
-    private @Nullable ScrGameChat gameChat;
-    private @Nullable GameCommunityChat communityChat;
     private int gameFlags;
     /**
      * The engine network game of a session game ({@link #startSession}), or {@code null} for every other game.
@@ -1507,20 +960,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private int sessionLatency;
 
-    /**
-     * The recipient slot, force or special chat target.
-     */
-    private int chatRecipient;
-    /**
-     * The formatted chat recipient label.
-     */
-    private @NotNull String chatLabel;
-
-    private @Nullable ReplayCommandIssuer pendingCommandIssuer;
-    private @Nullable ReplayCommand pendingCommand;
-    private @Nullable ReplaySelectionCommand pendingSelection;
-    private @Nullable ReplayTargetCommand pendingTarget;
-    private @Nullable String pendingCommandError;
 
     /**
      * Creates a {@link ClientSession} instance for the replay and embedded map.
@@ -1553,21 +992,19 @@ public final class ClientSession implements AutoCloseable {
         this.presentation      = new ScrPresentation(this.state);
         this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
-        this.selectedPlacement = null;
 
         this.state.getInterfaceLink().loadColors(installation.getResources(), this.mapFile.getTileset());
 
         this.closed      = false;
         this.runtime     = null;
         this.gameSession = null;
-        this.frameDriver = null;
+        this.loopDriver  = null;
 
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.soundCodecs    = SoundCodecs.WAVE;
 
         this.hostTiming = null;
-        this.watchdog   = null;
 
         this.failure = null;
 
@@ -1617,36 +1054,15 @@ public final class ClientSession implements AutoCloseable {
 
         this.codeConstants = null;
 
-        this.mapArchive        = null;
-        this.mapCompatibility  = false;
-        this.campaignDirectory = null;
-        this.openedMapArchive  = null;
-        this.mapFilePaths      = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
+        this.mapFiles = new SessionMapFiles(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
+        this.saves    = new SessionSaves(this, this.installation);
+        this.chat     = new SessionChat(this);
 
-        this.restoredGame  = null;
-        this.savedGame     = false;
-        this.saveDirectory = null;
-        this.requestedLoad = null;
-        this.saveFailure   = null;
-        this.lastSaveTick  = NO_SAVE_TICK;
+        this.placementSelection = new PlacementSelection(this);
 
-        this.roomClient     = null;
-        this.gameChat       = null;
-        this.communityChat  = null;
         this.gameFlags      = 0;
         this.sessionNetwork = null;
         this.sessionLatency = 0;
-
-        this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
-        this.chatLabel     = "";
-
-        this.pendingCommandIssuer = null;
-        this.pendingCommand       = null;
-        this.pendingSelection     = null;
-        this.pendingTarget        = null;
-        this.pendingCommandError  = null;
-
-        this.refreshPendingCommand();
 
         // Opens the session's work scope after every step that can fail.
         this.work = work.openChild(WORK_SCOPE_NAME);
@@ -1698,8 +1114,8 @@ public final class ClientSession implements AutoCloseable {
             return;
         }
 
-        this.audioSet     = audioSet;
-        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, audioSet);
+        this.audioSet = audioSet;
+        this.mapFiles.setPaths(this.installation.getResources().createSoundPaths(this.locale, audioSet));
         this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), audioSet));
 
         if (this.soundPlayback != null) {
@@ -1791,6 +1207,13 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
+    /**
+     * @return the text tables of the client's locale, or {@code null} without a client
+     */
+    @Nullable TextTables findTextTables() {
+        return this.textTables;
+    }
+
 
     /**
      * @return the parsed replay
@@ -1877,6 +1300,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the running game as the engine runs it
+     */
+    org.fogofwarlabs.sc4j.engine.game.@NotNull Game getEngineGame() {
+        return this.state.getEngineGame();
+    }
+
+    /**
      * @return the read-only view of {@link #getGame()} the client reads, one per game state, replaced when the session's game state changes
      */
     public @NotNull ScrGameView getView() {
@@ -1905,6 +1335,34 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the files of this session's map file
+     */
+    @NotNull SessionMapFiles getMapFiles() {
+        return this.mapFiles;
+    }
+
+    /**
+     * @return the saved games of this session's game
+     */
+    public @NotNull SessionSaves getSaves() {
+        return this.saves;
+    }
+
+    /**
+     * @return the chat of this session's network game
+     */
+    @NotNull SessionChat getChat() {
+        return this.chat;
+    }
+
+    /**
+     * @return the map placement the developer inspects
+     */
+    @NotNull PlacementSelection getPlacementSelection() {
+        return this.placementSelection;
+    }
+
+    /**
      * Resolves a recorded replay command issuer to the player record of the session's game.
      *
      * @param recordedIssuer the recorded issuer byte
@@ -1922,55 +1380,6 @@ public final class ClientSession implements AutoCloseable {
         return this.camera;
     }
 
-    /**
-     * @return the selected map placement for read-only inspection, or {@code null} if nothing is selected
-     */
-    public @Nullable ChkUnit getSelectedPlacement() {
-        return this.selectedPlacement;
-    }
-
-
-    /**
-     * Returns the next decoded command without consuming or applying it.
-     * <p>
-     * If the parser skipped unknown command blocks, this may not be the first recorded command.
-     * Explicit map inspection never consumes commands; replay execution advances this cursor.
-     *
-     * @return the pending decoded command for read-only inspection, or {@code null} if none was decoded
-     */
-    public @Nullable ReplayCommand getPendingCommand() {
-        return this.pendingCommand;
-    }
-
-    /**
-     * Returns issuer diagnostics for the pending command without changing player records. Unresolved records receive no fallback slot.
-     *
-     * @return the initial resolution, or {@code null} if no command was decoded
-     */
-    public @Nullable ReplayCommandIssuer getPendingCommandIssuer() {
-        return this.pendingCommandIssuer;
-    }
-
-    /**
-     * @return the pending selection payload with raw handles, or {@code null} for another opcode or malformed payload
-     */
-    public @Nullable ReplaySelectionCommand getPendingSelection() {
-        return this.pendingSelection;
-    }
-
-    /**
-     * @return the pending target payload with unresolved unit handle, or {@code null} for another opcode or malformed payload
-     */
-    public @Nullable ReplayTargetCommand getPendingTarget() {
-        return this.pendingTarget;
-    }
-
-    /**
-     * @return the command decoding error, or {@code null} if the pending payload did not fail decoding
-     */
-    public @Nullable String getPendingCommandError() {
-        return this.pendingCommandError;
-    }
 
 
     /**
@@ -2310,8 +1719,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the engine game session of the started game, which the runtime's replay player drives: a replay session for replay playback and an
-     * observer, a local or network session of the local player's command path otherwise.
+     * Returns the engine game session of the started game: a replay session for replay playback, a network session for a network game, whose
+     * observer has no player, and a local session otherwise.
      *
      * @return the game session, or {@code null} before a successful start
      */
@@ -2373,7 +1782,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the network session of a session game once it exists, or {@code null} for any other game and before
      */
-    public @Nullable NetworkSession findNetworkSession() {
+    private @Nullable NetworkSession findNetworkSession() {
         SessionNetwork<?> network = this.sessionNetwork;
 
         return network == null ? null : network.findSession();
@@ -2486,7 +1895,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the live game of this session
      * @throws IllegalStateException if this session plays a replay
      */
-    private @NotNull LiveGame requireLiveGame() {
+    @NotNull LiveGame requireLiveGame() {
         if (this.liveGame == null) {
             throw Exceptions.newIllegalStateException("This session plays a replay, not a live game.");
         }
@@ -2506,15 +1915,6 @@ public final class ClientSession implements AutoCloseable {
         }
 
         return current;
-    }
-
-    /**
-     * Sets the watchdog that watches this session's frames ({@link SimulationWatchdog#begin}, {@link SimulationWatchdog#end}).
-     *
-     * @param watchdog the watchdog, or {@code null} to watch no frame
-     */
-    void setSimulationWatchdog(@Nullable SimulationWatchdog watchdog) {
-        this.watchdog = watchdog;
     }
 
     /**
@@ -2772,104 +2172,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the current chat recipient slot, force or special recipient value
-     */
-    public int getChatRecipient() {
-        return this.chatRecipient;
-    }
-
-    /**
-     * Sets the chat recipient slot, force or special recipient value.
-     *
-     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}
-     */
-    public void setChatRecipient(int recipient) {
-        this.chatRecipient = recipient;
-    }
-
-    /**
-     * @return the formatted label of the chosen recipient
-     */
-    public @NotNull String getChatLabel() {
-        return this.chatLabel;
-    }
-
-    /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
-     * bit {@code 15} selects observers.
-     *
-     * @param mode the chat mode
-     * @return the mask
-     * @throws IllegalStateException if this session has no live game
-     */
-    public int getRecipientMask(int mode) {
-        LiveGame game = this.requireLiveGame();
-        int local = game.getLocalPlayer();
-        boolean team = game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
-        int mask = 0;
-
-        switch (mode) {
-            case ChatPrompt.MODE_ALL -> mask = CHAT_ALL_RECIPIENTS_MASK;
-            case ChatPrompt.MODE_OBSERVERS -> mask = CHAT_OBSERVER_RECIPIENT_MASK;
-            case ChatPrompt.MODE_ALLIES -> {
-                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-                    if (this.state.getPlayerTable().requirePlayerRelations().getAlliance(local, slot) == 0) {
-                        continue;
-                    }
-
-                    if (team) {
-                        mask |= this.getForceMask(this.state.getPlayerTable().requirePlayer(slot).getTeam());
-                    } else {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            case ChatPrompt.MODE_RECIPIENT -> {
-                if (team) {
-                    mask = this.getForceMask(this.state.getPlayerTable().requirePlayer(local).getTeam()) | this.getForceMask(this.chatRecipient);
-                } else {
-                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_ID_MASK);
-
-                    if (this.chatRecipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-
-        return mask & CHAT_ALL_RECIPIENTS_MASK;
-    }
-
-    /**
-     * Builds the chat recipient mask of the human players belonging to a force.
-     *
-     * @param force the force
-     * @return the recipient bits of the force's human players
-     */
-    private int getForceMask(int force) {
-        int mask = 0;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Player player = this.state.getPlayerTable().requirePlayer(slot);
-
-            if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & CHAT_PLAYER_ID_MASK);
-            }
-        }
-
-        return mask;
-    }
-
-    /**
      * @return {@code true} if a network Top vs Bottom game or a network game with more than one known player runs, {@code false} otherwise
      */
     public boolean hasMultiplayerMinimapButtons() {
-        ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (chat == null || game == null || !game.isNetworkGame()) {
+        if (!this.chat.hasGameChat() || game == null || !game.isNetworkGame()) {
             return false;
         }
 
@@ -2877,112 +2185,9 @@ public final class ClientSession implements AutoCloseable {
             return true;
         }
 
-        return chat.getPlayerCount() > 1;
+        return this.chat.getPlayerCount() > 1;
     }
 
-
-    /**
-     * @return {@code true} if this session started from a saved game ({@link #startSavedGame}), {@code false} otherwise
-     */
-    public boolean isSavedGame() {
-        return this.savedGame;
-    }
-
-    /**
-     * @return the folder this game's saved games are written into and listed from, or {@code null} without one
-     */
-    public @Nullable LocalFolder getSaveDirectory() {
-        return this.saveDirectory;
-    }
-
-    /**
-     * Sets the folder this game's saved games are written into and listed from.
-     *
-     * @param saveDirectory the folder, or {@code null} without one (Save Game and Load Game are then unavailable)
-     */
-    public void setSaveDirectory(@Nullable LocalFolder saveDirectory) {
-        this.saveDirectory = saveDirectory;
-    }
-
-    /**
-     * @return the expansion and network variant of this game's saved files
-     * @throws IllegalStateException if this session has no live game
-     */
-    public @NotNull SaveGameKind getSaveGameKind() {
-        LiveGame game = this.requireLiveGame();
-
-        return SaveGameKind.of(game.getSetup().isExpansion(), game.isNetworkGame());
-    }
-
-    /**
-     * Checks whether a live game with a save folder and no extended SetDeaths mode may show Save Game. The local player must be first, and the
-     * game's simulation plugins must allow a save ({@link Game#isSaveAllowed()}).
-     *
-     * @return {@code true} if Save Game is shown, {@code false} otherwise
-     */
-    public boolean isSaveGameShown() {
-        LiveGame game = this.liveGame;
-
-        if (game == null || this.saveDirectory == null || !game.isLocalPlayerFirst() || !this.state.isSaveAllowed()) {
-            return false;
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-
-        return triggers == null || (triggers.getExtendedDeathsMode() & ScrTriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
-    }
-
-    /**
-     * Checks save availability, tournament restrictions and the interval since the last network save.
-     *
-     * @param hostTick the host clock in milliseconds
-     * @return {@code true} if the save dialog opens, {@code false} otherwise
-     * @throws IllegalStateException if this session has no live game
-     */
-    public boolean canOpenSaveDialog(long hostTick) {
-        if (!this.isSaveGameShown()) {
-            return false;
-        }
-
-        LiveGame game = this.requireLiveGame();
-
-        if (game.getSetup().getTemplate().getOption(GameTemplate.TOURNAMENT) != 0) {
-            return false;
-        }
-
-        return !game.isNetworkGame() || this.lastSaveTick == NO_SAVE_TICK || hostTick > this.lastSaveTick + MULTIPLAYER_SAVE_INTERVAL_MILLISECONDS;
-    }
-
-    /**
-     * Checks for a live single-player game with a save folder.
-     *
-     * @return {@code true} if the load dialog opens, {@code false} otherwise
-     */
-    public boolean canOpenLoadDialog() {
-        return this.liveGame != null && !this.liveGame.isNetworkGame() && this.saveDirectory != null;
-    }
-
-    /**
-     * Returns the characters a saved game name must not hold: the {@link FileNameUtils#BAD_CHARACTERS_KEY} network text of the client's locale,
-     * or {@link FileNameUtils#BAD_CHARACTERS} without text tables.
-     *
-     * @return the characters
-     */
-    private @NotNull String getBadFileCharacters() {
-        TextTables tables = this.textTables;
-
-        return tables == null ? FileNameUtils.BAD_CHARACTERS : tables.getNetwork().get(FileNameUtils.BAD_CHARACTERS_KEY);
-    }
-
-    /**
-     * Checks the name bytes of a Save Game or Load Game command as the name of a saved game file.
-     *
-     * @param name the name bytes without terminator: the file name without extension
-     * @return {@code true} if the name is a valid nonempty saved game file name ({@link FileNameUtils#isValidFileName}), {@code false} otherwise
-     */
-    private boolean isValidSavedGameName(byte @NotNull [] name) {
-        return name.length != 0 && FileNameUtils.isValidFileName(name, ReplayFile.SAVED_GAME_NAME_SIZE, this.getBadFileCharacters());
-    }
 
 
     /**
@@ -3032,7 +2237,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.playbackRequested = true;
-        this.selectedPlacement = null;
+        this.placementSelection.clear();
 
         try {
             this.hostTiming = this.hostTickClock::readElapsedTicks;
@@ -3055,11 +2260,8 @@ public final class ClientSession implements AutoCloseable {
             this.runtime.setSeekBack(this.liveGame == null);
             this.runtime.start(this.hostTiming.readElapsedTicks());
 
-            SaveGameFile saved = this.restoredGame;
-
-            if (saved != null && this.liveGame != null && this.runtime.getFailure() == null) {
-                this.restoredGame = null;
-                SaveGameUtils.read(saved, new SaveGameContext(this.runtime, this.liveGame));
+            if (this.liveGame != null && this.runtime.getFailure() == null) {
+                this.saves.restore(this.runtime, this.liveGame);
             }
 
             if (this.liveGame != null && this.runtime.getSession() != null) {
@@ -3075,7 +2277,7 @@ public final class ClientSession implements AutoCloseable {
             }
 
             if (network != null && this.liveGame != null && commandTypes != null && this.runtime.getFailure() == null) {
-                this.gameChat = network.take(this.runtime, this.liveGame);
+                this.chat.setGameChat(network.take(this.runtime, this.liveGame));
                 this.followGame(this.runtime.getSimulation(), commandTypes, soundPlayer);
             }
 
@@ -3091,8 +2293,6 @@ public final class ClientSession implements AutoCloseable {
         } catch (IOException | RuntimeException exception) {
             this.retainFailure("Startup " + (this.runtime == null ? CONSTRUCTION_PHASE : this.runtime.getPhase()), exception);
         }
-
-        this.refreshPendingCommand();
     }
 
     /**
@@ -3178,7 +2378,9 @@ public final class ClientSession implements AutoCloseable {
 
         // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
         // session keeps the local copy of the map.
-        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null ? this.replayPath : this.mapArchive;
+        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null
+                               ? this.replayPath
+                               : this.mapFiles.findArchiveFile();
 
         if (sourcePath != null) {
             created.setSourceFile(GameSourceFile.read(sourcePath));
@@ -3250,11 +2452,11 @@ public final class ClientSession implements AutoCloseable {
                             @NotNull ScrSoundPlayer soundPlayer) {
         this.closeGameSession();
 
-        FrameDriver driver = this.frameDriver;
+        LoopDriver driver = this.loopDriver;
 
         if (driver == null) {
-            driver           = new FrameDriver(simulation);
-            this.frameDriver = driver;
+            driver          = new LoopDriver(simulation);
+            this.loopDriver = driver;
         } else {
             driver.setSimulation(simulation);
         }
@@ -3267,30 +2469,40 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
-     * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
-     * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
-     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. A network
-     * session tells no engine status: the native waiting dialog reads the live game. The session keeps the native command types of the runtime's
+     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver that runs the game loops of
+     * the replay session as the simulation's ticks. Replay playback is a replay session of the runtime's replay player. A live game is a local or
+     * network session, the local player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to
+     * the replay session; an observer of a network game has neither player nor commands. A network session has the status and the events of the live
+     * game ({@link LiveGame#findNetworkStatus()}, {@link LiveGame#getNetworkEvents()}). The session keeps the native command types of the runtime's
      * command dispatcher as the game's command types.
      *
      * @param driver       the driver of the runtime's simulation
      * @param commandTypes the native command types of the runtime's command dispatcher
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
+    private @NotNull GameSession createGameSession(@NotNull LoopDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
         LiveGame live = this.liveGame;
 
-        if (live == null || live.isLocalObserver()) {
-            return SessionFactory.createReplay(this.work, driver, commandTypes);
+        if (live == null) {
+            ReplayPlayer player = this.getReplayPlayer();
+
+            if (player == null) {
+                throw Exceptions.newIllegalStateException("The started replay has no replay player.");
+            }
+
+            return SessionFactory.createReplay(this.work, driver, player, commandTypes);
+        }
+
+        if (live.isLocalObserver()) {
+            return SessionFactory.createNetwork(this.work, driver, commandTypes, null, null, live.findNetworkStatus(), live.getNetworkEvents());
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
         if (live.isNetworkGame()) {
-            return SessionFactory.createNetwork(this.work, driver, commandTypes, localPlayer, local, null);
+            return SessionFactory.createNetwork(this.work, driver, commandTypes, localPlayer, local, live.findNetworkStatus(), live.getNetworkEvents());
         }
 
         return SessionFactory.createLocal(this.work, driver, commandTypes, localPlayer, local);
@@ -3313,8 +2525,8 @@ public final class ClientSession implements AutoCloseable {
 
         this.attachCodeConstants(this.state);
 
-        this.locale       = this.installation.getResources().selectLocale(requested, gameDirectory);
-        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
+        this.locale = this.installation.getResources().selectLocale(requested, gameDirectory);
+        this.mapFiles.setPaths(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
         this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
     }
 
@@ -3329,129 +2541,6 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private void refreshPendingCommand() {
-        ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
-        List<ReplayCommand> commands = this.replay.getCommands();
-        ReplayCommand nextCommand;
-
-        if (replaySession != null) {
-            nextCommand = replaySession.getPendingCommand();
-        } else {
-            nextCommand = commands.isEmpty() ? null : commands.getFirst();
-        }
-
-        this.pendingCommandIssuer = nextCommand == null ? null : ReplayCommandIssuer.resolve(this.state, nextCommand.getPlayerId());
-
-        if (nextCommand == this.pendingCommand) {
-            return;
-        }
-
-        this.pendingCommand = nextCommand;
-
-        ReplaySelectionCommand selection = null;
-        ReplayTargetCommand target = null;
-        String commandError = null;
-
-        if (this.pendingCommand != null) {
-            try {
-                if (ReplaySelectionCommand.supports(this.pendingCommand.getTypeId())) {
-                    selection = ReplaySelectionCommand.parse(this.pendingCommand);
-                } else if (ReplayTargetCommand.supports(this.pendingCommand.getTypeId())) {
-                    target = ReplayTargetCommand.parse(this.pendingCommand);
-                }
-            } catch (IOException exception) {
-                commandError = exception.getMessage();
-            }
-        }
-
-        this.pendingSelection    = selection;
-        this.pendingTarget       = target;
-        this.pendingCommandError = commandError;
-    }
-
-
-    /**
-     * Selects the nearest unit center whose DAT bounds cover the pointer.
-     * <p>
-     * Bounds receive four screen pixels of inspection padding. This is a client selection policy, not the native selection,
-     * visibility or ownership rules.
-     *
-     * @param horizontal the pointer position from the left viewport edge in screen pixels
-     * @param vertical   the pointer position from the top viewport edge in screen pixels
-     * @return the selected unit, or {@code null} if the viewport position does not hit a unit
-     * @throws NullPointerException if the world was built without game data
-     */
-    public @Nullable ChkUnit selectAtScreen(float horizontal, float vertical) {
-        this.selectedPlacement = null;
-
-        if (this.closed || this.playbackRequested || !Float.isFinite(horizontal) || !Float.isFinite(vertical) ||
-            horizontal < 0 || vertical < 0 || horizontal >= this.camera.getViewportWidth() || vertical >= this.camera.getViewportHeight()) {
-            return null;
-        }
-
-        int worldHorizontal = this.camera.getMapPixelX(horizontal);
-        int worldVertical = this.camera.getMapPixelY(vertical);
-        float padding = INSPECTION_PADDING_PIXELS / this.camera.getZoom();
-        float closestDistance = Float.POSITIVE_INFINITY;
-        ScrUnitTypeView units = this.state.requireGameData().getUnitTypes();
-        List<ChkUnit> currentUnits = this.getPlacements();
-
-        for (int unitIndex = currentUnits.size() - 1; unitIndex >= 0; unitIndex--) {
-            ChkUnit unit = currentUnits.get(unitIndex);
-            int unitType = unit.getUnitId();
-
-            if (unitType >= units.getCount()) {
-                continue;
-            }
-
-            float relativeHorizontal = worldHorizontal - unit.getX();
-            float relativeVertical = worldVertical - unit.getY();
-
-            if (relativeHorizontal < -units.getDimensionLeft(unitType) - padding ||
-                relativeHorizontal > units.getDimensionRight(unitType) + padding ||
-                relativeVertical < -units.getDimensionUp(unitType) - padding ||
-                relativeVertical > units.getDimensionDown(unitType) + padding) {
-                continue;
-            }
-
-            float distance = relativeHorizontal * relativeHorizontal + relativeVertical * relativeVertical;
-
-            if (distance < closestDistance) {
-                closestDistance        = distance;
-                this.selectedPlacement = unit;
-            }
-        }
-
-        return this.selectedPlacement;
-    }
-
-    /**
-     * Selects an exact CHK UNIT record for local inspection.
-     * <p>
-     * This index is not a game unit handle and never issues a gameplay command.
-     * Unlike pointer hit testing, this also distinguishes units at the same position.
-     *
-     * @param unitIndex the zero-based index in the map input list
-     * @return the selected unit
-     * @throws IllegalStateException     if the session is closed
-     * @throws IndexOutOfBoundsException if the index is outside the current unit list
-     */
-    public @NotNull ChkUnit selectPlacementForInspection(int unitIndex) {
-        if (this.closed) {
-            throw Exceptions.newIllegalStateException("The session is closed.");
-        }
-
-        this.selectedPlacement = this.getPlacements().get(unitIndex);
-
-        return this.selectedPlacement;
-    }
-
-    /**
-     * Clears the client inspection selection without changing simulation state.
-     */
-    public void clearSelection() {
-        this.selectedPlacement = null;
-    }
 
 
     /**
@@ -3487,18 +2576,11 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        boolean completed;
-        boolean followed;
-
         this.loopPending = false;
         this.setLoopsAudible(audible);
 
-        try {
-            completed = current.runTick();
-            followed  = this.followLoop();
-        } finally {
-            this.refreshPendingCommand();
-        }
+        boolean completed = current.runTick();
+        boolean followed = this.followLoop();
 
         return followed && completed;
     }
@@ -3734,9 +2816,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Updates the replay player of the runtime while it seeks or its playback is paused ({@link ReplayRuntime#update}), following each loop it
-     * runs after the loop's tick: before the gate is asked for the next loop and after the update. Each loop the gate lets run is watched by the
-     * watchdog until the next gate or the end of the update. A failure of a loop or of following one is retained as the stopping reason, and no
-     * further loop runs.
+     * runs after the loop's tick: before the gate is asked for the next loop and after the update. A failure of a loop or of following one is
+     * retained as the stopping reason, and no further loop runs.
      * <p>
      * The paused loops play their sounds. The loops of a seek play none: the replay player does not present them
      * ({@link ReplayPlayer#requestSeek}) and the tick effect journal neither queues nor plays their effects ({@link TickEffects#setPresenting}).
@@ -3746,21 +2827,10 @@ public final class ClientSession implements AutoCloseable {
      * @return the loops that ran
      */
     private int updatePlayer(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
-        SimulationWatchdog loopWatchdog = this.watchdog;
         BooleanSupplier gate = () -> {
-            if (loopWatchdog != null) {
-                loopWatchdog.end();
-            }
-
             this.followLoop();
 
-            boolean runs = this.failure == null && tickGate.getAsBoolean();
-
-            if (runs && loopWatchdog != null) {
-                loopWatchdog.begin(this.state.getCurrentFrame());
-            }
-
-            return runs;
+            return this.failure == null && tickGate.getAsBoolean();
         };
 
         this.loopPending = false;
@@ -3773,13 +2843,8 @@ public final class ClientSession implements AutoCloseable {
 
             return 0;
         } finally {
-            if (loopWatchdog != null) {
-                loopWatchdog.end();
-            }
-
             this.followLoop();
             this.followSeekEnd();
-            this.refreshPendingCommand();
         }
     }
 
@@ -3822,10 +2887,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
-     * turns for its frame arrived, under the watchdog ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once
-     * the network session exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the
-     * stopping reason.
+     * Runs the next game loop with a frame as the engine game session's tick ({@link LoopDriver}): a live game's loop runs once the players'
+     * turns for its frame arrived ({@link ReplayRuntime#runTick()}). A session game's loop runs through its network game once the network session
+     * exists and the participants' inputs let it; until then it waits as for a turn. A failed loop is retained as the stopping reason.
      *
      * @return {@code true} if a frame completed, {@code false} otherwise
      */
@@ -3851,30 +2915,18 @@ public final class ClientSession implements AutoCloseable {
                 return this.waitForTurns();
             }
 
-            SimulationWatchdog frameWatchdog = this.watchdog;
+            ReplayRuntime current = this.requireRuntime();
 
-            if (frameWatchdog != null) {
-                frameWatchdog.begin(this.state.getCurrentFrame());
+            if (current.runTick()) {
+                return true;
             }
 
-            try {
-                ReplayRuntime current = this.requireRuntime();
-
-                if (current.runTick()) {
-                    return true;
-                }
-
-                // A session game whose tick did not run and did not end waits for a participant's inputs.
-                if (network != null && current.getGame().getEnd() == null) {
-                    return this.waitForTurns();
-                }
-
-                return false;
-            } finally {
-                if (frameWatchdog != null) {
-                    frameWatchdog.end();
-                }
+            // A session game whose tick did not run and did not end waits for a participant's inputs.
+            if (network != null && current.getGame().getEnd() == null) {
+                return this.waitForTurns();
             }
+
+            return false;
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
@@ -4026,18 +3078,17 @@ public final class ClientSession implements AutoCloseable {
         if (previousTiming != null) {
             this.restoreReplaySpeed(previousTiming.getSpeedIndex(), previousTiming.getFactor());
         }
-
-        this.refreshPendingCommand();
     }
 
     /**
      * Clears what the session keeps of the game before a restart: the replay pause, the failure and the selected placement.
      */
     private void clearRestartState() {
-        this.replayPaused      = false;
-        this.pausedMode        = PLAYING_TIMING_MODE;
-        this.failure           = null;
-        this.selectedPlacement = null;
+        this.replayPaused = false;
+        this.pausedMode   = PLAYING_TIMING_MODE;
+        this.failure      = null;
+
+        this.placementSelection.clear();
     }
 
     /**
@@ -4209,43 +3260,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Reads a file inside the session's map file named by the raw bytes of a map string, such as the sound path of a trigger action.
-     * <p>
-     * The storage and the map's MPQ archive are searched with the undecoded bytes, so CP949 and Windows-1252 names resolve in the archive.
-     * Never throws.
-     *
-     * @param rawPath the raw file name bytes
-     * @return the file contents, or {@code null} if neither the storage nor the map file holds the file
-     */
-    public byte @Nullable [] readMapFile(byte @NotNull [] rawPath) {
-        return this.readMapFile(LegacyTextUtils.decode(rawPath, 0, rawPath.length), rawPath);
-    }
-
-    private byte @Nullable [] readMapFile(@NotNull String path, byte @NotNull [] rawPath) {
-        try {
-            byte[] name = rawPath;
-
-            if (this.campaignDirectory != null) {
-                byte[] directory = MpqCryptoUtils.toNameBytes(this.campaignDirectory + CAMPAIGN_PATH_SEPARATOR);
-
-                name = Arrays.copyOf(directory, directory.length + rawPath.length);
-                System.arraycopy(rawPath, 0, name, directory.length, rawPath.length);
-            }
-
-            if (this.openedMapArchive == null && this.mapArchive != null) {
-                this.openedMapArchive = MpqArchive.open(this.mapArchive, this.mapCompatibility);
-            }
-
-            return this.mapFilePaths.readAsset(name, this.openedMapArchive);
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("MAP FILE UNAVAILABLE: " + path + ": " + exception.getMessage());
-        }
-
-        return null;
-    }
-
-    /**
-     * Plays a map sound ({@link #readMapFile}) on the session's map sound channels, outside the installed sound definitions. Never throws.
+     * Plays a map sound ({@link SessionMapFiles#read}) on the session's map sound channels, outside the installed sound definitions. Never throws.
      *
      * @param wave   the WAVE file
      * @param volume the volume from {@code 0} through {@code 100}
@@ -4266,235 +3281,6 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-
-    /**
-     * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
-     * Then selects the allies as the chat recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @param client the room client whose network the game runs on
-     * @param chat   the game messages of the game
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void attachNetworkChat(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
-        this.roomClient = client;
-        this.gameChat   = chat;
-
-        this.selectChatRecipient();
-    }
-
-    /**
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @throws IllegalStateException if this session has no live game
-     */
-    private void selectChatRecipient() {
-        LiveGame game = this.requireLiveGame();
-        int[] options = game.getSetup().getTemplateOptions();
-        boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
-
-        this.chatRecipient = teams && this.areAlliancesAllowed() ? ChatPrompt.RECIPIENT_ALLIES : ChatPrompt.RECIPIENT_ALL;
-    }
-
-    /**
-     * Attaches the Beacon.Link community to the network game's message area and chat box, under the room client's monitor
-     * ({@link #attachNetworkChat} or {@link #startSession} first).
-     *
-     * @param chat the community part of the game
-     * @throws IllegalStateException if this session has no room client
-     */
-    public void attachCommunityChat(@NotNull GameCommunityChat chat) {
-        ScrRoomClient client = this.roomClient;
-
-        if (client == null) {
-            throw Exceptions.newIllegalStateException("The community chat needs the room client.");
-        }
-
-        synchronized (client) {
-            chat.attach();
-        }
-
-        this.communityChat = chat;
-    }
-
-    /**
-     * @return {@code true} if the Beacon.Link community is attached to this session's game, {@code false} otherwise
-     */
-    public boolean hasCommunityChat() {
-        return this.communityChat != null;
-    }
-
-    /**
-     * Runs a typed community command ({@link GameCommunityChat#isCommand}) in the attached channel chat; without one it does nothing.
-     *
-     * @param line the typed line
-     */
-    public void submitCommunityCommand(@NotNull String line) {
-        ScrRoomClient client = this.roomClient;
-        GameCommunityChat chat = this.communityChat;
-
-        if (client == null || chat == null) {
-            return;
-        }
-
-        synchronized (client) {
-            chat.submit(line);
-        }
-    }
-
-    /**
-     * Formats the chosen recipient's player or force name and copies the label into the local interface buffer.
-     *
-     * @param format the box's format
-     */
-    public void formatChatLabel(@NotNull String format) {
-        String recipient = this.isTeamGame() ? this.getForceDisplayName(this.chatRecipient) : this.getPlayerName(this.chatRecipient);
-
-        this.chatLabel = format.replace(CHAT_LABEL_PLACEHOLDER, recipient);
-
-        byte[] bytes = this.chatLabel.getBytes(StandardCharsets.UTF_8);
-        byte[] live = this.state.getInterfaceLink().getLocalInterface().getChatLabel();
-
-        // The buffer is the readable start of the game's longer label buffer; a label that fills it is cut at a byte, without a terminator.
-        Arrays.fill(live, (byte) 0);
-        System.arraycopy(bytes, 0, live, 0, Math.min(bytes.length, live.length));
-    }
-
-    /**
-     * @return the log label of the game messages: {@code SESSION GAME} for a session game, {@code LAN GAME} otherwise
-     */
-    private @NotNull String getChatLogLabel() {
-        return this.sessionNetwork != null ? "SESSION GAME" : "LAN GAME";
-    }
-
-    /**
-     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
-     *
-     * @param line the typed line
-     * @param mode the chat mode the box was open in
-     */
-    public void sendNetworkChat(@NotNull String line, int mode) {
-        ScrGameChat chat = this.gameChat;
-        LiveGame game = this.liveGame;
-
-        if (chat == null || game == null) {
-            return;
-        }
-
-        byte[] text = line.getBytes(StandardCharsets.UTF_8);
-        int kind = mode == ChatPrompt.MODE_RECIPIENT ? WHISPER_KIND : CHAT_KIND;
-        byte[] message = new byte[text.length + CHAT_PACKET_OVERHEAD];
-
-        message[0] = (byte) kind;
-        System.arraycopy(text, 0, message, CHAT_TEXT_OFFSET, text.length);
-
-        int local = game.getLocalPlayer();
-        // Bit 15 stands for the observers (IDs 0x80..0x83).
-        int mask = this.getRecipientMask(mode);
-        boolean sent = mask == CHAT_ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
-
-        if (!sent) {
-            return;
-        }
-
-        LOGGER.info(this.getChatLogLabel() + " CHAT SENT: kind " + kind + ", mode " + mode + ", " + text.length + " bytes");
-
-        MessageLines lines = this.state.getInterfaceLink().getMessageLines();
-
-        lines.writeChat(local, text);
-
-        if (kind == WHISPER_KIND) {
-            return;
-        }
-
-        game.recordChat(local, text, this.state.getCurrentFrame());
-    }
-
-    /**
-     * Lists the network player IDs of a chat recipient mask: those of bits {@code 0} to {@code 14} and, for bit {@code 15}, the observers' IDs.
-     *
-     * @param mask the recipient mask ({@link #getRecipientMask})
-     * @return the ids in ascending order
-     */
-    private static int @NotNull [] getRecipientIds(int mask) {
-        IntStream players = IntStream.range(0, CHAT_PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
-        IntStream observers = (mask & CHAT_OBSERVER_RECIPIENT_MASK) == 0
-                              ? IntStream.empty()
-                              : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
-
-        return IntStream.concat(players, observers).toArray();
-    }
-
-    /**
-     * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
-     * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
-     * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
-     */
-    public void receiveNetworkChat() {
-        ScrRoomClient client = this.roomClient;
-        ScrGameChat chat = this.gameChat;
-        LiveGame game = this.liveGame;
-        GameCommunityChat community = this.communityChat;
-
-        if (client == null || chat == null || game == null) {
-            return;
-        }
-
-        List<Consumer<MessageLines>> communityWrites;
-
-        synchronized (client) {
-            communityWrites = community == null ? List.of() : community.takeWrites();
-        }
-
-        List<ScrGameChat.Message> messages = chat.receive();
-        MessageLines lines = this.state.getInterfaceLink().getMessageLines();
-        String label = this.getChatLogLabel();
-
-        for (Consumer<MessageLines> write : communityWrites) {
-            write.accept(lines);
-        }
-
-        for (ScrGameChat.Message message : messages) {
-            byte[] data = message.getData();
-            // Diagnostics without the text: the kind and X bytes, the length and the sender of every game message.
-            String received = "kind " + (data.length > 0 ? Byte.toUnsignedInt(data[0]) : -1) + ", " +
-                              "x " + (data.length > 1 ? Byte.toUnsignedInt(data[1]) : -1) + ", " +
-                              data.length + " bytes from player " + message.getSender();
-
-            if (data.length < CHAT_TEXT_OFFSET || (data[0] != CHAT_KIND && data[0] != WHISPER_KIND)) {
-                LOGGER.info(label + " MESSAGE DROPPED (not chat or whisper): " + received);
-
-                continue;
-            }
-
-            int end = CHAT_TEXT_OFFSET;
-
-            while (end < data.length && end - CHAT_TEXT_OFFSET < CHAT_RECEIVE_LIMIT && data[end] != 0) {
-                end++;
-            }
-
-            int slot = game.findChatSlot(message.getSender());
-
-            if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
-                LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
-
-                continue;
-            }
-
-            byte[] text = Arrays.copyOfRange(data, CHAT_TEXT_OFFSET, end);
-
-            LOGGER.info(label + " CHAT: " + received + " (slot " + slot + "), text " + text.length + " bytes, shown as " +
-                        (data[0] == WHISPER_KIND ? "whisper" : "chat"));
-
-            if (data[0] == WHISPER_KIND) {
-                TextTables tables = this.textTables;
-
-                lines.writeWhisper(tables == null ? "" : tables.getNetwork().get(WHISPER_FROM_KEY), slot, text);
-            } else {
-                lines.writeChat(slot, text);
-                game.recordChat(slot, text, this.state.getCurrentFrame());
-            }
-        }
-    }
 
     /**
      * Leaves an active network game. Closing the session also leaves it.
@@ -4712,8 +3498,8 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.sessionLatency = latency;
-        network.setMinimumDelay(SESSION_BASE_DELAY + latency);
-        LOGGER.info("SESSION GAME LATENCY: " + latency + ", least input delay " + (SESSION_BASE_DELAY + latency) + " ticks");
+        network.setLatency(latency);
+        LOGGER.info("SESSION GAME LATENCY: " + latency + ", least input delay " + SessionNetwork.getMinimumDelay(latency) + " ticks");
     }
 
     /**
@@ -4749,7 +3535,7 @@ public final class ClientSession implements AutoCloseable {
      * through the frame, which runs one frame by {@link #stepFrame} with the client's work around it. The pacer runs the live game loop's frame
      * schedule at the game's frame duration ({@link ScrNetworkGameFactory#createPacer}): a frame that waits for a player's turn keeps its time
      * within the lag limit of the live speed, and the frames a rollback runs again are not paced. An unpaced pass runs frames regardless of the
-     * time. Before the network session exists and after the network game closed, no frame runs.
+     * time. Before the network session exists, which {@link #updateNetworkGame()} creates, and after the network game closed, no frame runs.
      *
      * @param elapsedMilliseconds the client time since the previous pass in milliseconds
      * @param unpaced             whether the frames run regardless of the time
@@ -4769,8 +3555,18 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Carries out the work of a session game's network game between the frames: after the local leave it answers the other machines until
-     * they took the departure, then closes the network game. Any other game does nothing.
+     * Ends the wait of a network game for the other players while something holds the game ({@link LiveGame#endWait()}).
+     */
+    void endWait() {
+        if (this.liveGame != null) {
+            this.liveGame.endWait();
+        }
+    }
+
+    /**
+     * Carries out the work of a session game's network game between the frames: it creates the network session once the other machines are ready,
+     * and after the local leave it answers the other machines until they took the departure, then closes the network game. Any other game does
+     * nothing.
      */
     public void updateNetworkGame() {
         SessionNetwork<?> network = this.sessionNetwork;
@@ -4782,265 +3578,9 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Queues a save command with the current Unix time, then stores the host tick. The file is written when the command executes.
-     *
-     * @param name     the name bytes without terminator: the file name without extension
-     * @param hostTick the host clock in milliseconds
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void requestSaveGame(byte @NotNull [] name, long hostTick) {
-        this.requireLiveGame().requestSaveGame(readUnixTime(), name);
-        this.lastSaveTick = hostTick;
-    }
-
-    /**
-     * Queues a load command with the listed file's time and name.
-     *
-     * @param file the listed saved game
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void requestLoadGame(@NotNull LocalFile file) {
-        String fileName = file.getName();
-        String name = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
-        int time;
-
-        try {
-            time = (int) (file.getModifiedTime().toEpochMilli() / MILLISECONDS_PER_SECOND);
-        } catch (IOException exception) {
-            time = 0;
-        }
-
-        this.requireLiveGame().requestLoadGame(time, name.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Takes the saved game an executed Load Game command asked for: the client ends this game and starts that one.
-     *
-     * @return the saved game file, or {@code null} when none was asked for since the last call
-     */
-    public @Nullable LocalFile takeRequestedLoad() {
-        LocalFile load = this.requestedLoad;
-
-        this.requestedLoad = null;
-
-        return load;
-    }
-
-    /**
-     * Takes the failure of the last executed Save Game command.
-     *
-     * @return the {@code network.json} key of the failure, or {@code null} when none occurred since the last call
-     */
-    public @Nullable String takeSaveFailure() {
-        String failure = this.saveFailure;
-
-        this.saveFailure = null;
-
-        return failure;
-    }
-
-    /**
-     * Captures the current game as a saved game, whose write stores it in a temporary file that replaces its destination
-     * ({@link LocalFile#write}). A name whose bytes do not convert to a file name ({@link FileNameUtils#readFileName}) captures nothing,
-     * and its write opens no file and records the save error, as a capture or write failure does.
-     *
-     * @param name the command's name bytes without terminator: the file name without extension
-     * @param time the command's time DWORD
-     * @return the write of the captured saved game
-     */
-    private @NotNull Runnable captureSavedGame(byte @NotNull [] name, int time) {
-        LocalFolder directory = this.saveDirectory;
-        ReplayRuntime running = this.runtime;
-        LiveGame game = this.liveGame;
-
-        if (directory == null || running == null || game == null || running.getSession() == null) {
-            return () -> this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-        }
-
-        if (!this.isValidSavedGameName(name)) {
-            return () -> this.saveFailure = GlueSavePopup.RESERVED_FILE_NAME_KEY;
-        }
-
-        LocalFile target = findSavedGameFile(directory, name, this.getSaveGameKind());
-
-        if (target == null) {
-            return () -> {
-                LOGGER.warning("SAVE GAME FAILED: the name " + TerminatedStringUtils.readText(name) + " is no file name");
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            };
-        }
-
-        int frame = this.state.getCurrentFrame();
-        byte[] data;
-
-        try {
-            data = SaveGameUtils.write(new SaveGameContext(running, game), this.describeSavedGame(name), time).toByteArray();
-        } catch (RuntimeException exception) {
-            return () -> {
-                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            };
-        }
-
-        return () -> {
-            try {
-                target.write(data);
-                LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + frame + ")");
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-            }
-        };
-    }
-
-    /**
-     * Builds the saved game banner from the client version, human names, game type, scenario, map path and EUD mode.
-     *
-     * @param name the saved game name bytes without terminator
-     * @return the banner of the saved game
-     * @throws IllegalStateException if this session has no live game
-     */
-    private @NotNull SaveGameDescription describeSavedGame(byte @NotNull [] name) {
-        LiveGame game = this.requireLiveGame();
-        MeleeGameSetup setup = game.getSetup();
-        List<String> names = game.getReplay().getPlayerNames();
-        List<String> humans = new ArrayList<>();
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && slot < names.size(); slot++) {
-            if (game.getPlayerId(slot) >= 0) {
-                humans.add(names.get(slot));
-            }
-        }
-
-        String gameType = SaveGameDescription.CUSTOM_GAME_TYPE;
-
-        try {
-            GameTemplates.Template template = GameTemplates.find(GameTemplates.load(this.installation.getResources()),
-                                                                 setup.getTemplate().getTypeId(), setup.getTemplate().getSubTypeId());
-
-            if (template != null && !template.getName().isEmpty()) {
-                gameType = template.getName();
-            }
-        } catch (IOException exception) {
-            LOGGER.debug("SAVE GAME: no template names: " + exception.getMessage());
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-        String mapPath = setup.getMapPath();
-
-        return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
-                                       game.isNetworkGame(),
-                                       name,
-                                       humans,
-                                       gameType,
-                                       setup.getScenarioName(),
-                                       mapPath == null ? "" : mapPath,
-                                       triggers == null ? 0 : triggers.getExtendedDeathsMode());
-    }
-
-    /**
-     * Returns the requester of saved games of the replay this session plays back, which writes them into the save folder
-     * ({@link #setSaveDirectory}).
-     *
-     * @return the requester, or {@code null} in a live game and without a save folder
-     */
-    public @Nullable ScrSaveRequester createReplaySaveRequester() {
-        return this.liveGame != null || this.saveDirectory == null ? null : new ReplaySaveRequester();
-    }
-
-    /**
-     * Writes the running game of the replay this session plays back as a single-player saved game in the save folder, through a temporary file
-     * that replaces its destination ({@link LocalFile#write}), and restores the game as it was before the save
-     * ({@link StateSnapshot#restore}), so the playback goes on unchanged. The save is a copy of the running game, which the simulation plugins do
-     * not hear as a save of the game ({@link SaveGameContext#isGameSave()}). The saved game names the player slot as the saving machine's own
-     * player record ({@link SaveGameContext#getRecordSlot()}), which the native Load Game plays as.
-     * <p>
-     * The save needs a running game that can take a snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}), a valid saved game
-     * name and a human player slot; a failed write leaves the game restored.
-     *
-     * @param name       the file name of the saved game without extension
-     * @param playerSlot the player slot the game loaded from the saved game is played as
-     * @return {@code true} if the saved game was written, {@code false} otherwise
-     */
-    private boolean saveReplayGame(@NotNull String name, int playerSlot) {
-        LocalFolder directory = this.saveDirectory;
-        ReplayRuntime running = this.runtime;
-        byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
-
-        if (this.liveGame != null || directory == null || running == null || running.getSession() == null || running.getFailure() != null ||
-            !this.isValidSavedGameName(nameBytes)) {
-            return false;
-        }
-
-        LocalFile target = findSavedGameFile(directory, nameBytes, SaveGameKind.of(this.replay.getHeader().getEngine() != 0, false));
-
-        if (target == null || playerSlot < 0 || playerSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return false;
-        }
-
-        Player player = this.state.getPlayerTable().getPlayer(playerSlot);
-        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
-
-        if (player == null || player.getType() != PlayerTypes.HUMAN || !engineGame.canSnapshot()) {
-            return false;
-        }
-
-        StateSnapshot before = StateSnapshot.capture(engineGame);
-        boolean written = false;
-
-        try {
-            int saveGameId = (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
-            byte[] data = SaveGameUtils.write(new SaveGameContext(running, playerSlot), this.describeReplaySave(nameBytes), saveGameId).toByteArray();
-
-            target.write(data);
-            LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + this.state.getCurrentFrame() + ", replay)");
-
-            written = true;
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-        }
-
-        try {
-            before.restore(engineGame);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-
-        return written;
-    }
-
-    /**
-     * Builds the saved game banner of a save of the replay this session plays back from the client version, the human players' names, the map
-     * name and the EUD mode.
-     *
-     * @param name the saved game name bytes without terminator
-     * @return the banner of the saved game
-     */
-    private @NotNull SaveGameDescription describeReplaySave(byte @NotNull [] name) {
-        List<String> humans = new ArrayList<>();
-
-        for (ReplayHeader.ReplayPlayer player : this.replay.getHeader().getPlayers()) {
-            if (player.getType() == PlayerTypes.HUMAN) {
-                humans.add(player.getName());
-            }
-        }
-
-        ScrTriggerContext triggers = this.state.getTriggerContext();
-
-        return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
-                                       false,
-                                       name,
-                                       humans,
-                                       SaveGameDescription.CUSTOM_GAME_TYPE,
-                                       this.replay.getHeader().getMap(),
-                                       "",
-                                       triggers == null ? 0 : triggers.getExtendedDeathsMode());
-    }
-
-    /**
      * Writes the live game's recorded commands through its last completed frame as the contents of a replay file.
      * <p>
-     * The game thread at the end of the game and the stall watchdog's thread both write the replay: one write runs at a time, and each copies the
+     * The game thread at the end of the game and the thread of the tick watch both write the replay: one write runs at a time, and each copies the
      * recorded commands when it runs ({@link LiveGame#writeReplay}).
      *
      * @return the contents of the replay file
@@ -5067,13 +3607,13 @@ public final class ClientSession implements AutoCloseable {
     @Override
     public void close() {
         if (!this.closed) {
-            this.closed            = true;
-            this.selectedPlacement = null;
+            this.closed = true;
+            this.placementSelection.clear();
 
             IgnoreException.execute(
                     this::leaveNetworkGame,
                     this::closeSessionNetwork,
-                    this::detachCommunityChat,
+                    this.chat::detachCommunity,
                     this.state.getEngineGame()::close,
                     this::closeSoundPlayback,
                     this::closeGameSession,
@@ -5114,22 +3654,6 @@ public final class ClientSession implements AutoCloseable {
 
         if (network != null) {
             network.close();
-        }
-    }
-
-    /**
-     * Detaches the community chat from the room client, if both exist.
-     */
-    private void detachCommunityChat() {
-        ScrRoomClient client = this.roomClient;
-        GameCommunityChat community = this.communityChat;
-
-        if (client != null && community != null) {
-            synchronized (client) {
-                community.detach();
-            }
-
-            this.communityChat = null;
         }
     }
 

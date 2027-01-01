@@ -52,7 +52,8 @@ final class ReplayMemoryReadTest {
      * @return for each tick whether the game had its own EUD address space
      * @throws IOException if the replay cannot be read
      */
-    private static @NotNull List<@NotNull Boolean> checkReplay(@NotNull InstallationTestResources resources, @NotNull String replay) throws IOException {
+    private static @NotNull List<@NotNull Boolean> checkReplay(@NotNull InstallationTestResources resources,
+                                                               @NotNull String replay) throws IOException {
         byte[] contents = Files.readAllBytes(GameTestResources.getPath(replay));
         List<Boolean> ownSpaces = new ArrayList<>();
         ReplaySessionScenario.StraightHashes plain = ReplaySessionScenario.playStraight(resources.getGameData(), contents, TICK_LIMIT);

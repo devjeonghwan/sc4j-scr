@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
@@ -16,11 +16,12 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Executor;
 
 /**
  * Shares one music channel of the client audio across menus and games: selects the tracks of the client's track table and follows game
- * tracks; the engine {@link MusicPlayer} plays them and applies volume, ducking and timed fades on the music bus. Missing output devices or
- * tracks are logged and skipped.
+ * tracks; the engine {@link MusicPlayer} plays them and applies volume, ducking and timed fades on the music bus. A track is decoded in parts
+ * on the decoder while it plays. Missing output devices or tracks are logged and skipped.
  * <p>
  * The player follows the music volume of the client audio ({@link ClientAudio#getMusicVolume()}) from the music's creation on, so the first
  * track starts at the saved volume: each change of its gain ends a fade-in, a silent gain stops the track, and a gain above silent while no
@@ -252,13 +253,13 @@ public final class Music implements AutoCloseable {
         return isTrack(trackId) && TRACKS.get(trackId).type == TrackType.GAME;
     }
 
-    private static @Nullable MusicChannel openChannel(@Nullable ClientAudio audio) {
+    private static @Nullable MusicChannel openChannel(@Nullable ClientAudio audio, @NotNull Executor decoder) {
         if (audio == null) {
             return null;
         }
 
         try {
-            return audio.getMixer().createMusicChannel(audio.getMusicBus());
+            return audio.getMixer().createMusicChannel(audio.getMusicBus(), decoder);
         } catch (RuntimeException exception) {
             LOGGER.warning("MUSIC DISABLED: " + exception.getMessage());
 
@@ -287,19 +288,20 @@ public final class Music implements AutoCloseable {
      *
      * @param resources the resource provider of the installation
      * @param audio     the client audio, or {@code null} to play no music
+     * @param decoder   runs the decoding of the tracks, for example the background lane of the client's work
      */
-    public Music(@NotNull ScrResourceProvider resources, @Nullable ClientAudio audio) {
+    public Music(@NotNull ScrResourceProvider resources, @Nullable ClientAudio audio, @NotNull Executor decoder) {
         this.resources = resources;
         this.audioSet  = SoundPathResolver.AudioSet.REMASTERED;
 
         this.audio          = audio;
-        this.player         = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
+        this.player         = new MusicPlayer(openChannel(audio, decoder), audio == null ? null : audio.getMusicBus(),
                                               DUCKED_LEVEL, FADE_IN_STEP, FADE_OUT_STEP, FADE_PERIOD_MILLISECONDS);
         this.volumeListener = this::followVolume;
 
         this.track = NONE;
 
-        // The player takes each new gain first; the resume rule hears the change after it.
+        // The player takes each new gain first; the resume rule receives the change after it.
         if (audio != null) {
             this.player.setVolumeSource(audio.getMusicVolume());
             audio.getMusicVolume().addListener(this.volumeListener);
@@ -385,7 +387,7 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Selects a track, stops previous playback and loads it without ducking, repeating tracks marked for looping.
+     * Selects a track, stops previous playback and starts it without ducking, repeating tracks marked for looping.
      *
      * @param trackId the track ID
      */
@@ -420,9 +422,9 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            AudioBuffer track = current.getMixer().createBuffer(current.getSoundCodecs().decode(EncodedSound.of(this.resources.readFile(path))));
+            SoundStream stream = current.getSoundCodecs().open(EncodedSound.of(this.resources.readFile(path)));
 
-            this.player.play(track, entry.type == TrackType.LOOP);
+            this.player.play(stream, entry.type == TrackType.LOOP);
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("MUSIC SKIPPED: " + path + ": " + exception.getMessage());
         }

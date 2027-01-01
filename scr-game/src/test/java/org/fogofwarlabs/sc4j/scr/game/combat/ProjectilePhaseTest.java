@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 /**
@@ -60,10 +64,6 @@ final class ProjectilePhaseTest {
      */
     private static final int COMMITTED_CHAIN_LENGTH = 10;
 
-    /**
-     * The state hash seed of the list update test.
-     */
-    private static final int STATE_HASH_SEED = 1;
     /**
      * The generation a restore gives the bullet storage.
      */
@@ -148,6 +148,15 @@ final class ProjectilePhaseTest {
      */
     private static final int SPRITE_EFFECT_CAPACITY = 16;
 
+    private static @NotNull EntityPool<Projectile> createSmallPool() {
+        EntityAllocator<Projectile> allocator = BulletPoolLayout.createAllocator();
+
+        // The context creates the bullets of the pool.
+        new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY);
+
+        return allocator.getPool();
+    }
+
     private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
         return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
     }
@@ -206,18 +215,18 @@ final class ProjectilePhaseTest {
 
         context.initializeEmptyLists();
 
-        int initialHash = context.computeStateHash(STATE_HASH_SEED);
+        long initialHash = StateHashTestUtils.compute(context::contributeStateHash);
 
         ProjectilePhase.updateEmptyBullets(context);
         ProjectilePhase.updateFlingies(context);
 
         Assertions.assertEquals(0, context.getActiveCount());
-        Assertions.assertEquals(initialHash, context.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(initialHash, StateHashTestUtils.compute(context::contributeStateHash));
 
         ProjectilePhase.updateEmptyBullets(context);
         ProjectilePhase.updateFlingies(context);
 
-        Assertions.assertEquals(initialHash, context.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(initialHash, StateHashTestUtils.compute(context::contributeStateHash));
     }
 
     @Test
@@ -640,5 +649,26 @@ final class ProjectilePhaseTest {
         Assertions.assertSame(bullet.getFlingyMotion(), added.getFlingyMotion());
         Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), added.getHeading());
         Assertions.assertEquals(0, bullet.getHeading());
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_fields_of_a_bullet() {
+        List<Consumer<ProjectilePhase.Bullet>> changes = List.of(
+                bullet -> bullet.orderState = DYING_STATE,
+                bullet -> bullet.remainingTime = 1,
+                bullet -> bullet.hitFlags = 1,
+                bullet -> bullet.remainingBounces = 1,
+                bullet -> bullet.targetX = 1,
+                bullet -> bullet.setHeading(1)
+        );
+        long initial = StateHashTestUtils.compute(createSmallPool()::contributeStateHash, StateScope.SHARED);
+
+        for (int index = 0; index < changes.size(); index++) {
+            EntityPool<Projectile> pool = createSmallPool();
+
+            changes.get(index).accept((ProjectilePhase.Bullet) pool.get(0));
+
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(pool::contributeStateHash, StateScope.SHARED), "change " + index);
+        }
     }
 }

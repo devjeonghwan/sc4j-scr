@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
@@ -206,6 +208,7 @@ final class RemasteredWaitTest {
         } while (context.getCycleCountdown() != ScrTriggerContext.CYCLE_COUNTDOWN_RELOAD);
     }
 
+
     @ParameterizedTest
     @EnumSource(MemoryLayout.class)
     void wait_actions_write_block_clear_and_write_again(@NotNull MemoryLayout layout) {
@@ -327,19 +330,20 @@ final class RemasteredWaitTest {
         first.beginWait(X86_PALETTE_PLAYER, FIRST_VALUE);
         second.beginWait(X86_PALETTE_PLAYER, SECOND_VALUE);
 
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> first.getWaitTimer(X86_PALETTE_PLAYER));
     }
 
     @Test
     void a_refused_wait_writes_nothing() {
         ScrTriggerContext context = createContext(MemoryLayout.X64);
-        int hash = context.computeStateHash(0);
+        long hash = StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED);
 
         Assertions.assertFalse(context.isWaiting(X64_PAST_IMAGE_PLAYER));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> context.beginWait(X64_PAST_IMAGE_PLAYER, FIRST_VALUE));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> context.beginWait(CURRENT_RECORD_PLAYER, FIRST_VALUE));
-        Assertions.assertEquals(hash, context.computeStateHash(0));
+        Assertions.assertEquals(hash, StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
@@ -356,15 +360,16 @@ final class RemasteredWaitTest {
         runPass(x64);
 
         Assertions.assertTrue(x86.isWaiting(OWNER));
-        Assertions.assertEquals(x86.computeStateHash(0), x64.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(x86::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(x64::contributeStateHash, StateScope.SHARED));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ContextPart(x86)),
                                      SystemSnapshotScenario.captureSnapshot(new ContextPart(x64)));
 
-        int hash = x86.computeStateHash(0);
+        long hash = StateHashTestUtils.compute(x86::contributeStateHash, StateScope.SHARED);
 
         x86.beginWait(STORAGE_PLAYER, FIRST_VALUE);
 
-        Assertions.assertNotEquals(hash, x86.computeStateHash(0));
+        Assertions.assertNotEquals(hash, StateHashTestUtils.compute(x86::contributeStateHash, StateScope.SHARED));
         Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(new ContextPart(x86), new ContextPart(x64)));
 
         ScrTriggerContext restored = createContext(MemoryLayout.X86, records);
@@ -373,6 +378,7 @@ final class RemasteredWaitTest {
 
         Assertions.assertEquals(FIRST_VALUE, restored.getWaitTimer(STORAGE_PLAYER));
         Assertions.assertTrue(restored.isWaiting(STORAGE_PLAYER));
-        Assertions.assertEquals(x86.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(x86::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
     }
 }

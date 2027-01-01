@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -25,7 +24,6 @@ final class ClientGameListenerTest {
     private static final @NotNull String LOADED = "loaded";
     private static final @NotNull String LEFT = "left";
     private static final @NotNull String TAKEN = "taken";
-    private static final @NotNull String LOAD_FAILED = "load failed";
     private static final @NotNull String CLOSED = "closed";
 
     /**
@@ -49,11 +47,6 @@ final class ClientGameListenerTest {
         }
 
         @Override
-        public void onLoadFailed(@NotNull Throwable failure) {
-            this.calls.add(LOAD_FAILED);
-        }
-
-        @Override
         public void takeSession(@NotNull ClientSession session) {
             Assertions.assertFalse(session.isClosed());
 
@@ -68,30 +61,34 @@ final class ClientGameListenerTest {
         }
     }
 
+    private static @NotNull Map<@NotNull String, @NotNull Object> createMeleeOptions() {
+        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
+
+        return Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
+    }
+
     /**
      * Runs client frames until a game other than the previous one shows its console, and closes its startup tips with the Escape key.
      */
-    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario, @NotNull List<@NotNull ClientSession> previous) throws IOException {
-        Main main = scenario.getMain();
+    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario,
+                                                    @NotNull List<@NotNull ClientSession> previous) throws IOException {
+        ScrClient scrClient = scenario.getScrClient();
 
-        scenario.runFrames(() -> main.session != null && !previous.contains(main.session) && main.isConsoleShown());
+        scenario.runFrames(() -> scrClient.games.isLoaded() && !previous.contains(scrClient.games.findSession()) && scrClient.games.isConsoleShown());
 
-        if (main.isSinglePlayerPaused()) {
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
+        if (scrClient.dialogs.isSinglePlayerPaused()) {
+            scenario.pressKey(Key.ESCAPE);
         }
 
-        return main.requireSession();
+        return scrClient.games.requireSession();
     }
 
     @Test
     void each_loaded_game_is_left_once_and_its_session_is_taken_for_the_menus(@TempDir @NotNull Path directory) throws Exception {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
-        Map<String, Object> options = Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
+            scenario.getScrClient().clientStage.setListener(listener);
 
             ClientSession first = runToGame(scenario, List.of());
 
@@ -101,8 +98,8 @@ final class ClientGameListenerTest {
 
             Assertions.assertTrue(first.isClosed());
 
-            scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
-            scenario.runFrames(() -> scenario.getMain().session == null);
+            scenario.getScrClient().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scenario.runFrames(() -> !scenario.getScrClient().games.isLoaded());
 
             Assertions.assertTrue(second.isClosed());
         }
@@ -112,12 +109,10 @@ final class ClientGameListenerTest {
 
     @Test
     void a_running_game_is_left_before_the_client_closes(@TempDir @NotNull Path directory) throws Exception {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
-        Map<String, Object> options = Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
+            scenario.getScrClient().clientStage.setListener(listener);
 
             runToGame(scenario, List.of());
         }
@@ -127,14 +122,14 @@ final class ClientGameListenerTest {
 
     @Test
     void a_failed_load_without_a_previous_game_leaves_no_game(@TempDir @NotNull Path directory) throws Exception {
-        Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "renderer", "sd");
+        Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "skip-briefing", true, "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
-            scenario.runFrames(() -> !listener.calls.isEmpty());
+            scenario.getScrClient().clientStage.setListener(listener);
+            scenario.runFrames(() -> scenario.getStage().findEnd() != null);
         }
 
-        Assertions.assertEquals(List.of(LOAD_FAILED, CLOSED), listener.calls);
+        Assertions.assertEquals(List.of(CLOSED), listener.calls);
     }
 }

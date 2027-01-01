@@ -316,7 +316,7 @@ public final class CloneOverlay {
         }
 
         try (Stream<Path> files = Files.walk(this.baseFolder)) {
-            for (Path file : files.sorted((first, second) -> second.compareTo(first)).toList()) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
                 Files.delete(file);
             }
         }

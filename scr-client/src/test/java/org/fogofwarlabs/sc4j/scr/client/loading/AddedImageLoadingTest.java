@@ -178,7 +178,7 @@ final class AddedImageLoadingTest {
                         world.loadMap(client.getResources(), content, map.getTileset(), map.getWidth(), map.getHeight(), tiles);
 
                         HdSceneRenderer scene = skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images,
-                                                                 new ScrGameView(game).createTileReader(), false, true);
+                                                                 new ScrGameView(game).createTileReader(), false);
 
                         loading.enqueue(new HdTerrainLoadTask(skin, scene));
 
@@ -212,7 +212,7 @@ final class AddedImageLoadingTest {
                         Assertions.assertEquals(textureBytes, images.getTextureBytes(), "HD2: the first frame uploads no image.");
 
                         world.setRenderScaleLimit(1);
-                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getResources(), map.getTileset()), game, added, "SD");
+                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getResources()), game, added, "SD");
                     } finally {
                         skin.closeHdScene();
                         skin.closeClassicScene();

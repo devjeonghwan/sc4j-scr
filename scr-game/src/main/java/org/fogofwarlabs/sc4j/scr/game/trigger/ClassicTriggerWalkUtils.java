@@ -60,7 +60,7 @@ final class ClassicTriggerWalkUtils {
             }
 
             if (tickRunner != null && tickRunner.isStopRequested()) {
-                throw StalledTriggerException.create(tickRunner.getRunningTick(), player, link + ClassicTriggerMirror.RECORD_OFFSET);
+                throw StalledTriggerException.create(tickRunner, player, link + ClassicTriggerMirror.RECORD_OFFSET);
             }
 
             if (cache.holds(recordIndex, link)) {

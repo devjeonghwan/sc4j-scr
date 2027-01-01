@@ -254,7 +254,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private int savePointIndex;
 
     /**
-     * The last completed frame; another thread (a client's stall watchdog) reads it while the game thread steps.
+     * The last completed frame; another thread (that of a client's tick watch) reads it while the game thread steps.
      */
     private volatile int lastCompletedFrame;
 

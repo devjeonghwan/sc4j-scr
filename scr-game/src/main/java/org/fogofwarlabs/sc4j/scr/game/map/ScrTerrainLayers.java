@@ -26,7 +26,8 @@ import org.jetbrains.annotations.NotNull;
  * out of its state hash and snapshot. The temporary creep bit of the tile flags ({@link MapTileFlags#TEMPORARY_CREEP}) and the creep graphics
  * follow the local view, so they can differ between machines and the game's hash leaves them out. The elevation follows the tiles. The ground
  * passability follows the tile flags and, on a partially walkable tile, the creep graphics, as the predicate reads them: there the
- * passability and its change reports can differ between machines, and no state hash covers them. The passability and the elevation take no writes.
+ * passability and its change reports can differ between machines, and no state hash covers them. The tile IDs, the passability and the elevation
+ * take no writes; {@link ScrTerrainChanges} changes the tiles of a running game.
  */
 public final class ScrTerrainLayers {
     /**
@@ -53,8 +54,8 @@ public final class ScrTerrainLayers {
     private static final int GRAPHICS_WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.PARTIALLY_WALKABLE;
 
     /**
-     * Reads and writes the tile IDs of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile
-     * grid.
+     * Reads the tile IDs of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile grid. The tile flags,
+     * the creep graphics, the contours, the regions and the paths follow a tile, so the storage takes no writes.
      */
     private static final class TileStorage implements TerrainStorage {
         private final @NotNull Game game;
@@ -80,11 +81,11 @@ public final class ScrTerrainLayers {
          *
          * @param cell  the cell index, inside the layer's grid
          * @param value the value, {@code 0} up to the largest value of the layer
-         * @implSpec Replaces the tile's ID ({@link GameMap#setTileId}).
+         * @throws UnsupportedOperationException always: {@link ScrTerrainChanges} changes a tile with the state that follows it
          */
         @Override
         public void write(int cell, int value) {
-            this.game.getMap().setTileId(cell, value);
+            throw Exceptions.newUnsupportedOperationException("The SC:R tile IDs follow the map and take no write: cell {0}", cell);
         }
 
         /**

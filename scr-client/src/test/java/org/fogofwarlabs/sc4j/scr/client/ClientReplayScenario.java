@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -18,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plays a replay of the test resources in a client session up to a frame and finds its units.
+ * Plays a replay of the test resources in a client session up to a frame, finds its units and remembers buildings for the local view.
  */
 public final class ClientReplayScenario {
     /**
@@ -73,6 +74,17 @@ public final class ClientReplayScenario {
         }
 
         return units;
+    }
+
+    /**
+     * Shows a building on unseen tiles to the local view once and hides it again, which remembers the building.
+     *
+     * @param game     the game
+     * @param building the building
+     */
+    public static void rememberBuilding(@NotNull Game game, @NotNull Unit building) {
+        building.requireSprite().setVisibilityFlags(LocalVision.ALL_PLAYERS);
+        game.getSpriteVisibility().update(building, game.getMap(), game.getLocalVision().getComparisonMask(), Integer.MAX_VALUE);
     }
 
 

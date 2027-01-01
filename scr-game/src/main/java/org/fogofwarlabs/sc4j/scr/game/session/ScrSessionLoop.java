@@ -348,7 +348,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * @param tick      the tick about to run, the same on every machine for another participant's departure
      */
     @Override
-    public void onDeparture(@NotNull PeerDeparture departure, int tick) {
+    public void onDeparted(@NotNull PeerDeparture departure, int tick) {
         if (departure.getPeer() != this.peerIds.getLocalPeer()) {
             this.departures.add(new LoggedDeparture(departure, tick));
         }

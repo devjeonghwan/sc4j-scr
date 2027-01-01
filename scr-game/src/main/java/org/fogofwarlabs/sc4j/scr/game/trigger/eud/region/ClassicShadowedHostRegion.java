@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -33,11 +35,6 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
      * The classic address of the local human.
      */
     private static final int LOCAL_HUMAN = 0x512688;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
 
     /**
@@ -122,31 +119,20 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds whether a write shadowed the host DWORD. The shadow starts from the host DWORD, the local player, so it follows the machine
-     * ({@link #computeMachineStateHash}).
+     * Mixes whether a write shadowed the host DWORD. The shadow starts from the host DWORD, the local player, so only the full pass mixes the shadow.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + (this.shadowed ? 1 : 0);
-    }
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mixBoolean(this.shadowed);
 
-    /**
-     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
-     * <p>
-     * Adds the shadow.
-     *
-     * @param hash the hash so far
-     * @return the hash with the region's machine state mixed in
-     */
-    @Override
-    public int computeMachineStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.shadow;
+        if (scope == StateScope.MACHINE) {
+            hash.mix(this.shadow);
+        }
     }
 
     /**

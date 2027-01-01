@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.control;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
-import org.fogofwarlabs.sc4j.engine.session.TickTimeLimit;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.SessionFailure;
 import org.fogofwarlabs.sc4j.scr.game.ai.StalledComputerScriptException;
@@ -12,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.StalledTriggerException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the {@link SimulationEnd} instances of the SC:R games. Besides the reasons of {@link SimulationEnd} a game can end with
@@ -49,10 +47,6 @@ public final class ScrSimulationEndUtils {
      * The detail of a failure with its phase: {@link #LOAD_PHASE}, {@link #START_PHASE} or {@link #TICK_PHASE}.
      */
     public static final @NotNull String PHASE_DETAIL = "phase";
-    /**
-     * The detail of a finished replay with the number of ticks that ran.
-     */
-    public static final @NotNull String TICKS_DETAIL = "ticks";
 
     /**
      * The phase of a game that could not be loaded.
@@ -101,67 +95,37 @@ public final class ScrSimulationEndUtils {
     }
 
     /**
-     * Creates the end of a replay whose last tick ran or whose game ended before that tick.
-     *
-     * @param ticks the number of ticks that ran
-     * @return the created {@link SimulationEnd} instance
-     */
-    public static @NotNull SimulationEnd createFinishedReplay(long ticks) {
-        return new SimulationEnd.Builder(SimulationEnd.FINISHED_REASON)
-                .setMessage("The replay is finished.")
-                .addDetail(TICKS_DETAIL, ticks)
-                .build();
-    }
-
-    /**
      * Creates the end of a game that could not be loaded.
      *
      * @param failure the exception of the load
      * @return the created {@link SimulationEnd} instance
      */
     public static @NotNull SimulationEnd createLoadFailure(@NotNull Throwable failure) {
-        return createFailureBuilder(failure, LOAD_PHASE, null).build();
+        return createFailureBuilder(failure, LOAD_PHASE).build();
     }
 
     /**
      * Creates the end of a loaded game that a failure stopped. The reason is {@link SimulationEnd#STALLED_REASON} if the tick exceeded its time
      * limit.
      *
-     * @param failure   the failure of the session ({@link ClientSession#findFailure()})
-     * @param phase     the phase of the failure, {@link #START_PHASE} or {@link #TICK_PHASE}
-     * @param timeLimit the time limit of the tick, or {@code null} if it had none
+     * @param failure the failure of the session ({@link ClientSession#findFailure()})
+     * @param phase   the phase of the failure, {@link #START_PHASE} or {@link #TICK_PHASE}
      * @return the created {@link SimulationEnd} instance
      */
-    public static @NotNull SimulationEnd createFailure(@NotNull SessionFailure failure, @NotNull String phase, @Nullable TickTimeLimit timeLimit) {
-        return createFailureBuilder(failure.getException(), phase, timeLimit)
+    public static @NotNull SimulationEnd createFailure(@NotNull SessionFailure failure, @NotNull String phase) {
+        return createFailureBuilder(failure.getException(), phase)
                 .addDetail(BOUNDARY_DETAIL, failure.getBoundary())
                 .build();
     }
 
-    private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase,
-                                                                       @Nullable TickTimeLimit timeLimit) {
+    private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase) {
+        SimulationEnd end = SimulationEnd.ofFailure(failure);
         StalledTickException stalled = StalledTickException.find(failure);
+        SimulationEnd.Builder builder = stalled == null && isUnsupported(failure)
+                                        ? new SimulationEnd.Builder(UNSUPPORTED_REASON).setMessage(end.getMessage())
+                                        : end.toBuilder();
 
-        if (stalled != null) {
-            return createStalledBuilder(stalled, phase, timeLimit);
-        }
-
-        String message = failure.getMessage();
-
-        return new SimulationEnd.Builder(isUnsupported(failure) ? UNSUPPORTED_REASON : SimulationEnd.ERROR_REASON)
-                .setMessage(message != null ? message : failure.toString())
-                .addDetail(PHASE_DETAIL, phase);
-    }
-
-    private static SimulationEnd.@NotNull Builder createStalledBuilder(@NotNull StalledTickException stalled, @NotNull String phase,
-                                                                       @Nullable TickTimeLimit timeLimit) {
-        SimulationEnd.Builder builder = new SimulationEnd.Builder(SimulationEnd.STALLED_REASON)
-                .setMessage(String.valueOf(stalled.getMessage()))
-                .addDetail(PHASE_DETAIL, phase);
-
-        if (timeLimit != null) {
-            builder.addDetail(SimulationEnd.MILLISECONDS_DETAIL, timeLimit.getMilliseconds());
-        }
+        builder.addDetail(PHASE_DETAIL, phase);
 
         if (stalled instanceof StalledTriggerException trigger) {
             builder.addDetail(PLAYER_DETAIL, trigger.getPlayer())

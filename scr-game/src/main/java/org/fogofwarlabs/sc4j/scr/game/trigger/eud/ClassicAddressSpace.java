@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -47,9 +48,8 @@ import java.util.function.IntConsumer;
  * Set, add and subtract use the value modifier, with subtraction clamped at zero.
  * <p>
  * The state snapshot of the address space holds the state of its regions ({@link ClassicRegion#writeSnapshot}); the domain owners write the
- * state the other regions show. The state hash of the address space ({@link #computeStateHash}) holds the same state of the regions and the bytes
- * of the memory sources' regions, except the state of the regions that follows the machine, which the machine state hash holds
- * ({@link #computeMachineStateHash}).
+ * state the other regions show. The state hash ({@link #contributeStateHash}) holds the same state of the regions and the bytes of the memory
+ * sources' regions; the shared pass leaves out the state of the regions that follows the machine.
  */
 public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations, SnapshotContributor {
     /**
@@ -188,10 +188,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     private static final int HIT_SLOT_COUNT = 256;
 
     /**
-     * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}) and the region layout into its
-     * digest in the state snapshot ({@link #writeSnapshot}).
+     * The multiplier that combines the region layout into its digest in the state snapshot ({@link #writeSnapshot}).
      */
-    private static final int HASH_MULTIPLIER = 31;
+    private static final int LAYOUT_DIGEST_MULTIPLIER = 31;
     /**
      * The name of a region in a state hash breakdown ({@link #contributeStateHashParts}), before its base and kind.
      */
@@ -967,7 +966,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         space.mapRegionsComplete = triggerNodes && (space.archiveListAbsent || world.getGameContext().getCodeConstants().hasStormArchives());
 
         // The game's plugins observe the complete address space through a read-only view.
-        ScrGamePlugin[] plugins = world.getPlugins();
+        ScrGamePlugin[] plugins = world.getGamePlugins().getPlugins();
 
         if (plugins.length != 0) {
             ClassicMemoryView view = new ClassicMemoryView(space);
@@ -1700,96 +1699,43 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Mixes the state of the address space into a state hash: the base, size and own state of every region that does not follow the machine
-     * ({@link ClassicRegion#isMachineState()}) in address order ({@link ClassicRegion#computeStateHash}), which the state snapshot holds
-     * ({@link #writeSnapshot}), and their count, then the bytes of the memory sources' regions that do not follow the machine
-     * ({@link #computeProvidedStateHash}).
+     * Mixes the state of the address space into the state hash, as the pass of a scope holds it: the base, size and own state of every region
+     * ({@link ClassicRegion#contributeStateHash}) in address order, which the state snapshot holds ({@link #writeSnapshot}), and their count, then
+     * the base and the hash of the bytes of every region of the memory sources ({@link #provide}). A provided region that tracks its changes
+     * ({@link ClassicRegion#getChangeCount()}) is read again only after a change.
+     * <p>
+     * The regions that follow the machine ({@link ClassicRegion#isMachineState()}) are machine state: the shared pass leaves them out.
      *
-     * @param hash the hash so far
-     * @return the hash with the regions mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        boolean machineState = scope == StateScope.MACHINE;
         int count = 0;
 
         for (RegionEntry entry : this.sortedEntries) {
             ClassicRegion region = entry.region;
 
-            if (region.isMachineState()) {
-                continue;
+            if (machineState || !region.isMachineState()) {
+                hash.mix(region.getBase());
+                hash.mix(region.getSize());
+
+                region.contributeStateHash(hash, scope);
+
+                count++;
             }
-
-            hash = HASH_MULTIPLIER * hash + region.getBase();
-            hash = HASH_MULTIPLIER * hash + region.getSize();
-            hash = region.computeStateHash(hash);
-
-            count++;
         }
 
-        hash = HASH_MULTIPLIER * hash + count;
-
-        return this.computeProvidedStateHash(hash);
-    }
-
-    /**
-     * Mixes the state of the address space that follows the machine into a state hash, which {@link #computeStateHash} leaves out and the state
-     * snapshot holds ({@link #writeSnapshot}): in address order, the base, size and own state of every region that follows the machine
-     * ({@link ClassicRegion#isMachineState()}) and each region's own state that follows the machine
-     * ({@link ClassicRegion#computeMachineStateHash}), then the bytes of the memory sources' regions that follow the machine.
-     *
-     * @param hash the hash so far
-     * @return the hash with the machine state of the regions mixed in
-     */
-    public int computeMachineStateHash(int hash) {
-        for (RegionEntry entry : this.sortedEntries) {
-            ClassicRegion region = entry.region;
-
-            if (region.isMachineState()) {
-                hash = HASH_MULTIPLIER * hash + region.getBase();
-                hash = HASH_MULTIPLIER * hash + region.getSize();
-                hash = region.computeStateHash(hash);
-            }
-
-            hash = region.computeMachineStateHash(hash);
-        }
-
-        return this.computeProvidedStateHash(hash, StateScope.MACHINE);
-    }
-
-    /**
-     * Mixes the bytes of the memory sources' regions ({@link #provide}) that do not follow the machine ({@link ClassicRegion#isMachineState()})
-     * into a state hash; without such regions it returns the hash unchanged. A region that tracks its changes
-     * ({@link ClassicRegion#getChangeCount()}) is read again only after a change.
-     *
-     * @param hash the hash so far
-     * @return the hash with the provided regions mixed in
-     */
-    public int computeProvidedStateHash(int hash) {
-        return this.computeProvidedStateHash(hash, StateScope.SHARED);
-    }
-
-    /**
-     * Mixes the bytes of the memory sources' regions of a scope into a state hash: the regions that follow the machine
-     * ({@link ClassicRegion#isMachineState()}) are of the machine's scope, the others of the shared one.
-     *
-     * @param hash  the hash so far
-     * @param scope the scope of the regions, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
-     * @return the hash with the provided regions mixed in
-     */
-    private int computeProvidedStateHash(int hash, @NotNull StateScope scope) {
-        boolean machineState = scope == StateScope.MACHINE;
+        hash.mix(count);
 
         for (int index = 0; index < this.provided.length; index++) {
             ClassicRegion region = this.provided[index];
 
-            if (region.isMachineState() != machineState) {
-                continue;
+            if (machineState || !region.isMachineState()) {
+                hash.mix(region.getBase());
+                hash.mix(this.findProvidedDigest(index));
             }
-
-            hash = HASH_MULTIPLIER * hash + region.getBase();
-            hash = HASH_MULTIPLIER * hash + this.findProvidedDigest(index);
         }
-
-        return hash;
     }
 
     /**
@@ -1818,14 +1764,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * Adds the parts of the state hash of the address space to a breakdown under construction, each hashed alone, in the pass of the breakdown's
      * scope ({@link StateHashParts#getScope()}).
      * <p>
-     * The shared pass ({@link #computeStateHash}) adds per region that does not follow the machine ({@link ClassicRegion#isMachineState()}), in
-     * address order, its base, size and own state ({@link ClassicRegion#computeStateHash}) as {@code region <base> <kind>}, then per memory
-     * source region that does not follow the machine, in the order the regions were provided, its base and the digest of its bytes as
-     * {@code provided <base> <kind>}.
-     * <p>
-     * The full pass, which also holds the machine state hash ({@link #computeMachineStateHash}), adds every region and every memory source region
-     * the same way, each region with its own state that follows the machine ({@link ClassicRegion#computeMachineStateHash}) as well; the regions
-     * that follow the machine are named {@code machine region <base> <kind>} and {@code machine provided <base> <kind>}.
+     * Adds the base, size and own state of every region ({@link ClassicRegion#contributeStateHash}) in address order as
+     * {@code region <base> <kind>}, then the base and the hash of the bytes of every memory source region in the order the regions were provided as
+     * {@code provided <base> <kind>}. The regions that follow the machine ({@link ClassicRegion#isMachineState()}) are in the full pass only, named
+     * {@code machine region <base> <kind>} and {@code machine provided <base> <kind>}.
      * <p>
      * The base is eight hexadecimal digits and the kind is the simple name of the region's class.
      *
@@ -1839,11 +1781,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
             if (machineState || !region.isMachineState()) {
                 parts.add(entry.getPartName(), (hash, scope) -> {
-                    hash.mix(region.getBase()).mix(region.getSize()).mix(region.computeStateHash(0));
+                    hash.mix(region.getBase());
+                    hash.mix(region.getSize());
 
-                    if (scope == StateScope.MACHINE) {
-                        hash.mix(region.computeMachineStateHash(0));
-                    }
+                    region.contributeStateHash(hash, scope);
                 });
             }
         }
@@ -1914,8 +1855,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         int digest = this.sortedEntries.length;
 
         for (RegionEntry entry : this.sortedEntries) {
-            digest = HASH_MULTIPLIER * digest + entry.region.getBase();
-            digest = HASH_MULTIPLIER * digest + entry.region.getSize();
+            digest = LAYOUT_DIGEST_MULTIPLIER * digest + entry.region.getBase();
+            digest = LAYOUT_DIGEST_MULTIPLIER * digest + entry.region.getSize();
         }
 
         return digest;

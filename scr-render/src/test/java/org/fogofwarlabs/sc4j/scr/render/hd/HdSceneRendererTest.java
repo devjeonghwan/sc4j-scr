@@ -63,14 +63,17 @@ final class HdSceneRendererTest {
      * The Jungle tileset and a tile ID of it (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int JUNGLE_TILESET = 4;
+    private static final int TILE = 0x20;
     /**
      * A palette entry of a colour cycle of the Jungle tileset, one outside the cycles and a colour.
      */
     private static final int CYCLING_ENTRY = 1;
     private static final int FIXED_ENTRY = 0x6F;
     private static final int COLOR = 0x00FF00FF;
+    /**
+     * A picture of palette indices.
+     */
     private static final @NotNull String INDEXED_PICTURE = "game/twire.pcx";
-    private static final int TILE = 0x20;
 
     /**
      * The number of SD frames that the checked count of the SD frame placement must exceed.
@@ -521,6 +524,19 @@ final class HdSceneRendererTest {
         }
     }
 
+    /**
+     * Loads every image, so that a draw does not skip an image that is not uploaded yet.
+     */
+    private static void loadImages(@NotNull HdSceneRenderer scene) {
+        scene.startPreload(index -> TILE);
+
+        for (int step = 0; step < MAXIMUM_PRELOAD_STEPS && scene.isPreloading(); step++) {
+            scene.continuePreload(PRELOAD_BUDGET_NANOSECONDS);
+        }
+
+        Assertions.assertFalse(scene.isPreloading(), "the images are not loaded in time");
+    }
+
     private static void drawScene(@NotNull WorldRenderer world, @NotNull HdSceneRenderer scene, @NotNull Scene drawing) throws IOException {
         world.beginFrame(SIZE, SIZE, SIZE, SIZE, 0, 0, SCREEN_SCALE);
 
@@ -596,6 +612,8 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
+                    loadImages(scene);
+
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
                                                             renderer -> renderer.drawImage(ZEALOT, 0,
@@ -635,7 +653,6 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
-                    scene.setStreaming(true);
                     scene.startPreload(index -> TILE);
 
                     Assertions.assertTrue(scene.isPreloading());
@@ -681,6 +698,7 @@ final class HdSceneRendererTest {
 
                 try {
                     scene.setLightingEnabled(true);
+                    loadImages(scene);
 
                     for (int imageId : UNLIT_TEAM_COLOR_IMAGES) {
                         AnimFile animation = AnimFile.parse(storage.readFile(String.format(HD2_ANIMATION_PATH, imageId)));

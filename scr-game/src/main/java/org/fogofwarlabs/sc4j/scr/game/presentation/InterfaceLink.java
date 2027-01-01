@@ -30,7 +30,7 @@ import java.io.IOException;
  * the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the
  * game's local action journal ({@link #runLocalAction}).
  */
-public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
+public final class InterfaceLink implements ScrLocalClient, MachineInputSource, LocalSnapshotContributor {
     /**
      * The value of the turn limits while no session supplied them.
      */
@@ -92,10 +92,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     private @Nullable ScrSaveRequester saveRequester;
     /**
-     * The network requester of the live network game's local player, or {@code null} when no client supplies it.
-     */
-    private @Nullable ScrNetworkRequester networkRequester;
-    /**
      * The zoom of the client's game view, or {@code null} when no client shows the game.
      */
     private @Nullable ScrCameraZoom cameraZoom;
@@ -143,7 +139,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.modCommandSubmitter    = null;
         this.pauseRequester         = null;
         this.saveRequester          = null;
-        this.networkRequester       = null;
         this.cameraZoom             = null;
         this.displayRefreshListener = null;
 
@@ -180,6 +175,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the displayed message lines, which EUD maps can read
      */
+    @Override
     public @NotNull MessageLines getMessageLines() {
         return this.messageLines;
     }
@@ -215,6 +211,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the {@code stat_txt} strings shown instead of those of the game's table
      */
+    @Override
     public @NotNull StatTextOverrides getStatTextOverrides() {
         return this.statTextOverrides;
     }
@@ -236,6 +233,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local command card state a game plugin sets: the plugin button states and the requested button set
      */
+    @Override
     public @NotNull ScrButtonStates getButtonStates() {
         return this.buttonStates;
     }
@@ -243,6 +241,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local key states, a local input that EUD maps can read
      */
+    @Override
     public @NotNull LocalKeyStates getLocalKeyStates() {
         return this.localKeyStates;
     }
@@ -250,6 +249,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local interface state (mouse buttons and chat mode) that the EUD emulation serves
      */
+    @Override
     public @NotNull LocalInterfaceState getLocalInterface() {
         return this.localInterface;
     }
@@ -257,6 +257,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local view (screen and mouse position) that the EUD emulation serves, a local input of the interface
      */
+    @Override
     public @NotNull LocalView getLocalView() {
         return this.localView;
     }
@@ -264,6 +265,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the game screen of the local machine as the client last drew it, a local input of the interface
      */
+    @Override
     public @NotNull LocalDisplay getLocalDisplay() {
         return this.localDisplay;
     }
@@ -271,6 +273,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local interface's selection the simulation reports to, or a {@link HeadlessLocalSelection} without a local interface
      */
+    @Override
     public @NotNull LocalSelection getLocalSelection() {
         return this.localSelection;
     }
@@ -325,6 +328,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the submitter, or {@code null} in a replay, while observing and before the session starts
      */
+    @Override
     public @Nullable ScrModCommandSubmitter getModCommandSubmitter() {
         return this.modCommandSubmitter;
     }
@@ -334,6 +338,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the requester, or {@code null} in a replay and before the session starts
      */
+    @Override
     public @Nullable ScrPauseRequester getPauseRequester() {
         return this.pauseRequester;
     }
@@ -343,17 +348,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the requester, or {@code null} in a live game and without a client
      */
+    @Override
     public @Nullable ScrSaveRequester getSaveRequester() {
         return this.saveRequester;
-    }
-
-    /**
-     * Returns the requester of the waiting dialog's network actions of the local player, which the client supplies when a network game starts.
-     *
-     * @return the requester, or {@code null} in a single-player game, in a replay and before the game starts
-     */
-    public @Nullable ScrNetworkRequester getNetworkRequester() {
-        return this.networkRequester;
     }
 
     /**
@@ -361,6 +358,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the zoom, or {@code null} while no client shows the game
      */
+    @Override
     public @Nullable ScrCameraZoom getCameraZoom() {
         return this.cameraZoom;
     }
@@ -440,15 +438,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public void setSaveRequester(@Nullable ScrSaveRequester saveRequester) {
         this.saveRequester = saveRequester;
-    }
-
-    /**
-     * Sets the requester of the waiting dialog's network actions of the local player, which the client owns.
-     *
-     * @param networkRequester the requester, or {@code null} outside a live network game
-     */
-    public void setNetworkRequester(@Nullable ScrNetworkRequester networkRequester) {
-        this.networkRequester = networkRequester;
     }
 
     /**

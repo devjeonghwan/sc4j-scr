@@ -1,5 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
+import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
@@ -8,18 +15,20 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePauseRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Extends running games of the SC:R mod with what takes part in the simulation: simulation plugins, per-game state that receives the frames, the
- * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); memory sources, EUD
- * memory that the triggers of the game read and write ({@link ClassicMemorySource}); the rule of the Pause and Resume commands of a live game
- * ({@link #createPauseRule}); the player slots that may hold computers ({@link #allowsComputersInHumanSlots()}); and saved-game layouts other than
- * the native layout ({@link #createSaveLayout}, {@link #findSaveLayout}). A mod built from the SC:R mod's sources adds an implementation with a
- * public no-argument constructor and names it in the resource
+ * Extends the games of the SC:R mod with what takes part in the simulation: the engine definition of the games, such as the columns the extension
+ * keeps for each unit ({@link #extendDefinition}); simulation plugins, per-game state that receives the frames, the events and the mod commands
+ * of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); memory sources, EUD memory that the triggers of the
+ * game read and write ({@link ClassicMemorySource}); the rule of the Pause and Resume commands of a live game ({@link #createPauseRule}); the player
+ * slots that may hold computers ({@link #allowsComputersInHumanSlots()}); and saved-game layouts other than the native layout
+ * ({@link #createSaveLayout}, {@link #findSaveLayout}). A mod built from the SC:R mod's sources adds an implementation with a public no-argument
+ * constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar. The SC:R mod itself names none.
  * <p>
  * A mod with a simulation extension runs games the SC:R mod does not run, so it needs a game identity of its own: its own LAN join version,
@@ -31,11 +40,56 @@ import org.jetbrains.annotations.Nullable;
  *     and closes ({@link ScrRunListener}). It keeps what the games of the run share.</li>
  *     <li>Thread: the thread that creates, runs, saves or loads the game, or that shows its lobby. Several threads can create games at the same
  *     time.</li>
- *     <li>Several extensions: each creates its own plugin and memory source, in extension order. The first pause rule and the first saved-game
- *     layout in extension order apply. One extension is enough to allow computers in the slots of humans.</li>
+ *     <li>Several extensions: each extends the definition and creates its own plugin and memory source, in extension order. The first pause rule
+ *     and the first saved-game layout in extension order apply. One extension is enough to allow computers in the slots of humans.</li>
  * </ul>
  */
 public interface ScrSimulationExtension extends ScrRunListener {
+    /**
+     * Extends the engine definition of the games of the mod, after the SC:R simulation and the content of the installed data are registered in it
+     * ({@link Game#register}, {@link GameData#registerContent}). Called once for each definition, when the mod loads, before the run opens
+     * ({@link #onRunOpened}). A test or a tool that opens the installed data without a run creates a definition of its own, and so does a game
+     * without game data, whose definition has no unit, weapon or graphics types.
+     * <p>
+     * An extension keeps a value for each unit in a column of the unit pool ({@link GameDefinition.Builder#addColumn}). The engine writes the
+     * column to the state hash and to the game snapshot. The unit pool resets a column of {@link ColumnReset#ON_ALLOCATE} when it commits the
+     * slot of a new unit, after the unit is initialized. While a unit is initialized its slot is not allocated and the column holds the values of
+     * the previous unit in the slot, so the extension reads the column only of an allocated slot and of a retired one, which is the slot of a dying
+     * unit. A saved game in the native layout does not hold the column; a layout of the extension writes and reads it ({@link #createSaveLayout}).
+     * <p>
+     * The systems, tick phases and pools of the SC:R simulation stay as registered; the extension adds its own. Two games of the same definition
+     * run the same simulation, so what the extension adds is the same in every run of the mod.
+     * <p>
+     * An extension changes a value of the units with a stat modifier ({@link ContentRegistry#addModifier}, {@link StatModifier}), which runs after
+     * the native rules of the value. The SC:R simulation evaluates these stats:
+     * <ul>
+     *     <li>{@link Stat#HIT_POINTS}: the maximum hit points in {@code 1/256} points, wherever the game reads the maximum of a unit.</li>
+     *     <li>{@link Stat#TOP_SPEED}: a speed in {@code 1/256} pixels per frame after the speed upgrades, Stim Packs and Ensnare. It is the
+     *     {@code flingy.dat} top speed when the movement fields of the unit are recalculated, and the speed each iscript {@code move} instruction
+     *     gives a unit that its iscript moves, which also makes the top speed sampled from its Walking animation.</li>
+     *     <li>{@link Stat#ACCELERATION}: the {@code flingy.dat} acceleration after the same effects, a WORD, when the movement fields of the unit are
+     *     recalculated.</li>
+     *     <li>{@link Stat#WEAPON_RANGE}: the maximum range in pixels after the bonuses of the Bunker, the heroes and the range upgrades, compared
+     *     unsigned.</li>
+     *     <li>{@link Stat#ARMOR} and {@link ScrStats#SHIELD_ARMOR} in {@code 1/256} points, {@link Stat#SIGHT_RANGE} and
+     *     {@link Stat#TARGET_ACQUISITION_RANGE} in tiles, {@link ScrStats#MAXIMUM_ENERGY} in {@code 1/256} points except for a hero, and
+     *     {@link ScrStats#HANGAR_CAPACITY} for a type with a hangar.</li>
+     *     <li>{@link ScrStats#SPEED_UPGRADE} and {@link ScrStats#COOLDOWN_UPGRADE}: a result above {@code 0} gives the unit the native speed or
+     *     cooldown upgrade. They are evaluated for the unit types that have a speed upgrade or always move at their upgraded speed.</li>
+     *     <li>{@link Stat#WEAPON_DAMAGE}: the damage of a weapon for its owner, in whole points. The query names no unit and no unit type.</li>
+     * </ul>
+     * A modifier of any other engine stat, such as {@link Stat#WEAPON_COOLDOWN}, has no effect.
+     * <p>
+     * The query names the unit ({@link StatQuery#findUnit()}), except for the weapon damage. For a unit whose type or weapon the engine content does
+     * not have, or whose owner is no player of the game, which EUD triggers can write, the query names no unit type, a unit stat also no subject,
+     * and for such an owner the neutral player. A modifier runs several times a frame, and the interface also reads the maximum hit points for its
+     * display: it changes no state, allocates nothing and asks for no other stat.
+     *
+     * @param definition the open definition builder
+     */
+    default void extendDefinition(GameDefinition.@NotNull Builder definition) {
+    }
+
     /**
      * Creates the extension's memory source of a game, once, when the game is created, before the simulation plugins. The source provides its
      * regions when the game's EUD address space is created.

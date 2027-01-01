@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
@@ -2849,6 +2850,40 @@ public final class UnitPool {
         this.retiredCount = 0;
 
         this.requireSlots().allocator.clear();
+    }
+
+    /**
+     * Mixes into the state hash the state of the pool that the engine unit pool does not hash: the native capacity, the owner lists, the creation
+     * lists with their grounded, hidden and dead heads and tails, the creation tags, and whether every unit has a sprite and a psi field sprite,
+     * whose links are of the machine's scope ({@link UnitObjectLinks}). The slots, their columns, allocation flags, generations and the free list
+     * are the engine unit pool, which the engine game hashes.
+     *
+     * @param hash the hash being computed
+     */
+    void contributeStateHash(@NotNull StateHash hash) {
+        Slots bound = this.requireSlots();
+
+        hash.mix(this.capacity);
+
+        hash.mixArray(this.firstOwnerIndices);
+        hash.mixInts(this.previousOwnerIndices, 1, this.capacity + 1);
+        hash.mixInts(this.nextOwnerIndices, 1, this.capacity + 1);
+
+        hash.mixInts(this.nextCreatedIndices, 1, this.capacity + 1);
+        hash.mixInts(this.previousCreatedIndices, 1, this.capacity + 1);
+        hash.mix(this.firstGroundedIndex);
+        hash.mix(this.lastGroundedIndex);
+        hash.mix(this.firstHiddenIndex);
+        hash.mix(this.lastHiddenIndex);
+        hash.mix(this.firstDeadIndex);
+        hash.mix(this.lastDeadIndex);
+
+        hash.mixInts(this.creationTags, 1, this.capacity + 1);
+
+        for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
+            hash.mixBoolean(bound.sprites.get(poolIndex) != UnitObjectLinks.NONE);
+            hash.mixBoolean(bound.psiFieldSprites.get(poolIndex) != UnitObjectLinks.NONE);
+        }
     }
 
     /**

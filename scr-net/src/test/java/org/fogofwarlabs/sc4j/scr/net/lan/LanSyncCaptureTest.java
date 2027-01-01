@@ -290,6 +290,6 @@ final class LanSyncCaptureTest {
                                     "turn " + (FIRST_GAME_TURN + turn));
         }
 
-        return live.getSyncMismatches();
+        return live.getNetworkEvents().getDesyncCount();
     }
 }

@@ -22,10 +22,8 @@ import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
-import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
-import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -124,6 +122,11 @@ final class ScrSessionGameTest {
 
     private static final @NotNull String CHAT_TEXT = "session chat";
     private static final int LEAVE_REASON_BYTE = 3;
+    private static final int ADVANCE_TICKS = 1_000;
+    /**
+     * The time limit in milliseconds of an advance that waits for a player without inputs.
+     */
+    private static final long ADVANCE_TIME_LIMIT = 500L;
     /**
      * The frames between a native LAN client's submission of a command and the frame that runs it: the turns it keeps in transit, a turn step
      * every frame.
@@ -307,10 +310,10 @@ final class ScrSessionGameTest {
     /**
      * Holds the rooms of one machine's network: its network, a direct directory and the room at a listed game's address.
      */
-    private static final class TestRoomNetwork implements EngineRoomClient.RoomNetwork<NetworkAddress> {
+    private static final class TestRoomAccess implements EngineRoomClient.RoomAccess<NetworkAddress> {
         private final @NotNull GameNetwork<NetworkAddress> network;
 
-        private TestRoomNetwork(@NotNull GameNetwork<NetworkAddress> network) {
+        private TestRoomAccess(@NotNull GameNetwork<NetworkAddress> network) {
             this.network = network;
         }
 
@@ -340,31 +343,6 @@ final class ScrSessionGameTest {
         @Override
         public boolean isClosed() {
             return false;
-        }
-    }
-
-    /**
-     * Asks for a game as it opens.
-     */
-    private static final class StartScreen extends GlueScreen {
-        private static final @NotNull String NO_DIALOG = "";
-        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
-
-        private final @NotNull GlueGameRequest request;
-
-        private StartScreen(@NotNull GlueGameRequest request) {
-            super(NO_DIALOG, PALETTE_FOLDER, null);
-
-            this.request = request;
-        }
-
-        @Override
-        protected void onOpen(@NotNull GlueContext glueContext) {
-            glueContext.getNavigator().start(this.request);
-        }
-
-        @Override
-        protected void onActivate(int control) {
         }
     }
 
@@ -672,20 +650,17 @@ final class ScrSessionGameTest {
 
         Assertions.assertNotNull(hostMap);
 
-        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST,
+        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST, false,
                                                                 GlueNavigator.Destination.MAIN_MENU);
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
 
             scenario.runToMenus();
-
-            GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) scenario.getScene()).getInputState());
-
-            scenario.getClient().getScenes().switchTo(new GlueScene(main, glue, new StartScreen(request)));
+            scenario.startGame(request);
             scenario.runFrame();
 
-            Assertions.assertTrue(main.isLoadPending(), "the room's game waits for the next pass");
+            Assertions.assertTrue(scrClient.requests.isPending(), "the room's game waits for the next pass");
             Assertions.assertNotNull(host.client.getNetworkGame(), "the room still holds its network game");
 
             int presented = scenario.getPresentedFrames();
@@ -693,7 +668,7 @@ final class ScrSessionGameTest {
             try {
                 scenario.runFrame();
 
-                ClientSession session = main.requireSession();
+                ClientSession session = scrClient.games.requireSession();
 
                 Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
                 Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
@@ -703,7 +678,7 @@ final class ScrSessionGameTest {
                 Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = scrClient.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }
@@ -711,7 +686,7 @@ final class ScrSessionGameTest {
     }
 
     @Test
-    void a_network_game_of_a_controlled_client_is_not_held(@TempDir @NotNull Path folder) throws Exception {
+    void a_network_game_of_a_controlled_client_is_held_before_its_first_tick_and_waits_in_an_advance(@TempDir @NotNull Path folder) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
         this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
@@ -721,31 +696,34 @@ final class ScrSessionGameTest {
 
         Assertions.assertNotNull(hostMap);
 
-        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST,
+        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST, false,
                                                                 GlueNavigator.Destination.MAIN_MENU);
 
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
             SimulationControl control = scenario.getControl();
-            SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
+            SimulationAdvance advance = new SimulationAdvance.Builder(ADVANCE_TICKS).setTimeLimit(ADVANCE_TIME_LIMIT).build();
 
             scenario.runToMenus();
-
-            GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) scenario.getScene()).getInputState());
-
-            scenario.getClient().getScenes().switchTo(new GlueScene(main, glue, new StartScreen(request)));
-            control.advance(advance);
+            scenario.startGame(request);
 
             try {
-                scenario.runFrames(() -> main.session != null);
-                scenario.runFrames(2);
+                scenario.runFrames(() -> scrClient.games.isLoaded());
+                scenario.runToHeldGame();
 
-                Assertions.assertSame(main.requireSession().getGameSession(), control.findSession());
-                Assertions.assertEquals(SimulationControl.State.RUNNING, control.getState());
-                Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, advance.findStop(), "an advance of a network game is blocked");
+                Assertions.assertSame(scrClient.games.requireSession().getGameSession(), scenario.getStage().findSession());
+                Assertions.assertEquals(0, scenario.getStage().getTick());
+
+                control.advance(advance);
+                scenario.runFrames(advance::isDone);
+
+                Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, advance.findStop(), "the other player sends no inputs");
+                Assertions.assertTrue(advance.getTicksRun() < ADVANCE_TICKS);
+                Assertions.assertEquals(advance.getTicksRun(), scenario.getStage().getTick());
+                Assertions.assertEquals(SimulationControl.State.HELD, control.getState());
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = scrClient.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }
@@ -781,7 +759,7 @@ final class ScrSessionGameTest {
         this.runFrames();
 
         for (Machine machine : this.machines) {
-            Assertions.assertEquals(0, machine.requireLive().getSyncMismatches(), machine.name);
+            Assertions.assertEquals(0, machine.requireLive().getNetworkEvents().getDesyncCount(), machine.name);
         }
 
         this.assertSameHashes();
@@ -890,7 +868,7 @@ final class ScrSessionGameTest {
                                                                       new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
         EngineRoomClient<NetworkAddress> client = new EngineRoomClient<>(TestWorkUtils.getScope(), name, new TestProvider(),
-                                                                         new TestRoomNetwork(new AuthenticatedNetwork(network)),
+                                                                         new TestRoomAccess(new AuthenticatedNetwork(network)),
                                                                          IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
                                                                          new ScrLobbyMaps(mapFolders,
                                                                                           FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
@@ -1006,7 +984,7 @@ final class ScrSessionGameTest {
                 }
 
                 if (frame == CHAT_FRAME && machine == this.machines.getFirst() && machine.commandedFrames.add(frame)) {
-                    session.sendNetworkChat(CHAT_TEXT, ChatPrompt.MODE_ALL);
+                    session.getChat().send(CHAT_TEXT, ChatPrompt.MODE_ALL);
                 }
 
                 if (frame == LEAVE_FRAME && machine == leaver) {
@@ -1041,7 +1019,7 @@ final class ScrSessionGameTest {
 
         Assertions.assertTrue(session.canStep() || session.getEnd() != null, () -> machine.name + ": " + session.getStatus());
 
-        session.receiveNetworkChat();
+        session.getChat().receive();
         session.updateNetworkGame();
 
         return machine.getFrame() >= FRAMES;
@@ -1164,7 +1142,7 @@ final class ScrSessionGameTest {
                 Assertions.assertEquals(reference.get(index).getTypeId(), history.get(index).getTypeId(), machine.name);
             }
 
-            Assertions.assertEquals(0, machine.requireLive().getSyncMismatches(), machine.name);
+            Assertions.assertEquals(0, machine.requireLive().getNetworkEvents().getDesyncCount(), machine.name);
         }
 
         this.assertSameHashes();
