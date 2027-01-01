@@ -29,7 +29,7 @@ import java.util.*;
  * A replay set or an interface set comes before a mixed-selection set and the active unit's set. The refresh tests the conditions in table order
  * to fill each position, and an icon change cancels a held slot press. The model changes only local interface state.
  */
-public final class CommandCard {
+public final class CommandCard implements StatePart {
     /**
      * The number of command card slots.
      */
@@ -410,12 +410,14 @@ public final class CommandCard {
     }
 
     /**
-     * Saves the shown sets and slots, and which selection they were refreshed for.
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the shown sets and slots, and the selection they were refreshed for.
      *
-     * @param selection the local selection of the refreshes ({@link #update}), restored before the card
      * @return the saved values
      */
-    public StatePart.@NotNull SavedValues saveValues(@NotNull InterfaceSelection selection) {
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
         int savedInterfaceSet = this.interfaceSet;
         int savedMixedSet = this.mixedSelectionSet;
         int savedDisplayedSet = this.displayedSet;
@@ -429,7 +431,7 @@ public final class CommandCard {
 
         Unit savedActiveUnit = this.lastActiveUnit;
         int savedSelectionCount = this.lastSelectionCount;
-        int laterSelections = selection.getSelectionCount() - this.lastSelections;
+        int savedSelections = this.lastSelections;
 
         return () -> {
             this.interfaceSet      = savedInterfaceSet;
@@ -443,10 +445,9 @@ public final class CommandCard {
             System.arraycopy(savedIcons, 0, this.shownIcons, 0, SLOT_COUNT);
             System.arraycopy(savedCancellations, 0, this.pressCancellations, 0, SLOT_COUNT);
 
-            // The count of the selections goes on over a restore.
             this.lastActiveUnit     = savedActiveUnit;
             this.lastSelectionCount = savedSelectionCount;
-            this.lastSelections     = selection.getSelectionCount() - laterSelections;
+            this.lastSelections     = savedSelections;
         };
     }
 

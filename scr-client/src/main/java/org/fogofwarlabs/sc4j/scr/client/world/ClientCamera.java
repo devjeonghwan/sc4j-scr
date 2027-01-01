@@ -141,6 +141,7 @@ public final class ClientCamera implements StatePart {
     private float startZoom;
     private double zoomDurationSeconds;
     private double zoomElapsedSeconds;
+
     /**
      * The anchor of the animated zoom: the screen position that keeps showing the anchor's map position.
      */
@@ -179,10 +180,11 @@ public final class ClientCamera implements StatePart {
         this.startZoom           = 1.0f;
         this.zoomDurationSeconds = 0;
         this.zoomElapsedSeconds  = 0;
-        this.anchorScreenX       = 0;
-        this.anchorScreenY       = 0;
-        this.anchorWorldX        = 0;
-        this.anchorWorldY        = 0;
+
+        this.anchorScreenX = 0;
+        this.anchorScreenY = 0;
+        this.anchorWorldX  = 0;
+        this.anchorWorldY  = 0;
 
         this.camera.setMapAlignment(MapAlignment.START);
         this.camera.setZoomLimits(GameViewport.MINIMUM_ZOOM, GameViewport.MAXIMUM_ZOOM);
@@ -464,10 +466,11 @@ public final class ClientCamera implements StatePart {
             return;
         }
 
-        this.anchorScreenX       = horizontal;
-        this.anchorScreenY       = vertical;
-        this.anchorWorldX        = this.screenToWorldX(horizontal);
-        this.anchorWorldY        = this.screenToWorldY(vertical);
+        this.anchorScreenX = horizontal;
+        this.anchorScreenY = vertical;
+        this.anchorWorldX  = this.screenToWorldX(horizontal);
+        this.anchorWorldY  = this.screenToWorldY(vertical);
+
         this.targetZoom          = target;
         this.startZoom           = this.getZoom();
         this.zoomDurationSeconds = durationSeconds;

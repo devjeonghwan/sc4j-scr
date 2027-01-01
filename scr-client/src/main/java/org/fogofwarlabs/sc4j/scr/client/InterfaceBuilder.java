@@ -103,7 +103,7 @@ final class InterfaceBuilder {
             this.games.requirePresenter().connectInterface(shown);
         }
 
-        GameMenus menus = new GameMenus(this.games.requireGame(), shown, this.client, this.textPresenter, this.options, this.glueState, this.dialogs,
+        GameMenus menus = new GameMenus(this.games.requireGame(), shown, this.textPresenter, this.options, this.glueState, this.dialogs,
                                         this.triggerSounds, this.warnings, this.exit);
 
         shown.setMenus(menus);

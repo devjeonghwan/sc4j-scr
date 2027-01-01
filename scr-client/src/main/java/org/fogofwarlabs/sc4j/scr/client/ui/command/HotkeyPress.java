@@ -199,7 +199,6 @@ public final class HotkeyPress implements StatePart {
         int savedTimerSlot = this.timerSlot;
         long savedDeadline = this.deadline;
         boolean savedTimerQueued = this.timerQueued;
-        boolean savedReleasedQueued = this.releasedQueued;
 
         return () -> {
             System.arraycopy(savedPressed, 0, this.pressed, 0, savedPressed.length);
@@ -208,10 +207,9 @@ public final class HotkeyPress implements StatePart {
             this.mouseSlot          = savedMouseSlot;
             this.mouseCancellations = savedMouseCancellations;
 
-            this.timerSlot      = savedTimerSlot;
-            this.deadline       = savedDeadline;
-            this.timerQueued    = savedTimerQueued;
-            this.releasedQueued = savedReleasedQueued;
+            this.timerSlot   = savedTimerSlot;
+            this.deadline    = savedDeadline;
+            this.timerQueued = savedTimerQueued;
         };
     }
 }

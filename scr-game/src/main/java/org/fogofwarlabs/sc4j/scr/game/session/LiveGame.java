@@ -51,10 +51,9 @@ import java.util.function.IntSupplier;
  * Live play, the saved replay and playback use the common replay runtime and one command path. A single-player
  * command queued at the current frame executes and is recorded in the following frame.
  * <p>
- * A game that is no session game goes back to a saved state of its simulation ({@link StatePart}). The snapshot of the attached session includes
- * the values that the turn steps change ({@link #attachReplaySession}); this part includes the recorded commands, the turns in transit, the
- * outgoing turn and the Dynamic Turn Rate. The written replay contains the commands up to the saved state and those after going back. In a network
- * game every machine saves at the same frame and goes back at the same frame. The number of Sync mismatches does not change.
+ * In the saved states of the simulation the snapshot of the attached session includes the values that the turn steps change
+ * ({@link #attachReplaySession}), and this part the recorded commands and the turns on their way ({@link #saveValues()}). After a restore the
+ * written replay contains the commands up to the saved state and those of the ticks after it. A session game has no saved states.
  */
 public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester, StatePart {
     /**
@@ -121,6 +120,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The departure reason of a dropped participant, code {@code 0x40000006}, whose low byte {@code 6} the Leave Game command of a drop carries.
      */
     public static final @NotNull DepartureReason DROP_REASON = DepartureReason.of(0x40000006);
+
+    /**
+     * The log labels of a game over a network turn stream and of a session game.
+     */
+    static final @NotNull String LAN_LOG_LABEL = "LAN GAME";
+    static final @NotNull String SESSION_LOG_LABEL = "SESSION GAME";
 
     /**
      * The Sync mismatches logged one by one before the log thins out to one in {@link #MISMATCH_LOG_INTERVAL}.
@@ -191,12 +196,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The command type bytes of a turn.
      */
     private static final int COMMAND_TYPE_COUNT = 1 << Byte.SIZE;
-
-    /**
-     * The log labels of a game over a network turn stream and of a session game.
-     */
-    static final @NotNull String LAN_LOG_LABEL = "LAN GAME";
-    static final @NotNull String SESSION_LOG_LABEL = "SESSION GAME";
 
     private static final @NotNull Logger LOGGER = Logger.of(LiveGame.class);
 
@@ -544,7 +543,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     private @Nullable Game game;
     /**
-     * The game's speed configuration, whose turn-wait budget tells whether a frame exchanges a turn.
+     * The game's speed configuration, whose turn-wait budget decides whether a frame exchanges a turn.
      */
     private @Nullable GameSpeed timing;
     /**
@@ -775,11 +774,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.savedGameHandler = null;
 
-        this.networkEvents     = new NetworkEvents();
-        this.networkStatus     = null;
-        this.peerIds           = null;
-        this.localLeave        = null;
-        this.localDeparture    = null;
+        this.networkEvents  = new NetworkEvents();
+        this.networkStatus  = null;
+        this.peerIds        = null;
+        this.localLeave     = null;
+        this.localDeparture = null;
 
         this.turnExchange = null;
         this.turnStatus   = null;
@@ -1000,7 +999,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Returns a player's remaining pause count, as the game's pause rule tells it ({@link PauseRule#getPausesLeft}) after the rule's view was
+     * Returns a player's remaining pause count of the game's pause rule ({@link PauseRule#getPausesLeft}) after the rule's view was
      * updated from the game.
      *
      * @param slot the player slot
@@ -1640,9 +1639,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Executes an unrecorded Pause or Resume command as the game's pause rule decides and adds its message notice to the game's pause notices
-     * ({@link InterfaceLink#getPauseNotices()}): a Pause command pauses a running game when the rule lets its sender pause
-     * ({@link PauseRule#mayPause}) and tells the rule ({@link PauseRule#onPaused}); a Resume command resumes a paused game when the rule lets its
-     * sender resume ({@link PauseRule#mayResume}) and tells the rule ({@link PauseRule#onResumed}).
+     * ({@link InterfaceLink#getPauseNotices()}): a Pause command pauses a running game when the rule allows it
+     * ({@link PauseRule#mayPause}) and calls the rule ({@link PauseRule#onPaused}); a Resume command resumes a paused game when the rule allows it
+     * ({@link PauseRule#mayResume}) and calls the rule ({@link PauseRule#onResumed}).
      *
      * @param typeId the command type byte
      * @param slot   the command slot of the sender
@@ -1695,8 +1694,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Counts an executed turn step for the pause rule and, while a Pause command's pause is in effect, asks the rule whether the game resumes
-     * now ({@link PauseRule#shouldResume}), after the step's commands.
+     * Counts an executed turn step for the pause rule and, while a Pause command's pause is in effect, resumes the game when the rule requires
+     * it ({@link PauseRule#shouldResume}), after the step's commands.
      */
     private void onTurnStepExecuted() {
         this.pauseState.countTurnStep();
@@ -2125,7 +2124,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Saves the current values, between two ticks.
      * <p>
      * Saves the recorded commands, chat messages and save points, the turns in transit of a network game, the outgoing turn and the Dynamic Turn
-     * Rate.
+     * Rate. In a network game every machine saves and restores at the same frame. The restore does not change the number of Sync mismatches.
      *
      * @return the saved values, which cannot be restored after a player left the network game
      * @throws IllegalStateException if the game is a session game
@@ -2469,7 +2468,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tells the Dynamic Turn Rate rules that a turn step misses a turn.
+     * Notes a turn step that misses a turn for the Dynamic Turn Rate rules ({@link DynamicTurnRate#onTurnMissing}).
      */
     private void onTurnMissing() {
         DynamicTurnRate rules = this.dynamicTurnRate;
@@ -2481,7 +2480,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Notes whether the local player is the present player with the lowest network player ID below {@code 8} among the senders of a completed
-     * turn step, and tells the Dynamic Turn Rate rules, before the step's commands run.
+     * turn step, and notes the step for the Dynamic Turn Rate rules ({@link DynamicTurnRate#onTurnReceived}), before the step's commands run.
      *
      * @param turns the step's turns
      */

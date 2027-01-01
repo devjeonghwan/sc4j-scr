@@ -5541,25 +5541,21 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Saves the current values, between two ticks.
      * <p>
-     * Saves the shown resource counts, the pressed command buttons, the talking portrait and the blinking dots of the minimap. The portrait talks for
-     * the rest of its time after the restore. The restore also ends the minimap pings and draws the minimap again.
+     * Saves the shown resource counts, the pressed command buttons and the talking portrait, which talks for the rest of its time after the
+     * restore. The restore ends the pings and the blinking dots of the minimap and draws the minimap again.
      *
      * @return the saved values
      */
     @Override
     public StatePart.@NotNull SavedValues saveValues() {
-        StatePart.SavedValues resources = this.resourceBar.saveValues();
+        StatePart.SavedValues counts = this.resourceBar.saveValues();
         StatePart.SavedValues press = this.hotkeyPress.saveValues();
 
         int savedType = this.transmissionType;
         long savedDuration = this.transmissionEnd - this.sceneClock.getAsLong();
 
-        Map<Integer, int[]> blinks = new HashMap<>();
-
-        this.minimapBlinks.forEach((poolIndex, blink) -> blinks.put(poolIndex, blink.clone()));
-
         return () -> {
-            resources.restore();
+            counts.restore();
             press.restore();
 
             this.endTransmission();
@@ -5568,10 +5564,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 this.showTransmission(savedType, savedDuration, this.sceneClock.getAsLong());
             }
 
-            this.minimapBlinks.clear();
-            blinks.forEach((poolIndex, blink) -> this.minimapBlinks.put(poolIndex, blink.clone()));
-
             this.minimapPings.clear();
+            this.minimapBlinks.clear();
+
             this.minimapRefresh = true;
         };
     }

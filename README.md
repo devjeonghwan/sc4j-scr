@@ -73,12 +73,12 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--melee <map>` | starts the map as a melee single-player game; needs `--computer` unless `--lan` is given |
 | `--ums <map>` | starts the map as a Use Map Settings single-player game after its briefing |
 | `--skip-briefing` | starts without the briefing; only with `--ums` or `--join` |
-| `--race <race>` | local race: `terran`, `zerg`, `protoss` or `random` |
+| `--race <race>` | local race: `terran`, `zerg`, `protoss` or `random` (default: `terran`, with `--join` `random`) |
 | `--computer <races>` | races of the computer slots, comma-separated |
 | `--slot <number>` | slot of the local player, counted from `0` among the start locations of a melee map or the human slots of a Use Map Settings map (default: `0`) |
-| `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest) |
+| `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest, the default) |
 | `--random-seed <number>` | random seed of the game (default: a seed from the clock) |
-| `--name <name>` | name of the local player (default in a LAN game: the name of the selected player ID, or `Guest`) |
+| `--name <name>` | name of the local player (default: `Player`; in a LAN game the name of the selected player ID, or `Guest`) |
 | `--lan` | hosts the map of `--melee` or `--ums` as a LAN game and starts it when the players have joined; excludes `--slot` |
 | `--lan-port <port>` | UDP port of the hosted LAN game (default: 6118) |
 | `--lan-players <count>` | number of human players, the host included, with which the LAN game starts, `1` to `8` (default: the players of `--lan-slots` and the host, or 1) |
@@ -88,7 +88,7 @@ A game started with `--lan` runs with the rules of a multiplayer game. The lobby
 
 With `--lan-slots` the host moves every listed player to its slot, in any order of joining, and starts the game when all of them are there. The host lists itself with its own `--name`. The names must be equal to the `--name` of the clients, also in upper and lower case. The last colon of an entry separates the slot, and a name with a comma cannot be listed. A player who is not listed gets a slot that no entry names, and the computers of `--computer` take other slots as well. A moved player keeps its race unless the map fixes the race of the slot. The joining clients need no option for this. In melee, and in a force with random start locations, the game distributes the players over the start locations when it starts, by the random seed. If the map does not have a listed slot, or the slot is closed or holds a computer, the host ends with the reason and exit code 1.
 
-The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of the main menu. A joining client uses `--name`, `--race` (default: `random`) and `--skip-briefing`; the host sets the map, the computer players, the speed and the seed. The address `127.0.0.1` finds a game on the same computer. If other computers join the same game, use the network address of the host's computer on every client instead. A client that joins a game of its own computer in the menus uses a network address of the computer, not `127.0.0.1`. If no game is found at the address within 30 seconds, the join fails or the room ends before the start of the game, the client ends with the reason and exit code 1. Games of Beacon.Link are joined in the menus.
+The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of the main menu. A joining client uses `--name`, `--race` and `--skip-briefing`; the host sets the map, the computer players, the speed and the seed. The address `127.0.0.1` finds a game on the same computer. If other computers join the same game, use the network address of the host's computer on every client instead. A client that joins a game of its own computer in the menus uses a network address of the computer, not `127.0.0.1`. If no game is found at the address within 30 seconds, the join fails or the room ends before the start of the game, the client ends with the reason and exit code 1. Games of Beacon.Link are joined in the menus.
 
 ```powershell
 .\gradlew.bat :run --args="-- --ums <map> --lan --lan-slots host:0,guest:2 --name host"
@@ -103,18 +103,18 @@ The runtime's `--hidden`, before `--`, runs the client without showing its windo
 
 ## Control the client with an external program
 
-The runtime's option `--control <port>`, before `--`, opens a WebSocket through which an external program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. A tick is one frame of the game's simulation, as EUD maps and replays count it. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
+The runtime's option `--control <port>`, before `--`, opens a WebSocket through which an external program controls the client: it advances the game by ticks, sends key and mouse input, captures screenshots and runs JavaScript in the client. With port `0` the system chooses a free port; the runtime prints the address as `SC4J control: ws://...`.
 
 ```powershell
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --skip-briefing --random-seed 1"
 ```
 
-Two arguments after `--` set the picture of the client and its screenshots:
+Two arguments after `--` set the picture of the client and its screenshots. A controlled or hidden run uses the default options of the mod, not the saved ones, and does not save changes of them.
 
 | Argument | Effect |
 |---|---|
-| `--window <width>x<height>` | size of the window for this run, also of a hidden one; at least `320x240` (default: the saved size, at first `1280x720`) |
-| `--renderer <graphics>` | `sd`, `hd2` (remastered graphics at half resolution) or `hd` (default: the graphics of the options) |
+| `--window <width>x<height>` | size of the window for this run, also of a hidden one; at least `320x240` (default: `1280x720`) |
+| `--renderer <graphics>` | `sd`, `hd2` (remastered graphics at half resolution) or `hd` (default: `hd`; `hd2` if the graphics device reports less than 1,500 MiB of video memory) |
 
 The game is held before its first tick until the program advances it. A briefing before the game is not held: it waits for Start unless `--skip-briefing` is given. Controlled runs with the same map, map path, seed, input and memory writes have the same game state after every tick; an EUD map can read its own path. A held replay goes to an earlier or a later tick with the chat command `/seek <frame>`. `--control` excludes `--seek`, `--inspect-map` and `--focus-unit`.
 
@@ -127,7 +127,7 @@ Requests, events, errors and the script object `control` are described in the en
 | `memory` | reads, searches and writes the classic StarCraft memory layout, which SC4J serves in every game, with or without EUD triggers |
 | `view` | moves the view and converts between positions on the map, on the game screen and in the window |
 
-The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) lists the addresses. In a game with a limit of 3,400 units, most units cannot be read. A single-player game can also be written. A LAN game can be written while it is held; every client must do the same writes at the same tick. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
+The state of the game, such as units, players and resources, is read through `memory`; [Game memory for external programs](docs/control-memory.md) contains the addresses and the rules for reads and writes. `scr-control.d.ts` declares both objects, in `scr.jar` under `org/fogofwarlabs/sc4j/scr/client/control/`.
 
 The event `Game.ended` contains the reason of the end. If the end stopped an advance, the response to `Game.advance` contains the same reason in `end`:
 
@@ -174,13 +174,12 @@ try {
 }
 ```
 
-- The first advance waits until the lobby has started the game. The start takes about 10 seconds.
+- The first advance waits until the lobby has started the game.
 - `--storage` gives each client its own folder; a guest without the map downloads it from the host into this folder.
 - `--setting gameFolder=<folder>` names the StarCraft: Remastered installation and permits the clients to read it. `--allow network` permits them to use the network. An install with the folder in its settings, in which the user always allows both, needs neither.
-- `sharedStateHash` of `Game.getStateHash` is equal on every client after the same tick of the same game. `stateHash` also covers state that can differ between the clients, such as the marks of selected units and the memory of the triggers (switches, death counts).
-- `desyncCount` of `Game.getState` is the number of differences that the game itself detected; it stays 0 while the states of the clients are equal.
+- `sharedStateHash` is equal on every client after the same tick of the same game. It leaves out state that can differ between the clients, such as the marks of selected units and the memory of the triggers (switches, death counts).
 - More clients join in the same way with a larger `--lan-players`. Without `--lan-slots` the slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
-- `--lan-port` lets several games run on one computer. The joining clients choose a free port if UDP port 6112 is in use.
+- Several games on one computer need different values of `--lan-port`. The joining clients choose a free port if UDP port 6112 is in use.
 
 ## Tests
 

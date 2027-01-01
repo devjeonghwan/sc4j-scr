@@ -60,7 +60,7 @@ import java.util.function.IntPredicate;
  * view and the sound names live until the interface closes; {@link #follow} builds the model and the world interface again when a reset of the
  * session gives the game another state. The interface has no console view if the view cannot be opened.
  */
-final class GameInterface implements AutoCloseable {
+final class GameInterface implements StatePart, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GameInterface.class);
 
     /**
@@ -264,11 +264,18 @@ final class GameInterface implements AutoCloseable {
 
     /**
      * Opens the console view; its textures follow the palette of the map's tileset. If the view cannot be opened, a warning is shown. The view
-     * draws its message area again after a change of the game that was not presented ({@link ClientSession#setResyncListener}).
+     * draws its message area again after a change of the game that was not presented ({@link ClientSession#setResyncListener}). The interface
+     * becomes a part of the saved states of a started game.
      *
      * @param tileset the tileset of the map
      */
     void open(int tileset) {
+        GameSession running = this.session.getGameSession();
+
+        if (running != null) {
+            running.getSimulation().addStatePart(this);
+        }
+
         this.session.setResyncListener(this::redrawMessages);
 
         try {
@@ -318,39 +325,10 @@ final class GameInterface implements AutoCloseable {
                                           ? HdConsoleLayout.Variant.WIDE
                                           : HdConsoleLayout.Variant.CENTERED);
             this.consoleView.loadTileset(tileset);
-
-            GameSession running = this.session.getGameSession();
-
-            if (running != null) {
-                running.getSimulation().addStatePart(this::saveInterface);
-            }
         } catch (IOException | RuntimeException exception) {
             this.close();
             this.warnings.show("Console: " + exception.getMessage());
         }
-    }
-
-    /**
-     * Saves the values of the console and the world interface. The restore creates the command buttons again, so that a hotkey finds them before the
-     * next update.
-     */
-    private StatePart.@NotNull SavedValues saveInterface() {
-        ConsoleView console = this.consoleView;
-        WorldInterface world = this.worldInterface;
-
-        if (console == null || world == null) {
-            return () -> {};
-        }
-
-        StatePart.SavedValues panels = console.saveValues();
-        StatePart.SavedValues input = world.saveValues();
-
-        return () -> {
-            panels.restore();
-            input.restore();
-
-            world.getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, null);
-        };
     }
 
     /**
@@ -408,8 +386,9 @@ final class GameInterface implements AutoCloseable {
         GameChatTexts chatTexts = new GameChatTexts(textPresenter, textTarget, live ? ScrChatSurface.GAME : ScrChatSurface.REPLAY,
                                                     humanSenders, live ? this.chatHistory : null);
 
-        link.getMessageLines().setChatListener(chatTexts);
         this.chatTexts = chatTexts;
+
+        link.getMessageLines().setChatListener(chatTexts);
 
         if (this.consoleView != null) {
             this.consoleView.installMessageLines(model.getPresentation(), textPresenter, textTarget, chatTexts);
@@ -821,6 +800,37 @@ final class GameInterface implements AutoCloseable {
         if (this.consoleView != null) {
             this.consoleView.toggleLeaderboardPlayers();
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the values of the console view and the world interface. The restore creates the command buttons of the console view again.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        ConsoleView console = this.consoleView;
+        WorldInterface world = this.worldInterface;
+
+        StatePart.SavedValues panels = console != null ? console.saveValues() : null;
+        StatePart.SavedValues input = world != null ? world.saveValues() : null;
+
+        return () -> {
+            if (panels != null) {
+                panels.restore();
+            }
+
+            if (input != null) {
+                input.restore();
+            }
+
+            // A hotkey finds the restored buttons before the next update.
+            if (console != null && world != null) {
+                world.getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, null);
+            }
+        };
     }
 
     /**

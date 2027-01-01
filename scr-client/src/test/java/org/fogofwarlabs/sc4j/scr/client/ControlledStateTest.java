@@ -291,23 +291,24 @@ final class ControlledStateTest {
             // The first order is in transit in the saved state.
             ClientSceneScenario.orderWorker(requireSession(scenario), FIRST_TARGET, FIRST_TARGET);
 
-            SimulationState state = scenario.getControl().saveState();
-            List<Long> first = advance(scenario, TICKS);
+            try (SimulationState state = scenario.getControl().saveState()) {
+                List<Long> first = advance(scenario, TICKS);
 
-            ClientSceneScenario.orderWorker(requireSession(scenario), SECOND_TARGET, FIRST_TARGET);
-            advance(scenario, TICKS);
-            scenario.getControl().restoreState(state);
+                ClientSceneScenario.orderWorker(requireSession(scenario), SECOND_TARGET, FIRST_TARGET);
+                advance(scenario, TICKS);
+                scenario.getControl().restoreState(state);
 
-            Assertions.assertEquals(first, advance(scenario, TICKS), "the order in transit runs again");
+                Assertions.assertEquals(first, advance(scenario, TICKS), "the order in transit runs again");
 
-            ClientSceneScenario.orderWorker(requireSession(scenario), SECOND_TARGET, SECOND_TARGET);
+                ClientSceneScenario.orderWorker(requireSession(scenario), SECOND_TARGET, SECOND_TARGET);
 
-            for (int tick = 0; tick < TICKS; tick++) {
-                advance(scenario, 1);
-                expected.add(requireGameSession(scenario).getSimulation().computeSharedTickHash());
+                for (int tick = 0; tick < TICKS; tick++) {
+                    advance(scenario, 1);
+                    expected.add(requireGameSession(scenario).getSimulation().computeSharedTickHash());
+                }
+
+                Files.write(replay, requireSession(scenario).writeReplay());
             }
-
-            Files.write(replay, requireSession(scenario).writeReplay());
         }
 
         List<Long> played = new ArrayList<>();

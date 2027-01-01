@@ -314,7 +314,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private final @NotNull ConsoleModel console;
     private final boolean executesCommands;
     /**
-     * The scene clock of the client's frames in milliseconds, which the placement messages and the history recalls read.
+     * The interface time of the game in milliseconds, which the placement messages and the history recalls read.
      */
     private final @NotNull LongSupplier interfaceClock;
 
@@ -1766,6 +1766,42 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the values of the console model, the camera slots, the last recalled control group and the interface message. The restore removes the
+     * click markers.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues model = this.console.saveValues();
+        StatePart.SavedValues jumps = this.viewJumps != null ? this.viewJumps.saveValues() : null;
+
+        int savedGroup = this.lastRecalledGroup;
+        long savedRecallTime = this.lastRecallTime;
+
+        int savedMessageId = this.messageId;
+        long savedMessageTime = this.messageTime;
+
+        return () -> {
+            model.restore();
+
+            if (jumps != null) {
+                jumps.restore();
+            }
+
+            this.lastRecalledGroup = savedGroup;
+            this.lastRecallTime    = savedRecallTime;
+
+            this.messageId   = savedMessageId;
+            this.messageTime = savedMessageTime;
+
+            this.markers.clear();
+        };
+    }
+
+    /**
      * Toggles a unit for a Shift click without type selection: removes a selected unit, or adds a qualifying unit to a qualifying selection that
      * is not full.
      *
@@ -2079,41 +2115,5 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         return targeting ? ScrCursorUtils.TARGET_ENEMY : CursorContext.HOVER_ENEMY;
-    }
-
-    /**
-     * Saves the current values, between two ticks.
-     * <p>
-     * Saves the values of the console model, the camera slots, the last recalled control group and the interface message. The restore removes the
-     * click markers.
-     *
-     * @return the saved values
-     */
-    @Override
-    public StatePart.@NotNull SavedValues saveValues() {
-        StatePart.SavedValues model = this.console.saveValues();
-        StatePart.SavedValues jumps = this.viewJumps != null ? this.viewJumps.saveValues() : null;
-
-        int savedGroup = this.lastRecalledGroup;
-        long savedRecallTime = this.lastRecallTime;
-
-        int savedMessageId = this.messageId;
-        long savedMessageTime = this.messageTime;
-
-        return () -> {
-            model.restore();
-
-            if (jumps != null) {
-                jumps.restore();
-            }
-
-            this.lastRecalledGroup = savedGroup;
-            this.lastRecallTime    = savedRecallTime;
-
-            this.messageId   = savedMessageId;
-            this.messageTime = savedMessageTime;
-
-            this.markers.clear();
-        };
     }
 }

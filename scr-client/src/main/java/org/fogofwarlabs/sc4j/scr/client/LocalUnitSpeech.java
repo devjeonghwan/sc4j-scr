@@ -19,7 +19,7 @@ import java.util.List;
  * Speaks for the units of a live game's local player: the selection and acknowledgement sounds and the alerts of {@link UnitSpeech} play through
  * the interface sound output of the session, and the speaking unit shows its talking portrait in the console.
  */
-final class LocalUnitSpeech implements UnitSpeech.Output, WorldInterface.Responses {
+final class LocalUnitSpeech implements UnitSpeech.Output, WorldInterface.Responses, StatePart {
     private static final @NotNull Logger LOGGER = Logger.of(LocalUnitSpeech.class);
 
     private final @NotNull ClientSession session;
@@ -166,9 +166,14 @@ final class LocalUnitSpeech implements UnitSpeech.Output, WorldInterface.Respons
     }
 
     /**
-     * @return the saved counters of the speech ({@link UnitSpeech#saveValues})
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the counters of the speech ({@link UnitSpeech#saveValues}).
+     *
+     * @return the saved values
      */
-    StatePart.@NotNull SavedValues saveValues() {
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
         return this.speech.saveValues();
     }
 }

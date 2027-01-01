@@ -423,6 +423,38 @@ public final class UnitSpeech implements StatePart {
     }
 
     /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the repeated selection clicks of a unit, the last response and the cooldowns with the time of the last tick.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        long savedTick = this.lastTickMilliseconds;
+
+        Unit savedUnit = this.guardUnit;
+        int savedGuard = this.guardCounter;
+        int savedClicks = this.clickCount;
+        int savedSound = this.lastSoundId;
+
+        int savedCooldown = this.alertCooldown;
+        int savedMarks = this.markCounter;
+
+        return () -> {
+            this.lastTickMilliseconds = savedTick;
+
+            this.guardUnit    = savedUnit;
+            this.guardCounter = savedGuard;
+            this.clickCount   = savedClicks;
+            this.lastSoundId  = savedSound;
+
+            this.alertCooldown = savedCooldown;
+            this.markCounter   = savedMarks;
+        };
+    }
+
+    /**
      * Selects a building response from its health, race and disabled state.
      *
      * @param view         the game view
@@ -525,37 +557,5 @@ public final class UnitSpeech implements StatePart {
         this.lastSoundId = value;
 
         return value;
-    }
-
-    /**
-     * Saves the current values, between two ticks.
-     * <p>
-     * Saves the repeated selection clicks of a unit, the last response and the cooldowns with the time of the last tick.
-     *
-     * @return the saved values
-     */
-    @Override
-    public StatePart.@NotNull SavedValues saveValues() {
-        long savedTick = this.lastTickMilliseconds;
-
-        Unit savedUnit = this.guardUnit;
-        int savedGuard = this.guardCounter;
-        int savedClicks = this.clickCount;
-        int savedSound = this.lastSoundId;
-
-        int savedCooldown = this.alertCooldown;
-        int savedMarks = this.markCounter;
-
-        return () -> {
-            this.lastTickMilliseconds = savedTick;
-
-            this.guardUnit    = savedUnit;
-            this.guardCounter = savedGuard;
-            this.clickCount   = savedClicks;
-            this.lastSoundId  = savedSound;
-
-            this.alertCooldown = savedCooldown;
-            this.markCounter   = savedMarks;
-        };
     }
 }

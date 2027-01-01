@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -136,7 +135,6 @@ final class GameMenus implements AutoCloseable {
     private final @NotNull OutcomeDialogs outcomes;
     private final @NotNull GameInterface gameInterface;
 
-    private final @NotNull SceneClient client;
     private final @NotNull ScrTextPresenter textPresenter;
     private final @NotNull ClientOptions options;
     private final @NotNull GlueState glueState;
@@ -170,7 +168,6 @@ final class GameMenus implements AutoCloseable {
      *
      * @param game          the loaded game
      * @param gameInterface the interface of the game, whose console view draws the pages
-     * @param client        the engine client, whose scene time updates the waiting dialog
      * @param textPresenter how the client shows map texts
      * @param options       the options of the run, which hold the tip number and whether tips open at the start
      * @param glueState     the menus, whose options keep the tip number and the startup choice
@@ -179,14 +176,13 @@ final class GameMenus implements AutoCloseable {
      * @param warnings      shows the pages and texts that cannot be loaded
      * @param exit          ends the game for Quit Mission and Exit Program
      */
-    GameMenus(@NotNull LoadedGame game, @NotNull GameInterface gameInterface, @NotNull SceneClient client,
-              @NotNull ScrTextPresenter textPresenter, @NotNull ClientOptions options, @NotNull GlueState glueState, @NotNull GameDialogs dialogs,
-              @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings, @NotNull GameExit exit) {
+    GameMenus(@NotNull LoadedGame game, @NotNull GameInterface gameInterface, @NotNull ScrTextPresenter textPresenter, @NotNull ClientOptions options,
+              @NotNull GlueState glueState, @NotNull GameDialogs dialogs, @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings,
+              @NotNull GameExit exit) {
         this.session       = game.getSession();
         this.outcomes      = game.getOutcomes();
         this.gameInterface = gameInterface;
 
-        this.client        = client;
         this.textPresenter = textPresenter;
         this.options       = options;
         this.glueState     = glueState;
@@ -550,6 +546,7 @@ final class GameMenus implements AutoCloseable {
         ListBox list = console.openPopupList(dialog, control);
 
         list.setItems(new KeystrokeHelp(table).getRows());
+
         this.keystrokeHelpList = list;
     }
 
@@ -626,6 +623,7 @@ final class GameMenus implements AutoCloseable {
             text = GluText.load(this.session.getResources(), this.session.getLocale(), TIPS_TABLE).getByNumber(number);
         } catch (IOException exception) {
             this.warnings.show("Tips: " + exception.getMessage());
+
             text = "";
         }
 
@@ -764,7 +762,8 @@ final class GameMenus implements AutoCloseable {
      * @param wait the waiting dialog
      */
     private void updateWaitDialog(@NotNull NetworkWaitDialog wait) {
-        List<String> players = NetworkWaitDialog.describePlayers(this.session.getNetworkWaitingPlayers(), this.session.getView().getGamePlugins().getWaitDialogPlugins(),
+        List<String> players = NetworkWaitDialog.describePlayers(this.session.getNetworkWaitingPlayers(),
+                                                                 this.session.getView().getGamePlugins().getWaitDialogPlugins(),
                                                                  GameLocaleUtils.toLocale(this.session.getLocale()));
 
         wait.update(this.session.getNetworkWaitCountdown(), this.session.canDropNetworkWaitingPlayers(), players,

@@ -326,45 +326,38 @@ final class DynamicTurnRate implements StatePart {
     void start() {
         long now = this.clock.getAsLong();
 
-        this.stalled    = false;
+        this.started    = true;
+        this.state      = this.enabled ? WAITING : ADJUSTING;
+        this.changes    = 0;
+        this.startTime  = now;
         this.changeTime = now;
+
+        this.stalled = false;
         this.lagEvents.clear();
 
-        this.started   = true;
-        this.changes   = 0;
-        this.startTime = now;
-        this.state     = this.enabled ? WAITING : ADJUSTING;
+        this.scanTime  = now;
+        this.scanSteps = 0;
+
+        this.turnRateChanged = false;
     }
 
     /**
      * Saves the current values, between two ticks.
      * <p>
-     * Saves the state and the changes made. The restore drops the stalls and starts the running wait or scan again.
+     * Saves the state and the changes made. The restore starts the rules again ({@link #start()}) in the saved state.
      *
      * @return the saved values
      */
     @Override
     public StatePart.@NotNull SavedValues saveValues() {
-        boolean savedTurnRateChanged = this.turnRateChanged;
         int savedState = this.state;
         int savedChanges = this.changes;
 
         return () -> {
-            long now = this.clock.getAsLong();
+            this.start();
 
-            this.stalled = false;
-            this.lagEvents.clear();
-
-            this.state     = savedState;
-            this.changes   = savedChanges;
-            this.scanSteps = 0;
-
-            this.startTime  = now;
-            this.changeTime = now;
-            this.scanTime   = now;
-
-            this.turnRateChanged    = savedTurnRateChanged;
-            this.turnRateChangeTime = now;
+            this.state   = savedState;
+            this.changes = savedChanges;
         };
     }
 
