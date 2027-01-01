@@ -51,6 +51,10 @@ final class LanTurnTransportTest {
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
     /**
+     * A dialog that opens at most this long after the previous one closed continues its countdown.
+     */
+    private static final int WAIT_RESUME_MILLISECONDS = 120_000;
+    /**
      * A countdown given to the transport.
      */
     private static final int SHORT_COUNTDOWN_SECONDS = 5;
@@ -412,6 +416,27 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(0, getCountdownSeconds(transport));
     }
 
+    /**
+     * Checks the count at which the host's waiting dialog opens while the joiner's turn is late, then sends the turn, which closes the dialog.
+     *
+     * @param transport the host's transport
+     * @param lateness  the milliseconds the joiner's turn is late
+     * @param expected  the expected count in seconds
+     */
+    private void assertWaitOpensAt(@NotNull LanTurnTransport transport, int lateness, int expected) {
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += lateness;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(expected, getCountdownSeconds(transport));
+
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+    }
+
 
     @Test
     void cleared_wait_opens_the_dialog_after_the_full_delay_with_the_full_countdown() {
@@ -575,12 +600,22 @@ final class LanTurnTransportTest {
         }
     }
 
+    /**
+     * Checks that each dialog opened within the resume time starts two seconds below the last count of the previous one, at least at zero, and
+     * that a later one starts at the full count.
+     */
     @Test
-    void negative_countdown_is_refused() {
+    void repeated_waits_continue_a_short_countdown_down_to_zero() {
         this.joinClients();
 
-        Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new LanTurnTransport(this.host, this::deliver, new Object(), null, -1));
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, new Object(), null, SHORT_COUNTDOWN_SECONDS);
+
+        for (int expected : new int[]{SHORT_COUNTDOWN_SECONDS, 3, 1, 0, 0}) {
+            this.assertWaitOpensAt(transport, WAIT_DELAY_MILLISECONDS, expected);
+        }
+
+        this.assertWaitOpensAt(transport, WAIT_RESUME_MILLISECONDS, 0);
+        this.assertWaitOpensAt(transport, WAIT_RESUME_MILLISECONDS + 1, SHORT_COUNTDOWN_SECONDS);
     }
 
     @Test

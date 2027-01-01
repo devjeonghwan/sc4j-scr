@@ -236,8 +236,9 @@ After the host starts a game, the native lobby counts 120 lobby steps before the
 
 In a game on the native session, the waiting-for-players dialog opens when the turns of a player are missing for 2.5 seconds, also while the player still loads the game. It counts down 45 seconds and then enables "Drop Players". `ScrNetworkExtension.findWaitCountdownSeconds` returns another countdown in seconds (`0` or more) or `null` for 45 seconds. The SC:R mod calls it once per started game.
 
+- A dialog that opens within two minutes after the previous one closed starts two seconds below the last count of the previous one, at least at `0`.
 - The countdown applies to the local client only. The clients of a game can have different countdowns.
-- Every player can press the button when the countdown of its own client ends. A press drops the players that do not respond for all clients at the same turn. If fewer players respond than do not respond, the player who presses leaves the game instead.
+- Every player can press the button when the countdown of its own client ends. A press drops the players that do not respond for all clients at the same turn; a player that still loads the game can be one of them. If fewer players respond than do not respond, or the local network is offline, the player who presses leaves the game instead.
 - The lobby and the mission briefing do not use this countdown.
 - A game that runs on the engine has the times of its rules (`ScrNetworkRules.getWaitingTimes`).
 
