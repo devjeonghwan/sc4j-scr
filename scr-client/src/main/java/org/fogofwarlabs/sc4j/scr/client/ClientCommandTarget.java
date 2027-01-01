@@ -33,31 +33,31 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     private final @NotNull UnitInspection inspection;
     private final @NotNull MouseCamera mouseCamera;
 
-    private final @NotNull BooleanSupplier replayChooser;
+    private final @NotNull GameRequests requests;
     private final @NotNull BooleanSupplier sessionReset;
 
     /**
      * Creates a {@link ClientCommandTarget} instance.
      *
-     * @param games         the client's loaded game
-     * @param viewport      the screen geometry of the game
-     * @param playback      the playback, which a started preview pauses
-     * @param inspection    the developer inspection of the clicked map placement
-     * @param mouseCamera   the wheel zoom and the drag panning
-     * @param replayChooser opens the file dialog that chooses a replay to load, and returns whether the dialog was shown
-     * @param sessionReset  restarts the session from its first frame, and returns whether it restarted
+     * @param games        the client's loaded game
+     * @param viewport     the screen geometry of the game
+     * @param playback     the playback, which a started preview pauses
+     * @param inspection   the developer inspection of the clicked map placement
+     * @param mouseCamera  the wheel zoom and the drag panning
+     * @param requests     opens the file dialog that chooses a replay to load
+     * @param sessionReset restarts the session from its first frame, and returns whether it restarted
      */
     ClientCommandTarget(@NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ReplayPlayback playback,
                         @NotNull UnitInspection inspection, @NotNull MouseCamera mouseCamera,
-                        @NotNull BooleanSupplier replayChooser, @NotNull BooleanSupplier sessionReset) {
+                        @NotNull GameRequests requests, @NotNull BooleanSupplier sessionReset) {
         this.games       = games;
         this.viewport    = viewport;
         this.playback    = playback;
         this.inspection  = inspection;
         this.mouseCamera = mouseCamera;
 
-        this.replayChooser = replayChooser;
-        this.sessionReset  = sessionReset;
+        this.requests     = requests;
+        this.sessionReset = sessionReset;
     }
 
     /**
@@ -221,7 +221,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean openReplay() {
-        return this.replayChooser.getAsBoolean();
+        return this.requests.chooseReplay();
     }
 
     /**

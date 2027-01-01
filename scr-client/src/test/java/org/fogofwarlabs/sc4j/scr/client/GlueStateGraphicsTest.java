@@ -8,7 +8,9 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -77,6 +79,17 @@ final class GlueStateGraphicsTest {
 
     @TempDir
     @Nullable Path root;
+    private MainScenario scenario;
+
+    @BeforeEach
+    void openScenario(@TempDir @NotNull Path directory) throws Exception {
+        this.scenario = new MainScenario(directory);
+    }
+
+    @AfterEach
+    void closeScenario() {
+        this.scenario.close();
+    }
 
     private @NotNull InstallLayout createLayout() {
         Path directory = this.root;
@@ -103,7 +116,7 @@ final class GlueStateGraphicsTest {
         OptionStore store = createStore();
         ClientOptions options = ClientLaunchScenario.createOptions(layout, store);
         RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD2, options.getSceneQuality(SMALL_VIDEO_MEMORY));
-        GlueState glueState = new GlueState(options, selection);
+        GlueState glueState = this.scenario.createGlueState(options, selection);
 
         for (GraphicsChoice expected : List.of(GraphicsChoice.SD, GraphicsChoice.HD, GraphicsChoice.SD)) {
             long changes = store.getOptions().getChangeCount();
@@ -125,7 +138,7 @@ final class GlueStateGraphicsTest {
         OptionStore store = createStore();
         ClientOptions options = ClientLaunchScenario.createOptions(this.createLayout(), store);
         RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD, options.getSceneQuality(LARGE_VIDEO_MEMORY));
-        GlueState glueState = new GlueState(options, selection);
+        GlueState glueState = this.scenario.createGlueState(options, selection);
 
         glueState.selectGraphics(GraphicsChoice.HD2);
 
@@ -159,7 +172,7 @@ final class GlueStateGraphicsTest {
         ClientOptions options = ClientLaunchScenario.createOptions(this.createLayout(), store, "--hd-lighting");
         RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD, HdRenderAssets.Quality.HD);
 
-        new GlueState(options, selection);
+        this.scenario.createGlueState(options, selection);
 
         store.getOptions().set(ScrOptions.HD_LIGHTING, false);
 
@@ -173,7 +186,7 @@ final class GlueStateGraphicsTest {
         ClientOptions options = ClientLaunchScenario.createOptions(this.createLayout(), store, "--hd-lighting", "false");
         RecordingSelection selection = new RecordingSelection(HdRenderAssets.Quality.HD, HdRenderAssets.Quality.HD);
 
-        new GlueState(options, selection);
+        this.scenario.createGlueState(options, selection);
 
         store.getOptions().set(ScrOptions.HD_LIGHTING, false);
 

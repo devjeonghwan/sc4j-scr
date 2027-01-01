@@ -7,12 +7,11 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
+import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.function.Consumer;
 
 /**
  * Opens and edits the typed line ({@link ChatPrompt}) with the keys of the game and submits it: a command runs in the client, other text goes to
@@ -28,7 +27,7 @@ final class ChatInput {
 
     private final @NotNull ClientCommands commands;
     private final @NotNull ClientSound sound;
-    private final @NotNull Consumer<@NotNull String> missionChooser;
+    private final @NotNull GameExit exit;
 
     /**
      * The system clipboard of the client window.
@@ -38,24 +37,24 @@ final class ChatInput {
     /**
      * Creates a {@link ChatInput} instance.
      *
-     * @param client         the engine client, whose time the line's edits carry
-     * @param games          the client's loaded game, which receives the submitted text
-     * @param prompt         the typed line
-     * @param localInput     the input state of the running game, which the game's plugins write at a submitted line
-     * @param commands       the commands of the client
-     * @param sound          the sound of the client, whose music the music-only cheat switches
-     * @param missionChooser applies a line that may choose a campaign mission
+     * @param client     the engine client, whose time the line's edits carry
+     * @param games      the client's loaded game, which receives the submitted text
+     * @param prompt     the typed line
+     * @param localInput the input state of the running game, which the game's plugins write at a submitted line
+     * @param commands   the commands of the client
+     * @param sound      the sound of the client, whose music the music-only cheat switches
+     * @param exit       ends the game for a typed campaign mission
      */
     ChatInput(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ChatPrompt prompt, @NotNull LocalInput localInput,
-              @NotNull ClientCommands commands, @NotNull ClientSound sound, @NotNull Consumer<@NotNull String> missionChooser) {
+              @NotNull ClientCommands commands, @NotNull ClientSound sound, @NotNull GameExit exit) {
         this.client     = client;
         this.games      = games;
         this.prompt     = prompt;
         this.localInput = localInput;
 
-        this.commands       = commands;
-        this.sound          = sound;
-        this.missionChooser = missionChooser;
+        this.commands = commands;
+        this.sound    = sound;
+        this.exit     = exit;
 
         this.clipboard = new WindowClipboard(() -> client.getDisplay().getWindow());
     }
@@ -214,7 +213,11 @@ final class ChatInput {
         if (result == LiveGame.TEXT_DISCARDED && session.isNetworkGame()) {
             session.sendNetworkChat(line, mode);
         } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
-            this.missionChooser.accept(line);
+            CampaignEpisodes.Entry mission = CampaignEpisodes.findTypedMission(line);
+
+            if (mission != null) {
+                this.exit.endWithoutScore(mission);
+            }
         } else if (result == LiveGame.TEXT_CHEAT_UNCHANGED) {
             this.sound.switchRadioFreeZerg();
         }

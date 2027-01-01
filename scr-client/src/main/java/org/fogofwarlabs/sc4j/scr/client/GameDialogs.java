@@ -9,8 +9,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.function.BooleanSupplier;
-
 /**
  * Opens the popups of the menus over the loaded game, the options, the save dialog and the load dialog, and determines whether a dialog is open
  * over the game and holds it.
@@ -19,21 +17,18 @@ final class GameDialogs {
     private final @NotNull SceneClient client;
     private final @NotNull ClientGames games;
     private final @NotNull GlueState glueState;
-    private final @NotNull BooleanSupplier menuOpener;
 
     /**
      * Creates a {@link GameDialogs} instance.
      *
-     * @param client     the engine client, whose scene time dates the saves
-     * @param games      the client's loaded game
-     * @param glueState  the menus, which show the popups
-     * @param menuOpener opens the menus with their empty screen over the game and returns whether they are open
+     * @param client    the engine client, whose scene time dates the saves
+     * @param games     the client's loaded game
+     * @param glueState the menus, which show the popups
      */
-    GameDialogs(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull GlueState glueState, @NotNull BooleanSupplier menuOpener) {
-        this.client     = client;
-        this.games      = games;
-        this.glueState  = glueState;
-        this.menuOpener = menuOpener;
+    GameDialogs(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull GlueState glueState) {
+        this.client    = client;
+        this.games     = games;
+        this.glueState = glueState;
     }
 
     /**
@@ -184,13 +179,9 @@ final class GameDialogs {
      * @return {@code true} if the menus are open, {@code false} otherwise
      */
     private boolean openMenus() {
-        GameMenus menus = this.games.findMenus();
+        this.games.closeMenuPage();
 
-        if (menus != null) {
-            menus.closePage();
-        }
-
-        return this.menuOpener.getAsBoolean();
+        return this.glueState.openOverGame();
     }
 
     /**

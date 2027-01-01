@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -14,7 +15,9 @@ import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
@@ -73,6 +76,22 @@ final class MainScenario implements AutoCloseable {
      */
     @NotNull Main createMain(@NotNull String @NotNull ... arguments) throws SettingValuesException {
         return new Main(this.client, ClientLaunchScenario.createOptions(arguments), null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED, "");
+    }
+
+    /**
+     * Creates the menus of a {@link Main} instance without a game. They cannot open.
+     *
+     * @param options   the options of the run
+     * @param selection the graphics selection of the menus
+     * @return the created {@link GlueState} instance
+     */
+    @NotNull GlueState createGlueState(@NotNull ClientOptions options, GlueState.@NotNull GraphicsSelection selection) {
+        ClientGames games = new ClientGames(options);
+        ClientContextSource contexts = new ClientContextSource(this.client, options, games, new LoadingService(), null, BeaconLinkAccess.NONE,
+                                                               ScrTextPresenter.UNCHANGED, new InputMethod(() -> null, event -> {
+        }));
+
+        return new GlueState(options, games, contexts, new AssetWarnings(), selection);
     }
 
     @Override

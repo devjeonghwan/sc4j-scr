@@ -133,7 +133,7 @@ final class GameScene extends ScrClientScene {
      *
      * @param time the scene time in milliseconds
      * @implSpec Builds the game screen of the game that runs, also of a game that started at the start of the pass, and shows the loading scene
-     *         while the client's loading runs, after it updated the console that the loading frames show ({@link Main#updateConsole}).
+     *         while the client's loading runs, after it updated the console that the loading frames show ({@link InterfaceBuilder#updateConsole}).
      *         Otherwise runs the client's steps with the session pass ({@link Main#updateClient}), keeps the game screen on the shown game (a
      *         restart shows a new game session) and updates the glue over the game, or the glue's menus once no game runs
      *         ({@link Main#updateGlue}).
@@ -147,7 +147,7 @@ final class GameScene extends ScrClientScene {
         if (this.prepareLoading()) {
             // The loading frames show the console of this update; no frame runs while the loading scene covers the game.
             if (main.games.isConsoleShown()) {
-                main.updateConsole();
+                main.interfaceBuilder.updateConsole();
             }
 
             this.showLoading(time);
@@ -213,7 +213,7 @@ final class GameScene extends ScrClientScene {
     }
 
     /**
-     * Builds the game screen of the shown game session, after the console model of the shown game state ({@link Main#ensureConsoleModel}), when
+     * Builds the game screen of the shown game session, after the console model of the shown game state ({@link InterfaceBuilder#follow}), when
      * its game session, the world interface's issuer or the shown console changed ({@link GameScreenFactory#create}), and registers the screen's
      * slash commands ({@link GameScreen#registerCommands}) and those of the game's community ({@link ClientSession#registerCommunityCommands})
      * with the client's commands; a screen that cannot be built shows a warning.
@@ -227,7 +227,7 @@ final class GameScene extends ScrClientScene {
             return;
         }
 
-        main.ensureConsoleModel();
+        main.interfaceBuilder.follow();
 
         WorldInterface world = main.games.findWorldInterface();
         ConsoleView console = main.games.isConsoleShown() ? main.games.findConsoleView() : null;

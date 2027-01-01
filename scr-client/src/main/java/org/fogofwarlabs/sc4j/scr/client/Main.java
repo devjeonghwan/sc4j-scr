@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.permission.Permissions;
-import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -30,11 +29,9 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
-import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.MessageAreaUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -44,11 +41,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -66,7 +61,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -354,42 +348,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Names a glue game that waits for its load: by the map or the saved game, or {@code campaign-<mission>} for a campaign mission.
-     *
-     * @param request the glue's game
-     * @return the waiting game
-     */
-    private static @NotNull PendingGame createPendingGame(@NotNull GlueGameRequest request) {
-        LocalFile path = request.getPath();
-
-        return path != null ? PendingGame.ofFile(path) : PendingGame.ofMission("campaign-" + request.getCampaignMission());
-    }
-
-    /**
-     * Names the game of the launch options that waits for its load.
-     *
-     * @param melee the game creation options
-     * @return the waiting game
-     */
-    private static @NotNull PendingGame createPendingGame(ClientOptions.@NotNull Melee melee) {
-        LocalFile map = melee.getMap();
-
-        return map != null ? PendingGame.ofFile(map) : PendingGame.ofMission(String.valueOf(melee.getCampaign()));
-    }
-
-    /**
-     * Closes a resource of the client teardown when it was created.
-     *
-     * @param resource the resource, or {@code null} when it was never created
-     * @throws Exception if the resource cannot be closed
-     */
-    private static void closeResource(@Nullable AutoCloseable resource) throws Exception {
-        if (resource != null) {
-            resource.close();
-        }
-    }
-
-    /**
      * The engine client the client runs on.
      */
     private final @NotNull SceneClient sceneClient;
@@ -434,11 +392,6 @@ public final class Main implements PresentationSink {
     final @NotNull ReplayPlayback playback;
 
     /**
-     * How the client shows map texts and the texts of other players in the message area and the chat logs.
-     */
-    private final @NotNull ScrTextPresenter textPresenter;
-
-    /**
      * The scene time of the previous pass in milliseconds, which the next pass measures its elapsed time from, and whether a game load or a
      * loading step of the last pass ran after its scene time was taken, so the next pass measures from its own scene time.
      */
@@ -446,15 +399,9 @@ public final class Main implements PresentationSink {
     private boolean passClockStale;
 
     /**
-     * The game the glue asked for; {@link #loadReplay} starts it instead of reading {@link #pendingGame}.
+     * The game that waits for its load and the request of the played one.
      */
-    private @Nullable GlueGameRequest glueRequest;
-
-    /**
-     * The game the running session was started for by the glue, or {@code null} for a launch option game.
-     */
-    private @Nullable GlueGameRequest sessionGlueRequest;
-
+    final @NotNull GameRequests requests;
     /**
      * The writer of the live games' replays: at the end, from the thread of the tick watch, under a chosen name.
      */
@@ -501,6 +448,7 @@ public final class Main implements PresentationSink {
 
     private final @NotNull TriggerSounds triggerSounds;
     final @NotNull ClientSound sound;
+    private final @NotNull GameExit exit;
     private final @NotNull ScoreScreens scoreScreens;
 
     /**
@@ -514,27 +462,13 @@ public final class Main implements PresentationSink {
     final @NotNull PlayerDialogs playerDialogs;
 
     /**
-     * The listener of the games the client plays ({@link #setGameListener}).
-     */
-    private @NotNull ClientGameListener gameListener;
-    /**
      * The games on the stage of the engine client.
      */
-    private final @NotNull ClientStage clientStage;
-    /**
-     * Whether a game was loaded and is not left ({@link #leaveGame}).
-     */
-    private boolean gameLoaded;
-
+    final @NotNull ClientStage clientStage;
     /**
      * The game speed option last applied to a running single-player game ({@link #applyGameSpeedOption()}).
      */
     private int appliedGameSpeedOption;
-
-    /**
-     * The game that waits for its load, else {@code null}.
-     */
-    private @Nullable PendingGame pendingGame;
 
     /**
      * The layer of the world pass that draws the map placements of a preview.
@@ -564,6 +498,7 @@ public final class Main implements PresentationSink {
      * The input state that the interface of the running game reads and writes.
      */
     final @NotNull LocalInput localInput;
+    final @NotNull InterfaceBuilder interfaceBuilder;
     final @NotNull GameClientState gameClientState;
     final @NotNull ClientInput input;
 
@@ -599,18 +534,27 @@ public final class Main implements PresentationSink {
         this.geometry      = new ViewGeometry(sceneClient, options, this.games, this.graphics.getSkin(), this.windowPointer);
         this.cursor        = new WindowCursor(sceneClient, options, this.games, this.contexts, this.warnings, this.geometry, this.windowPointer);
         this.playback      = new ReplayPlayback(options.getSpeedIndex());
+        this.inspection    = new UnitInspection();
 
-        this.textPresenter = textPresenter;
+        PluginOverlay pluginOverlay = new PluginOverlay(this.games, this.contexts, this.graphics, this.geometry, textPresenter);
+        SessionWorldContext worldContext = new SessionWorldContext(this.games, this.warnings, pluginOverlay);
+
+        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
+
+        ScrWorldPass worldPass = new ScrWorldPass(worldContext, List.of(this.placementLayer));
+
+        this.placementLayer.setPass(worldPass);
+
+        this.clientProfile = new ClientProfile(sceneClient.getProfile(), sceneClient.getUpdateSection(), sceneClient.getDrawSection(), worldPass,
+                                               this.graphics.getSkin()::getHdScene);
+        this.clientStage   = new ClientStage(sceneClient);
+
+        this.requests      = new GameRequests(sceneClient, options);
+        this.replayWriter  = new LiveReplayWriter(options);
+        this.stallListener = new StallListener();
 
         this.previousPassTime = 0;
         this.passClockStale   = false;
-
-        this.glueRequest = null;
-
-        this.sessionGlueRequest = null;
-
-        this.replayWriter  = new LiveReplayWriter(options);
-        this.stallListener = new StallListener();
 
         this.liveStopMessage = null;
 
@@ -623,46 +567,39 @@ public final class Main implements PresentationSink {
         this.interfaceTicksDue   = 0;
         this.interfaceClockStale = false;
 
-        this.glueState     = new GlueState(options, this.graphics);
+        this.glueState     = new GlueState(options, this.games, this.contexts, this.warnings, this.graphics);
         this.stagedLatency = new StagedLatency(this.games, this.glueState);
         this.display       = new WindowDisplay(sceneClient, options, this.games, this.glueState);
 
-        this.dialogs       = new GameDialogs(sceneClient, this.games, this.glueState, this::openGlueOverGame);
+        this.glueState.setScreenSwitch(new GlueScenes(this, this.glueState, sceneClient.getScenes()));
+        this.glueState.setOptionAvailability(this::isOptionAvailable);
+        // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
+        this.glueState.setLatencyAccess(this.stagedLatency::getShown, this.stagedLatency::stage);
+
+        this.capture       = new InterfaceCapture(this.contexts);
+        this.dialogs       = new GameDialogs(sceneClient, this.games, this.glueState);
         this.playerDialogs = new PlayerDialogs(this.games);
 
-        this.inspection = new UnitInspection();
-        this.capture    = new InterfaceCapture(this.contexts);
+        GameDialogLayers dialogLayers = new GameDialogLayers(sceneClient, this.games, this.contexts, this.warnings, this.chatPrompt, this.glueState,
+                                                             this.capture);
+
+        this.triggerSounds = new TriggerSounds(options, this.games);
+        this.sound         = new ClientSound(sceneClient, options, this.games, this.contexts, this.triggerSounds);
+        this.exit          = new GameExit(sceneClient, this.games, this.clientStage, this.contexts, this.requests, this.replayWriter, this.glueState,
+                                          this.playback, this.triggerSounds, this.cursor, dialogLayers);
+        this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, this.requests, this.exit);
 
         GameViewport viewport = this.geometry.getViewport();
         MouseCamera mouseCamera = new MouseCamera(this.games, this.geometry, this.windowPointer, this.capture);
 
-        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, mouseCamera,
-                                                     this::chooseReplay, this::resetSession);
+        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, mouseCamera, this.requests,
+                                                     this::resetSession);
 
         this.screens     = new GameScreenFactory(sceneClient, options, this.games, this.contexts, this.geometry, this.windowPointer, this.cursor,
                                                  this.dialogs, this.chatPrompt, this.capture, this.commandTarget);
         this.gamePointer = new GamePointer(sceneClient, this.games, this.windowPointer, viewport, this.screens.getCameraDriver());
 
-        this.triggerSounds = new TriggerSounds(options, this.games);
-        this.sound         = new ClientSound(sceneClient, options, this.games, this.contexts, this.triggerSounds);
-        this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, () -> this.sessionGlueRequest,
-                                              this::returnToGlue);
-
-        this.glueState.setOptionAvailability(this::isOptionAvailable);
-        // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
-        this.glueState.setLatencyAccess(this.stagedLatency::getShown, this.stagedLatency::stage);
-
-        this.gameListener = ClientGameListener.NONE;
-        this.gameLoaded   = false;
-
         this.appliedGameSpeedOption = options.getGameSpeed();
-
-        ClientOptions.Melee melee = options.getMelee();
-        LocalFile replay = options.getReplayPath();
-
-        // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
-        this.pendingGame = melee == null ? replay == null ? null : PendingGame.ofFile(replay)
-                                         : melee.findLanHost() != null || melee.isBriefingShown() ? null : createPendingGame(melee);
 
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
@@ -682,31 +619,20 @@ public final class Main implements PresentationSink {
 
         GameAcceleratorHandler accelerators = new GameAcceleratorHandler(sceneClient, this.games, this.chatPrompt, this.glueState, this.dialogs,
                                                                          this.display);
-        ChatInput chatInput = new ChatInput(sceneClient, this.games, this.chatPrompt, this.localInput, this.commands, this.sound,
-                                            this::chooseTypedMission);
+        ChatInput chatInput = new ChatInput(sceneClient, this.games, this.chatPrompt, this.localInput, this.commands, this.sound, this.exit);
 
-        this.gameClientState = new GameClientState(sceneClient, this.games, this.contexts, this.warnings, this.geometry, this.windowPointer,
-                                                   this.gamePointer, this.screens.getCameraDriver(), mouseCamera, this.capture, this.chatPrompt,
-                                                   chatInput, this.localInput, accelerators, this.glueState, this.playerDialogs, this.playback,
-                                                   this.inspection, this.developerHud, this::ensureConsoleModel);
-        this.input           = new ClientInput(sceneClient, this.games, this.contexts, this.display, this.geometry, this.windowPointer,
-                                               this.glueState, this.gameClientState, accelerators, this.chatPrompt, this.localInput, pendingInput,
-                                               this::loadDroppedFile);
+        this.interfaceBuilder = new InterfaceBuilder(sceneClient, options, this.games, this.contexts, this.warnings, viewport, this.gamePointer,
+                                                     this.playback, this.display, textPresenter, this.glueState, this.dialogs, this.triggerSounds,
+                                                     this.exit);
+        this.gameClientState  = new GameClientState(sceneClient, this.games, this.warnings, this.geometry, this.windowPointer, this.gamePointer,
+                                                    this.screens.getCameraDriver(), mouseCamera, this.capture, this.chatPrompt, chatInput,
+                                                    this.localInput, accelerators, dialogLayers, this.playerDialogs, this.playback,
+                                                    this.inspection, this.developerHud, this.interfaceBuilder);
+        this.input            = new ClientInput(sceneClient, this.games, this.contexts, this.display, this.geometry, this.windowPointer,
+                                                this.glueState, this.gameClientState, accelerators, this.chatPrompt, this.localInput, pendingInput,
+                                                this.requests);
 
         this.contexts.setDialogInput(this.input);
-
-        PluginOverlay pluginOverlay = new PluginOverlay(this.games, this.contexts, this.graphics, this.geometry, textPresenter);
-        SessionWorldContext worldContext = new SessionWorldContext(this.games, this.warnings, pluginOverlay);
-
-        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
-
-        ScrWorldPass worldPass = new ScrWorldPass(worldContext, List.of(this.placementLayer));
-
-        this.placementLayer.setPass(worldPass);
-
-        this.clientProfile = new ClientProfile(sceneClient.getProfile(), sceneClient.getUpdateSection(), sceneClient.getDrawSection(), worldPass,
-                                               this.graphics.getSkin()::getHdScene);
-        this.clientStage   = new ClientStage(sceneClient);
 
         this.consolePainter = new ConsolePainter(sceneClient, this.games, this.contexts, this.warnings, this.graphics, this.geometry, pluginOverlay,
                                                  this.developerHud, this.screens, this.chatPrompt, this.localInput, this.input, this.capture,
@@ -714,15 +640,6 @@ public final class Main implements PresentationSink {
         this.frame          = new ClientFrame(sceneClient, options, this.loading, this.games, this.contexts, this.warnings, this.graphics,
                                               this.geometry, worldPass, this.consolePainter, this.glueState, this.developerHud, statusOverlay,
                                               this.clientProfile);
-    }
-
-    /**
-     * Sets the listener of the games the client plays. The default is {@link ClientGameListener#NONE}.
-     *
-     * @param gameListener the listener, called for the games that the client loads afterwards
-     */
-    void setGameListener(@NotNull ClientGameListener gameListener) {
-        this.gameListener = gameListener;
     }
 
     /**
@@ -737,20 +654,6 @@ public final class Main implements PresentationSink {
      */
     @NotNull LoadingService getLoading() {
         return this.loading;
-    }
-
-    /**
-     * @return {@code true} if a game waits for its load, which the next pass runs ({@link #loadPendingGame}), {@code false} otherwise
-     */
-    boolean isLoadPending() {
-        return this.pendingGame != null;
-    }
-
-    /**
-     * @return {@code true} if a game runs or waits for its load, {@code false} otherwise
-     */
-    boolean isGamePending() {
-        return this.games.isLoaded() || this.isLoadPending();
     }
 
     /**
@@ -907,19 +810,17 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Loads the game that waits for its load ({@link #isLoadPending}): a replay, a map of the launch options or the game the glue asked for, among
-     * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
+     * Loads the game that waits for its load ({@link GameRequests#isPending}): a replay, a map of the launch options or the game the glue asked
+     * for, among them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
      * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game. If the client
      * time is held after the load, the clocks restart at the held time in this pass.
      */
     void loadPendingGame() {
-        PendingGame game = this.pendingGame;
+        PendingGame game = this.requests.takePending();
 
         if (game == null) {
             return;
         }
-
-        this.pendingGame = null;
 
         // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
         // screen after the map loads below, with the images the game data's mods add.
@@ -942,8 +843,6 @@ public final class Main implements PresentationSink {
         if (loaded) {
             this.playback.setPlaying(this.playback.isPlaying() || this.runPacing.isPlayingOnLoad() && this.games.requireSession().canStep());
 
-            this.gameLoaded = true;
-            this.gameListener.onGameLoaded(this.games.requireSession());
             this.clientStage.load(this.games.requireSession());
 
             if (this.sceneClient.isTimeHeld()) {
@@ -1050,10 +949,10 @@ public final class Main implements PresentationSink {
                 this::removeClientListeners,
                 this::endProfile,
                 this.loading::cancel,
-                this::closeConsole,
-                this::leaveGame,
-                this.gameListener::onClientClosed,
-                () -> closeResource(this.games.findSession()),
+                this.exit::closeInterface,
+                this.clientStage::leave,
+                this.clientStage::close,
+                this::closeSession,
                 this.glueState::close,
                 this.graphics::closeImageSet,
                 this.graphics::closeScenes,
@@ -1069,6 +968,14 @@ public final class Main implements PresentationSink {
         this.input.close();
 
         this.sceneClient.getTickWatch().removeListener(this.stallListener);
+    }
+
+    private void closeSession() {
+        ClientSession running = this.games.findSession();
+
+        if (running != null) {
+            running.close();
+        }
     }
 
     /**
@@ -1090,15 +997,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Makes a dropped file the next game to load, a replay or a map.
-     *
-     * @param file the file
-     */
-    private void loadDroppedFile(@NotNull LocalFile file) {
-        this.pendingGame = PendingGame.ofFile(file);
-    }
-
-    /**
      * Updates the glue a client frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
      * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit
      * the glue asks for is taken. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
@@ -1114,11 +1012,11 @@ public final class Main implements PresentationSink {
         }
 
         // While a game loads the glue stays open; a failed start returns to it.
-        if (this.isLoadPending()) {
+        if (this.requests.isPending()) {
             return;
         }
 
-        this.openGlueOnFirstUse();
+        this.glueState.openOnFirstUse();
 
         if (!this.glueState.isOpen()) {
             return;
@@ -1133,17 +1031,8 @@ public final class Main implements PresentationSink {
             this.hostWindow.requestClose();
         }
 
-        if (request != null && request.getKind() == GlueGameRequest.Kind.LAUNCH) {
-            // The game of the launch options loads with their setup, as it does without its briefing.
-            this.glueRequest        = null;
-            this.pendingGame        = createPendingGame(request);
-            this.sessionGlueRequest = null;
-        } else if (request != null) {
-            // A replay loads as any replay; for the other games loadReplay starts the request, and the pending game only names the session (the map,
-            // or the mission index).
-            this.glueRequest        = request.getKind() == GlueGameRequest.Kind.REPLAY ? null : request;
-            this.pendingGame        = createPendingGame(request);
-            this.sessionGlueRequest = request;
+        if (request != null) {
+            this.requests.request(request);
         }
     }
 
@@ -1157,7 +1046,7 @@ public final class Main implements PresentationSink {
      */
     private void updateGlueOverGame(long time, boolean loadingShown) {
         if (loadingShown) {
-            this.openGlueOverGame();
+            this.glueState.openOverGame();
         } else {
             this.glueState.enterGame();
         }
@@ -1169,40 +1058,6 @@ public final class Main implements PresentationSink {
         boolean inside = this.windowPointer.isWithin(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight());
 
         this.glueState.update(time, this.windowPointer.getX(), this.windowPointer.getY(), inside, loadingShown);
-    }
-
-    /**
-     * Opens the one glue over a running game when it is not open yet (a game of the launch options starts without the menus), with its empty screen
-     * over the game.
-     *
-     * @return {@code true} if the glue is open, {@code false} otherwise
-     */
-    private boolean openGlueOverGame() {
-        this.openGlueOnFirstUse();
-
-        if (!this.glueState.isOpen()) {
-            return false;
-        }
-
-        this.glueState.enterGame();
-
-        return true;
-    }
-
-    /**
-     * Opens the one glue when it is neither open nor unavailable, over the game while a session runs; a failure leaves it closed and shows a
-     * warning.
-     */
-    private void openGlueOnFirstUse() {
-        if (!this.glueState.isOpen() && !this.glueState.isUnavailable()) {
-            try {
-                this.glueState.open(this.contexts.require(), this.contexts.getTextLocale(),
-                                    new GlueScenes(this, this.glueState, this.sceneClient.getScenes()),
-                                    this.games.isLoaded());
-            } catch (IOException | RuntimeException exception) {
-                this.warnings.show("Menus unavailable: " + exception.getMessage());
-            }
-        }
     }
 
     /**
@@ -1254,7 +1109,7 @@ public final class Main implements PresentationSink {
         }
 
         if (this.games.isConsoleShown()) {
-            this.updateConsole();
+            this.interfaceBuilder.updateConsole();
 
             if (this.runPacing.isPreparingInterface()) {
                 this.consolePainter.prepareInterface();
@@ -1271,7 +1126,7 @@ public final class Main implements PresentationSink {
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
             this.sessionEndsWithNotice = false;
-            this.returnToGlue(GlueResume.createAfterFatalNotice(this.sessionGlueRequest));
+            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
 
             return;
         }
@@ -1284,7 +1139,7 @@ public final class Main implements PresentationSink {
         }
 
         if (this.games.requireSession().getEnd() == GameEnd.RESTART && this.games.requireSession().isLive()) {
-            this.restartLiveGame();
+            this.exit.restart();
 
             return;
         }
@@ -1292,7 +1147,7 @@ public final class Main implements PresentationSink {
         if (this.games.requireSession().getEnd() == GameEnd.RESTART) {
             // A Restart Game command ended the replay: its scenario reload from the replay file fails, so the main menu shows the
             // scenario load error.
-            this.returnToGlue(GlueResume.createAfterFatalNotice(this.sessionGlueRequest));
+            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
             this.glueState.showReplayLoadError();
 
             return;
@@ -1512,7 +1367,7 @@ public final class Main implements PresentationSink {
 
         boolean stepped = current.stepFrame(audible);
 
-        if (current.isLive() && this.updateSavedGameCommands()) {
+        if (current.isLive() && this.exit.loadRequestedSave()) {
             return FRAME_STOPPED;
         }
 
@@ -1526,7 +1381,7 @@ public final class Main implements PresentationSink {
             this.playback.resetClock();
 
             if (current.isLive() && current.getEnd() == GameEnd.RESTART) {
-                this.leaveGame();
+                this.clientStage.leave();
             }
 
             if (!current.isLive() && current.isFinished()) {
@@ -1546,7 +1401,7 @@ public final class Main implements PresentationSink {
                     current.leaveNetwork();
                     this.sessionEndsWithNotice = true;
 
-                    if (client != null && this.openGlueOverGame()) {
+                    if (client != null && this.glueState.openOverGame()) {
                         this.glueState.showFatal(this.liveStopMessage, null, client.getGameFonts());
                     }
                 }
@@ -1608,9 +1463,7 @@ public final class Main implements PresentationSink {
         this.developerHud.clearError();
         this.placementLayer.clearUnavailableUnitTypes();
 
-        GlueGameRequest request = this.glueRequest;
-
-        this.glueRequest = null;
+        GlueGameRequest request = game.findRequest();
 
         try {
             ClientOptions.Melee melee = this.options.getMelee();
@@ -1800,7 +1653,7 @@ public final class Main implements PresentationSink {
 
             this.replayWriter.startSession();
 
-            this.leaveGame();
+            this.clientStage.leave();
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
             // ones still run.
@@ -1809,14 +1662,15 @@ public final class Main implements PresentationSink {
                     previousRenderer::close,
                     () -> {
                         if (previousSession != null) {
-                            this.copyGlobalState(previousSession);
+                            this.contexts.require().keepGlobalState(previousSession);
                             previousSession.close();
                         }
                     }
             );
 
             this.sound.startGameMusic(loadedSession);
-            this.resetGameInterfaceState();
+            this.gameClientState.resetGameInterface();
+            this.liveStopMessage = null;
 
             this.games.resetConsole();
 
@@ -1825,13 +1679,8 @@ public final class Main implements PresentationSink {
                 this.playback.setPlaying(true);
             }
 
-            this.closeConsole();
-
-            GameInterface shown = new GameInterface(loadedGame, this.sceneClient, this.contexts.require(), this.options, viewport,
-                                                    this.gamePointer, this.playback, this.warnings);
-
-            this.games.setInterface(shown);
-            shown.open(map.getTileset());
+            this.exit.closeInterface();
+            this.interfaceBuilder.open(loadedGame);
 
             this.inspection.load(this.options.getUnitFrame(), loadedFrameCount, this.options.isMirrorUnit(), this.options.getImageAnimation());
 
@@ -1907,7 +1756,7 @@ public final class Main implements PresentationSink {
 
             this.glueState.showReplayLoadError();
 
-            this.leaveGame();
+            this.clientStage.leave();
             this.clientStage.failLoad(exception);
 
             return false;
@@ -1985,30 +1834,6 @@ public final class Main implements PresentationSink {
                                                    this.options.getLocale());
             }
         }
-    }
-
-    /**
-     * Opens the file dialog that chooses the next replay ({@code /replay open}).
-     *
-     * @return {@code true} if the dialog was shown, {@code false} otherwise
-     */
-    boolean chooseReplay() {
-        if (this.options.isHidden()) {
-            return false;
-        }
-
-        InstallLayout layout = this.options.getInstallLayout();
-        FileChoice choice = new FileChoice.Builder().addExtension(ScrReplayFormat.FILE_EXTENSION)
-                                                    .setStartFolder(layout.getReplayDirectory().getLocation())
-                                                    .build();
-
-        layout.getFiles().chooseFile(choice).thenAcceptAsync(replay -> {
-            if (replay != null) {
-                this.pendingGame = PendingGame.ofFile(replay);
-            }
-        }, this.sceneClient.getFrameLane());
-
-        return true;
     }
 
     /**
@@ -2130,7 +1955,7 @@ public final class Main implements PresentationSink {
      * @param loading the loading service of the loading scene
      */
     void prepareLoading(@NotNull LoadingService loading) {
-        PendingGame game = this.pendingGame;
+        PendingGame game = this.requests.findPending();
 
         if (game != null) {
             loading.enqueue(new GameLoadTask(this, game));
@@ -2151,7 +1976,7 @@ public final class Main implements PresentationSink {
      * @return the future of the answer, complete if there was nothing to ask
      */
     @NotNull CompletableFuture<@NotNull PermissionStatus> requestFiles(@NotNull PendingGame game) {
-        List<LocalFile> files = game.findFiles(this.glueRequest, this.options.getInstallLayout().getFiles());
+        List<LocalFile> files = game.findFiles(this.options.getInstallLayout().getFiles());
         Permissions permissions = this.sceneClient.getRun().getContext().getPermissions();
 
         return permissions.request(files.stream().map(file -> Permission.ofReadFile(file.getLocation())).toArray(Permission[]::new));
@@ -2162,68 +1987,6 @@ public final class Main implements PresentationSink {
      */
     void restartPassClock() {
         this.passClockStale = true;
-    }
-
-    private void closeConsole() {
-        this.cursor.release();
-        this.gameClientState.closeDialogs();
-
-        GameScene scene = GameScene.find(this.sceneClient);
-
-        if (scene != null) {
-            scene.closeScreen();
-        }
-
-        GameInterface closed = this.games.findInterface();
-
-        if (closed != null) {
-            closed.close();
-        }
-
-        this.games.setInterface(null);
-    }
-
-    /**
-     * Builds the interface of the loaded game for the present state of its session ({@link GameInterface#follow}); for a new state it creates the
-     * game menu and, in a live game, the unit speech and the tips of the start.
-     */
-    void ensureConsoleModel() {
-        GameInterface shown = this.games.findInterface();
-
-        if (shown == null || !shown.follow()) {
-            return;
-        }
-
-        if (this.games.requireSession().isLive()) {
-            this.games.requirePresenter().connectInterface(shown);
-        }
-
-        GameMenus menus = new GameMenus(this.games.requireGame(), shown, this.sceneClient, this.textPresenter, this.options, this.glueState,
-                                        this.dialogs, this.triggerSounds, this.warnings, this::endWithoutScore, this::endLiveGame);
-
-        shown.setMenus(menus);
-        menus.open();
-        this.games.requireOutcomes().close();
-
-        if (this.games.isConsoleShown()) {
-            menus.openStartupTips();
-        }
-    }
-
-    /**
-     * Updates the console of the shown game for the state after the pass's frames ({@link GameInterface#update}): the console model of the shown
-     * game state ({@link #ensureConsoleModel}), then the console with the command display of the game screen. The console's draw only prepares,
-     * lays out and draws ({@link ConsolePainter#draw}).
-     *
-     * @throws IllegalStateException if no game console exists
-     */
-    void updateConsole() {
-        this.ensureConsoleModel();
-
-        GameScreen screen = GameScene.findScreen(this.sceneClient);
-
-        this.games.requireInterface().update(this.games.getConsolePlayer(), this.games.isReplayControls(), !this.display.isFullScreen(),
-                                             screen == null ? null : screen.getHud().findCommandDisplay());
     }
 
     /**
@@ -2322,9 +2085,9 @@ public final class Main implements PresentationSink {
             world.cancelMode();
         }
 
-        this.closeMenuPage();
+        this.games.closeMenuPage();
 
-        if (client != null && this.openGlueOverGame()) {
+        if (client != null && this.glueState.openOverGame()) {
             this.glueState.showFatal(unsupportedAtAll ? EUD_UNSUPPORTED_AT_ALL_TEXT : EUD_UNSUPPORTED_TEXT, String.format(EUD_ERROR_FORMAT, code),
                                      client.getGameFonts());
         }
@@ -2376,84 +2139,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Presents save failures and stages a requested saved-game load after saving the current live replay.
-     *
-     * @return {@code true} if a saved-game load was staged, {@code false} otherwise
-     */
-    private boolean updateSavedGameCommands() {
-        ConsoleView console = this.games.findConsoleView();
-        ClientSession game = this.games.findSession();
-
-        if (game == null) {
-            return false;
-        }
-
-        String failure = game.takeSaveFailure();
-
-        if (failure != null && console != null) {
-            game.getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(
-                    console.getNetworkText(failure).getBytes(StandardCharsets.UTF_8), 0
-            );
-        }
-
-        LocalFile load = game.takeRequestedLoad();
-
-        if (load == null) {
-            return false;
-        }
-
-        GlueGameRequest played = this.sessionGlueRequest;
-        String player = played != null ? played.getPlayerName() : game.getLiveGame() == null ? "" : game.getLiveGame().getSetup().getHumanName();
-        boolean expansion = game.getLiveGame() != null && game.getLiveGame().getSetup().isExpansion();
-        int mission = game.getLiveGame() == null ? 0 : game.getLiveGame().getSetup().getCampaignMission();
-
-        LOGGER.info("LOAD GAME: " + load);
-
-        this.closeMenuPage();
-
-        this.triggerSounds.stop();
-        this.replayWriter.saveAtEnd(this.games.findSession());
-
-        GlueGameRequest request = GlueGameRequest.createSavedGame(load, player, expansion, mission);
-
-        this.glueRequest        = request;
-        this.sessionGlueRequest = request;
-        this.pendingGame        = PendingGame.ofFile(load);
-        this.playback.setPlaying(false);
-
-        return true;
-    }
-
-    /**
-     * Starts the live game that a Restart Game command ended again with the same request: the glue's game, or the game of the launch options.
-     * The ended game's replay is saved first; a game without either request ends as Quit Mission does.
-     */
-    private void restartLiveGame() {
-        GlueGameRequest played = this.sessionGlueRequest;
-        ClientOptions.Melee melee = this.options.getMelee();
-        PendingGame restarted = played != null ? createPendingGame(played) : melee != null ? createPendingGame(melee) : null;
-
-        if (restarted == null) {
-            this.endWithoutScore();
-
-            return;
-        }
-
-        LOGGER.info("RESTART GAME: " + restarted);
-
-        this.leaveGame();
-
-        this.closeMenuPage();
-
-        this.triggerSounds.stop();
-        this.replayWriter.saveAtEnd(this.games.findSession());
-
-        this.glueRequest = played;
-        this.pendingGame = restarted;
-        this.playback.setPlaying(false);
-    }
-
-    /**
      * Applies a changed configured speed to a live single-player game.
      */
     private void applyGameSpeedOption() {
@@ -2489,163 +2174,6 @@ public final class Main implements PresentationSink {
 
         this.clientStage.end(ScrSimulationEndUtils.createOutcome(this.games.requireSession(), outcome));
         this.games.requireOutcomes().openOutcome();
-    }
-
-    /**
-     * Saves and closes a single-player game and returns to the glue without a score screen.
-     */
-    private void endWithoutScore() {
-        this.endWithoutScore(null);
-    }
-
-    /**
-     * Saves and closes a single-player game and returns to the glue without a score screen, at the ready room of a campaign mission when one was
-     * chosen.
-     *
-     * @param chosenMission the campaign mission the glue opens ({@link GlueResume#withChosenMission}), or {@code null} for none
-     */
-    private void endWithoutScore(CampaignEpisodes.@Nullable Entry chosenMission) {
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        this.triggerSounds.stop();
-        this.replayWriter.saveAtEnd(this.games.findSession());
-        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, false).withChosenMission(chosenMission));
-    }
-
-    /**
-     * Applies a typed single-player line that is no cheat while {@link GameCheats#OPHELIA} is set: a line that chooses a campaign mission
-     * ({@link CampaignEpisodes#findTypedMission}) ends the game without a score screen, and the glue opens the mission's ready room.
-     *
-     * @param line the typed line
-     */
-    private void chooseTypedMission(@NotNull String line) {
-        CampaignEpisodes.Entry mission = CampaignEpisodes.findTypedMission(line);
-
-        if (mission != null) {
-            this.endWithoutScore(mission);
-        }
-    }
-
-    /**
-     * Closes the open page of the game menu.
-     */
-    private void closeMenuPage() {
-        GameMenus menus = this.games.findMenus();
-
-        if (menus != null) {
-            menus.closePage();
-        }
-    }
-
-    /**
-     * Ends the menu of the interface of the game ({@link GameMenus#close}).
-     */
-    private void closeGameMenus() {
-        GameMenus menus = this.games.findMenus();
-
-        if (menus != null) {
-            menus.close();
-        }
-    }
-
-    /**
-     * Resets the interface state of the client that belongs to one game, at the session start, as the game's interface initialization does: nothing
-     * of the previous game (a scroll, a timer, a mode, a menu) carries into the next.
-     */
-    private void resetGameInterfaceState() {
-        // The Center View scroll belongs to the game's interface: a scroll of the previous game does not carry into this one.
-        this.screens.getCameraDriver().reset();
-
-        this.localInput.resetChatMode();
-
-        // The previous game's menu.
-        this.closeGameMenus();
-
-        this.liveStopMessage = null;
-        this.gameClientState.resetGameInterface();
-    }
-
-    /**
-     * Closes the interface of the running session and passes the session to the game listener, which closes it
-     * ({@link ClientGameListener#takeSession}); the glue draws the window again.
-     */
-    private void closeSessionForGlue() {
-        ClientContext client = this.contexts.find();
-
-        // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
-        this.replayWriter.saveAtEnd(this.games.findSession());
-
-        this.closeGameMenus();
-
-        LoadedGame finishedGame = this.games.findGame();
-
-        if (finishedGame != null) {
-            finishedGame.getOutcomes().close();
-        }
-
-        this.playback.setPlaying(false);
-        this.closeConsole();
-
-        ClientSession finishedSession = this.games.findSession();
-
-        this.leaveGame();
-
-        if (finishedSession != null) {
-            this.copyGlobalState(finishedSession);
-            this.gameListener.takeSession(finishedSession);
-        }
-
-        this.games.setGame(null);
-
-        if (client != null) {
-            client.getMusic().fadeOut();
-        }
-    }
-
-    /**
-     * Leaves the loaded game: calls the game listener ({@link ClientGameListener#onGameLeft}) and removes the game from the stage. Does nothing if
-     * the game was left before or no game was loaded.
-     */
-    private void leaveGame() {
-        if (this.gameLoaded) {
-            this.gameLoaded = false;
-
-            this.gameListener.onGameLeft();
-            this.clientStage.leave();
-        }
-    }
-
-    /**
-     * Copies the random state and the cheat flags of an ending session to the client context.
-     *
-     * @param finishedSession the session
-     */
-    private void copyGlobalState(@NotNull ClientSession finishedSession) {
-        ClientContext client = this.contexts.find();
-
-        if (client != null) {
-            client.getGlobalRandom().setState(finishedSession.getView().getRandomState());
-            client.setCheatFlags(finishedSession.getView().getCheatFlags());
-        }
-    }
-
-    /**
-     * Hands the glue the state it resumes with and closes the running session; the glue draws the window again.
-     *
-     * @param resume the glue state after the game
-     */
-    private void returnToGlue(@NotNull GlueResume resume) {
-        this.glueState.setResume(resume);
-        this.sessionGlueRequest = null;
-        this.closeSessionForGlue();
-    }
-
-    private void endLiveGame() {
-        this.triggerSounds.stop();
-        this.replayWriter.saveAtEnd(this.games.findSession());
-        this.hostWindow.requestClose();
     }
 
     /**

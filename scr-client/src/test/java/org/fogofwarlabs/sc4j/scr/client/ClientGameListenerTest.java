@@ -85,7 +85,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+            scenario.getMain().clientStage.setListener(listener);
 
             ClientSession first = runToGame(scenario, List.of());
 
@@ -111,7 +111,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+            scenario.getMain().clientStage.setListener(listener);
 
             runToGame(scenario, List.of());
         }
@@ -125,7 +125,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+            scenario.getMain().clientStage.setListener(listener);
             scenario.runFrames(() -> scenario.getStage().findEnd() != null);
         }
 

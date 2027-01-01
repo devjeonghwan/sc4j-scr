@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
-import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
@@ -31,8 +30,6 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Ends the loaded game with its score: collects the data of the score screen, stores the automatic replay and passes both to the menus, which
@@ -171,8 +168,8 @@ final class ScoreScreens {
     private final @NotNull TriggerSounds triggerSounds;
     private final @NotNull LiveReplayWriter replayWriter;
 
-    private final @NotNull Supplier<@Nullable GlueGameRequest> playedRequest;
-    private final @NotNull Consumer<@NotNull GlueResume> menuReturn;
+    private final @NotNull GameRequests requests;
+    private final @NotNull GameExit exit;
 
     /**
      * Whether the running game uses the original unit limits (the extended unit limits option is off), which disable Save Replay.
@@ -186,19 +183,18 @@ final class ScoreScreens {
      * @param games         the client's loaded game
      * @param triggerSounds the trigger sounds, which stop with the game
      * @param replayWriter  writes the automatic replay of the game, which Save Replay copies
-     * @param playedRequest returns the request of the menus that started the game, or {@code null} for a game of the launch options
-     * @param menuReturn    closes the game and shows the menus from a resume point
+     * @param requests      holds the request of the menus that started the game
+     * @param exit          closes the game and shows the menus
      */
     ScoreScreens(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull TriggerSounds triggerSounds,
-                 @NotNull LiveReplayWriter replayWriter, @NotNull Supplier<@Nullable GlueGameRequest> playedRequest,
-                 @NotNull Consumer<@NotNull GlueResume> menuReturn) {
+                 @NotNull LiveReplayWriter replayWriter, @NotNull GameRequests requests, @NotNull GameExit exit) {
         this.options       = options;
         this.games         = games;
         this.triggerSounds = triggerSounds;
         this.replayWriter  = replayWriter;
 
-        this.playedRequest = playedRequest;
-        this.menuReturn    = menuReturn;
+        this.requests = requests;
+        this.exit     = exit;
 
         this.classicLimits = false;
     }
@@ -265,10 +261,10 @@ final class ScoreScreens {
             score.setWatchedReplay(written);
         }
 
-        this.menuReturn.accept(GlueResume.createAfterGame(this.playedRequest.get(), victory)
-                                         .withScore(score, this.createReplaySaver(written))
-                                         .withNextScenario(multiplayer ? null : findNextScenario(session),
-                                                           this.options.getInstallLayout().getFiles()));
+        this.exit.returnToMenus(GlueResume.createAfterGame(this.requests.findPlayed(), victory)
+                                          .withScore(score, this.createReplaySaver(written))
+                                          .withNextScenario(multiplayer ? null : findNextScenario(session),
+                                                            this.options.getInstallLayout().getFiles()));
     }
 
     /**

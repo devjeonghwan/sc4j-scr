@@ -16,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Routes the input events of the engine client through the steps of the client in the native order: the recording of the pointer, the buttons and
@@ -40,7 +39,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
      * The event that the recorder took last, until the dialog or the scene passes it to the active client state ({@link #takePendingInput}).
      */
     private final @NotNull PendingInput pendingInput;
-    private final @NotNull Consumer<@NotNull LocalFile> fileLoader;
+    private final @NotNull GameRequests requests;
 
     /**
      * The client-wide input handlers of the engine client ({@link SceneClient#addInputHandler}) in their order.
@@ -64,12 +63,12 @@ final class ClientInput implements ScrDialog.InputProcedure {
      * @param chatPrompt   the typed line, which shows the compositions of the input method
      * @param localInput   the input state of the running game, which records the buttons and the keys
      * @param pendingInput the event that the client routes
-     * @param fileLoader   loads a dropped replay or map
+     * @param requests     takes the request of a dropped replay or map
      */
     ClientInput(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ClientContextSource contexts, @NotNull WindowDisplay display,
                 @NotNull ViewGeometry geometry, @NotNull WindowPointer pointer, @NotNull GlueState glueState, @NotNull GameClientState gameState,
                 @NotNull GameAcceleratorHandler accelerators, @NotNull ChatPrompt chatPrompt, @NotNull LocalInput localInput,
-                @NotNull PendingInput pendingInput, @NotNull Consumer<@NotNull LocalFile> fileLoader) {
+                @NotNull PendingInput pendingInput, @NotNull GameRequests requests) {
         this.client   = client;
         this.games    = games;
         this.contexts = contexts;
@@ -83,7 +82,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
         this.chatPrompt   = chatPrompt;
         this.localInput   = localInput;
         this.pendingInput = pendingInput;
-        this.fileLoader   = fileLoader;
+        this.requests     = requests;
 
         this.inputRecorder = this::recordInput;
         this.clientKeys    = this::handleClientKey;
@@ -337,7 +336,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
             List<LocalFile> files = event.getFiles();
 
             if (!files.isEmpty()) {
-                this.fileLoader.accept(files.getFirst());
+                this.requests.requestFile(files.getFirst());
             }
 
             return null;

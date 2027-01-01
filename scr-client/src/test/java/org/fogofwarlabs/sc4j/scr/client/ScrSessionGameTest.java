@@ -660,7 +660,7 @@ final class ScrSessionGameTest {
             scenario.startGame(request);
             scenario.runFrame();
 
-            Assertions.assertTrue(main.isLoadPending(), "the room's game waits for the next pass");
+            Assertions.assertTrue(main.requests.isPending(), "the room's game waits for the next pass");
             Assertions.assertNotNull(host.client.getNetworkGame(), "the room still holds its network game");
 
             int presented = scenario.getPresentedFrames();

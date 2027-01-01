@@ -35,7 +35,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 /**
- * Keeps menu resources, resume state and staged start failures across client games.
+ * Keeps menu resources, resume state and staged start failures across client games. The menus open on their first use, without a game or over the
+ * loaded game.
  */
 final class GlueState implements ClientState {
     private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
@@ -68,6 +69,10 @@ final class GlueState implements ClientState {
     }
 
     private final @NotNull ClientOptions options;
+    private final @NotNull ClientGames games;
+    private final @NotNull ClientContextSource contexts;
+    private final @NotNull AssetWarnings warnings;
+
     private final @NotNull GraphicsSelection selection;
     /**
      * The real-time lighting that the client applied last.
@@ -77,7 +82,14 @@ final class GlueState implements ClientState {
     private final @NotNull GlueSettings settings;
     private @NotNull Predicate<SettingKey<?>> availability;
 
+    /**
+     * The switch of the current screen, or {@code null} before {@link #setScreenSwitch}.
+     */
+    private @Nullable GlueScreenSwitch screenSwitch;
     private @Nullable GlueInterface glue;
+    /**
+     * Whether opening the menus failed, which is not retried.
+     */
     private boolean unavailable;
     /**
      * Whether the menus opened the screen of the launch options' game, which they do once ({@link #openLaunch}).
@@ -93,19 +105,28 @@ final class GlueState implements ClientState {
      * apply through the client's graphics selection, also a chosen value that the option held already.
      *
      * @param options   the launch options (install folders, map compatibility, the run's options)
+     * @param games     the client's loaded game, which the menus open over
+     * @param contexts  the client resources, which open with the menus
+     * @param warnings  shows that the menus cannot be opened
      * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
-    GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-        this.options    = options;
+    GlueState(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientContextSource contexts, @NotNull AssetWarnings warnings,
+              @NotNull GraphicsSelection selection) {
+        this.options  = options;
+        this.games    = games;
+        this.contexts = contexts;
+        this.warnings = warnings;
+
         this.selection  = selection;
         this.hdLighting = options.isHdLighting();
 
         this.settings     = new GlueSettings(options.getOptionStore());
         this.availability = key -> true;
 
-        this.glue        = null;
-        this.unavailable = false;
-        this.launched    = false;
+        this.screenSwitch = null;
+        this.glue         = null;
+        this.unavailable  = false;
+        this.launched     = false;
 
         this.pendingError = null;
         this.resume       = null;
@@ -124,10 +145,12 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return {@code true} if opening the menus failed and is not retried, {@code false} otherwise
+     * Sets the switch of the current screen, which the menus need to open.
+     *
+     * @param screenSwitch the switch
      */
-    boolean isUnavailable() {
-        return this.unavailable;
+    void setScreenSwitch(@NotNull GlueScreenSwitch screenSwitch) {
+        this.screenSwitch = screenSwitch;
     }
 
     /**
@@ -323,23 +346,62 @@ final class GlueState implements ClientState {
     }
 
     /**
+     * Opens the menus if they are neither open nor unavailable, over the loaded game if there is one. A failure leaves them closed and shows a
+     * warning.
+     */
+    void openOnFirstUse() {
+        if (this.glue != null || this.unavailable) {
+            return;
+        }
+
+        try {
+            this.open(this.games.isLoaded());
+        } catch (IOException | RuntimeException exception) {
+            this.warnings.show("Menus unavailable: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Shows the empty screen of the menus over the loaded game and opens the menus if they are not open yet (a game of the launch options starts
+     * without them).
+     *
+     * @return {@code true} if the menus are open, {@code false} otherwise
+     */
+    boolean openOverGame() {
+        this.openOnFirstUse();
+
+        if (this.glue == null) {
+            return false;
+        }
+
+        this.enterGame();
+
+        return true;
+    }
+
+    /**
      * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
      * over a running game. The first opening without a game shows the screen of the launch options' game ({@link #openLaunch}).
      *
-     * @param client       the client resources
-     * @param locale       the text locale
-     * @param screenSwitch the switch of the glue's current screen
-     * @param overGame     whether a game runs, which the glue opens over
-     * @throws IOException if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
+     * @param overGame whether a game runs, which the glue opens over
+     * @throws IOException           if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
+     * @throws IllegalStateException if the menus have no screen switch
      */
-    void open(@NotNull ClientContext client, @NotNull String locale, @NotNull GlueScreenSwitch screenSwitch, boolean overGame) throws IOException {
+    private void open(boolean overGame) throws IOException {
+        ClientContext context = this.contexts.require();
+        GlueScreenSwitch screens = this.screenSwitch;
+
+        if (screens == null) {
+            throw Exceptions.newIllegalStateException("The menus have no screen switch.");
+        }
+
         GlueResume first = overGame ? null : this.resume;
         GlueInterface opened;
 
         try {
             GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
 
-            opened = GlueInterface.open(client, locale, folders, first, this.settings, screenSwitch);
+            opened = GlueInterface.open(context, this.contexts.getTextLocale(), folders, first, this.settings, screens);
         } catch (IOException | RuntimeException exception) {
             this.unavailable = true;
 

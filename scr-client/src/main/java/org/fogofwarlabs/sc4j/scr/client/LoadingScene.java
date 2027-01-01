@@ -114,12 +114,12 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
      * @return {@code true} if the loading scene goes on showing, {@code false} once it makes way for the scene
-     * @implSpec Ends the showing for a game that waits for its load ({@link Main#isLoadPending}) and while the window's framebuffer has no size.
+     * @implSpec Ends the showing for a game that waits for its load ({@link GameRequests#isPending}) and while the window's framebuffer has no size.
      *         Otherwise advances the tasks and updates the glue's loading panel ({@link Main#updateGlue}); input and simulation wait.
      */
     @Override
     protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
-        if (this.main.isLoadPending() || !this.main.geometry.hasFramebuffer() || !super.advanceLoading(scene, time)) {
+        if (this.main.requests.isPending() || !this.main.geometry.hasFramebuffer() || !super.advanceLoading(scene, time)) {
             return false;
         }
 

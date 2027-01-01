@@ -38,11 +38,13 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * @return {@code true} if the scene shows the glue's menus and they take the window's input, {@code false} otherwise
-     * @implSpec Whether no game the glue asked for loads or runs ({@link Main#isGamePending}).
+     * @implSpec Whether no game runs or waits for its load.
      */
     @Override
     boolean isShowingMenus() {
-        return !this.getMain().isGamePending();
+        Main main = this.getMain();
+
+        return !main.games.isLoaded() && !main.requests.isPending();
     }
 
 

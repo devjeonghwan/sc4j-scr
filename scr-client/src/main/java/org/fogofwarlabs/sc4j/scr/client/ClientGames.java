@@ -417,4 +417,27 @@ final class ClientGames {
 
         return console != null && this.isConsoleDrawn() ? console.getMinimapGeometry(screenX, screenY) : null;
     }
+
+
+    /**
+     * Closes the open page of the game menu, if the game has a menu.
+     */
+    void closeMenuPage() {
+        GameMenus menus = this.findMenus();
+
+        if (menus != null) {
+            menus.closePage();
+        }
+    }
+
+    /**
+     * Closes the game menu of the game, if it has one.
+     */
+    void closeMenus() {
+        GameMenus menus = this.findMenus();
+
+        if (menus != null) {
+            menus.close();
+        }
+    }
 }

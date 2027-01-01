@@ -142,9 +142,7 @@ final class GameMenus implements AutoCloseable {
     private final @NotNull GameDialogs dialogs;
     private final @NotNull TriggerSounds triggerSounds;
     private final @NotNull AssetWarnings warnings;
-
-    private final @NotNull Runnable missionEnd;
-    private final @NotNull Runnable programEnd;
+    private final @NotNull GameExit exit;
 
     private final GameMenu.@NotNull Context menuContext;
     /**
@@ -178,12 +176,11 @@ final class GameMenus implements AutoCloseable {
      * @param dialogs       opens the options, the save dialog and the load dialog
      * @param triggerSounds the trigger sounds, which stop when a page opens
      * @param warnings      shows the pages and texts that cannot be loaded
-     * @param missionEnd    ends the game without a score screen (Quit Mission of a single-player game)
-     * @param programEnd    ends the game and the client (Exit Program)
+     * @param exit          ends the game for Quit Mission and Exit Program
      */
     GameMenus(@NotNull LoadedGame game, @NotNull GameInterface gameInterface, @NotNull SceneClient client,
               @NotNull ScrTextPresenter textPresenter, @NotNull ClientOptions options, @NotNull GlueState glueState, @NotNull GameDialogs dialogs,
-              @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings, @NotNull Runnable missionEnd, @NotNull Runnable programEnd) {
+              @NotNull TriggerSounds triggerSounds, @NotNull AssetWarnings warnings, @NotNull GameExit exit) {
         this.session       = game.getSession();
         this.outcomes      = game.getOutcomes();
         this.gameInterface = gameInterface;
@@ -195,9 +192,7 @@ final class GameMenus implements AutoCloseable {
         this.dialogs       = dialogs;
         this.triggerSounds = triggerSounds;
         this.warnings      = warnings;
-
-        this.missionEnd = missionEnd;
-        this.programEnd = programEnd;
+        this.exit          = exit;
 
         this.menuContext      = new SessionContext(this.session);
         this.networkRequester = new GameNetworkRequester(this::runNetworkResult, this::dropWaitingPlayers);
@@ -481,7 +476,7 @@ final class GameMenus implements AutoCloseable {
                 if (this.session.isNetworkGame() || !this.session.isLive()) {
                     this.outcomes.quitToScore();
                 } else {
-                    this.missionEnd.run();
+                    this.exit.endWithoutScore();
                 }
             }
             case RESTART_MISSION -> {
@@ -489,7 +484,7 @@ final class GameMenus implements AutoCloseable {
                     this.session.requestRestartGame();
                 }
             }
-            case EXIT_PROGRAM -> this.programEnd.run();
+            case EXIT_PROGRAM -> this.exit.endProgram();
             case OPTIONS -> this.dialogs.openOptions();
             // Pause or resume through the turn buffer; the menu page stays open.
             case PAUSE_GAME -> this.session.requestPause();

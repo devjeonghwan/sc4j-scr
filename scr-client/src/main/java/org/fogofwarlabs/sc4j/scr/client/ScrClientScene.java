@@ -100,7 +100,7 @@ public abstract class ScrClientScene implements ClientScene {
                                 request);
 
         if (control != null) {
-            main.setGameListener(ControlledGames.connect(client.getStage(), control));
+            main.clientStage.setListener(ControlledGames.connect(client.getStage(), control));
         }
 
         return new GameScene(main);
@@ -314,12 +314,12 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Continues the pass the SC:R client began: runs the scene's pass ({@link #runPass}), after the load of the game that waits for it
-     * ({@link Main#isLoadPending}), which a loading scene over this scene runs ({@link GameLoadingScene}).
+     * ({@link GameRequests#isPending}), which a loading scene over this scene runs ({@link GameLoadingScene}).
      *
      * @param time the scene time in milliseconds
      */
     final void continuePass(long time) {
-        if (this.main.isLoadPending()) {
+        if (this.main.requests.isPending()) {
             this.coverWith(new GameLoadingScene(this.main), time);
         } else {
             this.runPass(time);

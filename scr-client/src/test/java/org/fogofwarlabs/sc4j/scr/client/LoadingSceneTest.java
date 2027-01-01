@@ -78,7 +78,7 @@ final class LoadingSceneTest {
 
         Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
         Assertions.assertNotSame(previous, main.games.requireSession(), "the pass loads the replay");
-        Assertions.assertFalse(main.isLoadPending());
+        Assertions.assertFalse(main.requests.isPending());
         Assertions.assertInstanceOf(LoadingScene.class, scenario.getScene(), "the client's loading shows again");
         Assertions.assertInstanceOf(GameScene.class, scenario.getCoveredScene(), "the loading covers the game");
         Assertions.assertFalse(task.cancelled, "the load leaves the client's loading running");
@@ -127,7 +127,7 @@ final class LoadingSceneTest {
             Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
             Assertions.assertNull(scenario.getCoveredScene(), "no loading scene stays over the game");
             Assertions.assertFalse(main.games.requireSession().isLive());
-            Assertions.assertFalse(main.isLoadPending());
+            Assertions.assertFalse(main.requests.isPending());
         }
     }
 
@@ -158,7 +158,8 @@ final class LoadingSceneTest {
 
             Assertions.assertInstanceOf(GlueScene.class, scenario.getScene(), "the menus show again after the failed load");
             Assertions.assertNull(scenario.getCoveredScene(), "no loading scene stays over the menus");
-            Assertions.assertFalse(scenario.getMain().isGamePending(), "no game runs or waits after the failed load");
+            Assertions.assertFalse(scenario.getMain().games.isLoaded(), "no game runs after the failed load");
+            Assertions.assertFalse(scenario.getMain().requests.isPending(), "no game waits after the failed load");
             Assertions.assertFalse(scenario.getClient().isQuitRequested(), "the client goes on in the menus");
         }
     }
@@ -177,7 +178,7 @@ final class LoadingSceneTest {
             Assertions.assertNotNull(end, "the failed load ends the game of the stage");
             Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
             Assertions.assertEquals(ScrSimulationEndUtils.LOAD_PHASE, end.getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
-            Assertions.assertFalse(scenario.getMain().isLoadPending(), "the failed load does not wait again");
+            Assertions.assertFalse(scenario.getMain().requests.isPending(), "the failed load does not wait again");
         }
     }
 
