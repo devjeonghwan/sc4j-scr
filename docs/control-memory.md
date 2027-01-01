@@ -100,7 +100,7 @@ In a network game, a write is also `gameNotWritable` in these cases:
 
 The view, the selection of the local player, the keys and the message lines belong to one client. Their values can differ between the clients, so do not calculate a written value from them.
 
-If the clients write different values, their games differ from that tick on. `Game.desynced` reports a difference only in the values that the LAN protocol compares, among them the minerals and gas of the players and the type, position, hit points, shields and energy of the units. `sharedStateHash` of `Game.getStateHash` covers the whole state that the clients share: compare it after the writes.
+If the clients write different values, their games differ from that tick on. `Game.desynced` reports a difference only in the values that the LAN protocol compares, among them the minerals and gas of the players and the type, position, hit points, shields and energy of the units. `sharedStateHash` of `Game.getStateHash` covers more: compare it after the writes. It leaves out the memory of the triggers, such as switches, death and kill counts, locations and timers, because triggers of a map can keep values there that differ between the clients. Compare such values by reading them on every client.
 
 ## Players
 

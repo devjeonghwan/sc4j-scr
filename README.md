@@ -177,7 +177,7 @@ try {
 - The first advance waits until the lobby has started the game. The start takes about 10 seconds.
 - `--storage` gives each client its own folder; a guest without the map downloads it from the host into this folder.
 - `--setting gameFolder=<folder>` names the StarCraft: Remastered installation and permits the clients to read it. `--allow network` permits them to use the network. An install with the folder in its settings, in which the user always allows both, needs neither.
-- `sharedStateHash` of `Game.getStateHash` is equal on every client after the same tick of the same game. `stateHash` also covers state that each client keeps for its own player, such as the marks of selected units, so it differs between the clients after a player selects units.
+- `sharedStateHash` of `Game.getStateHash` is equal on every client after the same tick of the same game. `stateHash` also covers state that can differ between the clients, such as the marks of selected units and the memory of the triggers (switches, death counts).
 - `desyncCount` of `Game.getState` is the number of differences that the game itself detected; it stays 0 while the states of the clients are equal.
 - More clients join in the same way with a larger `--lan-players`. Without `--lan-slots` the slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
 - `--lan-port` lets several games run on one computer. The joining clients choose a free port if UDP port 6112 is in use.
