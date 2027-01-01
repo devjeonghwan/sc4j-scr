@@ -74,7 +74,7 @@ final class ClientKeyBindingsTest {
         GameClientState state = client.gameClientState;
         int consolePlayer = client.games.getConsolePlayer();
         boolean replayControls = client.games.isReplayControls();
-        int animation = state.getInspection().getRequestedAnimation();
+        int animation = client.inspection.getRequestedAnimation();
 
         for (Object[] entry : REMOVED_KEYS) {
             Key key = (Key) entry[KEY_INDEX];
@@ -84,13 +84,13 @@ final class ClientKeyBindingsTest {
             state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, modifiers));
         }
 
-        Assertions.assertFalse(client.debugView, "F12 no longer shows the debug view");
+        Assertions.assertFalse(client.developerHud.isDebugView(), "F12 no longer shows the debug view");
         Assertions.assertEquals("Debug panel page: performance.", client.runPromptCommand("/debug page"), "Ctrl+F12 no longer pages the panel");
         Assertions.assertTrue(client.runPromptCommand("/debug lighting").startsWith("Lighting view: lights"),
                               "F7 no longer cycles the lighting views");
         Assertions.assertEquals(consolePlayer, client.games.getConsolePlayer(), "G no longer cycles the console player");
         Assertions.assertEquals(replayControls, client.games.isReplayControls(), "V no longer toggles the replay controls");
-        Assertions.assertEquals(animation, state.getInspection().getRequestedAnimation(), "J and K no longer choose an animation");
+        Assertions.assertEquals(animation, client.inspection.getRequestedAnimation(), "J and K no longer choose an animation");
         Assertions.assertFalse(state.getChatPrompt().isOpen());
     }
 
@@ -102,7 +102,7 @@ final class ClientKeyBindingsTest {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
 
         Assertions.assertEquals("Debug view shown.", client.runPromptCommand("/debug"));
-        Assertions.assertTrue(client.debugView);
+        Assertions.assertTrue(client.developerHud.isDebugView());
         Assertions.assertEquals("Debug panel page: performance.", client.runPromptCommand("/debug page"));
         Assertions.assertTrue(client.runPromptCommand("/debug lighting").startsWith("Lighting view: lights"));
         Assertions.assertEquals("Console player 3.", client.runPromptCommand("/console player 3"));
@@ -123,7 +123,7 @@ final class ClientKeyBindingsTest {
 
         ConsoleCommandRegistry screenCommands = DebugCommands.createRegistry();
 
-        CameraCommands.register(screenCommands, new ClientCommandTarget(client));
+        CameraCommands.register(screenCommands, new ClientCommandTarget(client, client.inspection));
 
         for (ConsoleCommand command : screenCommands.getCommands()) {
             client.getCommandRegistry().register(command);

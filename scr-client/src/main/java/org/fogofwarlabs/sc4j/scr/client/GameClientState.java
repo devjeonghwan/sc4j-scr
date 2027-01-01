@@ -231,16 +231,17 @@ final class GameClientState implements ClientState {
      * Creates a {@link GameClientState} instance.
      *
      * @param main          the client that still owns the session and the interface objects
+     * @param inspection    the developer inspection of the clicked map placement
      * @param chatCaretKeys whether the open chat line takes Left, Right, Home and End ({@link ChatPrompt#ChatPrompt(boolean, InputMethod)})
      */
-    GameClientState(@NotNull Main main, boolean chatCaretKeys) {
+    GameClientState(@NotNull Main main, @NotNull UnitInspection inspection, boolean chatCaretKeys) {
         this.gameDialogLayers = new ArrayList<>();
         this.consoleDialogs   = new IdentityHashMap<>();
 
         this.main  = main;
         this.games = main.games;
 
-        this.inspection  = new UnitInspection();
+        this.inspection  = inspection;
         this.chatPrompt  = new ChatPrompt(chatCaretKeys, main.getInputMethod());
         this.pluginInput = new GamePluginInput();
 
@@ -262,13 +263,6 @@ final class GameClientState implements ClientState {
      */
     @NotNull ChatPrompt getChatPrompt() {
         return this.chatPrompt;
-    }
-
-    /**
-     * @return the developer inspection of the clicked map placement
-     */
-    @NotNull UnitInspection getInspection() {
-        return this.inspection;
     }
 
     /**
@@ -590,7 +584,7 @@ final class GameClientState implements ClientState {
                 return true;
             }
         } else if (button == PointerButton.LEFT && pressed) {
-            if (this.main.debugView && this.main.seekOnTimeline()) {
+            if (this.main.developerHud.seekOnTimeline()) {
                 return true;
             }
 

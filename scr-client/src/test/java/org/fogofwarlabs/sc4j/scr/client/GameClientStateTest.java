@@ -85,7 +85,7 @@ final class GameClientStateTest {
     @Test
     void chat_line_holds_a_caret_key_until_its_release_or_next_press() throws SettingValuesException {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
-        GameClientState state = new GameClientState(client, true);
+        GameClientState state = new GameClientState(client, client.inspection, true);
         ChatPrompt prompt = state.getChatPrompt();
 
         prompt.open("hello", ChatPrompt.MODE_SINGLE_PLAYER, false);

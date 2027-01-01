@@ -26,14 +26,17 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     private static final float HALF = 0.5f;
 
     private final @NotNull Main main;
+    private final @NotNull UnitInspection inspection;
 
     /**
      * Creates a {@link ClientCommandTarget} instance.
      *
-     * @param main the client
+     * @param main       the client
+     * @param inspection the developer inspection of the clicked map placement
      */
-    ClientCommandTarget(@NotNull Main main) {
-        this.main = main;
+    ClientCommandTarget(@NotNull Main main, @NotNull UnitInspection inspection) {
+        this.main       = main;
+        this.inspection = inspection;
     }
 
     /**
@@ -171,7 +174,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasPreview() {
-        return this.main.gameClientState.getInspection().getPreview() != null;
+        return this.inspection.getPreview() != null;
     }
 
     /**
@@ -179,7 +182,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getFrameCount() {
-        return this.main.gameClientState.getInspection().getFrameCount();
+        return this.inspection.getFrameCount();
     }
 
     /**
@@ -187,7 +190,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getRequestedAnimation() {
-        return this.main.gameClientState.getInspection().getRequestedAnimation();
+        return this.inspection.getRequestedAnimation();
     }
 
 
@@ -252,7 +255,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean startPreview() {
-        if (!this.main.gameClientState.getInspection().startPreview(this.main.games.findSession())) {
+        if (!this.inspection.startPreview(this.main.games.findSession())) {
             return false;
         }
 
@@ -266,7 +269,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void closePreview() {
-        this.main.gameClientState.getInspection().closePreview();
+        this.inspection.closePreview();
     }
 
     /**
@@ -277,11 +280,9 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int changeFrame(int delta) {
-        UnitInspection inspection = this.main.gameClientState.getInspection();
+        this.inspection.changeFrame(this.main.games.findSession(), delta);
 
-        inspection.changeFrame(this.main.games.findSession(), delta);
-
-        return inspection.getFrame();
+        return this.inspection.getFrame();
     }
 
     /**
@@ -291,11 +292,9 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean toggleMirror() {
-        UnitInspection inspection = this.main.gameClientState.getInspection();
+        this.inspection.toggleMirror();
 
-        inspection.toggleMirror();
-
-        return inspection.isFlipped();
+        return this.inspection.isFlipped();
     }
 
     /**
@@ -305,7 +304,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void chooseAnimation(int delta) {
-        this.main.gameClientState.getInspection().chooseAnimation(delta);
+        this.inspection.chooseAnimation(delta);
     }
 
     /**
@@ -313,11 +312,10 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void playAnimation() {
-        UnitInspection inspection = this.main.gameClientState.getInspection();
-        ImageScriptPreview preview = inspection.getPreview();
+        ImageScriptPreview preview = this.inspection.getPreview();
 
         if (preview != null) {
-            preview.requestAnimation(inspection.getRequestedAnimation());
+            preview.requestAnimation(this.inspection.getRequestedAnimation());
         }
     }
 
@@ -326,7 +324,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void stepPreview() {
-        ImageScriptPreview preview = this.main.gameClientState.getInspection().getPreview();
+        ImageScriptPreview preview = this.inspection.getPreview();
 
         if (preview != null) {
             preview.step();

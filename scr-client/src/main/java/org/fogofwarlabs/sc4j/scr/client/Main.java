@@ -45,7 +45,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
-import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.TickWatch;
@@ -104,7 +103,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -117,13 +117,11 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -133,7 +131,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -255,47 +252,14 @@ public final class Main implements PresentationSink {
     private static final int FRAME_STOPPED = 2;
 
     /**
-     * The names of the speed settings {@code 0..6} in the replay status lines.
-     */
-    private static final @NotNull String @NotNull [] REPLAY_SPEED_NAMES = {"Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest"};
-
-    /**
      * Milliseconds in one game-clock or host-clock second.
      */
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * The lifetime of a displayed status message.
-     */
-    private static final long STATUS_DURATION_NANOSECONDS = 3_000_000_000L;
-
-    private static final int TEXT_COLOR = 0xDAE3ECFF;
-    private static final int MUTED_COLOR = 0x91A0B5FF;
-    private static final int ACCENT_COLOR = 0x59D4B4FF;
-    private static final int WARNING_COLOR = 0xECC77BFF;
-
-    /**
      * Opaque black in the renderer packed RGBA layout.
      */
     private static final int PILLARBOX_COLOR = 0x000000FF;
-
-    /**
-     * The screen-coordinate inset at each horizontal end of the replay timeline.
-     */
-    private static final int TIMELINE_HORIZONTAL_INSET = 8;
-    /**
-     * The combined horizontal insets removed from the replay timeline width.
-     */
-    private static final int TIMELINE_HORIZONTAL_INSETS = TIMELINE_HORIZONTAL_INSET * 2;
-    /**
-     * The screen-coordinate height of the replay timeline background and progress fill.
-     */
-    private static final int TIMELINE_STRIP_HEIGHT = 8;
-
-    /**
-     * The maximum selected handles displayed individually in the command status line.
-     */
-    private static final int COMMAND_STATUS_HANDLE_LIMIT = 4;
 
     private static final int END_NONE = 0;
     static final int END_BOX = 1;
@@ -349,19 +313,11 @@ public final class Main implements PresentationSink {
      * The last virtual key of the asynchronous key range that starts at {@link VirtualKeys#DIGIT_0}.
      */
     private static final int LAST_ASYNC_VIRTUAL_KEY = 0x3B;
-
-    private static final int PRINTABLE_CHARACTER_MINIMUM = 32;
-    private static final int DELETE_CHARACTER = 127;
     private static final int ASCII_CHARACTER_LIMIT = 0x80;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
 
     private static final float HALF_TILE_SIZE = TerrainTileset.TILE_SIZE / 2.0f;
-
-    /**
-     * The divisor that halves a length to its center.
-     */
-    private static final int CENTER_DIVISOR = 2;
     /**
      * The divisor that halves a length to its center in floating point.
      */
@@ -370,44 +326,11 @@ public final class Main implements PresentationSink {
      * The fraction of a length at its center.
      */
     private static final float CENTER_FRACTION = 0.5f;
-    /**
-     * The diameter of a circle in radii.
-     */
-    private static final int DIAMETER_PER_RADIUS = 2;
 
     /**
      * The packed colour that draws a texture unchanged.
      */
     private static final int OPAQUE_WHITE_COLOR = 0xFFFFFFFF;
-
-    private static final int INITIALIZATION_PANEL_INSET = 24;
-    private static final int INITIALIZATION_PANEL_HORIZONTAL_INSETS = 48;
-    private static final int INITIALIZATION_PANEL_HEIGHT = 156;
-    private static final int INITIALIZATION_PANEL_COLOR = 0x141B26EE;
-    private static final int INITIALIZATION_TEXT_LEFT = 42;
-    private static final int INITIALIZATION_TITLE_TOP = 46;
-    private static final float INITIALIZATION_TITLE_SCALE = 1.8f;
-    private static final int INITIALIZATION_TEXT_HORIZONTAL_INSETS = 84;
-    private static final int INITIALIZATION_CHARACTER_WIDTH = 9;
-    private static final int INITIALIZATION_STATUS_LINE_LIMIT = 3;
-    private static final float INITIALIZATION_BODY_TOP = 82.0f;
-    private static final int INITIALIZATION_BODY_LINE_HEIGHT = 22;
-    private static final float INITIALIZATION_BODY_SCALE = 1.4f;
-
-    private static final int INSPECTION_MINIMUM_RADIUS = 8;
-    private static final int INSPECTION_WORLD_RADIUS = 18;
-    private static final int INSPECTION_OUTLINE_THICKNESS = 2;
-
-    private static final int NO_REPLAY_TEXT_LEFT = 42;
-    private static final int NO_REPLAY_TEXT_TOP = 64;
-    private static final float NO_REPLAY_TEXT_SCALE = 1.5f;
-
-    private static final int LOADING_BAR_MAXIMUM_WIDTH = 480;
-    private static final int LOADING_BAR_HORIZONTAL_INSETS = 84;
-    private static final int LOADING_CAPTION_GAP = 34;
-    private static final float LOADING_CAPTION_SCALE = 1.5f;
-    private static final int LOADING_BAR_HEIGHT = 10;
-    private static final int LOADING_BAR_COLOR = 0x2A3442FF;
 
     private static final int GAMMA_RAMP_BLUE_CHANNEL_INDEX = 2;
 
@@ -430,33 +353,6 @@ public final class Main implements PresentationSink {
     private static final int SD_INTERFACE_HEIGHT = WorldRenderer.SD_TARGET_HEIGHT * WorldRenderer.SD_COMPOSE_SCALE;
 
     private static final int OBJECTIVES_TEXT_CONTROL = 2;
-
-    private static final int GOOD_FRAME_RATE_THRESHOLD = 55;
-    private static final int WARNING_FRAME_RATE_THRESHOLD = 30;
-
-    private static final int STATUS_TEXT_HEIGHT = 15;
-    private static final int STATUS_HORIZONTAL_PADDING = 20;
-    private static final int STATUS_PANEL_TOP = 40;
-    private static final int STATUS_PANEL_HEIGHT = 24;
-    private static final int STATUS_PANEL_COLOR = 0x0B1018E0;
-    private static final int STATUS_TEXT_HORIZONTAL_INSET = 10;
-    private static final int STATUS_TEXT_TOP = 44;
-    private static final int STATUS_TEXT_COLOR = 0xE6ECF2FF;
-
-    private static final int DEBUG_PANEL_CONSOLE_BOTTOM_GAP = 6;
-    private static final int DEBUG_PANEL_WINDOW_BOTTOM_GAP = 8;
-    private static final int DEBUG_PANEL_HORIZONTAL_INSET = 8;
-    private static final int DEBUG_PANEL_TOP = 36;
-
-    private static final int TIMELINE_STRIP_TOP = 6;
-    private static final int TIMELINE_BACKGROUND_COLOR = 0x0A0F16C0;
-    private static final int TIMELINE_PROGRESS_COLOR = 0x4F8FB0FF;
-    private static final int TIMELINE_MARKER_HORIZONTAL_INSET = 1;
-    private static final int TIMELINE_MARKER_TOP = 3;
-    private static final int TIMELINE_MARKER_WIDTH = 3;
-    private static final int TIMELINE_MARKER_HEIGHT = 14;
-    private static final int TIMELINE_MARKER_COLOR = 0xE0B050FF;
-    private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
      * Writes the running live game's replay for a tick that does not return.
@@ -715,11 +611,6 @@ public final class Main implements PresentationSink {
         }
     }
 
-    private static void addHudLine(@NotNull List<String> lines, @NotNull List<Integer> colors, @NotNull String line, int color) {
-        lines.add(line);
-        colors.add(color);
-    }
-
     /**
      * The engine client the client runs on.
      */
@@ -780,11 +671,6 @@ public final class Main implements PresentationSink {
     private long previousPassTime;
     private boolean passClockStale;
 
-    private @Nullable String statusMessage;
-    private long statusDeadline;
-
-    private @Nullable List<DebugPanel.Section> debugSections;
-
     /**
      * The game the glue asked for; {@link #loadReplay} starts it instead of reading {@link #pendingGame}.
      */
@@ -798,8 +684,6 @@ public final class Main implements PresentationSink {
      * Whether the running glue game uses the original unit limits (the extended unit limits option is off), which disable Save Replay.
      */
     private boolean sessionClassicLimits;
-
-    private @Nullable String errorMessage;
 
     /**
      * The writer of the live games' replays: at the end, from the thread of the tick watch, under a chosen name.
@@ -908,9 +792,6 @@ public final class Main implements PresentationSink {
      */
     private boolean sdInterfaceDrawn;
 
-    boolean debugView;
-    private int debugVisionPlayer;
-
     /**
      * The SC:R sections of the engine client's frame profile, created when the client opens ({@link #open}).
      */
@@ -920,8 +801,6 @@ public final class Main implements PresentationSink {
      * The progress of the HD preload shown by a loading frame, or a negative value when none is shown.
      */
     private float loadingProgress;
-
-    private final @NotNull DebugPanel debugPanel;
 
     /**
      * The status texts over every screen: the frame rate and turns per second.
@@ -937,9 +816,8 @@ public final class Main implements PresentationSink {
      */
     private boolean frameComposed;
 
+    final @NotNull UnitInspection inspection;
     final @NotNull GameClientState gameClientState;
-
-    private final @NotNull DeveloperTextLayer developerTexts;
 
     /**
      * The fullscreen mode used when returning from windowed mode: the last one in effect. It starts with the fullscreen mode of the engine
@@ -998,8 +876,6 @@ public final class Main implements PresentationSink {
      */
     private @Nullable PluginDrawPainter pluginPainter;
     private final float @NotNull [] minimapPlacement;
-
-    private final @NotNull DebugOverlay debugOverlay;
 
     /**
      * The out-of-game menus, shown while no session runs ({@code org.fogofwarlabs.sc4j.scr.client.glue}).
@@ -1120,6 +996,7 @@ public final class Main implements PresentationSink {
 
     private long windowModeTime;
 
+    final @NotNull DeveloperHud developerHud;
     /**
      * The client's slash commands for the client's lifetime, with those of the shown game screen while it is open ({@link GameScene}).
      */
@@ -1163,17 +1040,10 @@ public final class Main implements PresentationSink {
         this.previousPassTime = 0;
         this.passClockStale   = false;
 
-        this.statusMessage  = null;
-        this.statusDeadline = 0;
-
-        this.debugSections = null;
-
         this.glueRequest = null;
 
         this.sessionGlueRequest   = null;
         this.sessionClassicLimits = false;
-
-        this.errorMessage = null;
 
         this.replayWriter  = new LiveReplayWriter(options);
         this.stallListener = new StallListener();
@@ -1227,30 +1097,24 @@ public final class Main implements PresentationSink {
         this.sdInterfaceHeight = 0;
         this.sdInterfaceDrawn  = false;
 
-        this.debugView         = false;
-        this.debugVisionPlayer = 0;
-
         this.clientProfile = null;
 
         this.loadingProgress = -1;
-
-        this.debugPanel = new DebugPanel();
 
         this.statusOverlay = new StatusOverlay();
 
         this.overlayComposed = false;
         this.frameComposed   = false;
 
-        this.gameClientState = new GameClientState(this, ScrClientExtensionUtils.allowsChatCaretKeys());
-
-        this.developerTexts = new DeveloperTextLayer();
+        this.inspection      = new UnitInspection();
+        this.gameClientState = new GameClientState(this, this.inspection, ScrClientExtensionUtils.allowsChatCaretKeys());
 
         DisplayMode chosenMode = options.getOptionStore().getEngineSettings().get(EngineSettings.WINDOW_MODE);
 
         this.fullscreenMode = chosenMode == DisplayMode.WINDOWED ? DisplayMode.BORDERLESS : chosenMode;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
-        this.commandTarget = new ClientCommandTarget(this);
+        this.commandTarget = new ClientCommandTarget(this, this.inspection);
 
         ScrScrollStepTable scrollSteps = new ScrScrollStepTable(
                 () -> this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
@@ -1275,8 +1139,6 @@ public final class Main implements PresentationSink {
 
         this.pluginPainter    = null;
         this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
-
-        this.debugOverlay = new DebugOverlay();
 
         this.glueState = new GlueState(options, new GlueState.GraphicsSelection() {
             /**
@@ -1447,7 +1309,7 @@ public final class Main implements PresentationSink {
             }
         };
 
-        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.gameClientState.getInspection(), worldContext);
+        this.placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
         this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
 
         this.pacedFrames = 0;
@@ -1464,27 +1326,9 @@ public final class Main implements PresentationSink {
 
         this.windowModeTime = NO_WINDOW_MODE_TIME;
 
-        this.commands = this.createCommandRegistry();
-
-        if (options.getDebugLayers() != null) {
-            for (DebugOverlay.Layer layer : DebugOverlay.Layer.values()) {
-                this.debugOverlay.setEnabled(layer, false);
-            }
-
-            this.debugView = true;
-
-            for (String layer : options.getDebugLayers().split(",")) {
-                String name = layer.trim().toLowerCase(Locale.ROOT);
-
-                if (name.startsWith("lights")) {
-                    LightingView view = LightingView.find(name.contains("=") ? name.substring(name.indexOf('=') + 1) : LightingView.LIGHTS.getName());
-
-                    this.worldSkin.setLightingDebugView(view == null ? -1 : view.getRendererIndex());
-                } else if (!name.isEmpty() && !name.equals("info")) {
-                    this.debugOverlay.setEnabled(DebugOverlay.Layer.valueOf(name.toUpperCase(Locale.ROOT)), true);
-                }
-            }
-        }
+        this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts, this.worldSkin,
+                                             this.gameViewport, this.windowPointer, this.statusOverlay);
+        this.commands     = this.createCommandRegistry();
     }
 
     /**
@@ -1922,46 +1766,6 @@ public final class Main implements PresentationSink {
         Player player = owner >= 0 && owner < PlayerTable.PLAYER_SLOTS ? players.getPlayer(owner) : null;
 
         return player != null ? player.getColor() : owner;
-    }
-
-    private @NotNull String getPlaybackDetail() {
-        ClientSession current = this.games.requireSession();
-
-        if (current.getFailureBoundary() == null) {
-            return "";
-        }
-
-        return "Stopped in " + current.getRuntimePhase() + " at state frame " + current.getView().getCurrentFrame() + ".";
-    }
-
-    private @NotNull String getPlaybackLine() {
-        long completed = this.games.requireSession().getLastCompletedFrame();
-        long total = this.games.requireSession().getReplay().getHeader().getFrames();
-        String boundary = this.games.requireSession().getFailureBoundary();
-
-        if (boundary != null) {
-            return "Failed after frame " + completed + " of " + total + "; boundary " + boundary;
-        }
-
-        if (this.games.requireSession().isFinished()) {
-            return "Finished at frame " + completed + " of " + total + ".";
-        }
-
-        if (completed < 0) {
-            return "Replay starting.";
-        }
-
-        return (this.playback.isPlaying() ? "Playing" : "Paused") + " at frame " + completed + " of " + total +
-               ", speed " + this.getReplaySpeedLabel() + ".";
-    }
-
-    /**
-     * @return the replay's speed setting and factor as a label such as {@code Fastest x4}
-     */
-    private @NotNull String getReplaySpeedLabel() {
-        GameSpeed timing = this.games.requireSession().getFrameTiming();
-
-        return REPLAY_SPEED_NAMES[timing.getSpeedIndex()] + (timing.getFactor() > 1 ? " x" + timing.getFactor() : "");
     }
 
     /**
@@ -3242,7 +3046,7 @@ public final class Main implements PresentationSink {
                 try {
                     this.startSeek(seekTarget);
                 } catch (IOException | RuntimeException exception) {
-                    this.errorMessage = "Seek restart failed: " + exception.getMessage();
+                    this.developerHud.showError("Seek restart failed: " + exception.getMessage());
                     this.games.requireSession().cancelSeek();
                     this.playback.finishSeek();
 
@@ -3552,7 +3356,7 @@ public final class Main implements PresentationSink {
 
         this.playback.setPlaying(false);
         this.warnings.clear();
-        this.errorMessage = null;
+        this.developerHud.clearError();
         this.placementLayer.clearUnavailableUnitTypes();
 
         GlueGameRequest request = this.glueRequest;
@@ -3770,12 +3574,10 @@ public final class Main implements PresentationSink {
             this.games.setInterface(shown);
             shown.open(map.getTileset());
 
-            UnitInspection inspection = this.gameClientState.getInspection();
+            this.inspection.load(this.options.getUnitFrame(), loadedFrameCount, this.options.isMirrorUnit(), this.options.getImageAnimation());
 
-            inspection.load(this.options.getUnitFrame(), loadedFrameCount, this.options.isMirrorUnit(), this.options.getImageAnimation());
-
-            ImageScriptPreview preview = this.options.getImageAnimation() >= 0 && inspection.startPreview(this.games.findSession())
-                                         ? inspection.getPreview()
+            ImageScriptPreview preview = this.options.getImageAnimation() >= 0 && this.inspection.startPreview(this.games.findSession())
+                                         ? this.inspection.getPreview()
                                          : null;
 
             if (preview != null) {
@@ -3839,8 +3641,10 @@ public final class Main implements PresentationSink {
                 loadedSession.close();
             }
 
-            this.errorMessage = "Load failed: " + exception.getMessage();
-            LOGGER.error(this.errorMessage);
+            String message = "Load failed: " + exception.getMessage();
+
+            this.developerHud.showError(message);
+            LOGGER.error(message);
 
             this.glueState.showReplayLoadError();
 
@@ -3962,12 +3766,12 @@ public final class Main implements PresentationSink {
 
         try {
             this.restartAtStartScreen();
-            this.gameClientState.getInspection().clear();
-            this.errorMessage = null;
+            this.inspection.clear();
+            this.developerHud.clearError();
 
             return true;
         } catch (IOException | RuntimeException exception) {
-            this.errorMessage = "Reset failed: " + exception.getMessage();
+            this.developerHud.showError("Reset failed: " + exception.getMessage());
 
             return false;
         }
@@ -4130,7 +3934,6 @@ public final class Main implements PresentationSink {
         this.updateColors();
 
         if (camera != null && loadingMessage == null) {
-            ChkUnit selectedUnit = this.games.requireSession().getSelectedPlacement();
             SceneRenderer scene = this.getSceneRenderer();
 
             profile.getWorld().begin();
@@ -4156,85 +3959,16 @@ public final class Main implements PresentationSink {
 
             this.drawPillarbox();
 
-            if (this.games.requireSession().isPlaybackRequested() && this.games.requireSession().getView().getUnitSystem().getUnitPool() == null) {
-                this.renderer.fillRectangle(INITIALIZATION_PANEL_INSET, INITIALIZATION_PANEL_INSET,
-                                            Math.max(1, this.viewWidth - INITIALIZATION_PANEL_HORIZONTAL_INSETS), INITIALIZATION_PANEL_HEIGHT,
-                                            INITIALIZATION_PANEL_COLOR);
-                this.developerTexts.queue("REPLAY INITIALIZATION FAILED",
-                                          INITIALIZATION_TEXT_LEFT, INITIALIZATION_TITLE_TOP,
-                                          INITIALIZATION_TITLE_SCALE, WARNING_COLOR);
-
-                String statusText = this.games.requireSession().getStatus();
-                int availableTextWidth = this.viewWidth - INITIALIZATION_TEXT_HORIZONTAL_INSETS;
-                int lineLength = Math.max(1, availableTextWidth / INITIALIZATION_CHARACTER_WIDTH);
-                int characterLimit = lineLength * INITIALIZATION_STATUS_LINE_LIMIT;
-                StringBuilder visibleStatusText = new StringBuilder(Math.min(statusText.length(), characterLimit));
-
-                for (int characterIndex = 0; characterIndex < statusText.length() && visibleStatusText.length() < characterLimit; characterIndex++) {
-                    char character = statusText.charAt(characterIndex);
-
-                    if (character == '\n' || character == '\r' || character == '\t') {
-                        visibleStatusText.append(' ');
-                    } else if (character >= PRINTABLE_CHARACTER_MINIMUM && character != DELETE_CHARACTER) {
-                        // The renderer draws non-ASCII characters from the installed multilingual font.
-                        visibleStatusText.append(character);
-                    }
-                }
-
-                String remainingStatusText = visibleStatusText.toString();
-
-                for (int lineIndex = 0; !remainingStatusText.isEmpty() && lineIndex < INITIALIZATION_STATUS_LINE_LIMIT; lineIndex++) {
-                    int splitPosition = Math.min(lineLength, remainingStatusText.length());
-
-                    if (splitPosition < remainingStatusText.length()) {
-                        int separatorPosition = remainingStatusText.lastIndexOf(' ', splitPosition);
-
-                        if (separatorPosition > lineLength / CENTER_DIVISOR) {
-                            splitPosition = separatorPosition;
-                        }
-                    }
-
-                    this.developerTexts.queue(remainingStatusText.substring(0, splitPosition),
-                                              INITIALIZATION_TEXT_LEFT, INITIALIZATION_BODY_TOP + lineIndex * INITIALIZATION_BODY_LINE_HEIGHT,
-                                              INITIALIZATION_BODY_SCALE, TEXT_COLOR);
-                    remainingStatusText = remainingStatusText.substring(splitPosition).stripLeading();
-                }
-            }
-
-            if (selectedUnit != null) {
-                float horizontal = camera.worldToScreenX(selectedUnit.getX());
-                float vertical = camera.worldToScreenY(selectedUnit.getY());
-                float radius = Math.max(INSPECTION_MINIMUM_RADIUS, INSPECTION_WORLD_RADIUS * camera.getZoom());
-
-                this.renderer.fillRectangle(horizontal - radius, vertical - radius,
-                                            radius * DIAMETER_PER_RADIUS, INSPECTION_OUTLINE_THICKNESS,
-                                            ACCENT_COLOR);
-                this.renderer.fillRectangle(horizontal - radius, vertical + radius - INSPECTION_OUTLINE_THICKNESS,
-                                            radius * DIAMETER_PER_RADIUS, INSPECTION_OUTLINE_THICKNESS,
-                                            ACCENT_COLOR);
-                this.renderer.fillRectangle(horizontal - radius, vertical - radius,
-                                            INSPECTION_OUTLINE_THICKNESS, radius * DIAMETER_PER_RADIUS,
-                                            ACCENT_COLOR);
-                this.renderer.fillRectangle(horizontal + radius - INSPECTION_OUTLINE_THICKNESS, vertical - radius,
-                                            INSPECTION_OUTLINE_THICKNESS, radius * DIAMETER_PER_RADIUS,
-                                            ACCENT_COLOR);
-            }
+            this.developerHud.drawInitializationFailure(this.renderer);
+            this.developerHud.drawPlacementOutline(this.renderer, camera);
         } else {
             profile.getOverlay().begin();
 
             // Without a replay the view is empty; the debug box says how to open one.
             if (loadingMessage == null) {
-                this.developerTexts.queue("Drop a .rep file here, or press Enter and type /replay open.",
-                                          NO_REPLAY_TEXT_LEFT, NO_REPLAY_TEXT_TOP,
-                                          NO_REPLAY_TEXT_SCALE, TEXT_COLOR);
+                this.developerHud.drawOpeningHint();
             } else if (this.loadingProgress >= 0) {
-                float barWidth = Math.min(LOADING_BAR_MAXIMUM_WIDTH, this.viewWidth - LOADING_BAR_HORIZONTAL_INSETS);
-                float left = (this.viewWidth - barWidth) / CENTER_DIVISOR;
-                float top = this.viewHeight / CENTER_FLOAT_DIVISOR;
-
-                this.developerTexts.queue(loadingMessage, left, top - LOADING_CAPTION_GAP, LOADING_CAPTION_SCALE, TEXT_COLOR);
-                this.renderer.fillRectangle(left, top, barWidth, LOADING_BAR_HEIGHT, LOADING_BAR_COLOR);
-                this.renderer.fillRectangle(left, top, barWidth * Math.min(1, this.loadingProgress), LOADING_BAR_HEIGHT, ACCENT_COLOR);
+                this.developerHud.drawLoadingBar(this.renderer, loadingMessage, this.loadingProgress);
             }
         }
 
@@ -4242,13 +3976,10 @@ public final class Main implements PresentationSink {
         profile.getHud().begin();
 
         this.warnings.update();
-
-        if (this.debugView || !this.games.isLoaded() || !this.games.requireSession().isPlaybackRequested()) {
-            this.drawDebugHud(loadingMessage);
-        }
+        this.developerHud.drawHud(this.renderer, profile, loadingMessage);
 
         this.renderer.endFrame();
-        this.developerTexts.draw(this.contexts.findInterfaceRenderer(), this.framebufferWidth, this.framebufferHeight);
+        this.developerHud.drawTexts(this.contexts.findInterfaceRenderer());
 
         profile.getHud().end();
         profile.getConsole().begin();
@@ -4257,7 +3988,7 @@ public final class Main implements PresentationSink {
             this.drawConsole();
         }
 
-        this.drawDebugPanel();
+        this.developerHud.drawPanel();
 
         // A loading frame shows the loading panel (the task may have finished within this frame: it then shows 100%).
         if (!this.sdInterfaceDrawn) {
@@ -4986,39 +4717,7 @@ public final class Main implements PresentationSink {
                 gameView.paintDrawLists(ScrDrawList.Space.WORLD, pluginPainter);
             }
 
-            if (this.debugView) {
-                this.debugOverlay.draw(this.games.requireSession().getView(), this.contexts.findInterfaceRenderer(), new DebugOverlay.View() {
-                    /**
-                     * @return the screen pixels per map pixel
-                     */
-                    @Override
-                    public float getZoom() {
-                        return camera.getZoom();
-                    }
-
-                    /**
-                     * Converts a horizontal map position to a screen column.
-                     *
-                     * @param mapX the horizontal map position
-                     * @return the screen column
-                     */
-                    @Override
-                    public float toScreenX(float mapX) {
-                        return camera.worldToScreenX(mapX);
-                    }
-
-                    /**
-                     * Converts a vertical map position to a screen row.
-                     *
-                     * @param mapY the vertical map position
-                     * @return the screen row
-                     */
-                    @Override
-                    public float toScreenY(float mapY) {
-                        return camera.worldToScreenY(mapY);
-                    }
-                }, this.viewWidth, this.viewHeight, this.debugVisionPlayer);
-            }
+            this.developerHud.drawOverlay(this.contexts.findInterfaceRenderer(), camera);
 
             if (world.isDragSelecting()) {
                 float left = camera.worldToScreenX(world.getDragLeft());
@@ -5424,7 +5123,7 @@ public final class Main implements PresentationSink {
     private @NotNull ConsoleCommandRegistry createCommandRegistry() {
         ConsoleCommandRegistry registry = DebugCommands.createRegistry();
 
-        DebugCommands.register(registry, this.createDebugTarget());
+        DebugCommands.register(registry, this.developerHud);
         ReplayCommands.register(registry, this.commandTarget);
         ConsoleCommands.register(registry, this.commandTarget);
         PreviewCommands.register(registry, this.commandTarget);
@@ -5494,133 +5193,6 @@ public final class Main implements PresentationSink {
         ScrClientExtensionUtils.registerCommands(registry, () -> !this.games.isLoaded() ? null : this.games.requireSession().getPresentation());
 
         return registry;
-    }
-
-    /**
-     * Creates a {@link DebugCommands.Target} instance that the debug commands drive the client's debug view through.
-     *
-     * @return the created {@link DebugCommands.Target} instance
-     */
-    private DebugCommands.@NotNull Target createDebugTarget() {
-        return new DebugCommands.Target() {
-            /**
-             * Sets whether the development panel and debug overlays are shown.
-             *
-             * @param shown whether the debug view (development panel and overlays) is shown
-             */
-            @Override
-            public void setDebugView(boolean shown) {
-                Main.this.debugView = shown;
-            }
-
-            /**
-             * @return {@code true} if the debug view is shown, {@code false} otherwise
-             */
-            @Override
-            public boolean isDebugView() {
-                return Main.this.debugView;
-            }
-
-            /**
-             * @return the overlay whose layers the commands switch
-             */
-            @Override
-            public @NotNull DebugOverlay getOverlay() {
-                return Main.this.debugOverlay;
-            }
-
-            /**
-             * @return the selected HD lighting debug view
-             */
-            @Override
-            public @NotNull LightingView getLightingView() {
-                return LightingView.values()[Math.max(Main.this.worldSkin.getLightingDebugView(), 0)];
-            }
-
-            /**
-             * Sets the selected HD lighting debug view.
-             *
-             * @param view the view
-             * @return the message describing the effect
-             */
-            @Override
-            public @NotNull String setLightingView(@NotNull LightingView view) {
-                return Main.this.selectLightingView(view);
-            }
-
-            /**
-             * Sets the player whose vision the vision layer shows.
-             *
-             * @param player the player whose vision the vision layer shows
-             */
-            @Override
-            public void setVisionPlayer(int player) {
-                Main.this.debugVisionPlayer = player;
-            }
-
-            /**
-             * @return {@code true} if the session is a network game, whose lockstep simulation the frame tools must not move, {@code false} otherwise
-             */
-            @Override
-            public boolean isNetworkGame() {
-                return Main.this.games.isLoaded() && Main.this.games.requireSession().isNetworkGame();
-            }
-
-            /**
-             * @return {@code true} if a replay plays, the only session {@code /seek} can move, {@code false} otherwise
-             */
-            @Override
-            public boolean isReplay() {
-                return Main.this.games.isLoaded() && Main.this.games.requireSession().isPlaybackRequested();
-            }
-
-            /**
-             * @return the last completed game frame
-             */
-            @Override
-            public long getFrame() {
-                return !Main.this.games.isLoaded() ? 0 : Main.this.games.requireSession().getLastCompletedFrame();
-            }
-
-            /**
-             * Shows the next page of the debug panel.
-             *
-             * @return the page now shown
-             */
-            @Override
-            public DebugPanel.@NotNull Page showNextDebugPage() {
-                Main.this.debugPanel.cyclePage();
-
-                return Main.this.debugPanel.getPage();
-            }
-
-            /**
-             * Pauses and runs one game frame.
-             */
-            @Override
-            public void step() {
-                Main.this.playback.setPlaying(false);
-
-                if (Main.this.games.isLoaded()) {
-                    Main.this.games.requireSession().stepFrame();
-                }
-            }
-
-            /**
-             * Requests a seek of the replay.
-             *
-             * @param frame the game frame to seek to
-             * @return the requested frame after clamping it to the replay
-             */
-            @Override
-            public long seek(long frame) {
-                long target = Math.clamp(frame, 0, Main.this.games.requireSession().getReplay().getHeader().getFrames());
-
-                Main.this.playback.requestSeek(target);
-
-                return target;
-            }
-        };
     }
 
     /**
@@ -7810,410 +7382,6 @@ public final class Main implements PresentationSink {
      */
     private boolean isScrollPointerInWindow() {
         return this.windowPointer.isScrolling(this.hostWindow.isFocused(), this.viewWidth, this.viewHeight);
-    }
-
-    /**
-     * Selects an HD lighting debug view ({@code /debug lighting <view>}, {@code --debug lights=<view>}).
-     *
-     * @param view the view
-     * @return the message describing the effect
-     */
-    private @NotNull String selectLightingView(@NotNull LightingView view) {
-        this.worldSkin.setLightingDebugView(view.getRendererIndex());
-
-        String message = "Lighting view: " + view.getName();
-
-        if (this.worldSkin.getQuality() == null) {
-            message += " (no effect in SD graphics; /graphics hd2 switches)";
-        } else if (!this.options.isHdLighting()) {
-            message += " (no effect: HD lighting is off, --hd-lighting on)";
-        }
-
-        this.showStatus(message);
-
-        return message + ".";
-    }
-
-    /**
-     * Shows a short status line at the top of the game screen for three seconds.
-     *
-     * @param message the message
-     */
-    private void showStatus(@NotNull String message) {
-        this.statusMessage  = message;
-        this.statusDeadline = System.nanoTime() + STATUS_DURATION_NANOSECONDS;
-    }
-
-    /**
-     * Prepares the sections of the development panel ({@link DebugPanel}) that {@link #drawDebugPanel} draws over the console layer.
-     * <p>
-     * The Selection and Orders sections show the console's active unit, the unit whose status panel and command card the console shows.
-     *
-     * @param loadingMessage the loading message, or {@code null} outside a load
-     */
-    private void drawDebugHud(@Nullable String loadingMessage) {
-        ConsoleModel model = this.games.findConsoleModel();
-        List<DebugPanel.Section> sections = new ArrayList<>();
-        DebugPanel.Section performance = new DebugPanel.Section(DebugPanel.Page.PERFORMANCE, "Performance");
-
-        sections.add(performance);
-
-        float framesPerSecond = this.statusOverlay.getFramesPerSecond();
-
-        performance.add("FPS", String.format(Locale.ROOT, "%.0f", framesPerSecond),
-                        framesPerSecond >= GOOD_FRAME_RATE_THRESHOLD ? DebugPanel.GOOD_COLOR
-                                                                     : framesPerSecond >= WARNING_FRAME_RATE_THRESHOLD ? DebugPanel.WARNING_COLOR
-                                                                                                                       : DebugPanel.ERROR_COLOR);
-
-        ClientProfile profile = this.requireClientProfile();
-        ProfileReport report = profile.getProfile().findLastReport();
-
-        performance.add("Frame", String.format(Locale.ROOT, "%.1f ms", profile.getRecentFrameMilliseconds()));
-        performance.add("Sections", profile.describeRecentSections());
-
-        if (report != null) {
-            List<String> lines = report.formatLines();
-
-            for (int index = 0; index < lines.size(); index++) {
-                performance.add(index == 0 ? "Last report" : "", lines.get(index), DebugPanel.MUTED_COLOR);
-            }
-        }
-
-        HdRenderAssets.Quality quality = this.worldSkin.getQuality();
-        String rendererName = quality == null ? "SD" : quality.name() + (this.options.isHdLighting() ? " lit" : " forward");
-        int lightingView = Math.max(this.worldSkin.getLightingDebugView(), 0);
-
-        performance.add("Renderer", rendererName + " (F5 next)");
-        performance.add("Lighting", (quality == null ? "SD (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
-                                    HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
-
-        int frameRateLimit = this.options.getEffectiveFrameRateLimit();
-
-        performance.add("Pacing",
-                        "vsync " + (this.options.isHidden() ? "off (hidden)" : this.options.getVsync().name().toLowerCase(Locale.ROOT)) +
-                        ", limit " + (frameRateLimit == 0 ? "none" : frameRateLimit + " fps"),
-                        DebugPanel.MUTED_COLOR);
-
-        HdSceneRenderer hdScene = this.worldSkin.getHdScene();
-
-        if (hdScene != null) {
-            performance.add("HD textures", (hdScene.getTextureBytes() >> HdImageSet.MEBIBYTE_SHIFT) + " MB", DebugPanel.MUTED_COLOR);
-        }
-
-        if (!this.games.isLoaded()) {
-            DebugPanel.Section game = new DebugPanel.Section(DebugPanel.Page.GAME, "Game state");
-
-            game.add("Status", loadingMessage != null ? loadingMessage : "No replay loaded. Type /replay open or drop a file.",
-                     DebugPanel.WARNING_COLOR);
-            sections.add(game);
-        } else {
-            ScrGameView state = this.games.requireSession().getView();
-            ReplayHeader header = this.games.requireSession().getReplay().getHeader();
-            ClientCamera camera = this.games.requireSession().getCamera();
-            DebugPanel.Section view = new DebugPanel.Section(DebugPanel.Page.CAMERA, "Camera / map");
-
-            view.add("Map", header.getMap() + "  " + state.getMap().getWidth() + "x" + state.getMap().getHeight() + "  tileset " +
-                            state.getMap().getTileset());
-            view.add("Camera",
-                     Math.round(camera.getX()) + ", " + Math.round(camera.getY()) + "  zoom " +
-                     Math.round(camera.getZoom() * PERCENT_SCALE) + "%");
-            view.add("View", camera.getViewportWidth() + " x " + camera.getViewportHeight() + " px");
-            sections.add(view);
-
-            DebugPanel.Section selection = new DebugPanel.Section(DebugPanel.Page.SELECTION, "Selection");
-            DebugPanel.Section orders = new DebugPanel.Section(DebugPanel.Page.ORDERS, "Orders / paths");
-            InterfaceSelection consoleSelection = model != null ? model.getSelection() : null;
-            int selected = consoleSelection != null ? consoleSelection.getCount() : 0;
-            Unit unit = consoleSelection != null ? consoleSelection.getActiveUnit() : null;
-
-            selection.add("Selected", selected + (selected == 1 ? " unit" : " units"));
-            orders.add("Layers", this.debugOverlay.getEnabledLayers().toString().toLowerCase(Locale.ROOT), DebugPanel.MUTED_COLOR);
-
-            if (unit != null) {
-                DebugUnitRowUtils.addSelectionRows(selection, unit);
-                DebugUnitRowUtils.addOrderRows(orders, unit);
-            }
-
-            sections.add(selection);
-            sections.add(orders);
-
-            DebugPanel.Section game = new DebugPanel.Section(DebugPanel.Page.GAME, "Game state");
-            long completed = Math.max(0, this.games.requireSession().getLastCompletedFrame());
-
-            game.add("Frame", this.games.requireSession().getLastCompletedFrame() + " / " + header.getFrames() + "  " +
-                              TimerTextUtils.formatGameTime((int) completed) + " / " + TimerTextUtils.formatGameTime((int) header.getFrames()));
-            game.add("RNG", Integer.toUnsignedString(state.getRandomState()) + "  calls " + state.getRandomCallCount());
-            game.add("Seed", Long.toUnsignedString(header.getRandomSeed()));
-
-            String objectCount = this.games.requireSession().isPlaybackRequested()
-                                 ? state.getUnitSystem().getUnitPool() == null
-                                   ? "units not constructed"
-                                   : "units " + state.getUnitSystem().getUnitPool().getAllocatedCount()
-                                 : "placements " + this.games.requireSession().getPlacements().size();
-
-            game.add("Speed",
-                     (this.games.requireSession().hasFrameTiming()
-                      ? this.getReplaySpeedLabel() + " (" + this.games.requireSession().getFrameDuration() + " ms)  "
-                      : "  ") +
-                     objectCount);
-            game.add("Status", this.games.requireSession().isPlaybackRequested() ? this.getPlaybackLine() : this.games.requireSession().getStatus(),
-                     DebugPanel.WARNING_COLOR);
-
-            String detail = this.games.requireSession().isPlaybackRequested() ? this.getPlaybackDetail() : "";
-
-            if (!detail.isEmpty()) {
-                game.add("", detail, DebugPanel.WARNING_COLOR);
-            }
-
-            List<String> lines = new ArrayList<>();
-            List<Integer> colors = new ArrayList<>();
-
-            if (this.games.requireSession().isPlaybackRequested()) {
-                this.collectCommandLines(lines, colors);
-            } else if (this.gameClientState.getInspection().getPreview() != null) {
-                this.collectImageLines(lines, colors);
-            } else {
-                this.collectPlacementLines(lines, colors);
-            }
-
-            for (int index = 0; index < lines.size(); index++) {
-                game.add(index == 0 ? "Next" : "", lines.get(index), colors.get(index));
-            }
-
-            sections.add(game);
-        }
-
-        if (this.errorMessage != null) {
-            performance.add("Error", this.errorMessage, DebugPanel.ERROR_COLOR);
-        }
-
-        if (this.warnings.findWarning() != null) {
-            performance.add("Warning", this.warnings.findWarning(), DebugPanel.WARNING_COLOR);
-        }
-
-        this.debugSections = sections;
-        this.drawTimelineStrip();
-    }
-
-    /**
-     * Draws the debug panel prepared by {@link #drawDebugHud} over the console layer, left in the game screen and above the console.
-     */
-    private void drawDebugPanel() {
-        List<DebugPanel.Section> sections = this.debugSections;
-
-        this.debugSections = null;
-
-        if (this.contexts.findInterfaceRenderer() != null && this.statusMessage != null) {
-            if (System.nanoTime() - this.statusDeadline > 0) {
-                this.statusMessage = null;
-            } else {
-                float width = this.contexts.findInterfaceRenderer().measureText(this.statusMessage, STATUS_TEXT_HEIGHT) + STATUS_HORIZONTAL_PADDING;
-                float left = (this.gameViewport.getGameLeft() + this.gameViewport.getGameRight() - width) / CENTER_DIVISOR;
-
-                this.contexts.findInterfaceRenderer().begin(this.framebufferWidth, this.framebufferHeight);
-                this.contexts.findInterfaceRenderer().fillRectangle(left, STATUS_PANEL_TOP, width, STATUS_PANEL_HEIGHT, STATUS_PANEL_COLOR);
-                this.contexts.findInterfaceRenderer().drawText(this.statusMessage,
-                                                               left + STATUS_TEXT_HORIZONTAL_INSET, STATUS_TEXT_TOP,
-                                                               STATUS_TEXT_HEIGHT, STATUS_TEXT_COLOR);
-                this.contexts.findInterfaceRenderer().end();
-            }
-        }
-
-        if (sections == null || this.contexts.findInterfaceRenderer() == null) {
-            return;
-        }
-
-        ConsoleLayout layout = this.games.isConsoleShown() ? this.games.requireConsoleView().getLayout() : null;
-        float bottom = layout != null
-                       ? layout.toScreenY(layout.getConsoleTop()) - DEBUG_PANEL_CONSOLE_BOTTOM_GAP
-                       : this.viewHeight - DEBUG_PANEL_WINDOW_BOTTOM_GAP;
-
-        this.contexts.findInterfaceRenderer().begin(this.framebufferWidth, this.framebufferHeight);
-        this.debugPanel.draw(this.contexts.findInterfaceRenderer(),
-                             sections,
-                             "Enter /help lists the commands \u00b7 /help debug explains this view \u00b7 F5 graphics",
-                             this.gameViewport.getGameLeft() + DEBUG_PANEL_HORIZONTAL_INSET, DEBUG_PANEL_TOP,
-                             bottom);
-        this.contexts.findInterfaceRenderer().end();
-    }
-
-    /**
-     * Describes the next recorded command.
-     *
-     * @param lines  the lines to append to
-     * @param colors the line colours to append to
-     */
-    private void collectCommandLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
-        ReplayCommand command = this.games.requireSession().getPendingCommand();
-        ReplayCommandIssuer issuer = this.games.requireSession().getPendingCommandIssuer();
-
-        if (command == null || issuer == null) {
-            addHudLine(lines, colors, "Next command: none; turn markers " + this.games.requireSession().getView().getCommandDispatchMarkerCount(),
-                       MUTED_COLOR);
-
-            return;
-        }
-
-        String issuerText = issuer.getStatus() == ReplayCommandIssuer.Status.RESOLVED
-                            ? "record " + issuer.getRecordIndex() + " -> player " + Integer.toUnsignedString(issuer.getCommandPlayerIndex())
-                            : issuer.getStatus() == ReplayCommandIssuer.Status.UNRESOLVED_EXTENDED_RECORDS ? "issuer: extended records unknown"
-                                                                                                           : "issuer: player records unknown";
-
-        addHudLine(lines, colors, "Next command frame " + command.getFrame() + " opcode 0x" + Integer.toHexString(command.getTypeId()) +
-                                  " issuer " + Integer.toUnsignedString(command.getPlayerId()) + " (" + issuerText + ")", TEXT_COLOR);
-
-        ReplaySelectionCommand selection = this.games.requireSession().getPendingSelection();
-        ReplayTargetCommand target = this.games.requireSession().getPendingTarget();
-
-        if (selection != null) {
-            StringBuilder handles = new StringBuilder();
-
-            for (int index = 0; index < Math.min(COMMAND_STATUS_HANDLE_LIMIT, selection.getHandleCount()); index++) {
-                handles.append(String.format(Locale.ROOT,
-                                             selection.getHandleWidthBytes() == Short.BYTES ? " 0x%04X" : " 0x%08X",
-                                             selection.getHandle(index)));
-            }
-
-            if (selection.getHandleCount() > COMMAND_STATUS_HANDLE_LIMIT) {
-                handles.append(" +").append(selection.getHandleCount() - COMMAND_STATUS_HANDLE_LIMIT);
-            }
-
-            addHudLine(lines, colors, selection.getOperation().name() + " " + selection.getHandleCount() + " x " +
-                                      selection.getHandleWidthBytes() * Byte.SIZE + "-bit:" + handles, ACCENT_COLOR);
-        } else if (target != null) {
-            addHudLine(lines, colors, target.getOperation().name() + " at " + target.getX() + "," + target.getY() +
-                                      String.format(Locale.ROOT, target.getHandleWidthBytes() == Short.BYTES ? " handle 0x%04X" : " handle 0x%08X",
-                                                    target.getTargetHandle()) + " type " + target.getUnitTypeId() + " flags " +
-                                      target.getQueueFlags() + (target.getOrderId() < 0 ? "" : " order " + target.getOrderId()),
-                       ACCENT_COLOR);
-        } else if (this.games.requireSession().getPendingCommandError() != null) {
-            addHudLine(lines, colors, "Command payload invalid: " + this.games.requireSession().getPendingCommandError(), WARNING_COLOR);
-        } else {
-            ReplayCommandDescription description = ReplayCommandDescription.describe(command);
-
-            addHudLine(lines, colors, description.getName() + " (" + command.getPayload().length + " bytes)", ACCENT_COLOR);
-
-            for (String detail : description.getDetails()) {
-                addHudLine(lines, colors, "  " + detail, TEXT_COLOR);
-            }
-        }
-    }
-
-    /**
-     * Describes the selected map placement in map inspection.
-     *
-     * @param lines  the lines to append to
-     * @param colors the line colours to append to
-     */
-    private void collectPlacementLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
-        ChkUnit selectedUnit = this.games.requireSession().getSelectedPlacement();
-
-        if (selectedUnit == null) {
-            addHudLine(lines, colors, "Click a unit on the map to inspect its map input values.", MUTED_COLOR);
-
-            return;
-        }
-
-        ScrGameView state = this.games.requireSession().getView();
-
-        addHudLine(lines, colors, "Placement type " + selectedUnit.getUnitId() + " serial " + selectedUnit.getSerial() + " owner " +
-                                  selectedUnit.getOwner() + " at " + selectedUnit.getX() + "," + selectedUnit.getY(), TEXT_COLOR);
-        addHudLine(lines, colors, String.format(Locale.ROOT, "Input health %d%% shields %d%% resources %d", selectedUnit.getHitPointsPercent(),
-                                                selectedUnit.getShieldPointsPercent(), selectedUnit.getResourceAmount()), TEXT_COLOR);
-
-        UnitInspection inspection = this.gameClientState.getInspection();
-
-        addHudLine(lines, colors,
-                   "GRP frame " + inspection.getFrame() + " / " + inspection.getFrameCount() +
-                   (inspection.isFlipped() ? " mirrored" : "") + "  [ ] frame  M mirror  I image script",
-                   ACCENT_COLOR);
-
-        GameMap map = state.getMap();
-        int tileHorizontal = selectedUnit.getX() / TerrainTileset.TILE_SIZE;
-        int tileVertical = selectedUnit.getY() / TerrainTileset.TILE_SIZE;
-
-        if (map.hasTileFlags() && tileHorizontal >= 0 && tileHorizontal < map.getWidth() && tileVertical >= 0 && tileVertical < map.getHeight()) {
-            addHudLine(lines, colors,
-                       String.format(Locale.ROOT, "Initial terrain 0x%08X", map.getTileFlags(tileHorizontal, tileVertical)), MUTED_COLOR);
-        }
-    }
-
-    /**
-     * Describes the manual iscript preview.
-     *
-     * @param lines  the lines to append to
-     * @param colors the line colours to append to
-     */
-    private void collectImageLines(@NotNull List<String> lines, @NotNull List<Integer> colors) {
-        UnitInspection inspection = this.gameClientState.getInspection();
-        ImageScriptPreview preview = inspection.getPreview();
-
-        if (preview == null) {
-            return;
-        }
-
-        SpriteImage image = preview.getImage();
-
-        addHudLine(lines, colors, "Image " + image.getImageTypeId() + " script " + preview.getScriptId() + " animation " +
-                                  image.getAnimationType() + " request " + inspection.getRequestedAnimation(), ACCENT_COLOR);
-        addHudLine(lines, colors, "Frame " + image.getDrawnFrameIndex() + " wait " + image.getWait() + " offset " + image.getProgramCounter() +
-                                  " calls " + preview.getInvocationCount(), TEXT_COLOR);
-        addHudLine(lines, colors, "I restart  T invoke  J/K choose  Enter request  Backspace GRP view", MUTED_COLOR);
-
-        String status = preview.getStopReason();
-
-        if (status != null) {
-            addHudLine(lines, colors, status, WARNING_COLOR);
-        } else if (preview.isEnded()) {
-            addHudLine(lines, colors, "Image ended. World state unchanged.", WARNING_COLOR);
-        }
-    }
-
-    /**
-     * Draws the replay progress across the top of the view; a click there seeks ({@link #seekOnTimeline()}).
-     */
-    private void drawTimelineStrip() {
-        if (!this.games.isLoaded() || !this.games.requireSession().isPlaybackRequested()) {
-            return;
-        }
-
-        float width = this.viewWidth - TIMELINE_HORIZONTAL_INSETS;
-        long total = Math.max(1, this.games.requireSession().getReplay().getHeader().getFrames());
-        long completed = Math.max(0, this.games.requireSession().getLastCompletedFrame());
-
-        this.requireRenderer().fillRectangle(TIMELINE_HORIZONTAL_INSET, TIMELINE_STRIP_TOP, width, TIMELINE_STRIP_HEIGHT,
-                                             TIMELINE_BACKGROUND_COLOR);
-        this.renderer.fillRectangle(TIMELINE_HORIZONTAL_INSET, TIMELINE_STRIP_TOP,
-                                    width * Math.min(1f, completed / (float) total), TIMELINE_STRIP_HEIGHT,
-                                    TIMELINE_PROGRESS_COLOR);
-
-        long seekTarget = this.playback.getSeekTarget();
-
-        if (seekTarget >= 0) {
-            this.renderer.fillRectangle(
-                    TIMELINE_HORIZONTAL_INSET + width * Math.min(1f, seekTarget / (float) total) - TIMELINE_MARKER_HORIZONTAL_INSET,
-                    TIMELINE_MARKER_TOP,
-                    TIMELINE_MARKER_WIDTH, TIMELINE_MARKER_HEIGHT,
-                    TIMELINE_MARKER_COLOR
-            );
-        }
-    }
-
-    /**
-     * Seeks to the clicked position of the progress strip.
-     *
-     * @return {@code true} if the pointer was on the strip, {@code false} otherwise
-     */
-    boolean seekOnTimeline() {
-        if (!this.games.isLoaded() || !this.games.requireSession().isPlaybackRequested() || this.windowPointer.getY() > TIMELINE_CLICK_HEIGHT) {
-            return false;
-        }
-
-        double fraction = Math.clamp((this.windowPointer.getX() - TIMELINE_HORIZONTAL_INSET) / (this.viewWidth - TIMELINE_HORIZONTAL_INSETS), 0, 1);
-
-        this.playback.requestSeek(Math.round(fraction * this.games.requireSession().getReplay().getHeader().getFrames()));
-
-        return true;
     }
 
     /**
