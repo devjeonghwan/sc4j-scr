@@ -10,8 +10,10 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
@@ -25,7 +27,8 @@ import java.util.Locale;
 
 /**
  * Lists the games of the local network (the LAN discovery), shows their advertised settings and follows game-join progress into the lobby. The
- * game of a {@link JoinLaunch} is joined as soon as it is listed. Over Beacon.Link the rooms list on {@link RoomListScreen}.
+ * game of a {@link JoinLaunch} is joined as soon as it is listed, and the launch asks for its setup until the lobby screen opens. Over Beacon.Link
+ * the rooms list on {@link RoomListScreen}.
  */
 public final class GameListScreen extends GlueScreen {
     /**
@@ -539,7 +542,8 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Follows a pending join into the lobby or to its failure.
+     * Follows a pending join into the lobby or to its failure. The lobby runs on while the screen slides away, so a launch asks for its setup here
+     * from the first update in which the local player has a player slot ({@link LanLaunch#prepare}).
      *
      * @param client the joining client
      * @param launch the launch that started the join, or {@code null} if the player did
@@ -551,6 +555,13 @@ public final class GameListScreen extends GlueScreen {
         // The join stays pending while the screen slides away; no second join starts.
         if (isLobbyReady(client)) {
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
+
+            ScrGameRoom lobby = client.getRoom();
+            int localSlot = lobby == null ? PlayerSlots.NO_SLOT : lobby.getLocalPlayerSlot();
+
+            if (launch != null && localSlot >= 0 && localSlot < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+                launch.prepare(lobby, localSlot);
+            }
         } else if (client.getState() == ScrRoomClient.State.FAILED) {
             if (launch != null) {
                 throw launch.createFailure(getJoinFailureText(glueContext, client));

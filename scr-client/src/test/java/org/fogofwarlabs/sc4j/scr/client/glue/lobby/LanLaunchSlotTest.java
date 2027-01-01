@@ -10,9 +10,11 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
+import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
@@ -23,6 +25,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,11 +37,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
+import java.util.Random;
 
 /**
  * Verifies that the host of a launched LAN game moves the listed players to their slots in one room of several clients over an in-memory network:
  * in any order of joining, in a room without a spare slot, with computers and with chosen and fixed races. The game starts on every client with
- * these slots and races, and only then. A slot that a listed player cannot take is a failure of the launch.
+ * these slots and races after the shortest start countdown, and only then, also on a slow and lossy network. A slot that a listed player cannot
+ * take is a failure of the launch.
  */
 final class LanLaunchSlotTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -45,6 +51,14 @@ final class LanLaunchSlotTest {
     private static final int SETTLE_STEPS = 3_000;
     private static final int JOIN_DELAY_LIMIT = 600;
     private static final int JOIN_DELAY_INTERVAL = 15;
+
+    private static final int PERCENT = 100;
+    private static final int LATENCY = 30;
+    private static final int JITTER = 60;
+    private static final int LOSS_PERCENT = 20;
+    private static final int LOSS_SEEDS = 16;
+
+    private static final long SHORTEST_COUNTDOWN_MILLISECONDS = 400L;
 
     private static final int PORT = 6118;
     private static final @NotNull NetworkAddress HOST_ADDRESS = NetworkAddress.parse("192.168.0.10", GameProxySocket.GAME_PORT);
@@ -77,14 +91,19 @@ final class LanLaunchSlotTest {
         private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
+        private final int due;
+
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet, int due) {
             this.source = source;
             this.packet = packet;
+
+            this.due = due;
         }
     }
 
     /**
-     * One client of the room with its launch, which it follows like the lobby screen: the host starts the game once the launch allows it.
+     * One client of the room with its launch, which it follows like the game list and the lobby screen: the host starts the game once the launch
+     * allows it.
      */
     private final class Machine {
         private final @NotNull String name;
@@ -95,6 +114,8 @@ final class LanLaunchSlotTest {
         private final @NotNull ProviderSession session;
 
         private @Nullable LanLobby lobby;
+        private int seenSlot;
+        private int seenTurn;
         private boolean startRequested;
         private @Nullable String failure;
 
@@ -108,6 +129,8 @@ final class LanLaunchSlotTest {
                                                 () -> LanLaunchSlotTest.this.now);
 
             this.lobby          = null;
+            this.seenSlot       = PlayerSlots.NO_SLOT;
+            this.seenTurn       = 0;
             this.startRequested = false;
             this.failure        = null;
         }
@@ -121,10 +144,11 @@ final class LanLaunchSlotTest {
         }
 
         private void update() {
-            while (!this.incoming.isEmpty()) {
-                Datagram datagram = this.incoming.remove();
-
-                this.session.receive(datagram.source, datagram.packet);
+            for (Datagram datagram : List.copyOf(this.incoming)) {
+                if (datagram.due - LanLaunchSlotTest.this.now <= 0) {
+                    this.incoming.remove(datagram);
+                    this.session.receive(datagram.source, datagram.packet);
+                }
             }
 
             this.session.update();
@@ -153,7 +177,16 @@ final class LanLaunchSlotTest {
             }
 
             if (!(this.launch instanceof HostLaunch hostLaunch)) {
-                this.launch.prepare(lobby, lobby.getLocalPlayerSlot());
+                int turn = this.session.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence();
+
+                if (this.seenSlot != lobby.getLocalPlayerSlot()) {
+                    this.seenSlot = lobby.getLocalPlayerSlot();
+                    this.seenTurn = turn;
+                }
+
+                if (turn - this.seenTurn >= LanLaunchSlotTest.this.requestDelay) {
+                    this.launch.prepare(lobby, this.seenSlot);
+                }
 
                 return;
             }
@@ -227,9 +260,30 @@ final class LanLaunchSlotTest {
     private final @NotNull List<@NotNull Machine> machines;
     private int now;
 
+    /**
+     * The one-way delay of every datagram in milliseconds, the most milliseconds it arrives later at random, and the percent of the datagrams
+     * between players of the room that are lost at random.
+     */
+    private int latency;
+    private int jitter;
+    private int lossPercent;
+    private @NotNull Random random;
+
+    /**
+     * The lobby steps after which a guest asks for its race in a new slot; a lobby screen that is built again misses one update.
+     */
+    private int requestDelay;
+
     LanLaunchSlotTest() {
         this.machines = new ArrayList<>();
         this.now      = CLOCK_BASE;
+
+        this.latency     = 0;
+        this.jitter      = 0;
+        this.lossPercent = 0;
+        this.random      = new Random(0);
+
+        this.requestDelay = 0;
     }
 
     @BeforeEach
@@ -237,10 +291,16 @@ final class LanLaunchSlotTest {
         Files.write(this.folder.resolve(MAP_NAME), new byte[MAP_BYTES]);
     }
 
+    /**
+     * Sends a datagram, which gets lost only between players of the room: a join whose request is lost ends.
+     */
     private void send(@NotNull NetworkAddress source, @NotNull NetworkAddress target, byte @NotNull [] packet) {
+        boolean joining = this.machines.stream().anyMatch(machine -> machine.lobby == null &&
+                                                                     (machine.address.equals(source) || machine.address.equals(target)));
+
         for (Machine machine : this.machines) {
-            if (machine.address.equals(target)) {
-                machine.incoming.add(new Datagram(source, packet));
+            if (machine.address.equals(target) && (joining || this.random.nextInt(PERCENT) >= this.lossPercent)) {
+                machine.incoming.add(new Datagram(source, packet, this.now + this.latency + this.random.nextInt(this.jitter + 1)));
             }
         }
     }
@@ -418,6 +478,58 @@ final class LanLaunchSlotTest {
             this.assertPlayer(0, "host", PROTOSS);
             this.assertPlayer(1, "bob", TERRAN);
             this.assertPlayer(2, "alice", ZERG);
+        }
+    }
+
+    /**
+     * Every slot has a race from the start, so the host does not wait for the races of the guests.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void guests_bring_their_races_within_the_shortest_countdown_on_a_slow_and_lossy_network(int requestDelay) {
+        List<Map<String, Integer>> placements = List.of(Map.of(),
+                                                        Map.of("alice", 1),
+                                                        Map.of("host", 1, "alice", 0),
+                                                        Map.of("alice", 2, "bob", 1),
+                                                        Map.of("host", 2, "alice", 0, "bob", 1));
+
+        this.latency      = LATENCY;
+        this.jitter       = JITTER;
+        this.lossPercent  = LOSS_PERCENT;
+        this.requestDelay = requestDelay;
+
+        for (Map<String, Integer> playerSlots : placements) {
+            for (int seed = 0; seed < LOSS_SEEDS; seed++) {
+                boolean three = playerSlots.containsKey("bob");
+
+                this.random = new Random(seed);
+                this.machines.clear();
+
+                Machine host = this.host(RoomGameOptions.MELEE, new int[]{OPEN, OPEN, OPEN}, new int[]{RANDOM, RANDOM, RANDOM},
+                                         PROTOSS, new int[0], three ? 3 : 2, playerSlots);
+
+                Assertions.assertEquals(SHORTEST_COUNTDOWN_MILLISECONDS, host.requireLobby().getStartCountdownMillis());
+                this.run(seed * JOIN_DELAY_INTERVAL);
+                this.join("alice", ZERG);
+
+                if (three) {
+                    this.run(seed * JOIN_DELAY_INTERVAL);
+                    this.join("bob", TERRAN);
+                }
+
+                this.runToGame();
+
+                this.assertPlayer(host.requireLobby().getLocalPlayerSlot(), "host", PROTOSS);
+                this.assertPlayer(this.machines.get(1).requireLobby().getLocalPlayerSlot(), "alice", ZERG);
+
+                if (three) {
+                    this.assertPlayer(this.machines.get(2).requireLobby().getLocalPlayerSlot(), "bob", TERRAN);
+                }
+
+                for (Map.Entry<String, Integer> entry : playerSlots.entrySet()) {
+                    Assertions.assertEquals(entry.getKey(), host.requireLobby().getRecord(entry.getValue()).getName(), "seed " + seed);
+                }
+            }
         }
     }
 
