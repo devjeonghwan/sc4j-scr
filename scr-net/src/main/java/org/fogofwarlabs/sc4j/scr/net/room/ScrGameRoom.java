@@ -248,6 +248,11 @@ public interface ScrGameRoom {
     @NotNull State getState();
 
     /**
+     * @return the time of the start countdown in milliseconds, without the time the network adds
+     */
+    long getStartCountdownMillis();
+
+    /**
      * @return {@code true} if the room timed out, {@code false} otherwise
      */
     boolean isTimedOut();

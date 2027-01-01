@@ -98,6 +98,10 @@ final class InMemoryLanScenario {
      * The name of the game the host creates ({@link #host}).
      */
     @NotNull String gameName;
+    /**
+     * The start countdown in lobby steps of the lobbies created from now on.
+     */
+    int startCountdown;
 
     /**
      * Runs after every {@link #step()}.
@@ -127,7 +131,8 @@ final class InMemoryLanScenario {
         this.lossPercent = 0;
         this.random      = new Random(0);
 
-        this.gameName = DEFAULT_GAME_NAME;
+        this.gameName       = DEFAULT_GAME_NAME;
+        this.startCountdown = LanLobby.START_COUNTDOWN;
 
         this.afterStep = () -> {
         };
@@ -279,7 +284,7 @@ final class InMemoryLanScenario {
      */
     void host(@NotNull LanLobby.Setup setup, byte @NotNull [] gameData, @Nullable Path map, int maximumPlayers, int observers) {
         this.sessions[HOST].createGame(this.gameName, "statistics", "", maximumPlayers, observers, 0, 0, gameData, "host", "");
-        this.lobbies[HOST] = new LanLobby(this.sessions[HOST], () -> this.now, setup, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
+        this.lobbies[HOST] = new LanLobby(this.sessions[HOST], () -> this.now, setup, this.startCountdown, "host", new byte[LanLobby.PLAYER_BLOCK_SIZE]);
 
         if (map != null) {
             this.lobbies[HOST].shareMap(LocalFile.of(map));
@@ -316,7 +321,7 @@ final class InMemoryLanScenario {
             this.step();
 
             if (this.sessions[index].pollJoin() == ProviderSession.JoinState.JOINED) {
-                LanLobby joinedLobby = new LanLobby(this.sessions[index], () -> this.now, null, "joiner" + index,
+                LanLobby joinedLobby = new LanLobby(this.sessions[index], () -> this.now, null, this.startCountdown, "joiner" + index,
                                                     new byte[LanLobby.PLAYER_BLOCK_SIZE]);
 
                 if (savedGame != null) {

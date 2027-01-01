@@ -10,25 +10,44 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Extends the network play of the SC:R mod. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
  * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension} of its jar.
- * The SC:R mod itself names none, so its lobbies keep the native join version and its games run on the native Storm session with the native
- * countdown of the waiting dialog.
+ * The SC:R mod itself names none, so its lobbies keep the native join version and the native start countdown, and its games run on the native
+ * Storm session with the native countdown of the waiting dialog.
  * <ul>
  *     <li>Scope: the networks, lobbies and rooms of the mod and the network games started from them.</li>
  *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}), called once per opened network or lobby and per started
  *     game.</li>
  *     <li>Thread: the thread that opens the network or the lobby or starts the game.</li>
- *     <li>Several extensions: the first rules in extension order apply with all their parts, and the first countdown of the waiting dialog.
- *     Extensions that give a join version give the same one.</li>
+ *     <li>Several extensions: the first rules in extension order apply with all their parts, and the first start countdown and the first
+ *     countdown of the waiting dialog. Extensions that give a join version give the same one.</li>
  * </ul>
  */
 public interface ScrNetworkExtension {
     /**
      * Finds the LAN join version of the mod: a host refuses a joiner of another version ({@link LanLobby#JOIN_VERSION}). A mod with a simulation
-     * extension gives a version of its own ({@link ScrSimulationExtension}). The method is called once, when the first lobby opens.
+     * extension ({@link ScrSimulationExtension}) or a start countdown ({@link #findStartCountdownSteps()}) gives a version of its own. The method
+     * is called once, when the first lobby opens.
      *
      * @return the join version, an unsigned 16-bit value, or {@code null} for the version of the SC:R mod
      */
     default @Nullable Integer findJoinVersion() {
+        return null;
+    }
+
+    /**
+     * Finds the start countdown of the native lobby ({@link LanLobby}), on the local network and over Beacon.Link: the lobby steps from the host's
+     * start command to the game, the steps of both included. A lobby step takes at least {@value LanLobby#STEP_INTERVAL} milliseconds and
+     * completes when the turns of every player arrived. The lobby counts at least the {@code 8} steps in which the last requests of the players,
+     * the host's answers and the game seed reach every player, so {@code 0} gives the shortest countdown. The lobby screen shows the seconds of
+     * this countdown. A room that runs on the engine ({@link #createRules}) keeps the countdown of the SC:R mod.
+     * <p>
+     * Every client of a lobby counts for itself from the start command on, and a client takes the game seed only at the end of its own countdown.
+     * Clients with different countdowns do not start the same game. A mod whose extension gives a countdown therefore needs a join version other
+     * than the version of the SC:R mod ({@link #findJoinVersion()}); without one its lobby does not open. A mod that changes its countdown changes
+     * its join version. The method returns the same value at every call.
+     *
+     * @return the countdown in lobby steps, {@code 0} or more, or {@code null} for the {@value LanLobby#START_COUNTDOWN} steps of the SC:R mod
+     */
+    default @Nullable Integer findStartCountdownSteps() {
         return null;
     }
 

@@ -10,6 +10,7 @@
 - [호출 순서](#호출-순서)
 - [게임 플러그인](#게임-플러그인)
 - [로컬 클라이언트](#로컬-클라이언트)
+- [시작 카운트다운](#시작-카운트다운)
 - [플레이어 대기](#플레이어-대기)
 - [시뮬레이션 플러그인](#시뮬레이션-플러그인)
 - [추가 유닛과 그래픽](#추가-유닛과-그래픽)
@@ -103,7 +104,7 @@ sc4jMod {
 | `ScrContentExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 설치된 데이터와 각 게임의 표: 추가 유닛 종류, 무기, 그래픽, 바꾼 값 |
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 정의, 시뮬레이션 플러그인, EUD 메모리, 일시 정지 규칙, 사람 슬롯의 컴퓨터, 저장된 게임의 배치 |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 플러그인을 통한 게임의 표시와 로컬 입력 |
-| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN 참가 버전, 플레이어 대기 대화 상자의 카운트다운, 엔진에서 실행하는 Beacon.Link 게임의 규칙 |
+| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN 참가 버전, 로비의 시작 카운트다운, 플레이어 대기 대화 상자의 카운트다운, 엔진에서 실행하는 Beacon.Link 게임의 규칙 |
 | `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | 표시하는 맵 텍스트와 채팅 텍스트, 대화 상자 컨트롤의 텍스트, 채팅 줄의 커서 키, 슬래시 명령, 외부 프로그램용 함수 |
 
 한 확장 지점에 확장이 여러 개일 때:
@@ -114,7 +115,7 @@ sc4jMod {
 | `ScrContentExtension` | 확장 순서대로 모두 호출하고, 각 확장은 앞 확장이 쓴 값을 읽음 |
 | `ScrSimulationExtension` | 모두 정의를 확장하고 메모리 소스와 플러그인을 생성. 일시 정지 규칙과 저장된 게임의 배치는 첫 번째 것을 적용. 사람 슬롯의 컴퓨터는 확장 하나만 허용해도 됨 |
 | `ScrGameExtension` | 각자 플러그인을 생성 |
-| `ScrNetworkExtension` | 첫 번째 규칙과 첫 번째 카운트다운을 적용. 참가 버전 두 개가 서로 다르면 오류 |
+| `ScrNetworkExtension` | 첫 번째 규칙, 첫 번째 시작 카운트다운, 플레이어 대기 대화 상자의 첫 번째 카운트다운을 적용. 참가 버전 두 개가 서로 다르면 오류 |
 | `ScrClientExtension` | 텍스트 presenter와 키의 텍스트는 첫 번째 것을 적용. 명령과 제어 함수는 모두 등록. 커서 키는 확장 하나만 허용해도 됨 |
 
 ## 호출 순서
@@ -221,6 +222,15 @@ public final class DarkMapExtension implements ScrGameExtension {
 | `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` | 모드의 명령, 일시 정지와 재개, 리플레이의 저장 게임 |
 
 이 값은 네트워크 게임의 컴퓨터마다 다르므로 시뮬레이션 플러그인은 이 값으로 결정하지 않습니다. `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester`, `getCameraZoom`은 `null`을 반환할 수 있습니다. 예를 들어 클라이언트가 없는 게임에서 그렇습니다. 클라이언트와 세션은 플러그인을 생성한 뒤에 이 값을 제공하므로, 플러그인은 쓸 때마다 읽습니다.
+
+## 시작 카운트다운
+
+호스트가 게임을 시작하면 네이티브 로비는 로비 스텝 120개를 센 뒤 게임을 불러옵니다. 스텝 하나는 50밀리초 이상이므로 카운트다운은 약 6초입니다. `ScrNetworkExtension.findStartCountdownSteps`는 다른 스텝 수(`0` 이상)를 반환하거나, 120스텝을 쓰려면 `null`을 반환합니다.
+
+- `0`은 가장 짧은 카운트다운입니다. 로비는 최소 8스텝, 약 0.4초를 셉니다. 이 시간 동안 플레이어들의 마지막 요청, 호스트의 응답, 게임 seed가 모든 플레이어에게 도착합니다.
+- 클라이언트마다 스스로 카운트다운을 셉니다. 카운트다운이 서로 다른 클라이언트는 같은 게임을 시작하지 못합니다. 그래서 시작 카운트다운이 있는 변형 모드는 SC:R 모드와 다른 LAN 참가 버전(`ScrNetworkExtension.findJoinVersion`)이 필요하며, 없으면 LAN 로비가 열리지 않습니다. 카운트다운을 바꾸는 변형 모드는 LAN 참가 버전도 바꿉니다.
+- 카운트다운은 로컬 네트워크 게임과 네이티브 로비를 쓰는 Beacon.Link 게임에 적용됩니다. 저장된 게임과 미션 브리핑 전에도 적용됩니다. 로비는 이 카운트다운의 초를 표시합니다.
+- 엔진에서 실행하는 방은 6초 카운트다운을 유지합니다.
 
 ## 플레이어 대기
 
@@ -338,7 +348,7 @@ modifier가 읽는 유닛별 값은 유닛 풀의 컬럼에 둡니다(`GameDefin
 
 ## 식별
 
-`ScrSimulationExtension`이 있는 변형 모드는 SC:R 모드가 실행하지 않는 게임을 실행합니다. SC:R 모드와 다른 LAN 참가 버전(`ScrNetworkExtension.findJoinVersion`)이 필요하며, 없으면 LAN 로비가 열리지 않습니다. `ScrContentExtension`이 항목을 추가하거나 표를 바꾸는 변형 모드와, 오버레이로 시뮬레이션을 바꾸는 변형 모드도 마찬가지입니다. SC:R 모드는 이를 검사하지 않습니다. SC:R 모드와 같은 게임을 실행하는 변형 모드만 SC:R 모드의 LAN 참가 버전을 그대로 쓸 수 있습니다.
+`ScrSimulationExtension`이 있는 변형 모드는 SC:R 모드가 실행하지 않는 게임을 실행합니다. SC:R 모드와 다른 LAN 참가 버전(`ScrNetworkExtension.findJoinVersion`)이 필요하며, 없으면 LAN 로비가 열리지 않습니다. [시작 카운트다운](#시작-카운트다운)이 있는 변형 모드에도 필요합니다. `ScrContentExtension`이 항목을 추가하거나 표를 바꾸는 변형 모드와, 오버레이로 시뮬레이션을 바꾸는 변형 모드도 마찬가지입니다. SC:R 모드는 이를 검사하지 않습니다. SC:R 모드와 같은 게임을 실행하는 변형 모드만 SC:R 모드의 LAN 참가 버전을 그대로 쓸 수 있습니다.
 
 ## 제한
 

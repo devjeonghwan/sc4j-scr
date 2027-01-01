@@ -43,7 +43,7 @@ import java.util.function.IntSupplier;
  */
 public final class EngineGameRoom implements ScrGameRoom {
     /**
-     * The time of the start countdown: the least countdown steps of the native lobby at its least step interval.
+     * The time of the start countdown: the countdown steps of the SC:R mod's native lobby at its least step interval.
      */
     public static final long COUNTDOWN_MILLISECONDS = (long) LanLobby.START_COUNTDOWN * LanLobby.STEP_INTERVAL;
 
@@ -291,6 +291,15 @@ public final class EngineGameRoom implements ScrGameRoom {
         }
 
         return this.lobby.findRoom() == null ? State.JOINING : State.LOBBY;
+    }
+
+    /**
+     * @return the time of the start countdown in milliseconds, without the time the network adds
+     * @implSpec Returns {@value #COUNTDOWN_MILLISECONDS}.
+     */
+    @Override
+    public long getStartCountdownMillis() {
+        return COUNTDOWN_MILLISECONDS;
     }
 
     /**

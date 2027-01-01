@@ -82,6 +82,35 @@ public final class ScrNetworkExtensionUtils {
     }
 
     /**
+     * Finds the start countdown of the native lobby of the running mod: the countdown of the first extension that gives one
+     * ({@link ScrNetworkExtension#findStartCountdownSteps()}).
+     *
+     * @return the countdown in lobby steps, or {@code null} if no extension gives one
+     */
+    public static @Nullable Integer findStartCountdownSteps() {
+        return findStartCountdownSteps(EXTENSIONS);
+    }
+
+    /**
+     * Finds the start countdown of the native lobby that the first of the extensions gives
+     * ({@link ScrNetworkExtension#findStartCountdownSteps()}).
+     *
+     * @param extensions the extensions
+     * @return the countdown in lobby steps, or {@code null} if no extension gives one
+     */
+    static @Nullable Integer findStartCountdownSteps(@NotNull List<@NotNull ScrNetworkExtension> extensions) {
+        for (ScrNetworkExtension extension : extensions) {
+            Integer steps = extension.findStartCountdownSteps();
+
+            if (steps != null) {
+                return steps;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Finds the countdown of the waiting dialog of the running mod: the countdown of the first extension that gives one
      * ({@link ScrNetworkExtension#findWaitCountdownSeconds()}).
      *

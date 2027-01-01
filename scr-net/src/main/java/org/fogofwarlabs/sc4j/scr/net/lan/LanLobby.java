@@ -63,7 +63,8 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * The lobby protocol version the host requires in the joined-game command, a 16-bit number: the version the network extensions of the mod give
      * ({@link ScrNetworkExtension#findJoinVersion()}), otherwise {@code 5} as in StarCraft: Remastered. A host refuses a joiner with another
-     * version. A mod with a simulation extension ({@link ScrSimulationExtension}) must give a version other than {@code 5}.
+     * version. A mod with a simulation extension ({@link ScrSimulationExtension}) or with a start countdown of its own
+     * ({@link ScrNetworkExtension#findStartCountdownSteps()}) must give a version other than {@code 5}.
      */
     public static final int JOIN_VERSION = findJoinVersion();
     /**
@@ -71,7 +72,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     public static final int TURNS_IN_TRANSIT = 2;
     /**
-     * The least number of lobby steps of the start countdown.
+     * The lobby steps of the start countdown in a mod whose network extensions give none.
      */
     public static final int START_COUNTDOWN = 120;
     /**
@@ -301,6 +302,11 @@ public final class LanLobby implements ScrGameRoom {
      * The times the start countdown covers the turns in transit before its display steps.
      */
     private static final int COUNTDOWN_TRANSIT_ROUNDS = 2;
+    /**
+     * The least lobby steps of the start countdown: a request that a player sent before it received the start command still reaches the host,
+     * whose answer and saved data {@code 0x48} still reach every player.
+     */
+    private static final int MINIMUM_START_COUNTDOWN = TURNS_IN_TRANSIT * COUNTDOWN_TRANSIT_ROUNDS + COUNTDOWN_DISPLAY_STEPS;
     /**
      * The countdown steps past the turns in transit at which the host queues the saved data.
      */
@@ -627,22 +633,51 @@ public final class LanLobby implements ScrGameRoom {
      * Finds the join version of the running mod: that of its network extensions, otherwise {@link #SCR_JOIN_VERSION}.
      *
      * @return the join version
-     * @throws IllegalStateException if the version is not a 16-bit number, or is the SC:R version in a mod with a simulation extension
+     * @throws IllegalStateException if the version is not a 16-bit number, or is the SC:R version in a mod with a simulation extension or a start countdown of its own
      */
     private static int findJoinVersion() {
-        Integer found = ScrNetworkExtensionUtils.findJoinVersion();
+        return findJoinVersion(ScrNetworkExtensionUtils.findJoinVersion(),
+                               ScrSimulationExtensionUtils.hasExtensions(), ScrNetworkExtensionUtils.findStartCountdownSteps() != null);
+    }
+
+    /**
+     * Finds the join version of a mod: that of its network extensions, otherwise {@link #SCR_JOIN_VERSION}.
+     *
+     * @param found                  the join version of the network extensions, or {@code null} if they give none
+     * @param hasSimulationExtension {@code true} if the mod has a simulation extension, {@code false} otherwise
+     * @param hasStartCountdown      {@code true} if the network extensions give a start countdown, {@code false} otherwise
+     * @return the join version
+     * @throws IllegalStateException if the version is not a 16-bit number, or is the SC:R version in a mod with a simulation extension or a start countdown of its own
+     */
+    static int findJoinVersion(@Nullable Integer found, boolean hasSimulationExtension, boolean hasStartCountdown) {
         int version = found == null ? SCR_JOIN_VERSION : found;
 
         if (version < 0 || version > WORD_MASK) {
             throw Exceptions.newIllegalStateException("The LAN join version {0} of the network extensions is not a 16-bit number.", version);
         }
 
-        if (version == SCR_JOIN_VERSION && ScrSimulationExtensionUtils.hasExtensions()) {
+        if (version == SCR_JOIN_VERSION && hasSimulationExtension) {
             throw Exceptions.newIllegalStateException("A mod with a simulation extension needs a LAN join version other than the SC:R version {0}.",
                                                       SCR_JOIN_VERSION);
         }
 
+        if (version == SCR_JOIN_VERSION && hasStartCountdown) {
+            throw Exceptions.newIllegalStateException("A mod with a start countdown of its own needs a LAN join version other than the SC:R version {0}.",
+                                                      SCR_JOIN_VERSION);
+        }
+
         return version;
+    }
+
+    /**
+     * Finds the start countdown of the running mod: that of its network extensions, otherwise {@link #START_COUNTDOWN}.
+     *
+     * @return the countdown in lobby steps
+     */
+    private static int findStartCountdown() {
+        Integer found = ScrNetworkExtensionUtils.findStartCountdownSteps();
+
+        return found == null ? START_COUNTDOWN : found;
     }
 
 
@@ -662,6 +697,10 @@ public final class LanLobby implements ScrGameRoom {
     private final @NotNull TurnExchange briefingTurns;
 
     private final @Nullable Setup setup;
+    /**
+     * The lobby steps from the start command to the game, the steps of both included.
+     */
+    private final int startCountdown;
 
     /**
      * The lobby table: the twelve records, the game settings {@code 0x4a} and the lobby data {@code 0x69}.
@@ -804,17 +843,39 @@ public final class LanLobby implements ScrGameRoom {
     private final @NotNull ArrayDeque<Notice> notices;
 
     /**
-     * Creates a {@link LanLobby} instance for a joined or created session.
+     * Creates a {@link LanLobby} instance for a joined or created session with the start countdown of the running mod.
      *
      * @param session the provider session, already joined or created
      * @param clock   the session clock in milliseconds
      * @param setup   the host's setup, or {@code null} on a joiner (the host's messages fill the table)
      * @param name    the local player's name
      * @param block   the local player's opaque {@code 350}-byte block in the joined-game command
+     * @throws IllegalArgumentException if a network extension gives a negative start countdown
      */
     public LanLobby(@NotNull ProviderSession session, @NotNull IntSupplier clock,
                     @Nullable Setup setup,
                     @NotNull String name, byte @NotNull [] block) {
+        this(session, clock, setup, findStartCountdown(), name, block);
+    }
+
+    /**
+     * Creates a {@link LanLobby} instance for a joined or created session.
+     *
+     * @param session        the provider session, already joined or created
+     * @param clock          the session clock in milliseconds
+     * @param setup          the host's setup, or {@code null} on a joiner (the host's messages fill the table)
+     * @param startCountdown the start countdown in lobby steps, {@code 0} or more; the lobby counts at least {@link #MINIMUM_START_COUNTDOWN}
+     * @param name           the local player's name
+     * @param block          the local player's opaque {@code 350}-byte block in the joined-game command
+     * @throws IllegalArgumentException if the start countdown is negative
+     */
+    LanLobby(@NotNull ProviderSession session, @NotNull IntSupplier clock,
+             @Nullable Setup setup, int startCountdown,
+             @NotNull String name, byte @NotNull [] block) {
+        if (startCountdown < 0) {
+            throw Exceptions.newIllegalArgumentException("The start countdown of {0} lobby steps is negative.", startCountdown);
+        }
+
         this.session = session;
         this.clock   = clock;
 
@@ -826,7 +887,8 @@ public final class LanLobby implements ScrGameRoom {
         this.lobbyTurns    = new TurnExchange(this.turnTransport, this::takeLobbyTurn);
         this.briefingTurns = new TurnExchange(this.turnTransport, this::takeBriefingTurn);
 
-        this.setup = setup;
+        this.setup          = setup;
+        this.startCountdown = Math.max(MINIMUM_START_COUNTDOWN, startCountdown);
 
         this.table       = setup != null ? setup.table.copy() : LobbyTable.createEmpty();
         this.playerSlots = new PlayerSlots();
@@ -1004,6 +1066,15 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         return this.state == State.LOBBY ? LobbyState.OPEN : LobbyState.JOINING;
+    }
+
+    /**
+     * @return the time of the start countdown in milliseconds, without the time the network adds
+     * @implSpec The countdown steps at {@value #STEP_INTERVAL} milliseconds each.
+     */
+    @Override
+    public long getStartCountdownMillis() {
+        return (long) this.startCountdown * STEP_INTERVAL;
     }
 
     /**
@@ -2426,7 +2497,7 @@ public final class LanLobby implements ScrGameRoom {
                     this.lobbyError = LobbyError.UNJOINABLE;
                 } else if (player == LobbyTable.HOST_PLAYER_ID) {
                     this.state     = State.COUNTDOWN;
-                    this.countdown = Math.max(TURNS_IN_TRANSIT * COUNTDOWN_TRANSIT_ROUNDS + COUNTDOWN_DISPLAY_STEPS, START_COUNTDOWN);
+                    this.countdown = this.startCountdown;
                 }
             }
             case ReplayCommandIds.SAVED_DATA -> {

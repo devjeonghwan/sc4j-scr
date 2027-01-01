@@ -10,6 +10,7 @@ A variant is a mod built from the sources of the SC:R mod, with its own mod id a
 - [Order of the calls](#order-of-the-calls)
 - [Game plugins](#game-plugins)
 - [Local client](#local-client)
+- [Start countdown](#start-countdown)
 - [Waiting for players](#waiting-for-players)
 - [Simulation plugins](#simulation-plugins)
 - [Added units and graphics](#added-units-and-graphics)
@@ -103,7 +104,7 @@ An extension is a class with a public constructor without parameters. The resour
 | `ScrContentExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | installed data and the tables of each game: added unit types, weapons and graphics, changed values |
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | game definition, simulation plugins, EUD memory, pause rule, computers in the slots of humans, saved-game layouts |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | presentation and local input of a game, through game plugins |
-| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN join version, countdown of the waiting-for-players dialog, rules of Beacon.Link games that run on the engine |
+| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN join version, start countdown of the lobby, countdown of the waiting-for-players dialog, rules of Beacon.Link games that run on the engine |
 | `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | shown map and chat texts, texts of dialog controls, caret keys of the chat line, slash commands, functions for external programs |
 
 With several extensions of one point:
@@ -114,7 +115,7 @@ With several extensions of one point:
 | `ScrContentExtension` | all are called in extension order; each finds the values of the previous ones |
 | `ScrSimulationExtension` | all extend the definition and create their memory source and plugin; the first pause rule and the first saved-game layout apply; one extension is enough to allow computers in the slots of humans |
 | `ScrGameExtension` | each creates its own plugin |
-| `ScrNetworkExtension` | the first rules and the first countdown apply; two different join versions are an error |
+| `ScrNetworkExtension` | the first rules, the first start countdown and the first countdown of the waiting-for-players dialog apply; two different join versions are an error |
 | `ScrClientExtension` | the first text presenter and the first text of a key apply; the commands and the control functions of all are registered; one extension is enough to allow the caret keys |
 
 ## Order of the calls
@@ -221,6 +222,15 @@ An external program calls these functions in the same way as the objects `memory
 | `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` | commands of the mod, pause and resume, saved game of a replay |
 
 The values differ between the machines of a network game, so a simulation plugin does not decide by them. `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` and `getCameraZoom` can return `null`, for example in a game without a client. The client and the session supply them after the plugins are created: a plugin reads them at each use.
+
+## Start countdown
+
+After the host starts a game, the native lobby counts 120 lobby steps before the game loads. A step takes at least 50 milliseconds, so the countdown takes about 6 seconds. `ScrNetworkExtension.findStartCountdownSteps` returns another number of steps (`0` or more) or `null` for 120 steps.
+
+- `0` gives the shortest countdown. The lobby counts at least 8 steps, about 0.4 seconds. In this time the last requests of the players, the answers of the host and the game seed reach every player.
+- Every client counts for itself. Clients with different countdowns do not start the same game. A variant with a start countdown therefore needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. A variant that changes its countdown changes its LAN join version.
+- The countdown applies to games on the local network and to Beacon.Link games with the native lobby. It also applies to saved games and before a mission briefing. The lobby shows its seconds.
+- A room that runs on the engine keeps the countdown of 6 seconds.
 
 ## Waiting for players
 
@@ -338,7 +348,7 @@ Code of a variant that draws a scene with its own `HdSceneRenderer` loads the im
 
 ## Identity
 
-A variant with a `ScrSimulationExtension` runs games that the SC:R mod does not run. It needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. The same applies to a variant whose `ScrContentExtension` adds entries or changes the tables and to one whose overlay changes the simulation; the SC:R mod does not check this. Only a variant that runs the same games as the SC:R mod can keep its LAN join version.
+A variant with a `ScrSimulationExtension` runs games that the SC:R mod does not run. It needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. A variant with a [start countdown](#start-countdown) needs one as well. The same applies to a variant whose `ScrContentExtension` adds entries or changes the tables and to one whose overlay changes the simulation; the SC:R mod does not check this. Only a variant that runs the same games as the SC:R mod can keep its LAN join version.
 
 ## Limits
 

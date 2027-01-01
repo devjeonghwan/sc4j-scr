@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Checks that the network extensions of a mod give one LAN join version and that the first rules and the first countdown of the waiting dialog
- * in extension order apply.
+ * Checks that the network extensions of a mod give one LAN join version and that the first rules, the first start countdown and the first
+ * countdown of the waiting dialog in extension order apply.
  */
 final class ScrNetworkExtensionUtilsTest {
     private static @NotNull ScrNetworkExtension createExtension(@Nullable Integer joinVersion) {
@@ -43,6 +43,15 @@ final class ScrNetworkExtensionUtilsTest {
         };
     }
 
+    private static @NotNull ScrNetworkExtension createStartCountdownExtension(@Nullable Integer steps) {
+        return new ScrNetworkExtension() {
+            @Override
+            public @Nullable Integer findStartCountdownSteps() {
+                return steps;
+            }
+        };
+    }
+
     @Test
     void create_rules_should_take_the_rules_of_the_first_extension_that_creates_some() {
         SessionRules sessionRules = SessionRules.turnBased(new TurnSchedule(1, 1));
@@ -66,6 +75,15 @@ final class ScrNetworkExtensionUtilsTest {
         List<ScrNetworkExtension> extensions = List.of(createExtension(6), createExtension(7));
 
         Assertions.assertThrows(IllegalStateException.class, () -> ScrNetworkExtensionUtils.findJoinVersion(extensions));
+    }
+
+    @Test
+    void find_start_countdown_steps_should_take_the_countdown_of_the_first_extension_that_gives_one() {
+        Assertions.assertNull(ScrNetworkExtensionUtils.findStartCountdownSteps(List.of()));
+        Assertions.assertNull(ScrNetworkExtensionUtils.findStartCountdownSteps(List.of(createStartCountdownExtension(null))));
+        Assertions.assertEquals(0, ScrNetworkExtensionUtils.findStartCountdownSteps(List.of(createStartCountdownExtension(null),
+                                                                                            createStartCountdownExtension(0),
+                                                                                            createStartCountdownExtension(20))));
     }
 
     @Test

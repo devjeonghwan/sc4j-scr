@@ -87,7 +87,6 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     private static final int UNSELECTED_RACE = ScrRaceIds.INACTIVE;
 
-    private static final int COUNTDOWN_SECONDS = 5;
     private static final int COUNTDOWN_STEP_MILLISECONDS = 1000;
 
     /**
@@ -280,6 +279,17 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
+     * Returns the seconds the lobby shows at the start of its countdown: the whole seconds of the countdown but one, because the lobby shows zero
+     * seconds for the last one.
+     *
+     * @param countdownMillis the time of the start countdown in milliseconds ({@link ScrGameRoom#getStartCountdownMillis()})
+     * @return the seconds, {@code 0} or more
+     */
+    static int getCountdownSeconds(long countdownMillis) {
+        return Math.max(0, (int) (countdownMillis / COUNTDOWN_STEP_MILLISECONDS) - 1);
+    }
+
+    /**
      * Creates the shown text of a room chat line: the line of another player is shown as the presenter chooses, the local player's own line
      * as it is.
      *
@@ -406,6 +416,10 @@ public final class GameLobbyScreen extends GlueScreen {
 
     private long countdownStart;
     /**
+     * The seconds the countdown starts at.
+     */
+    private int countdownSeconds;
+    /**
      * Whether Start has submitted a game-start request.
      */
     private boolean startRequested;
@@ -462,6 +476,7 @@ public final class GameLobbyScreen extends GlueScreen {
         this.mapAnswer = null;
 
         this.countdownStart   = -1;
+        this.countdownSeconds = 0;
         this.startRequested   = false;
         this.countdownSounded = -1;
         this.finished         = false;
@@ -844,7 +859,8 @@ public final class GameLobbyScreen extends GlueScreen {
         }
 
         if (lobby.getState().compareTo(ScrGameRoom.State.COUNTDOWN) >= 0 && this.countdownStart < 0) {
-            this.countdownStart = time;
+            this.countdownStart   = time;
+            this.countdownSeconds = getCountdownSeconds(lobby.getStartCountdownMillis());
 
             requireBound(this.startButton).setEnabled(false);
             requireBound(this.cancelButton).setEnabled(false);
@@ -852,7 +868,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         if (this.countdownStart >= 0) {
             // Play the countdown sound once for each nonnegative step.
-            int count = COUNTDOWN_SECONDS - (int) ((time - this.countdownStart) / COUNTDOWN_STEP_MILLISECONDS);
+            int count = this.countdownSeconds - (int) ((time - this.countdownStart) / COUNTDOWN_STEP_MILLISECONDS);
 
             if (count >= 0 && count != this.countdownSounded) {
                 this.countdownSounded = count;
@@ -1796,7 +1812,7 @@ public final class GameLobbyScreen extends GlueScreen {
             long elapsed = this.getTime() - this.countdownStart;
 
             // Retain zero until the lobby completes the countdown and starts the game.
-            int remaining = Math.max(0, COUNTDOWN_SECONDS - (int) (elapsed / COUNTDOWN_STEP_MILLISECONDS));
+            int remaining = Math.max(0, this.countdownSeconds - (int) (elapsed / COUNTDOWN_STEP_MILLISECONDS));
 
             countdown = String.format(Locale.ROOT,
                                       "%s: %d %s",
