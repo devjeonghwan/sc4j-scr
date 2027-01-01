@@ -81,14 +81,17 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--name <name>` | name of the local player (default in a LAN game: the name of the selected player ID, or `Guest`) |
 | `--lan` | hosts the map of `--melee` or `--ums` as a LAN game and starts it when the players have joined; excludes `--slot` |
 | `--lan-port <port>` | UDP port of the hosted LAN game (default: 6118) |
-| `--lan-players <count>` | number of human players, the host included, with which the LAN game starts, `1` to `8` (default: 1) |
+| `--lan-players <count>` | number of human players, the host included, with which the LAN game starts, `1` to `8` (default: the players of `--lan-slots` and the host, or 1) |
+| `--lan-slots <name>:<slot>,...` | slots of players of the hosted LAN game by player name, for example `alice:2,bob:1`; a slot is the number of a player slot of the map, counted from `0` without the slots of the map's computers |
 
 A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. If the map cannot be hosted, the port is in use or the room ends before the start of the game, the client ends with the reason and exit code 1.
+
+With `--lan-slots` the host moves every listed player to its slot, in any order of joining, and starts the game when all of them are there. The host lists itself with its own `--name`. The names must be equal to the `--name` of the clients, also in upper and lower case. The last colon of an entry separates the slot, and a name with a comma cannot be listed. A player who is not listed gets a slot that no entry names, and the computers of `--computer` take other slots as well. A moved player keeps its race unless the map fixes the race of the slot. The joining clients need no option for this. In melee, and in a force with random start locations, the game distributes the players over the start locations when it starts, by the random seed. If the map does not have a listed slot, or the slot is closed or holds a computer, the host ends with the reason and exit code 1.
 
 The runtime's `--join <host:port>`, before `--`, joins a LAN game in place of the main menu. A joining client uses `--name`, `--race` (default: `random`) and `--skip-briefing`; the host sets the map, the computer players, the speed and the seed. The address `127.0.0.1` finds a game on the same computer. If other computers join the same game, use the network address of the host's computer on every client instead. A client that joins a game of its own computer in the menus uses a network address of the computer, not `127.0.0.1`. If no game is found at the address within 30 seconds, the join fails or the room ends before the start of the game, the client ends with the reason and exit code 1. Games of Beacon.Link are joined in the menus.
 
 ```powershell
-.\gradlew.bat :run --args="-- --ums <map> --lan --lan-players 2 --name host"
+.\gradlew.bat :run --args="-- --ums <map> --lan --lan-slots host:0,guest:2 --name host"
 .\gradlew.bat :run --args="--join 127.0.0.1:6118 -- --name guest"
 ```
 
@@ -176,7 +179,7 @@ try {
 - `--setting gameFolder=<folder>` names the StarCraft: Remastered installation and permits the clients to read it. `--allow network` permits them to use the network. An install with the folder in its settings, in which the user always allows both, needs neither.
 - `sharedStateHash` of `Game.getStateHash` is equal on every client after the same tick of the same game. `stateHash` also covers state that each client keeps for its own player, such as the marks of selected units, so it differs between the clients after a player selects units.
 - `desyncCount` of `Game.getState` is the number of differences that the game itself detected; it stays 0 while the states of the clients are equal.
-- More clients join in the same way with a larger `--lan-players`. The slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
+- More clients join in the same way with a larger `--lan-players`. Without `--lan-slots` the slots depend on the order in which the players join, so the same seed gives the same game only with the same order.
 - `--lan-port` lets several games run on one computer. The joining clients choose a free port if UDP port 6112 is in use.
 
 ## Tests

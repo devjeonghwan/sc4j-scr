@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -105,7 +106,7 @@ final class HostLaunchTest {
         return new HostLaunch(LocalFile.of(map), usingMapSettings,
                               ScrRaceIds.TERRAN, new int[0],
                               GameSpeed.FASTEST, null,
-                              PORT, players,
+                              PORT, players, Map.of(),
                               null, false);
     }
 
@@ -154,7 +155,7 @@ final class HostLaunchTest {
         LanLobby lobby = this.prepare(new HostLaunch(LocalFile.of(Path.of("melee.scm")), false,
                                                      ScrRaceIds.ZERG, new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.TERRAN},
                                                      GameSpeed.FASTEST, null,
-                                                     PORT, 1,
+                                                     PORT, 1, Map.of(),
                                                      null, false));
 
         Assertions.assertEquals(ScrRaceIds.ZERG, lobby.getRecord(HOST_SLOT).getRace());
@@ -171,7 +172,7 @@ final class HostLaunchTest {
         HostLaunch launch = new HostLaunch(LocalFile.of(Path.of("melee.scm")), false,
                                            ScrRaceIds.ZERG, new int[]{ScrRaceIds.PROTOSS},
                                            GameSpeed.FASTEST, null,
-                                           PORT, 2,
+                                           PORT, 2, Map.of(),
                                            null, false);
         LanLobby lobby = this.prepare(launch);
 
@@ -213,7 +214,7 @@ final class HostLaunchTest {
         LanLobby lobby = this.prepare(new HostLaunch(LocalFile.of(Path.of("melee.scm")), false,
                                                      ScrRaceIds.ZERG, new int[]{ScrRaceIds.PROTOSS},
                                                      GameSpeed.FASTEST, null,
-                                                     PORT, 1,
+                                                     PORT, 1, Map.of(),
                                                      null, false));
 
         Assertions.assertTrue(createLaunch(Path.of("melee.scm"), false, 1).hasPlayers(lobby));

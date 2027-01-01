@@ -725,16 +725,26 @@ public final class GameLobbyScreen extends GlueScreen {
      * Carries out the LAN game of the launch options in the lobby: one setup request per update until the room holds the setup
      * ({@link LanLaunch#prepare}). The host then presses Start once the players of the launch are in the room ({@link HostLaunch#hasPlayers}) and
      * have received the room slots ({@link ScrGameRoom#areSlotsSent}), the races are chosen and no start check refuses. A refusal that stays is
-     * logged once and leaves the lobby to the player.
+     * logged once and leaves the lobby to the player. A listed player that cannot take its slot ends the launch
+     * ({@link HostLaunch#findSlotFailure}).
      *
      * @param client the client in the lobby
      * @param lobby  the lobby, which has reached its lobby state
+     * @throws IllegalStateException if a listed player cannot take its slot
      */
     private void advanceLaunch(@NotNull ScrRoomClient client, @NotNull ScrGameRoom lobby) {
         LanLaunch launch = this.getContext().getLanLaunch();
         int localSlot = lobby.getLocalPlayerSlot();
 
         if (launch == null || localSlot < 0 || localSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS || this.startRequested) {
+            return;
+        }
+
+        String slotFailure = launch instanceof HostLaunch hosted ? hosted.findSlotFailure(lobby) : null;
+
+        if (slotFailure != null) {
+            this.fail(slotFailure);
+
             return;
         }
 

@@ -464,7 +464,7 @@ final class GlueState implements ClientState {
             opened.startLanLaunch(new HostLaunch(map, melee.isUsingMapSettings(),
                                                  race, melee.parseComputerRaces(),
                                                  melee.getSpeed(), melee.findRandomSeed(),
-                                                 host.getPort(), host.getPlayers(),
+                                                 host.getPort(), host.getPlayers(), host.getPlayerSlots(),
                                                  host.findPlayerName(), !melee.isBriefingShown()));
         } else if (melee.isBriefingShown()) {
             opened.openLaunchBriefing(GlueGameRequest.createLaunch(map, melee.getName(), race, melee.getSlot()));

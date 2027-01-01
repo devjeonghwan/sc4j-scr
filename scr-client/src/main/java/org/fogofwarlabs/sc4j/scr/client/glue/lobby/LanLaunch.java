@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +19,10 @@ public abstract class LanLaunch {
     private final @Nullable String playerName;
     private final boolean briefingSkipped;
 
-    private boolean prepared;
+    /**
+     * The room slot index in which the local player held the whole setup, or {@link PlayerSlots#NO_SLOT}.
+     */
+    private int preparedSlot;
 
     /**
      * Creates a {@link LanLaunch} instance.
@@ -32,7 +36,7 @@ public abstract class LanLaunch {
         this.playerName      = playerName;
         this.briefingSkipped = briefingSkipped;
 
-        this.prepared = false;
+        this.preparedSlot = PlayerSlots.NO_SLOT;
     }
 
     /**
@@ -87,18 +91,19 @@ public abstract class LanLaunch {
 
     /**
      * Carries out the setup in the room: each call sends one request of {@link #requestSetup} until the room held the whole setup once. Later
-     * calls send nothing, so the player can change the setup in the lobby.
+     * calls send nothing, so the player can change the setup in the lobby, until the local player is in another slot: a slot keeps its race when
+     * the players change, so the setup is requested again there.
      *
      * @param lobby     the lobby, which has reached its lobby state
      * @param localSlot the room slot index of the local player
-     * @return {@code true} if the room held the whole setup once, {@code false} if a request was sent
+     * @return {@code true} if the room held the whole setup with the local player in this slot, {@code false} if a request was sent
      */
-    final boolean prepare(@NotNull ScrGameRoom lobby, int localSlot) {
-        if (!this.prepared) {
-            this.prepared = this.requestSetup(lobby, localSlot);
+    boolean prepare(@NotNull ScrGameRoom lobby, int localSlot) {
+        if (this.preparedSlot != localSlot) {
+            this.preparedSlot = this.requestSetup(lobby, localSlot) ? localSlot : PlayerSlots.NO_SLOT;
         }
 
-        return this.prepared;
+        return this.preparedSlot == localSlot;
     }
 
     /**

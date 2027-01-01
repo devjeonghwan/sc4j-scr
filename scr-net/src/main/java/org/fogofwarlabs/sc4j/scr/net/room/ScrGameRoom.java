@@ -319,6 +319,12 @@ public interface ScrGameRoom {
     boolean isRaceSelectable(int slot);
 
     /**
+     * @param index the record index
+     * @return {@code true} if the map and the game type give the slot to a player, whoever holds it now, {@code false} otherwise
+     */
+    boolean isPlayerSlot(int index);
+
+    /**
      * Checks whether the host may set a player slot to a computer by the game type and the map ({@link LobbyTable#isComputerSlotAllowed}).
      *
      * @param index the record index
@@ -340,6 +346,14 @@ public interface ScrGameRoom {
      * @return {@code true} if no change of the room slots is pending, {@code false} otherwise
      */
     boolean areSlotsSent();
+
+    /**
+     * Checks whether the host waits for a swap ({@link #swapSlots}), which changes the room slots only when it is executed, or holds a room slot
+     * back from joining players because of a join, a move or a swap.
+     *
+     * @return {@code true} if a swap or a change of a room slot is pending, {@code false} otherwise
+     */
+    boolean hasPendingSlots();
 
 
     /**
