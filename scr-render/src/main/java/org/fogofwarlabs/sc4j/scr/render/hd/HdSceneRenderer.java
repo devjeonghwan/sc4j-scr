@@ -2047,10 +2047,10 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Closes the textures in palette colours when a palette they show changed since they were made: the shown palette without the colour cycles, and
+     * Closes the textures made in palette colours if a palette they show changed since then: the shown palette without the colour cycles, and
      * for the image sheets also the written palette.
      */
-    private void releaseOldPaletteTextures() {
+    private void deleteOldPaletteTextures() {
         ColorTables colors = this.world.getColorTables();
         long shownChange = colors.getFixedShownPaletteChangeCount();
         long change = colors.getPaletteChangeCount();
@@ -2241,7 +2241,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIOException("Invalid selection circle {0}", circleImage);
         }
 
-        this.drawRelationImage(circleImage, 0, circleGroup, worldX, worldY, false);
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
@@ -2259,7 +2259,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * @throws IOException if the image cannot be loaded
      */
     @Override
-    public void drawRelationImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
+    public void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
         this.beginScene();
         this.setTeamColor(this.world.getColorTables().getCircleColor(circleGroup) >>> Byte.SIZE);
         this.drawFrame(imageIndex, frameIndex, MODE_TINT, 0, worldX, worldY, flipped, -1);
@@ -2777,7 +2777,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The HD renderer is closed.");
         }
 
-        this.releaseOldPaletteTextures();
+        this.deleteOldPaletteTextures();
         this.world.beginExternalWorldPass();
 
         this.sceneActive = true;

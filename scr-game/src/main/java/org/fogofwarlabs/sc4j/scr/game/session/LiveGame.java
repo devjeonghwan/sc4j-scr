@@ -413,6 +413,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         return created != null ? created : new NativePauseRule(game.getGameContext().getContextPauses());
     }
 
+
     private final @NotNull MeleeGameSetup setup;
     private final int seed;
     private final int @NotNull [] colors;
@@ -988,9 +989,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tells whether the waiting-for-players dialog's Drop Players may drop a player: whether a person may drop an overdue participant of the
-     * waiting state of the network session ({@link WaitingState#canRequestDrop}). The native waiting dialog's transport allows it
-     * exactly when its countdown reaches {@code 0}; a waiting state with times per participant may allow it while the countdown still runs.
+     * Returns whether the waiting-for-players dialog's Drop Players may drop a player: whether a person may drop an overdue participant of the
+     * waiting state of the network session ({@link WaitingState#canRequestDrop}). The native waiting dialog's transport allows it exactly when its
+     * countdown reaches {@code 0}; a waiting state with times per participant may allow it while the countdown still runs.
      *
      * @return {@code true} if a person may drop an overdue participant, {@code false} otherwise or if the local participant left the network session
      */
@@ -1271,7 +1272,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public void startSession(@NotNull Game game, @NotNull GameSpeed timing) {
         TurnExchange exchange = this.turnExchange;
-        TurnSessionStatus status = this.turnStatus;
         TurnRate turnRate = TurnRate.UNSPECIFIED;
 
         if (exchange == null && this.isNetworkGame()) {
@@ -1327,6 +1327,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         this.updatePauseState();
+
+        TurnSessionStatus status = this.turnStatus;
 
         if (status != null) {
             status.start(game.getEngineGame(), this.createTurnRoster(game.getEngineGame()));
@@ -1847,7 +1849,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Attaches the loop that runs the session game's ticks, which tells whether a tick runs again ({@link ScrSessionLoop#isRerunning()}).
+     * Attaches the loop that runs the session game's ticks and reports whether a tick runs again ({@link ScrSessionLoop#isRerunning()}).
      *
      * @param loop the session's loop
      */

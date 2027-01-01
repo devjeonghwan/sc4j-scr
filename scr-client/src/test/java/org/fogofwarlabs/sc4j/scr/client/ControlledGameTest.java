@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
@@ -90,8 +89,7 @@ final class ControlledGameTest {
             scenario.runFrames(() -> main.session != null && main.isConsoleShown());
 
             if (main.isSinglePlayerPaused()) {
-                scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
-                scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
+                scenario.pressKey(Key.ESCAPE);
             }
 
             scenario.runFrames(() -> requireGameSession(scenario).getSimulation().getTick() == tick);
@@ -245,8 +243,7 @@ final class ControlledGameTest {
             Assertions.assertInstanceOf(GlueScene.class, scenario.getScene());
             Assertions.assertNull(scenario.getStage().findSession(), "the briefing waits for the player");
 
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ENTER, 0));
+            scenario.pressKey(Key.ENTER);
             scenario.runToHeldGame();
             advance(scenario, TICKS);
 

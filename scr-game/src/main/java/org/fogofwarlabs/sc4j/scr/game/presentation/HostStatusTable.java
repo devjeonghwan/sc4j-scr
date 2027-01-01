@@ -98,7 +98,7 @@ public final class HostStatusTable implements SnapshotContributor {
         };
     }
 
-    private static void contributeHash(@NotNull StateHash hash, @NotNull StatusFunction @NotNull [] functions) {
+    private static void contributeFunctionHash(@NotNull StateHash hash, @NotNull StatusFunction @NotNull [] functions) {
         for (StatusFunction function : functions) {
             hash.mix(function.getClassicAddress());
         }
@@ -140,17 +140,6 @@ public final class HostStatusTable implements SnapshotContributor {
     }
 
     /**
-     * Restores the default table.
-     */
-    public void reset() {
-        for (int row = 0; row < ROW_COUNT; row++) {
-            this.unitIds[row]        = getDefaultUnitId(row);
-            this.checkFunctions[row] = getDefaultCheckFunction(row);
-            this.drawFunctions[row]  = getDefaultDrawFunction(row);
-        }
-    }
-
-    /**
      * Returns the unit ID a row holds. The status panel does not read it.
      *
      * @param row the unit type of the row, below {@link #ROW_COUNT}
@@ -171,7 +160,7 @@ public final class HostStatusTable implements SnapshotContributor {
     }
 
     /**
-     * Returns the check function of a row. The status panel does not read it, since it draws the selected unit again in every frame.
+     * Returns the check function of a row. The status panel does not read it.
      *
      * @param row the unit type of the row, below {@link #ROW_COUNT}
      * @return the check function
@@ -212,15 +201,26 @@ public final class HostStatusTable implements SnapshotContributor {
 
 
     /**
-     * Adds the table to the state hash.
+     * Restores the default table.
+     */
+    public void reset() {
+        for (int row = 0; row < ROW_COUNT; row++) {
+            this.unitIds[row]        = getDefaultUnitId(row);
+            this.checkFunctions[row] = getDefaultCheckFunction(row);
+            this.drawFunctions[row]  = getDefaultDrawFunction(row);
+        }
+    }
+
+    /**
+     * Mixes the table into the state hash.
      *
      * @param hash the hash being computed
      */
     public void contributeStateHash(@NotNull StateHash hash) {
         hash.mixArray(this.unitIds);
 
-        contributeHash(hash, this.checkFunctions);
-        contributeHash(hash, this.drawFunctions);
+        contributeFunctionHash(hash, this.checkFunctions);
+        contributeFunctionHash(hash, this.drawFunctions);
     }
 
     /**

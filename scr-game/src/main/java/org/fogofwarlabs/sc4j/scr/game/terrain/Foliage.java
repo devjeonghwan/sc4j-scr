@@ -706,8 +706,8 @@ public final class Foliage {
     }
 
     /**
-     * Mixes the map width, the random state, the grid size, the definitions, the population inputs, the stored cells and the phase into a state
-     * hash.
+     * Mixes the map width, the random state, the grid size, the definitions, the population inputs, the stored cells and the phase into the
+     * state hash.
      *
      * @param hash the hash being computed
      */

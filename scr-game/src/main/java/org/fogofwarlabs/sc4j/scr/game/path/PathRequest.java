@@ -212,7 +212,7 @@ final class PathRequest {
     }
 
     /**
-     * Adds every field written by {@link #writeSnapshot} to the state hash, in the same order.
+     * Mixes every field written by {@link #writeSnapshot} into the state hash, in the same order.
      *
      * @param hash the hash being computed
      */

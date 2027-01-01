@@ -166,9 +166,9 @@ public final class ClassicStormArchives {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the three DWORDs of the head.
+         * Mixes the three DWORDs of the head.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -276,10 +276,10 @@ public final class ClassicStormArchives {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the links and the object bytes after the path buffer, which the header slice of the archive ({@link Slice}) also serves. The path
-         * buffer holds the map's path on the local machine, so only the full pass adds it.
+         * Mixes the links and the object bytes after the path buffer, which the header slice of the archive ({@link Slice}) also serves. The path
+         * buffer holds the map's path on the local machine, so only the full pass mixes it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -424,7 +424,7 @@ public final class ClassicStormArchives {
     }
 
     /**
-     * Tells whether an address lies in one of the list's fixed regions, the constant and the list head, which exist only
+     * Returns whether an address lies in one of the list's fixed regions, the constant and the list head, which exist only
      * with the list.
      *
      * @param address a classic address

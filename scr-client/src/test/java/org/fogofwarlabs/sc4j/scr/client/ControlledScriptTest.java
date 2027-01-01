@@ -111,7 +111,9 @@ final class ControlledScriptTest {
     }
 
     private void startGame(@NotNull Path directory) throws Exception {
-        this.open(directory, Map.of("ums", GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString(), "skip-briefing", true, "renderer", "sd"));
+        String map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toString();
+
+        this.open(directory, Map.of("ums", map, "skip-briefing", true, "renderer", "sd"));
 
         this.scenario.runToHeldGame();
         this.scenario.advance(TICKS);
@@ -206,8 +208,7 @@ final class ControlledScriptTest {
     void an_address_without_memory_and_a_wrong_argument_are_errors_of_the_script(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
-        Assertions.assertEquals("[\"eudFailure\",0]",
-                                this.evaluate("(() => { try { memory.read(0); } catch (error) { return [error.code, error.address]; } })()"));
+        Assertions.assertEquals("[\"eudFailure\",0]", this.evaluateRefusal("memory.read(0)"));
 
         for (String call : List.of("memory.read(-1)", "memory.read(0.5)", "memory.read(0xFFFFFFFE)", "memory.readBytes(0x57F23C, 1048577)",
                                    "memory.find([], 0, 10)", "memory.find([256], 0, 10)", "view.toMap(NaN, 0)", "view.centerOn(1e39, 0)",

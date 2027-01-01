@@ -63,15 +63,10 @@ public final class InterfaceText {
      */
     public static final int LINE_GAP = 3;
     /**
-     * The colours of the game's text colour codes for text without a game ({@link InterfaceFont#getCodeColor}). A game's text takes the colours of
-     * its {@link ColorTables}.
+     * The colours of the game's text colour codes for text without a game ({@link InterfaceFont#getCodeColor}). The text of a game is drawn
+     * in the colours of its {@link ColorTables}.
      */
     public static final int @NotNull [] GAME_CODE_COLORS = createGameCodeColors();
-
-    /**
-     * The code whose colour a code outside a colour table takes.
-     */
-    private static final int DEFAULT_COLOR_CODE = 2;
 
     /**
      * The formats that run the measuring pass.
@@ -198,14 +193,14 @@ public final class InterfaceText {
     }
 
     /**
-     * Returns the colour of a text colour code; a code outside the table takes the colour of code {@value #DEFAULT_COLOR_CODE}.
+     * Returns the colour of a text colour code; a code outside the table has the colour of code {@code 2}.
      *
      * @param codeColors the packed colours by code ({@code 32} entries)
      * @param code       the code byte
      * @return the packed {@code 0xRRGGBBAA} colour
      */
     public static int getCodeColor(int @NotNull [] codeColors, int code) {
-        return codeColors[code >= 0 && code < codeColors.length ? code : DEFAULT_COLOR_CODE];
+        return codeColors[code >= 0 && code < codeColors.length ? code : InterfaceFont.DEFAULT_COLOR_CODE];
     }
 
     /**

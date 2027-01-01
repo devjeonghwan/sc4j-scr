@@ -312,8 +312,7 @@ public final class MapStringSection {
     }
 
     /**
-     * Computes the hash of the section bytes, as EUD writes left them, with {@link Arrays#hashCode(byte[])}; the registered strings
-     * stay out.
+     * Computes the hash of the section bytes, as EUD writes left them, with {@link Arrays#hashCode(byte[])}; the registered strings stay out.
      *
      * @return the hash of the section bytes
      */

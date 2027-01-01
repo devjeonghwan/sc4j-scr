@@ -1097,7 +1097,7 @@ public final class CreepField {
 
     /**
      * Writes the shared creep state into a state snapshot: the removal retry countdown and the initialization state, the values
-     * {@link #contributeStateHash} folds.
+     * {@link #contributeStateHash} mixes.
      *
      * @param writer the writer of the snapshot
      */

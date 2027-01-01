@@ -356,7 +356,7 @@ final class UnitSelectionTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_index() {
+    void contribute_state_hash_should_leave_out_the_local_player_index() {
         UnitPool pool = createPool(UNIT_CAPACITY);
 
         Assertions.assertEquals(StateHashTestUtils.compute(new UnitSelection(pool, false, 0, PLAYER)::contributeStateHash, StateScope.MACHINE),
@@ -364,7 +364,7 @@ final class UnitSelectionTest {
     }
 
     @Test
-    void compute_state_hash_should_mix_the_production_statistics_in_the_full_pass_only() {
+    void contribute_state_hash_should_mix_the_production_statistics_in_the_full_pass_only() {
         UnitSelection selection = new UnitSelection(createPool(UNIT_CAPACITY), true, TEAM_SIZE, PLAYER);
         ProductionStatistics statistics = new ProductionStatistics(true, new int[ProductionStatistics.VALUE_COUNT],
                                                                    new float[ProductionStatistics.VALUE_COUNT]);

@@ -421,7 +421,7 @@ final class LanTurnTransportTest {
         Assertions.assertFalse(transport.isWaiting());
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
 
-        // A time that something clears again and again never opens the dialog.
+        // Each clear starts the delay again.
         this.now += WAIT_DELAY_MILLISECONDS;
         transport.clear();
         this.now += WAIT_DELAY_MILLISECONDS - 1;

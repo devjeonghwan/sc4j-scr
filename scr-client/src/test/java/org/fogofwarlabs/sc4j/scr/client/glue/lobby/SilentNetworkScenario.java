@@ -121,7 +121,7 @@ final class SilentNetworkScenario implements NetworkProvider {
     }
 
     /**
-     * Lets another program hold a port.
+     * Marks a port as held by another program: {@link #openGameSocket} fails for it.
      *
      * @param port the port
      */

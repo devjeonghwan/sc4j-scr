@@ -127,10 +127,6 @@ public final class MinimapImage {
      * The renderer's dot border colour: opaque black.
      */
     private static final int DOT_BORDER = 0xFF000000;
-    /**
-     * The colour of preview dots of other owners.
-     */
-    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
      * Weighted pixels of sampler {@code 2}: the pixel and weight pairs of the sampled minitile.
@@ -148,6 +144,10 @@ public final class MinimapImage {
     private static final @NotNull NearestColor RESOURCE_COLOR = NearestColor.CYAN;
     private static final @NotNull NearestColor ALLY_COLOR = NearestColor.YELLOW;
     private static final @NotNull NearestColor ENEMY_COLOR = NearestColor.RED;
+    /**
+     * The colour of preview dots of other owners.
+     */
+    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
      * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
@@ -330,10 +330,10 @@ public final class MinimapImage {
             image.fogLayer = fog;
         } else if (sameCanvas && previous.terrainLayer != null && previous.terrainAssets == assets) {
             // Tab hides the terrain layers without dropping them.
-            image.terrainLayer    = previous.terrainLayer;
-            image.baseTiles       = previous.baseTiles;
-            image.liveTiles       = previous.liveTiles;
-            image.terrainAssets   = previous.terrainAssets;
+            image.terrainLayer  = previous.terrainLayer;
+            image.baseTiles     = previous.baseTiles;
+            image.liveTiles     = previous.liveTiles;
+            image.terrainAssets = previous.terrainAssets;
 
             image.terrainPalette       = previous.terrainPalette;
             image.terrainPaletteChange = previous.terrainPaletteChange;
@@ -557,6 +557,7 @@ public final class MinimapImage {
         rgba[offset + OverlayPass.RGBA_BLUE]  = (byte) color;
         rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) (color >>> ALPHA_SHIFT);
     }
+
 
     private final int mapWidth;
     private final int mapHeight;
@@ -1190,7 +1191,7 @@ public final class MinimapImage {
             int dotColor;
 
             if (localBlock) {
-                // The local player's own units: nearest RGB(0,227,43); a blinking unit takes its blink colour in the on phase.
+                // The local player's own units; a blinking unit takes its blink colour in the on phase.
                 dotColor = this.ownUnitColor;
 
                 int[] blink = this.blinks.get(index);
@@ -1205,7 +1206,7 @@ public final class MinimapImage {
                     }
                 }
             } else if (owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS && (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
-                // Neutral mineral fields and geysers: nearest RGB(0,255,255).
+                // Neutral mineral fields and geysers.
                 dotColor = this.resourceColor;
             } else {
                 if (!ownerColorKnown) {

@@ -575,7 +575,7 @@ public final class UnitMovement {
         }
 
         /**
-         * Adds the context to the state hash: the controls, then each prospective value after whether it is established, in declaration
+         * Mixes the context into the state hash: the controls, then each prospective value after whether it is established, in declaration
          * order, then the script state the avoidance prediction retains ({@link IscriptMotionPrediction#contributeStateHash}).
          *
          * @param hash the hash being computed

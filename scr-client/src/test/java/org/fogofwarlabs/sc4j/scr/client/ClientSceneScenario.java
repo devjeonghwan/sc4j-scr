@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -60,12 +61,15 @@ final class ClientSceneScenario implements AutoCloseable {
     private static final int LOADING_FRAME_LIMIT = 1500;
 
     /**
+     * The dialog path of a menu screen without a dialog, and the folder of its palette.
+     */
+    private static final @NotNull String NO_DIALOG = "";
+    private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
+    /**
      * Asks for a game as it opens.
      */
     private static final class StartScreen extends GlueScreen {
-        private static final @NotNull String NO_DIALOG = "";
-        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
-
         private final @NotNull GlueGameRequest request;
 
         private StartScreen(@NotNull GlueGameRequest request) {
@@ -88,9 +92,6 @@ final class ClientSceneScenario implements AutoCloseable {
      * Sets the room client of the menus as it opens.
      */
     private static final class RoomScreen extends GlueScreen {
-        private static final @NotNull String NO_DIALOG = "";
-        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
-
         private final @NotNull ScrRoomClient client;
 
         private RoomScreen(@NotNull ScrRoomClient client) {
@@ -323,6 +324,16 @@ final class ClientSceneScenario implements AutoCloseable {
         }
 
         Assertions.fail("The condition did not hold within " + LOADING_FRAME_LIMIT + " frames.");
+    }
+
+    /**
+     * Presses and releases a key without modifiers.
+     *
+     * @param key the key
+     */
+    void pressKey(@NotNull Key key) {
+        this.client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, 0));
+        this.client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
     }
 
     /**

@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
- * The status of a network game whose turn steps a {@link LiveGame} exchanges over a turn stream ({@link LiveGame#attachNetwork}). It has a roster
- * from the start of the session on ({@link #start}).
+ * Reports the status of a network game whose turn steps a {@link LiveGame} exchanges over a turn stream ({@link LiveGame#attachNetwork}). It has
+ * a roster from the start of the session on ({@link #start}).
  * <p>
  * The departures are those of the transport, each reported once to the listener of the status ({@link #takeDepartures}). A local participant that
  * left the turn stream with the drop reason ({@link LiveGame#DROP_REASON}) was cut off from the others, and its departure is a
@@ -24,11 +24,11 @@ final class TurnSessionStatus implements SessionStatus {
     private final @NotNull IntSupplier turnsInTransit;
 
     private @Nullable Game game;
-    private @Nullable DepartureLog departures;
     private @Nullable SessionRoster roster;
+    private @Nullable DepartureLog departures;
 
     /**
-     * Creates a {@link TurnSessionStatus} instance of a session that did not start.
+     * Creates a {@link TurnSessionStatus} instance of a session that has not started.
      *
      * @param transport      the turn stream
      * @param listener       the listener of the departures, this machine's included
@@ -40,8 +40,8 @@ final class TurnSessionStatus implements SessionStatus {
         this.turnsInTransit = turnsInTransit;
 
         this.game       = null;
-        this.departures = null;
         this.roster     = null;
+        this.departures = null;
     }
 
     /**
@@ -113,8 +113,8 @@ final class TurnSessionStatus implements SessionStatus {
      */
     void start(@NotNull Game game, @NotNull SessionRoster roster) {
         this.game       = game;
-        this.departures = new DepartureLog(roster, null, this.listener);
         this.roster     = roster;
+        this.departures = new DepartureLog(roster, null, this.listener);
     }
 
     /**

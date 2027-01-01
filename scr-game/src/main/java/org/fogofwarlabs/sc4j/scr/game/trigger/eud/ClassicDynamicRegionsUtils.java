@@ -227,9 +227,9 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the DWORD.
+         * Mixes the DWORD.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -388,7 +388,7 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
+         * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
          * emulation's own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
          *
          * @return {@code true} if the region is emulation storage, {@code false} otherwise; always {@code true} for an unbound buffer
@@ -444,7 +444,7 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
+         * Returns whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
          * and a range read give what the byte reads give.
          *
          * @return {@code true} if the region's bytes are plain memory, {@code false} otherwise; always {@code true} for the string section
@@ -550,9 +550,9 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the hash of the section bytes, which the snapshot of the map string section holds. It is computed again only after a write changed a
+         * Mixes the hash of the section bytes, which the snapshot of the map string section holds. It is computed again only after a write changed a
          * byte ({@link #getChangeCount()}).
          *
          * @param hash  the hash being computed
@@ -582,7 +582,7 @@ public final class ClassicDynamicRegionsUtils {
     }
 
     /**
-     * Tells whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
+     * Returns whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
      * links in.
      *
      * @param region a region

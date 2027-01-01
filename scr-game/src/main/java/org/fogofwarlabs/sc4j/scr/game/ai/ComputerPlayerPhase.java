@@ -3202,8 +3202,8 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Mixes the scheduler counters and the regional strengths into the state hash, for a game with computer players then the state of the
-     * regions, the terrain, the scripts, the military, the players and the towns, and in every game the record of every unit that has one.
+     * Mixes the scheduler counters, the regional strengths and the computer record of every unit that has one into the state hash. A game with
+     * computer players also mixes the state of the regions, the terrain, the scripts, the military, the players and the towns.
      *
      * @param hash the hash being computed
      */

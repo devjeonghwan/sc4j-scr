@@ -639,11 +639,11 @@ public final class WorldSceneExtraction {
 
     /**
      * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in the colour of its circle group: a solid
-     * selection circle through the circle backend, every other image through relation drawing with its current frame and horizontal flip.
+     * selection circle through the circle backend, every other image as a circle group image with its current frame and horizontal flip.
      *
      * @param scene    the scene backend
      * @param sprite   the image's sprite
-     * @param image    the relation image
+     * @param image    the image
      * @param warnings the receiver of asset warnings
      */
     private void drawSelectionCircle(@NotNull SceneRenderer scene,
@@ -659,12 +659,12 @@ public final class WorldSceneExtraction {
             if (((imageType - ImageIds.SELECTION_CIRCLE_22PIXELS) & WORD_MASK) < SOLID_CIRCLE_IMAGES) {
                 scene.drawSelectionCircle(imageType, circleGroup, imageX, imageY);
             } else {
-                scene.drawRelationImage(imageType,
-                                        image.getDrawnFrameIndex(),
-                                        circleGroup,
-                                        imageX,
-                                        imageY,
-                                        (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0);
+                scene.drawCircleGroupImage(imageType,
+                                           image.getDrawnFrameIndex(),
+                                           circleGroup,
+                                           imageX,
+                                           imageY,
+                                           (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0);
             }
         } catch (IOException exception) {
             warnings.accept("Selection circle image " + imageType + ": " + exception.getMessage());

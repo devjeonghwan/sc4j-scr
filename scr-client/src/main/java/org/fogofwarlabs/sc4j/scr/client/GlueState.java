@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
@@ -36,8 +35,6 @@ import java.util.function.Predicate;
  * Keeps menu resources, resume state and staged start failures across client games.
  */
 final class GlueState implements ClientState {
-    private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
-
     /**
      * The network text key of the replay-load error.
      */
@@ -67,6 +64,7 @@ final class GlueState implements ClientState {
 
     private final @NotNull ClientOptions options;
     private final @NotNull GraphicsSelection selection;
+
     /**
      * The real-time lighting that the client applied last.
      */
@@ -94,8 +92,9 @@ final class GlueState implements ClientState {
      * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
     GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-        this.options    = options;
-        this.selection  = selection;
+        this.options   = options;
+        this.selection = selection;
+
         this.hdLighting = options.isHdLighting();
 
         this.settings     = new GlueSettings(options.getOptionStore());

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
@@ -81,18 +80,11 @@ public final class ScrRoomRules implements RoomRules {
         return this.table;
     }
 
-    /**
-     * @return the title of the room's map, or an empty text for none
-     */
-    public @NotNull String getMapTitle() {
-        return this.mapTitle;
-    }
-
 
     /**
-     * Checks a change that a member asks for, or the join of a member. A host change ({@link RoomChange#isHostChange()}) of another member than the
-     * host is refused by the lobby before the rules see it. A refused join refuses a guest as if the room were full; if it is the join of the
-     * host, the room is not opened. A leave is not checked.
+     * Checks a change that a member asks for, or the join of a member. The lobby refuses a host change ({@link RoomChange#isHostChange()}) of
+     * another member than the host without a call of the rules. A guest whose join is refused is refused as if the room were full; if the join of
+     * the host is refused, the room is not opened. A leave is not checked.
      * <p>
      * Allows a join by the engine's default check, any other change when the lobby table of the room applies it.
      *
@@ -111,11 +103,15 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, or
-     * into a swap of two slots ({@link RoomChange#swapSlots}). The host keeps the resulting room without another check and announces it.
+     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, a
+     * swap of two slots ({@link RoomChange#swapSlots}), or a map change with the slots and capacity of the new map ({@link RoomState#withSlots},
+     * {@link RoomState#withCapacity}). The rules may combine changes; the host keeps the resulting room without another check and announces it.
      * <p>
-     * Applies the change to the lobby table of the room and brings the room to the changed table. A join is refused as in {@link #allows} if the
-     * native placement finds no slot.
+     * A join whose resulting room is {@code null} or lacks the joining member is refused as in {@link #allows}; a leave whose resulting room is
+     * {@code null} or still has the leaving member is applied as it is ({@link RoomChange#apply}).
+     * <p>
+     * Applies the change to the lobby table of the room and the changed table to the room ({@link ScrRoomTable#applyTable}). The resulting room
+     * of a join is {@code null} if the native placement finds no slot.
      *
      * @param room   the room
      * @param member the member that asks, or the joining or leaving member of a join or leave

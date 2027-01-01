@@ -671,9 +671,9 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Mixes the state of the context that the bullets and their pool do not hash into a state hash: whether the lists are initialized, the
-         * active list, the previous spinning launch, and the previous link and units of every bullet. The sprite of a bullet mixes only whether the
-         * bullet has one, as the sprite pool is machine state.
+         * Mixes into the state hash the state of the context that the bullets and their pool do not hash: whether the lists are initialized, the
+         * active list, the previous spinning launch, and the previous link and units of every bullet. The sprite pool is machine state, so of a
+         * bullet's sprite only its presence is mixed.
          *
          * @param hash the hash being computed
          */

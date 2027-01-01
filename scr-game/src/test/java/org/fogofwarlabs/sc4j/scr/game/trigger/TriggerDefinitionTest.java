@@ -32,7 +32,7 @@ final class TriggerDefinitionTest {
     }
 
     @Test
-    void compute_state_hash_should_match_a_fresh_decode_of_the_same_record() {
+    void contribute_state_hash_should_match_a_fresh_decode_of_the_same_record() {
         Random random = new Random(SEED);
 
         for (int round = 0; round < RECORD_COUNT; round++) {
@@ -58,7 +58,7 @@ final class TriggerDefinitionTest {
     }
 
     @Test
-    void compute_state_hash_should_ignore_the_started_bit_of_the_actions() {
+    void contribute_state_hash_should_ignore_the_started_bit_of_the_actions() {
         byte[] record = createRandomRecord(new Random(SEED));
         TriggerDefinition definition = TriggerRecordCodec.decodeDefinition(record, 0);
         TriggerDefinition started = decodeWithFirstActionFlag(record, TriggerFlags.ACTION_STARTED);

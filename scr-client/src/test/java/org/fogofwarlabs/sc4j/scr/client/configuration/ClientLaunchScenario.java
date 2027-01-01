@@ -21,8 +21,9 @@ import java.util.Map;
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
  * the launch request, its {@code --input-script <file>} the launch request's input script, its {@code --control <port>} opens a
- * control port and its {@code --hidden} hides the window; the other arguments are read against the launch options schema and its aliases
- * ({@link ScrLaunchOptions#SCHEMA}, {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of saved option values.
+ * control port, its {@code --join <address>} joins a LAN game and its {@code --hidden} hides the window; the other arguments are read against the
+ * launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA}, {@link ScrLaunchOptions#ALIASES}). The run's options come from a store
+ * of saved option values.
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
@@ -96,6 +97,8 @@ public final class ClientLaunchScenario {
     /**
      * Removes an option and its value from the arguments.
      *
+     * @param arguments the arguments, without the option afterwards
+     * @param option    the option
      * @return the value, or {@code null} if the option is not given
      */
     private static @Nullable String takeOption(@NotNull List<@NotNull String> arguments, @NotNull String option) {

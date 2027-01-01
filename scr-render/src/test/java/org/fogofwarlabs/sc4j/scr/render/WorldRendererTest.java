@@ -215,6 +215,7 @@ final class WorldRendererTest {
                 byte[] written = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
 
                 Assertions.assertNotNull(loaded);
+                Assertions.assertNotNull(terrain);
                 Assertions.assertNotNull(written);
                 Assertions.assertEquals(LittleEndianUtils.readInt32(loaded, shownEntry), LittleEndianUtils.readInt32(written, shownEntry));
                 Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(written, playerEntry) & RGB_MASK);

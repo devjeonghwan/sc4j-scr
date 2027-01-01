@@ -737,7 +737,7 @@ public final class PathObstacleCollector {
     }
 
     /**
-     * Adds the collection state to the state hash.
+     * Mixes the collection state into the state hash.
      *
      * @param hash the hash being computed
      */

@@ -812,7 +812,7 @@ public final class ComputerTerrain {
     }
 
     /**
-     * Includes the retained chokes and the last search status in the state hash.
+     * Mixes the retained chokes and the last search status into the state hash.
      *
      * @param hash the hash being computed
      */

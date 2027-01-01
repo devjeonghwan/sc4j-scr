@@ -208,6 +208,7 @@ final class RemasteredWaitTest {
         } while (context.getCycleCountdown() != ScrTriggerContext.CYCLE_COUNTDOWN_RELOAD);
     }
 
+
     @ParameterizedTest
     @EnumSource(MemoryLayout.class)
     void wait_actions_write_block_clear_and_write_again(@NotNull MemoryLayout layout) {

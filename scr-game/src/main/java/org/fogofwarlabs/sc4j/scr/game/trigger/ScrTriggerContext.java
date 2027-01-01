@@ -449,7 +449,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private abstract static class StateHashPart {
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -475,7 +475,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
          * Creates a {@link SingleStateHashPart} instance.
          *
          * @param name   the name of the entry in a breakdown
-         * @param values the operation that adds the values of the part to a state hash
+         * @param values the operation that mixes the values of the part into a state hash
          */
         private SingleStateHashPart(@NotNull String name, @NotNull Consumer<@NotNull StateHash> values) {
             this.name   = name;
@@ -483,7 +483,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -509,7 +509,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final class RecordsStateHashPart extends StateHashPart {
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -552,7 +552,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final class EmulationStateHashPart extends StateHashPart {
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -604,7 +604,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final class EmptyTriggerStateHashPart extends StateHashPart {
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -637,7 +637,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     private final class RemasteredMemoryStateHashPart extends StateHashPart {
         /**
-         * Adds the part to the state hash, as the pass of a scope holds it.
+         * Mixes the part into the state hash, as the pass of a scope holds it.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -972,7 +972,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game and colours that nothing draws with.
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game and new colour tables.
      *
      * @param memoryLayout the memory layout of the program whose memory a player index past player {@code 7} reaches
      */
@@ -3529,14 +3529,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the retained scheduling, evaluation, map trigger and EUD state, the state of the EUD emulation, the fallback record of the classic
-     * trigger walk and the changed memory of the program to the state hash, one part after the other in the order of the parts of
+     * Mixes the retained scheduling, evaluation, map trigger and EUD state, the state of the EUD emulation, the fallback record of the classic
+     * trigger walk and the changed memory of the program into the state hash, one part after the other in the order of the parts of
      * {@link #contributeStateHashParts}.
      * <p>
      * The state of the classic address space that each machine fills from its own local player or game information is machine state, which only the
-     * full pass adds ({@link ClassicAddressSpace#contributeStateHash}).
+     * full pass mixes ({@link ClassicAddressSpace#contributeStateHash}).
      * <p>
-     * No pass adds the state that follows the local player or the playback: the local player, the replay observation, the multiplayer session flag,
+     * No pass mixes the state that follows the local player or the playback: the local player, the replay observation, the multiplayer session flag,
      * which a network game sets and its replay playback clears, the victory countdown, the outcome display and the pending Center View. Every pass
      * also leaves out the wait frame duration and the instruction limit, which the caller of an update supplies, the pass flag, which is
      * {@code false} between updates, the pause request, which an update takes, and the countdown display, which is presentation.
@@ -3568,7 +3568,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the countdowns to the state hash.
+     * Mixes the countdowns into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3582,7 +3582,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the leaderboard state to the state hash.
+     * Mixes the leaderboard state into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3599,7 +3599,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the evaluation state to the state hash.
+     * Mixes the evaluation state into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3626,7 +3626,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the bound players and the record counts of their lists to the state hash.
+     * Mixes the bound players and the record counts of their lists into the state hash.
      *
      * @param hash the hash being computed
      * @throws NullPointerException if the bound trigger players have no record lists
@@ -3652,7 +3652,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the running records of one trigger player to the state hash.
+     * Mixes the running records of one trigger player into the state hash.
      *
      * @param hash   the hash being computed
      * @param player the trigger player
@@ -3670,7 +3670,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the evaluation controls, the count cache, the current record and the waits to the state hash.
+     * Mixes the evaluation controls, the count cache, the current record and the waits into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3711,7 +3711,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the switches, mission objectives, next scenario and unit properties to the state hash.
+     * Mixes the switches, mission objectives, next scenario and unit properties into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3731,7 +3731,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the locations to the state hash.
+     * Mixes the locations into the state hash.
      *
      * @param hash the hash being computed
      */
@@ -3750,7 +3750,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the extended Deaths mode and the EUD failure state to the state hash.
+     * Mixes the extended Deaths mode and the EUD failure state into the state hash.
      *
      * @param hash the hash being computed
      */

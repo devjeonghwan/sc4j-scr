@@ -351,7 +351,7 @@ final class ScrTriggerContextSystemTest {
     }
 
     @Test
-    void compute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
+    void contribute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createWormStarter(gameData).start();
             ScrTriggerContext context = requireContext(runtime);

@@ -486,7 +486,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
             throw Exceptions.newIOException("Invalid selection circle {0}", circleImage);
         }
 
-        this.drawRelationImage(circleImage, 0, circleGroup, worldX, worldY, false);
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
@@ -502,7 +502,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * @throws IOException if the image cannot be loaded
      */
     @Override
-    public void drawRelationImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
+    public void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
         ClassicFrame frame = this.renderer.decodeImageFrame(imageIndex, frameIndex);
 
         if (frame == null) {
@@ -534,12 +534,11 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
             this.shapeTextures.putTexture(key, texture);
         }
 
-        // Records the image's palette index like any SD image; remaps, shadows and cloak refraction drawn over it later read it.
         float left = worldX - (flipped ? width - width / RenderAssets.HALF_DIVISOR : width / RenderAssets.HALF_DIVISOR);
         float top = worldY - height / RenderAssets.HALF_DIVISOR;
-
         ColorTables colors = this.renderer.getColorTables();
 
+        // Records the image's palette index like any SD image; remaps, shadows and cloak refraction drawn over it later read it.
         this.overlay.begin(false);
         this.overlay.drawTexture(texture, left, top, width, height, colors.getCircleColor(circleGroup) >>> Byte.SIZE,
                                  colors.getCirclePaletteIndex(circleGroup));

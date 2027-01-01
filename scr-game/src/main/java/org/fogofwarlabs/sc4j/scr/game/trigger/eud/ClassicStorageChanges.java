@@ -59,7 +59,7 @@ public final class ClassicStorageChanges implements SnapshotContributor {
     }
 
     /**
-     * Adds the storage, which {@link #writeSnapshot} writes, to the state hash: the hash of its bytes, computed again only after a write or a
+     * Mixes the storage, which {@link #writeSnapshot} writes, into the state hash: the hash of its bytes, computed again only after a write or a
      * snapshot read.
      *
      * @param hash the hash being computed

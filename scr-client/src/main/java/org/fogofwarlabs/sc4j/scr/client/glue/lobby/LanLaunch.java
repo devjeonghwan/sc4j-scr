@@ -44,16 +44,16 @@ public abstract class LanLaunch {
     }
 
     /**
+     * @return the screen that carries out the launch
+     */
+    public abstract GlueNavigator.@NotNull Destination getScreen();
+
+    /**
      * @return {@code true} if the ready room reports the local player ready as soon as the briefing is open, {@code false} if the player does
      */
     boolean isBriefingSkipped() {
         return this.briefingSkipped;
     }
-
-    /**
-     * @return the screen that carries out the launch
-     */
-    public abstract GlueNavigator.@NotNull Destination getScreen();
 
     /**
      * Formats the message of a launch that failed.

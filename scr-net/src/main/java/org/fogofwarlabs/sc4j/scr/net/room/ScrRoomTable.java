@@ -114,12 +114,24 @@ public final class ScrRoomTable {
     }
 
     /**
-     * Brings a room to a lobby table: each slot no member holds takes the state of its record, each player slot the faction and color of its
-     * record, and the room's capacity becomes the number of its open and held slots, at least {@code 1}.
+     * Returns the race byte of the faction that a request names.
+     *
+     * @param faction the faction, or {@code null} for Random
+     * @return the faction's race, or {@link ScrRaceIds#RANDOM} for none
+     */
+    public static int getRace(@Nullable Faction faction) {
+        int race = faction == null ? -1 : ScrRaces.getTypes().indexOf(faction);
+
+        return race < 0 ? ScrRaceIds.RANDOM : race;
+    }
+
+    /**
+     * Applies a lobby table to a room: each slot no member holds gets the state of its record, each player slot the faction and color of its
+     * record, and the room the number of its open and held slots as capacity, at least {@code 1}.
      *
      * @param room  the room, whose members hold the slots that the records of the table name
      * @param table the lobby table
-     * @return the room as the table has it
+     * @return the changed room
      */
     static @NotNull RoomState applyTable(@NotNull RoomState room, @NotNull LobbyTable table) {
         List<RoomSlot> slots = new ArrayList<>(room.getSlots());
@@ -155,18 +167,6 @@ public final class ScrRoomTable {
         }
 
         return Math.max(1, places);
-    }
-
-    /**
-     * Gives the race byte a request names by a faction.
-     *
-     * @param faction the faction, or {@code null} for Random
-     * @return the faction's race, or {@link ScrRaceIds#RANDOM} for none
-     */
-    public static int getRace(@Nullable Faction faction) {
-        int race = faction == null ? -1 : ScrRaces.getTypes().indexOf(faction);
-
-        return race < 0 ? ScrRaceIds.RANDOM : race;
     }
 
 

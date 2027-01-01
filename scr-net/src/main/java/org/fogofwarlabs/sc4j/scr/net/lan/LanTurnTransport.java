@@ -50,8 +50,8 @@ import java.util.List;
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
- * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns. A game that takes no
- * turns for its own reason ends the wait ({@link #clear()}), so the time without receives does not count.
+ * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns. A game that does
+ * not advance ends the wait ({@link #clear()}), so the time without receives does not count.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.

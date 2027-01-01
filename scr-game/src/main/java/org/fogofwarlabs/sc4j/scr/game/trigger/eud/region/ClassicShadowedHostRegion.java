@@ -119,9 +119,9 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds whether a write shadowed the host DWORD. The shadow starts from the host DWORD, the local player, so only the full pass adds it.
+     * Mixes whether a write shadowed the host DWORD. The shadow starts from the host DWORD, the local player, so only the full pass mixes the shadow.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one

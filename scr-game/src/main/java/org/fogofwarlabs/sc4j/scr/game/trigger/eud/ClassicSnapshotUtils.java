@@ -118,7 +118,7 @@ public final class ClassicSnapshotUtils {
     }
 
     /**
-     * Adds the shadows whose flags are set, as {@link #writeShadows} writes them, to the state hash: the index and value of each, then their
+     * Mixes the shadows whose flags are set, as {@link #writeShadows} writes them, into the state hash: the index and value of each, then their
      * count.
      *
      * @param hash   the hash being computed
@@ -140,7 +140,7 @@ public final class ClassicSnapshotUtils {
     }
 
     /**
-     * Adds the nonzero values of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, int[])} writes them, to the state hash:
+     * Mixes the nonzero values of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, int[])} writes them, into the state hash:
      * the index and value of each, then their count.
      *
      * @param hash   the hash being computed
@@ -161,7 +161,7 @@ public final class ClassicSnapshotUtils {
     }
 
     /**
-     * Adds the nonzero bytes of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, byte[])} writes them, to the state hash:
+     * Mixes the nonzero bytes of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, byte[])} writes them, into the state hash:
      * the index and byte of each, then their count.
      *
      * @param hash   the hash being computed

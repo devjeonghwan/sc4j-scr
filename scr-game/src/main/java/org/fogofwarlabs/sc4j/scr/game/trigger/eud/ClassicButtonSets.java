@@ -208,9 +208,9 @@ public final class ClassicButtonSets {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the table bytes ({@link ClassicStorageChanges#contributeStateHash}) and whether a write marked the table for commit.
+         * Mixes the table bytes ({@link ClassicStorageChanges#contributeStateHash}) and whether a write marked the table for commit.
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -307,9 +307,9 @@ public final class ClassicButtonSets {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the array bytes ({@link ClassicStorageChanges#contributeStateHash}).
+         * Mixes the array bytes ({@link ClassicStorageChanges#contributeStateHash}).
          *
          * @param hash  the hash being computed
          * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one

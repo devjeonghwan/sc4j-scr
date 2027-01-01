@@ -2853,7 +2853,7 @@ public final class UnitPool {
     }
 
     /**
-     * Mixes the state of the pool that the engine unit pool does not hash into a state hash: the native capacity, the owner lists, the creation
+     * Mixes into the state hash the state of the pool that the engine unit pool does not hash: the native capacity, the owner lists, the creation
      * lists with their grounded, hidden and dead heads and tails, the creation tags, and whether every unit has a sprite and a psi field sprite,
      * whose links are of the machine's scope ({@link UnitObjectLinks}). The slots, their columns, allocation flags, generations and the free list
      * are the engine unit pool, which the engine game hashes.

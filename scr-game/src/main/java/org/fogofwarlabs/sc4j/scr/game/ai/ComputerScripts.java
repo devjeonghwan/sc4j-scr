@@ -605,8 +605,7 @@ final class ComputerScripts {
     }
 
     /**
-     * Runs the opcodes of a record until one stops it for this frame. A script can jump back without a wait. Before each opcode the method tests
-     * whether the end of the tick was requested.
+     * Runs the opcodes of a record until one stops it for this frame, and tests before each opcode whether the end of the tick was requested.
      *
      * @throws UnsupportedOperationException  if the record owner is outside the playable player slots or an opcode has no instruction
      * @throws StalledComputerScriptException if the end of the running tick was requested
@@ -2962,7 +2961,7 @@ final class ComputerScripts {
     }
 
     /**
-     * Includes the record pool and the shared return address in the state hash.
+     * Mixes the record pool and the shared return address into the state hash.
      *
      * @param hash the hash being computed
      */

@@ -82,7 +82,7 @@ final class ClientCameraTest {
     /**
      * Window sizes with a fractional scale to the game screen.
      */
-    private static final int[][] INEXACT_WINDOWS = {{1280, 800}, {1366, 768}, {1920, 1080}};
+    private static final int @NotNull [] @NotNull [] INEXACT_WINDOWS = {{1280, 800}, {1366, 768}, {1920, 1080}};
     private static final int GAME_COLUMNS = 640;
     private static final int GAME_ROWS = 480;
     private static final float GAME_PIXEL_ZOOM = 2.3f;

@@ -30,8 +30,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Verifies that a hosted LAN game of the launch options asks its melee room for the local race and the computer slots once, waits for its human
- * players, fails with the reason if its game cannot be hosted, and hosts the game type of its map with its seed.
+ * Verifies that a hosted LAN game of the launch options requests the local race and the computer slots from its melee room once, counts the human
+ * players of the room, fails with the reason if its game cannot be hosted, and has the options of its game type.
  */
 final class HostLaunchTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -102,7 +102,11 @@ final class HostLaunchTest {
      * Creates the launch of a game without computers in which the host plays Terran.
      */
     private static @NotNull HostLaunch createLaunch(@NotNull Path map, boolean usingMapSettings, int players) {
-        return new HostLaunch(LocalFile.of(map), usingMapSettings, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST, null, PORT, players, null, false);
+        return new HostLaunch(LocalFile.of(map), usingMapSettings,
+                              ScrRaceIds.TERRAN, new int[0],
+                              GameSpeed.FASTEST, null,
+                              PORT, players,
+                              null, false);
     }
 
 
@@ -146,7 +150,7 @@ final class HostLaunchTest {
     }
 
     @Test
-    void prepare_should_ask_the_lobby_for_the_local_race_and_the_computer_slots_in_slot_order() {
+    void prepare_should_request_the_local_race_and_the_computer_slots_in_slot_order() {
         LanLobby lobby = this.prepare(new HostLaunch(LocalFile.of(Path.of("melee.scm")), false,
                                                      ScrRaceIds.ZERG, new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.TERRAN},
                                                      GameSpeed.FASTEST, null,
@@ -158,7 +162,7 @@ final class HostLaunchTest {
         Assertions.assertEquals(ScrRaceIds.PROTOSS, lobby.getRecord(FIRST_OPEN_SLOT).getRace());
         Assertions.assertEquals(MeleeGameSetup.TYPE_COMPUTER, lobby.getRecord(SECOND_OPEN_SLOT).getType());
         Assertions.assertEquals(ScrRaceIds.TERRAN, lobby.getRecord(SECOND_OPEN_SLOT).getRace());
-        Assertions.assertEquals(LobbyTable.TYPE_OPEN, lobby.getRecord(LAST_OPEN_SLOT).getType(), "a slot no computer asked for stays open");
+        Assertions.assertEquals(LobbyTable.TYPE_OPEN, lobby.getRecord(LAST_OPEN_SLOT).getType(), "a slot without a requested computer stays open");
         Assertions.assertTrue(GameLobbyScreen.areRacesChosen(lobby::getRecord));
     }
 

@@ -518,9 +518,11 @@ public final class ClientOptions {
         }
 
         boolean briefingSkipped = isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING);
-        LanHost lanHost = lan ? new LanHost(readInteger(launchOptions, ScrLaunchOptions.LAN_PORT, DEFAULT_LAN_PORT),
-                                            readInteger(launchOptions, ScrLaunchOptions.LAN_PLAYERS, DEFAULT_LAN_PLAYERS),
-                                            playerName) : null;
+        LanHost lanHost = lan
+                          ? new LanHost(readInteger(launchOptions, ScrLaunchOptions.LAN_PORT, DEFAULT_LAN_PORT),
+                                        readInteger(launchOptions, ScrLaunchOptions.LAN_PLAYERS, DEFAULT_LAN_PLAYERS),
+                                        playerName)
+                          : null;
         Melee meleeGame = null;
 
         if (meleeMap != null || campaign != null) {
@@ -534,7 +536,7 @@ public final class ClientOptions {
                                   save == null ? null : layout.resolveUserPath(save));
         }
 
-        // Check the races of a game that opens a menu screen first before the menus open.
+        // A game that shows a menu screen first has its races checked before the menus open.
         if (meleeGame != null && (lan || meleeGame.isBriefingShown()) && !help) {
             MeleeGameSetup.parseRace(meleeGame.getRace());
             meleeGame.parseComputerRaces();
@@ -654,9 +656,9 @@ public final class ClientOptions {
     }
 
     /**
-     * Settles what the client needs the user's permission for before it starts, while the thread may still wait for him: the files and folders
-     * that he typed as launch options are allowed without a question ({@link ProgramArguments}), and a LAN game that is hosted or joined asks
-     * for the network.
+     * Requests the permissions the client needs before it starts, while the thread can still wait for the answer of the user. The files and
+     * folders typed as launch options are allowed without a question ({@link ProgramArguments}); a LAN game that is hosted or joined requests
+     * the network.
      *
      * @param launchOptions the values of the launch options
      * @param request       the launch request, which gives the address of a LAN game to join

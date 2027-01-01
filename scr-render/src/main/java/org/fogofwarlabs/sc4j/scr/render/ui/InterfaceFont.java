@@ -28,7 +28,7 @@ import java.util.Arrays;
  * {@link TextLayout}. Its default {@link TextStyle} has the kerning and the game's {@code tfontgam}
  * code colours. {@link InterfaceText} draws every line through the engine form with the caller's style: the screen's code table
  * ({@link InterfaceCodeColors}), the kerning switch and the screen pixels per interface pixel as the scale, with the pen in screen pixels.
- * The glyphs live in the atlas of the {@link InterfaceRenderer} the font was loaded with.
+ * The glyphs are in an atlas texture of the font, on the device of the {@link InterfaceRenderer} the font was loaded with.
  */
 public final class InterfaceFont implements Font {
     /**
@@ -40,14 +40,14 @@ public final class InterfaceFont implements Font {
      */
     static final int RESTORE_COLOR_CODE = 0x01;
     /**
+     * The colour code whose colour unlisted codes use.
+     */
+    static final int DEFAULT_COLOR_CODE = 2;
+    /**
      * The offset of the maximum glyph height byte in the {@code .fnt} header.
      */
     static final int MAXIMUM_HEIGHT_OFFSET = 11;
 
-    /**
-     * The colour code whose colour unlisted codes use.
-     */
-    private static final int DEFAULT_COLOR_CODE = 2;
     /**
      * The packed colour of {@link #DEFAULT_COLOR_CODE}.
      */

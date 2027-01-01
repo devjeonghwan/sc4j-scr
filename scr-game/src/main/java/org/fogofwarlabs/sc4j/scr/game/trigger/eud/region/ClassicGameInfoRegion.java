@@ -62,7 +62,7 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
 
 
     /**
-     * Tells whether a byte of the block follows the machine.
+     * Returns whether a byte of the block follows the machine.
      *
      * @param offset the byte offset, below {@link #SIZE}
      * @return {@code true} if the byte is the present player count, the created or joined game byte or a game name byte, {@code false} otherwise
@@ -136,10 +136,10 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to the state hash, as the pass of a scope holds it.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the block's bytes. The present player count, the created or joined game byte and the game name bytes follow the machine
-     * ({@link #isMachineOffset}), so only the full pass adds them.
+     * Mixes the block's bytes. The present player count, the created or joined game byte and the game name bytes follow the machine
+     * ({@link #isMachineOffset}), so only the full pass mixes them.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one

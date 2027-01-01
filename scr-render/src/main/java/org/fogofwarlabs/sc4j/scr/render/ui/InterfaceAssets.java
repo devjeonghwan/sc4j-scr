@@ -221,6 +221,7 @@ public final class InterfaceAssets {
                                    resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/cmdicons/cmdicons.grp")));
     }
 
+
     private final @NotNull ScrResourceProvider resources;
 
     /**
@@ -572,16 +573,16 @@ public final class InterfaceAssets {
      * @throws IOException if {@code game/tblink.pcx} cannot be read
      */
     public int getBlinkColor(int row) throws IOException {
-        byte[] colors = this.blinkColors;
+        byte[] indices = this.blinkColors;
 
-        if (colors == null) {
+        if (indices == null) {
             SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tblink.pcx"));
 
-            colors           = IndexedPictureUtils.copyIndices(picture, BLINK_ROWS * BLINK_ROW_SIZE, 1);
-            this.blinkColors = colors;
+            indices          = IndexedPictureUtils.copyIndices(picture, BLINK_ROWS * BLINK_ROW_SIZE, 1);
+            this.blinkColors = indices;
         }
 
-        return this.getPaletteColor(colors[Math.clamp(row, 0, BLINK_ROWS - 1) * BLINK_ROW_SIZE + BLINK_COLOR_ENTRY] & BYTE_MASK);
+        return this.getPaletteColor(indices[Math.clamp(row, 0, BLINK_ROWS - 1) * BLINK_ROW_SIZE + BLINK_COLOR_ENTRY] & BYTE_MASK);
     }
 
     /**
@@ -645,7 +646,7 @@ public final class InterfaceAssets {
 
     /**
      * Returns a minimap palette index with cycling entries replaced by the nearest non-cycling entry of the start colours
-     * ({@link ColorTables#findNearestEntry}). Other indices stay.
+     * ({@link ColorTables#findNearestEntry}). Other indices are returned unchanged.
      *
      * @param index the palette index
      * @return the remapped palette index

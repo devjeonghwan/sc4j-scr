@@ -119,7 +119,7 @@ public final class ScrLaunchOptions {
     static final @NotNull StringSetting NAME = text("name", "Player name", null);
     static final @NotNull StringSetting SAVE = text("save", "Replay file", PATH_PATTERN);
     /**
-     * Starts a Use Map Settings game without its briefing.
+     * Starts a Use Map Settings game without its briefing; a client that joins a LAN game reports itself ready in the briefing at once.
      */
     static final @NotNull BooleanSetting SKIP_BRIEFING = flag("skip-briefing", "Skip the briefing");
     static final @NotNull BooleanSetting LAN = flag("lan", "LAN game");

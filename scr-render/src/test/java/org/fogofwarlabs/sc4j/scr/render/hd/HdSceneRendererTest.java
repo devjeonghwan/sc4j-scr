@@ -63,14 +63,17 @@ final class HdSceneRendererTest {
      * The Jungle tileset and a tile ID of it (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int JUNGLE_TILESET = 4;
+    private static final int TILE = 0x20;
     /**
      * A palette entry of a colour cycle of the Jungle tileset, one outside the cycles and a colour.
      */
     private static final int CYCLING_ENTRY = 1;
     private static final int FIXED_ENTRY = 0x6F;
     private static final int COLOR = 0x00FF00FF;
+    /**
+     * A picture of palette indices.
+     */
     private static final @NotNull String INDEXED_PICTURE = "game/twire.pcx";
-    private static final int TILE = 0x20;
 
     /**
      * The number of SD frames that the checked count of the SD frame placement must exceed.

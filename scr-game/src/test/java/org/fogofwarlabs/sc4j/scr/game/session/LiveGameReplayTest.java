@@ -47,9 +47,6 @@ import java.util.List;
  * Checks that a saved single-player replay reproduces the live simulation frame by frame.
  */
 final class LiveGameReplayTest {
-    private static final int SIMULATION_HASH_MULTIPLIER = 31;
-    private static final long PLAYER_RESOURCE_HASH_MULTIPLIER = 7L;
-
     private static final int FRAMES = 1500;
     private static final int MAP_SETTINGS_FRAME_COUNT = 600;
     private static final int DETAIL_FRAME_LIMIT = 20;
@@ -260,19 +257,18 @@ final class LiveGameReplayTest {
 
         text.append("rng=").append(state.getRandom().getState()).append('/').append(state.getRandom().getTotalRandomCounts());
 
-        long players = 0;
+        StateHash players = new StateHash();
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
             Player slotPlayer = state.getPlayerTable().getPlayer(player);
 
             Assertions.assertNotNull(slotPlayer);
 
-            long resourceContribution = slotPlayer.getMinerals() * PLAYER_RESOURCE_HASH_MULTIPLIER;
-
-            players = players * SIMULATION_HASH_MULTIPLIER + resourceContribution + slotPlayer.getVictoryState();
+            players.mix(slotPlayer.getMinerals());
+            players.mix(slotPlayer.getVictoryState());
         }
 
-        text.append(" players=").append(players);
+        text.append(" players=").append(players.getValue());
         text.append(" trig=");
 
         ScrTriggerContext triggers = state.getTriggerContext();
@@ -304,13 +300,13 @@ final class LiveGameReplayTest {
         text.append(" proj=");
         text.append(StateHashTestUtils.compute(hash -> contributeProjectiles(hash, state)));
 
-        long tiles = 0;
+        StateHash tiles = new StateHash();
 
         for (int tile = 0; tile < state.getMap().getTileFlagCount(); tile++) {
-            tiles = tiles * SIMULATION_HASH_MULTIPLIER + (state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
+            tiles.mix(state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
         }
 
-        text.append(" tiles=").append(tiles);
+        text.append(" tiles=").append(tiles.getValue());
 
         UnitPool pool = state.getUnitSystem().getUnitPool();
 

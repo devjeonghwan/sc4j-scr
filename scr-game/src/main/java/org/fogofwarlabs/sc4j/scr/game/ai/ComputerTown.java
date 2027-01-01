@@ -379,7 +379,7 @@ final class ComputerTown {
     }
 
     /**
-     * Includes the town in the state hash.
+     * Mixes the town's state into the state hash.
      *
      * @param hash the hash being computed
      */

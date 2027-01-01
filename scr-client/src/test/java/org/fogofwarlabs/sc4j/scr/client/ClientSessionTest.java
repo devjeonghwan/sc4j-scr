@@ -1433,10 +1433,10 @@ final class ClientSessionTest {
     }
 
     /**
-     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop.
+     * The listener of the changes that were not presented receives the restore of a seek back and the end of each seek after its last game loop.
      */
     @Test
-    void seek_end_is_heard_by_the_resync_listener() throws IOException {
+    void resync_listener_receives_the_end_of_a_seek() throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
 
         try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),

@@ -717,7 +717,7 @@ public final class PathPool {
     }
 
     /**
-     * Adds the free head, the header fields of every record and the route cells to the state hash.
+     * Mixes the free head, the header fields of every record and the route cells into the state hash.
      *
      * @param hash the hash being computed
      */

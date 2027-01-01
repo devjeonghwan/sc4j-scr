@@ -755,7 +755,8 @@ final class GameTest {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         Game[] games = new Game[1];
 
-        MemoryReadingPluginSource.count(counting, () -> RecordingSimulationPluginSource.record(recording, () -> games[0] = Game.create(null, createMap(), 1)));
+        MemoryReadingPluginSource.count(counting, () -> RecordingSimulationPluginSource.record(recording,
+                                                                                               () -> games[0] = Game.create(null, createMap(), 1)));
 
         Assertions.assertEquals(1, games[0].getGamePlugins().length);
 

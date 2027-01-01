@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -62,17 +61,23 @@ final class ClientGameListenerTest {
         }
     }
 
+    private static @NotNull Map<@NotNull String, @NotNull Object> createMeleeOptions() {
+        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
+
+        return Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
+    }
+
     /**
      * Runs client frames until a game other than the previous one shows its console, and closes its startup tips with the Escape key.
      */
-    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario, @NotNull List<@NotNull ClientSession> previous) throws IOException {
+    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario,
+                                                    @NotNull List<@NotNull ClientSession> previous) throws IOException {
         Main main = scenario.getMain();
 
         scenario.runFrames(() -> main.session != null && !previous.contains(main.session) && main.isConsoleShown());
 
         if (main.isSinglePlayerPaused()) {
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
-            scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
+            scenario.pressKey(Key.ESCAPE);
         }
 
         return main.requireSession();
@@ -80,11 +85,9 @@ final class ClientGameListenerTest {
 
     @Test
     void each_loaded_game_is_left_once_and_its_session_is_taken_for_the_menus(@TempDir @NotNull Path directory) throws Exception {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
-        Map<String, Object> options = Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
             scenario.getMain().setGameListener(listener);
 
             ClientSession first = runToGame(scenario, List.of());
@@ -106,11 +109,9 @@ final class ClientGameListenerTest {
 
     @Test
     void a_running_game_is_left_before_the_client_closes(@TempDir @NotNull Path directory) throws Exception {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Blood Bath.scm");
-        Map<String, Object> options = Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
             scenario.getMain().setGameListener(listener);
 
             runToGame(scenario, List.of());

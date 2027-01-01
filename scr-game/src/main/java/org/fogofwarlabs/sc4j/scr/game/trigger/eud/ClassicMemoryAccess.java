@@ -141,6 +141,7 @@ public final class ClassicMemoryAccess {
         return new ClassicMemoryReader(temporary.getSpace());
     }
 
+
     /**
      * Writes bytes between two ticks with the effect of Set Deaths actions of an EUD trigger on the aligned DWORDs that hold them, and applies the
      * modified regions ({@link ClassicAddressSpace#commitModifiedRegions}). Call it on the thread that runs the game.
@@ -209,6 +210,7 @@ public final class ClassicMemoryAccess {
         return this.world.hasInitializedWorldState() && !this.world.isReplayPlayback() && triggers.getMultiplayerSession() == 0 &&
                !this.world.getEngineGame().getLocalActions().isRunning();
     }
+
 
     /**
      * Removes the temporary space. The next view creates a new one if the game has no address space.
