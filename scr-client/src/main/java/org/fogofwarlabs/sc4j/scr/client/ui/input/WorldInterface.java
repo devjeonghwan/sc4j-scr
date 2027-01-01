@@ -579,7 +579,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * @return the building placement preview, never {@code null}; {@link PlacementPreview#isVisible()} tells whether it is drawn
+     * @return the building placement preview, never {@code null}; {@link PlacementPreview#isVisible()} returns whether it is drawn
      */
     @Override
     public @NotNull PlacementPreview getPlacementPreview() {

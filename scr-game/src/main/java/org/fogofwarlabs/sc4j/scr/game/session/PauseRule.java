@@ -14,7 +14,7 @@ import java.io.IOException;
  * game takes its rule once at its session start: the first one the simulation extensions create ({@link ScrSimulationExtension#createPauseRule}),
  * else the native rule ({@link NativePauseRule}).
  * <p>
- * The game asks the queries ({@link #mayPause}, {@link #mayResume}, {@link #getPausesLeft}) also from its menu at any time; they do not change
+ * The game calls the queries ({@link #mayPause}, {@link #mayResume}, {@link #getPausesLeft}) also from its menu at any time; they do not change
  * the rule's state. The state changes only in {@link #onPaused}, {@link #onResumed} and {@link #shouldResume}, which run when a turn step executes,
  * in the same order on every peer. A rule that changes its state only there and decides only on its state and the {@link PauseState} decides the
  * same on every peer. Pause and Resume are not recorded, and the rule's state is not part of the game's state hash, saved games or replays.
@@ -58,8 +58,8 @@ public interface PauseRule extends SnapshotContributor {
     void onResumed(@NotNull PauseState state, int slot);
 
     /**
-     * Returns whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
-     * commands.
+     * Returns whether the game resumes by itself. The method is called once per executed turn step while a Pause command's pause is in effect, after
+     * the step's commands.
      *
      * @param state the game's pause view, counting the step
      * @return {@code true} if the game resumes now, {@code false} otherwise

@@ -511,7 +511,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Tells whether the game lists its source file as a Storm archive: the path the game context holds
+     * Returns whether the game lists its source file as a Storm archive: the path the game context holds
      * ({@link #setMapArchive}) is not empty and converts to a file name ({@link FileNameUtils#readFileName}), and the file
      * was read. A path whose cut splits a character does not convert, so it names no file.
      *

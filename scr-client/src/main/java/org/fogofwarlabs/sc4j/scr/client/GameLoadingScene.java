@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Loads the game that waits for its load ({@link GameRequests#isPending}): a game the glue asked for, a replay, a saved game or a network game whose
+ * Loads the pending game ({@link GameRequests#isPending}): a game the glue requested, a replay, a saved game or a network game whose
  * room started. The scene covers the scene the game starts from for a part of one pass: it prepares that scene, which queues the game's load
  * ({@link GameLoadTask}), presents a frame with the title of the load ({@link SceneClient#presentFrame}), loads the game and uncovers the scene
  * again, which shows the game or goes on after a failed load.

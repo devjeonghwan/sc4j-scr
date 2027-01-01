@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -192,7 +193,7 @@ final class EudStaticRegionsTest {
     @Test
     void hidden_type_two_storage_ignores_writes() {
         ClassicAddressSpace space = new ClassicAddressSpace();
-        List<ClassicRegion> storage = ClassicStorageRegion.createEmulatorStorageRegions();
+        List<ClassicRegion> storage = ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64);
 
         space.addAll(storage);
 

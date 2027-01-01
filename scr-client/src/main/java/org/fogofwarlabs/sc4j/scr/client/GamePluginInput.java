@@ -143,7 +143,7 @@ final class GamePluginInput {
      * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
      * @param mapX      the map X under the pointer in map pixels
      * @param mapY      the map Y under the pointer in map pixels
-     * @return {@code true} if a plugin consumed the button's press, so the game does not see the release, {@code false} otherwise
+     * @return {@code true} if a plugin consumed the button's press, so the game does not receive the release, {@code false} otherwise
      */
     boolean releaseButton(@NotNull ScrInputPlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
         byte state = this.buttonStates[button.ordinal()];
@@ -166,7 +166,7 @@ final class GamePluginInput {
     }
 
     /**
-     * Forgets the delivered presses for a new game.
+     * Clears the delivered presses for a new game.
      */
     void reset() {
         Arrays.fill(this.deliveredKeys, false);

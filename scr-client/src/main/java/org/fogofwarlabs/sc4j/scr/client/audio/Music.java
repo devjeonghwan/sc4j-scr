@@ -301,7 +301,7 @@ public final class Music implements AutoCloseable {
 
         this.track = NONE;
 
-        // The player takes each new gain first; the resume rule receives the change after it.
+        // The player applies each new gain first; the resume rule receives the change after it.
         if (audio != null) {
             this.player.setVolumeSource(audio.getMusicVolume());
             audio.getMusicVolume().addListener(this.volumeListener);

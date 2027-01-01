@@ -255,7 +255,7 @@ public final class CreepField {
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
     /**
-     * Hears the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
+     * Receives the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
      * graphics the view update catches up and a saved game's cache.
      */
     @FunctionalInterface

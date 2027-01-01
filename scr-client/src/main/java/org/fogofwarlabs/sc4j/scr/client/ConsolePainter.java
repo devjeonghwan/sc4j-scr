@@ -363,7 +363,7 @@ final class ConsolePainter {
 
         if (line != null) {
             try {
-                // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
+                // The scene time blinks the caret.
                 this.games.requireConsoleView().drawChatBox(line, this.chatPrompt.getScrollMode(), this.client.getTime());
             } catch (IOException exception) {
                 this.warnings.show("Chat box: " + exception.getMessage());

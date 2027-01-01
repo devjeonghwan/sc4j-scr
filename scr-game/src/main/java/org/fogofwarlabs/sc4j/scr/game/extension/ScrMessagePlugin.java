@@ -14,8 +14,8 @@ import java.util.Locale;
 public interface ScrMessagePlugin extends ScrGamePlugin {
     /**
      * Finds the game message an executed pause or resume shows instead of the native one ({@code strPAUSED_sd} or {@code strRESUMED_s}): a pause
-     * and resume of a Pause or Resume command, and a resume by the game's pause rule ({@link PauseNotice#isAutomatic()}). The plugins are asked in
-     * extension order until one returns a text.
+     * and resume of a Pause or Resume command, and a resume by the game's pause rule ({@link PauseNotice#isAutomatic()}). The method is called on
+     * the plugins in extension order until one returns a text.
      *
      * @param notice     the executed pause or resume
      * @param playerName the name of the player whose command executed, empty for an observer and a resume by the rule

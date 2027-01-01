@@ -408,7 +408,7 @@ public final class CommandInput {
 
     /**
      * Submits a targeting click, using the order fog-type rule, then clears the targeting mode. The targeting of a plugin target
-     * button hands the target to the game plugins instead ({@link ScrInputPlugin#onButtonInput}): a target a plugin consumes keeps the mode.
+     * button passes the target to the game plugins instead ({@link ScrInputPlugin#onButtonInput}): a target a plugin consumes keeps the mode.
      *
      * @param issuer    the issuer of the click
      * @param positionX the target map x coordinate

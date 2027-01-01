@@ -97,6 +97,7 @@ final class WindowDisplay {
         return mode != null && mode != DisplayMode.WINDOWED;
     }
 
+
     /**
      * Applies the options to the opened window: the display mode, the window size of the {@code --window} option and the pacing. The saved size of
      * the engine settings does not change.

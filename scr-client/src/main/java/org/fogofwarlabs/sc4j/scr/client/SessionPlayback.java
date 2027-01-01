@@ -20,11 +20,16 @@ final class SessionPlayback {
     private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
 
     /**
-     * What a due frame of the playback did ({@link #runDueFrame}): it ran and the playback continues, a network game waits for a player's turn, or
-     * the playback stops.
+     * The result of a due frame ({@link #runDueFrame}) that ran; the playback continues.
      */
     private static final int FRAME_RAN = 0;
+    /**
+     * The result of a due frame that did not run because a network game waits for a player's turn.
+     */
     private static final int FRAME_WAITING = 1;
+    /**
+     * The result of a due frame that stops the playback.
+     */
     private static final int FRAME_STOPPED = 2;
 
     private final @NotNull ClientOptions options;
@@ -43,9 +48,12 @@ final class SessionPlayback {
     private final @NotNull LiveReplayWriter replayWriter;
 
     /**
-     * The frames that the running paced pass ran and what its last frame did ({@link #runPacedFrame}).
+     * The number of frames that the running paced pass ran ({@link #runPacedFrame}).
      */
     private int pacedFrames;
+    /**
+     * The result of the last frame of the running paced pass: {@link #FRAME_RAN}, {@link #FRAME_WAITING} or {@link #FRAME_STOPPED}.
+     */
     private int pacedResult;
 
     /**
@@ -123,40 +131,7 @@ final class SessionPlayback {
         this.games.requireSession().updateNetworkGame();
         this.stage.update();
 
-        if (this.endNotice.takeClosed()) {
-            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
-
-            return;
-        }
-
-        ScrTriggerContext triggers = this.games.requireSession().getView().getTriggerContext();
-
-        if (this.games.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.endNotice.isShown() && triggers != null) {
-            // A step that did not present its trigger events (a seek, a preview step) ended the game: its notice shows now.
-            this.endNotice.showEudFailure(false, ~triggers.getEudFailureAddress());
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.RESTART && this.games.requireSession().isLive()) {
-            this.exit.restart();
-
-            return;
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.RESTART) {
-            // A Restart Game command ended the replay: its scenario reload from the replay file fails, so the main menu shows the
-            // scenario load error.
-            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
-            this.glueState.showReplayLoadError();
-
-            return;
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
-            // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
-            // the disconnected box leads to the score screen.
-            this.games.requireOutcomes().openDisconnected();
-            this.playback.resetClock();
-
+        if (this.handleEnd()) {
             return;
         }
 
@@ -195,7 +170,63 @@ final class SessionPlayback {
         }
 
         this.games.requirePresenter().receiveChat();
+        this.runDueFrames(elapsedMilliseconds);
+    }
 
+    /**
+     * Carries out the end of the loaded game: shows the notice of an EUD failure, returns to the menus after the closed fatal notice or an ended
+     * replay, restarts a live game and shows the disconnected box of a left network game.
+     *
+     * @return {@code true} if the pass runs no frames, {@code false} if it continues
+     */
+    private boolean handleEnd() {
+        if (this.endNotice.takeClosed()) {
+            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
+
+            return true;
+        }
+
+        ScrTriggerContext triggers = this.games.requireSession().getView().getTriggerContext();
+
+        if (this.games.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.endNotice.isShown() && triggers != null) {
+            // A step that did not present its trigger events (a seek, a preview step) ended the game: its notice shows now.
+            this.endNotice.showEudFailure(false, ~triggers.getEudFailureAddress());
+        }
+
+        if (this.games.requireSession().getEnd() == GameEnd.RESTART && this.games.requireSession().isLive()) {
+            this.exit.restart();
+
+            return true;
+        }
+
+        if (this.games.requireSession().getEnd() == GameEnd.RESTART) {
+            // A Restart Game command ended the replay: its scenario reload from the replay file fails, so the main menu shows the
+            // scenario load error.
+            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
+            this.glueState.showReplayLoadError();
+
+            return true;
+        }
+
+        if (this.games.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
+            // The local player is not in the network session (the waiting dialog's drop left it): the game runs no further frame, and
+            // the disconnected box leads to the score screen.
+            this.games.requireOutcomes().openDisconnected();
+            this.playback.resetClock();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Runs the frames of the playing game that are due at its speed: through the network game of a session game, otherwise through the pacer of the
+     * replay player.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     */
+    private void runDueFrames(long elapsedMilliseconds) {
         boolean live = this.games.requireSession().isLive();
         boolean unlimited = this.playback.isUnlimited();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;

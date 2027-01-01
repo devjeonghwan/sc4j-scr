@@ -798,7 +798,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Tells whether the game's plugins hide a readout of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
+     * Returns whether the game's plugins hide a readout of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
      * placement hides the readout ({@link ScrConsolePlacement#isReadoutHidden}).
      *
      * @param readout the readout
@@ -815,7 +815,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Tells whether the game's plugins hide a dialog of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
+     * Returns whether the game's plugins hide a dialog of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
      * placement hides the dialog ({@link ScrConsolePlacement#isDialogHidden}).
      *
      * @param dialog the dialog
@@ -908,7 +908,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Hands a command card button input to the game's plugins in extension order until one consumes it ({@link ScrInputPlugin#onButtonInput}).
+     * Passes a command card button input to the game's plugins in extension order until one consumes it ({@link ScrInputPlugin#onButtonInput}).
      *
      * @param input the button input
      * @return {@code true} if a plugin consumed the input, {@code false} otherwise
@@ -980,7 +980,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Hands the commands of one space of every plugin's draw list ({@link ScrOverlayPlugin#findDrawList}) to a painter, in extension order.
+     * Passes the commands of one space of every plugin's draw list ({@link ScrOverlayPlugin#findDrawList}) to a painter, in extension order.
      *
      * @param space   the space
      * @param painter the painter

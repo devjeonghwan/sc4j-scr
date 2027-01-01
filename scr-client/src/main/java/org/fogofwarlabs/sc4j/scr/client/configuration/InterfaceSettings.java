@@ -35,7 +35,7 @@ public final class InterfaceSettings {
     public static final int ANIMATED_PORTRAITS = 2;
 
     /**
-     * The largest APM threshold the options page takes (three digits).
+     * The largest APM threshold that the options page accepts (three digits).
      */
     public static final int MAXIMUM_ACTIONS_PER_MINUTE_ALERT_THRESHOLD = 999;
 

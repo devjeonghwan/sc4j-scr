@@ -76,7 +76,7 @@ final class ClientGames {
         LoadedGame current = this.game;
 
         if (current == null) {
-            throw Exceptions.newIllegalStateException("No session runs.");
+            throw Exceptions.newIllegalStateException("No game is loaded.");
         }
 
         return current;

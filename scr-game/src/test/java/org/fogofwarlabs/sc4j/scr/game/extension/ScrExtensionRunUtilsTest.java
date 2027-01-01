@@ -104,7 +104,7 @@ final class ScrExtensionRunUtilsTest {
     }
 
     @Test
-    void collect_listeners_should_take_a_listener_of_both_kinds_once_at_its_first_place() {
+    void collect_listeners_should_return_a_listener_of_both_kinds_once_at_its_first_place() {
         List<String> events = new ArrayList<>();
         ScrRunListener game = new RecordingListener("game", events, Set.of());
         ScrRunListener both = new RecordingListener("both", events, Set.of());

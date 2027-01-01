@@ -26,7 +26,7 @@ final class ClientKeyBindingsTest {
     /**
      * The keys and modifiers that the client leaves unbound: F7, F12, Ctrl+F12 and the replay viewer letters and signs.
      */
-    private static final @NotNull Object @NotNull [] @NotNull [] REMOVED_KEYS = {
+    private static final @NotNull Object @NotNull [] @NotNull [] UNBOUND_KEYS = {
             {Key.F7, NO_MODIFIERS}, {Key.F12, NO_MODIFIERS}, {Key.F12, KeyModifier.CONTROL.getMask()},
             {Key.O, NO_MODIFIERS}, {Key.N, NO_MODIFIERS}, {Key.R, NO_MODIFIERS}, {Key.G, NO_MODIFIERS},
             {Key.V, NO_MODIFIERS}, {Key.L, NO_MODIFIERS}, {Key.PERIOD, NO_MODIFIERS},
@@ -37,11 +37,11 @@ final class ClientKeyBindingsTest {
             {Key.S, NO_MODIFIERS}, {Key.D, NO_MODIFIERS}
     };
     /**
-     * The index of the key in a {@link #REMOVED_KEYS} entry.
+     * The index of the key in a {@link #UNBOUND_KEYS} entry.
      */
     private static final int KEY_INDEX = 0;
     /**
-     * The index of the modifier mask in a {@link #REMOVED_KEYS} entry.
+     * The index of the modifier mask in a {@link #UNBOUND_KEYS} entry.
      */
     private static final int MODIFIERS_INDEX = 1;
 
@@ -69,14 +69,14 @@ final class ClientKeyBindingsTest {
     }
 
     @Test
-    void removed_client_keys_change_nothing() throws SettingValuesException {
+    void unbound_keys_change_nothing() throws SettingValuesException {
         ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = client.gameClientState;
         int consolePlayer = client.games.getConsolePlayer();
         boolean replayControls = client.games.isReplayControls();
         int animation = client.inspection.getRequestedAnimation();
 
-        for (Object[] entry : REMOVED_KEYS) {
+        for (Object[] entry : UNBOUND_KEYS) {
             Key key = (Key) entry[KEY_INDEX];
             int modifiers = (Integer) entry[MODIFIERS_INDEX];
 
@@ -84,14 +84,14 @@ final class ClientKeyBindingsTest {
             state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, modifiers));
         }
 
-        Assertions.assertFalse(client.developerHud.isDebugView(), "F12 no longer shows the debug view");
+        Assertions.assertFalse(client.developerHud.isDebugView(), "F12 does not show the debug view");
         Assertions.assertEquals("Debug panel page: performance.", client.commands.getRegistry().run("/debug page"),
-                                "Ctrl+F12 no longer pages the panel");
+                                "Ctrl+F12 does not page the panel");
         Assertions.assertTrue(client.commands.getRegistry().run("/debug lighting").startsWith("Lighting view: lights"),
-                              "F7 no longer cycles the lighting views");
-        Assertions.assertEquals(consolePlayer, client.games.getConsolePlayer(), "G no longer cycles the console player");
-        Assertions.assertEquals(replayControls, client.games.isReplayControls(), "V no longer toggles the replay controls");
-        Assertions.assertEquals(animation, client.inspection.getRequestedAnimation(), "J and K no longer choose an animation");
+                              "F7 does not cycle the lighting views");
+        Assertions.assertEquals(consolePlayer, client.games.getConsolePlayer(), "G does not cycle the console player");
+        Assertions.assertEquals(replayControls, client.games.isReplayControls(), "V does not toggle the replay controls");
+        Assertions.assertEquals(animation, client.inspection.getRequestedAnimation(), "J and K do not choose an animation");
         Assertions.assertFalse(client.chatPrompt.isOpen());
     }
 
@@ -99,7 +99,7 @@ final class ClientKeyBindingsTest {
      * Checks that the chat-line commands reach the debug view, the console player and the replay file dialog.
      */
     @Test
-    void prompt_commands_reach_former_key_features() throws SettingValuesException {
+    void prompt_commands_reach_the_features_without_key_bindings() throws SettingValuesException {
         ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
         Assertions.assertEquals("Debug view shown.", client.commands.getRegistry().run("/debug"));

@@ -107,6 +107,7 @@ final class WindowCursor {
         return this.presenter;
     }
 
+
     /**
      * Applies the configured pointer speed while the visible window is active and reports rejected changes.
      */
@@ -122,7 +123,7 @@ final class WindowCursor {
     }
 
     /**
-     * Gives the system its own pointer speed back; a failure is logged.
+     * Restores the system's own pointer speed; a failure is logged.
      */
     void restoreSpeed() {
         try {
@@ -133,7 +134,7 @@ final class WindowCursor {
     }
 
     /**
-     * Follows the input focus of the window over a game; hidden runs have no window focus, and controlled runs ignore it.
+     * Updates the recorded input focus of the window over a game; hidden runs have no window focus, and controlled runs ignore it.
      *
      * @return {@code true} if the window lost the focus since the last call, {@code false} otherwise
      */
@@ -147,7 +148,7 @@ final class WindowCursor {
 
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
-     * arrow. The cursor shows the context the game scene gives the presenter ({@link GameScene#showCursor}, {@link ScrCursorPresenter}). The
+     * arrow. The cursor shows the context that the game scene sets on the presenter ({@link GameScene#showCursor}, {@link ScrCursorPresenter}). The
      * present draws the placed cursor. Hidden runs do not change the platform pointer, and controlled runs never capture it.
      */
     void placeGameCursor() {
@@ -181,7 +182,7 @@ final class WindowCursor {
 
         this.systemHidden = hidden;
 
-        if (!inView) {
+        if (!inView || context == null) {
             return;
         }
 
@@ -224,7 +225,7 @@ final class WindowCursor {
     }
 
     /**
-     * Frees the window's pointer when the game view closes: no clip and, after a captured or hidden pointer, the normal mode.
+     * Releases the window's pointer when the game view closes: no clip and, after a captured or hidden pointer, the normal mode.
      */
     void release() {
         this.updateClip(null);
@@ -245,9 +246,9 @@ final class WindowCursor {
     }
 
     /**
-     * Gives the game cursor the platform pointer ({@link HostWindow#createCursorSurface}) when the cursor is not drawn into the frame: hidden
-     * runs and scripted or controlled pointers keep the drawn cursor, as does a platform that refuses custom cursors. The
-     * pointer's pictures are sized for the window: the interface's {@code 480} rows fill its height in SD and HD alike.
+     * Sets the platform pointer ({@link HostWindow#createCursorSurface}) as the surface of the game cursor when the cursor is not drawn into the
+     * frame: hidden runs and scripted or controlled pointers keep the drawn cursor, as does a platform that refuses custom cursors. The pointer's
+     * pictures are sized for the window: the interface's {@code 480} rows fill its height in SD and HD alike.
      *
      * @param cursor the shared game cursor
      * @return {@code true} if the platform pointer shows the cursor, {@code false} otherwise

@@ -17,7 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Gives the textures of the pictures that the plugins of a game draw, through a {@link PictureRenderer}. A texture is uploaded at the first use of
+ * Provides the textures of the pictures that the plugins of a game draw, through a {@link PictureRenderer}. A texture is uploaded at the first use of
  * its picture. Textures that the current frame does not use are released when the textures exceed {@value #TEXTURE_BYTES} bytes; their pictures
  * are uploaded again at their next use. A picture is drawn as its colour layer: a team colour mask has no effect.
  */

@@ -20,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link ScrClientScene#prepare}) and updates the glue's loading panel. The frame draws the covered scene's loading look (the glue's screen with
  * its loading panel, the panel over the game frame, or the loading bar). The covered scene stays open and takes the window's input and the frame
  * limit; the switcher's switches while the loading runs replace it, and the tasks go on for the scene in its place. Once the loading finished, or
- * when a game waits for its load, the scene uncovers the covered scene, which runs the rest of the pass.
+ * when a game is pending, the scene uncovers the covered scene, which runs the rest of the pass.
  */
 class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
     private final @NotNull ScrClient scrClient;
@@ -99,8 +99,8 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
     }
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): advances the loading or hands the rest of the
-     * pass over to the covered scene.
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): advances the loading or runs the rest of the
+     * pass in the covered scene.
      *
      * @param time the scene time in milliseconds
      */
@@ -114,7 +114,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
      * @return {@code true} if the loading scene goes on showing, {@code false} once it makes way for the scene
-     * @implSpec Ends the showing for a game that waits for its load ({@link GameRequests#isPending}) and while the window's framebuffer has no size.
+     * @implSpec Ends the showing for a pending game ({@link GameRequests#isPending}) and while the window's framebuffer has no size.
      *         Otherwise advances the tasks and updates the glue's loading panel ({@link ScrClient#updateGlue}); input and simulation wait.
      */
     @Override
@@ -190,7 +190,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
-     * @implSpec Hands every event to the covered scene.
+     * @implSpec Passes every event to the covered scene.
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {

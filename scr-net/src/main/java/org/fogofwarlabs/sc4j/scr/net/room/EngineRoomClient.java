@@ -1006,7 +1006,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * Hands the room's network game to the game thread: from then on the client no longer polls it, and the game thread polls and closes it.
+     * Passes the room's network game to the game thread: from then on the client no longer polls it, and the game thread polls and closes it.
      *
      * @return the network game
      * @throws IllegalStateException if the room's game has not started or was taken already

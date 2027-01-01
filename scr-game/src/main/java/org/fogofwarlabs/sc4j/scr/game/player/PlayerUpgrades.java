@@ -292,7 +292,7 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Tells whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
+     * Returns whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
      * table tests the bit of the game-context byte the upgrading bit layout addresses.
      *
      * @param playerIndex the player DWORD, without truncation

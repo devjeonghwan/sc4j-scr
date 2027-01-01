@@ -40,7 +40,7 @@ public interface ScrNetworkExtension {
      * the host's answers and the game seed reach every player, so {@code 0} gives the shortest countdown. The lobby screen shows the seconds of
      * this countdown. A room that runs on the engine ({@link #createRules}) keeps the countdown of the SC:R mod.
      * <p>
-     * Every client of a lobby counts for itself from the start command on, and a client takes the game seed only at the end of its own countdown.
+     * Every client of a lobby counts for itself from the start command on, and a client reads the game seed only at the end of its own countdown.
      * Clients with different countdowns do not start the same game. A mod whose extension gives a countdown therefore needs a join version other
      * than the version of the SC:R mod ({@link #findJoinVersion()}); without one its lobby does not open. A mod that changes its countdown changes
      * its join version. The method returns the same value at every call.

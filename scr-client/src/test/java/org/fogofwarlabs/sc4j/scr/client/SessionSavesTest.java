@@ -150,15 +150,13 @@ final class SessionSavesTest {
 
 
     /**
-     * A saved game resumes at its saved frame and two loads continue with matching observable-state digests; the frame at which the loaded
-     * game leaves the live game is reported separately.
+     * A saved game resumes at its saved frame, and two loads continue with matching observable-state digests. The live game continues after the save.
      */
     @Test
     void saved_game_loads_at_saved_frame_and_two_loads_continue_alike(@TempDir @NotNull Path folder) throws IOException {
         LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
 
         try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute())) {
-            List<Long> stateDigests = new ArrayList<>();
             int savedFrame;
             Path file;
 
@@ -187,28 +185,14 @@ final class SessionSavesTest {
 
                 // The file holds the game as the command found it: before the game update of the frame whose turn ran it.
                 savedFrame = frameBeforeStep;
-                stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
 
-                for (int frame = 0; frame < CONTINUE_FRAMES; frame++) {
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                    stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
-                }
+                step(live, CONTINUE_FRAMES);
             }
 
-            List<Long> loadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
-            List<Long> reloadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
+            List<Long> loadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, CONTINUE_FRAMES + 1);
+            List<Long> reloadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, CONTINUE_FRAMES + 1);
 
             Assertions.assertEquals(loadedStateDigests, reloadedStateDigests, "two loads of the file continue alike");
-
-            int departure = -1;
-
-            for (int frame = 0; frame < stateDigests.size() && departure < 0; frame++) {
-                if (!stateDigests.get(frame).equals(loadedStateDigests.get(frame))) {
-                    departure = savedFrame + frame + 1;
-                }
-            }
-
-            System.out.println("SAVED GAME SESSION: the loaded game leaves the saved game's observable state at frame " + departure);
         }
     }
 

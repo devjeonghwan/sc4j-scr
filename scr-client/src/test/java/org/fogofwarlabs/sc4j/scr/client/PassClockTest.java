@@ -18,8 +18,8 @@ final class PassClockTest {
     private static final long SECOND_TIME = 5_030;
     private static final long MAXIMUM_PASS = 100;
 
-    private ScrClientScenario scenario;
-    private PassClock clock;
+    private @NotNull ScrClientScenario scenario;
+    private @NotNull PassClock clock;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

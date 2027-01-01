@@ -19,6 +19,7 @@ final class CloneOverlayTest {
     private static final @NotNull String REPLACED = "module/src/main/resources/settings.txt";
     private static final @NotNull String ADDED = "module/src/main/resources/added.txt";
     private static final @NotNull String UNTOUCHED = "module/src/main/resources/untouched.txt";
+
     private static final @NotNull String BASE = "first\nsecond\nthird\n";
     private static final @NotNull String CHANGED_BASE = "first\nsecond changed\nthird\n";
     private static final @NotNull String OVERLAY = "first\nsecond\nthird\nfourth\n";

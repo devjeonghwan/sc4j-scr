@@ -136,7 +136,7 @@ public final class LanDiscovery implements AutoCloseable {
      * @param network the network of the run
      * @param address the IPv4 address of an interface, or that of every interface ({@link NetworkAddress#ofEveryInterface}), at any port
      * @return the created {@link LanDiscovery} instance
-     * @throws IOException           if the multicast socket cannot be opened, or no interface has the address or the one that has it takes no multicast
+     * @throws IOException           if the multicast socket cannot be opened, no interface has the address, or the interface with the address has no multicast
      * @throws IllegalStateException if the scope is closed
      */
     public static @NotNull LanDiscovery open(@NotNull WorkScope work, @NotNull NetworkAccess network, @NotNull NetworkAddress address) throws IOException {

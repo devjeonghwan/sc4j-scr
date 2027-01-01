@@ -140,7 +140,7 @@ final class ReplaySeek {
 
         current.requestSeek(target);
 
-        // A seek back that did not fail continues unpaused.
+        // A seek back that did not fail shows the game in its own colours.
         if (back && !current.hasPlaybackFailure()) {
             this.graphics.requireRenderer().setPaletteGrayscale(false);
         }

@@ -241,7 +241,7 @@ final class ReplayLocalPlayerTest {
     }
 
     @Test
-    void replay_without_a_human_presents_the_triggers_of_no_player_and_gives_no_cheat_result() throws IOException {
+    void replay_without_a_human_presents_the_triggers_of_no_player_and_has_no_cheat_result() throws IOException {
         ReplayRuntime runtime = start(createReplayWithoutHuman(), true);
         ScrTriggerContext triggers = getTriggers(runtime);
 

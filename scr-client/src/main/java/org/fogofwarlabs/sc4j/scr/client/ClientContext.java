@@ -617,7 +617,7 @@ public final class ClientContext implements AutoCloseable {
 
     /**
      * Sets the input procedure of the dialogs opened from now on: the client's route to its native procedures, which takes the pointer, key
-     * and character events and the dropped files the layer stack hands an open dialog, and the composition of the input method while the
+     * and character events and the dropped files that the layer stack routes to an open dialog, and the composition of the input method while the
      * client's own text route takes text ({@link ScrDialog#setInputProcedure}).
      *
      * @param dialogInput the input procedure, or {@code null} while the dialogs take no input but the composition of their text input controls

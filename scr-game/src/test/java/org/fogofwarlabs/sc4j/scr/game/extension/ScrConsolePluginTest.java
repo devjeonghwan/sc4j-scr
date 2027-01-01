@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that the play view takes the whole game screen height by default exactly while a console plugin hides the console or the console art.
+ * Checks that the play view has the whole game screen height by default exactly while a console plugin hides the console or the console art.
  */
 final class ScrConsolePluginTest {
     private static final int SCREEN_WIDTH = 640;

@@ -19,7 +19,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Verifies the files a waiting game names before its load: its own file and, for a saved game, the map outside the map folders.
+ * Verifies the files a pending game names before its load: its own file and, for a saved game, the map outside the map folders.
  */
 final class PendingGameTest {
     private static final @NotNull String PLAYER_NAME = "player";

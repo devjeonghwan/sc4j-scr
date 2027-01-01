@@ -47,7 +47,7 @@ public final class LineDiffUtils {
             int start = Math.max(0, index - CONTEXT_LINES);
             int end = index;
 
-            // A hunk goes on while the next change is at most twice the context away.
+            // A hunk continues while the next change is at most twice the context away.
             while (end < lines.size()) {
                 int next = end;
 
@@ -94,6 +94,7 @@ public final class LineDiffUtils {
 
         int fromCount = from.size() - prefix - suffix;
         int toCount = to.size() - prefix - suffix;
+
         // The length of the longest common subsequence of the remaining lines from each pair of positions to their ends.
         int[][] common = new int[fromCount + 1][toCount + 1];
 

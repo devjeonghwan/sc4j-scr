@@ -238,7 +238,7 @@ public interface ScrRoomClient extends AutoCloseable {
     void setTurnRate(int turnRate);
 
     /**
-     * Tells whether the host chooses the turns per second of its games ({@link #setTurnRate}).
+     * Returns whether the host chooses the turns per second of its games ({@link #setTurnRate}).
      *
      * @return {@code true} if the host chooses them, {@code false} if the games run at a rate of their own
      */

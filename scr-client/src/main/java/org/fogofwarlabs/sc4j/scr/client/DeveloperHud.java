@@ -160,6 +160,28 @@ final class DeveloperHud implements DebugCommands.Target {
     }
 
     /**
+     * Describes the map and the camera of a game.
+     *
+     * @param session the session of the game
+     * @return the section of the panel
+     */
+    private static DebugPanel.@NotNull Section createCameraSection(@NotNull ClientSession session) {
+        ScrGameView state = session.getView();
+        ReplayHeader header = session.getReplay().getHeader();
+        ClientCamera camera = session.getCamera();
+        DebugPanel.Section view = new DebugPanel.Section(DebugPanel.Page.CAMERA, "Camera / map");
+
+        view.add("Map", header.getMap() + "  " + state.getMap().getWidth() + "x" + state.getMap().getHeight() + "  tileset " +
+                        state.getMap().getTileset());
+        view.add("Camera",
+                 Math.round(camera.getX()) + ", " + Math.round(camera.getY()) + "  zoom " +
+                 Math.round(camera.getZoom() * PERCENT_SCALE) + "%");
+        view.add("View", camera.getViewportWidth() + " x " + camera.getViewportHeight() + " px");
+
+        return view;
+    }
+
+    /**
      * Describes the next recorded command.
      *
      * @param session the session of the game
@@ -579,6 +601,7 @@ final class DeveloperHud implements DebugCommands.Target {
             this.texts.queue(remainingStatusText.substring(0, splitPosition),
                              INITIALIZATION_TEXT_LEFT, INITIALIZATION_BODY_TOP + lineIndex * INITIALIZATION_BODY_LINE_HEIGHT,
                              INITIALIZATION_BODY_SCALE, TEXT_COLOR);
+
             remainingStatusText = remainingStatusText.substring(splitPosition).stripLeading();
         }
     }
@@ -809,20 +832,20 @@ final class DeveloperHud implements DebugCommands.Target {
      * @param session  the session of the game
      */
     private void addGameSections(@NotNull List<DebugPanel.Section> sections, @NotNull ClientSession session) {
+        sections.add(createCameraSection(session));
+
+        this.addSelectionSections(sections);
+
+        sections.add(this.createStateSection(session));
+    }
+
+    /**
+     * Describes the selection of the console's active unit and the orders of that unit.
+     *
+     * @param sections the sections to append to
+     */
+    private void addSelectionSections(@NotNull List<DebugPanel.Section> sections) {
         ConsoleModel model = this.games.findConsoleModel();
-        ScrGameView state = session.getView();
-        ReplayHeader header = session.getReplay().getHeader();
-        ClientCamera camera = session.getCamera();
-        DebugPanel.Section view = new DebugPanel.Section(DebugPanel.Page.CAMERA, "Camera / map");
-
-        view.add("Map", header.getMap() + "  " + state.getMap().getWidth() + "x" + state.getMap().getHeight() + "  tileset " +
-                        state.getMap().getTileset());
-        view.add("Camera",
-                 Math.round(camera.getX()) + ", " + Math.round(camera.getY()) + "  zoom " +
-                 Math.round(camera.getZoom() * PERCENT_SCALE) + "%");
-        view.add("View", camera.getViewportWidth() + " x " + camera.getViewportHeight() + " px");
-        sections.add(view);
-
         DebugPanel.Section selection = new DebugPanel.Section(DebugPanel.Page.SELECTION, "Selection");
         DebugPanel.Section orders = new DebugPanel.Section(DebugPanel.Page.ORDERS, "Orders / paths");
         InterfaceSelection consoleSelection = model != null ? model.getSelection() : null;
@@ -839,7 +862,17 @@ final class DeveloperHud implements DebugCommands.Target {
 
         sections.add(selection);
         sections.add(orders);
+    }
 
+    /**
+     * Describes the state of the game and the next command of a replay, or the inspected map placement.
+     *
+     * @param session the session of the game
+     * @return the section of the panel
+     */
+    private DebugPanel.@NotNull Section createStateSection(@NotNull ClientSession session) {
+        ScrGameView state = session.getView();
+        ReplayHeader header = session.getReplay().getHeader();
         DebugPanel.Section game = new DebugPanel.Section(DebugPanel.Page.GAME, "Game state");
         long completed = Math.max(0, session.getLastCompletedFrame());
 
@@ -882,7 +915,7 @@ final class DeveloperHud implements DebugCommands.Target {
             game.add(index == 0 ? "Next" : "", lines.get(index), colors.get(index));
         }
 
-        sections.add(game);
+        return game;
     }
 
     /**

@@ -74,14 +74,14 @@ public final class ScrRoomRules implements RoomRules {
     }
 
     /**
-     * Checks a change that a member asks for, or the join of a member. The lobby refuses a host change ({@link RoomChange#isHostChange()}) of
+     * Checks a change that a member requests, or the join of a member. The lobby refuses a host change ({@link RoomChange#isHostChange()}) of
      * another member than the host without a call of the rules. A guest whose join is refused is refused as if the room were full; if the join of
      * the host is refused, the room is not opened. A leave is not checked.
      * <p>
      * Allows a join by the engine's default check, any other change when the lobby table of the room applies it.
      *
      * @param room   the room
-     * @param member the member that asks, or the joining member of a join
+     * @param member the member that requests the change, or the joining member of a join
      * @param change the change
      * @return {@code true} if the host applies the change, {@code false} otherwise
      */
@@ -106,7 +106,7 @@ public final class ScrRoomRules implements RoomRules {
      * of a join is {@code null} if the native placement finds no slot.
      *
      * @param room   the room
-     * @param member the member that asks, or the joining or leaving member of a join or leave
+     * @param member the member that requests the change, or the joining or leaving member of a join or leave
      * @param change the change, which the rules allow
      * @return the resulting room, or {@code null} to apply none
      */

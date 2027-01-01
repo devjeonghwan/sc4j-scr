@@ -83,7 +83,7 @@ public final class UnitColumnExtension implements ScrSimulationExtension {
      * The query names the unit ({@link StatQuery#findUnit()}), except for the weapon damage. For a unit whose type or weapon the engine content does
      * not have, or whose owner is no player of the game, which EUD triggers can write, the query names no unit type, a unit stat also no subject,
      * and for such an owner the neutral player. A modifier runs several times a frame, and the interface also reads the maximum hit points for its
-     * display: it changes no state, allocates nothing and asks for no other stat.
+     * display: it changes no state, allocates nothing and queries no other stat.
      * <p>
      * Adds the column of this extension to the unit pool.
      *

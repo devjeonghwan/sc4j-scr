@@ -11,9 +11,6 @@ import java.util.function.Consumer;
  * Computes the state hash of single parts of the simulation state, each alone from the start value of a {@link StateHash}.
  */
 public final class StateHashTestUtils {
-    private StateHashTestUtils() {
-    }
-
     /**
      * Computes the hash of a part whose values are the same in every pass.
      *
@@ -41,5 +38,8 @@ public final class StateHashTestUtils {
         part.contributeStateHash(hash, scope);
 
         return hash.getValue();
+    }
+
+    private StateHashTestUtils() {
     }
 }

@@ -144,7 +144,7 @@ final class ClientFrame {
     }
 
     /**
-     * Draws the frame of a game that waits for its load.
+     * Draws the loading frame of the pending game.
      *
      * @param caption the loading caption
      */
@@ -215,15 +215,20 @@ final class ClientFrame {
         }
 
         ClientCamera camera = !this.games.isLoaded() ? null : this.games.requireSession().getCamera();
+
         // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
         ViewTransform transform = camera == null ? null : camera.getCamera().getTransform();
+
         HdRenderAssets.Quality quality = this.graphics.getQuality();
         WorldRenderer renderer = this.graphics.requireRenderer();
 
         renderer.setRenderScaleLimit(quality == null ? 1 : quality.getScale());
+
         // SD graphics draw the interface into their target before the present.
         renderer.setSdInterfaceDeferred(true);
+
         this.geometry.updateViewport();
+
         renderer.beginFrame(this.geometry.getFramebufferWidth(), this.geometry.getFramebufferHeight(),
                             this.geometry.getViewWidth(), this.geometry.getViewHeight(),
                             transform == null ? 0 : transform.getCameraX(), transform == null ? 0 : transform.getCameraY(),

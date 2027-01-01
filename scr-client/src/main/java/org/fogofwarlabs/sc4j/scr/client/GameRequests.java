@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the game that waits for its load and the request of the menus that the loaded game was started with. A new request replaces the waiting
- * game; the next pass of the client loads it ({@link GameLoadTask}).
+ * Holds the pending game and the request of the menus that the loaded game was started with. A new request replaces the pending game; the next pass
+ * of the client loads it ({@link GameLoadTask}).
  */
 final class GameRequests {
     private final @NotNull SceneClient client;
@@ -22,8 +22,8 @@ final class GameRequests {
     private @Nullable GlueGameRequest played;
 
     /**
-     * Creates a {@link GameRequests} instance, in which the game or the replay of the launch options waits for its load. A LAN game and a game whose
-     * briefing is shown start from the menus instead ({@link GlueState}).
+     * Creates a {@link GameRequests} instance, in which the game or the replay of the launch options is pending. A LAN game and a game whose briefing
+     * is shown start from the menus instead ({@link GlueState}).
      *
      * @param client  the engine client, on whose frame lane a chosen replay arrives
      * @param options the options of the run
@@ -41,14 +41,14 @@ final class GameRequests {
     }
 
     /**
-     * @return {@code true} if a game waits for its load, {@code false} otherwise
+     * @return {@code true} if a game is pending, {@code false} otherwise
      */
     boolean isPending() {
         return this.pending != null;
     }
 
     /**
-     * @return the game that waits for its load, or {@code null} for none
+     * @return the pending game, or {@code null} for none
      */
     @Nullable PendingGame findPending() {
         return this.pending;
@@ -135,7 +135,7 @@ final class GameRequests {
     }
 
     /**
-     * Returns the game that waits for its load and no longer holds it.
+     * Returns the pending game and clears it.
      *
      * @return the game, or {@code null} for none
      */

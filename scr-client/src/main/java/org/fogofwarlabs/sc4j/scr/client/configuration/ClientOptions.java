@@ -355,7 +355,7 @@ public final class ClientOptions {
      * defaults of the options and keep the menus' choices for the run only.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
-     * @param request       the launch request, which gives the replay, the address of a LAN game to join, the input script, the control port and the hidden window
+     * @param request       the launch request, which holds the replay, the address of a LAN game to join, the input script, the control port and the hidden window
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
@@ -426,88 +426,9 @@ public final class ClientOptions {
         boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
         JoinTarget join = request.findJoin();
 
-        if (join != null && !help) {
-            checkJoin(launchOptions, replay);
-        }
-
-        if (lan && melee == null && ums == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
-        }
-
-        if (lan && isGiven(launchOptions, ScrLaunchOptions.SLOT) && !help) {
-            throw Exceptions.newIllegalArgumentException("--lan excludes --slot.");
-        }
-
-        for (SettingDefinition<?> option : LAN_HOST_OPTIONS) {
-            if (!lan && isGiven(launchOptions, option) && !help) {
-                throw Exceptions.newIllegalArgumentException("--{0} requires --lan.", option.getName());
-            }
-        }
-
-        if (isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING) && ums == null && join == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--skip-briefing requires --ums or --join.");
-        }
-
-        if (isGiven(launchOptions, ScrLaunchOptions.RANDOM_SEED) && melee == null && ums == null && campaign == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--random-seed requires --melee, --ums or --campaign.");
-        }
-
-        // A LAN room applies its own start checks; a direct melee game needs a computer opponent.
-        if (melee != null && !lan && !help) {
-            int[] computerRaces = MeleeGameSetup.parseRaces(readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS));
-
-            if (!MeleeGameSetup.hasComputerOpponent(computerRaces)) {
-                throw Exceptions.newIllegalArgumentException("--melee without --lan requires --computer.");
-            }
-        }
-
-        if (hidden && !request.isInputScripted() && !controlled && !help) {
-            throw Exceptions.newIllegalArgumentException("--hidden requires --input-script or --control.");
-        }
-
-        if (controlled && (seekFrame >= 0 || inspectMap || focusUnit >= 0) && !help) {
-            throw Exceptions.newIllegalArgumentException("--control excludes --seek, --inspect-map and --focus-unit.");
-        }
-
-        if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {
-            throw Exceptions.newIllegalArgumentException("--content-scale requires --hidden.");
-        }
-
-        if (focusUnit >= 0 && replayPath == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--focus-unit requires --replay.");
-        }
-
-        if (seekFrame >= 0 && (replayPath == null || inspectMap || focusUnit >= 0) && !help) {
-            throw Exceptions.newIllegalArgumentException("--seek requires --replay without map or unit inspection.");
-        }
-
-        if (playRequested && (replayPath == null || inspectMap || focusUnit >= 0) && !help) {
-            throw Exceptions.newIllegalArgumentException("--play requires --replay without map or unit inspection.");
-        }
-
-        if (isGiven(launchOptions, ScrLaunchOptions.PREVIEW_STEPS) && replayPath == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--preview-steps requires --replay.");
-        }
-
-        if ((isGiven(launchOptions, ScrLaunchOptions.UNIT_FRAME) || mirrorUnit) && focusUnit < 0 && !help) {
-            throw Exceptions.newIllegalArgumentException("--unit-frame and --mirror-unit require --focus-unit.");
-        }
-
-        if (imageAnimation >= 0 && (focusUnit < 0 || isGiven(launchOptions, ScrLaunchOptions.UNIT_FRAME) || mirrorUnit) && !help) {
-            throw Exceptions.newIllegalArgumentException("--image-animation requires --focus-unit and cannot combine with manual frame or " +
-                                                         "mirror options.");
-        }
-
-        if (isGiven(launchOptions, ScrLaunchOptions.IMAGE_STEPS) && imageAnimation < 0 && !help) {
-            throw Exceptions.newIllegalArgumentException("--image-steps requires --image-animation.");
-        }
-
-        if ((!Float.isNaN(cameraX) || !Float.isNaN(zoom)) && replayPath == null && !help) {
-            throw Exceptions.newIllegalArgumentException("--camera and --zoom require --replay.");
-        }
-
-        if (consolePlayer >= 0 && (replayPath == null || inspectMap || focusUnit >= 0) && !help) {
-            throw Exceptions.newIllegalArgumentException("--console requires --replay without map or unit inspection.");
+        if (!help) {
+            checkGameOptions(launchOptions, request);
+            checkRunOptions(launchOptions, request);
         }
 
         // A hidden or controlled run and --help start from the defaults and keep the menus' choices for this run only.
@@ -641,6 +562,124 @@ public final class ClientOptions {
     }
 
     /**
+     * Checks that the launch options of a hosted, joined, melee, Use Map Settings or campaign game fit together and fit the replay.
+     *
+     * @param launchOptions the values of the launch options
+     * @param request       the launch request
+     * @throws IllegalArgumentException if an option needs or excludes another one
+     */
+    private static void checkGameOptions(@NotNull SettingValues launchOptions, @NotNull LaunchRequest request) {
+        boolean melee = isGiven(launchOptions, ScrLaunchOptions.MELEE);
+        boolean ums = isGiven(launchOptions, ScrLaunchOptions.UMS);
+        boolean campaign = isGiven(launchOptions, ScrLaunchOptions.CAMPAIGN);
+        boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
+        boolean join = request.findJoin() != null;
+
+        if (join) {
+            checkJoin(launchOptions, request.findReplay());
+        }
+
+        if (lan && !melee && !ums) {
+            throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
+        }
+
+        if (lan && isGiven(launchOptions, ScrLaunchOptions.SLOT)) {
+            throw Exceptions.newIllegalArgumentException("--lan excludes --slot.");
+        }
+
+        for (SettingDefinition<?> option : LAN_HOST_OPTIONS) {
+            if (!lan && isGiven(launchOptions, option)) {
+                throw Exceptions.newIllegalArgumentException("--{0} requires --lan.", option.getName());
+            }
+        }
+
+        if (isSet(launchOptions, ScrLaunchOptions.SKIP_BRIEFING) && !ums && !join) {
+            throw Exceptions.newIllegalArgumentException("--skip-briefing requires --ums or --join.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.RANDOM_SEED) && !melee && !ums && !campaign) {
+            throw Exceptions.newIllegalArgumentException("--random-seed requires --melee, --ums or --campaign.");
+        }
+
+        // A LAN room applies its own start checks; a direct melee game needs a computer opponent.
+        if (melee && !lan) {
+            int[] computerRaces = MeleeGameSetup.parseRaces(readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS));
+
+            if (!MeleeGameSetup.hasComputerOpponent(computerRaces)) {
+                throw Exceptions.newIllegalArgumentException("--melee without --lan requires --computer.");
+            }
+        }
+    }
+
+    /**
+     * Checks that the launch options of a hidden run, a controlled run and the view of a replay fit together and fit the launch request.
+     *
+     * @param launchOptions the values of the launch options
+     * @param request       the launch request
+     * @throws IllegalArgumentException if an option needs or excludes another one
+     */
+    private static void checkRunOptions(@NotNull SettingValues launchOptions, @NotNull LaunchRequest request) {
+        boolean controlled = request.findControlPort() != null;
+        boolean replay = request.findReplay() != null;
+
+        boolean inspectMap = isSet(launchOptions, ScrLaunchOptions.INSPECT_MAP);
+        boolean focusUnit = isGiven(launchOptions, ScrLaunchOptions.FOCUS_UNIT);
+        boolean unitFrame = isGiven(launchOptions, ScrLaunchOptions.UNIT_FRAME);
+        boolean mirrorUnit = isSet(launchOptions, ScrLaunchOptions.MIRROR_UNIT);
+        boolean imageAnimation = isGiven(launchOptions, ScrLaunchOptions.IMAGE_ANIMATION);
+        boolean seek = isGiven(launchOptions, ScrLaunchOptions.SEEK);
+
+        if (request.isHidden() && !request.isInputScripted() && !controlled) {
+            throw Exceptions.newIllegalArgumentException("--hidden requires --input-script or --control.");
+        }
+
+        if (controlled && (seek || inspectMap || focusUnit)) {
+            throw Exceptions.newIllegalArgumentException("--control excludes --seek, --inspect-map and --focus-unit.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !request.isHidden()) {
+            throw Exceptions.newIllegalArgumentException("--content-scale requires --hidden.");
+        }
+
+        if (focusUnit && !replay) {
+            throw Exceptions.newIllegalArgumentException("--focus-unit requires --replay.");
+        }
+
+        if (seek && (!replay || inspectMap || focusUnit)) {
+            throw Exceptions.newIllegalArgumentException("--seek requires --replay without map or unit inspection.");
+        }
+
+        if (isSet(launchOptions, ScrLaunchOptions.PLAY) && (!replay || inspectMap || focusUnit)) {
+            throw Exceptions.newIllegalArgumentException("--play requires --replay without map or unit inspection.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.PREVIEW_STEPS) && !replay) {
+            throw Exceptions.newIllegalArgumentException("--preview-steps requires --replay.");
+        }
+
+        if ((unitFrame || mirrorUnit) && !focusUnit) {
+            throw Exceptions.newIllegalArgumentException("--unit-frame and --mirror-unit require --focus-unit.");
+        }
+
+        if (imageAnimation && (!focusUnit || unitFrame || mirrorUnit)) {
+            throw Exceptions.newIllegalArgumentException("--image-animation requires --focus-unit and cannot combine with manual frame or " +
+                                                         "mirror options.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.IMAGE_STEPS) && !imageAnimation) {
+            throw Exceptions.newIllegalArgumentException("--image-steps requires --image-animation.");
+        }
+
+        if ((isGiven(launchOptions, ScrLaunchOptions.CAMERA) || isGiven(launchOptions, ScrLaunchOptions.ZOOM)) && !replay) {
+            throw Exceptions.newIllegalArgumentException("--camera and --zoom require --replay.");
+        }
+
+        if (isGiven(launchOptions, ScrLaunchOptions.CONSOLE) && (!replay || inspectMap || focusUnit)) {
+            throw Exceptions.newIllegalArgumentException("--console requires --replay without map or unit inspection.");
+        }
+    }
+
+    /**
      * Checks that the launch options and the replay fit a game that is joined ({@code --join}): its host chooses the map, the computer players,
      * the speed and the seed.
      *
@@ -735,7 +774,7 @@ public final class ClientOptions {
      * the network.
      *
      * @param launchOptions the values of the launch options
-     * @param request       the launch request, which gives the address of a LAN game to join
+     * @param request       the launch request, which holds the address of a LAN game to join
      * @param context       the context of the run
      */
     public static void settlePermissions(@NotNull SettingValues launchOptions, @NotNull LaunchRequest request, @NotNull ModContext context) {

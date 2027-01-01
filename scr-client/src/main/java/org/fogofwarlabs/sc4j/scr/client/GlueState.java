@@ -422,6 +422,7 @@ final class GlueState implements ClientState {
         } catch (IOException | RuntimeException exception) {
             this.glue        = null;
             this.unavailable = true;
+
             opened.close();
 
             throw exception;
@@ -721,11 +722,11 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Handles an input event the layer stack hands an open dialog, its procedures acting on that dialog. The open glue takes it
+     * Handles an input event the layer stack routes to an open dialog, its procedures acting on that dialog. The open glue takes it
      * ({@link GlueInterface#handleDialogInput}).
      *
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialog      the dialog the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      */
     @Override
@@ -736,9 +737,9 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Hovers the control under a pointer move the layer stack hands an open dialog ({@link GlueInterface#hoverDialog}).
+     * Hovers the control under a pointer move the layer stack routes to an open dialog ({@link GlueInterface#hoverDialog}).
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      */
     @Override

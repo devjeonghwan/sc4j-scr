@@ -128,7 +128,7 @@ final class GameScene extends ScrClientScene {
 
     /**
      * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
-     * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
+     * whether the engine client draws the frame. A scene that makes another scene current runs the rest of the pass in it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds

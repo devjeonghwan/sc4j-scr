@@ -131,6 +131,7 @@ final class ViewGeometry {
         return this.viewport;
     }
 
+
     /**
      * Measures the window and updates the interface surface ({@link #updateSurface}).
      */
@@ -196,7 +197,7 @@ final class ViewGeometry {
     }
 
     /**
-     * Gives the camera of a game that is not loaded yet the viewport at the present interface surface.
+     * Sets the viewport at the present interface surface on the camera of a game that is not loaded yet.
      *
      * @param camera the camera
      */

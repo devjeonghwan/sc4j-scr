@@ -29,7 +29,7 @@ final class GameClientStateTest {
      */
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0"};
 
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

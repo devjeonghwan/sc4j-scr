@@ -16,7 +16,7 @@ import java.util.List;
  * countdown of the waiting dialog in extension order apply.
  */
 final class ScrNetworkExtensionUtilsTest {
-    private static @NotNull ScrNetworkExtension createExtension(@Nullable Integer joinVersion) {
+    private static @NotNull ScrNetworkExtension createJoinVersionExtension(@Nullable Integer joinVersion) {
         return new ScrNetworkExtension() {
             @Override
             public @Nullable Integer findJoinVersion() {
@@ -25,7 +25,7 @@ final class ScrNetworkExtensionUtilsTest {
         };
     }
 
-    private static @NotNull ScrNetworkExtension createExtension(@Nullable ScrNetworkRules rules) {
+    private static @NotNull ScrNetworkExtension createRulesExtension(@Nullable ScrNetworkRules rules) {
         return new ScrNetworkExtension() {
             @Override
             public @Nullable ScrNetworkRules createRules(@Nullable BeaconLinkSession session) {
@@ -34,7 +34,7 @@ final class ScrNetworkExtensionUtilsTest {
         };
     }
 
-    private static @NotNull ScrNetworkExtension createCountdownExtension(@Nullable Integer seconds) {
+    private static @NotNull ScrNetworkExtension createWaitCountdownExtension(@Nullable Integer seconds) {
         return new ScrNetworkExtension() {
             @Override
             public @Nullable Integer findWaitCountdownSeconds() {
@@ -52,33 +52,34 @@ final class ScrNetworkExtensionUtilsTest {
         };
     }
 
+
     @Test
-    void create_rules_should_take_the_rules_of_the_first_extension_that_creates_some() {
+    void create_rules_should_return_the_rules_of_the_first_extension_that_creates_some() {
         SessionRules sessionRules = SessionRules.turnBased(new TurnSchedule(1, 1));
         ScrNetworkRules first = new ScrNetworkRules(sessionRules);
         ScrNetworkRules second = new ScrNetworkRules(sessionRules, WaitingTimes.STANDARD, 1L);
 
-        Assertions.assertSame(first, ScrNetworkExtensionUtils.createRules(List.of(createExtension((ScrNetworkRules) null), createExtension(first),
-                                                                                  createExtension(second)), null));
-        Assertions.assertNull(ScrNetworkExtensionUtils.createRules(List.of(createExtension((ScrNetworkRules) null)), null));
+        Assertions.assertSame(first, ScrNetworkExtensionUtils.createRules(List.of(createRulesExtension(null), createRulesExtension(first),
+                                                                                  createRulesExtension(second)), null));
+        Assertions.assertNull(ScrNetworkExtensionUtils.createRules(List.of(createRulesExtension(null)), null));
     }
 
     @Test
-    void find_join_version_should_take_the_version_the_extensions_give() {
-        Assertions.assertNull(ScrNetworkExtensionUtils.findJoinVersion(List.of(createExtension((Integer) null))));
-        Assertions.assertEquals(6, ScrNetworkExtensionUtils.findJoinVersion(List.of(createExtension((Integer) null), createExtension(6),
-                                                                                    createExtension(6))));
+    void find_join_version_should_return_the_version_the_extensions_give() {
+        Assertions.assertNull(ScrNetworkExtensionUtils.findJoinVersion(List.of(createJoinVersionExtension(null))));
+        Assertions.assertEquals(6, ScrNetworkExtensionUtils.findJoinVersion(List.of(createJoinVersionExtension(null), createJoinVersionExtension(6),
+                                                                                    createJoinVersionExtension(6))));
     }
 
     @Test
     void find_join_version_should_refuse_two_different_versions() {
-        List<ScrNetworkExtension> extensions = List.of(createExtension(6), createExtension(7));
+        List<ScrNetworkExtension> extensions = List.of(createJoinVersionExtension(6), createJoinVersionExtension(7));
 
         Assertions.assertThrows(IllegalStateException.class, () -> ScrNetworkExtensionUtils.findJoinVersion(extensions));
     }
 
     @Test
-    void find_start_countdown_steps_should_take_the_countdown_of_the_first_extension_that_gives_one() {
+    void find_start_countdown_steps_should_return_the_countdown_of_the_first_extension_that_gives_one() {
         Assertions.assertNull(ScrNetworkExtensionUtils.findStartCountdownSteps(List.of()));
         Assertions.assertNull(ScrNetworkExtensionUtils.findStartCountdownSteps(List.of(createStartCountdownExtension(null))));
         Assertions.assertEquals(0, ScrNetworkExtensionUtils.findStartCountdownSteps(List.of(createStartCountdownExtension(null),
@@ -94,17 +95,17 @@ final class ScrNetworkExtensionUtilsTest {
     }
 
     @Test
-    void find_wait_countdown_seconds_should_take_the_countdown_of_the_first_extension_that_gives_one() {
+    void find_wait_countdown_seconds_should_return_the_countdown_of_the_first_extension_that_gives_one() {
         Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of()));
-        Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createCountdownExtension(null))));
-        Assertions.assertEquals(5, ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createCountdownExtension(null),
-                                                                                             createCountdownExtension(5),
-                                                                                             createCountdownExtension(10))));
+        Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createWaitCountdownExtension(null))));
+        Assertions.assertEquals(5, ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createWaitCountdownExtension(null),
+                                                                                             createWaitCountdownExtension(5),
+                                                                                             createWaitCountdownExtension(10))));
     }
 
     @Test
     void find_wait_countdown_seconds_should_reject_a_negative_countdown() {
-        List<ScrNetworkExtension> extensions = List.of(createCountdownExtension(-1));
+        List<ScrNetworkExtension> extensions = List.of(createWaitCountdownExtension(-1));
 
         Assertions.assertThrows(IllegalStateException.class, () -> ScrNetworkExtensionUtils.findWaitCountdownSeconds(extensions));
     }

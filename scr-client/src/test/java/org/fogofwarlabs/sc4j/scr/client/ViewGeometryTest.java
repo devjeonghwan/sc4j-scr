@@ -33,7 +33,7 @@ final class ViewGeometryTest {
      */
     private static final float AREA_SIZE = 100.0f;
 
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

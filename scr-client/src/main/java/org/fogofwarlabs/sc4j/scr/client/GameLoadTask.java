@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Loads the game that waits for its load ({@link SessionLoader#loadPending}) as one step, once the user answered whether the client may read its
- * files ({@link SessionLoader#requestFiles}). A file that he refused fails the load.
+ * Loads the pending game ({@link SessionLoader#loadPending}) as one step, once the user answered whether the client may read its
+ * files ({@link SessionLoader#requestFiles}). A refused file fails the load.
  */
 final class GameLoadTask implements LoadingTask {
     private final @NotNull SessionLoader loader;
@@ -17,7 +17,7 @@ final class GameLoadTask implements LoadingTask {
     private final @NotNull String title;
 
     /**
-     * The user's answer about the files of the game, or {@code null} before he is asked.
+     * The user's answer about the files of the game, or {@code null} before the user is asked.
      */
     private @Nullable CompletableFuture<@NotNull PermissionStatus> answer;
     private boolean finished;

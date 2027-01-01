@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * <ul>
  *     <li>Scope: the client of the run, its screens and its games.</li>
  *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}). The presenter is created when the mod registers its client, the
- *     commands and the control functions are registered when the client starts, and the texts and the chat keys are asked while the client runs.</li>
+ *     commands and the control functions are registered when the client starts, and the texts and the chat keys are requested while the client runs.</li>
  *     <li>Thread: the thread that loads the mod for the presenter, and the client's user interface thread for the rest.</li>
  *     <li>Several extensions: the first presenter and the first text of a key in extension order apply. One extension is enough to allow the
  *     caret keys. The commands and the control functions of all are registered in extension order.</li>
@@ -41,9 +41,9 @@ public interface ScrClientExtension {
     }
 
     /**
-     * Finds a keyed text of the mod in a language, such as the text of a control that a dialog overlay of the mod adds
-     * ({@link ScrDialogImportUtils}) and names by its key ({@link ScrDialogControlUtils#getModTextKey}). The client asks for a key that its
-     * installed keyed text tables lack, each time it shows the text; the extensions are asked in extension order until one has the text.
+     * Finds a keyed text of the mod in a language, such as the text of a control that a dialog overlay of the mod adds ({@link ScrDialogImportUtils})
+     * and names by its key ({@link ScrDialogControlUtils#getModTextKey}). The client requests a key that its installed keyed text tables lack, each
+     * time it shows the text; the method is called on the extensions in extension order until one returns a text.
      * <p>
      * A text whose first character is its hotkey marks the hotkey's letter with the code {@code 0x04}, as the installed page strings do
      * ({@code l<04>L<01>eave}); a text without the mark has no hotkey.

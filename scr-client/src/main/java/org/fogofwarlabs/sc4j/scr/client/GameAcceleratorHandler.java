@@ -83,7 +83,7 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Tells whether popup mode holds only because the triggers pause the game: no game popup, no menus' popup over the game and no open chat box.
+     * Returns whether popup mode holds only because the triggers pause the game: no game popup, no menus' popup over the game and no open chat box.
      *
      * @return {@code true} if the triggers pause the game and nothing else takes the keys, {@code false} otherwise
      */
@@ -120,7 +120,7 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Tells whether a key press in play mode runs an accelerator of the interface rather than of the game ({@link GameAccelerators#isGameAction}):
+     * Returns whether a key press in play mode runs an accelerator of the interface rather than of the game ({@link GameAccelerators#isGameAction}):
      * the menus and their dialogs, the sound, music and graphics toggles, the chat history and the other interface switches.
      *
      * @param key       the key
@@ -132,6 +132,26 @@ final class GameAcceleratorHandler {
         ClientSession session = this.games.findSession();
 
         return entry != null && !GameAccelerators.isGameAction(resolvePlayAction(entry.getId(), session != null && session.isNetworkGame()));
+    }
+
+    /**
+     * Toggles the stored display of turns per second during a network game.
+     */
+    void toggleShowTurnRate() {
+        ClientSession session = this.games.findSession();
+
+        if (session == null || !session.isNetworkGame()) {
+            return;
+        }
+
+        LOGGER.debug("UI SHOW TURN RATE: " + (this.glueState.toggleShowTurnRate() ? "on" : "off"));
+    }
+
+    /**
+     * Toggles the stored frame-rate display.
+     */
+    void toggleShowFrameRate() {
+        LOGGER.debug("UI SHOW FPS: " + (this.glueState.toggleShowFrameRate() ? "on" : "off"));
     }
 
     /**
@@ -229,26 +249,6 @@ final class GameAcceleratorHandler {
         }
 
         LOGGER.debug("UI MOUSE CONFINE: " + (this.glueState.toggleMouseConfine() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the stored display of turns per second during a network game.
-     */
-    void toggleShowTurnRate() {
-        ClientSession session = this.games.findSession();
-
-        if (session == null || !session.isNetworkGame()) {
-            return;
-        }
-
-        LOGGER.debug("UI SHOW TURN RATE: " + (this.glueState.toggleShowTurnRate() ? "on" : "off"));
-    }
-
-    /**
-     * Toggles the stored frame-rate display.
-     */
-    void toggleShowFrameRate() {
-        LOGGER.debug("UI SHOW FPS: " + (this.glueState.toggleShowFrameRate() ? "on" : "off"));
     }
 
     /**

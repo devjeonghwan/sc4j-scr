@@ -225,6 +225,7 @@ final class LocalInput {
         int playViewRows = this.games.isPlayViewFullHeight() ? screenHeight : LocalView.calculatePlayViewRows(screenHeight);
 
         localView.setView(viewX, viewY, mouseX, mouseY);
+
         // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent), and the
         // play view rows the Center View centers in, the whole height while the console covers none.
         localView.setScreenGeometry(viewport.getViewTileWidth(camera.getZoom()), screenHeight, playViewRows,
@@ -323,6 +324,7 @@ final class LocalInput {
         float y = layout != null ? layout.toScreenY(surfaceY) : surfaceY;
 
         LOGGER.debug(() -> "MOUSE EUD WRITE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
+
         this.pendingInput.movePointer(x, y);
 
         if (this.pointer.canConfine(this.client.getDisplay().getWindow().isFocused())) {

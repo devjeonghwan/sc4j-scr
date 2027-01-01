@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Loads the game that waits for its load ({@link GameRequests}): starts its session, builds its world renderer and installs both as the loaded game.
+ * Loads the pending game ({@link GameRequests}): starts its session, builds its world renderer and installs both as the loaded game.
  * A failed load leaves no session and no renderer of its own open and shows its error.
  */
 final class SessionLoader {
@@ -53,7 +53,7 @@ final class SessionLoader {
      * @param options        the options of the run, which start the playback or a seek
      * @param games          the client's loaded game
      * @param stage          the stage, which shows the loaded game or ends with the load error
-     * @param requests       holds the game that waits for its load
+     * @param requests       holds the pending game
      * @param starter        starts the session of the game
      * @param installer      makes the session the loaded game
      * @param openingView    places the camera of the loaded game
@@ -97,10 +97,10 @@ final class SessionLoader {
 
 
     /**
-     * Asks the user for the files that the load of a waiting game reads ({@link PendingGame#findFiles}) as far as they lie outside the folders of
+     * Asks the user for the files that the load of a pending game reads ({@link PendingGame#findFiles}) as far as they lie outside the folders of
      * the mod.
      *
-     * @param game the waiting game
+     * @param game the pending game
      * @return the future of the answer, complete if there was nothing to ask
      */
     @NotNull CompletableFuture<@NotNull PermissionStatus> requestFiles(@NotNull PendingGame game) {
@@ -111,9 +111,9 @@ final class SessionLoader {
     }
 
     /**
-     * Loads the waiting game and starts the playback or the seek of the options. The load runs after the scene time of its pass was taken, so neither
+     * Loads the pending game and starts the playback or the seek of the options. The load runs after the scene time of its pass was taken, so neither
      * that pass nor the next one takes time ({@link PassClock#markLoaded}). If the client time is held after the load, the clocks restart at the held
-     * time in this pass. Does nothing if no game waits.
+     * time in this pass. Does nothing if no game is pending.
      */
     void loadPending() {
         PendingGame game = this.requests.takePending();

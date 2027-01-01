@@ -607,9 +607,12 @@ public final class MinimapImage {
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
     /**
-     * The colours {@link #terrainLayer} was sampled in and the change count of their palette.
+     * The colours {@link #terrainLayer} was sampled in.
      */
     private @Nullable ColorTables terrainPalette;
+    /**
+     * The change count of the palette when {@link #terrainLayer} was sampled.
+     */
     private long terrainPaletteChange;
 
     private int colorMode;

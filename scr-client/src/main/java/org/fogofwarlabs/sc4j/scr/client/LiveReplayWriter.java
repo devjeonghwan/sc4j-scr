@@ -101,7 +101,7 @@ final class LiveReplayWriter {
     }
 
     /**
-     * Forgets the replay of the previous game at the start of the next one.
+     * Clears the replay of the previous game at the start of the next one.
      */
     synchronized void startSession() {
         this.automatic = null;

@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Names a game that waits for its load: a file (a replay or a map), the game of the launch options or a game that the menus asked for. A campaign
- * mission has no file.
+ * Names a requested game that is not loaded yet: a file (a replay or a map), the game of the launch options or a game that the menus requested. A
+ * campaign mission has no file.
  */
 final class PendingGame {
     /**
@@ -43,7 +43,7 @@ final class PendingGame {
     }
 
     /**
-     * Creates a {@link PendingGame} instance for a game that the menus asked for.
+     * Creates a {@link PendingGame} instance for a game that the menus requested.
      *
      * @param request the request of the menus
      * @return the created {@link PendingGame} instance
@@ -117,7 +117,7 @@ final class PendingGame {
 
 
     /**
-     * Finds the files that the load reads, wherever they lie: the file of the game and, for a saved game, the map it names.
+     * Finds the files that the load reads: the file of the game and, for a saved game, the map it names.
      *
      * @param files the files of the mod
      * @return the files, which need not exist

@@ -116,6 +116,7 @@ final class HostLaunchTest {
 
     private void step(@NotNull LanLobby lobby) {
         this.now++;
+
         Objects.requireNonNull(this.session).update();
         lobby.update();
     }

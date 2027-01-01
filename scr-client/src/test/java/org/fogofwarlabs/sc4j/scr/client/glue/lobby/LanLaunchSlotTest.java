@@ -164,6 +164,7 @@ final class LanLaunchSlotTest {
             }
 
             this.lobby.update();
+
             Assertions.assertNull(this.lobby.getLobbyError(), this.name);
 
             if (this.lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0 && this.lobby.getLocalPlayerSlot() >= 0 && this.failure == null) {
@@ -255,7 +256,7 @@ final class LanLaunchSlotTest {
 
 
     @TempDir
-    private Path folder;
+    private @NotNull Path folder;
 
     private final @NotNull List<@NotNull Machine> machines;
     private int now;
@@ -270,7 +271,7 @@ final class LanLaunchSlotTest {
     private @NotNull Random random;
 
     /**
-     * The lobby steps after which a guest asks for its race in a new slot; a lobby screen that is built again misses one update.
+     * The lobby steps after which a guest requests its race in a new slot; a lobby screen that is built again misses one update.
      */
     private int requestDelay;
 
@@ -335,7 +336,9 @@ final class LanLaunchSlotTest {
 
         this.machines.add(machine);
         machine.session.createGame("game", "statistics", "", PlayerTable.PLAYABLE_PLAYER_SLOTS, 0, 0, 0, options.encode(), machine.name, "");
+
         machine.lobby = new LanLobby(machine.session, () -> this.now, createSetup(options, types, races), machine.name, new byte[PLAYER_BLOCK_SIZE]);
+
         machine.lobby.shareMap(map);
 
         return machine;
@@ -503,12 +506,14 @@ final class LanLaunchSlotTest {
                 boolean three = playerSlots.containsKey("bob");
 
                 this.random = new Random(seed);
+
                 this.machines.clear();
 
                 Machine host = this.host(RoomGameOptions.MELEE, new int[]{OPEN, OPEN, OPEN}, new int[]{RANDOM, RANDOM, RANDOM},
                                          PROTOSS, new int[0], three ? 3 : 2, playerSlots);
 
                 Assertions.assertEquals(SHORTEST_COUNTDOWN_MILLISECONDS, host.requireLobby().getStartCountdownMillis());
+
                 this.run(seed * JOIN_DELAY_INTERVAL);
                 this.join("alice", ZERG);
 
@@ -588,7 +593,9 @@ final class LanLaunchSlotTest {
         this.run(SETTLE_STEPS);
         this.join("bob", RANDOM);
         this.run(SETTLE_STEPS);
+
         Assertions.assertFalse(host.startRequested, "three players are in the room, and a listed player is not");
+
         this.join("carol", RANDOM);
         this.runToGame();
 
@@ -608,7 +615,9 @@ final class LanLaunchSlotTest {
         this.run(SETTLE_STEPS);
         alice.requireLobby().requestForce(1);
         this.run(SETTLE_STEPS);
+
         this.assertPlayer(1, "alice", TERRAN);
+
         this.join("bob", RANDOM);
         this.runToGame();
 
@@ -632,6 +641,7 @@ final class LanLaunchSlotTest {
             alice.session.leave(LanClient.LEAVE_REASON);
             this.machines.remove(alice);
             this.run(SETTLE_STEPS);
+
             this.assertType(2, OPEN);
 
             this.join("alice", TERRAN);
@@ -684,7 +694,9 @@ final class LanLaunchSlotTest {
                                      RANDOM, new int[0], 2, Map.of("guest", 2));
 
             this.run(SETTLE_STEPS);
+
             Assertions.assertNull(host.failure);
+
             host.requireLobby().setSlotState(2, state);
             this.run(SETTLE_STEPS);
 

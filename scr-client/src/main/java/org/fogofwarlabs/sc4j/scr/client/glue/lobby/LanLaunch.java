@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A LAN game that the launch options host ({@link HostLaunch}) or join ({@link JoinLaunch}) without input in the menus. The screens that run the
- * room ask it for the setup of the local player ({@link #prepare}). A launch whose game cannot be hosted or joined ends the run with an exception
+ * A LAN game that the launch options host ({@link HostLaunch}) or join ({@link JoinLaunch}) without input in the menus. The screens that run the room
+ * carry out the setup of the local player with it ({@link #prepare}). A launch whose game cannot be hosted or joined ends the run with an exception
  * ({@link #createFailure}).
  */
 public abstract class LanLaunch {
@@ -40,7 +40,7 @@ public abstract class LanLaunch {
     }
 
     /**
-     * Finds the name of the local player that the launch gives.
+     * Finds the name of the local player in the launch.
      *
      * @return the name, or {@code null} for the name of the client's player
      */
@@ -82,7 +82,7 @@ public abstract class LanLaunch {
     /**
      * Creates the exception that ends a run whose LAN game cannot be hosted or joined because of an exception.
      *
-     * @param cause the exception, which gives the reason ({@link FailureTextUtils#describe})
+     * @param cause the exception, whose description is the reason ({@link FailureTextUtils#describe})
      * @return the created {@link IllegalStateException} instance
      */
     final @NotNull IllegalStateException createFailure(@NotNull Exception cause) {
@@ -94,9 +94,9 @@ public abstract class LanLaunch {
      * calls send nothing, so the player can change the setup in the lobby, until the local player is in another slot: a slot keeps its race when
      * the players change, so the setup is requested again there.
      * <p>
-     * A screen calls it after every update of the room in which the local player has a player slot. The host sends the start command after the
-     * slots ({@link ScrGameRoom#areSlotsSent}), so a joining player asks for its setup before the start command reaches it, and the host still
-     * answers such a request within the shortest start countdown.
+     * A screen calls it after every update of the room in which the local player has a player slot. The host sends the start command after the slots
+     * ({@link ScrGameRoom#areSlotsSent}), so a joining player requests its setup before the start command reaches it, and the host still answers such
+     * a request within the shortest start countdown.
      *
      * @param lobby     the lobby, which has reached its lobby state
      * @param localSlot the room slot index of the local player
@@ -111,8 +111,8 @@ public abstract class LanLaunch {
     }
 
     /**
-     * Asks the room for the next part of the setup that it does not hold yet, at most one request per call. A request is repeated on the next
-     * call until the room slots show it. The default setup is the race of the local player.
+     * Requests the next part of the setup that the room does not hold yet, at most one request per call. A request is repeated on the next call until
+     * the room slots show it. The default setup is the race of the local player.
      *
      * @param lobby     the lobby, which has reached its lobby state
      * @param localSlot the room slot index of the local player

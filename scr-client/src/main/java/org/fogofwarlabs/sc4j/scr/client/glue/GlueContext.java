@@ -610,7 +610,7 @@ public final class GlueContext {
     /**
      * Opens a room client on the local network at the address of the LAN games ({@link #getLanAddress()}) and sets it as the room client
      * ({@link #setRoomClient}). It is named after the player of the launched LAN game ({@link LanLaunch#findPlayerName}), or after the client's
-     * player if the launch gives no name.
+     * player if the launch has no name.
      *
      * @return the opened client
      * @throws IOException              if the network cannot be opened or no interface of this machine has the address

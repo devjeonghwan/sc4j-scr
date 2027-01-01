@@ -151,7 +151,7 @@ final class ScrClient {
     final @NotNull ClientStage clientStage;
 
     /**
-     * The game that waits for its load and the request of the played one.
+     * The pending game and the request of the played one.
      */
     final @NotNull GameRequests requests;
     /**
@@ -376,6 +376,7 @@ final class ScrClient {
         return true;
     }
 
+
     /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
@@ -422,8 +423,6 @@ final class ScrClient {
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.contexts.getTextLocale()));
 
         SceneClient client = this.sceneClient;
-        GraphicsDevice device = this.hostWindow.getGraphicsDevice();
-        long videoMemory = device.getCapabilities().getVideoMemory();
 
         this.display.open();
         this.graphics.open();
@@ -439,6 +438,9 @@ final class ScrClient {
         this.input.open();
 
         client.getTickWatch().addListener(this.stallListener);
+
+        GraphicsDevice device = this.hostWindow.getGraphicsDevice();
+        long videoMemory = device.getCapabilities().getVideoMemory();
 
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " +
                      (videoMemory >> HdImageSet.MEBIBYTE_SHIFT) + " MiB");
@@ -610,9 +612,9 @@ final class ScrClient {
     }
 
     /**
-     * Updates the glue a client frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
-     * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit
-     * the glue asks for is taken. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
+     * Updates the glue a client frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show, opened on
+     * first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit that the glue
+     * requests is passed on. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
      *
      * @param time         the scene time in milliseconds
      * @param loadingShown whether the frame is a loading frame of the loading scene ({@link LoadingScene})
@@ -732,10 +734,10 @@ final class ScrClient {
     }
 
     /**
-     * Queues what the client's scenes have to load: a game that waits for its load ({@link GameLoadTask}). Without one, and while the window's
-     * framebuffer has a size, makes sure the image set of the selected graphics loads (at startup and after a graphics change) and creates the HD
-     * scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the loading frame ({@link LoadingScene})
-     * instead of the glue or the game, whose input and simulation wait.
+     * Queues what the client's scenes have to load: a pending game ({@link GameLoadTask}). Without one, and while the window's framebuffer has a
+     * size, makes sure the image set of the selected graphics loads (at startup and after a graphics change) and creates the HD scene of a new game
+     * (its map terrain loads with it). While a task runs, the loading scene shows the loading frame ({@link LoadingScene}) instead of the glue or the
+     * game, whose input and simulation wait.
      *
      * @param loading the loading service of the loading scene
      */

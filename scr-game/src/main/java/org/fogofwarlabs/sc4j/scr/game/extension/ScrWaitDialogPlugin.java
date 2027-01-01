@@ -13,8 +13,8 @@ import java.util.Locale;
  */
 public interface ScrWaitDialogPlugin extends ScrGamePlugin {
     /**
-     * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client asks
-     * for every shown line while the dialog is open; the plugins are asked in extension order until one returns a text.
+     * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client
+     * calls the method for every shown line while the dialog is open, on the plugins in extension order until one returns a text.
      *
      * @param name            the player's name
      * @param connectionState the state of the connection to the player

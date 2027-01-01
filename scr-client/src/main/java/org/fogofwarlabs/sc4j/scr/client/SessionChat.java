@@ -77,7 +77,7 @@ final class SessionChat {
      * Lists the network player IDs of a chat recipient mask: those of bits {@code 0} to {@code 14} and, for bit {@code 15}, the observers' IDs.
      *
      * @param mask the recipient mask ({@link #getRecipientMask})
-     * @return the ids in ascending order
+     * @return the IDs in ascending order
      */
     private static int @NotNull [] getRecipientIds(int mask) {
         IntStream players = IntStream.range(0, PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
@@ -370,7 +370,7 @@ final class SessionChat {
         System.arraycopy(text, 0, message, TEXT_OFFSET, text.length);
 
         int local = game.getLocalPlayer();
-        // Bit 15 stands for the observers (IDs 0x80..0x83).
+        // Bit 15 selects the observers (IDs 0x80..0x83).
         int mask = this.getRecipientMask(mode);
         boolean sent = mask == ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
 

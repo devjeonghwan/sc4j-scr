@@ -76,15 +76,6 @@ final class MinimapRememberedBuildingTest {
      * Halves a placement box size to its center offset.
      */
     private static final int CENTER_DIVISOR = 2;
-    private static final int CHANNEL_MASK = 0xFF;
-    private static final int ALPHA_SHIFT = 24;
-
-    /**
-     * Returns a palette colour packed {@code 0xRRGGBBAA} as the dot layer holds it, packed {@code 0xAARRGGBB}.
-     */
-    private static int toArgb(int rgba) {
-        return (rgba & CHANNEL_MASK) << ALPHA_SHIFT | rgba >>> Byte.SIZE;
-    }
 
     /**
      * Lists the remembered buildings of a game in list order.
@@ -151,7 +142,8 @@ final class MinimapRememberedBuildingTest {
      * Counts the remembered resources that the minimap shows in the resource colour.
      */
     private static int countResourceDots(@NotNull Game game, @NotNull MinimapImage image, @NotNull InterfaceAssets assets) {
-        int resourceColor = toArgb(assets.getColorTables().getNearestColor(NearestColor.CYAN));
+        // The dot layer holds the colours packed 0xAARRGGBB, the colour tables 0xRRGGBBAA.
+        int resourceColor = Integer.rotateRight(assets.getColorTables().getNearestColor(NearestColor.CYAN), Byte.SIZE);
         int count = 0;
 
         for (SpriteEffect remembered : listRememberedBuildings(game)) {

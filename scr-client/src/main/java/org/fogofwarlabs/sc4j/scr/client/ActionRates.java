@@ -27,6 +27,7 @@ final class ActionRates {
      * The complete unsigned-byte ID space of replay players.
      */
     private static final int REPLAY_PLAYER_ID_COUNT = 256;
+
     /**
      * The frame of the alert before its first step.
      */

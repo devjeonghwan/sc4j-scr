@@ -825,9 +825,10 @@ public final class LobbyResolution {
      *
      * @param choosers the slots whose player chooses a race
      * @param choice   the choices, one bit per chooser: set for a random race
+     * @param type     the lobby types of the eight room slots
      * @return the rank, the lowest first
      */
-    private static int rankTeamChoice(@NotNull List<Integer> choosers, int choice, int @NotNull [] type) {
+    private static int rankTeamChoice(@NotNull List<@NotNull Integer> choosers, int choice, int @NotNull [] type) {
         int rank = 0;
 
         for (int index = 0; index < choosers.size(); index++) {
@@ -848,9 +849,13 @@ public final class LobbyResolution {
      *
      * @param choosers the slots whose player chooses a race
      * @param choice   the choices, one bit per chooser: set for a random race
+     * @param type     the lobby types of the eight room slots
+     * @param race     the resolved races of the eight room slots
+     * @param team     the forces of the eight room slots
+     * @param seed     the game seed
      * @return the eight room slot races
      */
-    private static int @NotNull [] resolveTeamChoice(@NotNull List<Integer> choosers, int choice,
+    private static int @NotNull [] resolveTeamChoice(@NotNull List<@NotNull Integer> choosers, int choice,
                                                      int @NotNull [] type, int @NotNull [] race, int @NotNull [] team, int seed) {
         int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
@@ -868,6 +873,9 @@ public final class LobbyResolution {
     /**
      * Finds the slot whose player chooses the race of a team game's room slot: a human's own slot and the first slot of a computer's force.
      *
+     * @param slot the room slot
+     * @param type the lobby types of the eight room slots
+     * @param team the forces of the eight room slots
      * @return the slot, or {@code -1} for a slot without a player
      */
     private static int findChoosingSlot(int slot, int @NotNull [] type, int @NotNull [] team) {

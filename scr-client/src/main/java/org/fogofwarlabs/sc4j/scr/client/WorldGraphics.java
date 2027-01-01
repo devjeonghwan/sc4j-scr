@@ -107,7 +107,7 @@ final class WorldGraphics implements GlueState.GraphicsSelection, AutoCloseable 
     }
 
     /**
-     * @return what the client's loading loads for the loading panel: the HD quality being loaded, or {@code null} for the SD graphics
+     * @return the name of the HD quality that the loading panel shows, or {@code null} for the SD graphics
      */
     @Nullable String findLoadingCaption() {
         HdRenderAssets.Quality quality = this.skin.getQuality();

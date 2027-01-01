@@ -15,7 +15,7 @@ import java.nio.file.Path;
  * Verifies how the launch options determine the start of a playback and the end of a run.
  */
 final class RunPacingTest {
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

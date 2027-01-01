@@ -325,7 +325,7 @@ final class HdSceneRendererTest {
 
 
         /**
-         * Tells whether a recorded draw bound a sprite texture and a team colour texture of the given sizes.
+         * Returns whether a recorded draw bound a sprite texture and a team colour texture of the given sizes.
          *
          * @param spriteWidth     the sprite texture width
          * @param spriteHeight    the sprite texture height

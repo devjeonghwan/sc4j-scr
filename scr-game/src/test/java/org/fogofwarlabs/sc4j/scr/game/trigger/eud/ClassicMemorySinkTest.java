@@ -52,7 +52,7 @@ final class ClassicMemorySinkTest {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(ClassicStorageRegion.createImageTableRegion());
-        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64));
 
         return space;
     }

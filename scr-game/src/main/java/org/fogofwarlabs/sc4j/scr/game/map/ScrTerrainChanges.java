@@ -155,6 +155,7 @@ public final class ScrTerrainChanges implements SnapshotContributor {
 
         if (changed == null) {
             changed = new int[map.getTileCount()];
+
             Arrays.fill(changed, NO_CHANGE);
 
             this.changedTiles = changed;
@@ -203,6 +204,8 @@ public final class ScrTerrainChanges implements SnapshotContributor {
     }
 
     /**
+     * Writes this part of the simulation state.
+     * <p>
      * Writes the tiles that are set and not applied yet.
      *
      * @param writer the writer of the snapshot
@@ -217,10 +220,12 @@ public final class ScrTerrainChanges implements SnapshotContributor {
     }
 
     /**
-     * Reads the tiles that are set and not applied yet back, replacing the current ones.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the tiles that are set and not applied yet.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit the map
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

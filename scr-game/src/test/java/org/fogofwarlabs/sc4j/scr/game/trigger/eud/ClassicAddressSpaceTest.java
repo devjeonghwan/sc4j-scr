@@ -152,7 +152,7 @@ final class ClassicAddressSpaceTest {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(ClassicStorageRegion.createImageTableRegion());
-        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64));
         space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
         space.add(new ClassicUnitTableRegion(pool));
         space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));

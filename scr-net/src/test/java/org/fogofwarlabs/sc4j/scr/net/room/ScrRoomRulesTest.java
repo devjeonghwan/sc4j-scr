@@ -87,6 +87,7 @@ final class ScrRoomRulesTest {
         int capacity = room.getRoom().getCapacity();
 
         room.join(HOST);
+
         Assertions.assertEquals(capacity, room.getRoom().getCapacity());
 
         Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(OPEN_PLAYER_SLOT), SlotState.CLOSED)));
