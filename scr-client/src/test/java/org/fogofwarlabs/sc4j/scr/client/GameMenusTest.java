@@ -29,7 +29,7 @@ final class GameMenusTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
             scenario.runToHeldGame();
 
-            Main client = scenario.getMain();
+            ScrClient client = scenario.getScrClient();
             GameMenus menus = client.games.requireMenus();
 
             menus.closePage();
@@ -63,7 +63,7 @@ final class GameMenusTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, Map.of("renderer", "sd"), replay)) {
             scenario.runToHeldGame();
 
-            Main client = scenario.getMain();
+            ScrClient client = scenario.getScrClient();
             ClientSession session = client.games.requireSession();
             GameMenus menus = client.games.requireMenus();
 

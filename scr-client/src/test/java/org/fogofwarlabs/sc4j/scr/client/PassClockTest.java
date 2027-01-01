@@ -18,12 +18,12 @@ final class PassClockTest {
     private static final long SECOND_TIME = 5_030;
     private static final long MAXIMUM_PASS = 100;
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
     private PassClock clock;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
         this.clock    = new PassClock(this.scenario.getClient(), new ClientGames(ClientLaunchScenario.createOptions()));
 
         this.clock.finish(FIRST_TIME);

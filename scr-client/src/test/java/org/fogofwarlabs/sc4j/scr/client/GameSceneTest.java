@@ -119,16 +119,16 @@ final class GameSceneTest {
     void a_defeat_box_that_closes_on_its_timer_ends_the_game_in_the_score_screen(@TempDir @NotNull Path directory) throws Exception {
         try (ModHost host = openHost(directory);
              SceneClient client = createClient(host)) {
-            Main main = this.startGame(client, host);
+            ScrClient scrClient = this.startGame(client, host);
 
-            main.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scrClient.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             this.runFrames(client, (int) ((OutcomeBox.DEFEAT_CLOSE_MILLISECONDS + CLOSE_MARGIN_MILLISECONDS) / FRAME_MILLISECONDS),
-                           () -> !main.games.isLoaded());
+                           () -> !scrClient.games.isLoaded());
 
             ClientScene shown = client.getScenes().requireScene();
 
-            Assertions.assertNull(main.games.findSession(), "the defeat box's close ends the game");
+            Assertions.assertNull(scrClient.games.findSession(), "the defeat box's close ends the game");
             Assertions.assertInstanceOf(GlueScene.class, shown, "the glue shows the score screen: " + shown);
             Assertions.assertFalse(client.isQuitRequested(), "the client goes on in the glue");
         }
@@ -138,11 +138,11 @@ final class GameSceneTest {
     void a_drag_keeps_the_pointer_in_its_area_with_and_without_mouse_confinement(@TempDir @NotNull Path directory) throws Exception {
         try (ModHost host = openHost(directory);
              SceneClient client = createClient(host)) {
-            Main main = this.startGame(client, host);
+            ScrClient scrClient = this.startGame(client, host);
             HostWindow window = client.getDisplay().getWindow();
-            PointerClip screen = main.geometry.getViewport().getScreenClip();
-            PointerClip play = main.geometry.getViewport().getPlayClip();
-            PointerClip minimap = main.games.requireConsoleView().getMinimapClip();
+            PointerClip screen = scrClient.geometry.getViewport().getScreenClip();
+            PointerClip play = scrClient.geometry.getViewport().getPlayClip();
+            PointerClip minimap = scrClient.games.requireConsoleView().getMinimapClip();
 
             Assertions.assertNotNull(minimap);
             Assertions.assertNotEquals(screen, play);
@@ -159,7 +159,7 @@ final class GameSceneTest {
 
             assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the selection box");
 
-            main.glueState.toggleMouseConfine();
+            scrClient.glueState.toggleMouseConfine();
             this.runFrame(client);
 
             Assertions.assertNull(window.findPointerClip(), "the pointer is free without confinement");
@@ -202,24 +202,24 @@ final class GameSceneTest {
      * @return the SC:R client, which runs the live game
      * @throws Exception if the client cannot be started or a client frame fails
      */
-    private @NotNull Main startGame(@NotNull SceneClient client, @NotNull ModHost host) throws Exception {
+    private @NotNull ScrClient startGame(@NotNull SceneClient client, @NotNull ModHost host) throws Exception {
         client.start(host.findClient());
 
-        Main main = ((ScrClientScene) client.getScenes().requireScene()).getMain();
+        ScrClient scrClient = ((ScrClientScene) client.getScenes().requireScene()).getScrClient();
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.games.isLoaded() && main.games.isConsoleShown());
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> scrClient.games.isLoaded() && scrClient.games.isConsoleShown());
 
         // The startup tips pause the single-player game; Escape closes them.
-        if (main.dialogs.isSinglePlayerPaused()) {
+        if (scrClient.dialogs.isSinglePlayerPaused()) {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS));
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
         }
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.games.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> scrClient.games.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
 
-        Assertions.assertTrue(main.games.requireSession().isLive(), main.games.requireSession().getStatus());
+        Assertions.assertTrue(scrClient.games.requireSession().isLive(), scrClient.games.requireSession().getStatus());
 
-        return main;
+        return scrClient;
     }
 
     /**

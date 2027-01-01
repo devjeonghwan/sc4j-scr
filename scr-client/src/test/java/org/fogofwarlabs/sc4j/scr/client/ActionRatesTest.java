@@ -25,7 +25,7 @@ final class ActionRatesTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, Map.of("renderer", "sd"), replay)) {
             scenario.runToHeldGame();
 
-            ClientSession session = scenario.getMain().games.requireSession();
+            ClientSession session = scenario.getScrClient().games.requireSession();
             int[] slots = ActionRates.createCommandIssuerSlots(session);
             List<ReplayCommand> commands = session.getReplay().getCommands();
 

@@ -33,11 +33,11 @@ final class ViewGeometryTest {
      */
     private static final float AREA_SIZE = 100.0f;
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -47,7 +47,7 @@ final class ViewGeometryTest {
 
     @Test
     void the_view_takes_the_size_of_the_window_and_the_content_scale_of_a_hidden_run() throws SettingValuesException {
-        ViewGeometry geometry = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS).geometry;
+        ViewGeometry geometry = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS).geometry;
         HostWindow window = this.scenario.getClient().getDisplay().getWindow();
 
         Assertions.assertTrue(geometry.hasFramebuffer(), "a view has a size before the window is measured");
@@ -68,8 +68,8 @@ final class ViewGeometryTest {
 
     @Test
     void the_opening_pointer_is_the_one_of_a_shown_window() throws SettingValuesException {
-        Main shown = this.scenario.createMain(SHOWN_CLIENT_ARGUMENTS);
-        Main hidden = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient shown = this.scenario.createScrClient(SHOWN_CLIENT_ARGUMENTS);
+        ScrClient hidden = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
         shown.geometry.update();
         shown.geometry.moveWindowPointer(POINTER_X, POINTER_Y);
@@ -86,8 +86,8 @@ final class ViewGeometryTest {
     @Test
     void hidden_run_never_clips_the_pointer_during_a_drag() throws SettingValuesException {
         PointerClip area = PointerClip.of(0.0f, 0.0f, AREA_SIZE, AREA_SIZE);
-        ViewGeometry hidden = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS).geometry;
-        ViewGeometry shown = this.scenario.createMain(SHOWN_CLIENT_ARGUMENTS).geometry;
+        ViewGeometry hidden = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS).geometry;
+        ViewGeometry shown = this.scenario.createScrClient(SHOWN_CLIENT_ARGUMENTS).geometry;
 
         Assertions.assertNull(hidden.findDragClip(area));
         Assertions.assertEquals(area, shown.findDragClip(area));

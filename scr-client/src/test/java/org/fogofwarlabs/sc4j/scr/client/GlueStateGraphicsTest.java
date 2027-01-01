@@ -37,7 +37,7 @@ final class GlueStateGraphicsTest {
     private static final long LARGE_VIDEO_MEMORY = 4L << 30;
 
     /**
-     * The client's graphics as {@code Main} keeps them, recording every selection.
+     * The client's graphics as {@link WorldGraphics} keeps them, recording every selection.
      */
     private static final class RecordingSelection implements GlueState.GraphicsSelection {
         private final HdRenderAssets.@NotNull Quality deviceQuality;
@@ -79,11 +79,11 @@ final class GlueStateGraphicsTest {
 
     @TempDir
     @Nullable Path root;
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach

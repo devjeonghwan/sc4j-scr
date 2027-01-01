@@ -34,11 +34,11 @@ final class ClientInputTest {
     private static final float REPORTED_X = 10.0f;
     private static final float REPORTED_Y = 20.0f;
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -48,11 +48,11 @@ final class ClientInputTest {
 
     @Test
     void a_button_reported_away_from_the_pointer_goes_on_at_the_pointer() throws SettingValuesException {
-        Main main = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient scrClient = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         SceneClient client = this.scenario.getClient();
         List<InputEvent> routed = new ArrayList<>();
 
-        main.input.open();
+        scrClient.input.open();
         client.addInputHandler(event -> {
             routed.add(event);
 
@@ -62,8 +62,8 @@ final class ClientInputTest {
         client.handleInput(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
         client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, REPORTED_X, REPORTED_Y, false));
 
-        Assertions.assertEquals(POINTER_X, main.windowPointer.getX());
-        Assertions.assertEquals(POINTER_Y, main.windowPointer.getY());
+        Assertions.assertEquals(POINTER_X, scrClient.windowPointer.getX());
+        Assertions.assertEquals(POINTER_Y, scrClient.windowPointer.getY());
         Assertions.assertEquals(List.of(InputEvent.Type.POINTER_MOVED, InputEvent.Type.BUTTON_PRESSED), routed.stream().map(InputEvent::getType).toList(),
                                 "the reported press itself goes no further");
         Assertions.assertEquals(POINTER_X, routed.getLast().getX());
@@ -72,20 +72,20 @@ final class ClientInputTest {
 
     @Test
     void a_closed_input_receives_no_event() throws SettingValuesException {
-        Main main = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient scrClient = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
-        main.input.open();
-        main.input.close();
+        scrClient.input.open();
+        scrClient.input.close();
         this.scenario.getClient().handleInput(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
 
-        Assertions.assertEquals(0.0f, main.windowPointer.getX());
-        Assertions.assertEquals(0.0f, main.windowPointer.getY());
+        Assertions.assertEquals(0.0f, scrClient.windowPointer.getX());
+        Assertions.assertEquals(0.0f, scrClient.windowPointer.getY());
     }
 
     @Test
     void an_event_stays_pending_while_the_pointer_moves() throws SettingValuesException {
         SceneClient client = this.scenario.getClient();
-        WindowPointer pointer = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS).windowPointer;
+        WindowPointer pointer = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS).windowPointer;
         PendingInput pending = new PendingInput(client, pointer);
         InputEvent key = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.A, NO_MODIFIERS);
         List<Boolean> routing = new ArrayList<>();
@@ -110,7 +110,7 @@ final class ClientInputTest {
 
     @Test
     void a_written_chat_mode_stays_until_a_new_game() throws SettingValuesException {
-        LocalInput input = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS).localInput;
+        LocalInput input = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS).localInput;
 
         input.applyInterfaceWrite(0, ChatPrompt.MODE_OBSERVERS, 0, 0);
 

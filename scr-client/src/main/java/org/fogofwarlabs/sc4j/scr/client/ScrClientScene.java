@@ -44,7 +44,7 @@ import java.util.Map;
  * ({@link GameScene}). A scene queues what it loads as it is prepared ({@link #prepare}): a loading scene covers it while a waiting game loads
  * ({@link GameLoadingScene}) and while the client's loading runs ({@link LoadingScene}). A scene that makes another scene current within its pass
  * hands the rest of the pass over to it ({@link #handOver}). The scenes share one SC:R client, which opens with the first scene and ends with the
- * last ({@link Main#openScene}, {@link Main#closeScene}).
+ * last ({@link ScrClient#openScene}, {@link ScrClient#closeScene}).
  */
 public abstract class ScrClientScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
@@ -96,14 +96,14 @@ public abstract class ScrClientScene implements ClientScene {
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
         ClientControl control = client.findControl();
-        Main main = Main.create(client, client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                request);
+        ScrClient scrClient = ScrClient.create(client, client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
+                                               request);
 
         if (control != null) {
-            main.clientStage.setListener(ControlledGames.connect(client.getStage(), control));
+            scrClient.clientStage.setListener(ControlledGames.connect(client.getStage(), control));
         }
 
-        return new GameScene(main);
+        return new GameScene(scrClient);
     }
 
     /**
@@ -120,7 +120,7 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
 
-    private final @NotNull Main main;
+    private final @NotNull ScrClient scrClient;
     private final @NotNull FrameRenderer frameRenderer;
 
     private @Nullable SceneClient client;
@@ -129,10 +129,10 @@ public abstract class ScrClientScene implements ClientScene {
     /**
      * Creates a {@link ScrClientScene} instance of an SC:R client.
      *
-     * @param main the client, which the scenes share
+     * @param scrClient the client, which the scenes share
      */
-    ScrClientScene(@NotNull Main main) {
-        this.main          = main;
+    ScrClientScene(@NotNull ScrClient scrClient) {
+        this.scrClient     = scrClient;
         this.frameRenderer = this::render;
 
         this.client = null;
@@ -144,7 +144,7 @@ public abstract class ScrClientScene implements ClientScene {
      * default is none: the client draws a black background and then the scene on the canvas.
      *
      * @return the renderer, or {@code null} if the scene draws only on the canvas
-     * @implSpec Renders the scene's frame ({@link Main#renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks
+     * @implSpec Renders the scene's frame ({@link ScrClient#renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks
      *         the engine client to end.
      */
     @Override
@@ -155,8 +155,8 @@ public abstract class ScrClientScene implements ClientScene {
     /**
      * @return the client the scenes share
      */
-    @NotNull Main getMain() {
-        return this.main;
+    @NotNull ScrClient getScrClient() {
+        return this.scrClient;
     }
 
     /**
@@ -193,24 +193,24 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @param loading the loading service of the loading scene
      * @implSpec Queues the load of the game that waits for it, else what the client's graphics and the shown game still have to load
-     *         ({@link Main#prepareLoading}).
+     *         ({@link ScrClient#prepareLoading}).
      */
     @Override
     public final void prepare(@NotNull LoadingService loading) {
-        this.main.prepareLoading(loading);
+        this.scrClient.prepareLoading(loading);
     }
 
     /**
-     * Prepares the scene on the client's loading service ({@link Main#getLoading}).
+     * Prepares the scene on the client's loading service ({@link ScrClient#getLoading}).
      *
      * @return {@code true} if a loading task runs, {@code false} otherwise or while the window's framebuffer has no size
      */
     final boolean prepareLoading() {
-        LoadingService loading = this.main.getLoading();
+        LoadingService loading = this.scrClient.getLoading();
 
         this.prepare(loading);
 
-        return this.main.geometry.hasFramebuffer() && loading.isLoading();
+        return this.scrClient.geometry.hasFramebuffer() && loading.isLoading();
     }
 
     /**
@@ -219,7 +219,7 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @param context the client's shared services
      * @throws IOException if a resource of the scene cannot be read
-     * @implSpec Opens the SC:R client on the engine client's window with the first scene ({@link Main#openScene}) and enters what the scene
+     * @implSpec Opens the SC:R client on the engine client's window with the first scene ({@link ScrClient#openScene}) and enters what the scene
      *         shows ({@link #enter}). An open scene stays as it is.
      */
     @Override
@@ -229,12 +229,12 @@ public abstract class ScrClientScene implements ClientScene {
         }
 
         this.client = context;
-        this.main.openScene();
+        this.scrClient.openScene();
 
         try {
             this.enter();
         } catch (IOException | RuntimeException exception) {
-            this.main.closeScene();
+            this.scrClient.closeScene();
 
             throw exception;
         }
@@ -246,11 +246,11 @@ public abstract class ScrClientScene implements ClientScene {
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Begins the SC:R client's pass at the time ({@link Main#beginPass}) and continues it ({@link #continuePass}).
+     * @implSpec Begins the SC:R client's pass at the time ({@link ScrClient#beginPass}) and continues it ({@link #continuePass}).
      */
     @Override
     public final void update(long time) {
-        this.main.beginPass(time);
+        this.scrClient.beginPass(time);
 
         this.continuePass(time);
     }
@@ -277,7 +277,7 @@ public abstract class ScrClientScene implements ClientScene {
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
-        return this.main.input.handleInput(event);
+        return this.scrClient.input.handleInput(event);
     }
 
     /**
@@ -293,7 +293,7 @@ public abstract class ScrClientScene implements ClientScene {
      */
     @Override
     public final boolean isTakingText() {
-        return this.main.input.isTakingText();
+        return this.scrClient.input.isTakingText();
     }
 
     /**
@@ -304,7 +304,7 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void enter() throws IOException;
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): its steps of the client, the glue it shows and
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
      * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
      * ({@link #handOver}).
      *
@@ -319,8 +319,8 @@ public abstract class ScrClientScene implements ClientScene {
      * @param time the scene time in milliseconds
      */
     final void continuePass(long time) {
-        if (this.main.requests.isPending()) {
-            this.coverWith(new GameLoadingScene(this.main), time);
+        if (this.scrClient.requests.isPending()) {
+            this.coverWith(new GameLoadingScene(this.scrClient), time);
         } else {
             this.runPass(time);
         }
@@ -350,7 +350,7 @@ public abstract class ScrClientScene implements ClientScene {
      * @param time the scene time in milliseconds
      */
     final void showLoading(long time) {
-        this.coverWith(new LoadingScene(this.main, this.main.getLoading()), time);
+        this.coverWith(new LoadingScene(this.scrClient, this.scrClient.getLoading()), time);
     }
 
     /**
@@ -374,13 +374,13 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void drawLoadingFrame();
 
     private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) {
-        if (!this.main.geometry.hasFramebuffer()) {
+        if (!this.scrClient.geometry.hasFramebuffer()) {
             return;
         }
 
         SceneClient current = this.client;
 
-        if (this.main.renderFrame(this) && current != null) {
+        if (this.scrClient.renderFrame(this) && current != null) {
             current.requestQuit();
         }
     }
@@ -397,7 +397,7 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene, the scene the window shows, first finishes the SC:R client's
      *         run (the live game's replay and the end report) and then releases the client's resources
-     *         ({@link Main#closeScene}), also when leaving what it shows failed.
+     *         ({@link ScrClient#closeScene}), also when leaving what it shows failed.
      */
     @Override
     public final void close() {
@@ -407,11 +407,11 @@ public abstract class ScrClientScene implements ClientScene {
 
         this.opened = false;
 
-        boolean last = this.main.isLastScene();
+        boolean last = this.scrClient.isLastScene();
 
         if (last) {
             try {
-                this.main.finishRun();
+                this.scrClient.finishRun();
             } catch (RuntimeException exception) {
                 LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
             }
@@ -420,7 +420,7 @@ public abstract class ScrClientScene implements ClientScene {
         try {
             this.leave();
         } finally {
-            this.main.closeScene();
+            this.scrClient.closeScene();
         }
 
         if (last) {

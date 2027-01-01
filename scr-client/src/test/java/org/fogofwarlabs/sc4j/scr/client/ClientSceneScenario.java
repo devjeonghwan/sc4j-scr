@@ -191,7 +191,7 @@ final class ClientSceneScenario implements AutoCloseable {
 
     private final @NotNull ModHost host;
     private final @NotNull SceneClient client;
-    private final @NotNull Main main;
+    private final @NotNull ScrClient scrClient;
     private final boolean minimized;
 
     private long time;
@@ -232,7 +232,7 @@ final class ClientSceneScenario implements AutoCloseable {
 
         this.client.start(this.host.findClient());
 
-        this.main      = ((ScrClientScene) this.client.getScenes().requireScene()).getMain();
+        this.scrClient = ((ScrClientScene) this.client.getScenes().requireScene()).getScrClient();
         this.minimized = minimized;
 
         this.time = 0L;
@@ -248,8 +248,8 @@ final class ClientSceneScenario implements AutoCloseable {
     /**
      * @return the SC:R client the scenes share
      */
-    @NotNull Main getMain() {
-        return this.main;
+    @NotNull ScrClient getScrClient() {
+        return this.scrClient;
     }
 
     /**
@@ -392,7 +392,7 @@ final class ClientSceneScenario implements AutoCloseable {
     private void showScreen(@NotNull GlueScreen screen) {
         GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) this.getScene()).getInputState());
 
-        this.client.getScenes().switchTo(new GlueScene(this.main, glue, screen));
+        this.client.getScenes().switchTo(new GlueScene(this.scrClient, glue, screen));
     }
 
     /**
@@ -402,7 +402,7 @@ final class ClientSceneScenario implements AutoCloseable {
      */
     void runToMenus() throws IOException {
         this.runFrames(() -> this.getCoveredScene() != null);
-        this.runFrames(() -> this.getCoveredScene() == null && !this.main.getLoading().isLoading());
+        this.runFrames(() -> this.getCoveredScene() == null && !this.scrClient.getLoading().isLoading());
 
         Assertions.assertInstanceOf(GlueScene.class, this.getScene());
     }

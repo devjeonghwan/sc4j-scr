@@ -24,11 +24,11 @@ final class DeveloperHudTest {
      */
     private static final @NotNull List<@NotNull String> CLIENT_ARGUMENTS = List.of("--replay", "absent.rep", "--hidden", "--control", "0");
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -36,17 +36,17 @@ final class DeveloperHudTest {
         this.scenario.close();
     }
 
-    private @NotNull Main createMain(@NotNull String @NotNull ... debugArguments) throws SettingValuesException {
+    private @NotNull ScrClient createScrClient(@NotNull String @NotNull ... debugArguments) throws SettingValuesException {
         List<String> arguments = new ArrayList<>(CLIENT_ARGUMENTS);
 
         arguments.addAll(List.of(debugArguments));
 
-        return this.scenario.createMain(arguments.toArray(String[]::new));
+        return this.scenario.createScrClient(arguments.toArray(String[]::new));
     }
 
     @Test
     void the_debug_option_shows_the_view_with_its_layers_and_lighting_view() throws SettingValuesException {
-        DeveloperHud hud = this.createMain("--debug", "info, path,CREEP,lights=normals").developerHud;
+        DeveloperHud hud = this.createScrClient("--debug", "info, path,CREEP,lights=normals").developerHud;
 
         Assertions.assertTrue(hud.isDebugView());
         Assertions.assertEquals(Set.of(DebugOverlay.Layer.PATH, DebugOverlay.Layer.CREEP), hud.getOverlay().getEnabledLayers());
@@ -55,7 +55,7 @@ final class DeveloperHudTest {
 
     @Test
     void the_debug_view_starts_hidden_without_the_option() throws SettingValuesException {
-        DeveloperHud hud = this.createMain().developerHud;
+        DeveloperHud hud = this.createScrClient().developerHud;
 
         Assertions.assertFalse(hud.isDebugView());
         Assertions.assertEquals(LightingView.OFF, hud.getLightingView());
@@ -63,7 +63,7 @@ final class DeveloperHudTest {
 
     @Test
     void the_timeline_takes_no_click_without_a_replay() throws SettingValuesException {
-        Main client = this.createMain("--debug", "info");
+        ScrClient client = this.createScrClient("--debug", "info");
 
         client.windowPointer.setPosition(0, 0);
 

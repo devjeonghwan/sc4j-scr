@@ -37,8 +37,8 @@ import java.util.List;
  * Runs the SC:R client on the engine client: creates its objects, opens and closes it with its scenes ({@link ScrClientScene}) and runs the steps of
  * a pass and a frame in their order.
  */
-public final class Main {
-    private static final @NotNull Logger LOGGER = Logger.of(Main.class);
+final class ScrClient {
+    private static final @NotNull Logger LOGGER = Logger.of(ScrClient.class);
 
     /**
      * Milliseconds in one game-clock or host-clock second.
@@ -65,7 +65,7 @@ public final class Main {
          */
         @Override
         public void onTickStalled(int tick, long milliseconds) {
-            Main.this.replayWriter.saveStalled(Main.this.games.findSession());
+            ScrClient.this.replayWriter.saveStalled(ScrClient.this.games.findSession());
         }
     }
 
@@ -84,11 +84,11 @@ public final class Main {
      * @param build         the run's build identity, which the desync dumps of network games name
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#createSchema()}), those of the extensions included
      * @param request       the launch request, which gives the replay, the input script, the control port and the hidden window
-     * @return the created {@link Main} instance
+     * @return the created {@link ScrClient} instance
      */
-    static @NotNull Main create(@NotNull SceneClient client, @NotNull ModRun run, @NotNull InstallLayout layout,
-                                @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @NotNull LaunchRequest request) {
+    static @NotNull ScrClient create(@NotNull SceneClient client, @NotNull ModRun run, @NotNull InstallLayout layout,
+                                     @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
+                                     @NotNull String build, @NotNull SettingValues launchOptions, @NotNull LaunchRequest request) {
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
         ClientOptions options = ClientOptions.create(launchOptions, request, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(launchOptions.getSchema(), launchOptions.toSavedValues());
@@ -96,7 +96,7 @@ public final class Main {
         Logging.setLevel(options.getLogLevel());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), options.getReplayPath());
 
-        return new Main(client, options, installation, new BeaconLinkAccess(beaconLink, run.getIdentity()), textPresenter, build);
+        return new ScrClient(client, options, installation, new BeaconLinkAccess(beaconLink, run.getIdentity()), textPresenter, build);
     }
 
     /**
@@ -205,7 +205,7 @@ public final class Main {
     private final @NotNull SessionLoader loader;
 
     /**
-     * Creates a {@link Main} instance on an engine client. The client opens with its first scene ({@link #openScene}).
+     * Creates a {@link ScrClient} instance on an engine client. The client opens with its first scene ({@link #openScene}).
      *
      * @param sceneClient   the engine client the client runs on
      * @param options       the configured launch and live client settings
@@ -214,8 +214,8 @@ public final class Main {
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      */
-    Main(@NotNull SceneClient sceneClient, @NotNull ClientOptions options, @Nullable ScrInstallation installation,
-         @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
+    ScrClient(@NotNull SceneClient sceneClient, @NotNull ClientOptions options, @Nullable ScrInstallation installation,
+              @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
         this.sceneClient = sceneClient;
         this.hostWindow  = sceneClient.getDisplay().getWindow();
         this.options     = options;

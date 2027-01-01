@@ -355,7 +355,7 @@ final class ControlledLanGameTest {
         }
 
         private @NotNull ClientSession requireSession() {
-            return this.scenario.getMain().games.requireSession();
+            return this.scenario.getScrClient().games.requireSession();
         }
 
         private int getTick() {
@@ -560,7 +560,7 @@ final class ControlledLanGameTest {
         this.startGame(folder);
         this.advanceTo(FIRST_TICKS);
 
-        Main client = host.scenario.getMain();
+        ScrClient client = host.scenario.getScrClient();
         OutcomeDialogs outcomes = client.games.requireOutcomes();
 
         client.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);

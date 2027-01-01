@@ -22,11 +22,11 @@ final class WorldGraphicsTest {
     private static final @NotNull String @NotNull [] CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
                                                                               "--data", "absent-data"};
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -36,7 +36,7 @@ final class WorldGraphicsTest {
 
     @Test
     void hd_graphics_without_readable_images_become_sd_graphics_with_a_warning() throws SettingValuesException {
-        Main client = this.scenario.createMain(CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(CLIENT_ARGUMENTS);
         WorldGraphics graphics = client.graphics;
 
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, graphics.getQuality(), "the graphics of an unknown device");
@@ -58,7 +58,7 @@ final class WorldGraphicsTest {
 
     @Test
     void sd_graphics_load_nothing() throws SettingValuesException {
-        Main client = this.scenario.createMain(CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(CLIENT_ARGUMENTS);
 
         client.graphics.select(null);
         client.graphics.prepareLoading(client.getLoading());

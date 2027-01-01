@@ -29,11 +29,11 @@ final class GameClientStateTest {
      */
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0"};
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -43,7 +43,7 @@ final class GameClientStateTest {
 
     @Test
     void input_route_leaves_unused_events_to_later_handlers() throws SettingValuesException {
-        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         ScreenInput route = client.gameClientState.getInputRoute();
         List<InputEvent> followed = new ArrayList<>();
         InputEvent unboundKey = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.F7, NO_MODIFIERS);
@@ -65,7 +65,7 @@ final class GameClientStateTest {
 
     @Test
     void chat_line_holds_an_editing_key_until_its_release_or_next_press() throws SettingValuesException {
-        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = client.gameClientState;
         ChatPrompt prompt = client.chatPrompt;
 

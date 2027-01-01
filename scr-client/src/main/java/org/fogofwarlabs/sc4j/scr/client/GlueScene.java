@@ -16,12 +16,12 @@ final class GlueScene extends ScrClientScene {
     /**
      * Creates a {@link GlueScene} instance of an SC:R client.
      *
-     * @param main   the client, which the scenes share
-     * @param glue   the client's glue
-     * @param screen the screen the scene shows
+     * @param scrClient the client, which the scenes share
+     * @param glue      the client's glue
+     * @param screen    the screen the scene shows
      */
-    GlueScene(@NotNull Main main, @NotNull GlueState glue, @NotNull GlueScreen screen) {
-        super(main);
+    GlueScene(@NotNull ScrClient scrClient, @NotNull GlueState glue, @NotNull GlueScreen screen) {
+        super(scrClient);
 
         this.glue   = glue;
         this.screen = screen;
@@ -33,7 +33,7 @@ final class GlueScene extends ScrClientScene {
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.isShowingMenus() ? this.glue : this.getMain().input.getGameInputState();
+        return this.isShowingMenus() ? this.glue : this.getScrClient().input.getGameInputState();
     }
 
     /**
@@ -42,9 +42,9 @@ final class GlueScene extends ScrClientScene {
      */
     @Override
     boolean isShowingMenus() {
-        Main main = this.getMain();
+        ScrClient scrClient = this.getScrClient();
 
-        return !main.games.isLoaded() && !main.requests.isPending();
+        return !scrClient.games.isLoaded() && !scrClient.requests.isPending();
     }
 
 
@@ -60,20 +60,20 @@ final class GlueScene extends ScrClientScene {
     }
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): its steps of the client, the glue it shows and
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
      * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
      * @implSpec A game the glue asked for that started at the start of the pass makes the glue enter the game ({@link GlueState#enterGame}),
      *         which shows the game scene, and the game scene runs the pass. Otherwise shows the loading scene while the client's loading runs,
-     *         or runs the client's steps without a game ({@link Main#updateClient}) and updates the glue ({@link Main#updateGlue}).
+     *         or runs the client's steps without a game ({@link ScrClient#updateClient}) and updates the glue ({@link ScrClient#updateGlue}).
      */
     @Override
     void runPass(long time) {
-        Main main = this.getMain();
+        ScrClient scrClient = this.getScrClient();
 
-        if (main.games.isLoaded()) {
+        if (scrClient.games.isLoaded()) {
             this.glue.enterGame();
 
             if (this.handOver(time)) {
@@ -87,8 +87,8 @@ final class GlueScene extends ScrClientScene {
             return;
         }
 
-        if (main.updateClient(time)) {
-            main.updateGlue(time, false);
+        if (scrClient.updateClient(time)) {
+            scrClient.updateGlue(time, false);
         }
     }
 
@@ -99,7 +99,7 @@ final class GlueScene extends ScrClientScene {
      */
     @Override
     void drawFrame() {
-        this.getMain().frame.drawMenus();
+        this.getScrClient().frame.drawMenus();
     }
 
     /**
@@ -110,7 +110,7 @@ final class GlueScene extends ScrClientScene {
      */
     @Override
     void drawLoadingFrame() {
-        this.getMain().frame.drawMenus();
+        this.getScrClient().frame.drawMenus();
     }
 
     /**

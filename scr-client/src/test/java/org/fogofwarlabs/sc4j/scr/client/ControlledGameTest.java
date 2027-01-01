@@ -58,7 +58,7 @@ final class ControlledGameTest {
     }
 
     private static @NotNull GameSession requireGameSession(@NotNull ClientSceneScenario scenario) {
-        GameSession session = scenario.getMain().games.requireSession().getGameSession();
+        GameSession session = scenario.getScrClient().games.requireSession().getGameSession();
 
         Assertions.assertNotNull(session);
 
@@ -85,11 +85,11 @@ final class ControlledGameTest {
      */
     private static long playNormally(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int tick) throws Exception {
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
 
-            scenario.runFrames(() -> main.games.isLoaded() && main.games.isConsoleShown());
+            scenario.runFrames(() -> scrClient.games.isLoaded() && scrClient.games.isConsoleShown());
 
-            if (main.dialogs.isSinglePlayerPaused()) {
+            if (scrClient.dialogs.isSinglePlayerPaused()) {
                 scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
                 scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
             }
@@ -129,7 +129,7 @@ final class ControlledGameTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
             playGame(scenario, idleFrames, states);
 
-            Objects.requireNonNull(scenario.getMain().games.requireSession().getLiveGame()).requestRestartGame();
+            Objects.requireNonNull(scenario.getScrClient().games.requireSession().getLiveGame()).requestRestartGame();
 
             Assertions.assertEquals(SimulationAdvance.Stop.ENDED, scenario.advance(Integer.MAX_VALUE).findStop());
 
@@ -148,7 +148,7 @@ final class ControlledGameTest {
         advance(scenario, CLOCK_TICKS);
 
         byte[] bytes = new byte[Integer.BYTES];
-        ClassicMemoryReader memory = scenario.getMain().games.requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = scenario.getScrClient().games.requireSession().getView().getMemoryView();
 
         Assertions.assertEquals(bytes.length, memory.read(LocalInterfaceState.INTERFACE_TICK_ADDRESS, bytes, 0, bytes.length));
 

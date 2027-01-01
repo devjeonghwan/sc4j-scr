@@ -18,10 +18,10 @@ final class GameLoadingScene extends LoadingScene {
     /**
      * Creates a {@link GameLoadingScene} instance of an SC:R client with a loading service of its own.
      *
-     * @param main the client, which the covered scene shares
+     * @param scrClient the client, which the covered scene shares
      */
-    GameLoadingScene(@NotNull Main main) {
-        super(main, new LoadingService());
+    GameLoadingScene(@NotNull ScrClient scrClient) {
+        super(scrClient, new LoadingService());
     }
 
 
@@ -73,7 +73,7 @@ final class GameLoadingScene extends LoadingScene {
         String title = this.getLoading().findTitle();
 
         if (title != null) {
-            ClientFrame frame = this.getMain().frame;
+            ClientFrame frame = this.getScrClient().frame;
 
             frame.drawCaption(title);
             frame.complete();

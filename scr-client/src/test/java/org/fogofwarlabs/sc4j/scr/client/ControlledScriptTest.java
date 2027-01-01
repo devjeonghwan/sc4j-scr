@@ -191,7 +191,7 @@ final class ControlledScriptTest {
         this.startGame(directory);
 
         String address = String.valueOf(FRAME_COUNTER_ADDRESS);
-        ClassicMemoryReader memory = this.scenario.getMain().games.requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = this.scenario.getScrClient().games.requireSession().getView().getMemoryView();
 
         Assertions.assertEquals(String.valueOf(TICKS), this.evaluate("memory.read(" + address + ")"));
         Assertions.assertEquals(String.valueOf(Integer.toUnsignedLong(readInteger(memory, FRAME_COUNTER_ADDRESS - 3))),
@@ -223,7 +223,7 @@ final class ControlledScriptTest {
     void memory_writes_the_values_of_the_game(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
-        ClassicMemoryReader memory = this.scenario.getMain().games.requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = this.scenario.getScrClient().games.requireSession().getView().getMemoryView();
 
         Assertions.assertEquals("true", this.evaluate("memory.write(" + MINERALS_ADDRESS + ", 0x89ABCDEF) === undefined"));
         Assertions.assertEquals(0x89ABCDEF, readInteger(memory, MINERALS_ADDRESS));
@@ -286,7 +286,7 @@ final class ControlledScriptTest {
     void view_converts_between_the_map_and_the_window(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
-        ClientCamera camera = this.scenario.getMain().games.requireSession().getCamera();
+        ClientCamera camera = this.scenario.getScrClient().games.requireSession().getCamera();
 
         Assertions.assertEquals("true", this.evaluate("view.centerOn(1000, 1200) === undefined"));
         Assertions.assertEquals("[\"x\",\"y\"]", this.evaluate("Object.keys(view.toWindow(1000, 1200))"));
@@ -305,7 +305,7 @@ final class ControlledScriptTest {
 
         this.checkMouse(123, 234);
 
-        ClientCamera camera = this.scenario.getMain().games.requireSession().getCamera();
+        ClientCamera camera = this.scenario.getScrClient().games.requireSession().getCamera();
 
         camera.zoomAt(ZOOM_FACTOR, FRAME_CENTER_X, FRAME_CENTER_Y);
 
@@ -316,9 +316,9 @@ final class ControlledScriptTest {
     void the_memory_of_the_last_game_can_be_read_in_the_menus(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
-        this.scenario.getMain().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+        this.scenario.getScrClient().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
         this.scenario.getControl().resume();
-        this.scenario.runFrames(() -> !this.scenario.getMain().games.isLoaded());
+        this.scenario.runFrames(() -> !this.scenario.getScrClient().games.isLoaded());
 
         Assertions.assertEquals(this.evaluate("control.getTick()"), this.evaluate("memory.read(" + FRAME_COUNTER_ADDRESS + ")"));
         Assertions.assertEquals("\"Error noGame\"", this.evaluateError("view.toMap(1, 1)"));

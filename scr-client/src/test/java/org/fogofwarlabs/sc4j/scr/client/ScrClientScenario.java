@@ -24,10 +24,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 /**
- * Creates {@link Main} instances on an offscreen engine client that runs a mod without content. The client never opens, so no installation is
+ * Creates {@link ScrClient} instances on an offscreen engine client that runs a mod without content. The client never opens, so no installation is
  * needed.
  */
-final class MainScenario implements AutoCloseable {
+final class ScrClientScenario implements AutoCloseable {
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "empty", "name": {"en": "Empty"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.EmptyMod"}
@@ -49,12 +49,12 @@ final class MainScenario implements AutoCloseable {
     private final @NotNull SceneClient client;
 
     /**
-     * Creates a {@link MainScenario} instance.
+     * Creates a {@link ScrClientScenario} instance.
      *
      * @param directory the folder of the mod's files
      * @throws Exception if the mod cannot be opened
      */
-    MainScenario(@NotNull Path directory) throws Exception {
+    ScrClientScenario(@NotNull Path directory) throws Exception {
         this.host   = TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new EmptyMod(), directory);
         this.client = new SceneClient(this.host.getRun(), LaunchRequest.CLIENT, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
                                       new AudioMixer(new SilentAudioDevice(() -> 0)));
@@ -68,18 +68,18 @@ final class MainScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link Main} instance without an installation and a Beacon.Link.
+     * Creates a {@link ScrClient} instance without an installation and a Beacon.Link.
      *
      * @param arguments the command line arguments of the options
-     * @return the created {@link Main} instance
+     * @return the created {@link ScrClient} instance
      * @throws SettingValuesException if an argument is no launch option or a value fails its option's checks
      */
-    @NotNull Main createMain(@NotNull String @NotNull ... arguments) throws SettingValuesException {
-        return new Main(this.client, ClientLaunchScenario.createOptions(arguments), null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED, "");
+    @NotNull ScrClient createScrClient(@NotNull String @NotNull ... arguments) throws SettingValuesException {
+        return new ScrClient(this.client, ClientLaunchScenario.createOptions(arguments), null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED, "");
     }
 
     /**
-     * Creates the menus of a {@link Main} instance without a game. They cannot open.
+     * Creates the menus of a {@link ScrClient} instance without a game. They cannot open.
      *
      * @param options   the options of the run
      * @param selection the graphics selection of the menus

@@ -20,11 +20,11 @@ import java.nio.file.Path;
 final class GameRequestsTest {
     private static final @NotNull String PLAYER_NAME = "Tester";
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach

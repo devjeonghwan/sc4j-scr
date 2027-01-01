@@ -32,11 +32,11 @@ final class ClientCommandsTest {
     @TempDir
     private Path directory;
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario() throws Exception {
-        this.scenario = new MainScenario(this.directory);
+        this.scenario = new ScrClientScenario(this.directory);
     }
 
     @AfterEach
@@ -47,7 +47,7 @@ final class ClientCommandsTest {
     @Test
     void the_graphics_command_captures_the_first_loading_frame_after_it() throws Exception {
         SceneClient engineClient = this.scenario.getClient();
-        Main client = this.scenario.createMain(CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(CLIENT_ARGUMENTS);
         Path shot = this.directory.resolve("loading.png");
 
         Assertions.assertEquals("Graphics sd.", client.commands.getRegistry().run("/graphics sd " + shot));
@@ -69,7 +69,7 @@ final class ClientCommandsTest {
 
     @Test
     void the_commands_of_a_live_game_refuse_without_one() throws SettingValuesException {
-        ConsoleCommandRegistry registry = this.scenario.createMain(CLIENT_ARGUMENTS).commands.getRegistry();
+        ConsoleCommandRegistry registry = this.scenario.createScrClient(CLIENT_ARGUMENTS).commands.getRegistry();
 
         Assertions.assertEquals("Use /cheat in a LAN game; single player always allows cheats.", registry.run("/cheat"));
         Assertions.assertEquals("Use /uihotkey <letter> in a live game.", registry.run("/uihotkey b"));
@@ -77,7 +77,7 @@ final class ClientCommandsTest {
 
     @Test
     void a_typed_command_runs_without_a_game() throws SettingValuesException {
-        Main client = this.scenario.createMain(CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(CLIENT_ARGUMENTS);
 
         client.commands.runTyped("/debug");
 

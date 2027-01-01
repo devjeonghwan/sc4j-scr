@@ -15,21 +15,21 @@ import org.jetbrains.annotations.NotNull;
  * ({@link SceneSwitcher#cover}).
  */
 final class GlueScenes implements GlueScreenSwitch {
-    private final @NotNull Main main;
+    private final @NotNull ScrClient scrClient;
     private final @NotNull GlueState glue;
     private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
 
     /**
      * Creates a {@link GlueScenes} instance.
      *
-     * @param main   the client, which the scenes share
-     * @param glue   the client's glue
-     * @param scenes the engine client's scenes
+     * @param scrClient the client, which the scenes share
+     * @param glue      the client's glue
+     * @param scenes    the engine client's scenes
      */
-    GlueScenes(@NotNull Main main, @NotNull GlueState glue, @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes) {
-        this.main   = main;
-        this.glue   = glue;
-        this.scenes = scenes;
+    GlueScenes(@NotNull ScrClient scrClient, @NotNull GlueState glue, @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes) {
+        this.scrClient = scrClient;
+        this.glue      = glue;
+        this.scenes    = scenes;
     }
 
     /**
@@ -41,7 +41,7 @@ final class GlueScenes implements GlueScreenSwitch {
      */
     @Override
     public void replace(@NotNull GlueScreen screen) {
-        this.scenes.replace(new GlueScene(this.main, this.glue, screen));
+        this.scenes.replace(new GlueScene(this.scrClient, this.glue, screen));
     }
 
     /**
@@ -54,7 +54,7 @@ final class GlueScenes implements GlueScreenSwitch {
      */
     @Override
     public boolean switchTo(@NotNull GlueScreen screen) {
-        return this.scenes.switchTo(new GlueScene(this.main, this.glue, screen));
+        return this.scenes.switchTo(new GlueScene(this.scrClient, this.glue, screen));
     }
 
     /**
@@ -79,8 +79,8 @@ final class GlueScenes implements GlueScreenSwitch {
     public void showGame() {
         this.clearPendingScreen();
 
-        if (GameScene.find(this.main.getSceneClient()) == null) {
-            this.scenes.switchTo(new GameScene(this.main));
+        if (GameScene.find(this.scrClient.getSceneClient()) == null) {
+            this.scenes.switchTo(new GameScene(this.scrClient));
         }
     }
 }

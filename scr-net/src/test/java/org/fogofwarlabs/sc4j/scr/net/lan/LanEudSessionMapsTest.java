@@ -321,7 +321,7 @@ final class LanEudSessionMapsTest {
                 game.getInterfaceLink().getLocalKeyStates().setState('W', isHeld(frame, WALK_UP_FRAME, WALK_END_FRAME) ? KEY_DOWN : KEY_UP);
                 game.getInterfaceLink().getLocalInterface().setMouseButtons(clickHeld ? LEFT_BUTTON_DOWN : 0);
 
-                // The client's camera follows the moved local view (Main.applyLocalViewWrite) and supplies it again.
+                // The client's camera follows the moved local view and supplies it again.
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
                 lanGame.runtime.step(FRAME_MILLISECONDS);

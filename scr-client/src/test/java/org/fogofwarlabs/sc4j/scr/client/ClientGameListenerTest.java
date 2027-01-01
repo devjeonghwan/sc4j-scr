@@ -66,16 +66,16 @@ final class ClientGameListenerTest {
      * Runs client frames until a game other than the previous one shows its console, and closes its startup tips with the Escape key.
      */
     private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario, @NotNull List<@NotNull ClientSession> previous) throws IOException {
-        Main main = scenario.getMain();
+        ScrClient scrClient = scenario.getScrClient();
 
-        scenario.runFrames(() -> main.games.isLoaded() && !previous.contains(main.games.findSession()) && main.games.isConsoleShown());
+        scenario.runFrames(() -> scrClient.games.isLoaded() && !previous.contains(scrClient.games.findSession()) && scrClient.games.isConsoleShown());
 
-        if (main.dialogs.isSinglePlayerPaused()) {
+        if (scrClient.dialogs.isSinglePlayerPaused()) {
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
         }
 
-        return main.games.requireSession();
+        return scrClient.games.requireSession();
     }
 
     @Test
@@ -85,7 +85,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().clientStage.setListener(listener);
+            scenario.getScrClient().clientStage.setListener(listener);
 
             ClientSession first = runToGame(scenario, List.of());
 
@@ -95,8 +95,8 @@ final class ClientGameListenerTest {
 
             Assertions.assertTrue(first.isClosed());
 
-            scenario.getMain().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
-            scenario.runFrames(() -> !scenario.getMain().games.isLoaded());
+            scenario.getScrClient().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scenario.runFrames(() -> !scenario.getScrClient().games.isLoaded());
 
             Assertions.assertTrue(second.isClosed());
         }
@@ -111,7 +111,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().clientStage.setListener(listener);
+            scenario.getScrClient().clientStage.setListener(listener);
 
             runToGame(scenario, List.of());
         }
@@ -125,7 +125,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().clientStage.setListener(listener);
+            scenario.getScrClient().clientStage.setListener(listener);
             scenario.runFrames(() -> scenario.getStage().findEnd() != null);
         }
 

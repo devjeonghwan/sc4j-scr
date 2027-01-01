@@ -31,7 +31,7 @@ final class GameInterfaceTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, Map.of("renderer", "sd"), replay)) {
             scenario.runToHeldGame();
 
-            Main client = scenario.getMain();
+            ScrClient client = scenario.getScrClient();
             GameInterface shown = client.games.requireInterface();
             ClientCamera camera = client.games.requireSession().getCamera();
 

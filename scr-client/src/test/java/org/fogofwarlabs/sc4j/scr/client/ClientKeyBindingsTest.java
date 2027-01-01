@@ -56,11 +56,11 @@ final class ClientKeyBindingsTest {
     private static final int CONSOLE_PLAYER = 3;
 
 
-    private MainScenario scenario;
+    private ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {
-        this.scenario = new MainScenario(directory);
+        this.scenario = new ScrClientScenario(directory);
     }
 
     @AfterEach
@@ -70,7 +70,7 @@ final class ClientKeyBindingsTest {
 
     @Test
     void removed_client_keys_change_nothing() throws SettingValuesException {
-        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = client.gameClientState;
         int consolePlayer = client.games.getConsolePlayer();
         boolean replayControls = client.games.isReplayControls();
@@ -100,7 +100,7 @@ final class ClientKeyBindingsTest {
      */
     @Test
     void prompt_commands_reach_former_key_features() throws SettingValuesException {
-        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
         Assertions.assertEquals("Debug view shown.", client.commands.getRegistry().run("/debug"));
         Assertions.assertTrue(client.developerHud.isDebugView());
@@ -117,7 +117,7 @@ final class ClientKeyBindingsTest {
      */
     @Test
     void wheel_zoom_and_drag_pan_start_off_until_enabled_by_command() throws SettingValuesException {
-        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         ClientCommandTarget target = client.commandTarget;
 
         Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.commands.getRegistry().run("/zoom on"),

@@ -23,19 +23,19 @@ import org.jetbrains.annotations.NotNull;
  * when a game waits for its load, the scene uncovers the covered scene, which runs the rest of the pass.
  */
 class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
-    private final @NotNull Main main;
+    private final @NotNull ScrClient scrClient;
     private final @NotNull FrameRenderer frameRenderer;
 
     /**
      * Creates a {@link LoadingScene} instance of an SC:R client.
      *
-     * @param main    the client, which the covered scene shares
-     * @param loading the loading service that runs the tasks of the covered scene
+     * @param scrClient the client, which the covered scene shares
+     * @param loading   the loading service that runs the tasks of the covered scene
      */
-    LoadingScene(@NotNull Main main, @NotNull LoadingService loading) {
+    LoadingScene(@NotNull ScrClient scrClient, @NotNull LoadingService loading) {
         super(loading);
 
-        this.main          = main;
+        this.scrClient     = scrClient;
         this.frameRenderer = this::render;
     }
 
@@ -68,8 +68,8 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
     /**
      * @return the client the covered scene shares
      */
-    final @NotNull Main getMain() {
-        return this.main;
+    final @NotNull ScrClient getScrClient() {
+        return this.scrClient;
     }
 
     /**
@@ -89,18 +89,18 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Begins the SC:R client's pass at the time ({@link Main#beginPass}) and runs the scene's pass ({@link #runPass}).
+     * @implSpec Begins the SC:R client's pass at the time ({@link ScrClient#beginPass}) and runs the scene's pass ({@link #runPass}).
      */
     @Override
     public void update(long time) {
-        this.main.beginPass(time);
+        this.scrClient.beginPass(time);
 
         this.runPass(time);
     }
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): advances the loading or hands the rest of the pass
-     * over to the covered scene.
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): advances the loading or hands the rest of the
+     * pass over to the covered scene.
      *
      * @param time the scene time in milliseconds
      */
@@ -115,16 +115,16 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * @param time  the client time in milliseconds
      * @return {@code true} if the loading scene goes on showing, {@code false} once it makes way for the scene
      * @implSpec Ends the showing for a game that waits for its load ({@link GameRequests#isPending}) and while the window's framebuffer has no size.
-     *         Otherwise advances the tasks and updates the glue's loading panel ({@link Main#updateGlue}); input and simulation wait.
+     *         Otherwise advances the tasks and updates the glue's loading panel ({@link ScrClient#updateGlue}); input and simulation wait.
      */
     @Override
     protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
-        if (this.main.requests.isPending() || !this.main.geometry.hasFramebuffer() || !super.advanceLoading(scene, time)) {
+        if (this.scrClient.requests.isPending() || !this.scrClient.geometry.hasFramebuffer() || !super.advanceLoading(scene, time)) {
             return false;
         }
 
-        this.main.passClock.markStale();
-        this.main.updateGlue(time, true);
+        this.scrClient.passClock.markStale();
+        this.scrClient.updateGlue(time, true);
 
         return true;
     }
@@ -143,7 +143,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
 
         this.requireClient().getScenes().uncover();
 
-        covered.continuePass(this.main.getSceneClient().getTime());
+        covered.continuePass(this.scrClient.getSceneClient().getTime());
     }
 
     /**
@@ -162,11 +162,11 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      *         ({@link ClientCommands#captureLoadingFrame}) while the window's framebuffer has a size.
      */
     void renderFrame() {
-        if (this.main.geometry.hasFramebuffer()) {
+        if (this.scrClient.geometry.hasFramebuffer()) {
             this.requireCovered().drawLoadingFrame();
 
-            this.main.commands.captureLoadingFrame();
-            this.main.frame.complete();
+            this.scrClient.commands.captureLoadingFrame();
+            this.scrClient.frame.complete();
         }
     }
 

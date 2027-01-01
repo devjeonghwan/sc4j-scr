@@ -37,31 +37,32 @@ final class LocalInputTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, Map.of("renderer", "sd"), replay)) {
             scenario.runToHeldGame();
 
-            Main main = scenario.getMain();
-            SceneClient client = main.getSceneClient();
-            LocalInterfaceState state = main.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
-            LocalKeyStates keys = main.games.requireSession().getPresentation().getInterfaceLink().getLocalKeyStates();
+            ScrClient scrClient = scenario.getScrClient();
+            SceneClient client = scrClient.getSceneClient();
+            LocalInterfaceState state = scrClient.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
+            LocalKeyStates keys = scrClient.games.requireSession().getPresentation().getInterfaceLink().getLocalKeyStates();
             int virtualKey = VirtualKeys.of(Key.A);
 
             client.handleInput(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
             client.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, NO_MODIFIERS, POINTER_X, POINTER_Y, false));
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.A, NO_MODIFIERS));
-            main.localInput.supplyView();
-            main.localInput.supplyKeyStates();
+            scrClient.localInput.supplyView();
+            scrClient.localInput.supplyKeyStates();
 
             Assertions.assertEquals(RIGHT_BUTTON, state.getMouseButtons());
             Assertions.assertNotEquals(0, keys.getState(virtualKey));
 
             client.handleInput(InputEvent.createButtonReleased(PointerButton.RIGHT, NO_MODIFIERS, POINTER_X, POINTER_Y));
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.A, NO_MODIFIERS));
-            main.localInput.supplyView();
-            main.localInput.supplyKeyStates();
+            scrClient.localInput.supplyView();
+            scrClient.localInput.supplyKeyStates();
 
             Assertions.assertEquals(0, state.getMouseButtons());
             Assertions.assertEquals(0, keys.getState(virtualKey));
 
-            main.localInput.applyInterfaceWrite(WRITTEN_BUTTONS, ChatPrompt.MODE_OBSERVERS, state.getGluePalette(), state.getDisplayedButtonSet());
-            main.localInput.supplyView();
+            scrClient.localInput.applyInterfaceWrite(WRITTEN_BUTTONS, ChatPrompt.MODE_OBSERVERS, state.getGluePalette(),
+                                                     state.getDisplayedButtonSet());
+            scrClient.localInput.supplyView();
 
             Assertions.assertEquals(WRITTEN_BUTTONS, state.getMouseButtons(), "the written buttons replace the recorded ones");
             Assertions.assertEquals(ChatPrompt.MODE_OBSERVERS, state.getChatMode());

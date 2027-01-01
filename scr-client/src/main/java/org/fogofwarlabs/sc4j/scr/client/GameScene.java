@@ -57,10 +57,10 @@ final class GameScene extends ScrClientScene {
     /**
      * Creates a {@link GameScene} instance of an SC:R client.
      *
-     * @param main the client, which the scenes share
+     * @param scrClient the client, which the scenes share
      */
-    GameScene(@NotNull Main main) {
-        super(main);
+    GameScene(@NotNull ScrClient scrClient) {
+        super(scrClient);
 
         this.screen         = null;
         this.screenConsole  = null;
@@ -76,7 +76,7 @@ final class GameScene extends ScrClientScene {
      */
     @Override
     public @NotNull FrameContext getFrameContext() {
-        return this.getMain().games.isLoaded() ? FrameContext.GAME : FrameContext.MENU;
+        return this.getScrClient().games.isLoaded() ? FrameContext.GAME : FrameContext.MENU;
     }
 
     /**
@@ -85,7 +85,7 @@ final class GameScene extends ScrClientScene {
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.getMain().input.getGameInputState();
+        return this.getScrClient().input.getGameInputState();
     }
 
     /**
@@ -102,7 +102,7 @@ final class GameScene extends ScrClientScene {
      */
     @Nullable GameScreen getScreen() {
         GameScreen built = this.screen;
-        ClientSession shown = this.getMain().games.findSession();
+        ClientSession shown = this.getScrClient().games.findSession();
 
         return built != null && shown != null && built.getSession() == shown.getGameSession() ? built : null;
     }
@@ -127,27 +127,27 @@ final class GameScene extends ScrClientScene {
     }
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): its steps of the client, the glue it shows and
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
      * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
      * @implSpec Builds the game screen of the game that runs, also of a game that started at the start of the pass, and shows the loading scene
      *         while the client's loading runs, after it updated the console that the loading frames show ({@link InterfaceBuilder#updateConsole}).
-     *         Otherwise runs the client's steps with the session pass ({@link Main#updateClient}), keeps the game screen on the shown game (a
+     *         Otherwise runs the client's steps with the session pass ({@link ScrClient#updateClient}), keeps the game screen on the shown game (a
      *         restart shows a new game session) and updates the glue over the game, or the glue's menus once no game runs
-     *         ({@link Main#updateGlue}).
+     *         ({@link ScrClient#updateGlue}).
      */
     @Override
     void runPass(long time) {
-        Main main = this.getMain();
+        ScrClient scrClient = this.getScrClient();
 
         this.ensureScreen();
 
         if (this.prepareLoading()) {
             // The loading frames show the console of this update; no frame runs while the loading scene covers the game.
-            if (main.games.isConsoleShown()) {
-                main.interfaceBuilder.updateConsole();
+            if (scrClient.games.isConsoleShown()) {
+                scrClient.interfaceBuilder.updateConsole();
             }
 
             this.showLoading(time);
@@ -155,12 +155,12 @@ final class GameScene extends ScrClientScene {
             return;
         }
 
-        boolean drawn = main.updateClient(time);
+        boolean drawn = scrClient.updateClient(time);
 
         this.ensureScreen();
 
         if (drawn) {
-            main.updateGlue(time, false);
+            scrClient.updateGlue(time, false);
         }
     }
 
@@ -198,7 +198,7 @@ final class GameScene extends ScrClientScene {
      */
     @Override
     void drawFrame() {
-        this.getMain().frame.drawGame();
+        this.getScrClient().frame.drawGame();
     }
 
     /**
@@ -209,7 +209,7 @@ final class GameScene extends ScrClientScene {
      */
     @Override
     void drawLoadingFrame() {
-        this.getMain().frame.drawGameLoading();
+        this.getScrClient().frame.drawGameLoading();
     }
 
     /**
@@ -219,18 +219,18 @@ final class GameScene extends ScrClientScene {
      * with the client's commands; a screen that cannot be built shows a warning.
      */
     private void ensureScreen() {
-        Main main = this.getMain();
-        ClientSession shown = main.games.findSession();
+        ScrClient scrClient = this.getScrClient();
+        ClientSession shown = scrClient.games.findSession();
         GameSession gameSession = shown != null ? shown.getGameSession() : null;
 
-        if (shown == null || gameSession == null || main.contexts.find() == null) {
+        if (shown == null || gameSession == null || scrClient.contexts.find() == null) {
             return;
         }
 
-        main.interfaceBuilder.follow();
+        scrClient.interfaceBuilder.follow();
 
-        WorldInterface world = main.games.findWorldInterface();
-        ConsoleView console = main.games.isConsoleShown() ? main.games.findConsoleView() : null;
+        WorldInterface world = scrClient.games.findWorldInterface();
+        ConsoleView console = scrClient.games.isConsoleShown() ? scrClient.games.findConsoleView() : null;
         GameScreen built = this.screen;
 
         if (world == null ||
@@ -241,7 +241,7 @@ final class GameScene extends ScrClientScene {
         this.closeScreen();
 
         try {
-            GameScreen created = main.screens.create(shown, gameSession, world, console, main.gameClientState);
+            GameScreen created = scrClient.screens.create(shown, gameSession, world, console, scrClient.gameClientState);
 
             this.screen        = created;
             this.screenConsole = console;
@@ -252,11 +252,11 @@ final class GameScene extends ScrClientScene {
             shown.registerCommunityCommands(bound);
 
             for (ConsoleCommand command : bound.getCommands()) {
-                main.commands.getRegistry().register(command);
+                scrClient.commands.getRegistry().register(command);
                 this.screenCommands.add(command);
             }
         } catch (IOException | RuntimeException exception) {
-            main.warnings.show("Console: " + exception);
+            scrClient.warnings.show("Console: " + exception);
         }
     }
 
@@ -286,7 +286,7 @@ final class GameScene extends ScrClientScene {
         }
 
         for (ConsoleCommand command : this.screenCommands) {
-            this.getMain().commands.getRegistry().unregister(command);
+            this.getScrClient().commands.getRegistry().unregister(command);
         }
 
         this.screenCommands.clear();
