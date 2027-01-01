@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Checks that the network extensions of a mod give one LAN join version and that the first rules in extension order apply.
+ * Checks that the network extensions of a mod give one LAN join version and that the first rules and the first countdown of the waiting dialog
+ * in extension order apply.
  */
 final class ScrNetworkExtensionUtilsTest {
     private static @NotNull ScrNetworkExtension createExtension(@Nullable Integer joinVersion) {
@@ -29,6 +30,15 @@ final class ScrNetworkExtensionUtilsTest {
             @Override
             public @Nullable ScrNetworkRules createRules(@Nullable BeaconLinkSession session) {
                 return rules;
+            }
+        };
+    }
+
+    private static @NotNull ScrNetworkExtension createCountdownExtension(@Nullable Integer seconds) {
+        return new ScrNetworkExtension() {
+            @Override
+            public @Nullable Integer findWaitCountdownSeconds() {
+                return seconds;
             }
         };
     }
@@ -56,5 +66,14 @@ final class ScrNetworkExtensionUtilsTest {
         List<ScrNetworkExtension> extensions = List.of(createExtension(6), createExtension(7));
 
         Assertions.assertThrows(IllegalStateException.class, () -> ScrNetworkExtensionUtils.findJoinVersion(extensions));
+    }
+
+    @Test
+    void find_wait_countdown_seconds_should_take_the_countdown_of_the_first_extension_that_gives_one() {
+        Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of()));
+        Assertions.assertNull(ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createCountdownExtension(null))));
+        Assertions.assertEquals(5, ScrNetworkExtensionUtils.findWaitCountdownSeconds(List.of(createCountdownExtension(null),
+                                                                                             createCountdownExtension(5),
+                                                                                             createCountdownExtension(10))));
     }
 }

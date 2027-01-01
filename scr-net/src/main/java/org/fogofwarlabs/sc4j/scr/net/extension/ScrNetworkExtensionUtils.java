@@ -81,6 +81,34 @@ public final class ScrNetworkExtensionUtils {
         return found;
     }
 
+    /**
+     * Finds the countdown of the waiting dialog of the running mod: the countdown of the first extension that gives one
+     * ({@link ScrNetworkExtension#findWaitCountdownSeconds()}).
+     *
+     * @return the countdown in seconds, or {@code null} if no extension gives one
+     */
+    public static @Nullable Integer findWaitCountdownSeconds() {
+        return findWaitCountdownSeconds(EXTENSIONS);
+    }
+
+    /**
+     * Finds the countdown of the waiting dialog that the first of the extensions gives ({@link ScrNetworkExtension#findWaitCountdownSeconds()}).
+     *
+     * @param extensions the extensions
+     * @return the countdown in seconds, or {@code null} if no extension gives one
+     */
+    static @Nullable Integer findWaitCountdownSeconds(@NotNull List<@NotNull ScrNetworkExtension> extensions) {
+        for (ScrNetworkExtension extension : extensions) {
+            Integer seconds = extension.findWaitCountdownSeconds();
+
+            if (seconds != null) {
+                return seconds;
+            }
+        }
+
+        return null;
+    }
+
     private ScrNetworkExtensionUtils() {
     }
 }
