@@ -658,7 +658,7 @@ final class GameClientState implements ClientState {
             return true;
         }
 
-        if (this.main.pressCommandHotkey(key, modifiers)) {
+        if (this.games.isConsoleShown() && this.games.requireInterface().pressCommandHotkey(key, modifiers)) {
             return true;
         }
 
@@ -720,7 +720,7 @@ final class GameClientState implements ClientState {
         }
 
         // A hotkey bound to a character the key path does not map (punctuation, a non-ASCII letter).
-        if (!this.chatPrompt.isOpen() && this.main.pressCommandCharacter(codePoint)) {
+        if (!this.chatPrompt.isOpen() && this.games.isConsoleShown() && this.games.requireInterface().pressCommandCharacter(codePoint)) {
             return true;
         }
 
@@ -817,7 +817,7 @@ final class GameClientState implements ClientState {
         ClientSession session = this.games.findSession();
 
         switch (ChatPrompt.route(line, session != null && session.isLive())) {
-            case COMMAND -> this.main.runTypedCommand(line);
+            case COMMAND -> this.main.commands.runTyped(line);
             case GAME_TEXT -> this.submitGameText(this.games.requireSession(), line);
             case DROPPED -> {
             }

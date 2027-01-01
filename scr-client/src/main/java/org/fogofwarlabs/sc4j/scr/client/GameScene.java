@@ -240,7 +240,7 @@ final class GameScene extends ScrClientScene {
             shown.registerCommunityCommands(bound);
 
             for (ConsoleCommand command : bound.getCommands()) {
-                main.getCommandRegistry().register(command);
+                main.commands.getRegistry().register(command);
                 this.screenCommands.add(command);
             }
         } catch (IOException | RuntimeException exception) {
@@ -274,7 +274,7 @@ final class GameScene extends ScrClientScene {
         }
 
         for (ConsoleCommand command : this.screenCommands) {
-            this.getMain().getCommandRegistry().unregister(command);
+            this.getMain().commands.getRegistry().unregister(command);
         }
 
         this.screenCommands.clear();

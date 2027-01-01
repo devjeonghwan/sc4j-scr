@@ -13,9 +13,6 @@ import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
-import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
-import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer;
@@ -54,7 +51,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
-import org.fogofwarlabs.sc4j.scr.client.debug.*;
+import org.fogofwarlabs.sc4j.scr.client.debug.CommandFeed;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
@@ -67,8 +64,8 @@ import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.*;
@@ -250,11 +247,6 @@ public final class Main implements PresentationSink {
     private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
     /**
-     * How long a command reply stays in the message area.
-     */
-    private static final int COMMAND_REPLY_MILLISECONDS = 20_000;
-
-    /**
      * The maximum byte length retained for the next scenario name.
      */
     private static final int NEXT_SCENARIO_LENGTH = 31;
@@ -284,7 +276,6 @@ public final class Main implements PresentationSink {
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
 
-    private static final float HALF_TILE_SIZE = TerrainTileset.TILE_SIZE / 2.0f;
     /**
      * The divisor that halves a length to its center in floating point.
      */
@@ -675,11 +666,6 @@ public final class Main implements PresentationSink {
     private boolean outcomeDone;
 
     /**
-     * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
-     */
-    private @Nullable LocalFile pendingLoadingShot;
-
-    /**
      * The supplied local-interface mouse-button word.
      */
     private int mouseButtonsWord;
@@ -765,7 +751,7 @@ public final class Main implements PresentationSink {
     /**
      * The target of the client's camera, replay, console and preview commands.
      */
-    private final @NotNull ClientCommandTarget commandTarget;
+    final @NotNull ClientCommandTarget commandTarget;
 
     /**
      * The camera driver of the game screen, which also steps the Center View scroll of the triggers.
@@ -893,10 +879,7 @@ public final class Main implements PresentationSink {
     private final @NotNull RunPacing runPacing;
 
     final @NotNull DeveloperHud developerHud;
-    /**
-     * The client's slash commands for the client's lifetime, with those of the shown game screen while it is open ({@link GameScene}).
-     */
-    private final @NotNull ConsoleCommandRegistry commands;
+    final @NotNull ClientCommands commands;
 
     /**
      * Creates a {@link Main} instance on an engine client. The client opens with its first scene ({@link #openScene}).
@@ -954,8 +937,6 @@ public final class Main implements PresentationSink {
         this.outcomeBox     = null;
         this.outcomeDone    = false;
 
-        this.pendingLoadingShot = null;
-
         this.mouseButtonsWord = 0;
         this.suppliedMouseX   = 0;
         this.suppliedMouseY   = 0;
@@ -996,13 +977,14 @@ public final class Main implements PresentationSink {
         this.inspection      = new UnitInspection();
         this.gameClientState = new GameClientState(this, this.inspection, ScrClientExtensionUtils.allowsChatCaretKeys());
 
-        this.commandTarget = new ClientCommandTarget(this, this.inspection);
+        GameViewport viewport = this.geometry.getViewport();
+
+        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, this.gameClientState,
+                                                     this::chooseReplay, this::resetSession);
 
         ScrScrollStepTable scrollSteps = new ScrScrollStepTable(
                 () -> this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
         );
-
-        GameViewport viewport = this.geometry.getViewport();
 
         this.cameraDriver  = new ScrCameraDriver(viewport, scrollSteps, this.createCameraDriverHost(), this.commandTarget);
         this.scrollPointer = this.createScrollPointer();
@@ -1158,7 +1140,8 @@ public final class Main implements PresentationSink {
 
         this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts,
                                              this.graphics.getSkin(), viewport, this.windowPointer, this.statusOverlay);
-        this.commands     = this.createCommandRegistry();
+        this.commands     = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
+                                               this.commandTarget);
     }
 
     /**
@@ -1571,7 +1554,6 @@ public final class Main implements PresentationSink {
     /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
-     * @param client the engine client
      * @throws IOException if the world renderer cannot be created
      */
     void openScene() throws IOException {
@@ -1601,14 +1583,12 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
-     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer and the SC:R sections of the frame
-     * profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}) and adds the
-     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}) and the listener of the ticks that do not
-     * return ({@link StallListener}); compositions and dropped files arrive as input events. The client's scenes run the passes and render the
-     * frames ({@link ScrClientScene}); the engine client shell presents them.
+     * Opens the client on the engine client: applies the display options to its window, selects the starting graphics and creates the world
+     * renderer ({@link WorldGraphics#open}), creates the SC:R sections of the frame profile ({@link ClientProfile}), registers the frame profile
+     * command ({@link ClientCommands#open}) and adds the client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys},
+     * {@link #leadingInput}) and the listener of the ticks that do not return ({@link StallListener}); compositions and dropped files arrive as
+     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
-     * @param client the engine client
      * @throws IOException if the world renderer cannot be created
      */
     private void open() throws IOException {
@@ -1627,7 +1607,7 @@ public final class Main implements PresentationSink {
                                                this.graphics.getSkin()::getHdScene);
         this.clientStage   = new ClientStage(client);
 
-        new ProfileCommands(client.getProfile()).register(this.commands);
+        this.commands.open();
 
         this.geometry.update();
         this.geometry.placeOpeningPointer();
@@ -2645,7 +2625,11 @@ public final class Main implements PresentationSink {
                                  virtualKey <= LAST_DIGIT_VIRTUAL_KEY && this.sceneClient.isKeyDown(Key.ofDigit(virtualKey - VirtualKeys.DIGIT_0)));
         }
 
-        this.pollHotkeyPress();
+        GameInterface shown = this.games.findInterface();
+
+        if (shown != null) {
+            shown.pollHotkeyPress();
+        }
 
         this.games.requirePresenter().update();
 
@@ -3212,7 +3196,7 @@ public final class Main implements PresentationSink {
             }
 
             if (this.options.getFocusUnit() < 0) {
-                this.fitMap();
+                this.games.requireSession().getCamera().fitMap();
             }
 
             if (this.games.requireSession().isLive()) {
@@ -3475,19 +3459,6 @@ public final class Main implements PresentationSink {
                     Math.round(camera.getY()) + " viewport " + camera.getViewportWidth() + "x" + camera.getViewportHeight());
     }
 
-    void fitMap() {
-        if (this.games.isLoaded()) {
-            ClientCamera camera = this.games.requireSession().getCamera();
-            GameMap map = this.games.requireSession().getView().getMap();
-            float scale = Math.min(this.geometry.getViewWidth() / (map.getWidth() * (float) TerrainTileset.TILE_SIZE),
-                                   this.geometry.getViewHeight() / (map.getHeight() * (float) TerrainTileset.TILE_SIZE));
-
-            camera.zoomAt(scale / camera.getZoom(),
-                          this.geometry.getViewWidth() / CENTER_FLOAT_DIVISOR, this.geometry.getViewHeight() / CENTER_FLOAT_DIVISOR);
-            camera.centerOn(map.getWidth() * HALF_TILE_SIZE, map.getHeight() * HALF_TILE_SIZE);
-        }
-    }
-
     /**
      * Gives the colours of the shown game to the world renderer, the console and the glue over the game.
      */
@@ -3710,13 +3681,7 @@ public final class Main implements PresentationSink {
      */
     void renderLoadingFrame(@NotNull ScrClientScene covered) {
         covered.drawLoadingFrame();
-
-        if (this.pendingLoadingShot != null) {
-            // The first loading frame after /graphics <quality> <file>.
-            this.captureScreenshot(this.pendingLoadingShot);
-            this.pendingLoadingShot = null;
-        }
-
+        this.commands.captureLoadingFrame();
         this.completeFrame();
     }
 
@@ -4373,131 +4338,6 @@ public final class Main implements PresentationSink {
         if (this.getInputState() == this.gameClientState) {
             this.routeAtPointer(InputEvent.createPointerMoved(this.windowPointer.getX(), this.windowPointer.getY()));
         }
-    }
-
-    /**
-     * @return the registry of the client's slash commands ({@link #createCommandRegistry})
-     */
-    @NotNull ConsoleCommandRegistry getCommandRegistry() {
-        return this.commands;
-    }
-
-    /**
-     * Runs one command line through the command registry ({@link #createCommandRegistry}).
-     *
-     * @param line the typed line
-     * @return the message describing the effect
-     */
-    @NotNull String runPromptCommand(@NotNull String line) {
-        return this.commands.run(line);
-    }
-
-    /**
-     * Runs a typed command line and shows its reply as the game's system messages do: every line through the shared message lines
-     * ({@code MessageLines.writeGameMessage}, the game message colour) for {@link #COMMAND_REPLY_MILLISECONDS}. A reply longer than the message area
-     * shows a page at a time ({@link ConsoleCommandRegistry#runPaged}, {@code /more} shows the next); without a game the reply is only logged. The
-     * log shows only the first word of a command without a reply, such as a whisper ({@link GameCommunityChat#registerCommands}).
-     *
-     * @param line the typed line
-     */
-    void runTypedCommand(@NotNull String line) {
-        List<String> reply = this.commands.runPaged(line);
-
-        LOGGER.info("COMMAND: " + (reply.isEmpty() ? line.strip().split(" ", 2)[0] : line) + " -> " + String.join(" | ", reply));
-
-        // An unknown command is dropped: never sent, nothing shown.
-        if (reply.equals(List.of(ConsoleCommandRegistry.UNKNOWN_COMMAND)) || !this.games.isLoaded()) {
-            return;
-        }
-
-        MessageLines lines = this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines();
-
-        for (String replyLine : reply) {
-            lines.writeGameMessage(replyLine.getBytes(StandardCharsets.UTF_8), COMMAND_REPLY_MILLISECONDS);
-        }
-    }
-
-    /**
-     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the frame profile
-     * command ({@link ProfileCommands}) joins it when the client opens and the camera commands come with each game screen
-     * ({@link ScrCameraDriver#registerCommands}). The commands of the mod's client extensions come last
-     * ({@link ScrClientExtensionUtils#registerCommands}).
-     *
-     * @return the created {@link ConsoleCommandRegistry} instance
-     */
-    private @NotNull ConsoleCommandRegistry createCommandRegistry() {
-        ConsoleCommandRegistry registry = DebugCommands.createRegistry();
-
-        DebugCommands.register(registry, this.developerHud);
-        ReplayCommands.register(registry, this.commandTarget);
-        ConsoleCommands.register(registry, this.commandTarget);
-        PreviewCommands.register(registry, this.commandTarget);
-
-        ConsoleCommand graphics = ConsoleCommand.of("/graphics", "sd|hd2|hd [file.png]", "select the graphics at an exact resolution")
-                                                .describe("The image set of the chosen graphics loads. F5 and the options toggle SD " +
-                                                          "and HD; their HD resolution follows the video memory. A PNG file name captures " +
-                                                          "the first loading frame there, for screenshot sequences.");
-
-        for (GraphicsChoice choice : GraphicsChoice.values()) {
-            graphics.subcommand(choice.getName(), "[file.png]", choice.getDescription(), arguments -> {
-                if (arguments.length > 0) {
-                    this.pendingLoadingShot = this.options.getInstallLayout().resolveUserPath(arguments[0]);
-                }
-
-                this.glueState.selectGraphics(choice);
-
-                return "Graphics " + choice.getName() + ".";
-            });
-        }
-
-        registry.register(graphics.availability("everywhere; the choice is local.").example("/graphics hd2"));
-        registry.register(ConsoleCommand.of("/shot", "<file.png>", "capture the next rendered frame to a PNG file")
-                                        .otherwise("<file.png>", "write the next rendered frame to that file (screenshot sequences)", arguments -> {
-                                            this.captureScreenshot(this.options.getInstallLayout().resolveUserPath(arguments[0]));
-
-                                            return "Shot " + arguments[0] + " at " + this.sceneClient.getTime() + " ms.";
-                                        })
-                                        .availability("everywhere a frame renders.")
-                                        .example("/shot shots/view.png"));
-        registry.register(ConsoleCommand.of("/cheat", "", "allow or forbid cheat codes in a LAN game without other humans")
-                                        .whenEmpty("toggle the cheat codes; the switch starts off in every network game, where typed " +
-                                                   "codes are otherwise chat", arguments -> {
-                                            if (!this.games.isLiveSession() || !this.games.requireSession().isNetworkGame()) {
-                                                return "Use /cheat in a LAN game; single player always allows cheats.";
-                                            }
-
-                                            if (this.games.requireSession().hasOtherHuman()) {
-                                                return "Cheats are not available with other players.";
-                                            }
-
-                                            boolean allowed = this.games.requireSession().toggleLocalCheats();
-                                            ConsoleView console = this.games.findConsoleView();
-                                            String text = console == null
-                                                          ? ""
-                                                          : console.getNetworkText(allowed ? "strCHEATON" : "strCHEATOFF");
-
-                                            return text.isEmpty() ? allowed ? "Cheats enabled." : "Cheats disabled." : text;
-                                        })
-                                        .availability("a LAN game without other human players; single player always allows cheats.")
-                                        .example("/cheat"));
-        registry.register(ConsoleCommand.of("/uihotkey", "<letter>", "press a command card hotkey (screenshot sequences)")
-                                        .otherwise("<letter>", "press the command card button whose hotkey is that letter, for " +
-                                                               "screenshots of targeting and placement", arguments -> {
-                                            if (!this.games.isLiveSession() || !arguments[0].matches("[a-zA-Z]")) {
-                                                return "Use /uihotkey <letter> in a live game.";
-                                            }
-
-                                            char letter = Character.toLowerCase(arguments[0].charAt(0));
-
-                                            return this.pressCommandHotkey(Key.ofLetter(letter), 0)
-                                                   ? "Hotkey " + letter + "."
-                                                   : "Hotkey " + letter + " ignored.";
-                                        })
-                                        .availability("live games with the game console.")
-                                        .example("/uihotkey b"));
-        ScrClientExtensionUtils.registerCommands(registry, () -> !this.games.isLoaded() ? null : this.games.requireSession().getPresentation());
-
-        return registry;
     }
 
     /**
@@ -6319,80 +6159,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Presses the command-card button of a typed character that no key press matches: punctuation, a digit or a non-ASCII character, as the
-     * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues.
-     *
-     * @param codePoint the typed character
-     * @return {@code true} if a command button took it, {@code false} otherwise
-     */
-    boolean pressCommandCharacter(int codePoint) {
-        if (!this.games.isConsoleShown() || this.games.findWorldInterface() == null || !Character.isBmpCodePoint(codePoint) || codePoint < ' ' ||
-            codePoint >= 'A' && codePoint <= 'Z' || codePoint >= 'a' && codePoint <= 'z') {
-            return false;
-        }
-
-        Hotkey hotkey = CommandCardButtons.findHotkey((char) codePoint);
-        boolean shift = this.sceneClient.isKeyDown(Key.LEFT_SHIFT) || this.sceneClient.isKeyDown(Key.RIGHT_SHIFT);
-
-        return hotkey != null && this.pressCommandHotkey(hotkey, shift);
-    }
-
-    /**
-     * Presses the command-card button of a pressed key: the button whose hotkey is the key, Escape or a letter; a key with Control or Alt
-     * presses none, and Shift queues.
-     *
-     * @param key       the key
-     * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @return {@code true} if a command button took the key, {@code false} otherwise
-     */
-    boolean pressCommandHotkey(@NotNull Key key, int modifiers) {
-        if (!this.games.isConsoleShown() || this.games.findWorldInterface() == null || key == Key.UNKNOWN) {
-            return false;
-        }
-
-        return this.pressCommandHotkey(Hotkey.of(key, modifiers), KeyModifier.SHIFT.isIn(modifiers));
-    }
-
-    /**
-     * Presses the command-card button of a hotkey, the first enabled slot that has it ({@link CommandCardButtons#findSlot}), while the command
-     * buttons show.
-     *
-     * @param hotkey the pressed key or the typed character, with the held modifiers
-     * @param queued whether the command is queued (Shift)
-     * @return {@code true} if a command button took the hotkey, {@code false} otherwise
-     */
-    private boolean pressCommandHotkey(@NotNull Hotkey hotkey, boolean queued) {
-        ConsoleView console = this.games.findConsoleView();
-        ConsoleLayout layout = this.games.requireConsoleView().getLayout();
-
-        if (layout != null && !console.isConsoleDialogShown(layout.getCommandButtons())) {
-            return false;
-        }
-
-        int slot = this.games.requireWorldInterface().getCommandButtons().findSlot(hotkey);
-
-        if (slot == CommandCardButtons.NO_SLOT) {
-            return false;
-        }
-
-        // The hotkey presses the button like a mouse press; the command runs at the release 20 ms later (HotkeyPress), or at once when the key is
-        // pressed again while the button is still pressed.
-        HotkeyPress press = console.getHotkeyPress();
-        int activated = press.press(this.games.requireConsoleModel().getCommandCard()::getPressCancellations, slot, queued, this.sceneClient.getTime());
-
-        LOGGER.debug("UI HOTKEY: " + hotkey + " PRESSED " + slot);
-
-        if (activated >= 0) {
-            boolean releasedQueued = press.isReleasedQueued();
-            CommandInput.Result commandResult = this.games.requireWorldInterface().getCommandInput().pressSlot(activated, releasedQueued, true);
-
-            LOGGER.debug("UI HOTKEY RELEASE: slot " + activated + " " + commandResult);
-        }
-
-        return true;
-    }
-
-    /**
      * Presents a notification of the message lines.
      *
      * @param report the notification with the values of its write
@@ -6602,29 +6368,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Polls the command hotkey release and activates a released slot.
-     */
-    private void pollHotkeyPress() {
-        WorldInterface world = this.games.findWorldInterface();
-        ConsoleModel model = this.games.findConsoleModel();
-        ConsoleView console = this.games.findConsoleView();
-
-        if (console == null || world == null) {
-            return;
-        }
-
-        HotkeyPress press = console.getHotkeyPress();
-        int released = model == null ? -1 : press.poll(model.getCommandCard()::getPressCancellations, this.sceneClient.getTime());
-
-        if (released >= 0) {
-            boolean releasedQueued = press.isReleasedQueued();
-            CommandInput.Result commandResult = world.getCommandInput().pressSlot(released, releasedQueued, true);
-
-            LOGGER.debug("UI HOTKEY RELEASE: slot " + released + " " + commandResult);
-        }
-    }
-
-    /**
      * Tests whether the native scroll reads the pointer: a position was reported and lies inside the client area while the window has the focus.
      * An input script or a control moves the pointer of a hidden window, which never has the focus; a cursor outside the client area (an
      * unconfined cursor off the window) does not scroll.
@@ -6724,21 +6467,5 @@ public final class Main implements PresentationSink {
                                 !this.games.isLoaded() ? InterfaceText.GAME_CODE_COLORS
                                                        : this.games.requireSession().getColorTables().copyTextColors());
         interfaceRenderer.end();
-    }
-
-    /**
-     * Saves the next drawn frame as it is presented, composed with the status overlay and the cursor, to a PNG file
-     * ({@link SceneClient#captureFrame}). A file that cannot be written shows as a warning.
-     *
-     * @param path the PNG file
-     */
-    private void captureScreenshot(@NotNull LocalFile path) {
-        SceneClient client = this.sceneClient;
-
-        client.captureFrame(path).whenCompleteAsync((saved, failure) -> {
-            if (failure != null) {
-                this.warnings.show("Screenshot: " + failure.getMessage());
-            }
-        }, client.getFrameLane());
     }
 }

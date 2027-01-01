@@ -85,8 +85,9 @@ final class ClientKeyBindingsTest {
         }
 
         Assertions.assertFalse(client.developerHud.isDebugView(), "F12 no longer shows the debug view");
-        Assertions.assertEquals("Debug panel page: performance.", client.runPromptCommand("/debug page"), "Ctrl+F12 no longer pages the panel");
-        Assertions.assertTrue(client.runPromptCommand("/debug lighting").startsWith("Lighting view: lights"),
+        Assertions.assertEquals("Debug panel page: performance.", client.commands.getRegistry().run("/debug page"),
+                                "Ctrl+F12 no longer pages the panel");
+        Assertions.assertTrue(client.commands.getRegistry().run("/debug lighting").startsWith("Lighting view: lights"),
                               "F7 no longer cycles the lighting views");
         Assertions.assertEquals(consolePlayer, client.games.getConsolePlayer(), "G no longer cycles the console player");
         Assertions.assertEquals(replayControls, client.games.isReplayControls(), "V no longer toggles the replay controls");
@@ -101,13 +102,13 @@ final class ClientKeyBindingsTest {
     void prompt_commands_reach_former_key_features() throws SettingValuesException {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
 
-        Assertions.assertEquals("Debug view shown.", client.runPromptCommand("/debug"));
+        Assertions.assertEquals("Debug view shown.", client.commands.getRegistry().run("/debug"));
         Assertions.assertTrue(client.developerHud.isDebugView());
-        Assertions.assertEquals("Debug panel page: performance.", client.runPromptCommand("/debug page"));
-        Assertions.assertTrue(client.runPromptCommand("/debug lighting").startsWith("Lighting view: lights"));
-        Assertions.assertEquals("Console player 3.", client.runPromptCommand("/console player 3"));
+        Assertions.assertEquals("Debug panel page: performance.", client.commands.getRegistry().run("/debug page"));
+        Assertions.assertTrue(client.commands.getRegistry().run("/debug lighting").startsWith("Lighting view: lights"));
+        Assertions.assertEquals("Console player 3.", client.commands.getRegistry().run("/console player 3"));
         Assertions.assertEquals(CONSOLE_PLAYER, client.games.getConsolePlayer());
-        Assertions.assertEquals("No file dialog in a hidden run.", client.runPromptCommand("/replay open"));
+        Assertions.assertEquals("No file dialog in a hidden run.", client.commands.getRegistry().run("/replay open"));
     }
 
     /**
@@ -119,30 +120,32 @@ final class ClientKeyBindingsTest {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = client.gameClientState;
 
-        Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.runPromptCommand("/zoom on"), "no game screen, no camera commands");
+        Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.commands.getRegistry().run("/zoom on"),
+                                "no game screen, no camera commands");
 
         ConsoleCommandRegistry screenCommands = DebugCommands.createRegistry();
 
-        CameraCommands.register(screenCommands, new ClientCommandTarget(client, client.inspection));
+        CameraCommands.register(screenCommands, client.commandTarget);
 
         for (ConsoleCommand command : screenCommands.getCommands()) {
-            client.getCommandRegistry().register(command);
+            client.commands.getRegistry().register(command);
         }
 
         Assertions.assertFalse(state.isWheelZoom());
         Assertions.assertFalse(state.isDragPan());
-        Assertions.assertEquals("Wheel zoom on.", client.runPromptCommand("/zoom on"));
-        Assertions.assertEquals("Drag panning on.", client.runPromptCommand("/pan on"));
+        Assertions.assertEquals("Wheel zoom on.", client.commands.getRegistry().run("/zoom on"));
+        Assertions.assertEquals("Drag panning on.", client.commands.getRegistry().run("/pan on"));
         Assertions.assertTrue(state.isWheelZoom());
         Assertions.assertTrue(state.isDragPan());
-        Assertions.assertEquals("Wheel zoom off.", client.runPromptCommand("/zoom off"), "without a game view there is no zoom to reset");
+        Assertions.assertEquals("Wheel zoom off.", client.commands.getRegistry().run("/zoom off"), "without a game view there is no zoom to reset");
         Assertions.assertFalse(state.isWheelZoom());
 
         for (ConsoleCommand command : screenCommands.getCommands()) {
-            Assertions.assertTrue(client.getCommandRegistry().unregister(command));
+            Assertions.assertTrue(client.commands.getRegistry().unregister(command));
         }
 
-        Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.runPromptCommand("/pan off"), "a closed screen drops its commands");
-        Assertions.assertEquals("Debug view shown.", client.runPromptCommand("/debug"), "the client's own commands stay");
+        Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.commands.getRegistry().run("/pan off"),
+                                "a closed screen drops its commands");
+        Assertions.assertEquals("Debug view shown.", client.commands.getRegistry().run("/debug"), "the client's own commands stay");
     }
 }

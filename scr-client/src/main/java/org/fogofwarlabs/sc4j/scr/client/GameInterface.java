@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -14,8 +16,11 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.GameChatTexts;
@@ -61,6 +66,19 @@ final class GameInterface implements AutoCloseable {
      * The alignment of a centered camera position in pixels.
      */
     private static final int VIEW_SNAP = 8;
+
+    /**
+     * Runs the command of the command-card slot whose hotkey press was released.
+     *
+     * @param world the world interface that runs the command
+     * @param press the hotkey press
+     * @param slot  the released slot
+     */
+    private static void runReleasedSlot(@NotNull WorldInterface world, @NotNull HotkeyPress press, int slot) {
+        CommandInput.Result result = world.getCommandInput().pressSlot(slot, press.isReleasedQueued(), true);
+
+        LOGGER.debug("UI HOTKEY RELEASE: slot " + slot + " " + result);
+    }
 
     private final @NotNull ClientSession session;
     private final @NotNull SceneClient client;
@@ -497,6 +515,100 @@ final class GameInterface implements AutoCloseable {
             console.setChatLabel(mode, label);
         } catch (IOException exception) {
             this.warnings.show("Chat box: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Presses the command-card button of a pressed key: the button whose hotkey is the key, Escape or a letter; a key with Control or Alt
+     * presses none, and Shift queues. The console is shown ({@link ClientGames#isConsoleShown}).
+     *
+     * @param key       the key
+     * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
+     * @return {@code true} if a command button took the key, {@code false} otherwise
+     */
+    boolean pressCommandHotkey(@NotNull Key key, int modifiers) {
+        return key != Key.UNKNOWN && this.pressCommandHotkey(Hotkey.of(key, modifiers), KeyModifier.SHIFT.isIn(modifiers));
+    }
+
+    /**
+     * Presses the command-card button of a hotkey, the first enabled slot that has it ({@link CommandCardButtons#findSlot}), while the command
+     * buttons show.
+     *
+     * @param hotkey the pressed key or the typed character, with the held modifiers
+     * @param queued whether the command is queued (Shift)
+     * @return {@code true} if a command button took the hotkey, {@code false} otherwise
+     */
+    private boolean pressCommandHotkey(@NotNull Hotkey hotkey, boolean queued) {
+        ConsoleView console = this.consoleView;
+        ConsoleModel model = this.consoleModel;
+        WorldInterface world = this.worldInterface;
+
+        if (console == null || model == null || world == null) {
+            return false;
+        }
+
+        ConsoleLayout layout = console.getLayout();
+
+        if (layout != null && !console.isConsoleDialogShown(layout.getCommandButtons())) {
+            return false;
+        }
+
+        int slot = world.getCommandButtons().findSlot(hotkey);
+
+        if (slot == CommandCardButtons.NO_SLOT) {
+            return false;
+        }
+
+        // The hotkey presses the button like a mouse press; the command runs at the release 20 ms later (HotkeyPress), or at once when the key is
+        // pressed again while the button is still pressed.
+        HotkeyPress press = console.getHotkeyPress();
+        int released = press.press(model.getCommandCard()::getPressCancellations, slot, queued, this.client.getTime());
+
+        LOGGER.debug("UI HOTKEY: " + hotkey + " PRESSED " + slot);
+
+        if (released >= 0) {
+            runReleasedSlot(world, press, released);
+        }
+
+        return true;
+    }
+
+    /**
+     * Presses the command-card button of a typed character that no key press matches: punctuation, a digit or a non-ASCII character, as the
+     * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues. The console is shown ({@link ClientGames#isConsoleShown}).
+     *
+     * @param codePoint the typed character
+     * @return {@code true} if a command button took it, {@code false} otherwise
+     */
+    boolean pressCommandCharacter(int codePoint) {
+        if (!Character.isBmpCodePoint(codePoint) || codePoint < ' ' ||
+            codePoint >= 'A' && codePoint <= 'Z' || codePoint >= 'a' && codePoint <= 'z') {
+            return false;
+        }
+
+        Hotkey hotkey = CommandCardButtons.findHotkey((char) codePoint);
+        boolean shift = this.client.isKeyDown(Key.LEFT_SHIFT) || this.client.isKeyDown(Key.RIGHT_SHIFT);
+
+        return hotkey != null && this.pressCommandHotkey(hotkey, shift);
+    }
+
+    /**
+     * Polls the release of the pressed command hotkey and runs the command of a released slot.
+     */
+    void pollHotkeyPress() {
+        ConsoleView console = this.consoleView;
+        ConsoleModel model = this.consoleModel;
+        WorldInterface world = this.worldInterface;
+
+        if (console == null || model == null || world == null) {
+            return;
+        }
+
+        HotkeyPress press = console.getHotkeyPress();
+        int released = press.poll(model.getCommandCard()::getPressCancellations, this.client.getTime());
+
+        if (released >= 0) {
+            runReleasedSlot(world, press, released);
         }
     }
 

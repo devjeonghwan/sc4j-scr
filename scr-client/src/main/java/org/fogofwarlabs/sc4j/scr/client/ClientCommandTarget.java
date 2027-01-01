@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Connects the client's camera, replay, console and preview commands ({@code /zoom}, {@code /pan}, {@code /replay}, {@code /console},
  * {@code /preview}) to the running client.
@@ -25,18 +27,37 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     private static final float HALF = 0.5f;
 
-    private final @NotNull Main main;
+    private final @NotNull ClientGames games;
+    private final @NotNull GameViewport viewport;
+    private final @NotNull ReplayPlayback playback;
     private final @NotNull UnitInspection inspection;
+    private final @NotNull GameClientState gameClientState;
+
+    private final @NotNull BooleanSupplier replayChooser;
+    private final @NotNull BooleanSupplier sessionReset;
 
     /**
      * Creates a {@link ClientCommandTarget} instance.
      *
-     * @param main       the client
-     * @param inspection the developer inspection of the clicked map placement
+     * @param games           the client's loaded game
+     * @param viewport        the screen geometry of the game
+     * @param playback        the playback, which a started preview pauses
+     * @param inspection      the developer inspection of the clicked map placement
+     * @param gameClientState the input of the game, which holds the wheel zoom and drag panning switches
+     * @param replayChooser   opens the file dialog that chooses a replay to load, and returns whether the dialog was shown
+     * @param sessionReset    restarts the session from its first frame, and returns whether it restarted
      */
-    ClientCommandTarget(@NotNull Main main, @NotNull UnitInspection inspection) {
-        this.main       = main;
-        this.inspection = inspection;
+    ClientCommandTarget(@NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ReplayPlayback playback,
+                        @NotNull UnitInspection inspection, @NotNull GameClientState gameClientState,
+                        @NotNull BooleanSupplier replayChooser, @NotNull BooleanSupplier sessionReset) {
+        this.games           = games;
+        this.viewport        = viewport;
+        this.playback        = playback;
+        this.inspection      = inspection;
+        this.gameClientState = gameClientState;
+
+        this.replayChooser = replayChooser;
+        this.sessionReset  = sessionReset;
     }
 
     /**
@@ -44,7 +65,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isLiveGame() {
-        return this.main.games.isLoaded() && this.main.games.requireSession().isLive();
+        return this.games.isLoaded() && this.games.requireSession().isLive();
     }
 
     /**
@@ -52,7 +73,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isWheelZoom() {
-        return this.main.gameClientState.isWheelZoom();
+        return this.gameClientState.isWheelZoom();
     }
 
     /**
@@ -62,7 +83,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setWheelZoom(boolean enabled) {
-        this.main.gameClientState.setWheelZoom(enabled);
+        this.gameClientState.setWheelZoom(enabled);
     }
 
     /**
@@ -70,7 +91,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isDragPan() {
-        return this.main.gameClientState.isDragPan();
+        return this.gameClientState.isDragPan();
     }
 
     /**
@@ -80,7 +101,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setDragPan(boolean enabled) {
-        this.main.gameClientState.setDragPan(enabled);
+        this.gameClientState.setDragPan(enabled);
     }
 
     /**
@@ -88,7 +109,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasGameView() {
-        return this.main.games.isLoaded();
+        return this.games.isLoaded();
     }
 
     /**
@@ -96,7 +117,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isZoomLocked() {
-        return this.main.games.isCameraInputBlocked(ScrCameraInput.ZOOM);
+        return this.games.isCameraInputBlocked(ScrCameraInput.ZOOM);
     }
 
     /**
@@ -104,7 +125,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getZoomPercent() {
-        ClientCamera camera = this.main.games.requireSession().getCamera();
+        ClientCamera camera = this.games.requireSession().getCamera();
 
         return Math.round(camera.getTargetZoom() / camera.getNativeZoom() * PERCENT);
     }
@@ -118,11 +139,10 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setZoomPercent(int percent) {
-        ClientCamera camera = this.main.games.requireSession().getCamera();
-        GameViewport viewport = this.main.geometry.getViewport();
+        ClientCamera camera = this.games.requireSession().getCamera();
         float zoom = camera.getNativeZoom() * percent / PERCENT;
 
-        camera.approachZoom(zoom, (viewport.getGameLeft() + viewport.getGameRight()) * HALF, this.main.geometry.getViewHeight() * HALF);
+        camera.approachZoom(zoom, (this.viewport.getGameLeft() + this.viewport.getGameRight()) * HALF, this.viewport.getWindowHeight() * HALF);
     }
 
     /**
@@ -130,7 +150,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getConsolePlayer() {
-        return this.main.games.getConsolePlayer();
+        return this.games.getConsolePlayer();
     }
 
     /**
@@ -140,7 +160,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setConsolePlayer(int player) {
-        this.main.games.setConsolePlayer(player);
+        this.games.setConsolePlayer(player);
     }
 
     /**
@@ -148,7 +168,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isReplayControls() {
-        return this.main.games.isReplayControls();
+        return this.games.isReplayControls();
     }
 
     /**
@@ -158,7 +178,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setReplayControls(boolean shown) {
-        this.main.games.setReplayControls(shown);
+        this.games.setReplayControls(shown);
     }
 
     /**
@@ -166,7 +186,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasPlacement() {
-        return this.main.games.isLoaded() && this.main.games.requireSession().getSelectedPlacement() != null;
+        return this.games.isLoaded() && this.games.requireSession().getSelectedPlacement() != null;
     }
 
     /**
@@ -201,7 +221,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean openReplay() {
-        return this.main.chooseReplay();
+        return this.replayChooser.getAsBoolean();
     }
 
     /**
@@ -211,7 +231,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean restart() {
-        return this.main.resetSession();
+        return this.sessionReset.getAsBoolean();
     }
 
     /**
@@ -221,11 +241,11 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean fitMap() {
-        if (!this.main.games.isLoaded()) {
+        if (!this.games.isLoaded()) {
             return false;
         }
 
-        this.main.fitMap();
+        this.games.requireSession().getCamera().fitMap();
 
         return true;
     }
@@ -237,7 +257,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean followRecordedSelection() {
-        ConsoleModel model = this.main.games.findConsoleModel();
+        ConsoleModel model = this.games.findConsoleModel();
 
         if (model == null) {
             return false;
@@ -255,11 +275,11 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean startPreview() {
-        if (!this.inspection.startPreview(this.main.games.findSession())) {
+        if (!this.inspection.startPreview(this.games.findSession())) {
             return false;
         }
 
-        this.main.playback.setPlaying(false);
+        this.playback.setPlaying(false);
 
         return true;
     }
@@ -280,7 +300,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int changeFrame(int delta) {
-        this.inspection.changeFrame(this.main.games.findSession(), delta);
+        this.inspection.changeFrame(this.games.findSession(), delta);
 
         return this.inspection.getFrame();
     }

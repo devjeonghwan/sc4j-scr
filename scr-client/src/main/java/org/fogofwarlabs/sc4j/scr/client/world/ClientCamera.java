@@ -409,6 +409,18 @@ public final class ClientCamera {
     }
 
     /**
+     * Zooms and centers the view so that it shows the whole map as far as the zoom limits permit. A running animated zoom stops.
+     */
+    public void fitMap() {
+        float width = this.viewport.getWindowWidth();
+        float height = this.viewport.getWindowHeight();
+        float zoom = Math.min(width / this.mapWidth, height / this.mapHeight);
+
+        this.zoomAt(zoom / this.getZoom(), width / CENTER_DIVISOR, height / CENTER_DIVISOR);
+        this.centerOn(this.mapWidth / CENTER_DIVISOR, this.mapHeight / CENTER_DIVISOR);
+    }
+
+    /**
      * Changes zoom at once while retaining the map position under the pointer when boundaries permit. A running animated zoom ({@link #zoomToward},
      * {@link #approachZoom}, {@link #zoomTo}) stops.
      *

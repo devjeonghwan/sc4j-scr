@@ -215,6 +215,31 @@ final class ClientCameraTest {
     }
 
     @Test
+    void fit_map_should_center_the_map_at_the_smallest_zoom() {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, 2048);
+
+        camera.setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        camera.setNativeZoom();
+        camera.zoomToward(ZOOM_IN_FACTOR, 0, 0);
+        camera.fitMap();
+
+        // The whole width needs a zoom below the limit, at which the view height shows the map height.
+        Assertions.assertEquals(600.0f / 2048, camera.getZoom());
+        Assertions.assertEquals(MAP_CENTER, camera.screenToWorldX(VIEWPORT_CENTER_X), POSITION_TOLERANCE);
+        Assertions.assertEquals(1024, camera.screenToWorldY(VIEWPORT_CENTER_Y), POSITION_TOLERANCE);
+        Assertions.assertFalse(camera.isZoomAnimating());
+
+        ClientCamera square = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        square.setViewportSize(VIEWPORT_HEIGHT, VIEWPORT_HEIGHT);
+        square.fitMap();
+
+        Assertions.assertEquals((float) VIEWPORT_HEIGHT / MAP_SIZE, square.getZoom());
+        Assertions.assertEquals(0, square.getX(), POSITION_TOLERANCE);
+        Assertions.assertEquals(0, square.getY(), POSITION_TOLERANCE);
+    }
+
+    @Test
     void zoom_at_should_stop_zooming_out_when_view_reaches_map() {
         ClientCamera camera = new ClientCamera(MAP_SIZE, 2048);
         GameViewport viewport = new GameViewport();
