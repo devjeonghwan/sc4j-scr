@@ -44,7 +44,7 @@ final class TriggerSounds {
         }
 
         ClientSession session = this.games.requireSession();
-        byte[] data = session.readMapFile(path);
+        byte[] data = session.getMapFiles().read(path);
 
         if (data == null) {
             return PresentationSink.Handle.NONE;

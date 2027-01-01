@@ -44,12 +44,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
-import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
-import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -118,10 +115,6 @@ public final class ClientSession implements AutoCloseable {
     private static final @NotNull String NATION_NAME_KEY_SEPARATOR = "_";
 
     /**
-     * The separator between the campaign directory and a map file name.
-     */
-    private static final @NotNull String CAMPAIGN_PATH_SEPARATOR = "\\";
-    /**
      * The runtime phase reported before the runtime exists.
      */
     private static final @NotNull String CONSTRUCTION_PHASE = "construction";
@@ -136,7 +129,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
-     * The milliseconds of a second, for the {@code time(0)} DWORDs of the saved game commands.
+     * The milliseconds of a second, for the {@code time(0)} values of the commands and replays.
      */
     private static final long MILLISECONDS_PER_SECOND = 1000L;
     /**
@@ -349,7 +342,7 @@ public final class ClientSession implements AutoCloseable {
             if (mission != 0) {
                 String directory = CampaignMissions.load(installation.getResources()).getDirectory(mission);
 
-                session.campaignDirectory = directory.isEmpty() ? null : directory;
+                session.mapFiles.setCampaignDirectory(directory.isEmpty() ? null : directory);
             }
         } catch (IOException | RuntimeException | Error exception) {
             session.close();
@@ -412,9 +405,7 @@ public final class ClientSession implements AutoCloseable {
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, setup, gameSeed, locale);
 
         if (FileBrowserScreen.isMapFile(mapPath)) {
-            session.mapArchive       = mapPath;
-            session.mapCompatibility = setup.isMapCompatibility();
-            session.openedMapArchive = setup.getMapArchive();
+            session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
         }
 
         return session;
@@ -483,7 +474,7 @@ public final class ClientSession implements AutoCloseable {
         MeleeGameSetup setup = MeleeGameSetup.createCampaign(scenario, humanName, index, speed, missions.isExpansion(index));
         ClientSession session = startLive(work, gameDirectory, installation, null, setup, gameSeed, locale);
 
-        session.campaignDirectory = missions.getDirectory(index);
+        session.mapFiles.setCampaignDirectory(missions.getDirectory(index));
 
         return session;
     }
@@ -520,7 +511,7 @@ public final class ClientSession implements AutoCloseable {
         if (setup.getCampaignMission() > 0) {
             CampaignMissions missions = CampaignMissions.load(installation.getResources());
 
-            session.campaignDirectory = missions.getDirectory(setup.getCampaignMission());
+            session.mapFiles.setCampaignDirectory(missions.getDirectory(setup.getCampaignMission()));
         }
 
         return session;
@@ -597,8 +588,7 @@ public final class ClientSession implements AutoCloseable {
         ClientSession session = startLive(work, gameDirectory, installation, mapFile == null ? file : mapFile, liveGame, locale);
 
         if (mapFile != null && FileBrowserScreen.isMapFile(mapFile)) {
-            session.mapArchive       = mapFile;
-            session.mapCompatibility = setup.isMapCompatibility();
+            session.mapFiles.setArchive(mapFile, setup.isMapCompatibility(), null);
         }
 
         session.saves.setSavedGame(saved, file.findFolder());
@@ -653,9 +643,7 @@ public final class ClientSession implements AutoCloseable {
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath;
-        session.mapCompatibility = setup.isMapCompatibility();
-        session.openedMapArchive = setup.getMapArchive();
+        session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
 
         return session;
     }
@@ -696,9 +684,7 @@ public final class ClientSession implements AutoCloseable {
 
         ClientSession session = startLive(work, gameDirectory, installation, mapPath, liveGame, locale);
 
-        session.mapArchive       = mapPath;
-        session.mapCompatibility = setup.isMapCompatibility();
-        session.openedMapArchive = setup.getMapArchive();
+        session.mapFiles.setArchive(mapPath, setup.isMapCompatibility(), setup.getMapArchive());
 
         session.sessionNetwork = network;
         session.sessionLatency = liveGame.getLatency();
@@ -959,19 +945,7 @@ public final class ClientSession implements AutoCloseable {
 
     private @Nullable NativeCodeConstants codeConstants;
 
-    private @Nullable LocalFile mapArchive;
-    private boolean mapCompatibility;
-    private @Nullable String campaignDirectory;
-    /**
-     * The opened MPQ archive of the map file {@link #mapArchive}: the archive a live game's setup opened
-     * ({@link MeleeGameSetup#getMapArchive()}), else read once by the first map file read ({@link #readMapFile}), or {@code null} before it.
-     */
-    private @Nullable MpqArchive openedMapArchive;
-    /**
-     * The lookup of map files in the storage under the session locale and audio set, replaced when either changes.
-     */
-    private @NotNull SoundPathResolver mapFilePaths;
-
+    private final @NotNull SessionMapFiles mapFiles;
     private final @NotNull SessionSaves saves;
     private final @NotNull SessionChat chat;
     private final @NotNull PlacementSelection placementSelection;
@@ -1080,14 +1054,9 @@ public final class ClientSession implements AutoCloseable {
 
         this.codeConstants = null;
 
-        this.mapArchive        = null;
-        this.mapCompatibility  = false;
-        this.campaignDirectory = null;
-        this.openedMapArchive  = null;
-        this.mapFilePaths      = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
-
-        this.saves = new SessionSaves(this, this.installation);
-        this.chat  = new SessionChat(this);
+        this.mapFiles = new SessionMapFiles(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
+        this.saves    = new SessionSaves(this, this.installation);
+        this.chat     = new SessionChat(this);
 
         this.placementSelection = new PlacementSelection(this);
 
@@ -1145,8 +1114,8 @@ public final class ClientSession implements AutoCloseable {
             return;
         }
 
-        this.audioSet     = audioSet;
-        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, audioSet);
+        this.audioSet = audioSet;
+        this.mapFiles.setPaths(this.installation.getResources().createSoundPaths(this.locale, audioSet));
         this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), audioSet));
 
         if (this.soundPlayback != null) {
@@ -1363,6 +1332,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public @NotNull ScrPresentation getPresentation() {
         return this.presentation;
+    }
+
+    /**
+     * @return the files of this session's map file
+     */
+    @NotNull SessionMapFiles getMapFiles() {
+        return this.mapFiles;
     }
 
     /**
@@ -2402,7 +2378,7 @@ public final class ClientSession implements AutoCloseable {
 
         // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
         // session keeps the local copy of the map.
-        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null ? this.replayPath : this.mapArchive;
+        LocalFile sourcePath = this.liveGame == null || this.liveGame.getSetup().getMapPath() != null ? this.replayPath : this.mapFiles.findArchiveFile();
 
         if (sourcePath != null) {
             created.setSourceFile(GameSourceFile.read(sourcePath));
@@ -2547,8 +2523,8 @@ public final class ClientSession implements AutoCloseable {
 
         this.attachCodeConstants(this.state);
 
-        this.locale       = this.installation.getResources().selectLocale(requested, gameDirectory);
-        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
+        this.locale = this.installation.getResources().selectLocale(requested, gameDirectory);
+        this.mapFiles.setPaths(this.installation.getResources().createSoundPaths(this.locale, this.audioSet));
         this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
     }
 
@@ -3282,43 +3258,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Reads a file inside the session's map file named by the raw bytes of a map string, such as the sound path of a trigger action.
-     * <p>
-     * The storage and the map's MPQ archive are searched with the undecoded bytes, so CP949 and Windows-1252 names resolve in the archive.
-     * Never throws.
-     *
-     * @param rawPath the raw file name bytes
-     * @return the file contents, or {@code null} if neither the storage nor the map file holds the file
-     */
-    public byte @Nullable [] readMapFile(byte @NotNull [] rawPath) {
-        return this.readMapFile(LegacyTextUtils.decode(rawPath, 0, rawPath.length), rawPath);
-    }
-
-    private byte @Nullable [] readMapFile(@NotNull String path, byte @NotNull [] rawPath) {
-        try {
-            byte[] name = rawPath;
-
-            if (this.campaignDirectory != null) {
-                byte[] directory = MpqCryptoUtils.toNameBytes(this.campaignDirectory + CAMPAIGN_PATH_SEPARATOR);
-
-                name = Arrays.copyOf(directory, directory.length + rawPath.length);
-                System.arraycopy(rawPath, 0, name, directory.length, rawPath.length);
-            }
-
-            if (this.openedMapArchive == null && this.mapArchive != null) {
-                this.openedMapArchive = MpqArchive.open(this.mapArchive, this.mapCompatibility);
-            }
-
-            return this.mapFilePaths.readAsset(name, this.openedMapArchive);
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("MAP FILE UNAVAILABLE: " + path + ": " + exception.getMessage());
-        }
-
-        return null;
-    }
-
-    /**
-     * Plays a map sound ({@link #readMapFile}) on the session's map sound channels, outside the installed sound definitions. Never throws.
+     * Plays a map sound ({@link SessionMapFiles#read}) on the session's map sound channels, outside the installed sound definitions. Never throws.
      *
      * @param wave   the WAVE file
      * @param volume the volume from {@code 0} through {@code 100}
