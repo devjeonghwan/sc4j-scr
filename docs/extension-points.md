@@ -10,6 +10,7 @@ A variant is a mod built from the sources of the SC:R mod, with its own mod id a
 - [Order of the calls](#order-of-the-calls)
 - [Game plugins](#game-plugins)
 - [Local client](#local-client)
+- [Waiting for players](#waiting-for-players)
 - [Simulation plugins](#simulation-plugins)
 - [Stat modifiers](#stat-modifiers)
 - [State of a plugin](#state-of-a-plugin)
@@ -54,7 +55,7 @@ An extension is a class with a public constructor without parameters. The resour
 | `ScrContentExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | installed data and the tables of each game: added unit types, weapons and graphics, changed values |
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | game definition, simulation plugins, EUD memory, pause rule, computers in the slots of humans, saved-game layouts |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | presentation and local input of a game, through game plugins |
-| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN join version, rules of Beacon.Link games that run on the engine |
+| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN join version, countdown of the waiting-for-players dialog, rules of Beacon.Link games that run on the engine |
 | `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | shown map and chat texts, texts of dialog controls, caret keys of the chat line, slash commands |
 
 With several extensions of one point:
@@ -65,7 +66,7 @@ With several extensions of one point:
 | `ScrContentExtension` | all are called in extension order; each finds the values of the previous ones |
 | `ScrSimulationExtension` | all extend the definition and create their memory source and plugin; the first pause rule and the first saved-game layout apply; one extension is enough to allow computers in the slots of humans |
 | `ScrGameExtension` | each creates its own plugin |
-| `ScrNetworkExtension` | the first rules apply; two different join versions are an error |
+| `ScrNetworkExtension` | the first rules and the first countdown apply; two different join versions are an error |
 | `ScrClientExtension` | the first text presenter and the first text of a key apply; the commands of all are registered; one extension is enough to allow the caret keys |
 
 ## Order of the calls
@@ -154,6 +155,15 @@ The chat line `dark` switches the explored tiles that are not visible to black a
 | `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` | commands of the mod, pause and resume, saved game of a replay |
 
 The values differ between the machines of a network game, so a simulation plugin does not decide by them. `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` and `getCameraZoom` can return `null`, for example in a game without a client. The client and the session supply them after the plugins are created: a plugin reads them at each use.
+
+## Waiting for players
+
+In a game on the native session, the waiting-for-players dialog opens when the turns of a player are missing for 2.5 seconds, also while the player still loads the game. It counts down 45 seconds and then enables "Drop Players". `ScrNetworkExtension.findWaitCountdownSeconds` returns another countdown in seconds (`0` or more) or `null` for 45 seconds. The SC:R mod calls it once per started game.
+
+- The countdown applies to the local client only. The clients of a game can have different countdowns.
+- Every player can press the button when the countdown of its own client ends. A press drops the players that do not respond for all clients at the same turn. If fewer players respond than do not respond, the player who presses leaves the game instead.
+- The lobby and the mission briefing do not use this countdown.
+- A game that runs on the engine has the times of its rules (`ScrNetworkRules.getWaitingTimes`).
 
 ## Simulation plugins
 

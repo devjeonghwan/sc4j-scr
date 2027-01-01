@@ -47,9 +47,13 @@ final class LanTurnTransportTest {
      */
     private static final int WAIT_DELAY_MILLISECONDS = 2500;
     /**
-     * The waiting dialog's countdown.
+     * The waiting dialog's countdown without a network extension that gives one.
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
+    /**
+     * A countdown given to the transport.
+     */
+    private static final int SHORT_COUNTDOWN_SECONDS = 5;
     /**
      * The countdown of the waiting state once the peer is overdue: the dialog's countdown.
      */
@@ -505,6 +509,78 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
         Assertions.assertFalse(transport.hasLeft());
         Assertions.assertNull(transport.findLocalDeparture(), "a press of the responding majority keeps the local player in the game");
+    }
+
+    /**
+     * Checks that the client with the shorter countdown drops the silent player for a client whose countdown still runs, at the same turn.
+     */
+    @Test
+    void shorter_countdown_of_one_client_drops_the_silent_player_for_all_clients() {
+        this.joinClients();
+        this.joinSecondClient();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, new Object(), null, SHORT_COUNTDOWN_SECONDS);
+        LanTurnTransport otherTransport = new LanTurnTransport(this.secondJoiner, this::deliver);
+
+        for (ProviderSession session : List.of(this.host, this.joiner, this.secondJoiner)) {
+            session.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        }
+
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertNotNull(otherTransport.receiveTurns());
+
+        this.silent.add(JOINER);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.secondJoiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += WAIT_DELAY_MILLISECONDS;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertNull(otherTransport.receiveTurns());
+        Assertions.assertEquals(SHORT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(otherTransport));
+
+        for (int second = SHORT_COUNTDOWN_SECONDS - 1; second >= 0; second--) {
+            // A press before the end of the countdown drops nobody.
+            transport.dropWaitingPeers();
+
+            this.now += COUNTDOWN_STEP_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertNull(otherTransport.receiveTurns());
+            Assertions.assertEquals(second, getCountdownSeconds(transport));
+        }
+
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - SHORT_COUNTDOWN_SECONDS, getCountdownSeconds(otherTransport));
+
+        transport.dropWaitingPeers();
+
+        List<PeerTurn> turns = transport.receiveTurns();
+        List<PeerTurn> otherTurns = otherTransport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertNotNull(otherTurns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, otherTurns.getFirst().getTurn());
+
+        for (LanTurnTransport current : List.of(transport, otherTransport)) {
+            List<PeerDeparture> departures = current.takeDepartures();
+
+            Assertions.assertEquals(1, departures.size());
+            Assertions.assertSame(NetworkPeerUtils.getPeer(JOINER_PLAYER), departures.getFirst().getPeer());
+            Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
+            Assertions.assertFalse(current.hasLeft());
+        }
+    }
+
+    @Test
+    void negative_countdown_is_refused() {
+        this.joinClients();
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new LanTurnTransport(this.host, this::deliver, new Object(), null, -1));
     }
 
     @Test

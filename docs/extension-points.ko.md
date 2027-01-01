@@ -10,6 +10,7 @@
 - [호출 순서](#호출-순서)
 - [게임 플러그인](#게임-플러그인)
 - [로컬 클라이언트](#로컬-클라이언트)
+- [플레이어 대기](#플레이어-대기)
 - [시뮬레이션 플러그인](#시뮬레이션-플러그인)
 - [stat modifier](#stat-modifier)
 - [플러그인의 상태](#플러그인의-상태)
@@ -54,7 +55,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `ScrContentExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 설치된 데이터와 각 게임의 표: 추가 유닛 종류, 무기, 그래픽, 바꾼 값 |
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 정의, 시뮬레이션 플러그인, EUD 메모리, 일시 정지 규칙, 사람 슬롯의 컴퓨터, 저장된 게임의 배치 |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 플러그인을 통한 게임의 표시와 로컬 입력 |
-| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN 참가 버전, 엔진에서 실행하는 Beacon.Link 게임의 규칙 |
+| `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN 참가 버전, 플레이어 대기 대화 상자의 카운트다운, 엔진에서 실행하는 Beacon.Link 게임의 규칙 |
 | `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | 표시하는 맵 텍스트와 채팅 텍스트, 대화 상자 컨트롤의 텍스트, 채팅 줄의 커서 키, 슬래시 명령 |
 
 한 확장 지점에 확장이 여러 개일 때:
@@ -65,7 +66,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `ScrContentExtension` | 확장 순서대로 모두 호출하고, 각 확장은 앞 확장이 쓴 값을 읽음 |
 | `ScrSimulationExtension` | 모두 정의를 확장하고 메모리 소스와 플러그인을 생성. 일시 정지 규칙과 저장된 게임의 배치는 첫 번째 것을 적용. 사람 슬롯의 컴퓨터는 확장 하나만 허용해도 됨 |
 | `ScrGameExtension` | 각자 플러그인을 생성 |
-| `ScrNetworkExtension` | 첫 번째 규칙을 적용. 참가 버전 두 개가 서로 다르면 오류 |
+| `ScrNetworkExtension` | 첫 번째 규칙과 첫 번째 카운트다운을 적용. 참가 버전 두 개가 서로 다르면 오류 |
 | `ScrClientExtension` | 텍스트 presenter와 키의 텍스트는 첫 번째 것을 적용. 명령은 모두 등록. 커서 키는 확장 하나만 허용해도 됨 |
 
 ## 호출 순서
@@ -154,6 +155,15 @@ public final class DarkMapExtension implements ScrGameExtension {
 | `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester` | 모드의 명령, 일시 정지와 재개, 리플레이의 저장 게임 |
 
 이 값은 네트워크 게임의 컴퓨터마다 다르므로 시뮬레이션 플러그인은 이 값으로 결정하지 않습니다. `getModCommandSubmitter`, `getPauseRequester`, `getSaveRequester`, `getCameraZoom`은 `null`을 반환할 수 있습니다. 예를 들어 클라이언트가 없는 게임에서 그렇습니다. 클라이언트와 세션은 플러그인을 생성한 뒤에 이 값을 제공하므로, 플러그인은 쓸 때마다 읽습니다.
+
+## 플레이어 대기
+
+네이티브 세션의 게임에서는 한 플레이어의 턴이 2.5초 동안 오지 않으면 플레이어 대기 대화 상자가 열립니다. 그 플레이어가 아직 게임을 불러오는 중일 때도 같습니다. 대화 상자는 45초를 센 뒤 "Drop Players"를 활성화합니다. `ScrNetworkExtension.findWaitCountdownSeconds`는 다른 카운트다운을 초 단위(`0` 이상)로 반환하거나, 45초를 쓰려면 `null`을 반환합니다. SC:R 모드는 시작한 게임마다 한 번 호출합니다.
+
+- 카운트다운은 로컬 클라이언트에만 적용됩니다. 한 게임의 클라이언트끼리 카운트다운이 달라도 됩니다.
+- 모든 플레이어는 자기 클라이언트의 카운트다운이 끝나면 버튼을 누를 수 있습니다. 누르면 응답하지 않는 플레이어가 모든 클라이언트에서 같은 턴에 제외됩니다. 응답하는 플레이어가 응답하지 않는 플레이어보다 적으면 대신 버튼을 누른 플레이어가 게임을 나갑니다.
+- 로비와 미션 브리핑은 이 카운트다운을 사용하지 않습니다.
+- 엔진에서 실행하는 게임은 규칙의 시간(`ScrNetworkRules.getWaitingTimes`)을 사용합니다.
 
 ## 시뮬레이션 플러그인
 

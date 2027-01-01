@@ -4,18 +4,21 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanTurnTransport;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Extends the network play of the SC:R mod. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
  * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension} of its jar.
- * The SC:R mod itself names none, so its lobbies keep the native join version and its games run on the native Storm session.
+ * The SC:R mod itself names none, so its lobbies keep the native join version and its games run on the native Storm session with the native
+ * countdown of the waiting dialog.
  * <ul>
  *     <li>Scope: the networks, lobbies and rooms of the mod and the network games started from them.</li>
- *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}), called once per opened network or lobby.</li>
- *     <li>Thread: the thread that opens the network or the lobby.</li>
- *     <li>Several extensions: the first rules in extension order apply with all their parts. Extensions that give a join version give the same
- *     one.</li>
+ *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}), called once per opened network or lobby and per started
+ *     game.</li>
+ *     <li>Thread: the thread that opens the network or the lobby or starts the game.</li>
+ *     <li>Several extensions: the first rules in extension order apply with all their parts, and the first countdown of the waiting dialog.
+ *     Extensions that give a join version give the same one.</li>
  * </ul>
  */
 public interface ScrNetworkExtension {
@@ -26,6 +29,22 @@ public interface ScrNetworkExtension {
      * @return the join version, an unsigned 16-bit value, or {@code null} for the version of the SC:R mod
      */
     default @Nullable Integer findJoinVersion() {
+        return null;
+    }
+
+    /**
+     * Finds the countdown of the waiting dialog of the games on the native Storm session ({@link LanTurnTransport}). The dialog opens when the
+     * turns of a participant are missing for {@code 2.5} seconds, also while the participant still loads the game. At the end of the countdown
+     * the dialog enables its Drop Players button. The lobby and the mission briefing do not use this countdown, and a game that runs on the
+     * engine has the times of its rules ({@link ScrNetworkRules#getWaitingTimes()}).
+     * <p>
+     * The countdown applies to the local client only. The clients of a game may have different countdowns: each client enables its own button,
+     * and every player may press it. A press drops the players that do not respond at one turn for all clients, also for clients whose countdown
+     * still runs, or leaves the game if fewer players respond than do not respond. The method is called once per started game.
+     *
+     * @return the countdown in seconds, {@code 0} or more, or {@code null} for the {@code 45} seconds of the SC:R mod
+     */
+    default @Nullable Integer findWaitCountdownSeconds() {
         return null;
     }
 
