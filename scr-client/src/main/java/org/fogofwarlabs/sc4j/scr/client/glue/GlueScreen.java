@@ -265,7 +265,7 @@ public abstract class GlueScreen {
      * @return the created definition
      */
     private static @NotNull ControlDefinition createDetachedDefinition(int control) {
-        return ControlDefinition.builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
+        return new ControlDefinition.Builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
     }
 
     private static int getDimColor(@NotNull GlueCanvas canvas) {

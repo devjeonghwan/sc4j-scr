@@ -256,7 +256,8 @@ final class ClientSceneScenario implements AutoCloseable {
      * Creates the window of a minimized client: a headless window without a framebuffer.
      */
     private static @NotNull HostWindow createMinimizedWindow() {
-        HostWindow window = new HeadlessPlatform().createHost().createWindow(WindowSettings.builder("Minimized", FRAME_WIDTH, FRAME_HEIGHT).build());
+        HostWindow window = new HeadlessPlatform().createHost().createWindow(new WindowSettings.Builder("Minimized", FRAME_WIDTH, FRAME_HEIGHT)
+                                                                                     .build());
         InvocationHandler handler = (proxy, method, arguments) -> {
             if (method.getName().startsWith("getFramebuffer")) {
                 return 0;

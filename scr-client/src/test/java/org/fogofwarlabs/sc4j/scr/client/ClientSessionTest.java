@@ -918,7 +918,7 @@ final class ClientSessionTest {
 
             Assertions.assertNotNull(pacer);
 
-            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+            long loopsMilliseconds = (long) pacer.getTickRate().getMillis() * PAUSED_LOOPS;
             int[] gateCalls = {0};
 
             Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
@@ -1049,7 +1049,7 @@ final class ClientSessionTest {
 
             Assertions.assertNotNull(pacer);
 
-            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+            long loopsMilliseconds = (long) pacer.getTickRate().getMillis() * PAUSED_LOOPS;
 
             Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
 

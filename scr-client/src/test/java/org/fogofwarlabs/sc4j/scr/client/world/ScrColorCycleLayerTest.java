@@ -81,7 +81,7 @@ final class ScrColorCycleLayerTest {
     private static @NotNull FrameTime createFrameTime() {
         FrameTime time = new FrameTime();
 
-        time.setMilliseconds(FRAME_MILLISECONDS);
+        time.setMillis(FRAME_MILLISECONDS);
         time.setInterfaceTicks(INTERFACE_TICKS);
 
         return time;

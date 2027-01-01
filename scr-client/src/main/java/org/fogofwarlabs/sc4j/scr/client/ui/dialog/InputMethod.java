@@ -200,7 +200,7 @@ public final class InputMethod {
                 this.showComposition(edit, composition);
             }
             case COMPOSITION_COMMITTED -> this.commitComposition(edit, event.getText());
-            case COMPOSITION_CANCELED -> this.endComposition(edit);
+            case COMPOSITION_CANCELLED -> this.endComposition(edit);
             default -> {
                 return false;
             }

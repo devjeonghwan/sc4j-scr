@@ -138,7 +138,7 @@ The event `Game.ended` contains the reason of the end. If the end stopped an adv
 | `eudFailure` | the map accessed an EUD address that StarCraft: Remastered does not support | `address`, and `code`: the number that the game's notice shows |
 | `unsupported` | the game used a feature that SC4J does not support | `phase`: `load`, `start` or `tick`; `boundary`: the step of the game that failed, if known |
 | `error` | the game failed | as for `unsupported` |
-| `stalled` | a tick exceeded its time limit (`tickTimeLimit` of `Game.advance`) | as for `unsupported`, and `milliseconds`: the limit; `player`: the slot of the player whose triggers or computer script ran; `address`: the address of a trigger |
+| `stalled` | a tick exceeded its time limit (`tickTimeLimit` of `Game.advance`) | as for `unsupported`, and `millis`: the limit; `player`: the slot of the player whose triggers or computer script ran; `address`: the address of a trigger |
 | `dropped` | the client left an undecided network game because the connection to the other players was lost | |
 | `left` | the game was left, for example by Restart Game | |
 

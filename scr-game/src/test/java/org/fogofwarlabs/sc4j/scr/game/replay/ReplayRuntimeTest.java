@@ -748,7 +748,7 @@ final class ReplayRuntimeTest {
                 Assertions.assertEquals(game.getCurrentFrame(), frames.getLast());
             }
 
-            long frameDuration = player.getPacer().getTickRate().getMilliseconds();
+            long frameDuration = player.getPacer().getTickRate().getMillis();
             int displayed = frames.size();
             int played = player.update(DISPLAY_PLAYER_FRAMES * frameDuration);
 

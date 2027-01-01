@@ -63,7 +63,7 @@ final class GlueInterfaceTest {
      * @return the created window
      */
     private static @NotNull HostWindow createHiddenWindow(@NotNull ClientHost host) {
-        return host.createWindow(WindowSettings.builder(GlueInterfaceTest.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT).build());
+        return host.createWindow(new WindowSettings.Builder(GlueInterfaceTest.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT).build());
     }
 
     /**

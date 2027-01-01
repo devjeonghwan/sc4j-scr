@@ -323,7 +323,7 @@ final class ControlledGameEndTest {
 
             Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
             Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
-            Assertions.assertEquals(TICK_TIME_LIMIT, end.getDetails().get(SimulationEnd.MILLISECONDS_DETAIL));
+            Assertions.assertEquals(TICK_TIME_LIMIT, end.getDetails().get(SimulationEnd.MILLIS_DETAIL));
             Assertions.assertEquals(player, end.getDetails().get(ScrSimulationEndUtils.PLAYER_DETAIL));
             Assertions.assertEquals(Integer.toUnsignedLong(node + TRIGGER_RECORD_OFFSET), end.getDetails().get(ScrSimulationEndUtils.ADDRESS_DETAIL));
             Assertions.assertEquals(ScrSimulationEndUtils.TICK_PHASE, end.getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));

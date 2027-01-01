@@ -48,7 +48,7 @@ final class GameLoadingScene extends LoadingScene {
             }
         }
 
-        loading.advance(LOADING_BUDGET_NANOSECONDS);
+        loading.advance(LOADING_BUDGET_NANOS);
 
         return loading.isLoading();
     }

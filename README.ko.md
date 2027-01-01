@@ -138,7 +138,7 @@ LAN 게임은 컴퓨터의 모든 네트워크 인터페이스를 씁니다. `--
 | `eudFailure` | 맵이 스타크래프트: 리마스터가 지원하지 않는 EUD 주소에 접근함 | `address`와 `code`(게임의 알림에 나오는 번호) |
 | `unsupported` | 게임이 SC4J가 지원하지 않는 기능을 씀 | `phase`: `load`, `start`, `tick` 중 하나. `boundary`: 실패한 게임 단계(알 수 있을 때) |
 | `error` | 게임이 실패함 | `unsupported`와 같음 |
-| `stalled` | 틱이 시간 제한(`Game.advance`의 `tickTimeLimit`)을 넘음 | `unsupported`의 값과 `milliseconds`: 제한. `player`: 트리거나 컴퓨터 스크립트가 실행 중이던 플레이어의 슬롯. `address`: 트리거의 주소 |
+| `stalled` | 틱이 시간 제한(`Game.advance`의 `tickTimeLimit`)을 넘음 | `unsupported`의 값과 `millis`: 제한. `player`: 트리거나 컴퓨터 스크립트가 실행 중이던 플레이어의 슬롯. `address`: 트리거의 주소 |
 | `dropped` | 승패가 정해지지 않은 네트워크 게임에서 다른 플레이어와 연결이 끊겨 클라이언트가 게임에서 나감 | |
 | `left` | 게임에서 나감(예: 게임 재시작) | |
 

@@ -501,7 +501,7 @@ public final class InterfaceText {
      * @return the created {@link TextStyle} instance
      */
     private static @NotNull TextStyle createStyle(@NotNull InterfaceTransform transform, int @NotNull [] codeColors, boolean kerning) {
-        return TextStyle.builder().setColors(new InterfaceCodeColors(codeColors)).setKerning(kerning).setScale(transform.getScale()).build();
+        return new TextStyle.Builder().setColors(new InterfaceCodeColors(codeColors)).setKerning(kerning).setScale(transform.getScale()).build();
     }
 
     /**

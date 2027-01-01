@@ -123,8 +123,8 @@ final class AddedImageLoadingTest {
 
         try (ClientHost host = platform.createHost();
              ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
-            HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
-                                                                .build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
+                                                          .build());
 
             // Registers the added images as a mod's content extension does when the installation opens, before the client opens.
             GameData gameData = installation.getGameData();

@@ -153,7 +153,7 @@ final class ScrHudLayoutTest {
     }
 
     private static @NotNull HudLayer createHud(@NotNull ScrHudLayout layout) {
-        HudLayer hud = new HudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH));
+        HudLayer hud = new HudLayer(new Theme.Builder().build(), new HudTexts(Locale.ENGLISH));
 
         hud.setHudLayout(layout);
         hud.setConsolePlate(new ScrConsolePlate((screenX, screenY) -> false));

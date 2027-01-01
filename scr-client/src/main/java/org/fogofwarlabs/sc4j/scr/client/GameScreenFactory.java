@@ -286,7 +286,7 @@ final class GameScreenFactory {
      */
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
                                         @Nullable ConsoleView console, @NotNull ScrGameView view, @NotNull GameClientState state) {
-        Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
+        Theme theme = new Theme.Builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
         ScrGamePopupCover popupCover = new ScrGamePopupCover(this.games::isPopupOpen);
 
         if (console == null) {

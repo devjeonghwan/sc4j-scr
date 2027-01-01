@@ -29,7 +29,7 @@ final class LanDiscoveryTest {
 
     @Test
     void close_of_the_scope_should_end_the_receive_loop() throws Exception {
-        WorkService service = WorkService.create(WorkSettings.builder().setStopTimeout(STOP_TIMEOUT).build());
+        WorkService service = WorkService.create(new WorkSettings.Builder().setStopTimeout(STOP_TIMEOUT).build());
 
         LanDiscovery.open(service.getRoot(), NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
 
@@ -44,7 +44,7 @@ final class LanDiscoveryTest {
 
     @Test
     void an_address_of_no_interface_fails() {
-        try (WorkService service = WorkService.create(WorkSettings.builder().setStopTimeout(STOP_TIMEOUT).build())) {
+        try (WorkService service = WorkService.create(new WorkSettings.Builder().setStopTimeout(STOP_TIMEOUT).build())) {
             IOException failure = Assertions.assertThrows(IOException.class, () -> LanDiscovery.open(service.getRoot(), NETWORK, FOREIGN_ADDRESS));
 
             Assertions.assertEquals("No network interface of this machine has the address 192.0.2.1.", failure.getMessage());

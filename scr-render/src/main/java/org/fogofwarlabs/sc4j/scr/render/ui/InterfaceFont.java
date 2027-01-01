@@ -119,7 +119,7 @@ public final class InterfaceFont implements Font {
         COLOR_CODES[RESTORE_COLOR_CODE] = true;
 
         GAME_COLORS   = new InterfaceCodeColors(CODE_COLORS);
-        DEFAULT_STYLE = TextStyle.builder().setColors(GAME_COLORS).build();
+        DEFAULT_STYLE = new TextStyle.Builder().setColors(GAME_COLORS).build();
     }
 
     /**

@@ -124,7 +124,7 @@ public final class HdImageSet implements AutoCloseable {
      * @throws IllegalStateException if the scope is closed
      */
     public HdImageSet(@NotNull WorkScope work, @NotNull HdAnimations animations, boolean lighting, @NotNull GraphicsDevice device) {
-        this(UploadService.open(device, work, UploadSettings.builder().setSharedContextUsed(false).build()), true, animations, lighting);
+        this(UploadService.open(device, work, new UploadSettings.Builder().setSharedContextUsed(false).build()), true, animations, lighting);
     }
 
     /**
@@ -313,7 +313,7 @@ public final class HdImageSet implements AutoCloseable {
         }
 
         if (!this.loading) {
-            this.loadStartNanoseconds  = this.uploads.getStatistics().getCommitNanoseconds();
+            this.loadStartNanoseconds  = this.uploads.getStatistics().getCommitNanos();
             this.loadUploadNanoseconds = 0;
         }
 
@@ -356,7 +356,7 @@ public final class HdImageSet implements AutoCloseable {
 
         this.residency.beginFrame();
 
-        this.loadUploadNanoseconds = this.uploads.getStatistics().getCommitNanoseconds() - this.loadStartNanoseconds;
+        this.loadUploadNanoseconds = this.uploads.getStatistics().getCommitNanos() - this.loadStartNanoseconds;
 
         if (this.imagePool.getPendingCount() == 0) {
             this.loading = false;

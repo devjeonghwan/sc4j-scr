@@ -121,9 +121,9 @@ public final class AnimTextureUtils {
         layers.values().removeIf(layer -> !hasSameAspectRatio(layer.getStorage(), atlas));
 
         try {
-            SpriteLayout.Builder layout = SpriteLayout.builder(entry.getWidth(), entry.getHeight(), atlasWidth, atlasHeight)
-                                                      .setUnitsPerPixel(UNIT_SCALE)
-                                                      .setAnchor(entry.getWidth() / HALF_DIVISOR, entry.getHeight() / HALF_DIVISOR);
+            SpriteLayout.Builder layout = new SpriteLayout.Builder(entry.getWidth(), entry.getHeight(), atlasWidth, atlasHeight)
+                    .setUnitsPerPixel(UNIT_SCALE)
+                    .setAnchor(entry.getWidth() / HALF_DIVISOR, entry.getHeight() / HALF_DIVISOR);
 
             for (int frame = 0; frame < entry.getFrameCount(); frame++) {
                 int atlasX = Math.min(entry.getFrameX(frame), atlasWidth);

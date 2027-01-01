@@ -258,8 +258,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         ClientHost host = platform.createHost();
 
         try {
-            HostWindow window = host.createWindow(WindowSettings.builder(BeaconLinkGlueScenario.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT)
-                                                                .build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(BeaconLinkGlueScenario.class.getSimpleName(),
+                                                                             WINDOW_WIDTH, WINDOW_HEIGHT).build());
 
             return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(),
                                               access, locale,

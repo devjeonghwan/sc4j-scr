@@ -379,7 +379,7 @@ public final class ScrDialog extends UiLayer {
         this.textInput = textInput;
 
         if (replaced != null && replaced != textInput) {
-            replaced.handleCompositionCanceled();
+            replaced.handleCompositionCancelled();
         }
     }
 
@@ -640,7 +640,7 @@ public final class ScrDialog extends UiLayer {
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && control.handleCompositionChanged(composition);
             case COMPOSITION_COMMITTED -> control.handleCompositionCommitted(event.getText());
-            case COMPOSITION_CANCELED -> control.handleCompositionCanceled();
+            case COMPOSITION_CANCELLED -> control.handleCompositionCancelled();
             default -> false;
         };
     }

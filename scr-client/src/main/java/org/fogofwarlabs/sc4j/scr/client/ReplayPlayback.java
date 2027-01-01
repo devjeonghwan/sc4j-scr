@@ -365,8 +365,8 @@ public final class ReplayPlayback {
         int tickMilliseconds = Math.clamp((long) Math.max(frameDurationMilliseconds, GameSpeed.MINIMUM_TICK_DURATION) * slowdown,
                                           GameSpeed.MINIMUM_TICK_DURATION, GameSpeed.MAXIMUM_TICK_DURATION);
 
-        if (current.getTickRate().getMilliseconds() != tickMilliseconds) {
-            current.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));
+        if (current.getTickRate().getMillis() != tickMilliseconds) {
+            current.setTickRate(TickRate.ofMillis(tickMilliseconds));
         }
     }
 

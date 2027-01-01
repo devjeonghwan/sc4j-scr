@@ -134,7 +134,7 @@ final class ClientProfile implements ProfileSource {
      * @return the recent time of a client frame in milliseconds
      */
     double getRecentFrameMilliseconds() {
-        return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
+        return this.profile.getRecentFrameNanos() / NANOSECONDS_PER_MILLISECOND;
     }
 
 
@@ -183,7 +183,7 @@ final class ClientProfile implements ProfileSource {
 
             description.append(section.getName())
                        .append(' ')
-                       .append(String.format(Locale.ROOT, "%.1f", section.getRecentNanoseconds() / NANOSECONDS_PER_MILLISECOND));
+                       .append(String.format(Locale.ROOT, "%.1f", section.getRecentNanos() / NANOSECONDS_PER_MILLISECOND));
         }
 
         return description.toString();

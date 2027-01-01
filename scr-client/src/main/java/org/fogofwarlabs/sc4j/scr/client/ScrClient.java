@@ -56,7 +56,7 @@ final class ScrClient {
         }
 
         /**
-         * Called once for a tick that has run for {@value TickWatch#STALL_MILLISECONDS} ms.
+         * Called once for a tick that has run for {@value TickWatch#STALL_MILLIS} ms.
          * <p>
          * Writes the replay ({@link LiveReplayWriter#saveStalled}).
          *

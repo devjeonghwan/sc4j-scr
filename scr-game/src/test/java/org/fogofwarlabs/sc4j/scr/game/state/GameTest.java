@@ -392,7 +392,7 @@ final class GameTest {
         Assertions.assertEquals(RANDOM_SEED, game.getRandom().getState());
         Assertions.assertEquals(FRAME, game.getCurrentFrame());
         Assertions.assertEquals(0, engineGame.getClock().getTick());
-        Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
+        Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMillis());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
         Assertions.assertEquals(UnitPool.MAXIMUM_CAPACITY, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertTrue(engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).hasScratchSlot());

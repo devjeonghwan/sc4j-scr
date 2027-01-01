@@ -272,7 +272,7 @@ public final class GameSpeed implements SnapshotContributor {
         TickRate[] tickRates = new TickRate[BASE_DURATIONS.length];
 
         for (int speedIndex = 0; speedIndex < tickRates.length; speedIndex++) {
-            tickRates[speedIndex] = TickRate.ofMilliseconds(BASE_DURATIONS[speedIndex]);
+            tickRates[speedIndex] = TickRate.ofMillis(BASE_DURATIONS[speedIndex]);
         }
 
         return tickRates;
@@ -396,7 +396,7 @@ public final class GameSpeed implements SnapshotContributor {
      * @return the tick rate of the selected duration ({@link #getFrameDuration()}), clamped to {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}
      */
     public @NotNull TickRate getTickRate() {
-        return TickRate.ofMilliseconds(Math.clamp(this.getFrameDuration(), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+        return TickRate.ofMillis(Math.clamp(this.getFrameDuration(), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**
@@ -419,7 +419,7 @@ public final class GameSpeed implements SnapshotContributor {
      * @return the tick rate
      */
     public @NotNull TickRate getLiveTickRate(int speedIndex) {
-        return TickRate.ofMilliseconds(Math.clamp(this.getDuration(speedIndex), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+        return TickRate.ofMillis(Math.clamp(this.getDuration(speedIndex), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**

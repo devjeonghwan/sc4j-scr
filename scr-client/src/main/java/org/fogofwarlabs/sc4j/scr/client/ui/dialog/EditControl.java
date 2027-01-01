@@ -95,7 +95,7 @@ public final class EditControl extends ScrControl {
      * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
      */
     @Override
-    public boolean handleCompositionCanceled() {
+    public boolean handleCompositionCancelled() {
         this.inputMethod.endComposition(this.editText);
 
         return true;

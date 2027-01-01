@@ -1077,7 +1077,7 @@ final class ScrSessionGameTest {
      * @param duration      the frame duration in milliseconds
      */
     private void assertPacing(int @NotNull [] frames, long @NotNull [] fastestFrames, int duration) {
-        TickRate tickRate = TickRate.ofMilliseconds(duration);
+        TickRate tickRate = TickRate.ofMillis(duration);
 
         for (int index = 0; index < this.machines.size(); index++) {
             Machine machine = this.machines.get(index);
