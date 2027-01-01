@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
+import org.fogofwarlabs.sc4j.scr.client.extension.TextGivingClientExtension;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -23,17 +24,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Verifies the script objects {@code memory} and {@code view} through the control port of a client.
+ * Verifies the script objects {@code memory} and {@code view} and those of a client extension through the control port of a client.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.WASMTIME})
 final class ControlledScriptTest {
@@ -70,6 +73,13 @@ final class ControlledScriptTest {
                 return node + 8;
             })()""";
 
+    /**
+     * The global objects of a script that the mod does not register: those of the language, of the engine and of the test extension.
+     */
+    private static final @NotNull List<@NotNull String> OTHER_OBJECTS = List.of("JSON", "Math", "Reflect", "globalThis",
+                                                                                "console", "control", "sc4j",
+                                                                                TextGivingClientExtension.CONTROL_NAME);
+
     private static final int PLAYED_TICKS = 200;
     private static final long TICK_TIME_LIMIT = 1_000L;
 
@@ -79,6 +89,40 @@ final class ControlledScriptTest {
     private static final int FRAME_CENTER_Y = 360;
     private static final float PIXEL_TOLERANCE = 1;
     private static final float ZOOM_FACTOR = 1.3f;
+
+    /**
+     * The declarations of the script objects, and the parts of a declared object: its name with its body, and the name of each function in the body.
+     */
+    private static final @NotNull String DECLARATION_FILE = "scr-control.d.ts";
+    private static final @NotNull Pattern DECLARED_OBJECT = Pattern.compile("^declare const (\\w+): \\{$(.*?)^};$", Pattern.MULTILINE | Pattern.DOTALL);
+    private static final @NotNull Pattern DECLARED_FUNCTION = Pattern.compile("^    (\\w+)\\(", Pattern.MULTILINE);
+
+    /**
+     * Reads the script objects that the declaration file declares.
+     *
+     * @return the sorted names of the functions by the name of their object
+     */
+    private static @NotNull Map<@NotNull String, @NotNull List<@NotNull String>> readDeclarations() throws IOException {
+        Map<String, List<String>> declarations = new TreeMap<>();
+
+        try (InputStream file = Objects.requireNonNull(ScrSimulationEndUtils.class.getResourceAsStream(DECLARATION_FILE))) {
+            Matcher objects = DECLARED_OBJECT.matcher(new String(file.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"));
+
+            while (objects.find()) {
+                declarations.put(objects.group(1),
+                                 DECLARED_FUNCTION.matcher(objects.group(2)).results().map(function -> function.group(1)).sorted().toList());
+            }
+        }
+
+        return declarations;
+    }
+
+    /**
+     * Returns the JSON text of the names joined with commas.
+     */
+    private static @NotNull String quote(@NotNull Collection<@NotNull String> names) {
+        return '"' + String.join(",", names) + '"';
+    }
 
     private static int readInteger(@NotNull ClassicMemoryReader memory, int address) {
         byte[] bytes = new byte[Integer.BYTES];
@@ -176,6 +220,37 @@ final class ControlledScriptTest {
         Assertions.assertEquals(String.valueOf(y), this.evaluate("memory.read(" + (LocalView.MOUSE_ADDRESS + Integer.BYTES) + ")"));
     }
 
+
+    @Test
+    void the_declaration_file_names_the_functions_of_the_script_objects(@TempDir @NotNull Path directory) throws Exception {
+        this.open(directory, Map.of("renderer", "sd"));
+
+        Map<String, List<String>> declarations = readDeclarations();
+        Set<String> objects = new TreeSet<>(OTHER_OBJECTS);
+
+        objects.addAll(declarations.keySet());
+
+        Assertions.assertEquals(quote(objects),
+                                this.evaluate("Object.getOwnPropertyNames(globalThis).filter(name => typeof globalThis[name] === 'object').sort().join()"));
+
+        for (Map.Entry<String, List<String>> declaration : declarations.entrySet()) {
+            Assertions.assertEquals(quote(declaration.getValue()),
+                                    this.evaluate("Object.getOwnPropertyNames(" + declaration.getKey() + ").sort().join()"), declaration.getKey());
+        }
+    }
+
+    @Test
+    void a_script_function_of_an_extension_reads_the_game(@TempDir @NotNull Path directory) throws Exception {
+        String call = TextGivingClientExtension.CONTROL_NAME + "." + TextGivingClientExtension.FRAME_FUNCTION + "()";
+
+        this.startGame(directory);
+
+        Assertions.assertEquals(String.valueOf(TICKS), this.evaluate(call));
+
+        this.scenario.advance(1);
+
+        Assertions.assertEquals(String.valueOf(TICKS + 1), this.evaluate(call));
+    }
 
     @Test
     void calls_without_a_game_throw_a_no_game_error(@TempDir @NotNull Path directory) throws Exception {

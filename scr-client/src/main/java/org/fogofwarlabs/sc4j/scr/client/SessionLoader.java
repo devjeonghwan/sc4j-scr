@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
@@ -193,7 +194,7 @@ final class SessionLoader {
                 session.close();
             }
 
-            String message = "Load failed: " + exception.getMessage();
+            String message = "Load failed: " + FailureTextUtils.describe(exception);
 
             this.developerHud.showError(message);
             LOGGER.error(message);

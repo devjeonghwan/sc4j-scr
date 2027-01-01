@@ -114,7 +114,7 @@ final class GameProxySocketTest {
     void send_should_address_a_probe_to_the_destination_only() throws Exception {
         ProviderPacket packet = ProviderPacket.createTurn(0x1234, 0xABCD, 7, new byte[]{0x15, 0x34, 0x12});
 
-        try (GameProxySocket socket = GameProxySocket.open(NETWORK, 0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
             DatagramPacket received = new DatagramPacket(new byte[MAXIMUM_DATAGRAM], MAXIMUM_DATAGRAM);
             ByteArrayOutputStream addressInformation = new ByteArrayOutputStream();
@@ -158,7 +158,7 @@ final class GameProxySocketTest {
 
     @Test
     void poll_should_answer_a_probe_with_the_address_the_prober_addressed() throws Exception {
-        try (GameProxySocket socket = GameProxySocket.open(NETWORK, 0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
             List<NetworkAddress> sources = new ArrayList<>();
 
@@ -182,7 +182,7 @@ final class GameProxySocketTest {
 
         Assertions.assertEquals(0, GameProxyDatagram.calculatePayloadHash(gated.toByteArray()));
 
-        try (GameProxySocket socket = GameProxySocket.open(NETWORK, 0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
             List<NetworkAddress> sources = new ArrayList<>();
 
@@ -204,7 +204,7 @@ final class GameProxySocketTest {
 
     @Test
     void poll_should_answer_a_relayed_probe_without_delivering_it() throws Exception {
-        try (GameProxySocket socket = GameProxySocket.open(NETWORK, 0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
             List<NetworkAddress> sources = new ArrayList<>();
 

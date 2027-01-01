@@ -29,8 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that a game plugin that observes EUD writes leaves the simulation unchanged and takes part in the snapshots of its game as its snapshot
- * form says.
+ * Checks that a game plugin that observes EUD writes and triggers leaves the simulation unchanged and takes part in the snapshots of its
+ * game as its snapshot form says.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -139,11 +139,15 @@ final class ScrGameExtensionTest {
         List<Game> observed = new ArrayList<>();
         List<Long> expected = runStateHashes(resources, map, plain);
         List<List<Long>> actual = new ArrayList<>();
-        long writes = MemoryReadingPluginSource.count(() -> actual.add(runStateHashes(resources, map, observed)));
+        MemoryReadingPluginSource.Counting counting = new MemoryReadingPluginSource.Counting(true);
+
+        MemoryReadingPluginSource.count(counting, () -> actual.add(runStateHashes(resources, map, observed)));
 
         Assertions.assertEquals(0, plain.getFirst().getGamePlugins().getPlugins().length);
         Assertions.assertEquals(1, observed.getFirst().getGamePlugins().getPlugins().length);
-        Assertions.assertTrue(writes > 0, "the map writes EUD memory");
+        Assertions.assertTrue(counting.getWrites() > 0, "the map writes EUD memory");
+        Assertions.assertTrue(counting.getTriggers() > 0, "the map has triggers");
+        Assertions.assertTrue(counting.getTriggerActions() > 0, "the triggers execute actions");
         Assertions.assertEquals(FRAMES + 1, expected.size());
         Assertions.assertEquals(expected, actual.getFirst());
     }

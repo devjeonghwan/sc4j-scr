@@ -632,7 +632,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.sightSystem            = new ScrSightSystem();
         this.simulationPluginSystem = new ScrSimulationPluginSystem(this);
         this.pluginSystem           = new ScrGamePluginSystem(this);
-        this.interfaceLink          = new InterfaceLink();
+        this.interfaceLink          = new InterfaceLink(this);
 
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();

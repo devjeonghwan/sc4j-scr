@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrTriggerPlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
@@ -862,6 +863,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     @Nullable PlayerRelations relations;
     @Nullable ComputerPlayerPhase computerPhase;
     /**
+     * The plugins of the world that observe the triggers ({@link #setWorld}), in extension order; outside the hash, as they change no game state.
+     */
+    @NotNull ScrTriggerPlugin @NotNull [] triggerPlugins;
+    /**
      * The local player DWORD, whose triggers present text, sounds, transmissions and view changes; outside the hash, as it differs between machines
      * and between a live game and its replay.
      */
@@ -1036,6 +1041,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.accountingSnapshot  = null;
         this.relations           = null;
         this.computerPhase       = null;
+        this.triggerPlugins      = new ScrTriggerPlugin[0];
         this.localPlayer         = 0;
         this.replayPlayer        = -1;
         this.initiallyActive     = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -1502,14 +1508,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Sets the world whose state the trigger routines of this context act on, as every trigger update sets it, with the replay observation of
-     * the world ({@link Game#isReplayPlayback()}).
+     * Sets the world whose state the trigger routines of this context act on, with the replay observation of the world
+     * ({@link Game#isReplayPlayback()}) and its plugins that observe the triggers. Every trigger update sets the world and the replay observation
+     * again.
      *
      * @param world the world
      */
     public void setWorld(@NotNull Game world) {
         this.world             = world;
         this.replayObservation = world.isReplayPlayback();
+        this.triggerPlugins    = world.getGamePlugins().getTriggerPlugins();
     }
 
     /**
@@ -3426,6 +3434,33 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         return this.emptyTrigger;
     }
+
+
+    /**
+     * Calls the plugins that observe the triggers for a trigger that the evaluation reaches ({@link ScrTriggerPlugin#onTriggerReached}).
+     *
+     * @param player       the slot of the player whose triggers are evaluated
+     * @param triggerIndex the position of the trigger in the evaluation of the player's triggers
+     * @param address      the address of the trigger's conditions in the classic memory, or {@code 0} without one
+     */
+    void notifyTriggerReached(int player, int triggerIndex, int address) {
+        for (ScrTriggerPlugin plugin : this.triggerPlugins) {
+            plugin.onTriggerReached(this.players[player], triggerIndex, address);
+        }
+    }
+
+    /**
+     * Calls the plugins that observe the triggers for an executed action of the last reached trigger ({@link ScrTriggerPlugin#onActionExecuted}).
+     *
+     * @param actionIndex the index of the action in the trigger
+     * @param actionType  the type of the action
+     */
+    void notifyActionExecuted(int actionIndex, int actionType) {
+        for (ScrTriggerPlugin plugin : this.triggerPlugins) {
+            plugin.onActionExecuted(actionIndex, actionType);
+        }
+    }
+
 
     /**
      * Creates a {@link ScrRunningTrigger} instance of a zeroed record, bound to this context and a player, which a snapshot read fills

@@ -513,8 +513,10 @@ public final class GameListScreen extends GlueScreen {
 
                 try {
                     List<LocalInterface> interfaces = findInterfaces(glueContext);
+                    NetworkAddress lanAddress = glueContext.getLanAddress();
+                    NetworkAddress networkAddress = lanAddress.isEveryInterface() ? findNetworkAddress(interfaces) : lanAddress;
 
-                    client.join(selectAddress(game, getAddresses(interfaces), findNetworkAddress(interfaces)));
+                    client.join(selectAddress(game, getAddresses(interfaces), networkAddress));
                     this.joining = true;
                     requireBound(this.okButton).setEnabled(false);
                 } catch (IOException | RuntimeException exception) {

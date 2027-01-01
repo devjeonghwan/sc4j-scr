@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.control.ControlledGames;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
@@ -53,7 +54,7 @@ public abstract class ScrClientScene implements ClientScene {
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
      * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in
      * for the launch options {@code --data} and {@code --locale}. If the client has a control, its script console gets the SC:R functions
-     * ({@link ControlledGames}).
+     * ({@link ControlledGames}) and the client extensions register theirs ({@link ScrClientExtensionUtils#registerControlFunctions}).
      *
      * @param client        the engine client
      * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
@@ -100,7 +101,10 @@ public abstract class ScrClientScene implements ClientScene {
                                                request);
 
         if (control != null) {
-            scrClient.clientStage.setListener(ControlledGames.connect(client.getStage(), control));
+            ControlledGames games = ControlledGames.connect(client.getStage(), control);
+
+            scrClient.clientStage.setListener(games);
+            ScrClientExtensionUtils.registerControlFunctions(control, games::findLocalClient);
         }
 
         return new GameScene(scrClient);

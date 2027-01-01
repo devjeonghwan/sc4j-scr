@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
@@ -13,8 +14,8 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Creates the text presenter, finds the texts, returns the chat key rule and registers the slash commands of the {@link ScrClientExtension}
- * implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
+ * Creates the text presenter, finds the texts, returns the chat key rule and registers the slash commands and the control functions of the
+ * {@link ScrClientExtension} implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrClientExtensionUtils {
     private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ScrExtensionUtils.load(ScrClientExtension.class);
@@ -75,6 +76,18 @@ public final class ScrClientExtensionUtils {
     public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
         for (ScrClientExtension extension : EXTENSIONS) {
             extension.registerCommands(registry, localClient);
+        }
+    }
+
+    /**
+     * Registers the control functions of every extension in extension order ({@link ScrClientExtension#registerControlFunctions}).
+     *
+     * @param control     the control of the client
+     * @param localClient supplies the local client of the running game, live or a replay, or that of the last game until the next one is loaded, or {@code null} without an open game
+     */
+    public static void registerControlFunctions(@NotNull ClientControl control, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
+        for (ScrClientExtension extension : EXTENSIONS) {
+            extension.registerControlFunctions(control, localClient);
         }
     }
 

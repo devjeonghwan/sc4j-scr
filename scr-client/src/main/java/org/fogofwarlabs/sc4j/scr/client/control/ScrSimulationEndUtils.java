@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.control;
 
+import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
@@ -121,9 +122,11 @@ public final class ScrSimulationEndUtils {
     private static SimulationEnd.@NotNull Builder createFailureBuilder(@NotNull Throwable failure, @NotNull String phase) {
         SimulationEnd end = SimulationEnd.ofFailure(failure);
         StalledTickException stalled = StalledTickException.find(failure);
-        SimulationEnd.Builder builder = stalled == null && isUnsupported(failure)
-                                        ? new SimulationEnd.Builder(UNSUPPORTED_REASON).setMessage(end.getMessage())
-                                        : end.toBuilder();
+        SimulationEnd.Builder builder = stalled == null && isUnsupported(failure) ? new SimulationEnd.Builder(UNSUPPORTED_REASON) : end.toBuilder();
+
+        if (stalled == null) {
+            builder.setMessage(FailureTextUtils.describe(failure));
+        }
 
         builder.addDetail(PHASE_DETAIL, phase);
 

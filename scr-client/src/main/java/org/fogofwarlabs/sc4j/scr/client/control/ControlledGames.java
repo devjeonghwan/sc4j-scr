@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.scr.client.ClientGameListener;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrLocalClient;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -79,6 +80,17 @@ public final class ControlledGames implements ClientGameListener {
      */
     public @Nullable ClientSession findRunningSession() {
         return this.running ? this.findSession() : null;
+    }
+
+    /**
+     * Finds the local client of the running game, otherwise that of the last game.
+     *
+     * @return the local client, or {@code null} if the session of the game is closed or no game was loaded
+     */
+    public @Nullable ScrLocalClient findLocalClient() {
+        ClientSession last = this.findSession();
+
+        return last == null ? null : last.getPresentation().getInterfaceLink();
     }
 
     /**

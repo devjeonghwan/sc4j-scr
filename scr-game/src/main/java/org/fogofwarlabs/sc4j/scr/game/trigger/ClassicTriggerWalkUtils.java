@@ -63,6 +63,8 @@ final class ClassicTriggerWalkUtils {
                 throw StalledTriggerException.create(tickRunner, player, link + ClassicTriggerMirror.RECORD_OFFSET);
             }
 
+            context.notifyTriggerReached(player, recordIndex, link + ClassicTriggerMirror.RECORD_OFFSET);
+
             if (cache.holds(recordIndex, link)) {
                 // The record that ran at this position from the same link, found without the lookup; the link DWORD after it lies in its region.
                 ClassicRegion region = cache.getRegion(recordIndex);

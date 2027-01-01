@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -160,7 +161,7 @@ final class LanSavedGameTest {
     private static @NotNull LanClient openClient(@NotNull String playerName, @NotNull Path maps) throws IOException {
         TestModAccess access = TestModAccess.createAllowing(maps);
 
-        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(),
+        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(), NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT),
                               MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER), access.getFiles());
     }
 

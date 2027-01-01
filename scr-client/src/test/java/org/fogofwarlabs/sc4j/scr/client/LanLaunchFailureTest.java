@@ -20,24 +20,24 @@ final class LanLaunchFailureTest {
         return Map.of("renderer", "sd", "ums", folder.resolve(ABSENT_MAP).toString(), "lan", true);
     }
 
-    private static void assertRunFails(@NotNull ClientSceneScenario scenario) {
+    private static void assertRunFails(@NotNull ClientSceneScenario scenario, @NotNull Path folder) {
         IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class, () -> scenario.runFrames(() -> false));
 
-        Assertions.assertTrue(failure.getMessage().startsWith("The LAN game of the map " + ABSENT_MAP + " cannot be hosted on port 6118: "),
-                              failure.getMessage());
+        Assertions.assertEquals("The LAN game of the map " + ABSENT_MAP + " cannot be hosted on port 6118: The file does not exist: " +
+                                folder.resolve(ABSENT_MAP), failure.getMessage());
     }
 
     @Test
     void unreadable_map_should_end_the_run_of_a_client(@TempDir @NotNull Path folder) throws Exception {
         try (ClientSceneScenario scenario = new ClientSceneScenario(folder, createOptions(folder))) {
-            assertRunFails(scenario);
+            assertRunFails(scenario, folder);
         }
     }
 
     @Test
     void unreadable_map_should_end_the_run_of_a_controlled_client(@TempDir @NotNull Path folder) throws Exception {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(folder, createOptions(folder))) {
-            assertRunFails(scenario);
+            assertRunFails(scenario, folder);
         }
     }
 }

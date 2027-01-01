@@ -33,6 +33,7 @@ public final class ScrGamePlugins {
     private final @NotNull ScrSoundPlugin @NotNull [] soundPlugins;
     private final @NotNull ScrMessagePlugin @NotNull [] messagePlugins;
     private final @NotNull ScrWaitDialogPlugin @NotNull [] waitDialogPlugins;
+    private final @NotNull ScrTriggerPlugin @NotNull [] triggerPlugins;
 
     /**
      * Creates a {@link ScrGamePlugins} instance.
@@ -50,6 +51,7 @@ public final class ScrGamePlugins {
         this.soundPlugins      = select(plugins, ScrSoundPlugin.class, ScrSoundPlugin[]::new);
         this.messagePlugins    = select(plugins, ScrMessagePlugin.class, ScrMessagePlugin[]::new);
         this.waitDialogPlugins = select(plugins, ScrWaitDialogPlugin.class, ScrWaitDialogPlugin[]::new);
+        this.triggerPlugins    = select(plugins, ScrTriggerPlugin.class, ScrTriggerPlugin[]::new);
     }
 
     /**
@@ -113,5 +115,12 @@ public final class ScrGamePlugins {
      */
     public @NotNull ScrWaitDialogPlugin @NotNull [] getWaitDialogPlugins() {
         return this.waitDialogPlugins;
+    }
+
+    /**
+     * @return the plugins that observe the map's triggers, in extension order; the array is shared and must not be changed
+     */
+    public @NotNull ScrTriggerPlugin @NotNull [] getTriggerPlugins() {
+        return this.triggerPlugins;
     }
 }

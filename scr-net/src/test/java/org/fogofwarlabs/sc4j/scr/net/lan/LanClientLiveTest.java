@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -33,12 +35,16 @@ import java.util.List;
 @RequiresInstallation
 final class LanClientLiveTest {
     private static final @NotNull String GAME_NAME = "s4jtestgame";
+    private static final @NotNull String LOOPBACK_GAME_NAME = "s4jloopbackgame";
     private static final @NotNull String MELEE_MAP = "(2)Bottleneck.scm";
     private static final @NotNull String SCENARIO = "staredit\\scenario.chk";
     /**
      * The map folders of a host, which hosts a map by its path and downloads none.
      */
     private static final @NotNull MapFolders NO_MAP_FOLDERS = MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER);
+
+    private static final @NotNull NetworkAddress EVERY_INTERFACE = NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT);
+    private static final @NotNull NetworkAddress LOOPBACK = NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT);
 
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
@@ -68,13 +74,24 @@ final class LanClientLiveTest {
     private static final int OBSERVER_LIMIT = 0;
 
     private static @NotNull LanClient openHost(@NotNull Path folder) throws IOException {
-        return openClient("hostplayer", folder, NO_MAP_FOLDERS);
+        return openClient("hostplayer", EVERY_INTERFACE, folder, NO_MAP_FOLDERS);
     }
 
-    private static @NotNull LanClient openClient(@NotNull String playerName, @NotNull Path folder, @NotNull MapFolders mapFolders) throws IOException {
+    private static @NotNull LanClient openClient(@NotNull String playerName, @NotNull NetworkAddress address, @NotNull Path folder,
+                                                 @NotNull MapFolders mapFolders) throws IOException {
         TestModAccess access = TestModAccess.createAllowing(folder);
 
-        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(), mapFolders, access.getFiles());
+        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(), address, mapFolders, access.getFiles());
+    }
+
+    private static @Nullable ListedGame findGame(@NotNull LanClient client, @NotNull String name) {
+        for (ListedGame game : client.getGames()) {
+            if (game.getInformation().getName().equals(name)) {
+                return game;
+            }
+        }
+
+        return null;
     }
 
 
@@ -93,7 +110,7 @@ final class LanClientLiveTest {
         ChkFile map = ChkFile.parseTolerant(scenario);
 
         try (LanClient host = openHost(joinerMaps);
-             LanClient joiner = openClient("joinplayer", joinerMaps,
+             LanClient joiner = openClient("joinplayer", EVERY_INTERFACE, joinerMaps,
                                            MapFolders.of(List.of(LocalFolder.of(joinerMaps)), LanMapTransfer.DOWNLOAD_FOLDER))) {
             host.setTurnRate(HOST_TURN_RATE);
 
@@ -303,6 +320,50 @@ final class LanClientLiveTest {
             Assertions.assertNotNull(advertised);
             Assertions.assertEquals(1, advertised.getClosedSlots());
             Assertions.assertEquals(OBSERVER_LIMIT, advertised.getObserversMaximum());
+        }
+    }
+
+    /**
+     * Runs a host and a joiner that both use the loopback address: the joiner finds the host's game at this address and reaches its lobby. A third
+     * client that uses every interface does not find the game.
+     */
+    @Test
+    void clients_at_the_loopback_address_find_and_join_each_other(@TempDir @NotNull Path folder) throws Exception {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        ChkFile map = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO));
+
+        try (LanClient host = openClient("hostplayer", LOOPBACK, folder, NO_MAP_FOLDERS);
+             LanClient joiner = openClient("joinplayer", LOOPBACK, folder, NO_MAP_FOLDERS);
+             LanClient other = openClient("otherplayer", EVERY_INTERFACE, folder, NO_MAP_FOLDERS)) {
+            int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(LOOPBACK_GAME_NAME,
+                                                                           ScrRoomClient.HostedMap.read(LocalFile.of(mapPath), map, "Bottleneck"),
+                                                                           RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
+            long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
+            ListedGame listed = null;
+
+            while (listed == null && System.currentTimeMillis() < deadline) {
+                host.update();
+                listed = findGame(joiner, LOOPBACK_GAME_NAME);
+
+                Thread.sleep(DISCOVERY_POLL_MILLISECONDS);
+            }
+
+            Assertions.assertNotNull(listed, "the joiner lists the game");
+            Assertions.assertEquals(LOOPBACK.withPort(hostPort), listed.getAddress());
+            Assertions.assertNull(findGame(other, LOOPBACK_GAME_NAME), "a client of the other interfaces does not list the game");
+
+            ListedGame hostedGame = listed;
+
+            LanTestPortUtils.bindFreePort(port -> joiner.join(hostedGame, port));
+
+            while (joiner.getState() == ScrRoomClient.State.JOINING && System.currentTimeMillis() < deadline) {
+                host.update();
+                joiner.update();
+                Thread.sleep(LOBBY_POLL_MILLISECONDS);
+            }
+
+            Assertions.assertEquals(ScrRoomClient.State.LOBBY, joiner.getState());
         }
     }
 }

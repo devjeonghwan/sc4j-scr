@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -22,7 +23,7 @@ import java.time.Duration;
 import java.util.*;
 
 /**
- * Publishes and discovers LAN game and presence instances using multicast DNS on IPv4 interfaces.
+ * Publishes and discovers LAN game and presence instances using multicast DNS on one IPv4 interface or on every one but the loopback interface.
  * Advertisements include ordered service, data and address records with byte-swapped service ports.
  * Cached records expire by their advertised lifetime; goodbye records are removed immediately.
  * <p>
@@ -128,15 +129,17 @@ public final class LanDiscovery implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link LanDiscovery} instance listening on every IPv4 multicast interface, whose work scope is opened in the given scope.
+     * Creates a {@link LanDiscovery} instance whose work scope is opened in the given scope. With the address of an interface it sends and receives
+     * on this interface only, also on the loopback interface; with that of every interface on every multicast interface but the loopback interface.
      *
      * @param work    the scope the discovery's work scope is opened in, such as the client's scope
      * @param network the network of the run
+     * @param address the IPv4 address of an interface, or that of every interface ({@link NetworkAddress#ofEveryInterface}), at any port
      * @return the created {@link LanDiscovery} instance
-     * @throws IOException           if the multicast socket cannot be opened
+     * @throws IOException           if the multicast socket cannot be opened, or no interface has the address or the one that has it takes no multicast
      * @throws IllegalStateException if the scope is closed
      */
-    public static @NotNull LanDiscovery open(@NotNull WorkScope work, @NotNull NetworkAccess network) throws IOException {
+    public static @NotNull LanDiscovery open(@NotNull WorkScope work, @NotNull NetworkAccess network, @NotNull NetworkAddress address) throws IOException {
         // Loopback allows discovery clients on this computer to receive these records.
         EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(PORT)).setPortShared(true)
                                                                                                        .setMaximumDatagramLength(MAXIMUM_DATAGRAM)
@@ -148,15 +151,15 @@ public final class LanDiscovery implements AutoCloseable {
         try {
             List<LocalInterface> joined = new ArrayList<>();
 
-            for (LocalInterface candidate : network.getInterfaces()) {
-                if (candidate.isLoopback() || !candidate.isMulticast()) {
-                    continue;
-                }
-
+            for (LocalInterface candidate : findInterfaces(network, address)) {
                 try {
                     endpoint.join(GROUP, candidate);
                     joined.add(candidate);
                 } catch (IOException exception) {
+                    if (!address.isEveryInterface()) {
+                        throw exception;
+                    }
+
                     LOGGER.debug("MDNS JOIN SKIPPED: " + candidate.getName() + ": " + exception.getMessage());
                 }
             }
@@ -165,12 +168,40 @@ public final class LanDiscovery implements AutoCloseable {
             int dotIndex = computerName.indexOf('.');
             String hostName = (dotIndex < 0 ? computerName : computerName.substring(0, dotIndex)) + HOST_NAME_SUFFIX;
 
-            return new LanDiscovery(work, endpoint, joined, hostName);
+            return new LanDiscovery(work, endpoint, address, joined, hostName);
         } catch (IOException | RuntimeException exception) {
             endpoint.close();
 
             throw exception;
         }
+    }
+
+    /**
+     * Finds the interfaces of an address.
+     *
+     * @param network the network of the run
+     * @param address the address of an interface or that of every interface, at any port
+     * @return the interface with the address, or every multicast interface but the loopback interface
+     * @throws IOException if the interfaces cannot be listed or none has the address
+     */
+    private static @NotNull List<@NotNull LocalInterface> findInterfaces(@NotNull NetworkAccess network, @NotNull NetworkAddress address) throws IOException {
+        List<LocalInterface> interfaces = network.getInterfaces();
+
+        if (address.isEveryInterface()) {
+            return interfaces.stream().filter(candidate -> candidate.isMulticast() && !candidate.isLoopback()).toList();
+        }
+
+        NetworkAddress searched = address.withPort(NetworkAddress.ANY_PORT);
+
+        for (LocalInterface candidate : interfaces) {
+            if (candidate.getAddresses().contains(searched)) {
+                return List.of(candidate);
+            }
+        }
+
+        String text = searched.toString();
+
+        throw Exceptions.newIOException("No network interface of this machine has the address {0}.", text.substring(0, text.lastIndexOf(':')));
     }
 
     /**
@@ -209,6 +240,7 @@ public final class LanDiscovery implements AutoCloseable {
 
 
     private final @NotNull UdpDatagramEndpoint endpoint;
+    private final @NotNull NetworkAddress address;
     private final @NotNull List<@NotNull LocalInterface> interfaces;
 
     private final @NotNull String hostName;
@@ -224,9 +256,11 @@ public final class LanDiscovery implements AutoCloseable {
 
     private LanDiscovery(@NotNull WorkScope work,
                          @NotNull UdpDatagramEndpoint endpoint,
+                         @NotNull NetworkAddress address,
                          @NotNull List<@NotNull LocalInterface> interfaces,
                          @NotNull String hostName) {
         this.endpoint   = endpoint;
+        this.address    = address;
         this.interfaces = interfaces;
 
         this.hostName = hostName;
@@ -560,7 +594,8 @@ public final class LanDiscovery implements AutoCloseable {
     }
 
     /**
-     * Sends a message on every interface; the host's address record carries the interface's own address.
+     * Sends a message on every interface. The host's address record carries the address the discovery was opened with, or the first address of the
+     * interface if that is the address of every interface.
      *
      * @param flags       the message flags
      * @param questions   the questions
@@ -577,11 +612,12 @@ public final class LanDiscovery implements AutoCloseable {
                                                                                     record.getTimeToLive() > 0);
 
         for (LocalInterface localInterface : this.interfaces) {
+            NetworkAddress hostAddress = this.address.isEveryInterface() ? localInterface.getAddresses().getFirst() : this.address;
             MulticastDnsMessage.Record host = MulticastDnsMessage.Record.createData(this.hostName,
                                                                                     MulticastDnsMessage.TYPE_A,
                                                                                     UNIQUE,
                                                                                     HOST_TIME_TO_LIVE,
-                                                                                    localInterface.getAddresses().getFirst().getIp());
+                                                                                    hostAddress.getIp());
             List<MulticastDnsMessage.Record> answerRecords = new ArrayList<>(answers);
             List<MulticastDnsMessage.Record> additionalRecords = new ArrayList<>(additionals);
 

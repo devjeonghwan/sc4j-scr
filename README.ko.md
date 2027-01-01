@@ -75,6 +75,7 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 | `--skip-briefing` | 브리핑 없이 시작. `--ums`나 `--join`과 함께만 사용 |
 | `--race <race>` | 로컬 종족: `terran`, `zerg`, `protoss`, `random` |
 | `--computer <races>` | 컴퓨터 슬롯의 종족, 쉼표로 구분 |
+| `--slot <number>` | 로컬 플레이어의 슬롯. 밀리 맵의 시작 지점이나 Use Map Settings 맵의 사람 슬롯을 `0`부터 센 번호(기본값: `0`) |
 | `--game-speed <speed>` | 게임 속도, `0`(Slowest)부터 `6`(Fastest)까지 |
 | `--random-seed <number>` | 게임의 난수 시드(기본값: 시계에서 정한 시드) |
 | `--name <name>` | 로컬 플레이어의 이름(LAN 게임의 기본값: 선택한 플레이어 ID의 이름, 없으면 `Guest`) |
@@ -84,12 +85,14 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 
 `--lan`으로 시작한 게임은 멀티플레이 게임의 규칙으로 진행됩니다. 로비는 로컬 종족과, 밀리에서는 `--computer`의 컴퓨터 슬롯을 받습니다. 맵으로 게임을 열 수 없거나, 포트가 사용 중이거나, 게임이 시작하기 전에 방이 끝나면 클라이언트는 이유를 출력하고 종료 코드 1로 끝납니다.
 
-`--` 앞에 쓰는 런타임의 `--join <host:port>`는 메인 메뉴 대신 LAN 게임에 참가합니다. 참가하는 클라이언트에는 `--name`, `--race`(기본값: `random`), `--skip-briefing`을 쓸 수 있습니다. 맵, 컴퓨터 플레이어, 게임 속도, 시드는 호스트가 정합니다. 주소 `127.0.0.1`은 같은 컴퓨터의 게임을 찾습니다. 다른 컴퓨터도 같은 게임에 참가하면 모든 클라이언트에 호스트 컴퓨터의 네트워크 주소를 씁니다. 메뉴에서 같은 컴퓨터의 게임에 참가하는 클라이언트는 항상 `127.0.0.1`이 아니라 컴퓨터의 네트워크 주소를 씁니다. 30초 안에 그 주소에서 게임을 찾지 못하거나, 참가에 실패하거나, 게임이 시작하기 전에 방이 끝나면 클라이언트는 이유를 출력하고 종료 코드 1로 끝납니다. Beacon.Link 게임은 메뉴에서 참가합니다.
+`--` 앞에 쓰는 런타임의 `--join <host:port>`는 메인 메뉴 대신 LAN 게임에 참가합니다. 참가하는 클라이언트에는 `--name`, `--race`(기본값: `random`), `--skip-briefing`을 쓸 수 있습니다. 맵, 컴퓨터 플레이어, 게임 속도, 시드는 호스트가 정합니다. 주소 `127.0.0.1`은 같은 컴퓨터의 게임을 찾습니다. 다른 컴퓨터도 같은 게임에 참가하면 모든 클라이언트에 호스트 컴퓨터의 네트워크 주소를 씁니다. 메뉴에서 같은 컴퓨터의 게임에 참가하는 클라이언트는 `127.0.0.1`이 아니라 컴퓨터의 네트워크 주소를 씁니다. 30초 안에 그 주소에서 게임을 찾지 못하거나, 참가에 실패하거나, 게임이 시작하기 전에 방이 끝나면 클라이언트는 이유를 출력하고 종료 코드 1로 끝납니다. Beacon.Link 게임은 메뉴에서 참가합니다.
 
 ```powershell
 .\gradlew.bat :run --args="-- --ums <map> --lan --lan-players 2 --name host"
 .\gradlew.bat :run --args="--join 127.0.0.1:6118 -- --name guest"
 ```
+
+LAN 게임은 컴퓨터의 모든 네트워크 인터페이스를 씁니다. `--` 앞에 쓰는 런타임의 `--setting lanBindAddress=<address>`는 열고, 찾고, 참가하는 LAN 게임을 이 IPv4 주소의 인터페이스로 제한합니다. 게임의 모든 클라이언트는 서로 닿는 주소를 써야 합니다. 모든 클라이언트가 `127.0.0.1`을 쓰면 게임은 컴퓨터 안에서만 진행됩니다.
 
 브리핑이 있는 LAN 게임은 모든 플레이어가 Start를 누르면 시작합니다. `--skip-briefing`을 쓴 클라이언트는 바로 준비를 알리고 다른 플레이어를 기다립니다.
 
@@ -102,6 +105,13 @@ Gradle 속성 `sc4j.data`는 그것이 필요한 태스크에 스타크래프트
 ```powershell
 .\gradlew.bat :run --args="--control 0 --hidden -- --ums <map> --skip-briefing --random-seed 1"
 ```
+
+`--` 뒤의 두 인수는 클라이언트의 화면과 스크린샷을 정합니다.
+
+| 인수 | 효과 |
+|---|---|
+| `--window <width>x<height>` | 이번 실행의 창 크기. 숨긴 창에도 적용하며 최소 `320x240`(기본값: 저장된 크기, 처음에는 `1280x720`) |
+| `--renderer <graphics>` | `sd`, `hd2`(절반 해상도의 리마스터 그래픽), `hd`(기본값: 옵션의 그래픽) |
 
 게임은 첫 틱 전에 정지해 있으며 프로그램의 진행 요청으로 진행됩니다. 게임 전의 브리핑은 정지하지 않으며, `--skip-briefing`을 쓰지 않으면 Start를 기다립니다. `--control` 실행은 맵과 맵 경로, 시드, 입력, 메모리 쓰기가 같으면 매 틱의 게임 상태가 같습니다. EUD 맵은 자신의 경로를 읽을 수 있습니다. 정지한 리플레이는 채팅 명령 `/seek <frame>`으로 앞이나 뒤의 틱으로 이동합니다. `--control`은 `--seek`, `--inspect-map`, `--focus-unit`과 함께 쓸 수 없습니다.
 
@@ -136,13 +146,13 @@ EUD 맵의 트리거는 순환할 수 있고, 컴퓨터 스크립트는 대기 �
 이 프로그램은 같은 컴퓨터에서 호스트와 참가자를 시작하고 두 클라이언트의 게임을 100틱씩 진행합니다. 진행할 때마다 두 클라이언트의 상태 해시를 비교합니다. 엔진 문서 [클라이언트 제어](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.ko.md) 13.1절의 `startClient`와 `connect`를 씁니다.
 
 ```
-node two-clients.mjs <설치본>\runtime\bin\sc4j-runtime.bat <설치본>\mods\scr.jar <맵>
+node two-clients.mjs <설치본>\runtime\bin\sc4j-runtime.bat <설치본>\mods\scr.jar <맵> <스타크래프트: 리마스터 폴더>
 ```
 
 ```js
-const [runtime, mod, map] = process.argv.slice(2);
+const [runtime, mod, map, gameFolder] = process.argv.slice(2);
 const start = (name, runtimeArguments, modArguments) => startClient(
-    `"${runtime}" --mod "${mod}" --storage "${name}" --control 0 --hidden --allow all ${runtimeArguments} -- --name ${name} --skip-briefing ${modArguments}`);
+    `"${runtime}" --mod "${mod}" --storage "${name}" --control 0 --hidden --setting gameFolder="${gameFolder}" --allow network ${runtimeArguments} -- --name ${name} --skip-briefing ${modArguments}`);
 const clients = [start("host", "", `--ums "${map}" --lan --lan-players 2 --random-seed 1`), start("guest", "--join 127.0.0.1:6118", "")];
 const calls = await Promise.all(clients.map(async client => connect(await client.address, (method, params) => console.log(method, params))));
 const callAll = (method, params) => Promise.all(calls.map(call => call(method, params)));
@@ -163,7 +173,7 @@ try {
 
 - 첫 진행 요청은 로비가 게임을 시작할 때까지 기다립니다. 시작에는 약 10초가 걸립니다.
 - `--storage`는 클라이언트마다 폴더를 따로 정합니다. 맵이 없는 참가자는 호스트에게서 이 폴더로 맵을 내려받습니다.
-- `--allow all`은 클라이언트가 게임 폴더를 읽고 네트워크를 쓰도록 허용합니다. 사용자가 두 권한을 항상 허용한 설치본에서는 필요하지 않습니다.
+- `--setting gameFolder=<folder>`는 스타크래프트: 리마스터 설치본을 지정하고 클라이언트가 읽도록 허용합니다. `--allow network`는 네트워크 사용을 허용합니다. 설정에 폴더가 있고 사용자가 두 권한을 항상 허용한 설치본에서는 둘 다 필요하지 않습니다.
 - 같은 게임의 같은 틱에서는 `Game.getStateHash`의 `sharedStateHash`가 모든 클라이언트에서 같습니다. `stateHash`에는 선택한 유닛의 표시처럼 클라이언트가 자신의 플레이어를 위해 두는 상태도 들어가므로, 플레이어가 유닛을 선택한 뒤에는 클라이언트마다 다릅니다.
 - `Game.getState`의 `desyncCount`는 게임이 스스로 찾은 차이의 수입니다. 클라이언트의 상태가 같으면 0입니다.
 - 클라이언트를 더 참가시키려면 `--lan-players`를 늘리고 같은 방법으로 시작합니다. 슬롯은 참가한 순서에 따라 달라지므로, 같은 시드로 같은 게임을 얻으려면 순서도 같아야 합니다.

@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -13,13 +15,28 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * Verifies the game menu of a loaded game: its keys, an outcome box over it, and the menu of a restarted replay.
+ * Verifies the game menu of a loaded game: its keys, an outcome box over it, the mission objectives of a replay, and the menu of a restarted
+ * replay.
  */
 @RequiresInstallation
 final class GameMenusTest {
     private static final int RESTARTED_FRAMES = 2;
+
+    /**
+     * The slots of the first human and of the computer of the replay, and two strings of its map.
+     */
+    private static final int FIRST_HUMAN = 1;
+    private static final int OTHER_PLAYER = 0;
+    private static final int OBJECTIVES_STRING = 1;
+    private static final int OTHER_STRING = 2;
+
+    /**
+     * The text control of the Mission Objectives page.
+     */
+    private static final int OBJECTIVES_TEXT_CONTROL = 2;
 
     @Test
     void the_menu_holds_a_single_player_game_until_it_closes(@TempDir @NotNull Path directory) throws Exception {
@@ -53,6 +70,31 @@ final class GameMenusTest {
             menus.openPage(GameMenu.Page.GAME);
 
             Assertions.assertFalse(menus.isOpen(), "no page opens over an outcome box");
+        }
+    }
+
+    @Test
+    void the_objectives_page_of_a_replay_shows_the_objectives_of_its_first_human(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, Map.of("renderer", "sd"), replay)) {
+            scenario.runToHeldGame();
+
+            ClientSession session = scenario.getScrClient().games.requireSession();
+            ScrTriggerContext triggers = Objects.requireNonNull(session.getView().getTriggerContext());
+            GameMenus menus = scenario.getScrClient().games.requireMenus();
+
+            Assertions.assertEquals(FIRST_HUMAN, triggers.getSessionPlayer());
+            Assertions.assertNotEquals(session.getMapString(OBJECTIVES_STRING), session.getMapString(OTHER_STRING));
+
+            triggers.setMissionObjectives(FIRST_HUMAN, OBJECTIVES_STRING);
+            triggers.setMissionObjectives(OTHER_PLAYER, OTHER_STRING);
+            menus.openPage(GameMenu.Page.OBJECTIVES);
+            scenario.runFrame();
+
+            ScrControl text = Objects.requireNonNull(Objects.requireNonNull(menus.findPopup()).findControl(OBJECTIVES_TEXT_CONTROL));
+
+            Assertions.assertEquals(StatText.stripColors(session.getMapString(OBJECTIVES_STRING)), text.getReplacedText());
         }
     }
 
