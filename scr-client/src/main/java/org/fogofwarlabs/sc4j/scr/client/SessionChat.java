@@ -24,7 +24,7 @@ import java.util.stream.IntStream;
  * Runs the chat of a session's network game: sends the typed lines to the players their mode chooses, shows the received lines, and keeps the
  * chosen recipient and the attached Beacon.Link community, which runs under the monitor of the room client.
  */
-final class SessionChat {
+public final class SessionChat {
     /**
      * The network text key of the received whisper format.
      */
@@ -354,7 +354,7 @@ final class SessionChat {
      * @param line the typed line
      * @param mode the chat mode the box was open in
      */
-    void send(@NotNull String line, int mode) {
+    public void send(@NotNull String line, int mode) {
         ScrGameChat chat = this.gameChat;
         LiveGame game = this.session.getLiveGame();
 
@@ -396,7 +396,7 @@ final class SessionChat {
      * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
      * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
      */
-    void receive() {
+    public void receive() {
         ScrRoomClient client = this.roomClient;
         ScrGameChat chat = this.gameChat;
         LiveGame game = this.session.getLiveGame();

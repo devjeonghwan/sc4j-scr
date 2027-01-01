@@ -1398,7 +1398,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * @return the chat of this session's network game
      */
-    @NotNull SessionChat getChat() {
+    public @NotNull SessionChat getChat() {
         return this.chat;
     }
 
