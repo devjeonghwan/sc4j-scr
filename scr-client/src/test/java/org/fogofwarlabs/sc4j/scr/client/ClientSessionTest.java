@@ -1217,7 +1217,7 @@ final class ClientSessionTest {
             session.startReplay();
 
             Assertions.assertNull(session.getFailureBoundary(), session.getStatus());
-            // The human of the mission is player 4 (player slot 3), the native replay local player of the viewer.
+            // The human of the mission is player 4 (player slot 3), the local player of the replay.
             Assertions.assertEquals(REPLAY_LOCAL_PLAYER, session.getTriggerLocalPlayer());
             // A 768 x 480 screen (a 1280 x 800 window at the native 480 rows) with (3360,3760) in the middle of its width and play view: the local
             // view the triggers read starts on it, and the client's camera takes it.

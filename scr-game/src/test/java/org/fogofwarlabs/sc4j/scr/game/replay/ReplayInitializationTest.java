@@ -258,27 +258,27 @@ final class ReplayInitializationTest {
     }
 
     @Test
-    void find_native_replay_local_player_should_pick_first_human_despite_host_storm_id() {
+    void find_first_human_should_pick_first_human_despite_host_storm_id() {
         int[] types = {PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.COMPUTER, PlayerTypes.COMPUTER};
         int[] stormIds = {1, 0, NO_STORM_ID, NO_STORM_ID};
 
-        Assertions.assertEquals(0, ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
+        Assertions.assertEquals(0, ReplayInitialization.findFirstHuman(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
     }
 
     @Test
-    void find_native_replay_local_player_should_pick_campaign_human_in_later_slot() {
+    void find_first_human_should_pick_campaign_human_in_later_slot() {
         int[] types = {PlayerTypes.COMPUTER, PlayerTypes.NEUTRAL, PlayerTypes.RESCUE_PASSIVE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.HUMAN};
         int[] stormIds = {NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, 0};
 
         Assertions.assertEquals(CAMPAIGN_HUMAN_SLOT,
-                                ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
+                                ReplayInitialization.findFirstHuman(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
     }
 
     @Test
-    void find_native_replay_local_player_should_return_no_player_without_humans() {
+    void find_first_human_should_return_no_player_without_humans() {
         int[] types = {PlayerTypes.COMPUTER, PlayerTypes.COMPUTER};
 
         Assertions.assertEquals(NO_LOCAL_PLAYER,
-                                ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, new int[]{0, 3}, NO_CAMPAIGN_MISSION)));
+                                ReplayInitialization.findFirstHuman(createHeader(types, new int[]{0, 3}, NO_CAMPAIGN_MISSION)));
     }
 }

@@ -47,8 +47,10 @@ final class NativeRecordingCheck {
 
     private static final int MULTIPLAYER_FLAG = 0;
     private static final int REPLAY_FLAG = 1;
-    // Observed in every recorded replay session (LAN, computer and all-computer replays): local and storm player 0.
-    private static final int REPLAY_LOCAL_PLAYER = 0;
+    // The local player of every recorded replay session (LAN, computer and all-computer replays): the first open slot of the recorded map.
+    private static final int LOCAL_PLAYER = 0;
+    // The network player of a replay session, which has no network, whichever slot its local player holds.
+    private static final int STORM_PLAYER = 0;
 
     // Native frame 0 is observed while the game is still loading (no units, players or RNG yet).
     private static final long FIRST_COMPARED_FRAME = 1;
@@ -143,7 +145,7 @@ final class NativeRecordingCheck {
         List<RecordedFrame> frames = new ArrayList<>();
         RecordSummary summary = readRecording(replay, recording, definitions, frames);
         SharedReplayRunScenario run = resources.getReplayRun(replay);
-        GameSampleCheck sampleCheck = new GameSampleCheck(REPLAY_LOCAL_PLAYER, REPLAY_LOCAL_PLAYER, MULTIPLAYER_FLAG, REPLAY_FLAG);
+        GameSampleCheck sampleCheck = new GameSampleCheck(LOCAL_PLAYER, STORM_PLAYER, MULTIPLAYER_FLAG, REPLAY_FLAG);
         Map<String, Long> first = new LinkedHashMap<>();
         Map<String, Long> differing = new LinkedHashMap<>();
         Map<String, List<Long>> examples = new LinkedHashMap<>();

@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -722,26 +721,6 @@ public final class LobbyResolution {
         }
 
         return (gameType & GAME_TYPE_MASK) != GAME_TYPE_USE_MAP_SETTINGS || customColorFlag;
-    }
-
-    /**
-     * Finds the first open slot of a map's lobby before a player takes a slot. A lobby that keeps the slot types of the map has the slots of type
-     * {@link #TYPE_OPEN} open; every other lobby opens each slot whose type lets a player or a unit owner take it, a computer's included.
-     *
-     * @param owners    the slot types of the map ({@code OWNR}), or {@code null} without the section
-     * @param typesKept whether the lobby keeps the slot types of the map, as Use Map Settings and a saved game do
-     * @return the slot, or {@code -1} if no slot is open
-     */
-    public static int findFirstOpenSlot(byte @Nullable [] owners, boolean typesKept) {
-        for (int slot = 0; owners != null && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && slot < owners.length; slot++) {
-            int type = Byte.toUnsignedInt(owners[slot]);
-
-            if (type == TYPE_OPEN || (!typesKept && type >= PlayerTypes.RESCUE_PASSIVE && type <= PlayerTypes.NEUTRAL)) {
-                return slot;
-            }
-        }
-
-        return -1;
     }
 
     /**

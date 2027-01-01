@@ -60,7 +60,7 @@ final class ShuffleUtilsTest {
         Assertions.assertNotNull(mapData);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(replay, ChkFile.parseTolerant(mapData), gameData,
-                                                             ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader()),
+                                                             ReplayInitialization.findFirstHuman(replay.getHeader()),
                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                              RunningGameScenario.INSTRUCTION_LIMIT);
 

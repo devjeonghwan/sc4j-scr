@@ -6943,7 +6943,7 @@ public final class Main implements PresentationSink {
     private void skipTransmissions() {
         ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
 
-        // A replay without a human player has no trigger local player (slot 8): there are no local triggers to skip.
+        // A replay without a human has the trigger local player 8: there are no local triggers to skip.
         if (context == null || context.getLocalPlayer() < 0 || context.getLocalPlayer() >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return;
         }
@@ -8882,6 +8882,23 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Returns the map string of the mission objectives of the local player of the session ({@link ScrTriggerContext#getSessionPlayer()}).
+     *
+     * @return the one-based map string index, {@code 0} without triggers, without objectives and for an observer
+     */
+    private int getMissionObjectivesStringIndex() {
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
+
+        if (context == null) {
+            return 0;
+        }
+
+        int local = context.getSessionPlayer();
+
+        return local >= 0 && local < PlayerTable.PLAYABLE_PLAYER_SLOTS ? context.getMissionObjectivesStringIndex(local) : 0;
+    }
+
+    /**
      * Draws the live game's popups: the game menu page, the victory / defeat box, or the score screen.
      *
      * @throws IOException if a popup image cannot be loaded
@@ -8911,8 +8928,7 @@ public final class Main implements PresentationSink {
 
         if (this.endPhase != END_BOX && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
             // Objectives text (control 2): the local player's mission objectives map string.
-            ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
-            int index = context == null ? 0 : context.getMissionObjectivesStringIndex(this.requireSession().getLocalPlayer());
+            int index = this.getMissionObjectivesStringIndex();
 
             ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);
 

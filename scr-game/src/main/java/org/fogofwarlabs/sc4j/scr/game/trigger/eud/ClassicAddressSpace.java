@@ -937,7 +937,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      */
     public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers, @NotNull Game world) {
         GameDataRegion gameData = createGameDataRegion(triggers, world);
-        GameContextFields fields = new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer());
+        GameContextFields fields = new GameContextFields(world, triggers == null ? -1 : triggers.getSessionPlayer());
         ClassicAddressSpace space = createShared(triggers, world, gameData, fields);
 
         space.addEmulatorStorageRegions(world, fields);
@@ -1085,7 +1085,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         if (triggers != null) {
             space.add(ClassicHostValueRegion.createCurrentPlayerRegion(triggers));
-            space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(triggers::getLocalPlayer));
+            space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(triggers::getSessionPlayer));
             space.add(ClassicHostValueRegion.createMultiplayerSessionRegion(triggers));
             space.add(ClassicHostValueRegion.createTriggerCycleRegion(triggers));
         }

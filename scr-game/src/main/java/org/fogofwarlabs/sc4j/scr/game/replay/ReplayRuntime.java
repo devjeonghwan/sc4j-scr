@@ -987,19 +987,19 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Makes replay playback present the first human player's triggers ({@link ReplayInitialization#selectNativeReplayLocalPlayer()}). The
+     * Makes replay playback present the triggers of the session's local player ({@link ReplayInitialization#selectReplayLocalPlayer()}). The
      * viewer then ends that player's transmission waits on its wall clock ({@link TransmissionPortraitTimer}); headless runs leave it off and
      * stay independent of host time.
      *
-     * @return the selected trigger local player, {@code 8} when the replay has none
+     * @return the selected trigger local player, {@code 8} for a replay without a human
      * @throws IllegalStateException if the replay already started or this is a live game
      */
-    public int useNativeReplayLocalPlayer() {
+    public int useReplayLocalPlayer() {
         if (this.started) {
             throw Exceptions.newIllegalStateException("The replay local player is chosen before startup.");
         }
 
-        this.initialization.selectNativeReplayLocalPlayer();
+        this.initialization.selectReplayLocalPlayer();
 
         return this.initialization.getTriggerLocalPlayer();
     }

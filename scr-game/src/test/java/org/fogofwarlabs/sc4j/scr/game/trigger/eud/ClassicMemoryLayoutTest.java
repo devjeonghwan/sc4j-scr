@@ -181,7 +181,7 @@ final class ClassicMemoryLayoutTest {
         triggers.setSwitch(33, true);
         triggers.modifyCountdownTimer(TriggerModifiers.SET_TO, 90);
 
-        Assertions.assertEquals(triggers.getLocalPlayer(), readDword(game, 0x57F1B0));
+        Assertions.assertEquals(triggers.getSessionPlayer(), readDword(game, 0x57F1B0));
         Assertions.assertEquals(game.getMap().getWidth(), readWord(game, 0x57F1D4));
         Assertions.assertEquals(game.getMap().getHeight(), readWord(game, 0x57F1D6));
         Assertions.assertEquals(game.getMap().getTileset(), readWord(game, 0x57F1DC));

@@ -275,9 +275,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      */
     private final @Nullable LoopbackTurns loopbackTurns;
     /**
-     * The network player ID and the player slot the received turns of replay playback run as: the replay's local player, the
-     * first human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), whose slot the replay load also stores as the
-     * local network player ID.
+     * The player slot the received turns of replay playback run as and the issuer of their commands: the local player of the
+     * session ({@link ScrTriggerContext#getSessionPlayer()}).
      */
     private final int loopbackPlayerId;
     /**
@@ -362,7 +361,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         LoopbackTurns loopbackTurns = outgoingTurn == null ? null : new LoopbackTurns(outgoingTurn);
 
         this.loopbackTurns    = loopbackTurns;
-        this.loopbackPlayerId = ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader());
+        this.loopbackPlayerId = frameRunner.getTriggerContext().getSessionPlayer();
         this.syncRing         = outgoingTurn == null ? null : new SyncRing(this.loopbackPlayerId, false);
 
         this.latency         = 0;

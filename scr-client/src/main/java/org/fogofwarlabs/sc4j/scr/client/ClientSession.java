@@ -3145,7 +3145,7 @@ public final class ClientSession implements AutoCloseable {
         created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
 
         if (this.liveGame == null && this.interactiveReplay) {
-            created.useNativeReplayLocalPlayer();
+            created.useReplayLocalPlayer();
         }
 
         this.attachCodeConstants(game);
@@ -4177,7 +4177,7 @@ public final class ClientSession implements AutoCloseable {
     public int @Nullable [] placeStartScreen(int screenWidth, int screenHeight) {
         LocalView view = this.state.getInterfaceLink().getLocalView();
         int player = this.runtime != null ? this.runtime.getInitialization().findStartScreenPlayer()
-                                          : ReplayInitialization.findNativeReplayLocalPlayer(this.replay.getHeader());
+                                          : ReplayInitialization.findFirstHuman(this.replay.getHeader());
 
         if (!view.isKnown() && !StartScreenUtils.placeStartScreen(this.state, player, screenWidth, screenHeight)) {
             return null;

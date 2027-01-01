@@ -113,14 +113,15 @@ final class ReplaySessionTest {
     private static final byte @NotNull [] SELECT_COMMAND = {0x09, 0x01, (byte) 0x94, 0x06};
 
     /**
+     * A local player of the session that issues none of the fixture commands.
+     */
+    private static final int SESSION_PLAYER = 5;
+
+    /**
      * The frame count of the fixture replays.
      */
     private static final int REPLAY_FRAMES = 10;
     private static final int BROOD_WAR_ENGINE = 1;
-    /**
-     * The offset of the first player slot's type byte in the replay header: the replay's local player is that human.
-     */
-    private static final int FIRST_PLAYER_TYPE_OFFSET = ReplayHeaderBuilder.PLAYERS_OFFSET + ReplayHeaderBuilder.PLAYER_TYPE_OFFSET;
     /**
      * The fixture's frame-0 commands: a Keep Alive of each of the players 0, 1 and 2.
      */
@@ -294,12 +295,16 @@ final class ReplaySessionTest {
      * @throws IOException if the terrain fixture cannot be parsed
      */
     private static @NotNull ReplayFrameRunner createFrameRunner(@NotNull Game state) throws IOException {
+        return createFrameRunner(state, new ScrTriggerContext());
+    }
+
+    private static @NotNull ReplayFrameRunner createFrameRunner(@NotNull Game state, @NotNull ScrTriggerContext triggers) throws IOException {
         UnitPhase.Context units = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER, UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
         TerrainTileset terrain = TerrainTileset.parse(new byte[TERRAIN_GROUPS_SIZE], new byte[TERRAIN_MINIATURE_FLAGS_SIZE]);
         GameFrame frame = new GameFrame(units, new UnitMovement.Context(0, 0), new ProjectilePhase.Context(),
                                         state.getSpriteSystem(), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
 
-        return new ReplayFrameRunner(state, frame, new ScrTriggerContext(), GameSpeed.createPristineReplay(),
+        return new ReplayFrameRunner(state, frame, triggers, GameSpeed.createPristineReplay(),
                                      GameSpeed.FASTEST, false,
                                      new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
                                      FRAME_RUNNER_INSTRUCTION_LIMIT, 1, 0, 0);
@@ -328,7 +333,7 @@ final class ReplaySessionTest {
     }
 
     /**
-     * Creates a {@link ReplayFile} instance whose first player is human, containing one frame-0 command block.
+     * Creates a {@link ReplayFile} instance containing one frame-0 command block.
      *
      * @param frames   the header frame endpoint
      * @param commands the frame-0 commands, each a player byte, the type byte and the payload
@@ -339,8 +344,7 @@ final class ReplaySessionTest {
         byte[] header = new byte[ReplayHeaderBuilder.HEADER_SIZE];
 
         ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
-                  .put(ReplayHeaderBuilder.ENGINE_OFFSET, (byte) BROOD_WAR_ENGINE).putInt(ReplayHeaderBuilder.FRAMES_OFFSET, frames)
-                  .put(FIRST_PLAYER_TYPE_OFFSET, (byte) PlayerTypes.HUMAN);
+                  .put(ReplayHeaderBuilder.ENGINE_OFFSET, (byte) BROOD_WAR_ENGINE).putInt(ReplayHeaderBuilder.FRAMES_OFFSET, frames);
 
         byte[] block = ByteBuffer.allocate(Integer.BYTES + 1 + commands.length).order(ByteOrder.LITTLE_ENDIAN)
                                  .putInt(0).put((byte) commands.length).put(commands).array();
@@ -878,6 +882,33 @@ final class ReplaySessionTest {
         Assertions.assertFalse(this.stepPaused(session));
         Assertions.assertEquals(0, state.getCurrentFrame());
         Assertions.assertEquals(0, session.getLastCompletedFrame());
+    }
+
+    @Test
+    void received_commands_of_replay_playback_run_as_the_local_player_of_the_session() throws IOException {
+        ReplayFile replay = createReplay(REPLAY_FRAMES);
+        Game state = createGame(true);
+        List<Integer> senders = new ArrayList<>();
+        ScrTriggerContext triggers = new ScrTriggerContext();
+
+        triggers.setReplayPlayer(SESSION_PLAYER);
+        state.setReplayPlayback(true);
+
+        ReplaySession session = new ReplaySession(state, replay, new ReplayCommandHandler() {
+            @Override
+            public void execute(@NotNull Game game, @NotNull ReplayCommand command) {
+            }
+
+            @Override
+            public void executeReceived(@NotNull Game game, int senderSlot, @NotNull ReplayCommand command) {
+                senders.add(senderSlot);
+            }
+        }, createFrameRunner(state, triggers));
+
+        state.getInterfaceLink().getOutgoingTurn().queue(PAUSE_COMMAND);
+        this.stepPaused(session);
+
+        Assertions.assertEquals(List.of(SESSION_PLAYER), senders);
     }
 
     @Test

@@ -130,12 +130,13 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Finds the first human player used by replay presentation.
+     * Finds the first human player: the local player of replay playback ({@link #getReplayLocalPlayer()}) and the player on whose start location the
+     * screen of a viewer starts ({@link #findStartScreenPlayer()}).
      *
      * @param header the replay header
      * @return the player slot, or the first non-playing slot when no player is human
      */
-    public static int findNativeReplayLocalPlayer(@NotNull ReplayHeader header) {
+    public static int findFirstHuman(@NotNull ReplayHeader header) {
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS && player < header.getPlayers().size(); player++) {
             if (header.getPlayers().get(player).getType() == PlayerTypes.HUMAN) {
                 return player;
@@ -313,7 +314,14 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the local player of trigger evaluation: {@link #getLocalPlayer()} unless {@link #selectNativeReplayLocalPlayer()} chose the replay local player
+     * @return the local player of the session of replay playback: the first human ({@link #findFirstHuman}), player {@code 8} without one, {@code -1} in a live game
+     */
+    public int getReplayLocalPlayer() {
+        return this.live ? -1 : findFirstHuman(this.header);
+    }
+
+    /**
+     * @return the local player of trigger evaluation: {@link #getLocalPlayer()} unless {@link #selectReplayLocalPlayer()} chose the replay local player
      */
     public int getTriggerLocalPlayer() {
         return this.triggerLocalPlayer;
@@ -421,10 +429,10 @@ public final class ReplayInitialization {
     /**
      * Finds the player whose start location the game start's screen is placed on.
      *
-     * @return the first human ({@link #findNativeReplayLocalPlayer}) of a replay or observer start ({@link #isReplayOrObserver()}), the local player otherwise
+     * @return the first human ({@link #findFirstHuman}) of a replay or observer start ({@link #isReplayOrObserver()}), the local player otherwise
      */
     public int findStartScreenPlayer() {
-        return this.isReplayOrObserver() ? findNativeReplayLocalPlayer(this.header) : this.localPlayer;
+        return this.isReplayOrObserver() ? findFirstHuman(this.header) : this.localPlayer;
     }
 
     /**
@@ -445,21 +453,21 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Makes the trigger evaluation of replay playback use the first human replay player ({@link #findNativeReplayLocalPlayer})
-     * instead of player {@code 8}: the trigger local-player branches (Display Text Message, Transmission, Play WAV, Center View,
+     * Makes the trigger evaluation of replay playback use the local player of the session ({@link #getReplayLocalPlayer()})
+     * instead of player {@code 8}: the trigger local-player branches (Display Text Message, Transmission, Center View,
      * Minimap Ping, leaderboards, the outcome display) then present that player's triggers, and a Transmission of that player
      * arms the wall-clock portrait timer ({@link TransmissionPortraitTimer}). Without this call the triggers use player
      * {@code 8} and need no host clock. Unit selection and unit creation keep the replay identity {@link #getLocalPlayer()}.
-     * Call it before the replay starts.
+     * A replay without a human keeps player {@code 8} and presents the triggers of no player. Call it before the replay starts.
      *
      * @throws IllegalStateException if this is a live game
      */
-    public void selectNativeReplayLocalPlayer() {
+    public void selectReplayLocalPlayer() {
         if (this.live) {
             throw Exceptions.newIllegalStateException("A live game already uses its human as local player.");
         }
 
-        this.triggerLocalPlayer = findNativeReplayLocalPlayer(this.header);
+        this.triggerLocalPlayer = this.getReplayLocalPlayer();
     }
 
     /**

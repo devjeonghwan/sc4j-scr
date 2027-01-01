@@ -873,7 +873,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     int localPlayer;
     /**
-     * The player whose pass result the result cheats set in replay playback ({@link #setReplayPlayer}), or {@code -1}.
+     * The local player of the session of replay playback ({@link #setReplayPlayer}), {@code 8} for a replay without a human, or {@code -1} outside
+     * replay playback.
      */
     int replayPlayer;
     /**
@@ -1525,6 +1526,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Returns the local player of the session, which the local player addresses of the classic memory hold and whose pass result the result cheats
+     * (There Is No Cow Level, Game Over Man, Staying Alive) set.
+     *
+     * @return the replay player ({@link #setReplayPlayer}) in replay playback, the local player DWORD ({@link #getLocalPlayer()}) otherwise
+     */
+    public int getSessionPlayer() {
+        return this.replayPlayer >= 0 ? this.replayPlayer : this.localPlayer;
+    }
+
+    /**
      * @return the multiplayer session BYTE ({@code 0} in a single-player game)
      */
     public int getMultiplayerSession() {
@@ -1617,10 +1628,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Sets the player whose pass result the result cheats (There Is No Cow Level, Game Over Man, Staying Alive) set in replay playback: the first
-     * open slot of the map's lobby, also when the replay's human holds another slot.
+     * Sets the local player of the session of replay playback ({@link #getSessionPlayer()}): the first human of the replay. It does not change the
+     * player whose triggers are presented ({@link #getLocalPlayer()}).
      *
-     * @param replayPlayer the slot, or {@code -1} if no slot is open
+     * @param replayPlayer the slot, {@code 8} for a replay without a human, or {@code -1} outside replay playback
      */
     public void setReplayPlayer(int replayPlayer) {
         this.replayPlayer = replayPlayer;

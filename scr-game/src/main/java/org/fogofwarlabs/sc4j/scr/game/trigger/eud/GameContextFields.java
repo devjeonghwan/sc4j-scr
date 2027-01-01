@@ -150,7 +150,7 @@ final class GameContextFields {
         System.arraycopy(world.getGameContext().getContextStorage(), 0, this.storage, 0, this.storage.length);
 
         if (!world.getGameContext().hasContextSnapshots()) {
-            this.takeSnapshots(triggers == null ? -1 : triggers.getLocalPlayer());
+            this.takeSnapshots(triggers == null ? -1 : triggers.getSessionPlayer());
         }
 
         if (world.getGameData() == null) {

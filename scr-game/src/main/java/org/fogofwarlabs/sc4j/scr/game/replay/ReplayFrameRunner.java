@@ -177,6 +177,13 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
+     * @return the trigger context the frames evaluate
+     */
+    public @NotNull ScrTriggerContext getTriggerContext() {
+        return this.triggerContext;
+    }
+
+    /**
      * @return {@code true} if commands and triggers run without advancing a frame, {@code false} otherwise
      */
     public boolean isPaused() {
