@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.control;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
-import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptFunction;
 import org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException;
@@ -114,8 +112,7 @@ final class ScrControlApi implements ScriptConsoleApi {
         double value = call.getDouble(index);
 
         if (value != Math.rint(value) || value < minimum || value > maximum) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR,
-                                      Exceptions.format("'{0}' must be an integer from {1} to {2}.", name, minimum, maximum));
+            throw ScriptException.newRangeError("'{0}' must be an integer from {1} to {2}.", name, minimum, maximum);
         }
 
         return (long) value;
@@ -123,19 +120,18 @@ final class ScrControlApi implements ScriptConsoleApi {
 
     private static byte @NotNull [] readPattern(@NotNull ScriptCall call, int index) throws ScriptException {
         if (!(call.findPlainValue(index) instanceof List<?> values)) {
-            throw new ScriptException(ScriptErrorType.TYPE_ERROR, "'pattern' must be an array of bytes.");
+            throw ScriptException.newTypeError("'pattern' must be an array of bytes.");
         }
 
         if (values.isEmpty() || values.size() > MAXIMUM_PATTERN_LENGTH) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'pattern' must have 1 to {0} bytes.", MAXIMUM_PATTERN_LENGTH));
+            throw ScriptException.newRangeError("'pattern' must have 1 to {0} bytes.", MAXIMUM_PATTERN_LENGTH);
         }
 
         byte[] pattern = new byte[values.size()];
 
         for (int position = 0; position < pattern.length; position++) {
             if (!(values.get(position) instanceof Integer value) || value < 0 || value > MAXIMUM_BYTE) {
-                throw new ScriptException(ScriptErrorType.RANGE_ERROR,
-                                          Exceptions.format("'pattern' must hold integers from 0 to {0}.", MAXIMUM_BYTE));
+                throw ScriptException.newRangeError("'pattern' must hold integers from 0 to {0}.", MAXIMUM_BYTE);
             }
 
             pattern[position] = value.byteValue();
@@ -165,7 +161,7 @@ final class ScrControlApi implements ScriptConsoleApi {
             case GAME_NOT_WRITABLE -> GAME_NOT_WRITABLE_CODE;
         };
 
-        return new ScriptRefusalException(ScriptErrorType.ERROR, message)
+        return ScriptRefusalException.newError("{0}", message)
                 .setProperty(CODE_PROPERTY, code)
                 .setProperty(ScrSimulationEndUtils.ADDRESS_DETAIL, address);
     }
@@ -174,11 +170,11 @@ final class ScrControlApi implements ScriptConsoleApi {
      * Creates the exception for a game whose memory SC4J cannot provide.
      */
     private static @NotNull ScriptRefusalException newUnsupportedException(@NotNull UnsupportedOperationException exception) {
-        return new ScriptRefusalException(ScriptErrorType.ERROR, String.valueOf(exception.getMessage()))
+        return ScriptRefusalException.newError("{0}", exception.getMessage())
                 .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
     }
 
-    private static @NotNull Object createPoint(float x, float y) {
+    private static @NotNull Map<@NotNull String, @NotNull Object> createPoint(float x, float y) {
         Map<String, Object> point = new LinkedHashMap<>();
 
         point.put("x", x);
@@ -236,7 +232,7 @@ final class ScrControlApi implements ScriptConsoleApi {
     /**
      * Creates a {@link ScrControlApi} instance.
      *
-     * @param games      the games of the client, which give the sessions that the functions use
+     * @param games      the games of the client, which hold the sessions that the functions use
      * @param simulation the control of the ticks of the shown game
      */
     ScrControlApi(@NotNull ControlledGames games, @NotNull SimulationControl simulation) {
@@ -343,7 +339,7 @@ final class ScrControlApi implements ScriptConsoleApi {
         long maximum = Math.min(MAXIMUM_LENGTH, ADDRESS_END - address);
 
         if (bytes.length == 0 || bytes.length > maximum) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'bytes' must have 1 to {0} bytes.", maximum));
+            throw ScriptException.newRangeError("'bytes' must have 1 to {0} bytes.", maximum);
         }
 
         this.writeMemory(session, (int) address, bytes);
@@ -356,7 +352,7 @@ final class ScrControlApi implements ScriptConsoleApi {
             ClientSession session = this.games.findRunningSession();
 
             if (!Float.isFinite(x) || !Float.isFinite(y)) {
-                throw new ScriptException(ScriptErrorType.RANGE_ERROR, "A position must be finite.");
+                throw ScriptException.newRangeError("A position must be finite.");
             }
 
             if (session == null) {

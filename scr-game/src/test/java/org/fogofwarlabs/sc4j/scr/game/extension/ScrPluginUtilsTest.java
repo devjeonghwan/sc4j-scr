@@ -16,9 +16,9 @@ import java.util.function.Consumer;
  */
 final class ScrPluginUtilsTest {
     /**
-     * Closes a plugin by adding its name to a list, and then fails for the names of a set with the name as the message.
+     * Creates a close operation that adds the name of a plugin to a list and then fails for the names of a set with the name as the message.
      */
-    private static @NotNull Consumer<String> close(@NotNull List<String> closed, @NotNull Set<String> failing) {
+    private static @NotNull Consumer<String> createClose(@NotNull List<String> closed, @NotNull Set<String> failing) {
         return plugin -> {
             closed.add(plugin);
 
@@ -31,7 +31,7 @@ final class ScrPluginUtilsTest {
     @Test
     void close_all_should_close_every_plugin_when_a_close_fails_and_throw_the_first_failure() {
         List<String> closed = new ArrayList<>();
-        Consumer<String> close = close(closed, Set.of("first", "third"));
+        Consumer<String> close = createClose(closed, Set.of("first", "third"));
         List<String> plugins = List.of("first", "second", "third");
 
         RuntimeException thrown = Assertions.assertThrows(RuntimeException.class, () -> ScrPluginUtils.closeAll(plugins, close));
@@ -53,7 +53,7 @@ final class ScrPluginUtilsTest {
             }
 
             return extension.equals("none") ? null : extension;
-        }, close(closed, Set.of("second"))));
+        }, createClose(closed, Set.of("second"))));
 
         Assertions.assertEquals("failing", thrown.getMessage());
         Assertions.assertEquals(List.of("second", "first"), closed);

@@ -3001,7 +3001,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.drawTarget = this.device.getWindowTarget();
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
 
-        // One pass adds the frame up to once to itself.
+        // A pass multiplies each channel by at most two.
         this.blendMode = FRAME_GAIN;
 
         while (red > 1 || green > 1 || blue > 1) {

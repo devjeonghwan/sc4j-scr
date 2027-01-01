@@ -73,6 +73,10 @@ final class InputMethodTest {
         return edit;
     }
 
+    private static @NotNull InputMethod createInputMethod(@NotNull EditText edit) {
+        return createInputMethod(new HeadlessTextInputMethod(), List.of(edit));
+    }
+
     /**
      * Creates an input method that types into the last edit text of a list.
      *
@@ -108,10 +112,6 @@ final class InputMethodTest {
         created.set(inputMethod);
 
         return inputMethod;
-    }
-
-    private static @NotNull InputMethod createInputMethod(@NotNull EditText edit) {
-        return createInputMethod(new HeadlessTextInputMethod(), List.of(edit));
     }
 
     private static @NotNull TextComposition createComposition(@NotNull String text) {

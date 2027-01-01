@@ -108,7 +108,7 @@ final class RemasteredAddressSpaceTest {
     }
 
     @Test
-    void a_region_takes_the_place_of_the_storage() {
+    void a_region_replaces_the_storage() {
         long address = MemoryLayout.X64.getZeroedDataAddress();
         ArrayRegion region = new ArrayRegion(address);
         RemasteredAddressSpace space = new RemasteredAddressSpace(MemoryLayout.X64, List.of(region));

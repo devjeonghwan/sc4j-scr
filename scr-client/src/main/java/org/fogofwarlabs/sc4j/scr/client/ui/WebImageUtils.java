@@ -34,7 +34,7 @@ public final class WebImageUtils {
      * @param resources the resources of the installed game
      * @param name      the file name in {@link #FOLDER}, for example {@code down_arrow_yellow_32.png}
      * @return the image as straight RGBA bytes
-     * @throws IOException if the file is missing or no readable picture
+     * @throws IOException if the file is missing or is not a readable picture
      */
     public static @NotNull InterfaceImage read(@NotNull ScrResourceProvider resources, @NotNull String name) throws IOException {
         byte[] contents = resources.readFile(FOLDER + name);

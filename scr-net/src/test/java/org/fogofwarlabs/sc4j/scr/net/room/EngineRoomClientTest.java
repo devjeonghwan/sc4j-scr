@@ -54,7 +54,7 @@ import java.util.function.BooleanSupplier;
  * shows the latency bars of the measured round trips, gives a guest the options and the turns per second of the joined room, handles booted and lost
  * players, joins the next room of a host after their game ended, fails a join the network cannot make with the rejected state, keeps a room
  * through a transient network error, ends a room, a ready room or a join whose network game fails or whose network is closed with the network
- * failure error, refuses a join of a room without a free slot, and takes the waiting times and map length of the room extension.
+ * failure error, refuses a join of a room without a free slot, and uses the waiting times and map length of the room extension.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
@@ -360,7 +360,7 @@ final class EngineRoomClientTest {
     }
 
     /**
-     * Checks that a client lists one room of a number of places for players.
+     * Checks whether a client lists one room of a number of places for players.
      */
     private static boolean isListedWithPlaces(@NotNull EngineRoomClient<?> client, int places) {
         List<FoundRoom<LinkParticipant>> rooms = Assertions.assertInstanceOf(BeaconLinkProvider.class, client.getNetwork()).getRooms();
@@ -812,6 +812,7 @@ final class EngineRoomClientTest {
                 for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                     if (hostRoom.getRecord(slot).getType() == LobbyTable.TYPE_OPEN) {
                         Assertions.assertTrue(hostRoom.setSlotState(slot, LobbyTable.SLOT_CLOSED));
+
                         openSlot = slot;
                     }
                 }

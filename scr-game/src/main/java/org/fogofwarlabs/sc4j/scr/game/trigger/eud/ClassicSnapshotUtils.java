@@ -186,7 +186,7 @@ public final class ClassicSnapshotUtils {
      *
      * @param writer   the writer of the snapshot
      * @param values   the values
-     * @param selected tells whether the value at an index is written
+     * @param selected returns whether the value at an index is written
      */
     private static void writeSelected(@NotNull StateSnapshotWriter writer, int @NotNull [] values, @NotNull IntPredicate selected) {
         int count = 0;

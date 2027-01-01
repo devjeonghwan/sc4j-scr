@@ -866,7 +866,7 @@ public final class GlueInterface implements AutoCloseable {
 
 
     /**
-     * Handles one window input event that the layer stack hands no dialog through {@link #routeInput}: a pointer event goes to the screen, a
+     * Handles one window input event that the layer stack routes to no dialog through {@link #routeInput}: a pointer event goes to the screen, a
      * key, a character or the wheel to the screen or popup that takes the keys ({@link #findKeyTarget}).
      *
      * @param event the event, pointer positions in framebuffer pixels
@@ -880,12 +880,12 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Handles one window input event that the layer stack hands an open dialog through {@link #routeInput}: the screen or popup whose dialog it
+     * Handles one window input event that the layer stack routes to an open dialog through {@link #routeInput}: the screen or popup whose dialog it
      * is takes it, the current screen for a dialog of the game's console; a left press presses the dialog's control under the pointer, and a
      * release releases the press the dialog holds.
      *
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialog      the dialog the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      */
     public void handleDialogInput(@NotNull InputEvent event, @NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
@@ -897,10 +897,10 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, through the screen or popup whose dialog it is
+     * Hovers the control under a pointer move in the dialog the layer stack routes the move to, through the screen or popup whose dialog it is
      * ({@link GlueScreen#hoverDialog}).
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      */
     public void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
@@ -912,13 +912,13 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Hands a window input event to a screen or popup: a button event goes on only for the left button and the right button's press, for the
+     * Passes a window input event to a screen or popup: a button event goes on only for the left button and the right button's press, for the
      * pages' context menus; a pointer event is turned into interface coordinates, and a pointer move and a left press keep the pointer
      * position.
      *
      * @param target      the screen or popup that takes the event
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the event to, or {@code null} for none
      * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
      */
     private void routeInput(@NotNull GlueScreen target, @NotNull InputEvent event, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {

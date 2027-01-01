@@ -1892,8 +1892,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the plugins of the running mod's game extensions ({@link ScrGamePluginSystem#getPlugins()}), none if no
-     *         extension created one and after the game closes
+     * @return the plugins of the running mod's game extensions ({@link ScrGamePluginSystem#getPlugins()}), none if no extension created one and after the game closes
      */
     public @NotNull ScrGamePlugins getGamePlugins() {
         return this.pluginSystem.getPlugins();
@@ -1945,7 +1944,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
     /**
      * Returns the plugins of the running mod's simulation extensions ({@link ScrSimulationPluginSystem#getPlugins()}), which the simulation
-     * routines report to and ask.
+     * routines report to and call.
      *
      * @return the plugins, or {@code null} if no extension created one and after the game closes
      */

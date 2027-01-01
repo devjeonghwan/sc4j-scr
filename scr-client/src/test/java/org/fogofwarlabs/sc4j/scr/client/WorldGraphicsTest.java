@@ -22,7 +22,7 @@ final class WorldGraphicsTest {
     private static final @NotNull String @NotNull [] CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
                                                                               "--data", "absent-data"};
 
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

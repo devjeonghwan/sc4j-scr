@@ -37,8 +37,7 @@ import java.util.function.ToIntFunction;
  * The plugin keeps the scenarios, map MPQ archives, replay sections and saved games its games were created with and the events, mod commands and
  * frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide, sets the recording's replay section in
  * its game, and allows a save and a replay as the recording says. It counts its frame starts and writes the count with the game snapshot while the
- * recording gives it a snapshot form. The extension also creates the pause rule of a live game and the saved-game
- * layout as the recording says.
+ * recording gives it a snapshot form. The extension also creates the pause rule of a live game and the saved-game layout as the recording says.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -265,7 +264,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
-         * Sets where the extension takes the pause rules it creates ({@link ScrSimulationExtension#createPauseRule}): one new rule per live game.
+         * Sets the source of the pause rules the extension creates ({@link ScrSimulationExtension#createPauseRule}): one new rule per live game.
          *
          * @param pauseRules the rule source, or {@code null} for the native rule
          */
@@ -318,6 +317,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         @Override
         public void onFrameStarted(int frame) {
             this.startedFrames++;
+
             this.recording.frames.add(frame);
 
             ToIntFunction<Game> probe = this.recording.frameProbe;
@@ -376,8 +376,8 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         /**
          * Returns whether the replay of the live game is recorded while this plugin runs it; a replay is recorded only when every plugin allows it
-         * ({@link Game#isReplayAllowed()}), so a plugin whose game a replay would not play back returns {@code false}. The SC:R mod asks when it
-         * writes the replay of a live game.
+         * ({@link Game#isReplayAllowed()}), so a plugin whose game a replay would not play back returns {@code false}. The SC:R mod calls the method
+         * when it writes the replay of a live game.
          *
          * @return {@code true} if the replay is recorded, {@code false} otherwise
          */

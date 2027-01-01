@@ -93,8 +93,8 @@ public final class NativePauseRule implements PauseRule {
     }
 
     /**
-     * Returns whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
-     * commands.
+     * Returns whether the game resumes by itself. The method is called once per executed turn step while a Pause command's pause is in effect, after
+     * the step's commands.
      *
      * @param state the game's pause view, counting the step
      * @return {@code false} always: only a Resume command resumes

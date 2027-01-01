@@ -230,13 +230,13 @@ public final class InputMethod {
     }
 
     /**
-     * Ends the composition shown in an edit text, whose characters stay as typed text; a composition of another edit text goes on.
+     * Ends the composition shown in an edit text, whose characters stay as typed text; a composition of another edit text continues.
      *
      * @param edit the edit text
      */
     public void endComposition(@NotNull EditText edit) {
         if (this.target == edit) {
-            this.resetComposition();
+            this.endComposition();
         }
     }
 
@@ -244,7 +244,12 @@ public final class InputMethod {
      * Ends the composition shown in any edit text, whose characters stay as typed text.
      */
     public void endComposition() {
-        this.resetComposition();
+        this.composing         = false;
+        this.compositionLength = 0;
+        this.caretMovedLeft    = 0;
+        this.clauseStart       = 0;
+        this.clauseEnd         = 0;
+        this.clauseCursor      = 0;
     }
 
     /**
@@ -256,7 +261,7 @@ public final class InputMethod {
      */
     private void replaceComposition(@NotNull EditText edit, @NotNull String text, @Nullable TextComposition composition) {
         if (this.target != edit) {
-            this.resetComposition();
+            this.endComposition();
 
             this.target = edit;
         }
@@ -264,17 +269,8 @@ public final class InputMethod {
         try {
             this.update(text, composition);
         } catch (RuntimeException exception) {
-            this.resetComposition();
+            this.endComposition();
         }
-    }
-
-    private void resetComposition() {
-        this.composing         = false;
-        this.compositionLength = 0;
-        this.caretMovedLeft    = 0;
-        this.clauseStart       = 0;
-        this.clauseEnd         = 0;
-        this.clauseCursor      = 0;
     }
 
     /**

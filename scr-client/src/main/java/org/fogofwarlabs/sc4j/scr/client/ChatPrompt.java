@@ -209,7 +209,7 @@ public final class ChatPrompt {
     }
 
     /**
-     * Tells whether the line holds a key: its last press or repeat went to the open line ({@link #pressKey}) and it was not released or pressed
+     * Returns whether the line holds a key: its last press or repeat went to the open line ({@link #pressKey}) and it was not released or pressed
      * again since ({@link #releaseKey}), also after the line closed. A scroll key the line holds does not scroll the map.
      *
      * @param key the key

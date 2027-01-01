@@ -57,7 +57,7 @@ final class ScrStatModifiersTest {
     private static final int POSITION_Y = 512;
 
     /**
-     * What the modifiers of the tests do: the range and the speed they add, and the maximum hit points they set, with eight fractional bits.
+     * The range and the speed that the modifiers of the tests add, and the maximum hit points they set, with eight fractional bits.
      */
     private static final int RANGE_BONUS = 64;
     private static final int SPEED_BONUS = 0x80;
@@ -217,6 +217,7 @@ final class ScrStatModifiersTest {
             int hitPoints = game.getUnitHealth().getMaximumHitPoints(vulture);
 
             changed[0] = vulture;
+
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 game.getUnitSpeed().recalculate(vulture, RunningGameScenario.INSTRUCTION_LIMIT);
                 game.getUnitSpeed().recalculate(other, RunningGameScenario.INSTRUCTION_LIMIT);

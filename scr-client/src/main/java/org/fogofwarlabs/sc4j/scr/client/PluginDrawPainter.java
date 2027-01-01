@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
@@ -281,6 +280,12 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
     /**
      * Fills the ring between two screen radii around a center with convex quadrilaterals, one per side of the polygon of the outer radius; an
      * inner radius {@code 0} fills the disc.
+     *
+     * @param x           the center x
+     * @param y           the center y
+     * @param innerRadius the inner radius in screen pixels
+     * @param outerRadius the outer radius in screen pixels
+     * @param color       the packed {@code 0xAARRGGBB} colour
      */
     private void drawRing(float x, float y, float innerRadius, float outerRadius, int color) {
         if (!(outerRadius > 0)) {

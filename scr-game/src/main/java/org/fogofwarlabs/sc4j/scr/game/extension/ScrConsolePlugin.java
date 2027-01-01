@@ -23,7 +23,7 @@ public interface ScrConsolePlugin extends ScrGamePlugin {
     /**
      * Returns whether the console covers no rows of the game screen, which makes the play view the whole game screen height: the selection box,
      * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
-     * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
+     * console receives no press. The client calls the method every frame; by default the play view is the whole height while the console is hidden
      * ({@link #isConsoleHidden}) or the plugin's placement hides the console art ({@link ScrConsolePlacement#isArtHidden}).
      *
      * @return {@code true} if the play view is the whole game screen height, {@code false} for the play view above the console

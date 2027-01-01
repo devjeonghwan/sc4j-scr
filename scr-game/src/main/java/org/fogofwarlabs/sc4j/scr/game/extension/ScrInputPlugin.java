@@ -77,8 +77,8 @@ public interface ScrInputPlugin extends ScrGamePlugin {
     }
 
     /**
-     * Returns whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves
-     * and the plugin's own moves ({@link LocalView#moveScreen}) still do. The client asks at every interface tick and at every input of the
+     * Returns whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves and
+     * the plugin's own moves ({@link LocalView#moveScreen}) still do. The client calls the method at every interface tick and at every input of the
      * kind, live and in replays; an input is blocked while any plugin of the game blocks it. The player's own scroll settings stay as they are.
      *
      * @param input the kind of camera input
@@ -89,11 +89,11 @@ public interface ScrInputPlugin extends ScrGamePlugin {
     }
 
     /**
-     * Returns whether the plugin takes key input while the triggers pause the game (the Pause Game action), when no game menu, dialog or chat box
-     * is open. The client asks at every such press and delivers it ({@link #onKeyInput}) to the plugins that take it, in extension order until
-     * one consumes it; it does not deliver the keys of the popup accelerators that stay with the client (the sound, music and graphics toggles,
-     * the window mode and the edit keys) nor the keys that open the chat box (Enter) and the game menu (F10). A press that no plugin consumes
-     * goes on to the popup accelerators. Its release goes to the same plugins.
+     * Returns whether the plugin takes key input while the triggers pause the game (the Pause Game action), when no game menu, dialog or chat box is
+     * open. The client calls the method at every such press and delivers the press ({@link #onKeyInput}) to the plugins that take it, in extension
+     * order until one consumes it; it does not deliver the keys of the popup accelerators that stay with the client (the sound, music and graphics
+     * toggles, the window mode and the edit keys) nor the keys that open the chat box (Enter) and the game menu (F10). A press that no plugin
+     * consumes goes on to the popup accelerators. Its release goes to the same plugins.
      *
      * @return {@code true} if the plugin takes key input while the triggers pause the game, {@code false} otherwise
      */
@@ -102,9 +102,9 @@ public interface ScrInputPlugin extends ScrGamePlugin {
     }
 
     /**
-     * Returns whether the client moves the pointer to the middle of the game screen when the triggers resume the game (the Unpause Game action).
-     * The client asks at every such resume; the pointer stays where it is while any plugin of the game returns {@code false}. The cursor and the
-     * accelerators the resume restores are the same either way.
+     * Returns whether the client moves the pointer to the middle of the game screen when the triggers resume the game (the Unpause Game action). The
+     * client calls the method at every such resume; the pointer stays where it is while any plugin of the game returns {@code false}. The cursor and
+     * the accelerators the resume restores are the same either way.
      *
      * @return {@code true} if the pointer moves to the middle of the game screen at the resume, {@code false} if it stays
      */

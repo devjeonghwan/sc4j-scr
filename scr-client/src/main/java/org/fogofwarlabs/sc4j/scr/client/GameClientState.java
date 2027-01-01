@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
-import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
@@ -78,7 +78,7 @@ final class GameClientState implements ClientState {
     private static final int VIEW_HALF_DIVISOR = 2;
 
     /**
-     * Converts the modifier mask of a window input event to the modifier mask game plugins see.
+     * Converts the modifier mask of a window input event to the modifier mask that the game's plugins receive.
      *
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
      * @return the held Shift, Control and Alt keys ({@link ScrInputModifiers} bits)
@@ -103,7 +103,7 @@ final class GameClientState implements ClientState {
 
     /**
      * @param button a window pointer button
-     * @return the button game plugins see, or {@code null} for a button they do not see
+     * @return the button that the game's plugins receive, or {@code null} for a button they do not receive
      */
     private static ScrMouseInput.@Nullable Button toPluginButton(@NotNull PointerButton button) {
         return switch (button) {
@@ -250,7 +250,7 @@ final class GameClientState implements ClientState {
 
     /**
      * Creates the input route of a game screen, the game interface's steps in this order: the keys and typed characters ({@link #onKeyEvent},
-     * {@link #onCharacterTyped}), the buttons the screen's HUD step hands to the HUD parts under the pointer, the cover of a game popup, the
+     * {@link #onCharacterTyped}), the buttons the screen's HUD step routes to the HUD parts under the pointer, the cover of a game popup, the
      * replay side bar and the console plate among them ({@link #handleConsoleStep}), and the map step ({@link #handleMapStep}). A step takes the
      * events it used; a pointer move only follows.
      *
@@ -294,7 +294,7 @@ final class GameClientState implements ClientState {
      * goes to the game's plugins ({@link #pressPluginKey}) and a key release ends a key they hold.
      *
      * @param event the event, pointer positions in framebuffer pixels
-     * @return {@code true} if a step took the event, so neither the layers nor the state's other steps see it, {@code false} otherwise
+     * @return {@code true} if a step took the event, so neither the layers nor the state's other steps receive it, {@code false} otherwise
      */
     @Override
     public boolean handleLeadingInput(@NotNull InputEvent event) {
@@ -316,11 +316,11 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles an input event the layer stack hands an open dialog: a left button goes to the dialog's control while the console takes input
+     * Handles an input event the layer stack routes to an open dialog: a left button goes to the dialog's control while the console takes input
      * ({@link #handleDialogButton}), and what the dialog does not take, and every other event, goes on through the game screen ({@link #onInput}).
      *
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialog      the dialog the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      */
     @Override
@@ -333,10 +333,10 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Hovers the control under a pointer move in the dialog the layer stack hands the move to while the console takes input, nothing while the
+     * Hovers the control under a pointer move in the dialog the layer stack routes the move to while the console takes input, nothing while the
      * pointer is outside the game view, and stores the hovered command card slot (statbtn controls {@code 1..9}) whose tooltip shows.
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      */
     @Override
@@ -379,7 +379,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Hands the key events to {@link #onKeyEvent} and the typed characters to {@link #onCharacterTyped}, the key step of the input route.
+     * Passes the key events to {@link #onKeyEvent} and the typed characters to {@link #onCharacterTyped}, the key step of the input route.
      *
      * @param event the event
      * @return {@code true} if the game interface used the key or the character, {@code false} otherwise
@@ -393,7 +393,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Hands the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
+     * Passes the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
      * parts take the buttons on them ({@link ScrHudLayer}), the cover of a game popup every button, the replay side bar a left button, the console
      * plate every button on the console art ({@link ScrConsolePlate}) while the play view ends at the console, also while the game's plugins hide
      * the console, and the minimap of the drawn console the buttons on its bitmap ({@link ClientGames#findMinimapGeometry}); the other buttons go on
@@ -429,7 +429,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Takes a pointer movement, a button or a wheel movement on the map, the map step of the input route: a pointer move follows the map pointer
+     * Handles a pointer movement, a button or a wheel movement on the map, the map step of the input route: a pointer move follows the map pointer
      * ({@link #moveMapPointer}), a button goes to the minimap and the map while the console is shown ({@link #handleInterfaceButton}), else
      * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement scrolls the messages or zooms ({@link #onScrolled}).
      *
@@ -487,7 +487,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles a window key press, repeat or release; the game's plugins saw a play key before ({@link #handleLeadingInput}). A release only ends
+     * Handles a window key press, repeat or release; the game's plugins receive a play key before ({@link #handleLeadingInput}). A release only ends
      * the chat line's hold of the key and is never used.
      *
      * @param event the key event
@@ -604,8 +604,10 @@ final class GameClientState implements ClientState {
             }
 
             case SPACE -> {
-                if (this.games.findViewJumps() != null) {
-                    this.games.findViewJumps().jumpToAlert();
+                ViewJumps jumps = this.games.findViewJumps();
+
+                if (jumps != null) {
+                    jumps.jumpToAlert();
                 }
 
                 yield true;
@@ -781,7 +783,7 @@ final class GameClientState implements ClientState {
      *
      * @param button    the button
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @return {@code true} if a plugin consumed the button's press, so the game does not see the release, {@code false} otherwise
+     * @return {@code true} if a plugin consumed the button's press, so the game does not receive the release, {@code false} otherwise
      */
     private boolean releasePluginButton(@NotNull PointerButton button, int modifiers) {
         ClientSession session = this.games.findSession();
@@ -942,7 +944,7 @@ final class GameClientState implements ClientState {
             return true;
         }
 
-        // A modal dialog that opened during the drag cancels it before the drag sees the event.
+        // A modal dialog that opened during the drag cancels it before the drag receives the event.
         if (this.capture.isCaptured()) {
             this.dialogLayers.update();
 
@@ -1020,7 +1022,7 @@ final class GameClientState implements ClientState {
 
     /**
      * Routes a mouse button that no dialog, game popup or HUD part took to the minimap and the map while the console is shown: the game's
-     * plugins see a press over the map view first, left presses select or target, right orders, middle keeps the camera drag.
+     * plugins receive a press over the map view first, left presses select or target, right orders, middle keeps the camera drag.
      *
      * @param button    the button
      * @param pressed   whether the button went down, else up
@@ -1029,7 +1031,6 @@ final class GameClientState implements ClientState {
      */
     private boolean handleInterfaceButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
         WorldInterface world = this.games.findWorldInterface();
-        ConsoleModel model = this.games.findConsoleModel();
 
         if (!this.games.isConsoleShown()) {
             return false;
@@ -1039,7 +1040,7 @@ final class GameClientState implements ClientState {
         int[] minimap = this.games.findMinimapGeometry(this.pointer.getX(), this.pointer.getY());
         boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
-        // The game's plugins see a press over the map view before the map interaction.
+        // The game's plugins receive a press over the map view before the map interaction.
         if (pressed && !onMinimap && this.pressPluginButton(button, modifiers)) {
             return true;
         }
@@ -1048,38 +1049,16 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ClientCamera camera = this.games.requireSession().getCamera();
-
-        // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
+        // The minimap drag takes the release of a press over the minimap (MinimapDrag).
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
-            if (this.games.isPopupOpen()) {
-                return true;
-            }
-
-            // Converts clamped minimap coordinates to map pixels.
-            int pointX = Math.clamp(minimap[ConsoleView.MINIMAP_LOCAL_X_INDEX], 0, minimap[ConsoleView.MINIMAP_WIDTH_INDEX] - 1) *
-                         minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
-            int pointY = Math.clamp(minimap[ConsoleView.MINIMAP_LOCAL_Y_INDEX], 0, minimap[ConsoleView.MINIMAP_HEIGHT_INDEX] - 1) *
-                         minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
-            boolean targeting = model != null && model.getMode().isTargeting();
-            boolean placing = world != null && world.getPlacementType() >= 0;
-            boolean alternateHeld = KeyModifier.ALT.isIn(modifiers);
-
-            if (button == PointerButton.LEFT && targeting && world != null) {
-                LOGGER.debug("UI MINIMAP TARGET: " + world.handleMinimapTarget(pointX, pointY, shift));
-            } else if (button == PointerButton.LEFT && alternateHeld && world != null && this.games.requireSession().isLive()) {
-                LOGGER.debug("UI MINIMAP PING: " + world.handleMinimapPing(pointX, pointY));
-            } else if (button == PointerButton.LEFT || targeting || placing) {
-                // A navigation press follows the pointer while the button is held.
-                this.capture.begin(this.minimapDrag);
-                this.followMinimap();
-            } else if (world != null) {
-                LOGGER.debug("UI MINIMAP ORDER: " + world.handleMinimapRightClick(pointX, pointY, shift));
+            if (!this.games.isPopupOpen()) {
+                this.pressMinimap(button, modifiers, minimap);
             }
 
             return true;
         }
 
+        ClientCamera camera = this.games.requireSession().getCamera();
         int mapX = camera.getMapPixelX(this.pointer.getX());
         int mapY = camera.getMapPixelY(this.pointer.getY());
 
@@ -1111,6 +1090,42 @@ final class GameClientState implements ClientState {
         }
 
         return false;
+    }
+
+    /**
+     * Runs a left or right press on the minimap: a left press targets while a command targets, pings in a live game while Alt is held and otherwise
+     * moves the camera, a right press moves the camera while a command targets or a building is placed and otherwise gives an order.
+     *
+     * @param button    the left or right button
+     * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
+     * @param minimap   the minimap geometry of the pointer ({@link ClientGames#findMinimapGeometry})
+     */
+    private void pressMinimap(@NotNull PointerButton button, int modifiers, int @NotNull [] minimap) {
+        WorldInterface world = this.games.findWorldInterface();
+        ConsoleModel model = this.games.findConsoleModel();
+
+        // Converts clamped minimap coordinates to map pixels.
+        int pointX = Math.clamp(minimap[ConsoleView.MINIMAP_LOCAL_X_INDEX], 0, minimap[ConsoleView.MINIMAP_WIDTH_INDEX] - 1) *
+                     minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
+        int pointY = Math.clamp(minimap[ConsoleView.MINIMAP_LOCAL_Y_INDEX], 0, minimap[ConsoleView.MINIMAP_HEIGHT_INDEX] - 1) *
+                     minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
+
+        boolean targeting = model != null && model.getMode().isTargeting();
+        boolean placing = world != null && world.getPlacementType() >= 0;
+        boolean shift = KeyModifier.SHIFT.isIn(modifiers);
+        boolean alternateHeld = KeyModifier.ALT.isIn(modifiers);
+
+        if (button == PointerButton.LEFT && targeting && world != null) {
+            LOGGER.debug("UI MINIMAP TARGET: " + world.handleMinimapTarget(pointX, pointY, shift));
+        } else if (button == PointerButton.LEFT && alternateHeld && world != null && this.games.requireSession().isLive()) {
+            LOGGER.debug("UI MINIMAP PING: " + world.handleMinimapPing(pointX, pointY));
+        } else if (button == PointerButton.LEFT || targeting || placing) {
+            // A navigation press follows the pointer while the button is held.
+            this.capture.begin(this.minimapDrag);
+            this.followMinimap();
+        } else if (world != null) {
+            LOGGER.debug("UI MINIMAP ORDER: " + world.handleMinimapRightClick(pointX, pointY, shift));
+        }
     }
 
     /**
@@ -1171,20 +1186,16 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Runs a left button on the dialog the layer stack hands it while the console takes input. A press inside the game view, or anywhere under a
-     * modal dialog, presses the dialog's control under the pointer ({@link ScrDialog#pressControl}); a command button marks its press, a status
-     * control, a cargo slot or a unit of the selection panel acts at once, and the portrait centers the view on the active unit. A release goes
-     * to the press the dialog holds ({@link ScrDialog#releaseControl}): a command button acts while its press is kept, and the released controls
-     * of the menu and minimap buttons, the alliance, Messaging and replay vision dialogs, the network wait dialog, the outcome box and the game
-     * menu act. A release on a dialog without a press is taken only under a modal dialog.
+     * Runs a left button on the dialog that the layer stack routes it to, while the console takes input. A press inside the game view, or anywhere
+     * under a modal dialog, presses the dialog ({@link #pressDialog}), and a release goes to the press the dialog holds ({@link #releaseDialog}). A
+     * release on a dialog without a press is taken only under a modal dialog.
      *
      * @param event       the left button event, its position in framebuffer pixels
-     * @param layer       the dialog the layer stack hands the event to
+     * @param layer       the dialog that the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      * @return {@code true} if the dialog took the event, {@code false} if the rest of the interface handles it
      */
     private boolean handleDialogButton(@NotNull InputEvent event, @NotNull ScrDialog layer, @NotNull InputEvent dialogEvent) {
-        WorldInterface world = this.games.findWorldInterface();
         ConsoleLayout layout = this.dialogLayers.findConsoleLayout();
 
         if (layout == null) {
@@ -1199,156 +1210,224 @@ final class GameClientState implements ClientState {
                 return false;
             }
 
-            ConsoleView view = this.games.requireConsoleView();
-            // Marks the dialog control under the pointer.
-            ScrControl pressedControl = layer.pressControl(dialogEvent);
-            ConsoleDialog console = this.dialogLayers.findConsoleDialog(layer);
-
-            if (pressedControl != null && console != null) {
-                if (console.getLayout() == layout.getCommandButtons()) {
-                    // A command button marks its press and acts on release.
-                    view.getHotkeyPress().pressMouse(this.games.requireConsoleModel().getCommandCard()::getPressCancellations,
-                                                     pressedControl.getId() - 1);
-                } else {
-                    int control = pressedControl.getId();
-                    DialogLayout dialog = console.getLayout();
-
-                    if (dialog == layout.getSelectionPanel()) {
-                        if (control <= CommandInput.EGG_ADDON_CONTROL) {
-                            // Status controls cancel pending unit operations.
-                            CommandInput commandInput = world.getCommandInput();
-                            CommandInput.Result status = commandInput.activateStatusControl(control, view.getStatusMode());
-
-                            LOGGER.debug("UI STATUS BUTTON: " + control + " " + status);
-
-                            return true;
-                        }
-
-                        Unit unit = view.getPanelControlUnit(control);
-
-                        if (unit == null) {
-                            return true;
-                        }
-
-                        if (control <= LAST_CARGO_CONTROL) {
-                            LOGGER.debug("UI UNLOAD: " + world.getCommandInput().unload(unit));
-
-                            return true;
-                        }
-
-                        boolean controlHeld = this.client.isKeyDown(Key.LEFT_CONTROL) || this.client.isKeyDown(Key.RIGHT_CONTROL);
-                        boolean alternateHeld = this.client.isKeyDown(Key.LEFT_ALT) || this.client.isKeyDown(Key.RIGHT_ALT);
-
-                        CommandInput.Result selection = world.selectFromPanel(unit, view.getPanelUnits(),
-                                                                              queued, controlHeld, alternateHeld);
-
-                        LOGGER.debug("UI PANEL SELECT: " + selection);
-                    } else if (dialog == layout.getPortrait() && !this.games.isReplayControls() && this.games.findConsoleModel() != null &&
-                               !this.games.requirePresenter().isTransmissionShown()) {
-                        world.centerOnActiveUnit();
-                    }
-                }
-            }
+            this.pressDialog(layer, dialogEvent, layout, queued);
 
             return true;
         }
 
-        // Applies released dialog controls: the dialog holding the press releases it.
-        boolean released = layer.hasPressedWidget();
-        ScrControl releasedControl = released ? layer.releaseControl(dialogEvent) : null;
-        ConsoleDialog releasedConsole = released ? this.dialogLayers.findConsoleDialog(layer) : null;
+        if (!layer.hasPressedWidget()) {
+            return modal;
+        }
 
-        if (releasedConsole != null && releasedConsole.getLayout() == layout.getCommandButtons()) {
-            // A command action requires a retained press and the pointer over its control; Shift is read on release.
+        this.releaseDialog(layer, dialogEvent, layout, queued);
+
+        return true;
+    }
+
+    /**
+     * Presses the control of a dialog under the pointer ({@link ScrDialog#pressControl}). A command button marks its press, a control of the
+     * selection panel acts at once ({@link #pressSelectionPanel}), and the portrait centers the view on the active unit.
+     *
+     * @param layer       the dialog
+     * @param dialogEvent the button press in the dialog's space
+     * @param layout      the console layout
+     * @param queued      whether Shift is held
+     */
+    private void pressDialog(@NotNull ScrDialog layer, @NotNull InputEvent dialogEvent, @NotNull ConsoleLayout layout, boolean queued) {
+        ScrControl control = layer.pressControl(dialogEvent);
+        ConsoleDialog console = this.dialogLayers.findConsoleDialog(layer);
+
+        if (control == null || console == null) {
+            return;
+        }
+
+        if (console.getLayout() == layout.getCommandButtons()) {
+            // A command button marks its press and acts on release.
             HotkeyPress press = this.games.requireConsoleView().getHotkeyPress();
 
-            if (releasedControl != null &&
-                press.isMousePressKept(this.games.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
-                int slot = releasedControl.getId() - 1;
-                boolean ran = world.getCommandButtons().pressButton(slot, queued);
+            press.pressMouse(this.games.requireConsoleModel().getCommandCard()::getPressCancellations, control.getId() - 1);
+        } else if (console.getLayout() == layout.getSelectionPanel()) {
+            this.pressSelectionPanel(control.getId(), queued);
+        } else if (console.getLayout() == layout.getPortrait() && !this.games.isReplayControls() && this.games.findConsoleModel() != null &&
+                   !this.games.requirePresenter().isTransmissionShown()) {
+            this.games.requireWorldInterface().centerOnActiveUnit();
+        }
+    }
 
-                LOGGER.debug("UI BUTTON: slot " + releasedControl.getId() + (ran ? " ran" : " ignored"));
+    /**
+     * Runs a pressed control of the selection panel: a status control cancels the pending operation of the unit, a cargo slot unloads its unit,
+     * and a unit of the group changes the selection.
+     *
+     * @param control the control ID
+     * @param queued  whether Shift is held
+     */
+    private void pressSelectionPanel(int control, boolean queued) {
+        WorldInterface world = this.games.requireWorldInterface();
+        ConsoleView view = this.games.requireConsoleView();
+
+        if (control <= CommandInput.EGG_ADDON_CONTROL) {
+            CommandInput.Result status = world.getCommandInput().activateStatusControl(control, view.getStatusMode());
+
+            LOGGER.debug("UI STATUS BUTTON: " + control + " " + status);
+
+            return;
+        }
+
+        Unit unit = view.getPanelControlUnit(control);
+
+        if (unit == null) {
+            return;
+        }
+
+        if (control <= LAST_CARGO_CONTROL) {
+            LOGGER.debug("UI UNLOAD: " + world.getCommandInput().unload(unit));
+
+            return;
+        }
+
+        boolean controlHeld = this.client.isKeyDown(Key.LEFT_CONTROL) || this.client.isKeyDown(Key.RIGHT_CONTROL);
+        boolean alternateHeld = this.client.isKeyDown(Key.LEFT_ALT) || this.client.isKeyDown(Key.RIGHT_ALT);
+        CommandInput.Result selection = world.selectFromPanel(unit, view.getPanelUnits(), queued, controlHeld, alternateHeld);
+
+        LOGGER.debug("UI PANEL SELECT: " + selection);
+    }
+
+    /**
+     * Releases the press that a dialog holds ({@link ScrDialog#releaseControl}) and runs the released control: a command button, a button of the
+     * console, a control of the alliance, Messaging and replay vision dialogs, of the network wait dialog, of the outcome box or of the game menu.
+     *
+     * @param layer       the dialog
+     * @param dialogEvent the button release in the dialog's space
+     * @param layout      the console layout
+     * @param queued      whether Shift is held
+     */
+    private void releaseDialog(@NotNull ScrDialog layer, @NotNull InputEvent dialogEvent, @NotNull ConsoleLayout layout, boolean queued) {
+        ScrControl control = layer.releaseControl(dialogEvent);
+        ConsoleDialog console = this.dialogLayers.findConsoleDialog(layer);
+
+        if (console != null && console.getLayout() == layout.getCommandButtons()) {
+            this.releaseCommandButton(control, queued);
+
+            return;
+        }
+
+        if (control == null) {
+            return;
+        }
+
+        if (console != null) {
+            this.releaseConsoleButton(console, control.getId(), layout);
+
+            return;
+        }
+
+        if (this.releasePlayerDialog(layer, control.getId())) {
+            return;
+        }
+
+        GameMenus menus = this.games.findMenus();
+
+        if (menus != null && layer == menus.findWaitDialog()) {
+            menus.pressWaitDialog(control.getId());
+        } else if (menus != null) {
+            menus.press(control.getId());
+        }
+    }
+
+    /**
+     * Ends the marked press of a command button and runs the button if its press is kept and the pointer is over it.
+     *
+     * @param control the released command button, or {@code null} if the pointer left it
+     * @param queued  whether Shift is held at the release
+     */
+    private void releaseCommandButton(@Nullable ScrControl control, boolean queued) {
+        HotkeyPress press = this.games.requireConsoleView().getHotkeyPress();
+
+        if (control != null &&
+            press.isMousePressKept(this.games.requireConsoleModel().getCommandCard()::getPressCancellations, control.getId() - 1)) {
+            boolean ran = this.games.requireWorldInterface().getCommandButtons().pressButton(control.getId() - 1, queued);
+
+            LOGGER.debug("UI BUTTON: slot " + control.getId() + (ran ? " ran" : " ignored"));
+        }
+
+        press.releaseMouse();
+    }
+
+    /**
+     * Runs a released button of the console: the menu button or a button of the minimap.
+     *
+     * @param console the console dialog of the button
+     * @param control the control ID
+     * @param layout  the console layout
+     */
+    private void releaseConsoleButton(@NotNull ConsoleDialog console, int control, @NotNull ConsoleLayout layout) {
+        if (console.getLayout() == layout.getMenu()) {
+            GameMenus menus = this.games.findMenus();
+
+            if (control == CONSOLE_MENU_BUTTON && menus != null) {
+                menus.toggle();
+            }
+        } else if (console.getLayout() == layout.getMinimap()) {
+            if (control == MINIMAP_TERRAIN_BUTTON) {
+                this.games.requireConsoleView().toggleMinimapTerrain();
+            } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.games.isReplayControls()) {
+                this.playerDialogs.openAlliances();
+            } else if (control == MINIMAP_MESSAGE_BUTTON) {
+                this.playerDialogs.openMessaging();
+            }
+        }
+    }
+
+    /**
+     * Runs a released control of the alliance, Messaging or replay vision dialog. A dialog asset that cannot be loaded shows a warning.
+     *
+     * @param layer   the dialog of the control
+     * @param control the control ID
+     * @return {@code true} if the dialog is one of the three or an asset could not be loaded, {@code false} for another dialog
+     */
+    private boolean releasePlayerDialog(@NotNull ScrDialog layer, int control) {
+        ConsoleView view = this.games.requireConsoleView();
+
+        try {
+            if (layer == view.getAllianceLayer()) {
+                if (view.activateAllianceControl(control)) {
+                    AllianceDialog alliance = view.getAllianceDialog();
+
+                    this.games.requireWorldInterface().submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
+                    LOGGER.debug("UI ALLIANCE: " + Integer.toHexString(alliance.getPackedAlliances()) + " vision " +
+                                 Integer.toHexString(alliance.getVision()));
+                }
+
+                return true;
             }
 
-            press.releaseMouse();
+            if (layer == view.getMessagingLayer()) {
+                int recipient = view.activateMessagingControl(control);
+
+                if (recipient >= 0 && this.games.isLoaded()) {
+                    this.games.requireSession().getChat().setRecipient(recipient);
+                }
+
+                return true;
+            }
+
+            if (layer == view.getVisionLayer()) {
+                if (view.activateVisionControl(control) && this.games.isLoaded()) {
+                    LocalVision replayVision = this.games.requireSession().getView().getLocalVision();
+
+                    LOGGER.debug("UI VISION: mask " + Integer.toHexString(replayVision.getReplayMask()) + " revealed " +
+                                 replayVision.isRevealed());
+                }
+
+                return true;
+            }
+        } catch (IOException exception) {
+            this.warnings.show(GameDialogLayers.WARNING_PREFIX + exception.getMessage());
 
             return true;
         }
 
-        if (released) {
-            if (releasedControl != null) {
-                int control = releasedControl.getId();
-
-                GameMenus menus = this.games.findMenus();
-
-                if (releasedConsole != null) {
-                    if (releasedConsole.getLayout() == layout.getMenu()) {
-                        if (control == CONSOLE_MENU_BUTTON && menus != null) {
-                            menus.toggle();
-                        }
-                    } else if (releasedConsole.getLayout() == layout.getMinimap()) {
-                        if (control == MINIMAP_TERRAIN_BUTTON) {
-                            this.games.requireConsoleView().toggleMinimapTerrain();
-                        } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.games.isReplayControls()) {
-                            this.playerDialogs.openAlliances();
-                        } else if (control == MINIMAP_MESSAGE_BUTTON) {
-                            this.playerDialogs.openMessaging();
-                        }
-                    }
-
-                    return true;
-                }
-
-                try {
-                    if (layer == this.games.requireConsoleView().getAllianceLayer()) {
-                        if (this.games.requireConsoleView().activateAllianceControl(control) && world != null) {
-                            AllianceDialog alliance = this.games.requireConsoleView().getAllianceDialog();
-
-                            world.submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
-                            LOGGER.debug("UI ALLIANCE: " + Integer.toHexString(alliance.getPackedAlliances()) + " vision " +
-                                         Integer.toHexString(alliance.getVision()));
-                        }
-
-                        return true;
-                    }
-
-                    if (layer == this.games.requireConsoleView().getMessagingLayer()) {
-                        int recipient = this.games.requireConsoleView().activateMessagingControl(control);
-
-                        if (recipient >= 0 && this.games.isLoaded()) {
-                            this.games.requireSession().getChat().setRecipient(recipient);
-                        }
-
-                        return true;
-                    }
-
-                    if (layer == this.games.requireConsoleView().getVisionLayer()) {
-                        if (this.games.requireConsoleView().activateVisionControl(control) && this.games.isLoaded()) {
-                            LocalVision replayVision = this.games.requireSession().getView().getLocalVision();
-
-                            LOGGER.debug("UI VISION: mask " + Integer.toHexString(replayVision.getReplayMask()) + " revealed " +
-                                         replayVision.isRevealed());
-                        }
-
-                        return true;
-                    }
-                } catch (IOException exception) {
-                    this.warnings.show(GameDialogLayers.WARNING_PREFIX + exception.getMessage());
-
-                    return true;
-                }
-
-                if (menus != null && layer == menus.findWaitDialog()) {
-                    menus.pressWaitDialog(control);
-                } else if (menus != null) {
-                    menus.press(control);
-                }
-            }
-
-            return true;
-        }
-
-        return modal;
+        return false;
     }
 
     /**

@@ -108,11 +108,11 @@ final class ScrTriggerPluginTest {
         } while (context.getCycleCountdown() != ScrTriggerContext.CYCLE_COUNTDOWN_RELOAD);
     }
 
-    private static @NotNull String trigger(int player, int triggerIndex) {
+    private static @NotNull String formatTrigger(int player, int triggerIndex) {
         return RecordingTriggerPlugin.formatTrigger(player, triggerIndex, 0);
     }
 
-    private static @NotNull String action(int actionIndex, int actionType) {
+    private static @NotNull String formatAction(int actionIndex, int actionType) {
         return RecordingTriggerPlugin.formatAction(actionIndex, actionType);
     }
 
@@ -147,20 +147,20 @@ final class ScrTriggerPluginTest {
 
         runPass(context);
 
-        Assertions.assertEquals(List.of(trigger(FIRST_PLAYER, 0),
-                                        action(0, TriggerActionIds.SET_RESOURCES), action(2, UNHANDLED_ACTION), action(3, TriggerActionIds.PRESERVE_TRIGGER),
-                                        trigger(FIRST_PLAYER, 1),
-                                        trigger(FIRST_PLAYER, 2), action(0, TriggerActionIds.SET_SWITCH),
-                                        trigger(SECOND_PLAYER, 0), action(0, TriggerActionIds.PRESERVE_TRIGGER)),
+        Assertions.assertEquals(List.of(formatTrigger(FIRST_PLAYER, 0),
+                                        formatAction(0, TriggerActionIds.SET_RESOURCES), formatAction(2, UNHANDLED_ACTION), formatAction(3, TriggerActionIds.PRESERVE_TRIGGER),
+                                        formatTrigger(FIRST_PLAYER, 1),
+                                        formatTrigger(FIRST_PLAYER, 2), formatAction(0, TriggerActionIds.SET_SWITCH),
+                                        formatTrigger(SECOND_PLAYER, 0), formatAction(0, TriggerActionIds.PRESERVE_TRIGGER)),
                                 plugin.takeCalls());
 
         runPass(context);
 
-        Assertions.assertEquals(List.of(trigger(FIRST_PLAYER, 0),
-                                        action(0, TriggerActionIds.SET_RESOURCES), action(2, UNHANDLED_ACTION), action(3, TriggerActionIds.PRESERVE_TRIGGER),
-                                        trigger(FIRST_PLAYER, 1),
-                                        trigger(FIRST_PLAYER, 2),
-                                        trigger(SECOND_PLAYER, 0), action(0, TriggerActionIds.PRESERVE_TRIGGER)),
+        Assertions.assertEquals(List.of(formatTrigger(FIRST_PLAYER, 0),
+                                        formatAction(0, TriggerActionIds.SET_RESOURCES), formatAction(2, UNHANDLED_ACTION), formatAction(3, TriggerActionIds.PRESERVE_TRIGGER),
+                                        formatTrigger(FIRST_PLAYER, 1),
+                                        formatTrigger(FIRST_PLAYER, 2),
+                                        formatTrigger(SECOND_PLAYER, 0), formatAction(0, TriggerActionIds.PRESERVE_TRIGGER)),
                                 plugin.takeCalls(),
                                 "the trigger that ran once is disabled and still reached");
     }
@@ -198,17 +198,17 @@ final class ScrTriggerPluginTest {
         runPass(context);
 
         Assertions.assertTrue(context.isWaiting(FIRST_PLAYER));
-        Assertions.assertEquals(List.of(trigger(FIRST_PLAYER, 0), action(0, TriggerActionIds.SET_SWITCH)), plugin.takeCalls());
+        Assertions.assertEquals(List.of(formatTrigger(FIRST_PLAYER, 0), formatAction(0, TriggerActionIds.SET_SWITCH)), plugin.takeCalls());
 
         runPass(context);
 
         Assertions.assertFalse(context.isWaiting(FIRST_PLAYER));
-        Assertions.assertEquals(List.of(trigger(FIRST_PLAYER, 0), action(1, TriggerActionIds.WAIT), action(2, TriggerActionIds.SET_RESOURCES)),
+        Assertions.assertEquals(List.of(formatTrigger(FIRST_PLAYER, 0), formatAction(1, TriggerActionIds.WAIT), formatAction(2, TriggerActionIds.SET_RESOURCES)),
                                 plugin.takeCalls());
 
         runPass(context);
 
-        Assertions.assertEquals(List.of(trigger(FIRST_PLAYER, 0)), plugin.takeCalls());
+        Assertions.assertEquals(List.of(formatTrigger(FIRST_PLAYER, 0)), plugin.takeCalls());
     }
 
     /**
@@ -255,10 +255,10 @@ final class ScrTriggerPluginTest {
         runPass(context);
 
         Assertions.assertEquals(2, stringSection.readDword(RESULT));
-        Assertions.assertEquals(List.of(RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 0, nodeAddress), action(0, TriggerActionIds.SET_DEATHS),
-                                        RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 1, firstAddress), action(0, TriggerActionIds.SET_DEATHS),
+        Assertions.assertEquals(List.of(RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 0, nodeAddress), formatAction(0, TriggerActionIds.SET_DEATHS),
+                                        RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 1, firstAddress), formatAction(0, TriggerActionIds.SET_DEATHS),
                                         RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 2, secondAddress),
-                                        action(0, TriggerActionIds.SET_DEATHS), action(2, UNHANDLED_ACTION), action(3, TriggerActionIds.PRESERVE_TRIGGER)),
+                                        formatAction(0, TriggerActionIds.SET_DEATHS), formatAction(2, UNHANDLED_ACTION), formatAction(3, TriggerActionIds.PRESERVE_TRIGGER)),
                                 plugin.takeCalls());
 
         // The next pass finds the records at the positions of the last one.
@@ -267,7 +267,7 @@ final class ScrTriggerPluginTest {
         Assertions.assertEquals(List.of(RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 0, nodeAddress),
                                         RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 1, firstAddress),
                                         RecordingTriggerPlugin.formatTrigger(FIRST_PLAYER, 2, secondAddress),
-                                        action(0, TriggerActionIds.SET_DEATHS), action(2, UNHANDLED_ACTION), action(3, TriggerActionIds.PRESERVE_TRIGGER)),
+                                        formatAction(0, TriggerActionIds.SET_DEATHS), formatAction(2, UNHANDLED_ACTION), formatAction(3, TriggerActionIds.PRESERVE_TRIGGER)),
                                 plugin.takeCalls());
     }
 }

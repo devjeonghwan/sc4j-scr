@@ -86,8 +86,8 @@ public interface ScrSimulationPlugin {
     /**
      * Returns whether the game can be saved while this plugin runs it; a game is saved only when every plugin allows it
      * ({@link Game#isSaveAllowed()}), so a plugin whose state a saved game would lose returns {@code false}. A plugin's state can go into a saved
-     * game through the parts a saved-game layout adds ({@link SaveLayout#createModParts}). The SC:R mod asks when it offers a save, when it sends
-     * a save command, when it writes a saved game and when it loads one ({@link SaveGameUtils#read}).
+     * game through the parts a saved-game layout adds ({@link SaveLayout#createModParts}). The SC:R mod calls the method when it offers a save, when
+     * it sends a save command, when it writes a saved game and when it loads one ({@link SaveGameUtils#read}).
      *
      * @return {@code true} if the game can be saved, {@code false} otherwise
      */
@@ -97,8 +97,8 @@ public interface ScrSimulationPlugin {
 
     /**
      * Returns whether the replay of the live game is recorded while this plugin runs it; a replay is recorded only when every plugin allows it
-     * ({@link Game#isReplayAllowed()}), so a plugin whose game a replay would not play back returns {@code false}. The SC:R mod asks when it
-     * writes the replay of a live game.
+     * ({@link Game#isReplayAllowed()}), so a plugin whose game a replay would not play back returns {@code false}. The SC:R mod calls the method when
+     * it writes the replay of a live game.
      *
      * @return {@code true} if the replay is recorded, {@code false} otherwise
      */

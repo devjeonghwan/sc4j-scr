@@ -92,17 +92,17 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private static final int NO_MODIFIERS = 0;
 
     /**
-     * Hands the glue the input the client's layer stack hands an open dialog, as the client's dialog input procedure does: the pending event
+     * Passes the glue the input the client's layer stack routes to an open dialog, as the client's dialog input procedure does: the pending event
      * goes to the glue with the dialog, and a pointer move hovers the dialog's control.
      */
     private final class GlueDialogInput implements ScrDialog.InputProcedure {
         /**
-         * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+         * Handles an input event the layer stack routes to a dialog: a pointer, key or character event, a wheel movement, dropped files no control
          * takes, or the composition of the input method while the client's own text route takes text.
          * <p>
          * Leaves a composition to what lies under the dialog and takes every other event.
          *
-         * @param dialog the dialog the stack hands the event to
+         * @param dialog the dialog the stack routes the event to
          * @param event  the event, pointer positions in the dialog's space
          * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
          */
@@ -143,7 +143,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
         /**
          * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
-         * input method compose text and hands the composition to the procedure.
+         * input method compose text and passes the composition to the procedure.
          *
          * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
          */

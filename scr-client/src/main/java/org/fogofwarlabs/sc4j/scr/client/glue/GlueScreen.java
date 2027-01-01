@@ -138,9 +138,12 @@ public abstract class GlueScreen {
     private static final int FLIC_BUTTON_TIMER = 0x48;
     private static final int MOUSE_OVER_INTERVAL_MILLISECONDS = 200;
     /**
-     * The alpha of the dim behind a popup, and the alpha bits of a packed colour.
+     * The alpha of the dim behind a popup.
      */
     private static final int POPUP_DIM_ALPHA = 0x96;
+    /**
+     * The mask of the alpha bits of a packed colour.
+     */
     private static final int ALPHA_MASK = 0xFF;
 
     private static final @NotNull String ANCHOR_TOP_RIGHT_FLAG = "RC_ANCHOR_TOPRIGHT";
@@ -1716,15 +1719,15 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Handles one input event the glue hands to this screen or popup ({@link GlueInterface#handleInput}, {@link GlueInterface#handleDialogInput},
+     * Handles one input event the glue passes to this screen or popup ({@link GlueInterface#handleInput}, {@link GlueInterface#handleDialogInput},
      * pointer positions in interface coordinates). A key press or repeat runs the edit operation of the focused edit control
      * ({@link TextEditOperation}: Ctrl+A, X, C, V, Z, Ctrl+Shift+Z) or types a glue key ({@link #toGlueKey}); a key release releases a glue
      * key; a character is typed; pointer movements, left presses and releases and the wheel go to the dialog; a right press goes to
-     * {@link #onContextPressed}. A left press presses the control of the dialog the layer stack hands the event to, and a release releases the
+     * {@link #onContextPressed}. A left press presses the control of the dialog the layer stack routes the event to, and a release releases the
      * press that dialog holds; without a dialog no control is pressed or released.
      *
      * @param event       the event
-     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the event to, or {@code null} for none
      * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
      * @return {@code true}: the glue uses every event
      * @throws IllegalStateException if the screen is not open
@@ -1863,10 +1866,10 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, including disabled controls, while the screen's
+     * Hovers the control under a pointer move in the dialog the layer stack routes the move to, including disabled controls, while the screen's
      * controls take input; an open combo box keeps the hover. Entering a flic button plays the mouse-over sound.
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      * @throws IllegalStateException if the screen is not open
      */
@@ -1922,7 +1925,7 @@ public abstract class GlueScreen {
      * @param x           the interface x
      * @param y           the interface y
      * @param doublePress whether the press is a double press
-     * @param dialog      the dialog the layer stack hands the press to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the press to, or {@code null} for none
      * @param dialogEvent the press in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */
@@ -2079,7 +2082,7 @@ public abstract class GlueScreen {
      *
      * @param x           the interface x
      * @param y           the interface y
-     * @param dialog      the dialog the layer stack hands the release to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the release to, or {@code null} for none
      * @param dialogEvent the release in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */

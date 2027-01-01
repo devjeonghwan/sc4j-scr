@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * A game plugin that replaces how the terrain of its game is drawn: the pictures of the megatiles in the SD and in the HD graphics, and the
  * brightness of the explored tiles that are not visible. The tiles, the flags and the vision of the simulation stay the same.
  * <p>
- * Several extensions: each question goes to the plugins in extension order until one has an answer.
+ * Several extensions: each method is called on the plugins in extension order until one returns an answer.
  */
 public interface ScrTerrainPlugin extends ScrGamePlugin {
     /**

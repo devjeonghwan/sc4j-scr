@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * Verifies the SC:R dialog runtime on the engine dialog: button activation on release, cancelled presses, check box toggles, the native hit
- * tests, attached widgets, the procedure painter of the plain controls and the input the layer stack hands the dialog's input procedure.
+ * tests, attached widgets, the procedure painter of the plain controls and the input the layer stack routes to the dialog's input procedure.
  */
 final class ScrDialogTest {
     private static final int BUTTON = 1;
@@ -59,7 +59,7 @@ final class ScrDialogTest {
     private static final @NotNull String HANGUL_SYLLABLE = "한";
 
     /**
-     * Records the types of the events a dialog hands its input procedure, the moves of a held press apart, and the dialogs that handed them, and
+     * Records the types of the events a dialog passes to its input procedure, the moves of a held press apart, and the dialogs that passed them, and
      * takes them all; its text route takes text while set so.
      */
     private static final class RecordingProcedure implements ScrDialog.InputProcedure {
@@ -301,7 +301,7 @@ final class ScrDialogTest {
 
         Assertions.assertTrue(stack.handleInput(press));
         Assertions.assertEquals(List.of(InputEvent.Type.BUTTON_PRESSED), procedure.getTypes());
-        Assertions.assertEquals(List.of(dialog), procedure.getDialogs(), "the stack hands the procedure the dialog");
+        Assertions.assertEquals(List.of(dialog), procedure.getDialogs(), "the procedure receives the dialog");
         Assertions.assertFalse(dialog.hasPressedWidget(), "the procedure presses the control, not the layer");
     }
 

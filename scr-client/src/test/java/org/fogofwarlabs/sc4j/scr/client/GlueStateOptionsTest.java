@@ -47,7 +47,7 @@ final class GlueStateOptionsTest {
         }
     }
 
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

@@ -115,7 +115,10 @@ final class ClientContextSource implements AutoCloseable {
     }
 
     /**
-     * @return the client resources, opened on first use
+     * Returns the client resources. The first call opens them, binds the volume of the sound effects and enqueues the loads of the text tables and
+     * the client data.
+     *
+     * @return the client resources
      * @throws IOException if the data directory holds no data pack, or the storage, the interface renderer or the fonts cannot be loaded
      */
     @NotNull ClientContext require() throws IOException {

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 /**
- * Verifies which game waits for its load after the start of a run, a request of the menus, a dropped file and a restart.
+ * Verifies which game is pending after the start of a run, a request of the menus, a dropped file and a restart.
  */
 final class GameRequestsTest {
     private static final @NotNull String PLAYER_NAME = "Tester";
@@ -30,7 +30,7 @@ final class GameRequestsTest {
         return LocalFile.of(Path.of(name).toAbsolutePath());
     }
 
-    private ScrClientScenario scenario;
+    private @NotNull ScrClientScenario scenario;
 
     @BeforeEach
     void openScenario(@TempDir @NotNull Path directory) throws Exception {

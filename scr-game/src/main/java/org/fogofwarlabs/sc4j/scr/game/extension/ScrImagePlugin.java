@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * A game plugin that replaces what the sprite images of its game draw: the SD and the HD graphics, the image type whose installed graphics are drawn,
  * the frame and the draw function. The images of the simulation stay the same.
  * <p>
- * Several extensions: each question goes to the plugins in extension order until one has an answer.
+ * Several extensions: each method is called on the plugins in extension order until one returns an answer.
  */
 public interface ScrImagePlugin extends ScrGamePlugin {
     /**

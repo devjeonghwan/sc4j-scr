@@ -132,10 +132,9 @@ public final class TextGivingClientExtension implements ScrClientExtension, ScrS
 
 
     /**
-     * Finds a keyed text of the mod in a language, such as the text of a control that a dialog overlay of the mod adds
-     * ({@link ScrDialogImportUtils}) and names by its key
-     * ({@link ScrDialogControlUtils#getModTextKey}). The client asks for a key that its
-     * installed keyed text tables lack, each time it shows the text; the extensions are asked in extension order until one has the text.
+     * Finds a keyed text of the mod in a language, such as the text of a control that a dialog overlay of the mod adds ({@link ScrDialogImportUtils})
+     * and names by its key ({@link ScrDialogControlUtils#getModTextKey}). The client requests a key that its installed keyed text tables lack, each
+     * time it shows the text; the method is called on the extensions in extension order until one returns a text.
      * <p>
      * A text whose first character is its hotkey marks the hotkey's letter with the code {@code 0x04}, as the installed page strings do
      * ({@code l<04>L<01>eave}); a text without the mark has no hotkey.
@@ -159,7 +158,7 @@ public final class TextGivingClientExtension implements ScrClientExtension, ScrS
      * Registers slash commands of the mod behind the client's own, once, when the client starts. A command runs on the thread that runs and
      * draws the game, in the glue screens as well, where no game runs.
      * <p>
-     * Registers {@link #COMMAND_NAME}, which tells whether a game runs.
+     * Registers {@link #COMMAND_NAME}, which reports whether a game runs.
      *
      * @param registry    the slash commands of the client
      * @param localClient supplies the local client of the running game, live or a replay, or {@code null} while none runs

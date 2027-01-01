@@ -30,7 +30,7 @@ final class WindowPointer implements CameraPanDrag.Pointer {
      * Creates a {@link WindowPointer} instance at {@code 0, 0} without a reported position.
      *
      * @param options       the options of the run
-     * @param inputScripted returns {@code true} if an input script feeds the client's input
+     * @param inputScripted returns {@code true} if an input script supplies the client's input
      * @param clipAllowed   returns {@code true} if the client may confine and move the pointer of a window with the input focus
      *                      ({@link SceneClient#canClipPointer()})
      */
@@ -63,7 +63,7 @@ final class WindowPointer implements CameraPanDrag.Pointer {
     }
 
     /**
-     * @return {@code true} if an input script or a control gives the input, whatever the pointer and focus of the window, {@code false} otherwise
+     * @return {@code true} if an input script or a control supplies the input, whatever the pointer and focus of the window, {@code false} otherwise
      */
     boolean isInputDriven() {
         return this.inputScripted.getAsBoolean() || this.controlled;
@@ -94,6 +94,7 @@ final class WindowPointer implements CameraPanDrag.Pointer {
         this.y     = y;
         this.known = true;
     }
+
 
     /**
      * Tests whether the position lies in an area at {@code 0, 0}.

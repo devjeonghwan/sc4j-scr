@@ -18,8 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Defines AI clocks, route caches, player memory, regions and unit AI state. The record addresses are offsets from the
- * module base.
+ * Defines AI clocks, route caches, player memory, regions and unit AI state. The record addresses are offsets from the module base.
  */
 public final class AiSampleDefinition extends SampleDefinition<AiSample> {
     private static final int SAMPLE_ID = 12;

@@ -42,9 +42,9 @@ import java.util.Map;
  * ({@link #getInputState}) and renders its frame with the client's own passes straight into the window's target ({@link #findFrameRenderer}).
  * <p>
  * Each glue screen is a scene of its own ({@link GlueScene}); the game, or the client while no glue screen shows, is the game scene
- * ({@link GameScene}). A scene queues what it loads as it is prepared ({@link #prepare}): a loading scene covers it while a waiting game loads
+ * ({@link GameScene}). A scene queues what it loads as it is prepared ({@link #prepare}): a loading scene covers it while the pending game loads
  * ({@link GameLoadingScene}) and while the client's loading runs ({@link LoadingScene}). A scene that makes another scene current within its pass
- * hands the rest of the pass over to it ({@link #handOver}). The scenes share one SC:R client, which opens with the first scene and ends with the
+ * runs the rest of the pass in it ({@link #handOver}). The scenes share one SC:R client, which opens with the first scene and ends with the
  * last ({@link ScrClient#openScene}, {@link ScrClient#closeScene}).
  */
 public abstract class ScrClientScene implements ClientScene {
@@ -67,7 +67,6 @@ public abstract class ScrClientScene implements ClientScene {
     public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull ScrInstallation installation, @NotNull String locale,
                                                  @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
         LaunchRequest request = client.getLaunchRequest();
-
         JoinTarget join = request.findJoin();
 
         if (join != null && join.findAddress() == null) {
@@ -148,8 +147,8 @@ public abstract class ScrClientScene implements ClientScene {
      * default is none: the client draws a black background and then the scene on the canvas.
      *
      * @return the renderer, or {@code null} if the scene draws only on the canvas
-     * @implSpec Renders the scene's frame ({@link ScrClient#renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks
-     *         the engine client to end.
+     * @implSpec Renders the scene's frame ({@link ScrClient#renderFrame}) while the window's framebuffer has a size; the frame that ends the run ends
+     *         the engine client.
      */
     @Override
     public @NotNull FrameRenderer findFrameRenderer() {
@@ -196,7 +195,7 @@ public abstract class ScrClientScene implements ClientScene {
      * {@link SceneSwitcher} does not call it. The default queues none.
      *
      * @param loading the loading service of the loading scene
-     * @implSpec Queues the load of the game that waits for it, else what the client's graphics and the shown game still have to load
+     * @implSpec Queues the load of the pending game, else what the client's graphics and the shown game still have to load
      *         ({@link ScrClient#prepareLoading}).
      */
     @Override
@@ -275,9 +274,9 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
-     * @implSpec Hands every event to the SC:R client ({@link ClientInput#handleInput(InputEvent)}): the client routes the event its client-wide input recorded
-     *         to the client state the scene picks ({@link #getInputState}) unless an open dialog routed it, and hands a composition event to the
-     *         chat prompt.
+     * @implSpec Passes every event to the SC:R client ({@link ClientInput#handleInput(InputEvent)}): the client routes the event its client-wide
+     *         input recorded to the client state the scene picks ({@link #getInputState}) unless an open dialog routed it, and passes a composition
+     *         event to the chat prompt.
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
@@ -291,9 +290,9 @@ public abstract class ScrClientScene implements ClientScene {
      * {@code false}: keys reach the scene as plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
-     * @implSpec Returns whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt
-     *         ({@link ChatPrompt#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for the
-     *         chat prompt through their input procedure ({@link ScrDialog#isTakingText}).
+     * @implSpec Returns whether the chat prompt takes text; the scene passes the composition events to the SC:R client, which shows them in the
+     *         prompt ({@link ChatPrompt#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for
+     *         the chat prompt through their input procedure ({@link ScrDialog#isTakingText}).
      */
     @Override
     public final boolean isTakingText() {
@@ -309,7 +308,7 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
-     * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
+     * whether the engine client draws the frame. A scene that makes another scene current runs the rest of the pass in it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
@@ -317,7 +316,7 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void runPass(long time);
 
     /**
-     * Continues the pass the SC:R client began: runs the scene's pass ({@link #runPass}), after the load of the game that waits for it
+     * Continues the pass the SC:R client began: runs the scene's pass ({@link #runPass}), after the load of the pending game
      * ({@link GameRequests#isPending}), which a loading scene over this scene runs ({@link GameLoadingScene}).
      *
      * @param time the scene time in milliseconds
@@ -331,7 +330,7 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Hands the rest of the pass over to the scene that became current in it, when another scene of the client did.
+     * Runs the rest of the pass in the scene that is current now, if it is another scene of the client.
      *
      * @param time the scene time in milliseconds
      * @return {@code true} if another scene ran the rest of the pass, {@code false} if this scene is still current
@@ -349,7 +348,7 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Covers this scene with the loading scene while the client's loading runs ({@link LoadingScene}) and hands the rest of the pass over to it.
+     * Covers this scene with the loading scene while the client's loading runs ({@link LoadingScene}) and runs the rest of the pass in it.
      *
      * @param time the scene time in milliseconds
      */

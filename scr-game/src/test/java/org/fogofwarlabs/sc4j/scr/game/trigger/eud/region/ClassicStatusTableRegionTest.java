@@ -176,7 +176,7 @@ final class ClassicStatusTableRegionTest {
         List<ClassicRegion> tables = regions.stream().filter(region -> region.getBase() == TABLE).toList();
 
         Assertions.assertEquals(layout == MemoryLayout.X64 ? 1 : 0, tables.size());
-        Assertions.assertEquals(ClassicStorageRegion.createEmulatorStorageRegions().size(), regions.size() - tables.size() + 1);
+        Assertions.assertEquals(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64).size(), regions.size() - tables.size() + 1);
         Assertions.assertEquals(TABLE_SIZE, new ClassicStatusTableRegion(new HostStatusTable()).getSize());
 
         for (ClassicRegion table : tables) {

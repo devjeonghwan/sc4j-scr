@@ -21,10 +21,10 @@ import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
- * A LAN game that the launch options host ({@code --lan} with {@code --melee} or {@code --ums}). The lobby screen hosts the map
- * ({@link #host}), moves the players of the launch to their slots and asks the room for the setup as the controls of the host do
- * ({@link #prepare}), and starts the game once the human players of the launch are in the room ({@link #hasPlayers}) and the start checks of the
- * room pass. A slot that a player of the launch cannot take ends the run ({@link #findSlotFailure}).
+ * A LAN game that the launch options host ({@code --lan} with {@code --melee} or {@code --ums}). The lobby screen hosts the map ({@link #host}),
+ * moves the players of the launch to their slots, requests the setup from the room as the controls of the host do ({@link #prepare}), and starts the
+ * game once the human players of the launch are in the room ({@link #hasPlayers}) and the start checks of the room pass. A slot that a player of the
+ * launch cannot take ends the run ({@link #findSlotFailure}).
  */
 public final class HostLaunch extends LanLaunch {
     /**
@@ -259,8 +259,8 @@ public final class HostLaunch extends LanLaunch {
     }
 
     /**
-     * Asks the room for the next part of the setup that it does not hold yet, at most one request per call. A request is repeated on the next
-     * call until the room slots show it. The default setup is the race of the local player.
+     * Requests the next part of the setup that the room does not hold yet, at most one request per call. A request is repeated on the next call until
+     * the room slots show it. The default setup is the race of the local player.
      *
      * @param lobby     the lobby, which has reached its lobby state
      * @param localSlot the room slot index of the local player

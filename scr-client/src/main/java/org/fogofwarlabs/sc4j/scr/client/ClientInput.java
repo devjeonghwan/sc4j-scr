@@ -113,7 +113,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
 
     /**
      * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
-     * input method compose text and hands the composition to the procedure.
+     * input method compose text and passes the composition to the procedure.
      *
      * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
      * @implSpec Returns whether the typed line is open and the game has the window's input.
@@ -150,10 +150,10 @@ final class ClientInput implements ScrDialog.InputProcedure {
     }
 
     /**
-     * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+     * Handles an input event the layer stack routes to a dialog: a pointer, key or character event, a wheel movement, dropped files no control
      * takes, or the composition of the input method while the client's own text route takes text.
      *
-     * @param dialog the dialog the stack hands the event to
+     * @param dialog the dialog the stack routes the event to
      * @param event  the event, pointer positions in the dialog's space
      * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
      * @implSpec The pending event goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), and a pointer move
@@ -222,8 +222,8 @@ final class ClientInput implements ScrDialog.InputProcedure {
     }
 
     /**
-     * Records the input state of an event of the engine client before the layers and the scene see it: the pointer position of a pointer move, the
-     * held-button bits of a button and the native key state of a key press or release, in framebuffer pixels, which the client's screens work in.
+     * Records the input state of an event of the engine client before the layers and the scene receive it: the pointer position of a pointer move,
+     * the held-button bits of a button and the native key state of a key press or release, in framebuffer pixels, which the client's screens work in.
      * The event becomes the pending event. A button that the window reports away from the client's pointer (a pointer that a script moved) is
      * routed at the client's pointer ({@link PendingInput#routeAtPointer}); an event of the client's pointer is routed unchanged.
      *
@@ -321,7 +321,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
     }
 
     /**
-     * Takes the pending event once, as the active client state sees it ({@link #toStateEvent}); the first dropped file is loaded.
+     * Takes the pending event once, as the active client state receives it ({@link #toStateEvent}); the first dropped file is loaded.
      *
      * @return the event, or {@code null} if the client routed it already, for dropped files and for a button event that names no button
      */
@@ -346,7 +346,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
     }
 
     /**
-     * Returns an event as the active client state sees it: a pointer move and a button at the recorded pointer position,
+     * Returns an event as the active client state receives it: a pointer move and a button at the recorded pointer position,
      * a button press with the double press of the window's detector, and every other event as it is.
      *
      * @param event the event, its pointer position in framebuffer pixels
@@ -419,7 +419,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
             return true;
         }
 
-        // The menus' popup over a game is a game popup: the popup table's accelerators run before it sees the key (its edit operations go to the
+        // The menus' popup over a game is a game popup: the popup table's accelerators run before it receives the key (its edit operations go to the
         // popup's focused edit).
         return this.glueState.isPopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
                this.accelerators.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED);

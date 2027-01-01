@@ -21,7 +21,7 @@ final class StagedLatency {
      * Creates a {@link StagedLatency} instance without a choice.
      *
      * @param games     the client's loaded game
-     * @param glueState the menus, whose popups hold the choice back while one is open over the game
+     * @param glueState the menus, whose popups delay the choice while one is open over the game
      */
     StagedLatency(@NotNull ClientGames games, @NotNull GlueState glueState) {
         this.games     = games;
@@ -45,6 +45,7 @@ final class StagedLatency {
         return this.latency != NO_LATENCY ? this.latency : session.getLatency();
     }
 
+
     /**
      * Keeps a chosen latency until the popups close.
      *
@@ -55,8 +56,8 @@ final class StagedLatency {
     }
 
     /**
-     * Sends the chosen latency to the live network game once no popup of the menus is open over the game. Another game takes no latency and drops
-     * the choice.
+     * Sends the chosen latency to the live network game once no popup of the menus is open over the game. For another game the choice is discarded
+     * without being sent.
      */
     void send() {
         ClientSession session = this.games.findSession();

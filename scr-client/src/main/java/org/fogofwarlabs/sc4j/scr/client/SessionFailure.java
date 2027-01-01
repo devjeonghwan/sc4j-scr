@@ -69,7 +69,7 @@ public final class SessionFailure {
 
 
     /**
-     * Describes the innermost cause with its whole stack.
+     * Describes the innermost cause with its complete stack.
      *
      * @return the innermost cause, followed by one line for each element of its stack
      */

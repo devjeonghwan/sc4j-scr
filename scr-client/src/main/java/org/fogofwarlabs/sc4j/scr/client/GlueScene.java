@@ -29,7 +29,7 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * @return the client state that takes the window's input while the scene is current
-     * @implSpec The glue while it shows its menus, else the client state over the game the glue asked for ({@link ClientInput#getGameInputState}).
+     * @implSpec The glue while it shows its menus, else the client state over the game the glue requested ({@link ClientInput#getGameInputState}).
      */
     @Override
     @NotNull ClientState getInputState() {
@@ -38,7 +38,7 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * @return {@code true} if the scene shows the glue's menus and they take the window's input, {@code false} otherwise
-     * @implSpec Whether no game runs or waits for its load.
+     * @implSpec Whether no game runs or is pending.
      */
     @Override
     boolean isShowingMenus() {
@@ -61,11 +61,11 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
-     * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
+     * whether the engine client draws the frame. A scene that makes another scene current runs the rest of the pass in it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
-     * @implSpec A game the glue asked for that started at the start of the pass makes the glue enter the game ({@link GlueState#enterGame}),
+     * @implSpec A game the glue requested that started at the start of the pass makes the glue enter the game ({@link GlueState#enterGame}),
      *         which shows the game scene, and the game scene runs the pass. Otherwise shows the loading scene while the client's loading runs,
      *         or runs the client's steps without a game ({@link ScrClient#updateClient}) and updates the glue ({@link ScrClient#updateGlue}).
      */

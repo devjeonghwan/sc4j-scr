@@ -516,6 +516,7 @@ public final class ColorTables implements LocalSnapshotContributor {
             this.setPaletteDword(index, LittleEndianUtils.replaceByte(this.palette[index], (offset & DWORD_OFFSET_MASK) * Byte.SIZE, value));
         } else if (this.getTableByte(table, offset) != (value & BYTE_MASK)) {
             this.setTableByte(table, offset, value);
+
             this.tableChangeCount++;
         }
     }
@@ -532,6 +533,7 @@ public final class ColorTables implements LocalSnapshotContributor {
             this.setPaletteDword(offset >>> DWORD_SHIFT, value);
         } else if (LittleEndianUtils.readInt32(this.tables[table.ordinal()], offset) != value) {
             LittleEndianUtils.writeInt32(this.tables[table.ordinal()], offset, value);
+
             this.tableChangeCount++;
         }
     }
@@ -581,6 +583,7 @@ public final class ColorTables implements LocalSnapshotContributor {
 
             if (!Arrays.equals(read, bytes)) {
                 System.arraycopy(read, 0, bytes, 0, bytes.length);
+
                 this.tableChangeCount++;
             }
         }

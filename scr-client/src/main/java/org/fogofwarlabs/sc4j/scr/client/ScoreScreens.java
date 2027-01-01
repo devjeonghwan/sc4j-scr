@@ -32,8 +32,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Ends the loaded game with its score: collects the data of the score screen, stores the automatic replay and passes both to the menus, which
- * show the score and go on from it.
+ * Ends the loaded game with its score: collects the data of the score screen, stores the automatic replay and passes both to the menus, which show
+ * the score and continue from it.
  */
 final class ScoreScreens {
     private static final @NotNull Logger LOGGER = Logger.of(ScoreScreens.class);

@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Gives the world pass ({@link ScrWorldPass}) what its layers read from the loaded game. Its methods need a loaded game.
+ * Provides the values of the loaded game that the layers of the world pass ({@link ScrWorldPass}) read. Its methods require a loaded game.
  */
 final class SessionWorldContext implements ScrWorldPass.Context {
     private final @NotNull ClientGames games;

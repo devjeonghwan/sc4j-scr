@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import java.util.IdentityHashMap;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
@@ -13,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -108,12 +108,14 @@ final class GameDialogLayers {
      * running drag and the press of the game screen's HUD.
      */
     void update() {
-        if (this.findConsoleLayout() == null) {
+        ConsoleLayout layout = this.findConsoleLayout();
+
+        if (layout == null) {
             return;
         }
 
         try {
-            this.synchronize();
+            this.synchronize(layout);
         } catch (IOException exception) {
             this.warnings.show(WARNING_PREFIX + exception.getMessage());
         }
@@ -141,10 +143,10 @@ final class GameDialogLayers {
      * cancels the running drag and the press of the game screen's HUD ({@link UiLayer#cancelPress}). Nothing changes without the client's
      * context.
      *
+     * @param layout the console's layout
      * @throws IOException if a dialog asset cannot be loaded
      */
-    private void synchronize() throws IOException {
-        ConsoleView console = this.games.findConsoleView();
+    private void synchronize(@NotNull ConsoleLayout layout) throws IOException {
         ClientContext context = this.contexts.find();
 
         if (context == null) {
@@ -156,13 +158,9 @@ final class GameDialogLayers {
         this.layers.clear();
         this.consoleDialogs.clear();
 
-        ConsoleLayout layout = console == null ? null : console.getLayout();
+        this.collect(layout);
 
-        if (layout != null) {
-            this.collect(layout);
-
-            context.placeConsoleDialogs(layout);
-        }
+        context.placeConsoleDialogs(layout);
 
         for (ScrDialog layer : previous) {
             if (!this.layers.contains(layer)) {

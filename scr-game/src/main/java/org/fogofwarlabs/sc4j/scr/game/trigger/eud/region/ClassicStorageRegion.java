@@ -216,16 +216,6 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage in the memory layout
-     * {@link MemoryLayout#X64}.
-     *
-     * @return the storage regions
-     */
-    public static @NotNull List<ClassicRegion> createEmulatorStorageRegions() {
-        return createEmulatorStorageRegions(MemoryLayout.X64);
-    }
-
-    /**
      * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage in a memory layout.
      * <p>
      * The status panel table is storage only in {@link MemoryLayout#X64}; {@link MemoryLayout#X86} has a {@link ClassicStatusTableRegion} there.

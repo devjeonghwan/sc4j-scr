@@ -25,7 +25,7 @@ import java.util.function.Function;
  * ({@link ChannelChat#submit}); their answers and errors show in the message area in the chat's order. Channel lines and member notices stay in
  * the channel screens, and the chat hides blocked players' whispers.
  * <p>
- * Every method runs under the network's lock; {@link #takeWrites} hands the collected writes to the thread that owns the message lines.
+ * Every method runs under the network's lock; {@link #takeWrites} passes the collected writes to the thread that owns the message lines.
  */
 public final class GameCommunityChat {
     private static final @NotNull String WHISPER_FROM_KEY = "bnet_chat_whisperFromPrefix";

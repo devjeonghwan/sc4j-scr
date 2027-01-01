@@ -37,7 +37,7 @@ final class ClassicLayoutRegionsTest {
     private static final int @NotNull [] WIREFRAME_FRAME_DWORDS = {0x02070000, 0x01030000, 0x01030000};
     private static final int FRAME_DWORD_OFFSET = 0xC;
     /**
-     * The file offsets of the first frame entry, its data offset and the second frame entry of a GRP with 8-byte entries.
+     * The file offsets of the data offset in the first frame entry and of the second frame entry of a GRP with 8-byte entries.
      */
     private static final int FIRST_DATA_OFFSET = 0xA;
     private static final int SECOND_ENTRY = 0xE;

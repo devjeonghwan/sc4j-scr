@@ -27,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -294,7 +295,7 @@ final class GameMemoryWriteTest {
 
         long hash = computeHash(game);
 
-        Assertions.assertEquals(-1, game.getMemoryView().find("no memory of a game holds this text".getBytes(), 0, 1L << Integer.SIZE));
+        Assertions.assertEquals(-1, game.getMemoryView().find("no memory of a game holds this text".getBytes(StandardCharsets.US_ASCII), 0, 1L << Integer.SIZE));
         Assertions.assertEquals(hash, computeHash(game));
     }
 

@@ -139,8 +139,8 @@ final class ClientProfile implements ProfileSource {
 
 
     /**
-     * Follows the client's game: measures the sound of a game that plays and adds its turn stream that describes itself
-     * ({@link ClientSession#findTransportProfileSource()}) to the sources of the profile. The sound of the followed game before it is no longer
+     * Follows the client's game: measures the sound of a game that plays and adds the profile source of its turn stream
+     * ({@link ClientSession#findTransportProfileSource()}) to the sources of the profile. The sound of the previously followed game is no longer
      * measured.
      *
      * @param current the client's game, or {@code null} without one

@@ -68,7 +68,7 @@ final class ScrClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ScrClient} instance without an installation and a Beacon.Link.
+     * Creates a {@link ScrClient} instance without an installation and without Beacon.Link.
      *
      * @param arguments the command line arguments of the options
      * @return the created {@link ScrClient} instance

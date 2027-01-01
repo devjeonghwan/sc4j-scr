@@ -850,7 +850,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param setup   the host's setup, or {@code null} on a joiner (the host's messages fill the table)
      * @param name    the local player's name
      * @param block   the local player's opaque {@code 350}-byte block in the joined-game command
-     * @throws IllegalArgumentException if a network extension gives a negative start countdown
+     * @throws IllegalStateException if a network extension gives a negative start countdown
      */
     public LanLobby(@NotNull ProviderSession session, @NotNull IntSupplier clock,
                     @Nullable Setup setup,

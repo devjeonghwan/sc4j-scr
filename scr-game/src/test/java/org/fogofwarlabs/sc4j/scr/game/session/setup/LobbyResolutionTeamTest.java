@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 /**
- * Checks the team placement: teammates command the resolved leader slot and the network colors stay with the slots; and the slot races rebuilt
- * from the placed players.
+ * Checks that teammates command the resolved leader slot, that the network colors stay with the slots, and that the slot races are rebuilt from
+ * the placed players.
  */
 final class LobbyResolutionTeamTest {
     private static final int TEMPLATE_START_SLOT_COUNT = 4;
@@ -82,7 +82,7 @@ final class LobbyResolutionTeamTest {
     }
 
     /**
-     * Resolves the lobby races of the four teams and forgets what a replay does not keep: only the race of the first slot of a computer's team
+     * Resolves the lobby races of the four teams and creates the races known from a replay: of a computer's team, only the race of the first slot
      * is known.
      *
      * @return the races the lobby slots play, and the known races
@@ -183,6 +183,6 @@ final class LobbyResolutionTeamTest {
             }
         }
 
-        Assertions.assertTrue(chosen > 0, "a lobby of chosen races is rebuilt when no random race explains its players");
+        Assertions.assertTrue(chosen > 0, "a lobby of chosen races is rebuilt for some seeds");
     }
 }

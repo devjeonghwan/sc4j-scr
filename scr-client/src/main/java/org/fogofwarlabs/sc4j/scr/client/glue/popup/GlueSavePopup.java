@@ -174,7 +174,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
     }
 
     /**
-     * Tells whether the name box takes a typed character: not once its text holds the bytes a saved game name keeps ({@code 27}),
+     * Returns whether the name box takes a typed character: not once its text holds the bytes a saved game name keeps ({@code 27}),
      * and not a space into an empty box.
      *
      * @param text the name box text before the character

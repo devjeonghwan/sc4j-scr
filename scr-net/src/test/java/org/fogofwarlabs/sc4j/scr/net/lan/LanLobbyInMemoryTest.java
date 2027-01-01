@@ -662,7 +662,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a message.
+     * Returns whether a client sent a message.
      *
      * @param network the network
      * @param client  the client
@@ -680,7 +680,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether one of a client's turns holds a command.
+     * Returns whether one of a client's turns holds a command.
      *
      * @param network the network
      * @param client  the client
@@ -706,7 +706,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
+     * Returns whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
      *
      * @param network     the network
      * @param client      the client

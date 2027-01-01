@@ -51,12 +51,15 @@ final class SessionNetwork<A> implements SimulationDriver, SessionStatus, Comman
     private static final int BASE_DELAY = 2;
 
     /**
+     * Returns the least input delay of a session game at a latency.
+     *
      * @param latency the latency {@code 0} low, {@code 1} high, {@code 2} extra high
-     * @return the least input delay in ticks of a session game at the latency
+     * @return the least input delay in ticks
      */
     static int getMinimumDelay(int latency) {
         return BASE_DELAY + latency;
     }
+
 
     private final @NotNull EngineRoomClient<A> client;
     private final @NotNull NativePeerIds peerIds;
@@ -176,6 +179,7 @@ final class SessionNetwork<A> implements SimulationDriver, SessionStatus, Comman
         return this.heldLeave != null || current != null && current.isLeft();
     }
 
+
     /**
      * Polls the network game until its network session exists, unless this machine left or the game is closed.
      *
@@ -201,8 +205,8 @@ final class SessionNetwork<A> implements SimulationDriver, SessionStatus, Comman
     }
 
     /**
-     * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}), unless the network
-     * session does not exist yet ({@link #update()}) or the network game is closed: paced by the time, or unpaced as the pass asks.
+     * Runs the new ticks due after some client time through the network game's pacer ({@link NetworkGame#runDueTicks}), unless the network session
+     * does not exist yet ({@link #update()}) or the network game is closed: paced by the time, or unpaced as requested.
      *
      * @param elapsedMilliseconds the client time since the previous pass in milliseconds
      * @param unpaced             whether the pacer runs ticks regardless of the time
@@ -363,6 +367,7 @@ final class SessionNetwork<A> implements SimulationDriver, SessionStatus, Comman
 
         return session == null ? null : session.findTimelineCosts();
     }
+
 
     /**
      * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).

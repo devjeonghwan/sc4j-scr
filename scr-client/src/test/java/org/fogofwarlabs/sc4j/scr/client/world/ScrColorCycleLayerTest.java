@@ -142,6 +142,7 @@ final class ScrColorCycleLayerTest {
         ScrColorCycleLayer layer = createLayer(context);
 
         context.cyclingColors = false;
+
         updateAt(layer, context, FIRST_HOST_TICK);
 
         Assertions.assertEquals(0, context.stepCount);

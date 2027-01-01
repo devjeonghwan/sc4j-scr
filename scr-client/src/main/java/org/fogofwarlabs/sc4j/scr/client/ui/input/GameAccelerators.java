@@ -444,7 +444,7 @@ public final class GameAccelerators {
     }
 
     /**
-     * Tells whether a play accelerator acts on the game rather than on the interface: the control group keys, the stored screen positions,
+     * Returns whether a play accelerator acts on the game rather than on the interface: the control group keys, the stored screen positions,
      * centering on the active unit and the speed keys. The caller resolves {@link #INCREASE_SPEED_OR_CHAT_HISTORY} first, as it opens the chat
      * history in a network game.
      *
