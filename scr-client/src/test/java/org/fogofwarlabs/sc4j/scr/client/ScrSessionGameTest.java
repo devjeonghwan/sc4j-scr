@@ -42,6 +42,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusal;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -713,6 +715,12 @@ final class ScrSessionGameTest {
 
                 Assertions.assertSame(scrClient.games.requireSession().getGameSession(), scenario.getStage().findSession());
                 Assertions.assertEquals(0, scenario.getStage().getTick());
+
+                ClassicMemoryRefusalException refusal = Assertions.assertThrows(ClassicMemoryRefusalException.class,
+                                                                                () -> scrClient.games.requireSession().writeMemory(0, new byte[0]));
+
+                Assertions.assertEquals(ClassicMemoryRefusal.GAME_NOT_WRITABLE, refusal.getRefusal());
+                Assertions.assertEquals("A network game that can restore an earlier state cannot be written.", refusal.getMessage());
 
                 control.advance(advance);
                 scenario.runFrames(advance::isDone);

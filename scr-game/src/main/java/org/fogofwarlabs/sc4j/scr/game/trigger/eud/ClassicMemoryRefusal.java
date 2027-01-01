@@ -20,9 +20,11 @@ public enum ClassicMemoryRefusal {
      */
     READ_ONLY("The memory at the address 0x%08X ignores writes."),
     /**
-     * The memory of the game cannot be written now: the game is a network game or a replay, it is not initialized, or one of its ticks runs.
+     * The memory of the game cannot be written now: the game is a replay, it is not initialized, or one of its ticks runs. The code that runs the
+     * game can refuse a write for further reasons, each with its own message
+     * ({@link ClassicMemoryRefusalException#ClassicMemoryRefusalException(ClassicMemoryRefusal, int, String)}).
      */
-    GAME_NOT_WRITABLE("The address 0x%08X can be written only between two ticks of a single-player game that is not a replay.");
+    GAME_NOT_WRITABLE("The address 0x%08X can be written only between two ticks of a game that is not a replay.");
 
     private final @NotNull String messageFormat;
 

@@ -11,7 +11,9 @@
  * The reason of a failed call. "eudFailure": StarCraft: Remastered has no memory at the address and ends a game that accesses it. "unsupported":
  * SC4J does not support the address, or a write has a value that SC4J does not support there. "noGame": no game is loaded; for the
  * functions of `view` also: the game was left; for a write also: the game ended or was left. "readOnly": the address ignores writes.
- * "gameNotWritable": the game is a network game or a replay, or one of its ticks runs, as in a listener of `control.on("tick")`.
+ * "gameNotWritable": the game is a replay, or one of its ticks runs, as in a listener of `control.on("tick")`. For a network game also: the game is
+ * not held, an advance runs, the next tick has begun and waits for the other players, or the network session can restore an earlier state (rollback).
+ * The message names the reason.
  */
 type ScrErrorCode = "eudFailure" | "unsupported" | "noGame" | "readOnly" | "gameNotWritable";
 
@@ -35,10 +37,11 @@ interface ScrPoint {
  * `readBytes` and `find` do not change the state of the game. After a game ends or is left, its memory can be read until the next game is loaded. The
  * memory of a network game can be read only until the game is left.
  *
- * `write` and `writeBytes` have the effect of Set Deaths actions of an EUD trigger. They write a single-player game between two ticks, until the game
- * ends. All addresses are checked before the first byte is stored. If the game then refuses a value, the call fails and the bytes before `address`
- * stay written. A replay and a saved game do not contain the writes: a replay of the game can run differently, and a saved game keeps the written
- * values only as far as its format holds them.
+ * `write` and `writeBytes` have the effect of Set Deaths actions of an EUD trigger. They write a game that is not a replay between two ticks, until
+ * the game ends. In a LAN game they write only the game of this client, while it is held and no advance runs: do the same writes at the same tick on
+ * every client, otherwise the games of the clients differ. All addresses are checked before the first byte is stored. If the game then refuses a
+ * value, the call fails and the bytes before `address` stay written. A replay and a saved game do not contain the writes: a replay of the game can
+ * run differently, and a saved game keeps the written values only as far as its format holds them.
  */
 declare const memory: {
     /**

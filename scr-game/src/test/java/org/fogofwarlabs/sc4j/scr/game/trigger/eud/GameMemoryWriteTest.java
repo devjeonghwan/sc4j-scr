@@ -103,7 +103,7 @@ final class GameMemoryWriteTest {
     private static final int FIRST_PASS_TICKS = 2;
 
     /**
-     * Starts a single-player game with EUD triggers, before its first tick.
+     * Starts a game with EUD triggers, before its first tick.
      */
     private static @NotNull ReplayRuntime startEud(@NotNull InstallationTestResources resources, boolean networkGame) throws IOException {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
@@ -427,16 +427,27 @@ final class GameMemoryWriteTest {
     }
 
     @Test
-    void a_replay_and_a_network_game_cannot_be_written(@NotNull InstallationTestResources resources) throws IOException {
-        for (ReplayRuntime runtime : List.of(RunningGameScenario.startClientReplay(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS),
-                                             startEud(resources, true))) {
-            Game game = runtime.getGame();
-            long hash = computeHash(game);
+    void a_replay_cannot_be_written(@NotNull InstallationTestResources resources) throws IOException {
+        Game game = RunningGameScenario.startClientReplay(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS).getGame();
+        long hash = computeHash(game);
 
-            checkRefusal(ClassicMemoryRefusal.GAME_NOT_WRITABLE, MINERALS, game, MINERALS, createBytes(AMOUNT));
+        checkRefusal(ClassicMemoryRefusal.GAME_NOT_WRITABLE, MINERALS, game, MINERALS, createBytes(AMOUNT));
 
-            Assertions.assertEquals(hash, computeHash(game));
-        }
+        Assertions.assertEquals(hash, computeHash(game));
+    }
+
+    @Test
+    void equal_writes_give_equal_state_hashes_in_network_games(@NotNull InstallationTestResources resources) throws IOException {
+        ReplayRuntime first = startEud(resources, true);
+        ReplayRuntime second = startEud(resources, true);
+
+        Assertions.assertNotEquals(0, requireTriggers(first.getGame()).getMultiplayerSession());
+
+        writeValues(first.getGame());
+        writeValues(second.getGame());
+
+        Assertions.assertEquals(AMOUNT, readDword(first.getGame(), MINERALS));
+        Assertions.assertEquals(run(first), run(second));
     }
 
     @Test

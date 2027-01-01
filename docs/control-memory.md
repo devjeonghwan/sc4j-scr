@@ -7,6 +7,7 @@ An external program that controls the runtime with `--control <port>` reads and 
 - [Rules](#rules)
 - [Refused reads](#refused-reads)
 - [Writes](#writes)
+- [Writes in a LAN game](#writes-in-a-lan-game)
 - [Players](#players)
 - [Unit type counters](#unit-type-counters)
 - [Units](#units)
@@ -28,7 +29,7 @@ The tables are not complete. They list the regions that a program usually needs.
 | Player | slots 0 through 11. Slots 0 through 7 play; slot 11 is neutral |
 | Pointer | the address of a unit ([Units](#units)), or 0 for none |
 | Limits | one read or write has at most 1,048,576 bytes; a search pattern has 1 through 4,096 bytes |
-| Access | reads in every game, writes only in a single-player game ([Writes](#writes)) |
+| Access | reads in every game, writes in a single-player game and in a held LAN game ([Writes](#writes)) |
 
 The state of the game changes only while the game advances and by a write. All reads between two advances without a write return the state of the same frame. The keys at `0x596A18` and the selection of the local player at `0x6284B8` follow the input and can also change between two advances.
 
@@ -62,7 +63,7 @@ All addresses are checked before the first byte is stored. A refused write fails
 | `eudFailure` | an EUD trigger cannot access the address |
 | `unsupported` | SC4J does not serve the memory at the address, or does not support the value there |
 | `readOnly` | the address ignores writes |
-| `gameNotWritable` | the game is a network game or a replay, or one of its ticks runs |
+| `gameNotWritable` | the game is a replay, or one of its ticks runs. For network games also the cases in [Writes in a LAN game](#writes-in-a-lan-game) |
 | `noGame` | no game runs, or the running game has ended |
 
 - A listener of `control.on("tick")` runs within the tick, so a write in it is `gameNotWritable`. Write between two advances.
@@ -77,6 +78,29 @@ All addresses are checked before the first byte is stored. A refused write fails
 In a game without EUD triggers, the first write creates the EUD memory of the game, which changes the state hash also apart from the written values. In a game with EUD triggers, the first pass of the triggers, in the second tick, creates it. Advance such a game by two ticks before the first write; an earlier write creates the memory from the state at that time, also if the write is then refused as `unsupported`. Reads do not change the state hash. Games with equal starts, inputs and writes at equal ticks have equal state hashes.
 
 A replay and a saved game do not contain the writes. A replay of a written game can run differently. A saved game keeps the written values only as far as its format holds them.
+
+## Writes in a LAN game
+
+A write changes only the game of the client that runs it. The games of a LAN game stay equal if every client does the same writes in the same order at the same tick:
+
+1. Hold every client at the same tick. An advance that ends with the reason `ticks` leaves the client between two ticks.
+2. Do the same writes on every client.
+3. Advance all clients.
+
+Every client of the game must be controlled. A client without a control does not do the write.
+
+In a network game, a write is also `gameNotWritable` in these cases:
+
+| Case | Meaning |
+|---|---|
+| the game is not held | it runs after `Game.resume` |
+| an advance runs | the clients would do the write at different ticks |
+| the next tick has begun | the client was stopped while it waited for the turns of the other players, for example by the `timeLimit` of an advance. It has already taken values for the comparison with the other clients. Advance all clients to the same later tick first |
+| the game can restore an earlier state | the network session uses rollback. A restored state does not contain the write |
+
+The view, the selection of the local player, the keys and the message lines belong to one client. Their values can differ between the clients, so do not calculate a written value from them.
+
+If the clients write different values, their games differ from that tick on. `Game.desynced` reports a difference only in the values that the LAN protocol compares, among them the minerals and gas of the players and the type, position, hit points, shields and energy of the units. `sharedStateHash` of `Game.getStateHash` covers the whole state that the clients share: compare it after the writes.
 
 ## Players
 
