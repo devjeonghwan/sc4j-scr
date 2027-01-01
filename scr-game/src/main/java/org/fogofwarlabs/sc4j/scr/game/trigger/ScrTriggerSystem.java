@@ -492,6 +492,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 return;
             }
 
+            context.notifyTriggerReached(player, recordIndex, 0);
+
             runRecord(context, records[recordIndex], player, recordIndex, null);
         }
     }

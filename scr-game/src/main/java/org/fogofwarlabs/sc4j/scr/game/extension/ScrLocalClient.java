@@ -27,6 +27,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface ScrLocalClient {
     /**
+     * @return the game whose local client this is
+     */
+    @NotNull Game getGame();
+
+    /**
      * @return the displayed message lines, which EUD maps can read
      */
     @NotNull MessageLines getMessageLines();

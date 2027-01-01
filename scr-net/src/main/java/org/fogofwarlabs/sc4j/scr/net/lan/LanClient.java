@@ -83,14 +83,16 @@ public final class LanClient implements ScrRoomClient {
      * @param work       the scope the discovery's and the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network of the run
+     * @param address    the IPv4 address of this machine that the games use, or that of every interface ({@link NetworkAddress#ofEveryInterface}), at any port
      * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
      * @param files      the files of the mod, among which the map of a joiner's saved game is found
      * @return the created {@link LanClient} instance
-     * @throws IOException if the multicast socket cannot be opened
+     * @throws IOException if the multicast socket cannot be opened or no interface has the address
      */
-    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkAccess network,
+    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName,
+                                          @NotNull NetworkAccess network, @NotNull NetworkAddress address,
                                           @NotNull MapFolders mapFolders, @NotNull ModFiles files) throws IOException {
-        return open(work, playerName, LocalNetworkProvider.open(work, network), mapFolders, files);
+        return open(work, playerName, LocalNetworkProvider.open(work, network, address), mapFolders, files);
     }
 
     /**

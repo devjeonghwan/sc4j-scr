@@ -20,11 +20,12 @@ import org.jetbrains.annotations.NotNull;
  *     how several plugins of the role work together.</li>
  * </ul>
  * <p>
- * This interface holds what every plugin receives. What a plugin does for the presentation is a role, an interface of its own: the local input
+ * This interface holds what every plugin receives. What a plugin does for the game is a role, an interface of its own: the local input
  * ({@link ScrInputPlugin}), the graphics of sprite images ({@link ScrImagePlugin}), the terrain ({@link ScrTerrainPlugin}), the console
  * ({@link ScrConsolePlugin}), the drawings over the game ({@link ScrOverlayPlugin}), the sound files ({@link ScrSoundPlugin}), the game messages
- * ({@link ScrMessagePlugin}) and the waiting-for-players dialog ({@link ScrWaitDialogPlugin}). A plugin with several roles is one object that
- * implements several of the interfaces; its extension returns it once ({@link ScrGameExtension#createPlugin}).
+ * ({@link ScrMessagePlugin}), the waiting-for-players dialog ({@link ScrWaitDialogPlugin}) and the observation of the map's triggers
+ * ({@link ScrTriggerPlugin}). A plugin with several roles is one object that implements several of the interfaces; its extension returns it once
+ * ({@link ScrGameExtension#createPlugin}).
  * <p>
  * A plugin whose state follows the game, the same on every machine, such as state it keeps from the game's EUD writes, writes and reads it with
  * the shared part of the game snapshot by also being a {@link SnapshotContributor} ({@link ScrGamePluginSystem}), so a restore, a replay seek and

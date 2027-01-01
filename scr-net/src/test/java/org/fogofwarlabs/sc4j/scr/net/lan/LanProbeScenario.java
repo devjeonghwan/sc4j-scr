@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -151,7 +152,7 @@ public final class LanProbeScenario {
 
         new SecureRandom().nextBytes(guid);
 
-        try (LanDiscovery discovery = LanDiscovery.open(TestWorkUtils.getScope(), createNetwork())) {
+        try (LanDiscovery discovery = LanDiscovery.open(TestWorkUtils.getScope(), createNetwork(), NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT))) {
             System.out.println("LAN PROBE: " + mode + " as PNM:" + toon + " on host " + discovery.getHostName());
 
             discovery.setPresence(LanPresenceInformation.create(toon, advertise ? gameName : null, guid).toRecord(0));
@@ -267,7 +268,7 @@ public final class LanProbeScenario {
     }
 
     private static void host(@NotNull String toon, @NotNull String gameName) throws IOException, InterruptedException {
-        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), GameProxySocket.GAME_PORT)) {
+        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), NetworkAddress.ofEveryInterface(GameProxySocket.GAME_PORT))) {
             ProviderSession session = new ProviderSession(createTracingTransport(socket), NetworkTimingUtils::getCurrentTick);
 
             session.createGame(gameName, createStatistics(toon).encode(), "", ADVERTISED_MAXIMUM_PLAYERS, 0, 0, 0, CAPTURED_GAME_DATA, toon, "");
@@ -307,7 +308,7 @@ public final class LanProbeScenario {
 
         System.out.println("LAN PROBE: joining " + describeGame(target));
 
-        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), port)) {
+        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), NetworkAddress.ofEveryInterface(port))) {
             ProviderSession session = new ProviderSession(createTracingTransport(socket), NetworkTimingUtils::getCurrentTick);
 
             session.beginJoin(target.getAddress(), toon, "", "");

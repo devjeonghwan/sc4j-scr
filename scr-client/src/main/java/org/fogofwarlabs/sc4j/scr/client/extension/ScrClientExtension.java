@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
@@ -15,16 +16,16 @@ import java.util.function.Supplier;
 
 /**
  * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, the
- * keys its chat line takes and its slash commands. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
- * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar.
- * The SC:R mod itself names none.
+ * keys its chat line takes, its slash commands and the functions of its control. A mod built from the SC:R mod's sources adds an implementation
+ * with a public no-argument constructor and names it in the resource
+ * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar. The SC:R mod itself names none.
  * <ul>
  *     <li>Scope: the client of the run, its screens and its games.</li>
  *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}). The presenter is created when the mod registers its client, the
- *     commands are registered when the client starts, and the texts and the chat keys are asked while the client runs.</li>
+ *     commands and the control functions are registered when the client starts, and the texts and the chat keys are asked while the client runs.</li>
  *     <li>Thread: the thread that loads the mod for the presenter, and the client's user interface thread for the rest.</li>
  *     <li>Several extensions: the first presenter and the first text of a key in extension order apply. One extension is enough to allow the
- *     caret keys. The commands of all are registered in extension order.</li>
+ *     caret keys. The commands and the control functions of all are registered in extension order.</li>
  * </ul>
  */
 public interface ScrClientExtension {
@@ -75,5 +76,16 @@ public interface ScrClientExtension {
      * @param localClient supplies the local client of the running game, live or a replay, or {@code null} while none runs
      */
     default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
+    }
+
+    /**
+     * Registers functions of the mod at the control of the client, with which an external program controls it: script functions
+     * ({@link ClientControl#addConsoleApi}) and protocol domains ({@link ClientControl#addDomain}). Called once, when the client starts with a
+     * control, after the client registered its own functions; not called without a control.
+     *
+     * @param control     the control of the client
+     * @param localClient supplies the local client of the running game, live or a replay, or that of the last game until the next one is loaded, or {@code null} without an open game
+     */
+    default void registerControlFunctions(@NotNull ClientControl control, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
     }
 }

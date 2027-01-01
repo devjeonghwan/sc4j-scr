@@ -11,8 +11,10 @@
 - [게임 플러그인](#게임-플러그인)
 - [로컬 클라이언트](#로컬-클라이언트)
 - [시뮬레이션 플러그인](#시뮬레이션-플러그인)
+- [추가 유닛과 그래픽](#추가-유닛과-그래픽)
 - [stat modifier](#stat-modifier)
 - [플러그인의 상태](#플러그인의-상태)
+- [HD 렌더러로 그리기](#hd-렌더러로-그리기)
 - [식별](#식별)
 - [제한](#제한)
 
@@ -30,6 +32,52 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `overlay.lock`, `overlay-base/` | 각 오버레이 파일이 대체하는 SC:R 모드 파일의 해시와 사본 |
 
 빌드는 SC:R 모드의 메인 소스를 복사하고, 그 위에 오버레이를 덮은 뒤, `src/mod`와 함께 컴파일합니다. 변형 모드의 클래스는 SC:R 모드의 모든 public 클래스를 쓸 수 있고, 오버레이 파일은 어떤 클래스든 대체할 수 있습니다.
+
+변형 모드의 `settings.gradle`은 SC:R 모드의 빌드와 그 Gradle 규칙을 포함하고, SC:R 모드가 지정한 엔진 버전의 모드 플러그인을 씁니다.
+
+```groovy
+pluginManagement {
+    includeBuild('scr/build-logic')
+    repositories {
+        mavenCentral()
+    }
+    def scrProperties = new Properties()
+    file('scr/gradle.properties').withReader('UTF-8') { reader -> scrProperties.load(reader) }
+    plugins {
+        id 'org.fogofwarlabs.sc4j.mod' version scrProperties.getProperty('sc4jVersion')
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'my-variant'
+
+includeBuild('scr')
+```
+
+`sc4jVersion`이 스냅샷 버전이면 두 저장소 목록에 `https://central.sonatype.com/repository/maven-snapshots/`도 필요합니다. `build.gradle`은 두 플러그인을 이 순서로 적용합니다.
+
+```groovy
+plugins {
+    id 'org.fogofwarlabs.sc4j.mod'
+    id 'org.fogofwarlabs.sc4j.scr.patch'
+}
+
+sc4jMod {
+    id = 'my-variant'
+}
+```
+
+| 태스크 | 효과 |
+|---|---|
+| `cloneScrMod` | 오버레이를 덮은 SC:R 모드의 메인 소스를 `build/clone`에 씀. 컴파일할 때마다 먼저 실행. SC:R 모드의 파일이 바뀌었거나, 오버레이 파일이 `overlay.lock`에 없거나, 기록된 파일이 오버레이에 더 이상 없으면 실패 |
+| `overlayDiff` | SC:R 모드의 파일이 바뀐 오버레이 파일마다 SC:R 모드의 변경과 오버레이의 변경을 출력 |
+| `acceptOverlay` | 각 오버레이 파일에 해당하는 현재 SC:R 모드 파일을 `overlay.lock`과 `overlay-base/`에 기록. 오버레이에 파일을 추가하거나 뺀 뒤, 그리고 변경을 병합한 뒤에 실행 |
+| `jar` | 변형 모드의 jar를 빌드 |
 
 | 방법 | `scr`를 업데이트한 뒤 |
 |---|---|
@@ -55,7 +103,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 정의, 시뮬레이션 플러그인, EUD 메모리, 일시 정지 규칙, 사람 슬롯의 컴퓨터, 저장된 게임의 배치 |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | 게임 플러그인을 통한 게임의 표시와 로컬 입력 |
 | `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN 참가 버전, 엔진에서 실행하는 Beacon.Link 게임의 규칙 |
-| `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | 표시하는 맵 텍스트와 채팅 텍스트, 대화 상자 컨트롤의 텍스트, 채팅 줄의 커서 키, 슬래시 명령 |
+| `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | 표시하는 맵 텍스트와 채팅 텍스트, 대화 상자 컨트롤의 텍스트, 채팅 줄의 커서 키, 슬래시 명령, 외부 프로그램용 함수 |
 
 한 확장 지점에 확장이 여러 개일 때:
 
@@ -66,7 +114,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `ScrSimulationExtension` | 모두 정의를 확장하고 메모리 소스와 플러그인을 생성. 일시 정지 규칙과 저장된 게임의 배치는 첫 번째 것을 적용. 사람 슬롯의 컴퓨터는 확장 하나만 허용해도 됨 |
 | `ScrGameExtension` | 각자 플러그인을 생성 |
 | `ScrNetworkExtension` | 첫 번째 규칙을 적용. 참가 버전 두 개가 서로 다르면 오류 |
-| `ScrClientExtension` | 텍스트 presenter와 키의 텍스트는 첫 번째 것을 적용. 명령은 모두 등록. 커서 키는 확장 하나만 허용해도 됨 |
+| `ScrClientExtension` | 텍스트 presenter와 키의 텍스트는 첫 번째 것을 적용. 명령과 제어 함수는 모두 등록. 커서 키는 확장 하나만 허용해도 됨 |
 
 ## 호출 순서
 
@@ -78,6 +126,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 4. `onRunOpened`
 5. `onClientStarted`: 실행에 클라이언트가 있을 때
 6. `ScrClientExtension.registerCommands`
+7. `ScrClientExtension.registerControlFunctions`: 클라이언트에 제어(`--control`)가 있을 때
 
 `onRunOpened`, `onClientStarted`, `onRunClosed`, `getLaunchOptions`는 `ScrRunListener`의 메서드이고, `ScrGameExtension`과 `ScrSimulationExtension`이 이 인터페이스를 확장합니다. 게임 확장을 먼저, 시뮬레이션 확장을 다음에 호출합니다. `onRunClosed`는 역순으로 호출합니다. `getLaunchOptions`는 실행이 열리기 전에도, 여러 번 호출될 수 있습니다.
 
@@ -106,6 +155,7 @@ Gradle 플러그인 `org.fogofwarlabs.sc4j.scr.patch`(`build-logic/`)가 변형 
 | `ScrSoundPlugin` | 게임 사운드의 파일 | 첫 번째 답 |
 | `ScrMessagePlugin` | 일시 정지와 재개 메시지의 텍스트 | 첫 번째 답 |
 | `ScrWaitDialogPlugin` | 플레이어 대기 대화 상자의 줄과 추가한 컨트롤 | 줄은 첫 번째 것. 누름은 한 플러그인이 소비할 때까지 순서대로 전달 |
+| `ScrTriggerPlugin` | 맵의 트리거와 실행된 트리거 액션을 관찰 | 모든 플러그인을 순서대로 호출 |
 
 역할이 여러 개인 플러그인은 인터페이스 여러 개를 구현하는 객체 하나입니다. 확장은 이 객체를 한 번 반환합니다.
 
@@ -142,9 +192,25 @@ public final class DarkMapExtension implements ScrGameExtension {
 
 `Game.getGamePlugins()`는 게임의 플러그인을 전체와 역할별로 반환합니다.
 
+`ScrTriggerPlugin`은 트리거가 실행되는 동안 호출됩니다.
+
+- `onTriggerReached`는 한 플레이어의 평가가 도달한 트리거마다 조건을 검사하기 전에 한 번 호출됩니다. 비활성 트리거도 포함합니다. 주소는 클래식 메모리 배치에서 그 트리거의 조건, 곧 레코드가 시작하는 주소이고, 트리거를 이 메모리에서 실행하지 않는 게임에서는 0입니다.
+- `onActionExecuted`는 실행된 액션마다 실행 뒤에 한 번 호출됩니다. 기다리는 액션은 끝날 때 한 번 알립니다. 트리거 안의 위치와 액션의 종류를 줍니다.
+- 임무 브리핑의 트리거는 알리지 않습니다.
+- 롤백과 리플레이 탐색은 프레임을 다시 실행하므로 그 프레임의 트리거도 다시 알립니다.
+
 ## 로컬 클라이언트
 
-`Game.getLocalClient()`는 게임의 `ScrLocalClient`를 반환합니다. 로컬 컴퓨터가 표시하는 것, 로컬 입력, 로컬 플레이어를 위한 요청이 들어 있습니다. `ScrClientExtension.registerCommands`는 실행 중인 게임의 로컬 클라이언트를 주는 supplier를 받습니다.
+`Game.getLocalClient()`는 게임의 `ScrLocalClient`를 반환합니다. 로컬 컴퓨터가 표시하는 것, 로컬 입력, 로컬 플레이어를 위한 요청이 들어 있습니다. `getGame`은 그 게임을 반환합니다.
+
+`ScrClientExtension`은 두 메서드에서 실행 중인 게임의 로컬 클라이언트를 주는 supplier를 받습니다. `registerControlFunctions`의 supplier는 다음 게임을 불러오거나 마지막 게임의 세션이 닫힐 때까지 마지막 게임의 로컬 클라이언트도 줍니다.
+
+| 메서드 | 등록 대상 | 호출 |
+|---|---|---|
+| `registerCommands` | `ConsoleCommandRegistry`의 슬래시 명령 | 클라이언트가 시작할 때 한 번 |
+| `registerControlFunctions` | 엔진 `ClientControl`의 스크립트 함수(`addConsoleApi`)와 프로토콜 도메인(`addDomain`) | 제어가 있는 클라이언트가 시작할 때 한 번 |
+
+외부 프로그램은 이 함수를 SC:R 모드의 객체 `memory`, `view`와 같은 방법으로 호출합니다([클라이언트 제어](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.ko.md)).
 
 | Getter | 내용 |
 |---|---|
@@ -170,6 +236,43 @@ public final class DarkMapExtension implements ScrGameExtension {
 event와 decision은 패키지 `org.fogofwarlabs.sc4j.scr.game.extension.simulation`에 있습니다. decision은 확장 순서대로 모든 플러그인을 거칩니다. event 때문에 게임을 바꾸는 플러그인은 다음 `onFrameStarted`에서 바꿉니다. 플러그인은 게임의 난수 생성기에서 수를 뽑지 않습니다.
 
 게임 플러그인은 mod command로만 시뮬레이션을 바꿉니다. `getModCommandSubmitter()`로 명령을 보내면 모든 컴퓨터의 시뮬레이션 플러그인이 같은 프레임에 받습니다.
+
+## 추가 유닛과 그래픽
+
+`ScrContentExtension.extendInstalledData`는 첫 게임을 생성하기 전에 설치된 데이터에 유닛 종류와 그래픽을 추가합니다. 해당 클래스는 패키지 `org.fogofwarlabs.sc4j.scr.content`에 있습니다.
+
+| 등록처 | 추가 대상 |
+|---|---|
+| `GameData.getAddedUnitTypes()` | 유닛 종류(`ScrAddedUnitType`)와 무기(`ScrAddedWeapon`) |
+| `GameData.getAddedGraphics()` | 이미지, 스프라이트, flingy, iscript, 초상화, 명령 아이콘, 와이어프레임(`ScrAddedImage`, `ScrAddedSprite`, `ScrAddedFlingy`, `ScrAddedScript`, `ScrModPortrait`, `ScrModSheetFrame`, `ScrModWireframe`) |
+
+유닛 종류는 원본 종류의 값으로 시작하고, 빌더가 그 값을 바꿉니다.
+
+```java
+@Override
+public void extendInstalledData(GameData installed) {
+    installed.getAddedUnitTypes().add(
+            new ScrAddedUnitType.Builder(new UnitType(ContentId.of("my-variant", "scout-marine")), "Scout Marine",
+                                         ScrUnits.TERRAN_MARINE, installed.getUnits())
+                    .setValue(UnitsDat.MINERAL_COST, 75)
+                    .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.TERRAN_BARRACKS, 5, 's', "Train Scout Marine"))
+                    .build()
+    );
+}
+```
+
+- 각 `add` 메서드는 항목의 id를 반환합니다. 항목은 이 id로 다른 항목을 가리킵니다. 이미지는 iscript(`ImagesDat.ISCRIPT`)를, 스프라이트는 이미지(`SpritesDat.IMAGE`)를, flingy는 스프라이트(`FlingyDat.SPRITE`)를, 유닛 종류는 flingy(`UnitsDat.FLINGY_TYPE`)를 가리킵니다.
+- 유닛 종류는 기반 종류의 생산 조건을 쓰거나 자체 `ScrRequirementScript`를 씁니다.
+- `ScrAddedImage.Builder.setGraphics`는 이미지에 자체 프레임을 줍니다. `ScrModGraphics`는 GRP 파일을 지정하고, 선택적으로 HD와 HD2의 anim 파일을 지정합니다. 없으면 이미지는 기반 이미지의 프레임을 표시합니다.
+
+`ImageFileWriterUtils`(패키지 `org.fogofwarlabs.sc4j.scr.data.format.image`)는 변형 모드 자체 그림의 픽셀로 이 파일들을 만듭니다.
+
+| 메서드 | 파일 |
+|---|---|
+| `encodeGrp` | 팔레트 인덱스로 된 SD 프레임의 GRP 파일. 너비와 높이는 최대 255픽셀 |
+| `encodeDxt5` | RGBA 픽셀로 만든 DXT5 텍스처 하나의 DDS 파일 |
+| `encodeAnim` | 항목 하나의 anim 파일. 프레임과 `diffuse`, `teamcolor` 같은 레이어의 DDS 텍스처 |
+| `encodeDdsGrp` | 프레임마다 DDS 텍스처가 하나인 `.dds.grp` 파일. 명령 아이콘과 와이어프레임용 |
 
 ## stat modifier
 
@@ -219,9 +322,13 @@ modifier가 읽는 유닛별 값은 유닛 풀의 컬럼에 둡니다(`GameDefin
 - `SnapshotContributor`가 없는 시뮬레이션 플러그인이 있으면 게임의 스냅샷을 만들 수 없습니다. 상태가 없는 시뮬레이션 플러그인도 이 인터페이스를 구현하고 아무것도 쓰지 않습니다.
 - 저장된 게임은 변형 모드의 저장 배치(`createSaveLayout`, `findSaveLayout`)가 있을 때만 플러그인의 상태를 담습니다.
 
+## HD 렌더러로 그리기
+
+자체 `HdSceneRenderer`로 장면을 그리는 변형 모드의 코드는 먼저 이미지를 읽습니다. `startPreload`로 시작하고, 장면 밖에서 `continuePreload`를 `1`을 반환할 때까지 호출합니다. 미리 읽지 않으면 렌더러는 이미지를 처음 쓸 때부터 백그라운드에서 준비하고, 준비될 때까지 그리지 않습니다. 그러면 한 장만 그린 그림에는 이미지가 빠집니다.
+
 ## 식별
 
-`ScrSimulationExtension`이 있는 변형 모드는 SC:R 모드가 실행하지 않는 게임을 실행합니다. SC:R 모드와 다른 LAN 참가 버전(`ScrNetworkExtension.findJoinVersion`)이 필요하며, 없으면 LAN 로비가 열리지 않습니다. 시뮬레이션 확장이 없는 변형 모드는 SC:R 모드의 LAN 참가 버전을 그대로 쓸 수 있습니다.
+`ScrSimulationExtension`이 있는 변형 모드는 SC:R 모드가 실행하지 않는 게임을 실행합니다. SC:R 모드와 다른 LAN 참가 버전(`ScrNetworkExtension.findJoinVersion`)이 필요하며, 없으면 LAN 로비가 열리지 않습니다. `ScrContentExtension`이 항목을 추가하거나 표를 바꾸는 변형 모드와, 오버레이로 시뮬레이션을 바꾸는 변형 모드도 마찬가지입니다. SC:R 모드는 이를 검사하지 않습니다. SC:R 모드와 같은 게임을 실행하는 변형 모드만 SC:R 모드의 LAN 참가 버전을 그대로 쓸 수 있습니다.
 
 ## 제한
 

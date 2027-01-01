@@ -20,12 +20,15 @@ final class ScrGamePluginsTest {
         ScrInputPlugin input = new ScrInputPlugin() {
         };
         InputSoundPlugin both = new InputSoundPlugin();
-        ScrGamePlugin[] created = {none, both, input};
+        ScrTriggerPlugin trigger = new ScrTriggerPlugin() {
+        };
+        ScrGamePlugin[] created = {none, both, input, trigger};
         ScrGamePlugins plugins = new ScrGamePlugins(created);
 
         Assertions.assertArrayEquals(created, plugins.getPlugins());
         Assertions.assertArrayEquals(new ScrInputPlugin[]{both, input}, plugins.getInputPlugins());
         Assertions.assertArrayEquals(new ScrSoundPlugin[]{both}, plugins.getSoundPlugins());
+        Assertions.assertArrayEquals(new ScrTriggerPlugin[]{trigger}, plugins.getTriggerPlugins());
         Assertions.assertEquals(0, plugins.getImagePlugins().length);
         Assertions.assertEquals(0, plugins.getConsolePlugins().length);
     }

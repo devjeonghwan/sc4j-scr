@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
@@ -77,13 +78,11 @@ public abstract class LanLaunch {
     /**
      * Creates the exception that ends a run whose LAN game cannot be hosted or joined because of an exception.
      *
-     * @param cause the exception, whose message is the reason
+     * @param cause the exception, which gives the reason ({@link FailureTextUtils#describe})
      * @return the created {@link IllegalStateException} instance
      */
     final @NotNull IllegalStateException createFailure(@NotNull Exception cause) {
-        String message = cause.getMessage();
-
-        return Exceptions.newIllegalStateException(cause, "{0}", this.formatFailure(message == null ? cause.toString() : message));
+        return Exceptions.newIllegalStateException(cause, "{0}", this.formatFailure(FailureTextUtils.describe(cause)));
     }
 
     /**

@@ -11,8 +11,10 @@ A variant is a mod built from the sources of the SC:R mod, with its own mod id a
 - [Game plugins](#game-plugins)
 - [Local client](#local-client)
 - [Simulation plugins](#simulation-plugins)
+- [Added units and graphics](#added-units-and-graphics)
 - [Stat modifiers](#stat-modifiers)
 - [State of a plugin](#state-of-a-plugin)
+- [Drawing with the HD renderer](#drawing-with-the-hd-renderer)
 - [Identity](#identity)
 - [Limits](#limits)
 
@@ -30,6 +32,52 @@ The Gradle plugin `org.fogofwarlabs.sc4j.scr.patch` (`build-logic/`) builds a va
 | `overlay.lock`, `overlay-base/` | hash and copy of the SC:R mod file that each overlay file replaces |
 
 The build copies the main sources of the SC:R mod, puts the overlay over them and compiles the result together with `src/mod`. The classes of the variant can use every public class of the SC:R mod, and an overlay file can replace any class.
+
+`settings.gradle` of the variant includes the build of the SC:R mod and its Gradle conventions, and takes the mod plugin of the engine version that the SC:R mod names:
+
+```groovy
+pluginManagement {
+    includeBuild('scr/build-logic')
+    repositories {
+        mavenCentral()
+    }
+    def scrProperties = new Properties()
+    file('scr/gradle.properties').withReader('UTF-8') { reader -> scrProperties.load(reader) }
+    plugins {
+        id 'org.fogofwarlabs.sc4j.mod' version scrProperties.getProperty('sc4jVersion')
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'my-variant'
+
+includeBuild('scr')
+```
+
+While `sc4jVersion` is a snapshot version, both lists of repositories also need `https://central.sonatype.com/repository/maven-snapshots/`. `build.gradle` applies the two plugins in this order:
+
+```groovy
+plugins {
+    id 'org.fogofwarlabs.sc4j.mod'
+    id 'org.fogofwarlabs.sc4j.scr.patch'
+}
+
+sc4jMod {
+    id = 'my-variant'
+}
+```
+
+| Task | Effect |
+|---|---|
+| `cloneScrMod` | writes the main sources of the SC:R mod with the overlay into `build/clone`; runs before each compilation. It fails for a changed file of the SC:R mod, for an overlay file that `overlay.lock` does not record and for a recorded file that is no longer in the overlay |
+| `overlayDiff` | prints, for each overlay file whose SC:R mod file changed, the change of the SC:R mod and the change of the overlay |
+| `acceptOverlay` | records the present SC:R mod file of each overlay file in `overlay.lock` and `overlay-base/`. Run it after a file was added to the overlay or removed from it, and after a change was merged |
+| `jar` | builds the jar of the variant |
 
 | Way | After an update of `scr` |
 |---|---|
@@ -55,7 +103,7 @@ An extension is a class with a public constructor without parameters. The resour
 | `ScrSimulationExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | game definition, simulation plugins, EUD memory, pause rule, computers in the slots of humans, saved-game layouts |
 | `ScrGameExtension` | `org.fogofwarlabs.sc4j.scr.game.extension` | presentation and local input of a game, through game plugins |
 | `ScrNetworkExtension` | `org.fogofwarlabs.sc4j.scr.net.extension` | LAN join version, rules of Beacon.Link games that run on the engine |
-| `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | shown map and chat texts, texts of dialog controls, caret keys of the chat line, slash commands |
+| `ScrClientExtension` | `org.fogofwarlabs.sc4j.scr.client.extension` | shown map and chat texts, texts of dialog controls, caret keys of the chat line, slash commands, functions for external programs |
 
 With several extensions of one point:
 
@@ -66,7 +114,7 @@ With several extensions of one point:
 | `ScrSimulationExtension` | all extend the definition and create their memory source and plugin; the first pause rule and the first saved-game layout apply; one extension is enough to allow computers in the slots of humans |
 | `ScrGameExtension` | each creates its own plugin |
 | `ScrNetworkExtension` | the first rules apply; two different join versions are an error |
-| `ScrClientExtension` | the first text presenter and the first text of a key apply; the commands of all are registered; one extension is enough to allow the caret keys |
+| `ScrClientExtension` | the first text presenter and the first text of a key apply; the commands and the control functions of all are registered; one extension is enough to allow the caret keys |
 
 ## Order of the calls
 
@@ -78,6 +126,7 @@ Start of a run:
 4. `onRunOpened`
 5. `onClientStarted`, if the run has a client
 6. `ScrClientExtension.registerCommands`
+7. `ScrClientExtension.registerControlFunctions`, if the client has a control (`--control`)
 
 `onRunOpened`, `onClientStarted`, `onRunClosed` and `getLaunchOptions` are methods of `ScrRunListener`, which `ScrGameExtension` and `ScrSimulationExtension` extend. The game extensions are called first, then the simulation extensions. `onRunClosed` is called in reverse order. `getLaunchOptions` can be called before the run opens and more than once.
 
@@ -106,6 +155,7 @@ When the game closes, the SC:R mod closes the game plugins and then the simulati
 | `ScrSoundPlugin` | sound files of game sounds | first answer |
 | `ScrMessagePlugin` | text of the pause and resume messages | first answer |
 | `ScrWaitDialogPlugin` | lines and added controls of the waiting-for-players dialog | first line; a press goes to the plugins in order until one consumes it |
+| `ScrTriggerPlugin` | observes the triggers and the executed trigger actions of the map | all plugins in order |
 
 A plugin with several roles is one object that implements several interfaces. The extension returns it once:
 
@@ -142,9 +192,25 @@ The chat line `dark` switches the explored tiles that are not visible to black a
 
 `Game.getGamePlugins()` returns the plugins of a game, all of them and those of each role.
 
+`ScrTriggerPlugin` is called while the triggers run:
+
+- `onTriggerReached` is called once for each trigger that the evaluation of a player reaches, before its conditions are tested, also for a disabled trigger. The address is that of its conditions, the start of its record, in the classic memory layout, or 0 in a game that does not run its triggers from this memory.
+- `onActionExecuted` is called once for each executed action, after it. An action that waits is reported once, when it ends. The place in the trigger and the type of the action are given.
+- The triggers of a mission briefing are not reported.
+- Rollback and replay seeking run frames again, and their triggers are reported again.
+
 ## Local client
 
-`Game.getLocalClient()` returns the `ScrLocalClient` of a game: what the local machine shows, the local input, and the requests for the local player. `ScrClientExtension.registerCommands` receives a supplier of the local client of the running game.
+`Game.getLocalClient()` returns the `ScrLocalClient` of a game: what the local machine shows, the local input, and the requests for the local player. `getGame` returns its game.
+
+`ScrClientExtension` receives a supplier of the local client of the running game in two methods. The supplier of `registerControlFunctions` also returns that of the last game, until the next one is loaded or the session of the last one is closed:
+
+| Method | Registers | Called |
+|---|---|---|
+| `registerCommands` | slash commands at the `ConsoleCommandRegistry` | once at the start of the client |
+| `registerControlFunctions` | script functions (`addConsoleApi`) and protocol domains (`addDomain`) at the `ClientControl` of the engine | once at the start of a client with a control |
+
+An external program calls these functions in the same way as the objects `memory` and `view` of the SC:R mod ([Client control](https://github.com/fogofwarlabs/sc4j/blob/main/docs/client-control.md)).
 
 | Getter | Contents |
 |---|---|
@@ -170,6 +236,43 @@ The values differ between the machines of a network game, so a simulation plugin
 The events and the decisions are in the package `org.fogofwarlabs.sc4j.scr.game.extension.simulation`. A decision goes through all plugins in extension order. A plugin that changes the game because of an event does so at the next `onFrameStarted`. A plugin draws no numbers from the random generator of the game.
 
 A game plugin changes the simulation only through a mod command: it sends the command with `getModCommandSubmitter()`, and the simulation plugins of all machines receive it in the same frame.
+
+## Added units and graphics
+
+`ScrContentExtension.extendInstalledData` adds unit types and graphics to the installed data, before the first game is created. The package `org.fogofwarlabs.sc4j.scr.content` holds their classes.
+
+| Registration | Adds |
+|---|---|
+| `GameData.getAddedUnitTypes()` | unit types (`ScrAddedUnitType`) and weapons (`ScrAddedWeapon`) |
+| `GameData.getAddedGraphics()` | images, sprites, flingies, iscripts, portraits, command icons and wireframes (`ScrAddedImage`, `ScrAddedSprite`, `ScrAddedFlingy`, `ScrAddedScript`, `ScrModPortrait`, `ScrModSheetFrame`, `ScrModWireframe`) |
+
+A unit type starts with the values of a native type, and its builder changes them:
+
+```java
+@Override
+public void extendInstalledData(GameData installed) {
+    installed.getAddedUnitTypes().add(
+            new ScrAddedUnitType.Builder(new UnitType(ContentId.of("my-variant", "scout-marine")), "Scout Marine",
+                                         ScrUnits.TERRAN_MARINE, installed.getUnits())
+                    .setValue(UnitsDat.MINERAL_COST, 75)
+                    .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.TERRAN_BARRACKS, 5, 's', "Train Scout Marine"))
+                    .build()
+    );
+}
+```
+
+- Each `add` method returns the id of the entry. An entry names another one by this id: an image the iscript (`ImagesDat.ISCRIPT`), a sprite the image (`SpritesDat.IMAGE`), a flingy the sprite (`FlingyDat.SPRITE`), a unit type the flingy (`UnitsDat.FLINGY_TYPE`).
+- A unit type runs the build requirements of its base type, or its own `ScrRequirementScript`.
+- `ScrAddedImage.Builder.setGraphics` gives an image its own frames: `ScrModGraphics` names a GRP file and optionally an anim file for HD and for HD2. Without them the image shows the frames of its base image.
+
+`ImageFileWriterUtils` (package `org.fogofwarlabs.sc4j.scr.data.format.image`) writes these files from the pixels of a variant's own art:
+
+| Method | File |
+|---|---|
+| `encodeGrp` | GRP file of SD frames with palette indices, at most 255 pixels wide and high |
+| `encodeDxt5` | DDS file with one DXT5 texture, from RGBA pixels |
+| `encodeAnim` | anim file with one entry: the frames and the DDS textures of its layers, such as `diffuse` and `teamcolor` |
+| `encodeDdsGrp` | `.dds.grp` file with one DDS texture for each frame, for command icons and wireframes |
 
 ## Stat modifiers
 
@@ -219,9 +322,13 @@ A game snapshot serves replay seeking and rollback. A plugin takes part in it wi
 - A simulation plugin without `SnapshotContributor` makes snapshots of the game impossible. A simulation plugin without state implements the interface and writes nothing.
 - A saved game holds the state of a plugin only with a saved-game layout of the variant (`createSaveLayout`, `findSaveLayout`).
 
+## Drawing with the HD renderer
+
+Code of a variant that draws a scene with its own `HdSceneRenderer` loads the images first: `startPreload` starts the load, and `continuePreload`, called outside a scene, continues it until it returns `1`. Without the load, the renderer prepares an image in the background from its first use and does not draw it until it is ready. A single picture then lacks images.
+
 ## Identity
 
-A variant with a `ScrSimulationExtension` runs games that the SC:R mod does not run. It needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. A variant without simulation extensions can keep the LAN join version of the SC:R mod.
+A variant with a `ScrSimulationExtension` runs games that the SC:R mod does not run. It needs a LAN join version other than that of the SC:R mod (`ScrNetworkExtension.findJoinVersion`); without one its LAN lobby does not open. The same applies to a variant whose `ScrContentExtension` adds entries or changes the tables and to one whose overlay changes the simulation; the SC:R mod does not check this. Only a variant that runs the same games as the SC:R mod can keep its LAN join version.
 
 ## Limits
 

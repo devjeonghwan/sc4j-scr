@@ -8,7 +8,9 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
@@ -592,11 +594,26 @@ public final class GlueContext {
     }
 
     /**
-     * Opens a room client on the local network and sets it as the room client ({@link #setRoomClient}). It is named after the player of the
-     * launched LAN game ({@link LanLaunch#findPlayerName}), or after the client's player if the launch gives no name.
+     * Returns the local address of the LAN games: that of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS}, or that of every interface
+     * while the setting is empty.
+     *
+     * @return the address, at any port
+     */
+    public @NotNull NetworkAddress getLanAddress() {
+        String address = this.settings.findOption(EngineSettings.LAN_BIND_ADDRESS);
+
+        return address == null || address.isEmpty()
+               ? NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT)
+               : NetworkAddress.parse(address, NetworkAddress.ANY_PORT);
+    }
+
+    /**
+     * Opens a room client on the local network at the address of the LAN games ({@link #getLanAddress()}) and sets it as the room client
+     * ({@link #setRoomClient}). It is named after the player of the launched LAN game ({@link LanLaunch#findPlayerName}), or after the client's
+     * player if the launch gives no name.
      *
      * @return the opened client
-     * @throws IOException              if the network cannot be opened
+     * @throws IOException              if the network cannot be opened or no interface of this machine has the address
      * @throws IllegalArgumentException if the network does not accept the name of the player
      */
     public @NotNull ScrRoomClient openLanClient() throws IOException {
@@ -605,7 +622,7 @@ public final class GlueContext {
         WorkScope work = this.getWork();
         ScrRoomClient opened = ScrRoomClients.open(work,
                                                    launchedName != null ? launchedName : this.getPlayerName(),
-                                                   LocalNetworkProvider.open(work, this.getNetwork()),
+                                                   LocalNetworkProvider.open(work, this.getNetwork(), this.getLanAddress()),
                                                    this.folders.getLanMapFolders(),
                                                    this.getInstallLayout().getFiles());
 

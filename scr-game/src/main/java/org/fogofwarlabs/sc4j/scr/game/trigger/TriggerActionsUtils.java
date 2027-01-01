@@ -143,7 +143,12 @@ final class TriggerActionsUtils {
                 break;
             }
 
+            int actionIndex = record.currentActionIndex;
             boolean succeeded = action.execute(context, record);
+
+            if (succeeded) {
+                context.notifyActionExecuted(actionIndex, actionType);
+            }
 
             if (context.isEvaluationStopped() || !succeeded) {
                 return;

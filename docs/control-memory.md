@@ -171,13 +171,14 @@ Each table has 228 × 12 DWORDs: address = table + (unit type × 12 + slot) × 4
 | `0x6283F0` | DWORD | number of used entries |
 | `0x628428` | pointer | first hidden unit, such as a worker inside a gas building |
 | `0x628430` | pointer | first active unit |
+| `0x628434` | pointer | first map revealer |
 | `0x6283F8` | 12 pointers | first unit of each player |
 | `0x6284B8` | 12 pointers | units that the local player has selected |
 | `0x6284E8` | 8 × 12 pointers | units that each player has selected |
 
 The unit table contains every unit only in a game with a limit of 1,700 units: a map with EUD triggers, a game created without extended unit limits, or a replay or saved game with this limit. The limit of any other game is 3,400 units. Most units of such a game are not in the table: their pointers are addresses from `0x6283E8`, after the end of the table, and these units cannot be read or written.
 
-To visit the active units, start at the pointer in `0x628430` and continue with the field `0x04` of each entry until it is 0. For the units of one player, start at that player's pointer from `0x6283F8` and continue with the field `0x6C`. An entry that is in none of these lists can contain the values of an earlier unit.
+To visit the active units, start at the pointer in `0x628430` and continue with the field `0x04` of each entry until it is 0. For the units of one player, start at that player's pointer from `0x6283F8` and continue with the field `0x6C`. The lists of the 12 players together contain every unit. The list of the active units lacks the hidden units, the map revealers and the subunits such as turrets; the map revealers have a list of their own from `0x628434`. An entry that is in none of these lists can contain the values of an earlier unit.
 
 Fields of an entry:
 
@@ -252,9 +253,11 @@ Fields of a location:
 | `0x57F1B0` | DWORD | slot of the local player |
 | `0x57F1D4` | 2 WORDs | width and height of the map, in tiles |
 | `0x57F1DC` | WORD | tileset |
-| `0x57F23C` | DWORD | frame counter |
+| `0x57F23C` | DWORD | frame counter; stops while the game is paused |
 | `0x640B58` | BYTE | next line for a message |
 | `0x640B60` | 13 × 218 BYTEs | message lines, each zero-terminated |
+
+While a trigger pauses the game (Pause Game), the ticks go on and the triggers run in them, but the units do not move and the frame counter stops. The number of ticks that an advance ran can therefore be higher than the change of the frame counter.
 
 ## View and input
 

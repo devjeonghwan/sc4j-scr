@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -39,6 +40,8 @@ public final class InterfaceLink implements ScrLocalClient, MachineInputSource, 
      * The status panel cache entry of the first cargo slot.
      */
     private static final int FIRST_CARGO_CACHE_ENTRY = 1;
+
+    private final @NotNull Game game;
 
     private final @NotNull AttackAlertEvents attackAlertEvents;
     private final @NotNull CommandErrorEvents commandErrorEvents;
@@ -107,8 +110,12 @@ public final class InterfaceLink implements ScrLocalClient, MachineInputSource, 
 
     /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
+     *
+     * @param game the game whose local client the link is
      */
-    public InterfaceLink() {
+    public InterfaceLink(@NotNull Game game) {
+        this.game = game;
+
         this.attackAlertEvents  = new AttackAlertEvents();
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
@@ -143,6 +150,14 @@ public final class InterfaceLink implements ScrLocalClient, MachineInputSource, 
         this.displayRefreshListener = null;
 
         this.localActions = null;
+    }
+
+    /**
+     * @return the game whose local client this is
+     */
+    @Override
+    public @NotNull Game getGame() {
+        return this.game;
     }
 
     /**

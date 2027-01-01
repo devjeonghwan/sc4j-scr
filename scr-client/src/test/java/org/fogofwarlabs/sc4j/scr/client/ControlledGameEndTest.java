@@ -23,8 +23,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -115,6 +117,16 @@ final class ControlledGameEndTest {
         Assertions.assertNotNull(end);
 
         return end;
+    }
+
+    private static void checkMissingFile(@NotNull ClientSceneScenario scenario, @NotNull Path file) throws IOException {
+        scenario.runFrames(() -> scenario.getStage().findEnd() != null);
+
+        SimulationEnd end = requireEnd(scenario);
+
+        Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
+        Assertions.assertEquals("The file does not exist: " + file, end.getMessage());
+        Assertions.assertEquals(ScrSimulationEndUtils.LOAD_PHASE, end.getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
     }
 
     private static int readFrameCounter(@NotNull ClientSession session) {
@@ -227,14 +239,27 @@ final class ControlledGameEndTest {
     }
 
     @Test
-    void a_missing_map_ends_with_a_load_error(@TempDir @NotNull Path directory) throws Exception {
-        Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "skip-briefing", true, "renderer", "sd");
+    void a_missing_map_ends_with_a_load_error_that_names_the_reason(@TempDir @NotNull Path directory) throws Exception {
+        Path map = directory.resolve("missing.scx");
 
-        try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
-            scenario.runFrames(() -> scenario.getStage().findEnd() != null);
+        for (Map<String, Object> options : List.<Map<String, Object>>of(
+                Map.of("ums", map.toString(), "skip-briefing", true, "renderer", "sd"),
+                Map.of("ums", map.toString(), "renderer", "sd"),
+                Map.of("melee", map.toString(), "computer", "zerg", "renderer", "sd"))) {
+            try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
+                checkMissingFile(scenario, map);
+            }
+        }
+    }
 
-            Assertions.assertEquals(SimulationEnd.ERROR_REASON, requireEnd(scenario).getReason());
-            Assertions.assertEquals(ScrSimulationEndUtils.LOAD_PHASE, requireEnd(scenario).getDetails().get(ScrSimulationEndUtils.PHASE_DETAIL));
+    @Test
+    void a_missing_replay_ends_with_a_load_error_that_names_the_reason(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = Files.copy(GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT), directory.resolve("missing.rep"));
+
+        try (ClientSceneScenario scenario = ClientSceneScenario.openControlledReplay(directory, REPLAY_OPTIONS, replay)) {
+            Files.delete(replay);
+
+            checkMissingFile(scenario, replay);
         }
     }
 
