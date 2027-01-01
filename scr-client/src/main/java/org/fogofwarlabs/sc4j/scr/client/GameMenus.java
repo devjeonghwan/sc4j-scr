@@ -769,7 +769,7 @@ final class GameMenus implements AutoCloseable {
 
         wait.update(this.session.getNetworkWaitCountdown(), this.session.canDropNetworkWaitingPlayers(), players,
                     this.session.getPresentation().getInterfaceLink().getLocalInterface(),
-                    (int) this.client.getTime());
+                    (int) this.session.getInterfaceTime());
     }
 
     /**

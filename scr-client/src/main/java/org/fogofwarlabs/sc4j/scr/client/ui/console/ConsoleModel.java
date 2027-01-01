@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
@@ -26,7 +27,7 @@ import java.util.Arrays;
  * health bars and selection circles of the game's selection images. Each refresh publishes the selected pool slots to the
  * local interface state, then reads the unit statuses and updates the command card.
  */
-public final class ConsoleModel {
+public final class ConsoleModel implements StatePart {
     /**
      * The {@link #ownLocalPlayer} value that turns off the own local selection.
      */
@@ -474,5 +475,33 @@ public final class ConsoleModel {
         }
 
         return true;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the selection and its source, the command card and the interface mode. The other values are read again at the next update.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues selected = this.selection.saveValues();
+        StatePart.SavedValues card = this.commandCard.saveValues(this.selection);
+        StatePart.SavedValues waiting = this.mode.saveValues();
+
+        boolean savedLocal = this.localSelection;
+        boolean savedPending = this.pendingSelection;
+        int savedFrame = this.pendingFrame;
+
+        return () -> {
+            selected.restore();
+            card.restore();
+            waiting.restore();
+
+            this.localSelection   = savedLocal;
+            this.pendingSelection = savedPending;
+            this.pendingFrame     = savedFrame;
+        };
     }
 }

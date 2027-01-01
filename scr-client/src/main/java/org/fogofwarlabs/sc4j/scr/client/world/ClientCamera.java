@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.MapAlignment;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Camera movement and zoom affect only client inspection.
  */
-public final class ClientCamera {
+public final class ClientCamera implements StatePart {
     /**
      * The time constant of the animated zoom ({@link #zoomToward}) in seconds: the remaining zoom ratio shrinks by {@code 1/e} per time constant, so
      * about {@code 95} percent of a step is done after {@code 300} ms.
@@ -507,6 +508,46 @@ public final class ClientCamera {
         checkZoomArguments(zoom, horizontal, vertical);
 
         this.startApproach(this.clampZoom(zoom), horizontal, vertical);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the position, the zoom and the animated zoom.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        float savedX = this.getX();
+        float savedY = this.getY();
+        float savedZoom = this.getZoom();
+
+        ZoomAnimation savedAnimation = this.zoomAnimation;
+        float savedTarget = this.targetZoom;
+        float savedStart = this.startZoom;
+        double savedDuration = this.zoomDurationSeconds;
+        double savedElapsed = this.zoomElapsedSeconds;
+
+        float savedScreenX = this.anchorScreenX;
+        float savedScreenY = this.anchorScreenY;
+        float savedWorldX = this.anchorWorldX;
+        float savedWorldY = this.anchorWorldY;
+
+        return () -> {
+            this.place(savedX, savedY, savedZoom);
+
+            this.zoomAnimation       = savedAnimation;
+            this.targetZoom          = savedTarget;
+            this.startZoom           = savedStart;
+            this.zoomDurationSeconds = savedDuration;
+            this.zoomElapsedSeconds  = savedElapsed;
+
+            this.anchorScreenX = savedScreenX;
+            this.anchorScreenY = savedScreenY;
+            this.anchorWorldX  = savedWorldX;
+            this.anchorWorldY  = savedWorldY;
+        };
     }
 
     /**

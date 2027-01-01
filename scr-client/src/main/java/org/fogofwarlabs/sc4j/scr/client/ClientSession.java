@@ -23,6 +23,8 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
@@ -235,6 +237,28 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public boolean runTick() {
             return ClientSession.this.runFrame();
+        }
+
+        /**
+         * Saves the state of the running game between two ticks.
+         * <p>
+         * In a LAN game every machine saves its state at the same tick and later restores it at the same tick.
+         *
+         * @return the created {@link SimulationState} instance
+         * @throws IllegalStateException if the game cannot save a state now
+         * @implSpec A replay and a session game save no state.
+         */
+        @Override
+        public @NotNull SimulationState saveState() {
+            if (ClientSession.this.liveGame == null) {
+                throw Exceptions.newIllegalStateException("A replay cannot save a state.");
+            }
+
+            if (ClientSession.this.sessionNetwork != null) {
+                throw Exceptions.newIllegalStateException("A network game with rollback cannot save a state.");
+            }
+
+            return this.simulation.saveState();
         }
     }
 
@@ -839,6 +863,10 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull LongSupplier interfaceClock;
     /**
+     * The difference between the interface time of the game and the interface clock ({@link #getInterfaceTime()}).
+     */
+    private long interfaceTimeOffset;
+    /**
      * The codecs of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundCodecs}).
      */
     private @NotNull SoundCodecs soundCodecs;
@@ -1004,6 +1032,8 @@ public final class ClientSession implements AutoCloseable {
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.soundCodecs    = SoundCodecs.WAVE;
+
+        this.interfaceTimeOffset = 0L;
 
         this.hostTiming = null;
 
@@ -1713,6 +1743,14 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the interface time of the game in milliseconds: the time of the interface clock ({@link #setInterfaceClock}), set back when the
+     *         game goes back to a saved state
+     */
+    public long getInterfaceTime() {
+        return this.interfaceClock.getAsLong() + this.interfaceTimeOffset;
+    }
+
+    /**
      * Sets the codecs of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
      * with. A session that is not given them decodes WAVE files only ({@link SoundCodecs#WAVE}).
      *
@@ -2233,7 +2271,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private void stampInterfaceClock(@NotNull Game game) {
         LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
-        int now = (int) this.interfaceClock.getAsLong();
+        int now = (int) this.getInterfaceTime();
 
         localInterface.startInterfaceTick(now);
         localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
@@ -2375,7 +2413,7 @@ public final class ClientSession implements AutoCloseable {
         // texts, the host clock, the subtitle option and the local layout are session inputs.
         MessageLines messageLines = game.getInterfaceLink().getMessageLines();
 
-        messageLines.setHostClock(() -> (int) this.interfaceClock.getAsLong());
+        messageLines.setHostClock(() -> (int) this.getInterfaceTime());
         messageLines.setSubtitles(this.gameSubtitles);
 
         if (this.messageLayout != null) {
@@ -2483,6 +2521,23 @@ public final class ClientSession implements AutoCloseable {
         this.soundPlayer = soundPlayer;
 
         simulation.addTickListener(new LoopFollower());
+
+        LiveGame live = this.liveGame;
+
+        if (live != null) {
+            simulation.addStatePart(live);
+            simulation.addStatePart(this.camera);
+            simulation.addStatePart(this::saveInterfaceTime);
+        }
+    }
+
+    /**
+     * Saves the interface time. Its restore sets the interface time back, from which it goes on with the interface clock.
+     */
+    private StatePart.@NotNull SavedValues saveInterfaceTime() {
+        long time = this.getInterfaceTime();
+
+        return () -> this.interfaceTimeOffset = time - this.interfaceClock.getAsLong();
     }
 
     /**

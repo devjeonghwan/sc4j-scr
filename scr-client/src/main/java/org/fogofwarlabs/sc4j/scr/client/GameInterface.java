@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
@@ -316,10 +318,39 @@ final class GameInterface implements AutoCloseable {
                                           ? HdConsoleLayout.Variant.WIDE
                                           : HdConsoleLayout.Variant.CENTERED);
             this.consoleView.loadTileset(tileset);
+
+            GameSession running = this.session.getGameSession();
+
+            if (running != null) {
+                running.getSimulation().addStatePart(this::saveInterface);
+            }
         } catch (IOException | RuntimeException exception) {
             this.close();
             this.warnings.show("Console: " + exception.getMessage());
         }
+    }
+
+    /**
+     * Saves the values of the console and the world interface. The restore creates the command buttons again, so that a hotkey finds them before the
+     * next update.
+     */
+    private StatePart.@NotNull SavedValues saveInterface() {
+        ConsoleView console = this.consoleView;
+        WorldInterface world = this.worldInterface;
+
+        if (console == null || world == null) {
+            return () -> {};
+        }
+
+        StatePart.SavedValues panels = console.saveValues();
+        StatePart.SavedValues input = world.saveValues();
+
+        return () -> {
+            panels.restore();
+            input.restore();
+
+            world.getCommandButtons().update(console.getHotkeyProfile(), console::isCommandSlotShown, null);
+        };
     }
 
     /**
@@ -388,7 +419,7 @@ final class GameInterface implements AutoCloseable {
         CommandRegistry<ScrCommandType<?>> runningTypes = this.session.getCommandTypes();
         CommandRegistry<ScrCommandType<?>> commandTypes = runningTypes != null ? runningTypes : new ReplayCommandExecutor().getCommandTypes();
         CommandSink sink = live ? this.createLiveSink() : this.createReplaySink();
-        WorldInterface world = new WorldInterface(model, sink, commandTypes, live, this.client::getTime);
+        WorldInterface world = new WorldInterface(model, sink, commandTypes, live, this.session::getInterfaceTime);
 
         this.worldInterface = world;
         this.cursorResolver = new ScrCursorResolver(world, this.pointer);
@@ -639,7 +670,7 @@ final class GameInterface implements AutoCloseable {
         // The hotkey presses the button like a mouse press; the command runs at the release 20 ms later (HotkeyPress), or at once when the key is
         // pressed again while the button is still pressed.
         HotkeyPress press = console.getHotkeyPress();
-        int released = press.press(model.getCommandCard()::getPressCancellations, slot, queued, this.client.getTime());
+        int released = press.press(model.getCommandCard()::getPressCancellations, slot, queued, this.session.getInterfaceTime());
 
         LOGGER.debug("UI HOTKEY: " + hotkey + " PRESSED " + slot);
 
@@ -682,7 +713,7 @@ final class GameInterface implements AutoCloseable {
         }
 
         HotkeyPress press = console.getHotkeyPress();
-        int released = press.poll(model.getCommandCard()::getPressCancellations, this.client.getTime());
+        int released = press.poll(model.getCommandCard()::getPressCancellations, this.session.getInterfaceTime());
 
         if (released >= 0) {
             runReleasedSlot(world, press, released);

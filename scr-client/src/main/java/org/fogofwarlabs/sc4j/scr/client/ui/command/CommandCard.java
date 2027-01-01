@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -406,6 +407,47 @@ public final class CommandCard {
      */
     public void changeButtons(int set) {
         this.interfaceSet = set < ButtonSetTable.SET_COUNT ? set : ButtonSetTable.NO_SET;
+    }
+
+    /**
+     * Saves the shown sets and slots, and which selection they were refreshed for.
+     *
+     * @param selection the local selection of the refreshes ({@link #update}), restored before the card
+     * @return the saved values
+     */
+    public StatePart.@NotNull SavedValues saveValues(@NotNull InterfaceSelection selection) {
+        int savedInterfaceSet = this.interfaceSet;
+        int savedMixedSet = this.mixedSelectionSet;
+        int savedDisplayedSet = this.displayedSet;
+        int savedIcon = this.highlightedIcon;
+
+        ButtonDefinition[] savedButtons = this.slotButtons.clone();
+        int[] savedStates = this.slotStates.clone();
+        int[] savedStrings = this.slotDisabledStrings.clone();
+        int[] savedIcons = this.shownIcons.clone();
+        int[] savedCancellations = this.pressCancellations.clone();
+
+        Unit savedActiveUnit = this.lastActiveUnit;
+        int savedSelectionCount = this.lastSelectionCount;
+        int laterSelections = selection.getSelectionCount() - this.lastSelections;
+
+        return () -> {
+            this.interfaceSet      = savedInterfaceSet;
+            this.mixedSelectionSet = savedMixedSet;
+            this.displayedSet      = savedDisplayedSet;
+            this.highlightedIcon   = savedIcon;
+
+            System.arraycopy(savedButtons, 0, this.slotButtons, 0, SLOT_COUNT);
+            System.arraycopy(savedStates, 0, this.slotStates, 0, SLOT_COUNT);
+            System.arraycopy(savedStrings, 0, this.slotDisabledStrings, 0, SLOT_COUNT);
+            System.arraycopy(savedIcons, 0, this.shownIcons, 0, SLOT_COUNT);
+            System.arraycopy(savedCancellations, 0, this.pressCancellations, 0, SLOT_COUNT);
+
+            // The count of the selections goes on over a restore.
+            this.lastActiveUnit     = savedActiveUnit;
+            this.lastSelectionCount = savedSelectionCount;
+            this.lastSelections     = selection.getSelectionCount() - laterSelections;
+        };
     }
 
     /**

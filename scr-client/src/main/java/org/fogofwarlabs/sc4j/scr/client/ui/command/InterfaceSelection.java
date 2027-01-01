@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.command.Selection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
@@ -25,7 +26,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}), and each call that counts
  * one tells the listeners once ({@link #addListener}), in the order they were added.
  */
-public final class InterfaceSelection implements Selection {
+public final class InterfaceSelection implements Selection, StatePart {
     /**
      * The number of selection slots.
      */
@@ -386,6 +387,32 @@ public final class InterfaceSelection implements Selection {
         this.chooseActiveUnit();
 
         this.notifyListeners();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the slots, the shown player and the active unit. The restore counts as a change.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        Unit[] savedUnits = this.units.clone();
+        int savedCount = this.count;
+        int savedPlayer = this.player;
+        Unit savedActive = this.activeUnit;
+
+        return () -> {
+            System.arraycopy(savedUnits, 0, this.units, 0, savedUnits.length);
+
+            this.count      = savedCount;
+            this.player     = savedPlayer;
+            this.activeUnit = savedActive;
+            this.changeCount++;
+
+            this.notifyListeners();
+        };
     }
 
     private void notifyListeners() {

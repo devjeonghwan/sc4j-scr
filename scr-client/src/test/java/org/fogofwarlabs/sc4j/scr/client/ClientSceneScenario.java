@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -29,7 +30,13 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +46,8 @@ import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +63,8 @@ final class ClientSceneScenario implements AutoCloseable {
     private static final int FRAME_WIDTH = 1280;
     private static final int FRAME_HEIGHT = 720;
     private static final long FRAME_MILLISECONDS = 16L;
+
+    private static final int RIGHT_CLICK_SIZE = 11;
 
     /**
      * The client frames a loading may take.
@@ -167,6 +178,48 @@ final class ClientSceneScenario implements AutoCloseable {
                                                              @NotNull Path replay) throws IOException, ManifestException, SettingValuesException,
                                                                                           ModException {
         return new ClientSceneScenario(directory, options, replay, true, false);
+    }
+
+    /**
+     * Queues the command that selects the first worker of the local player and the command that sends it to a map position.
+     */
+    static void orderWorker(@NotNull ClientSession session, int targetX, int targetY) {
+        LiveGame live = Objects.requireNonNull(session.getLiveGame());
+        UnitPool units = session.getGame().getUnitSystem().requireUnitPool();
+
+        for (int index = units.getFirstCreatedIndex(true); index != 0; index = units.getNextCreatedIndex(index)) {
+            Unit unit = units.getUnit(index);
+            int type = unit.getUnitId();
+
+            if (unit.getOwnerIndex() == live.getLocalPlayer() &&
+                (type == ScrUnitIds.TERRAN_SCV || type == ScrUnitIds.ZERG_DRONE || type == ScrUnitIds.PROTOSS_PROBE)) {
+                ByteBuffer select = ByteBuffer.allocate(Byte.BYTES + Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+                ByteBuffer order = ByteBuffer.allocate(RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+                select.put((byte) 1).putInt(units.getHandle(index));
+                order.putShort((short) targetX).putShort((short) targetY).putInt(0).putShort((short) ScrUnitIds.NONE).put((byte) 0);
+
+                Assertions.assertTrue(live.submit(ReplayCommandIds.SELECT_121, select.array()));
+                Assertions.assertTrue(live.submit(ReplayCommandIds.RIGHT_CLICK_121, order.array()));
+
+                return;
+            }
+        }
+
+        Assertions.fail("The local player has no worker.");
+    }
+
+    /**
+     * Loads and starts the playback of a replay without a client.
+     */
+    static @NotNull ClientSession startReplay(@NotNull Path replay) throws IOException {
+        ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                   LocalFile.of(replay));
+
+        session.getCamera().setViewportSize(FRAME_WIDTH, FRAME_HEIGHT);
+        session.startReplay();
+
+        return session;
     }
 
     /**

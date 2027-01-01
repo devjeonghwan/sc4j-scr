@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
@@ -85,10 +86,10 @@ final class LocalUnitSpeech implements UnitSpeech.Output, WorldInterface.Respons
     }
 
     /**
-     * Counts down the cooldowns of the speech and the attack alert marks of the game, at most once per interface tick of the scene time.
+     * Counts down the cooldowns of the speech and the attack alert marks of the game, at most once per interface tick of the interface time.
      */
     void tick() {
-        this.speech.tick(this.client.getTime(), this.session.getPresentation().getLocalInterfaceEffects());
+        this.speech.tick(this.session.getInterfaceTime(), this.session.getPresentation().getLocalInterfaceEffects());
     }
 
     /**
@@ -162,5 +163,12 @@ final class LocalUnitSpeech implements UnitSpeech.Output, WorldInterface.Respons
     public void respondToOrderAcknowledgement(@NotNull Unit active) {
         this.speech.requestOrderAcknowledgment(this.session.getView(), this.session.getPresentation(), active, this.session.getLocalPlayer(),
                                                false, this);
+    }
+
+    /**
+     * @return the saved counters of the speech ({@link UnitSpeech#saveValues})
+     */
+    StatePart.@NotNull SavedValues saveValues() {
+        return this.speech.saveValues();
     }
 }

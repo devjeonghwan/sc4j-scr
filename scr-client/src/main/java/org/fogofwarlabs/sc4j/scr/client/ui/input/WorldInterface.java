@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
@@ -59,7 +60,7 @@ import java.util.function.LongSupplier;
  * right click as the issuer's default action. Each click submits through the issuer that issues it. A left press without a mode starts the
  * selection box.
  */
-public final class WorldInterface implements WorldOverlayState, LocalSelection, LocalInterfaceMode {
+public final class WorldInterface implements WorldOverlayState, LocalSelection, LocalInterfaceMode, StatePart {
     /**
      * The rectangle size in map pixels up to which a drag is a click, in both directions.
      */
@@ -315,7 +316,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     /**
      * The scene clock of the client's frames in milliseconds, which the placement messages and the history recalls read.
      */
-    private final @NotNull LongSupplier sceneClock;
+    private final @NotNull LongSupplier interfaceClock;
 
     private final @NotNull UnitPicker picker;
     private final @NotNull ScrCommandIssuer issuer;
@@ -372,15 +373,15 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @param commandTypes     the native command types by type byte
      * @param executesCommands whether submitted commands are executed; a replay viewer shows clicked units as a local selection instead of
      *                         sending selection commands
-     * @param sceneClock       the scene clock of the client's frames in milliseconds
+     * @param interfaceClock   the interface time of the game in milliseconds
      */
     public WorldInterface(@NotNull ConsoleModel console,
                           @NotNull CommandSink sink, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
                           boolean executesCommands,
-                          @NotNull LongSupplier sceneClock) {
+                          @NotNull LongSupplier interfaceClock) {
         this.console          = console;
         this.executesCommands = executesCommands;
-        this.sceneClock       = sceneClock;
+        this.interfaceClock   = interfaceClock;
 
         this.picker  = new UnitPicker(console.getView());
         this.issuer  = new ScrCommandIssuer(console, sink, commandTypes, this.picker);
@@ -1007,7 +1008,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
             // Show the placement message through the command input, falling back to the status line.
             if (!this.input.showPlacementError(placementMessageId, land)) {
-                this.showMessage(placementMessageId, this.sceneClock.getAsLong());
+                this.showMessage(placementMessageId, this.interfaceClock.getAsLong());
             }
 
             return CommandInput.Result.INTERFACE;
@@ -1551,7 +1552,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             return false;
         }
 
-        this.recallGroup(FIRST_HISTORY_GROUP + best, this.sceneClock.getAsLong());
+        this.recallGroup(FIRST_HISTORY_GROUP + best, this.interfaceClock.getAsLong());
 
         return true;
     }
@@ -2078,5 +2079,41 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         return targeting ? ScrCursorUtils.TARGET_ENEMY : CursorContext.HOVER_ENEMY;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the values of the console model, the camera slots, the last recalled control group and the interface message. The restore removes the
+     * click markers.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues model = this.console.saveValues();
+        StatePart.SavedValues jumps = this.viewJumps != null ? this.viewJumps.saveValues() : null;
+
+        int savedGroup = this.lastRecalledGroup;
+        long savedRecallTime = this.lastRecallTime;
+
+        int savedMessageId = this.messageId;
+        long savedMessageTime = this.messageTime;
+
+        return () -> {
+            model.restore();
+
+            if (jumps != null) {
+                jumps.restore();
+            }
+
+            this.lastRecalledGroup = savedGroup;
+            this.lastRecallTime    = savedRecallTime;
+
+            this.messageId   = savedMessageId;
+            this.messageTime = savedMessageTime;
+
+            this.markers.clear();
+        };
     }
 }

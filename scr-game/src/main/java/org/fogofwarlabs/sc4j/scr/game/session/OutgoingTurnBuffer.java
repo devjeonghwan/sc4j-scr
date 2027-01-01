@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -33,7 +34,7 @@ import java.util.Locale;
  * bytes and the length of the tick's first run, and the live buffer then replaces what the repeated run queued or wrote. The live buffer holds
  * what the first runs and the client queued.
  */
-public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource {
+public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource, StatePart {
     /**
      * The buffer size in bytes.
      */
@@ -307,6 +308,25 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.bytes);
         this.length = reader.readInt();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the queued bytes and their length.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        byte[] savedBytes = this.bytes.clone();
+        int savedLength = this.length;
+
+        return () -> {
+            System.arraycopy(savedBytes, 0, this.bytes, 0, savedBytes.length);
+
+            this.length = savedLength;
+        };
     }
 
     /**

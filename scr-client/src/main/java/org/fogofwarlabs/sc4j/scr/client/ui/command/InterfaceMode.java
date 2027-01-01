@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -22,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
  * engine {@link CommandIssuer} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
  * press cancels it. The mode is normal while no SC:R action waits there.
  */
-public final class InterfaceMode {
+public final class InterfaceMode implements StatePart {
     /**
      * The placement owner of a placement started without an active unit.
      */
@@ -283,5 +284,41 @@ public final class InterfaceMode {
         if (this.isWaiting()) {
             this.targeting.cancel();
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the targeting or placement mode with its orders, its building and its button.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues waiting = this.targeting.saveValues();
+
+        int savedUnitOrder = this.unitTargetOrder;
+        int savedGroundOrder = this.groundTargetOrder;
+        int savedAlternateOrder = this.alternateOrder;
+
+        int savedPlacementType = this.placementType;
+        int savedPlacementOwner = this.placementOwner;
+        ButtonAction savedPlacementAction = this.placementAction;
+
+        ScrButtonInput savedPluginButton = this.pluginButton;
+
+        return () -> {
+            waiting.restore();
+
+            this.unitTargetOrder   = savedUnitOrder;
+            this.groundTargetOrder = savedGroundOrder;
+            this.alternateOrder    = savedAlternateOrder;
+
+            this.placementType   = savedPlacementType;
+            this.placementOwner  = savedPlacementOwner;
+            this.placementAction = savedPlacementAction;
+
+            this.pluginButton = savedPluginButton;
+        };
     }
 }
