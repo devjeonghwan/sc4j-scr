@@ -2,12 +2,15 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
@@ -21,17 +24,16 @@ import java.io.IOException;
 /**
  * Connects one game to the local interface: the presentation events the simulation raises for the client (under-attack alerts, command errors,
  * notifications, message lines, display refreshes; the sounds are the game's {@link UnitSounds}) and the local inputs it reads (key states,
- * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter
- * and the pause requester of a live session's local player, the network requester of a live network game's local player, and the camera zoom of
- * the client that shows the game.
+ * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter,
+ * the pause requester and the save requester of a live session's local player, and the camera zoom of the client that shows the game.
  * <p>
  * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
  * the interface values of each tick, the rows of the drawn sprites and the turn limits) are a per-tick machine input of the game
- * ({@link #writeMachineInputs}); the local state that the ticks also write (the message lines, the local selection, the other interface values and
- * the overridden strings) is part of the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state
- * between ticks run through the game's local action journal ({@link #runLocalAction}).
+ * ({@link #writeMachineInputs}); the local state that the ticks also write (the message lines, the local selection, the other interface values, the
+ * overridden strings and the colours) is part of the local section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that
+ * local state between ticks run through the game's local action journal ({@link #runLocalAction}).
  */
-public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
+public final class InterfaceLink implements ScrLocalClient, MachineInputSource, LocalSnapshotContributor {
     /**
      * The value of the turn limits while no session supplied them.
      */
@@ -40,6 +42,8 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * The status panel cache entry of the first cargo slot.
      */
     private static final int FIRST_CARGO_CACHE_ENTRY = 1;
+
+    private final @NotNull Game game;
 
     private final @NotNull AttackAlertEvents attackAlertEvents;
     private final @NotNull CommandErrorEvents commandErrorEvents;
@@ -56,6 +60,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
+
+    private final @NotNull ColorTables colorTables;
+    private final @NotNull PaletteAnimation paletteAnimation;
 
     private @NotNull LocalPlayerIds localPlayerIds;
     private final @NotNull LocalKeyStates localKeyStates;
@@ -93,10 +100,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     private @Nullable ScrSaveRequester saveRequester;
     /**
-     * The network requester of the live network game's local player, or {@code null} when no client supplies it.
-     */
-    private @Nullable ScrNetworkRequester networkRequester;
-    /**
      * The zoom of the client's game view, or {@code null} when no client shows the game.
      */
     private @Nullable ScrCameraZoom cameraZoom;
@@ -112,8 +115,12 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
     /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
+     *
+     * @param game the game whose local client the link is
      */
-    public InterfaceLink() {
+    public InterfaceLink(@NotNull Game game) {
+        this.game = game;
+
         this.attackAlertEvents  = new AttackAlertEvents();
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
@@ -126,6 +133,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
+
+        this.colorTables      = new ColorTables();
+        this.paletteAnimation = new PaletteAnimation(this.colorTables, 0);
 
         this.localPlayerIds      = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
         this.localKeyStates      = new LocalKeyStates();
@@ -144,11 +154,18 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.modCommandSubmitter    = null;
         this.pauseRequester         = null;
         this.saveRequester          = null;
-        this.networkRequester       = null;
         this.cameraZoom             = null;
         this.displayRefreshListener = null;
 
         this.localActions = null;
+    }
+
+    /**
+     * @return the game whose local client this is
+     */
+    @Override
+    public @NotNull Game getGame() {
+        return this.game;
     }
 
     /**
@@ -181,6 +198,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the displayed message lines, which EUD maps can read
      */
+    @Override
     public @NotNull MessageLines getMessageLines() {
         return this.messageLines;
     }
@@ -216,13 +234,29 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the {@code stat_txt} strings shown instead of those of the game's table
      */
+    @Override
     public @NotNull StatTextOverrides getStatTextOverrides() {
         return this.statTextOverrides;
     }
 
     /**
+     * @return the colours the game is drawn with, which the triggers can write
+     */
+    public @NotNull ColorTables getColorTables() {
+        return this.colorTables;
+    }
+
+    /**
+     * @return the colour cycles of the shown palette of {@link #getColorTables()}, without a cycle before {@link #loadColors}
+     */
+    public @NotNull PaletteAnimation getPaletteAnimation() {
+        return this.paletteAnimation;
+    }
+
+    /**
      * @return the local command card state a game plugin sets: the plugin button states and the requested button set
      */
+    @Override
     public @NotNull ScrButtonStates getButtonStates() {
         return this.buttonStates;
     }
@@ -237,6 +271,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local key states, a local input that EUD maps can read
      */
+    @Override
     public @NotNull LocalKeyStates getLocalKeyStates() {
         return this.localKeyStates;
     }
@@ -244,6 +279,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local interface state (mouse buttons and chat mode) that the EUD emulation serves
      */
+    @Override
     public @NotNull LocalInterfaceState getLocalInterface() {
         return this.localInterface;
     }
@@ -251,6 +287,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local view (screen and mouse position) that the EUD emulation serves, a local input of the interface
      */
+    @Override
     public @NotNull LocalView getLocalView() {
         return this.localView;
     }
@@ -258,6 +295,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the game screen of the local machine as the client last drew it, a local input of the interface
      */
+    @Override
     public @NotNull LocalDisplay getLocalDisplay() {
         return this.localDisplay;
     }
@@ -272,6 +310,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     /**
      * @return the local interface's selection the simulation reports to, or a {@link HeadlessLocalSelection} without a local interface
      */
+    @Override
     public @NotNull LocalSelection getLocalSelection() {
         return this.localSelection;
     }
@@ -333,6 +372,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the submitter, or {@code null} in a replay, while observing and before the session starts
      */
+    @Override
     public @Nullable ScrModCommandSubmitter getModCommandSubmitter() {
         return this.modCommandSubmitter;
     }
@@ -342,6 +382,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the requester, or {@code null} in a replay and before the session starts
      */
+    @Override
     public @Nullable ScrPauseRequester getPauseRequester() {
         return this.pauseRequester;
     }
@@ -351,17 +392,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the requester, or {@code null} in a live game and without a client
      */
+    @Override
     public @Nullable ScrSaveRequester getSaveRequester() {
         return this.saveRequester;
-    }
-
-    /**
-     * Returns the requester of the waiting dialog's network actions of the local player, which the client supplies when a network game starts.
-     *
-     * @return the requester, or {@code null} in a single-player game, in a replay and before the game starts
-     */
-    public @Nullable ScrNetworkRequester getNetworkRequester() {
-        return this.networkRequester;
     }
 
     /**
@@ -369,6 +402,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      *
      * @return the zoom, or {@code null} while no client shows the game
      */
+    @Override
     public @Nullable ScrCameraZoom getCameraZoom() {
         return this.cameraZoom;
     }
@@ -462,15 +496,6 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
-     * Sets the requester of the waiting dialog's network actions of the local player, which the client owns.
-     *
-     * @param networkRequester the requester, or {@code null} outside a live network game
-     */
-    public void setNetworkRequester(@Nullable ScrNetworkRequester networkRequester) {
-        this.networkRequester = networkRequester;
-    }
-
-    /**
      * Sets the zoom of the game view, which the client that shows the game owns.
      *
      * @param cameraZoom the zoom, or {@code null} when no client shows the game
@@ -501,6 +526,18 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.localInterface.setLocalActions(localActions);
     }
 
+
+    /**
+     * Sets the colours and the colour cycles to those of a new game on a tileset. A game that nothing draws does not need them.
+     *
+     * @param resources the resource provider of the installation
+     * @param tileset   the map tileset index from {@code 0} through {@code 7}
+     * @throws IOException if the tileset index is unsupported or a colour table is missing or malformed
+     */
+    public void loadColors(@NotNull ScrResourceProvider resources, int tileset) throws IOException {
+        this.colorTables.load(resources, tileset);
+        this.paletteAnimation.setTilesetCycles(tileset);
+    }
 
     /**
      * Runs a write to the local state of the game, such as the local selection, through the game's local action journal
@@ -676,8 +713,9 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      * <p>
      * Writes the player IDs of the local machine ({@link LocalPlayerIds#writeLocalSnapshot}), the message lines
      * ({@link MessageLines#writeLocalSnapshot}), the pool indices of the local selection slots, the state of the selection correction
-     * ({@link SelectionCorrection#writeLocalSnapshot}), the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and
-     * the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
+     * ({@link SelectionCorrection#writeLocalSnapshot}), the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}), the
+     * overridden strings ({@link StatTextOverrides#writeLocalSnapshot}), the colours ({@link ColorTables#writeLocalSnapshot}) and the colour cycles
+     * ({@link PaletteAnimation#writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -693,6 +731,8 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.selectionCorrection.writeLocalSnapshot(writer);
         this.localInterface.writeLocalSnapshot(writer);
         this.statTextOverrides.writeLocalSnapshot(writer);
+        this.colorTables.writeLocalSnapshot(writer);
+        this.paletteAnimation.writeLocalSnapshot(writer);
     }
 
     /**
@@ -713,5 +753,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.selectionCorrection.readLocalSnapshot(reader);
         this.localInterface.readLocalSnapshot(reader);
         this.statTextOverrides.readLocalSnapshot(reader);
+        this.colorTables.readLocalSnapshot(reader);
+        this.paletteAnimation.readLocalSnapshot(reader);
     }
 }

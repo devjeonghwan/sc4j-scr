@@ -209,16 +209,16 @@ public final class LockstepMapGameScenario {
     }
 
     /**
-     * @return the number of Sync records of other peers that did not match a peer's own, summed over every peer
+     * @return the number of desyncs that were detected in the games of every peer so far
      */
-    public int getSyncMismatches() {
-        int mismatches = 0;
+    public int getDesyncCount() {
+        int count = 0;
 
         for (LiveGame live : this.liveGames) {
-            mismatches += live.getSyncMismatches();
+            count += live.getNetworkEvents().getDesyncCount();
         }
 
-        return mismatches;
+        return count;
     }
 
     /**
@@ -269,7 +269,7 @@ public final class LockstepMapGameScenario {
                 throw Exceptions.newIllegalStateException("The game of peer {0} failed: {1}", peer, runtime.getFailure());
             }
 
-            for (ScrGamePlugin plugin : game.getPlugins()) {
+            for (ScrGamePlugin plugin : game.getGamePlugins().getPlugins()) {
                 plugin.onFramePlayed(game.getCurrentFrame());
             }
         }

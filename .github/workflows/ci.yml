@@ -54,7 +54,7 @@ jobs:
           cache-provider: basic
 
       - name: Check
-        run: ./gradlew check
+        run: ./gradlew check :scr-build-logic:test
 
       - name: Upload the reports
         if: failure()

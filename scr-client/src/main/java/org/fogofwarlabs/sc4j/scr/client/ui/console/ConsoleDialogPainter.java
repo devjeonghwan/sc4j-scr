@@ -3,8 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.ui.*;
 import org.jetbrains.annotations.NotNull;
@@ -106,6 +108,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
     private @Nullable InterfaceTransform transform;
     private @Nullable InterfaceAssets assets;
+    private int @NotNull [] codeColors;
 
     /**
      * Creates a {@link ConsoleDialogPainter} instance.
@@ -127,8 +130,26 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         this.fonts    = fonts;
         this.records  = records;
 
-        this.transform = null;
-        this.assets    = null;
+        this.transform  = null;
+        this.assets     = null;
+        this.codeColors = InterfaceText.GAME_CODE_COLORS;
+    }
+
+    /**
+     * Sets the colours of the text colour codes.
+     *
+     * @param codeColors the packed colours of codes {@code 0..31}
+     */
+    void setCodeColors(int @NotNull [] codeColors) {
+        this.codeColors = codeColors;
+    }
+
+    /**
+     * @return the colour of the outer ring of a list's border
+     */
+    @Override
+    public int getListBorderColor() {
+        return this.assets != null ? this.assets.getColorTables().getNearestColor(NearestColor.GRAY_30) : ControlPainterUtils.BORDER_OUTER;
     }
 
     /**
@@ -703,7 +724,13 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      */
     @Override
     public void drawCodeText(int slot, @NotNull String text, float left, float top, float width, float height, int format, int code) {
-        InterfaceText.draw(this.renderer, this.requireTransform(), this.fonts.getFont(slot), text, left, top, width, height, format, code, false);
+        InterfaceText.draw(this.renderer, this.requireTransform(),
+                           this.fonts.getFont(slot), text,
+                           left, top, width, height,
+                           format,
+                           code,
+                           this.codeColors,
+                           false);
     }
 
     /**
@@ -733,7 +760,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
                                   width, height,
                                   format,
                                   color,
-                                  InterfaceText.GAME_CODE_COLORS,
+                                  this.codeColors,
                                   false);
     }
 

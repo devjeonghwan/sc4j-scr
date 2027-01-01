@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
@@ -64,11 +66,6 @@ public final class ClassicPoolHeads {
      * The last free order head.
      */
     private static final int ORDER_LAST_FREE = 0x64B2E4;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * One pool's pair of heads.
@@ -148,22 +145,20 @@ public final class ClassicPoolHeads {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the head; the first head of a list also adds whether a write marked the list for commit.
+         * Mixes the head; the first head of a list also mixes whether a write marked the list for commit.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            hash = HASH_MULTIPLIER * hash + this.value;
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.value);
 
             if (this.list.first == this) {
-                hash = HASH_MULTIPLIER * hash + (this.list.modified ? 1 : 0);
+                hash.mixBoolean(this.list.modified);
             }
-
-            return hash;
         }
 
         /**
@@ -338,6 +333,24 @@ public final class ClassicPoolHeads {
         return this.regions;
     }
 
+
+    /**
+     * Sets the heads to the current free-list ends of the world's pools. Heads that were written are overwritten.
+     *
+     * @param world the world whose pools the heads were created for
+     */
+    void refresh(@NotNull Game world) {
+        ClassicPoolHeads current = create(world);
+
+        for (int index = 0; index < this.lists.size(); index++) {
+            PoolList list = this.lists.get(index);
+            PoolList source = current.lists.get(index);
+
+            list.first.value = source.first.value;
+            list.last.value  = source.last.value;
+            list.modified    = false;
+        }
+    }
 
     /**
      * Commits every list whose head a write modified.

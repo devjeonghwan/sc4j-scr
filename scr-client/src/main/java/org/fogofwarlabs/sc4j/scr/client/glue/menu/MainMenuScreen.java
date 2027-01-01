@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,7 +65,8 @@ public final class MainMenuScreen extends GlueScreen {
      */
     private static final int BUILD_LINE = 27;
     private static final @NotNull String BUILD_LINE_SEPARATOR = " | ";
-    private static final @NotNull String PLATFORM = "64-bit";
+    private static final @NotNull String PLATFORM_X86 = "32-bit";
+    private static final @NotNull String PLATFORM_X64 = "64-bit";
     private static final @NotNull String NO_PLAYER_NAME = "";
 
     /**
@@ -296,7 +298,8 @@ public final class MainMenuScreen extends GlueScreen {
         }
 
         GlueCanvas canvas = glueContext.getCanvas();
-        String buildLine = glueContext.getBuildVersion() + BUILD_LINE_SEPARATOR + canvas.getLocale() + BUILD_LINE_SEPARATOR + PLATFORM;
+        String platform = glueContext.getGameData().getMemoryLayout() == MemoryLayout.X86 ? PLATFORM_X86 : PLATFORM_X64;
+        String buildLine = glueContext.getBuildVersion() + BUILD_LINE_SEPARATOR + canvas.getLocale() + BUILD_LINE_SEPARATOR + platform;
 
         this.bindControl(BUILD_LINE).setReplacedText(buildLine);
 

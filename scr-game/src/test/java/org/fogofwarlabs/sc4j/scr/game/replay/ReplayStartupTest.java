@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -19,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -99,6 +101,11 @@ final class ReplayStartupTest {
     private static final int BAEKDUDAEGAN_END_FRAME = 25308;
     private static final int DEFILER_PERVERSION_END_FRAME = 5071;
     private static final int TEAM_FIGHTING_SPIRIT_END_FRAME = 3458;
+
+    /**
+     * A player whose waiting byte only {@link MemoryLayout#X86} reaches, by a wrapped address.
+     */
+    private static final int PLAYER_BEFORE_WAITING_BYTES = -1;
 
     private static @NotNull ReplayFile readReplay(@NotNull String name) throws IOException {
         return ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(name)));
@@ -250,6 +257,32 @@ final class ReplayStartupTest {
             runToEnd(runtime);
 
             Assertions.assertEquals(TOP_VS_BOTTOM_END_FRAME, runtime.getGame().getCurrentFrame());
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void triggers_reach_the_memory_layout_of_the_game_data() throws IOException {
+        ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_LOST_TEMPLE);
+
+        for (MemoryLayout layout : MemoryLayout.values()) {
+            CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+
+            try (GameData gameData = GameData.load(storage, layout)) {
+                ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
+
+                runtime.start(0);
+
+                ScrTriggerContext triggers = runtime.getGame().getTriggerContext();
+
+                Assertions.assertNotNull(triggers);
+
+                if (layout == MemoryLayout.X86) {
+                    Assertions.assertFalse(triggers.isWaiting(PLAYER_BEFORE_WAITING_BYTES));
+                } else {
+                    Assertions.assertThrows(UnsupportedOperationException.class, () -> triggers.isWaiting(PLAYER_BEFORE_WAITING_BYTES));
+                }
+            }
         }
     }
 

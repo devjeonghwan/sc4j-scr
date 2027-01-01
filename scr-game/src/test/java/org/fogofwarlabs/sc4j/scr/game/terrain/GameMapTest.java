@@ -475,7 +475,7 @@ final class GameMapTest {
         map.setSize(ALL_ONES_WORD, ALL_ONES_WORD);
 
         for (int tileIndex : new int[]{-1, FIXED_TILE_COUNT, Integer.MAX_VALUE}) {
-            map.setTileId(tileIndex, HIGH_TERRAIN_TILE_ID);
+            map.replaceTerrain(tileIndex, HIGH_TERRAIN_TILE_ID, 0, 0);
             map.restoreOverlayTileId(tileIndex, HIGH_TERRAIN_TILE_ID);
             map.applyMask(tileIndex, 0);
 

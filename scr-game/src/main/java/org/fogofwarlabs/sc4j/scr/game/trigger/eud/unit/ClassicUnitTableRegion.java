@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -156,11 +158,6 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private static final int RALLY_UNIT_SHADOW = 2;
     private static final int PYLON_TYPE = ScrUnitIds.PROTOSS_PYLON;
 
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
 
     static {
         Arrays.fill(NATIVE_BYTE, -1);
@@ -280,9 +277,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private final byte @NotNull [] paddingBytes;
 
     /**
-     * The hash of the shadows and the padding bytes ({@link #computeStateHash}), kept until the next write or snapshot read.
+     * The hash of the shadows and the padding bytes ({@link #contributeStateHash}), kept until the next write or snapshot read.
      */
-    private int stateHash;
+    private long stateHash;
     private boolean stateHashCurrent;
 
 
@@ -327,7 +324,7 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
 
         this.paddingBytes = new byte[ENTRY_COUNT * NATIVE_PADDING.length];
 
-        this.stateHash        = 0;
+        this.stateHash        = 0L;
         this.stateHashCurrent = false;
     }
 
@@ -463,6 +460,40 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
+     * Returns whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the result can depend
+     * on the offset and on the current state of the game.
+     *
+     * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
+     * @return {@code true} if the write is ignored, {@code false} otherwise
+     * @throws UnsupportedOperationException if the union, or the member's sprite pointer, is not represented
+     */
+    @Override
+    public boolean isWriteIgnored(int offset) {
+        int aligned = offset & ~DWORD_OFFSET_MASK;
+        int position = offset - aligned;
+        int field = aligned % ENTRY_SIZE;
+
+        if (field == ORDER_TARGET_TYPE) {
+            return position >= Short.BYTES;
+        }
+
+        if (field == KIND_LOW || field == KIND_HIGH) {
+            Unit unit = this.getUnit(aligned);
+
+            // Without a pointer or a rally position, each kind DWORD holds one byte of the unit.
+            return position > 0 && this.findKindShadow(aligned / ENTRY_SIZE, unit, field) < 0 && !this.isRallyProducer(unit);
+        }
+
+        if (isUnion(field)) {
+            NativeUnitUnion.Member member = this.findUnionMember(aligned, this.getUnit(aligned), field);
+
+            return member == null || position >= member.getSize();
+        }
+
+        return false;
+    }
+
+    /**
      * Stores a little-endian DWORD; regions whose domain values are DWORDs override it to store them whole.
      *
      * @param offset the byte offset of the DWORD, with four bytes inside the region
@@ -570,30 +601,32 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the flagged sprite, owner, type, union, kind and pointer shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero
+     * Mixes the flagged sprite, owner, type, union, kind and pointer shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero
      * padding bytes; the units are the pool's. Their hash is computed again only after a write or a snapshot read.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (!this.stateHashCurrent) {
-            int state = ClassicSnapshotUtils.computeShadowsHash(0, this.spriteShadowValues, this.spriteShadowSet);
+            StateHash state = new StateHash();
 
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.ownerShadowValues, this.ownerShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.typeShadowValues, this.typeShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.spriteShadowValues, this.spriteShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.ownerShadowValues, this.ownerShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.typeShadowValues, this.typeShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
+            ClassicSnapshotUtils.contributeNonZeroHash(state, this.paddingBytes);
 
-            this.stateHash        = ClassicSnapshotUtils.computeNonZeroHash(state, this.paddingBytes);
+            this.stateHash        = state.getValue();
             this.stateHashCurrent = true;
         }
 
-        return HASH_MULTIPLIER * hash + this.stateHash;
+        hash.mixLong(this.stateHash);
     }
 
     /**

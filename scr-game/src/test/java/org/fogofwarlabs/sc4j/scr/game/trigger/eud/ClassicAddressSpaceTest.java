@@ -99,6 +99,10 @@ final class ClassicAddressSpaceTest {
      */
     private static final int REACHING_REGION = 0x6D1200;
     private static final int COVERED_STORAGE = 0x6D1234;
+    /**
+     * The name of the state hash part of the regions that the last trigger accesses hold.
+     */
+    private static final @NotNull String HELD_REGIONS_PART = "held regions";
 
     private static final int LOCAL_PLAYER_ID = 1;
     private static final int OTHER_LOCAL_PLAYER_ID = 2;
@@ -128,11 +132,13 @@ final class ClassicAddressSpaceTest {
      * @param value   the written DWORD
      */
     private static void assertWriteChangesStateHash(@NotNull ClassicAddressSpace space, int address, int value) {
-        int before = space.computeStateHash(0);
+        long before = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(address, value);
 
-        Assertions.assertNotEquals(before, space.computeStateHash(0), String.format("The write to 0x%08X changes the state hash.", address));
+        Assertions.assertNotEquals(before,
+                                   StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED),
+                                   String.format("The write to 0x%08X changes the state hash.", address));
     }
 
     /**
@@ -158,7 +164,7 @@ final class ClassicAddressSpaceTest {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(ClassicStorageRegion.createImageTableRegion());
-        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64));
         space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(new LocalPlayerIds(localPlayerId, localPlayerId)));
         space.add(new ClassicUnitTableRegion(pool));
         space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
@@ -229,11 +235,10 @@ final class ClassicAddressSpaceTest {
      */
     private static @NotNull StateHashBreakdown createBreakdown(@NotNull ClassicAddressSpace space, @NotNull StateScope scope) {
         StateHashParts parts = new StateHashParts(0, scope);
-        int hash = space.computeStateHash(0);
 
         space.contributeStateHashParts(parts);
 
-        return parts.createBreakdown(scope == StateScope.MACHINE ? space.computeMachineStateHash(hash) : hash);
+        return parts.createBreakdown(StateHashTestUtils.compute(space::contributeStateHash, scope));
     }
 
     /**
@@ -358,7 +363,7 @@ final class ClassicAddressSpaceTest {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = UnitFinderScenario.start(gameData);
             ClassicAddressSpace space = ClassicAddressSpace.create(game);
-            int hash = space.computeStateHash(0);
+            long hash = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
             Assertions.assertEquals(0, space.readDword(DrawnSpriteRows.ADDRESS));
             Assertions.assertEquals(LocalDisplay.CLASSIC_HEIGHT << Short.SIZE | LocalDisplay.CLASSIC_WIDTH, space.readDword(SCREEN_SIZE));
@@ -366,7 +371,7 @@ final class ClassicAddressSpaceTest {
             space.writeDword(DrawnSpriteRows.ADDRESS, WRITTEN_VALUE);
 
             Assertions.assertEquals(WRITTEN_VALUE, space.readDword(DrawnSpriteRows.ADDRESS));
-            Assertions.assertEquals(hash, space.computeStateHash(0), "The rows follow the machine.");
+            Assertions.assertEquals(hash, StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED), "The rows follow the machine.");
 
             game.getInterfaceLink().getDrawnSpriteRows().clear();
 
@@ -426,7 +431,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_change_with_every_write_of_the_regions_own_state() {
+    void contribute_state_hash_should_change_with_every_write_of_the_regions_own_state() {
         ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE);
 
         assertWriteChangesStateHash(space, IMAGE_ENTRY, WRITTEN_VALUE);
@@ -439,7 +444,7 @@ final class ClassicAddressSpaceTest {
     }
 
     @Test
-    void compute_state_hash_should_be_equal_after_a_snapshot_read() throws IOException {
+    void contribute_state_hash_should_be_equal_after_a_snapshot_read() throws IOException {
         ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
         ClassicAddressSpace target = createSnapshotSpace(STAT_TEXT_FILE);
 
@@ -453,29 +458,31 @@ final class ClassicAddressSpaceTest {
         target.writeDword(ORDER_TARGET, OTHER_UNMAPPED_POINTER);
 
         // The target keeps the hashes of its regions before the read.
-        target.computeStateHash(0);
+        StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED);
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
-    void compute_state_hash_should_be_equal_for_state_written_back_to_its_created_values() {
+    void contribute_state_hash_should_be_equal_for_state_written_back_to_its_created_values() {
         ClassicAddressSpace written = createSnapshotSpace(STAT_TEXT_FILE);
         ClassicAddressSpace created = createSnapshotSpace(STAT_TEXT_FILE);
 
         written.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
         written.writeDword(ORDER_TARGET, UNMAPPED_POINTER);
-        written.computeStateHash(0);
+        StateHashTestUtils.compute(written::contributeStateHash, StateScope.SHARED);
         written.writeDword(ZERO_STORAGE, 0);
         written.writeDword(ORDER_TARGET, 0);
 
-        Assertions.assertEquals(created.computeStateHash(0), written.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(created::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(written::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_a_shadow_starts_from() {
+    void contribute_state_hash_should_leave_out_the_local_player_a_shadow_starts_from() {
         ClassicAddressSpace first = createSnapshotSpace(STAT_TEXT_FILE, LOCAL_PLAYER_ID);
         ClassicAddressSpace second = createSnapshotSpace(STAT_TEXT_FILE, OTHER_LOCAL_PLAYER_ID);
 
@@ -483,23 +490,29 @@ final class ClassicAddressSpaceTest {
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
 
         Assertions.assertNotEquals(first.readDword(LOCAL_PLAYER), second.readDword(LOCAL_PLAYER), "The shadows keep the local players.");
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
-    void compute_state_hash_should_be_equal_for_machines_with_other_local_players() {
+    void contribute_state_hash_should_be_equal_for_machines_with_other_local_players() {
         ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
         ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
 
         first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
 
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
-        Assertions.assertNotEquals(first.computeMachineStateHash(0), second.computeMachineStateHash(0), "The machine state hash holds the rest.");
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.MACHINE),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.MACHINE),
+                                   "The machine state hash holds the rest.");
 
         first.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
 
-        Assertions.assertNotEquals(first.computeStateHash(0), second.computeStateHash(0), "The state both machines share stays in the hash.");
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED),
+                                   "The state both machines share stays in the hash.");
     }
 
     @Test
@@ -582,15 +595,39 @@ final class ClassicAddressSpaceTest {
 
         source.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
 
-        int before = source.computeStateHash(0);
+        long before = StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED);
 
         source.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
 
-        Assertions.assertNotEquals(before, source.computeStateHash(0));
+        Assertions.assertNotEquals(before, StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED));
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED));
         Assertions.assertEquals(0, target.readExtendedDeaths(covered, 0));
+    }
+
+    @Test
+    void contribute_state_hash_parts_should_name_the_regions_of_the_last_accesses() {
+        ClassicAddressSpace space = createReachingSpace();
+
+        Assertions.assertFalse(createBreakdown(space, StateScope.SHARED).getNames().contains(HELD_REGIONS_PART));
+
+        space.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertTrue(createBreakdown(space, StateScope.SHARED).getNames().contains(HELD_REGIONS_PART));
+    }
+
+    @Test
+    void an_access_of_the_state_keeps_the_regions_of_the_last_trigger_accesses() {
+        ClassicAddressSpace space = createReachingSpace();
+        int covered = getDeathsOperand(COVERED_STORAGE);
+
+        space.writeStateDword(COVERED_STORAGE, WRITTEN_VALUE);
+        space.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertEquals(WRITTEN_VALUE, space.readStateDword(COVERED_STORAGE), "The region that holds the address serves the read.");
+        Assertions.assertEquals(0, space.readExtendedDeaths(covered, 0), "The trigger read stays with the reaching region.");
     }
 }

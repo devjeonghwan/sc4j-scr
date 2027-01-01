@@ -256,7 +256,7 @@ final class LanEudSessionMapsTest {
 
             Assertions.assertEquals(FRAMES, game.getCurrentFrame());
             Assertions.assertEquals(List.of(), notices, "no native EUD failure in the LAN game");
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
 
             // The session's classic regions read the LAN values: 1000 for every speed at 24 turns per second, the budget 1000, two
             // turns in transit (UDPA caps), and the header's game name, turns per second and host name.
@@ -321,7 +321,7 @@ final class LanEudSessionMapsTest {
                 game.getInterfaceLink().getLocalKeyStates().setState('W', isHeld(frame, WALK_UP_FRAME, WALK_END_FRAME) ? KEY_DOWN : KEY_UP);
                 game.getInterfaceLink().getLocalInterface().setMouseButtons(clickHeld ? LEFT_BUTTON_DOWN : 0);
 
-                // The client's camera follows the moved local view (Main.applyLocalViewWrite) and supplies it again.
+                // The client's camera follows the moved local view and supplies it again.
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
                 lanGame.runtime.step(FRAME_MILLISECONDS);

@@ -2,11 +2,14 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,8 +23,9 @@ import java.util.Map;
 import java.util.zip.CRC32;
 
 /**
- * The emulation's copy of a wireframe GRP file: the header, the frame entries widened to {@code 12} bytes and the frame data, cut or padded to a
- * fixed size. Reads and writes reach every byte of the copy.
+ * The emulation's copy of a wireframe GRP file, cut or padded to a fixed size: in {@link MemoryLayout#X86} the file itself, in
+ * {@link MemoryLayout#X64} the header, the frame entries widened to {@code 12} bytes and the frame data. Reads and writes reach every byte of the
+ * copy.
  * <p>
  * Once a write reached the copy, a wireframe frame shows the installed frame whose picture the copy holds for it ({@link #findShownFrame}). Pictures
  * are compared by the CRC-32 of their decoded pixels.
@@ -76,11 +80,6 @@ public final class ClassicWireframeRegion implements ClassicRegion {
     private static final int INVALID_KEY = 0xFFFFFFFF;
 
     /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
      * The wireframe GRP files the emulation copies.
      */
     public enum Sheet {
@@ -133,7 +132,7 @@ public final class ClassicWireframeRegion implements ClassicRegion {
 
 
     /**
-     * Creates a {@link ClassicWireframeRegion} instance over a copy of the installed file of a sheet.
+     * Creates a {@link ClassicWireframeRegion} instance over a copy of the installed file of a sheet, in the memory layout of the game data.
      *
      * @param gameData the installed game data
      * @param sheet    the sheet
@@ -142,22 +141,25 @@ public final class ClassicWireframeRegion implements ClassicRegion {
      */
     public static @NotNull ClassicWireframeRegion load(@NotNull GameData gameData, @NotNull Sheet sheet) {
         try {
-            return new ClassicWireframeRegion(sheet.getBase(), sheet.getSize(), gameData.readInstalledFile(sheet.getFile()));
+            return new ClassicWireframeRegion(sheet.getBase(), sheet.getSize(), gameData.readInstalledFile(sheet.getFile()),
+                                              gameData.getMemoryLayout());
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception, "The EUD wireframe copy needs {0}.", sheet.getFile());
         }
     }
 
     /**
-     * Creates wireframe bytes from a GRP header, frame entries widened to 12 bytes and their frame data.
-     * Each data offset becomes a QWORD adjusted by the table growth. The result is cut or padded to the given size.
+     * Creates the bytes of a copy: in {@link MemoryLayout#X86} the file, in {@link MemoryLayout#X64} the GRP header, the frame entries widened to
+     * 12 bytes and their frame data, where each data offset becomes a QWORD adjusted by the table growth. The result is cut or padded to the
+     * given size.
      *
-     * @param file the installed GRP file
-     * @param size the buffer size
+     * @param file   the installed GRP file
+     * @param size   the buffer size
+     * @param layout the memory layout
      * @return the buffer
      * @throws IOException if the file is not a GRP whose frame table fits
      */
-    private static byte @NotNull [] createCopy(byte @NotNull [] file, int size) throws IOException {
+    private static byte @NotNull [] createCopy(byte @NotNull [] file, int size, @NotNull MemoryLayout layout) throws IOException {
         if (file.length < HEADER_SIZE) {
             throw Exceptions.newIOException("A wireframe GRP needs its 6-byte header.");
         }
@@ -167,6 +169,10 @@ public final class ClassicWireframeRegion implements ClassicRegion {
 
         if (table > file.length) {
             throw Exceptions.newIOException("The wireframe GRP frame table exceeds the file.");
+        }
+
+        if (layout == MemoryLayout.X86) {
+            return Arrays.copyOf(file, size);
         }
 
         ByteBuffer destination = ByteBuffer.allocate(file.length + frames * FRAME_ENTRY_GROWTH).order(ByteOrder.LITTLE_ENDIAN);
@@ -341,16 +347,17 @@ public final class ClassicWireframeRegion implements ClassicRegion {
     /**
      * Creates a {@link ClassicWireframeRegion} instance over a copy of a GRP file.
      *
-     * @param base the classic base
-     * @param size the size of the copy in bytes
-     * @param file the GRP file, retained
+     * @param base   the classic base
+     * @param size   the size of the copy in bytes
+     * @param file   the GRP file, retained
+     * @param layout the memory layout of the copy
      * @throws IOException if the file is not a GRP whose frame table fits
      */
-    public ClassicWireframeRegion(int base, int size, byte @NotNull [] file) throws IOException {
+    public ClassicWireframeRegion(int base, int size, byte @NotNull [] file, @NotNull MemoryLayout layout) throws IOException {
         this.base = base;
 
         this.file    = file;
-        this.bytes   = createCopy(file, size);
+        this.bytes   = createCopy(file, size, layout);
         this.changes = new ClassicStorageChanges(this.bytes);
 
         this.written = false;
@@ -442,18 +449,17 @@ public final class ClassicWireframeRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the copy ({@link ClassicStorageChanges#computeStateHash}) and whether a write has reached it.
+     * Mixes the copy ({@link ClassicStorageChanges#contributeStateHash}) and whether a write has reached it.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        hash = this.changes.computeStateHash(hash);
-
-        return HASH_MULTIPLIER * hash + (this.written ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        this.changes.contributeStateHash(hash);
+        hash.mixBoolean(this.written);
     }
 
     /**

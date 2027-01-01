@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
@@ -65,7 +64,7 @@ public final class UnitOrders {
 
         int range = this.game.requireGameData().getUnitTypes().getTargetAcquisitionRange(unitType);
 
-        return this.game.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, range) & BYTE_MASK;
+        return this.game.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, unit, range) & BYTE_MASK;
     }
 
 

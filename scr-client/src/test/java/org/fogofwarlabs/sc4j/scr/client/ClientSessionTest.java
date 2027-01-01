@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.client.extension.SnapshotlessSimulationExtension;
@@ -15,7 +14,9 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
@@ -23,8 +24,6 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
-import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
@@ -32,14 +31,15 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
-import org.fogofwarlabs.sc4j.scr.game.test.*;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.TriggerEventsAssert;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
-import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -47,8 +47,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -56,11 +54,11 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, ends a frame failure
+ * Verifies that a client session loads synthetic replays without executing them, retains startup and frame failures, ends a frame failure
  * by a seek back past it, seeks back by a restart a replay whose game cannot snapshot, restarts installed replays with their camera and vision,
  * starts a replay at the first human start location and at the viewer's speed setting, runs the paused viewer's held loops, plays alike whatever
  * the audio set and seeks, keeps the viewer's local view over a seek back, reports command errors and notifications of live games, writes the
- * replay of a stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
+ * replay of a stopped live game and ends an EUD replay at its EUD failure.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -97,21 +95,8 @@ final class ClientSessionTest {
     private static final int OPEN_PHASE_FRAME = 100;
     private static final int INTERRUPTED_STATE_FRAME = 2;
 
-    /**
-     * The command types of the synthetic replays.
-     */
     private static final int KEEP_ALIVE_COMMAND_TYPE = 0x05;
-    private static final int SELECT_ADD_COMMAND_TYPE = 0x0A;
     private static final int PAUSE_COMMAND_TYPE = 0x10;
-    private static final int RIGHT_CLICK_COMMAND_TYPE = 0x14;
-    private static final int TARGETED_ORDER_COMMAND_TYPE = 0x15;
-    private static final int RIGHT_CLICK_121_COMMAND_TYPE = 0x60;
-    private static final int TARGETED_ORDER_121_COMMAND_TYPE = 0x61;
-    private static final int SELECT_121_COMMAND_TYPE = 0x63;
-    /**
-     * The first command type whose unit handles are four bytes wide.
-     */
-    private static final int FIRST_WIDE_HANDLE_COMMAND_TYPE = 0x60;
     /**
      * A command type without a dispatcher, which the parser skips with the rest of its command block.
      */
@@ -121,116 +106,6 @@ final class ClientSessionTest {
      */
     private static final int COMMAND_FRAME = 2;
     private static final int SKIPPED_COMMAND_FRAME = 3;
-
-    /**
-     * The player record of the synthetic replays whose player index and value a test chooses, and the values it chooses.
-     */
-    private static final int SYNTHETIC_RECORD_INDEX = 3;
-    private static final int HIGH_BIT_PLAYER_INDEX = 0x80000000;
-    private static final int OTHER_PLAYER_INDEX = 7;
-    private static final int EXTENDED_RECORD_VALUE = 0x10003;
-    /**
-     * A recorded issuer byte of a player record that keeps its own index as its values.
-     */
-    private static final int OTHER_ISSUER = 7;
-
-    /**
-     * The unit handle widths of the legacy and the extended commands.
-     */
-    private static final int NARROW_HANDLE_SIZE = 2;
-    private static final int WIDE_HANDLE_SIZE = 4;
-    /**
-     * The extended selection payload: a count byte and two handles, all bits set and only the high bit set.
-     */
-    private static final int SELECTION_PAYLOAD_SIZE = 9;
-    private static final int SELECTION_HANDLE_COUNT = 2;
-    private static final int MAXIMUM_HANDLE = 0xFFFFFFFF;
-    private static final int HIGH_BIT_HANDLE = 0x80000000;
-    private static final long UNSIGNED_MAXIMUM_HANDLE = 0xFFFFFFFFL;
-    private static final long UNSIGNED_HIGH_BIT_HANDLE = 0x80000000L;
-    /**
-     * The legacy selection payload: a count byte and forty-eight copies of one raw handle.
-     */
-    private static final int LEGACY_SELECTION_PAYLOAD_SIZE = 97;
-    private static final int LEGACY_SELECTION_HANDLE_COUNT = 48;
-    private static final int DUPLICATE_LEGACY_HANDLE = 0x8001;
-    /**
-     * The unit capacity of a replay without a capacity section.
-     */
-    private static final int DEFAULT_UNIT_CAPACITY = 1700;
-
-    /**
-     * The target payload fields: the target position, the largest legacy handle, the unit type, the order and the queue
-     * flags, and the field bytes of a right click and of a targeted order besides the handle.
-     */
-    private static final int TARGET_X = 0xFFFF;
-    private static final int TARGET_Y = 0x8000;
-    private static final int MAXIMUM_NARROW_HANDLE = 0xFFFF;
-    private static final long UNSIGNED_MAXIMUM_NARROW_HANDLE = 0xFFFFL;
-    private static final int TARGET_UNIT_TYPE = 228;
-    private static final int TARGET_ORDER = 74;
-    private static final int QUEUE_FLAGS = 0xFE;
-    private static final int RIGHT_CLICK_FIELDS_SIZE = 7;
-    private static final int TARGETED_ORDER_FIELDS_SIZE = 8;
-
-    /**
-     * The inspection viewport around the synthetic map unit, its center, and the zoom that keeps the unit at the center.
-     */
-    private static final int INSPECTION_VIEWPORT_SIZE = 256;
-    private static final int INSPECTION_VIEWPORT_CENTER = 128;
-    private static final float INSPECTION_ZOOM = 2.0f;
-
-    /**
-     * The command block of a single command: the frame, the length, the issuer and the type bytes before the payload, and
-     * the issuer and type bytes the length counts.
-     */
-    private static final int COMMAND_BLOCK_HEADER_SIZE = 7;
-    private static final int COMMAND_PREFIX_SIZE = 2;
-
-    /**
-     * The synthetic replay header: its size, the engine and frame count fields, the map dimension fields and the player records.
-     */
-    private static final int REPLAY_HEADER_SIZE = 0x279;
-    private static final int ENGINE_OFFSET = 0;
-    private static final int BROOD_WAR_ENGINE = 1;
-    private static final int FRAME_COUNT_OFFSET = 1;
-    private static final int REPLAY_FRAMES = 10;
-    private static final int MAP_WIDTH_OFFSET = 0x34;
-    private static final int MAP_HEIGHT_OFFSET = 0x36;
-    private static final int PLAYER_RECORD_COUNT = 12;
-    private static final int PLAYER_INDEXES_OFFSET = 0xA1;
-    private static final int PLAYER_VALUES_OFFSET = 0xA5;
-    private static final int PLAYER_RECORD_SIZE = 36;
-
-    /**
-     * The synthetic scenario: a {@code 16 x 16} Badlands map with one neutral mineral field.
-     */
-    private static final int MAP_SIZE = 586;
-    private static final int MAP_SIZE_TILES = 16;
-    private static final @NotNull String DIMENSION_SECTION = "DIM ";
-    private static final int DIMENSION_SECTION_SIZE = 4;
-    private static final @NotNull String TILESET_SECTION = "ERA ";
-    private static final int TILESET_SECTION_SIZE = 2;
-    private static final int BADLANDS_TILESET = 0;
-    private static final @NotNull String TILE_SECTION = "MTXM";
-    private static final int TILE_SECTION_SIZE = 512;
-    private static final @NotNull String UNIT_SECTION = "UNIT";
-    private static final int UNIT_RECORD_SIZE = 36;
-    private static final int UNIT_SERIAL = 1;
-    private static final int UNIT_X_OFFSET = 4;
-    private static final int UNIT_Y_OFFSET = 6;
-    private static final int UNIT_TYPE_OFFSET = 8;
-    private static final int UNIT_OWNER_OFFSET = 16;
-    private static final int SYNTHETIC_UNIT_POSITION = 256;
-    private static final int SYNTHETIC_UNIT_TYPE = 176;
-    private static final int NEUTRAL_PLAYER = 11;
-    /**
-     * The scenario offsets of the unit section header and of its unit record.
-     */
-    private static final int UNIT_SECTION_HEADER_OFFSET = 542;
-    private static final int UNIT_RECORD_OFFSET = 550;
-
-    private static final @NotNull String REPLAY_FILE_NAME = "session.rep";
 
     /**
      * The view of the playback runs that switch the audio set and seek.
@@ -382,17 +257,6 @@ final class ClientSessionTest {
     private static final @NotNull String STATISTICS_TEXTS = "locales/enUS/Assets/rez/stat_txt.json";
     private static final @NotNull String TEXT_KEY = "Key";
     private static final @NotNull String TEXT_VALUE = "Value";
-
-    private static final int SAVE_FRAME = 1500;
-    private static final int CONTINUE_FRAMES = 800;
-    private static final int SAVE_WAIT_FRAMES = 4;
-    private static final @NotNull String SAVE_NAME = "round trip";
-    /**
-     * The installed melee map of the saved game and its lobby: the human's race and the computer's race.
-     */
-    private static final @NotNull String MELEE_MAP_FILE = "(2)Bottleneck.scm";
-    private static final @NotNull String SAVED_GAME_PLAYER_RACE = "protoss";
-    private static final @NotNull String COMPUTER_RACE = "zerg";
 
     /**
      * Plays the same frame sequence while switching the audio set at its midpoint.
@@ -678,44 +542,25 @@ final class ClientSessionTest {
         game.getInterfaceLink().getLocalView().takeWritten();
     }
 
-    /**
-     * Loads a saved game with the borrowed installation and captures each resumed observable-state digest.
-     *
-     * @param installation          the borrowed installation
-     * @param installationDirectory the installed data directory
-     * @param file                  the saved game path
-     * @param savedFrame            the expected saved frame
-     * @param frames                the number of resumed frames
-     * @return the ordered resumed observable-state digests
-     * @throws IOException if the saved game cannot be loaded
-     */
-    private static @NotNull List<Long> loadAndContinue(@NotNull ScrInstallation installation,
-                                                       @NotNull LocalFolder installationDirectory,
-                                                       @NotNull Path file,
-                                                       int savedFrame,
-                                                       int frames) throws IOException {
-        List<Long> stateDigests = new ArrayList<>();
-        ModFiles files = TestModAccess.createAllowing(file.getParent()).getFiles();
+    private static @NotNull SessionFailure requireFailure(@NotNull ClientSession session) {
+        SessionFailure failure = session.findFailure();
 
-        try (ClientSession loaded = ClientSession.startSavedGame(TestWorkUtils.getScope(), installationDirectory, installation,
-                                                                 LocalFile.of(file), files, null)) {
-            loaded.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
-            loaded.startReplay();
+        Assertions.assertNotNull(failure, session.getStatus());
 
-            Assertions.assertTrue(loaded.isSavedGame());
-            Assertions.assertEquals(savedFrame, loaded.getGame().getCurrentFrame(), loaded.getStatus());
-
-            for (int frame = 0; frame < frames; frame++) {
-                Assertions.assertTrue(loaded.stepFrame(false), loaded.getStatus());
-                stateDigests.add(StateDigestCheck.digestObservableState(loaded.getGame()));
-            }
-        }
-
-        return stateDigests;
+        return failure;
     }
 
     @TempDir
     @Nullable Path temporaryDirectory;
+
+    private @NotNull Path requireDirectory() {
+        Path directory = this.temporaryDirectory;
+
+        Assertions.assertNotNull(directory);
+
+        return directory;
+    }
+
 
     @Test
     void one_on_one_replay_starts_with_map_resources_two_bases_and_eight_workers() throws IOException {
@@ -809,16 +654,16 @@ final class ClientSessionTest {
         try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
                                                         LocalFile.of(replayPath))) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
-            session.selectPlacementForInspection(0);
+            session.getPlacementSelection().select(0);
             session.startReplay();
 
             Assertions.assertTrue(session.canStep(), session.getStatus());
-            Assertions.assertNull(session.getSelectedPlacement());
+            Assertions.assertNull(session.getPlacementSelection().findPlacement());
             Assertions.assertTrue(session.stepFrame(), session.getStatus());
             Assertions.assertEquals(1, session.getLastCompletedFrame());
 
             Game runningState = session.getGame();
-            ReplayCommand pendingCommand = session.getPendingCommand();
+            PendingReplayCommand pendingCommand = PendingReplayCommand.find(session);
             GameExecutionScope interruptedScope = runningState.getExecutionScope();
 
             Assertions.assertNotNull(interruptedScope);
@@ -826,12 +671,17 @@ final class ClientSessionTest {
             interruptedScope.beginFramePhase(OPEN_PHASE_FRAME);
 
             Assertions.assertFalse(session.stepFrame());
+
+            PendingReplayCommand retainedCommand = PendingReplayCommand.find(session);
+
             Assertions.assertSame(runningState, session.getGame());
             Assertions.assertEquals(1, session.getLastCompletedFrame());
             Assertions.assertEquals(INTERRUPTED_STATE_FRAME, runningState.getCurrentFrame());
             Assertions.assertEquals(0, runningState.getRandom().getEnabled());
             Assertions.assertFalse(session.canStep());
-            Assertions.assertSame(pendingCommand, session.getPendingCommand());
+            Assertions.assertNotNull(pendingCommand);
+            Assertions.assertNotNull(retainedCommand);
+            Assertions.assertSame(pendingCommand.getCommand(), retainedCommand.getCommand());
             Assertions.assertTrue(session.getStatus().contains("completed frame 1, state frame 2"));
 
             long interruptedHash = runningState.getEngineGame().computeStateHash();
@@ -850,7 +700,7 @@ final class ClientSessionTest {
             Assertions.assertTrue(session.canStep(), session.getStatus());
             Assertions.assertEquals(0, session.getLastCompletedFrame());
             Assertions.assertEquals(0, session.getGame().getCurrentFrame());
-            Assertions.assertNull(session.getSelectedPlacement());
+            Assertions.assertNull(session.getPlacementSelection().findPlacement());
         }
     }
 
@@ -906,7 +756,7 @@ final class ClientSessionTest {
 
     @Test
     void session_retains_startup_failure_without_executing_skipped_commands() throws IOException {
-        try (ClientSession session = this.loadSession(UNKNOWN_COMMAND_TYPE, SKIPPED_COMMAND_FRAME)) {
+        try (ClientSession session = SyntheticReplayScenario.load(this.requireDirectory(), UNKNOWN_COMMAND_TYPE, SKIPPED_COMMAND_FRAME)) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
 
@@ -930,17 +780,17 @@ final class ClientSessionTest {
     @Test
     void session_retains_inputs_without_executing_uninitialized_world() throws IOException {
         for (int commandType : new int[]{KEEP_ALIVE_COMMAND_TYPE, PAUSE_COMMAND_TYPE}) {
-            try (ClientSession session = this.loadSession(commandType, COMMAND_FRAME)) {
+            try (ClientSession session = SyntheticReplayScenario.load(this.requireDirectory(), commandType, COMMAND_FRAME)) {
                 long initialHash = session.getGame().getEngineGame().computeStateHash();
                 GameLoader.InitializationRequest request = session.getInitializationRequests().getFirst();
 
                 Assertions.assertEquals(GameLoader.InitializationRoute.UNIT_RECORD, request.getRoute());
-                Assertions.assertEquals(UNIT_SECTION_HEADER_OFFSET, request.getSectionHeaderOffset());
-                Assertions.assertEquals(UNIT_RECORD_OFFSET, request.getRecordOffset());
-                Assertions.assertEquals(SYNTHETIC_UNIT_TYPE, request.getTypeId());
+                Assertions.assertEquals(SyntheticReplayScenario.UNIT_SECTION_HEADER_OFFSET, request.getSectionHeaderOffset());
+                Assertions.assertEquals(SyntheticReplayScenario.UNIT_RECORD_OFFSET, request.getRecordOffset());
+                Assertions.assertEquals(SyntheticReplayScenario.UNIT_TYPE, request.getTypeId());
                 Assertions.assertThrows(UnsupportedOperationException.class, () -> session.getInitializationRequests().clear());
                 Assertions.assertThrows(UnsupportedOperationException.class, () -> session.getPlacements().clear());
-                Assertions.assertNotNull(session.getPendingCommand());
+                Assertions.assertNotNull(PendingReplayCommand.find(session));
                 Assertions.assertFalse(session.canStep());
                 Assertions.assertFalse(session.stepFrame());
                 Assertions.assertEquals(0, session.getGame().getCurrentFrame());
@@ -958,12 +808,11 @@ final class ClientSessionTest {
 
     @Test
     void session_blocks_every_step_when_parser_skipped_command_block() throws IOException {
-        try (ClientSession session = this.loadSession(UNKNOWN_COMMAND_TYPE, SKIPPED_COMMAND_FRAME)) {
+        try (ClientSession session = SyntheticReplayScenario.load(this.requireDirectory(), UNKNOWN_COMMAND_TYPE, SKIPPED_COMMAND_FRAME)) {
             long initialHash = session.getGame().getEngineGame().computeStateHash();
 
             Assertions.assertEquals(1, session.getReplay().getUnknownTypeCount());
-            Assertions.assertNull(session.getPendingCommand());
-            Assertions.assertNull(session.getPendingSelection());
+            Assertions.assertNull(PendingReplayCommand.find(session));
             Assertions.assertFalse(session.canStep());
             Assertions.assertFalse(session.stepFrame());
             Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
@@ -972,222 +821,18 @@ final class ClientSessionTest {
     }
 
     @Test
-    void selection_and_camera_do_not_change_simulation_state() throws IOException {
-        try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0)) {
-            long initialHash = session.getGame().getEngineGame().computeStateHash();
-
-            session.getCamera().setViewportSize(INSPECTION_VIEWPORT_SIZE, INSPECTION_VIEWPORT_SIZE);
-            session.getCamera().centerOn(SYNTHETIC_UNIT_POSITION, SYNTHETIC_UNIT_POSITION);
-
-            ChkUnit selectedUnit = session.selectAtScreen(INSPECTION_VIEWPORT_CENTER, INSPECTION_VIEWPORT_CENTER);
-
-            Assertions.assertNotNull(selectedUnit);
-            Assertions.assertEquals(SYNTHETIC_UNIT_TYPE, selectedUnit.getUnitId());
-            Assertions.assertSame(selectedUnit, session.getSelectedPlacement());
-            Assertions.assertNull(session.selectAtScreen(INSPECTION_VIEWPORT_SIZE, INSPECTION_VIEWPORT_CENTER));
-            Assertions.assertNull(session.selectAtScreen(Float.NaN, INSPECTION_VIEWPORT_CENTER));
-
-            session.getCamera().zoomAt(INSPECTION_ZOOM, INSPECTION_VIEWPORT_CENTER, INSPECTION_VIEWPORT_CENTER);
-
-            Assertions.assertSame(selectedUnit, session.selectAtScreen(INSPECTION_VIEWPORT_CENTER, INSPECTION_VIEWPORT_CENTER));
-
-            session.clearSelection();
-
-            Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-        }
-    }
-
-    @Test
     void closed_session_cannot_step_select_or_reset() throws IOException {
-        ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, COMMAND_FRAME);
+        ClientSession session = SyntheticReplayScenario.load(this.requireDirectory(), PAUSE_COMMAND_TYPE, COMMAND_FRAME);
 
         session.close();
         session.close();
 
         Assertions.assertFalse(session.canStep());
         Assertions.assertFalse(session.stepFrame());
-        Assertions.assertNull(session.selectAtScreen(0, 0));
-        Assertions.assertThrows(IllegalStateException.class, () -> session.selectPlacementForInspection(0));
+        Assertions.assertNull(session.getPlacementSelection().selectAtScreen(0, 0));
+        Assertions.assertThrows(IllegalStateException.class, () -> session.getPlacementSelection().select(0));
         Assertions.assertThrows(IllegalStateException.class, session::reset);
         Assertions.assertEquals("Session closed.", session.getStatus());
-    }
-
-    @Test
-    void session_inspects_unsigned_selection_handles_without_applying_command() throws IOException {
-        byte[] payload = ByteBuffer.allocate(SELECTION_PAYLOAD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
-                                   .put((byte) SELECTION_HANDLE_COUNT).putInt(MAXIMUM_HANDLE).putInt(HIGH_BIT_HANDLE).array();
-
-        try (ClientSession session = this.loadSession(SELECT_121_COMMAND_TYPE, COMMAND_FRAME, OTHER_ISSUER, payload)) {
-            long initialHash = session.getGame().getEngineGame().computeStateHash();
-            ReplayCommand command = session.getPendingCommand();
-            ReplaySelectionCommand selection = session.getPendingSelection();
-
-            Assertions.assertNotNull(command);
-            Assertions.assertEquals(COMMAND_FRAME, command.getFrame());
-            Assertions.assertEquals(OTHER_ISSUER, command.getPlayerId());
-            Assertions.assertEquals(SELECT_121_COMMAND_TYPE, command.getTypeId());
-            Assertions.assertNotNull(selection);
-            Assertions.assertEquals(ReplaySelectionCommand.Operation.REPLACE, selection.getOperation());
-            Assertions.assertEquals(SELECTION_HANDLE_COUNT, selection.getHandleCount());
-            Assertions.assertEquals(WIDE_HANDLE_SIZE, selection.getHandleWidthBytes());
-            Assertions.assertEquals(UNSIGNED_MAXIMUM_HANDLE, selection.getHandle(0));
-            Assertions.assertEquals(UNSIGNED_HIGH_BIT_HANDLE, selection.getHandle(1));
-            Assertions.assertEquals(DEFAULT_UNIT_CAPACITY, session.getReplay().getLimits().getUnitCapacity());
-            Assertions.assertFalse(session.getReplay().getLimits().hasExplicitSection());
-            Assertions.assertNull(session.getPendingCommandError());
-            Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-            Assertions.assertFalse(session.stepFrame());
-            Assertions.assertFalse(session.stepFrame());
-
-            long stoppedHash = session.getGame().getEngineGame().computeStateHash();
-
-            Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(stoppedHash, session.getGame().getEngineGame().computeStateHash());
-            Assertions.assertSame(command, session.getPendingCommand());
-            Assertions.assertSame(selection, session.getPendingSelection());
-            Assertions.assertNull(session.getSelectedPlacement());
-
-            session.reset();
-
-            Assertions.assertSame(command, session.getPendingCommand());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-        }
-    }
-
-    @Test
-    void session_keeps_large_legacy_selection_with_duplicate_raw_handles_for_inspection() throws IOException {
-        ByteBuffer payload = ByteBuffer.allocate(LEGACY_SELECTION_PAYLOAD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        payload.put((byte) LEGACY_SELECTION_HANDLE_COUNT);
-
-        for (int handleIndex = 0; handleIndex < LEGACY_SELECTION_HANDLE_COUNT; handleIndex++) {
-            payload.putShort((short) DUPLICATE_LEGACY_HANDLE);
-        }
-
-        try (ClientSession session = this.loadSession(SELECT_ADD_COMMAND_TYPE, 0, SYNTHETIC_RECORD_INDEX, payload.array())) {
-            long initialHash = session.getGame().getEngineGame().computeStateHash();
-            ReplaySelectionCommand selection = session.getPendingSelection();
-
-            Assertions.assertNotNull(selection);
-            Assertions.assertEquals(ReplaySelectionCommand.Operation.ADD, selection.getOperation());
-            Assertions.assertEquals(LEGACY_SELECTION_HANDLE_COUNT, selection.getHandleCount());
-            Assertions.assertEquals(NARROW_HANDLE_SIZE, selection.getHandleWidthBytes());
-            Assertions.assertEquals(DUPLICATE_LEGACY_HANDLE, selection.getHandle(LEGACY_SELECTION_HANDLE_COUNT - 1));
-            Assertions.assertFalse(session.canStep());
-            Assertions.assertFalse(session.stepFrame());
-            Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-        }
-    }
-
-    @Test
-    void session_inspects_command_issuer_mapping_without_passing_command_barrier() throws IOException {
-        try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0,
-                                                      SYNTHETIC_RECORD_INDEX,
-                                                      new byte[0],
-                                                      HIGH_BIT_PLAYER_INDEX, SYNTHETIC_RECORD_INDEX)) {
-            long initialHash = session.getGame().getEngineGame().computeStateHash();
-            ReplayCommandIssuer issuer = session.getPendingCommandIssuer();
-
-            Assertions.assertNotNull(issuer);
-            Assertions.assertEquals(ReplayCommandIssuer.Status.RESOLVED, issuer.getStatus());
-            Assertions.assertEquals(SYNTHETIC_RECORD_INDEX, issuer.getRecordIndex());
-            Assertions.assertEquals(HIGH_BIT_PLAYER_INDEX, issuer.getCommandPlayerIndex());
-            Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-
-            session.reset();
-
-            Assertions.assertNotSame(issuer, session.getPendingCommandIssuer());
-
-            int expectedPlayerIndex = issuer.getCommandPlayerIndex();
-            ReplayCommandIssuer resetIssuer = session.getPendingCommandIssuer();
-
-            Assertions.assertNotNull(resetIssuer);
-            Assertions.assertEquals(expectedPlayerIndex, resetIssuer.getCommandPlayerIndex());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-        }
-
-        try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0,
-                                                      SYNTHETIC_RECORD_INDEX,
-                                                      new byte[0],
-                                                      OTHER_PLAYER_INDEX, EXTENDED_RECORD_VALUE)) {
-            ReplayCommandIssuer.Status expectedStatus = ReplayCommandIssuer.Status.UNRESOLVED_EXTENDED_RECORDS;
-            ReplayCommandIssuer pendingIssuer = session.getPendingCommandIssuer();
-
-            Assertions.assertNotNull(pendingIssuer);
-            Assertions.assertEquals(expectedStatus, pendingIssuer.getStatus());
-            Assertions.assertFalse(session.stepFrame());
-        }
-    }
-
-    @Test
-    void select_placement_for_inspection_should_not_create_or_mutate_game_units() throws IOException {
-        try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0)) {
-            ChkUnit placement = session.getPlacements().getFirst();
-            long initialHash = session.getGame().getEngineGame().computeStateHash();
-
-            Assertions.assertSame(placement, session.selectPlacementForInspection(0));
-            Assertions.assertSame(placement, session.getSelectedPlacement());
-            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> session.selectPlacementForInspection(1));
-            Assertions.assertSame(placement, session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-            Assertions.assertFalse(session.stepFrame());
-        }
-    }
-
-    @Test
-    void session_inspects_target_fields_without_binding_units_or_executing_orders() throws IOException {
-        for (int commandType : new int[]{RIGHT_CLICK_COMMAND_TYPE, TARGETED_ORDER_COMMAND_TYPE,
-                                         RIGHT_CLICK_121_COMMAND_TYPE, TARGETED_ORDER_121_COMMAND_TYPE}) {
-            boolean targetedOrder = commandType == TARGETED_ORDER_COMMAND_TYPE || commandType == TARGETED_ORDER_121_COMMAND_TYPE;
-            int handleWidth = commandType < FIRST_WIDE_HANDLE_COMMAND_TYPE ? NARROW_HANDLE_SIZE : WIDE_HANDLE_SIZE;
-            int fieldsSize = targetedOrder ? TARGETED_ORDER_FIELDS_SIZE : RIGHT_CLICK_FIELDS_SIZE;
-            ByteBuffer payload = ByteBuffer.allocate(handleWidth + fieldsSize).order(ByteOrder.LITTLE_ENDIAN);
-
-            payload.putShort((short) TARGET_X).putShort((short) TARGET_Y);
-
-            if (handleWidth == NARROW_HANDLE_SIZE) {
-                payload.putShort((short) MAXIMUM_NARROW_HANDLE);
-            } else {
-                payload.putInt(MAXIMUM_HANDLE);
-            }
-
-            payload.putShort((short) TARGET_UNIT_TYPE);
-
-            if (targetedOrder) {
-                payload.put((byte) TARGET_ORDER);
-            }
-
-            payload.put((byte) QUEUE_FLAGS);
-
-            try (ClientSession session = this.loadSession(commandType, 0, SYNTHETIC_RECORD_INDEX, payload.array())) {
-                long initialHash = session.getGame().getEngineGame().computeStateHash();
-                ReplayTargetCommand target = session.getPendingTarget();
-
-                Assertions.assertNotNull(target);
-                Assertions.assertNull(session.getPendingSelection());
-                Assertions.assertNull(session.getPendingCommandError());
-                Assertions.assertEquals(TARGET_X, target.getX());
-                Assertions.assertEquals(TARGET_Y, target.getY());
-                Assertions.assertEquals(handleWidth == NARROW_HANDLE_SIZE ? UNSIGNED_MAXIMUM_NARROW_HANDLE : UNSIGNED_MAXIMUM_HANDLE,
-                                        target.getTargetHandle());
-                Assertions.assertEquals(handleWidth, target.getHandleWidthBytes());
-                Assertions.assertEquals(TARGET_UNIT_TYPE, target.getUnitTypeId());
-                Assertions.assertEquals(targetedOrder ? TARGET_ORDER : -1, target.getOrderId());
-                Assertions.assertEquals(QUEUE_FLAGS, target.getQueueFlags());
-                Assertions.assertFalse(session.canStep());
-                Assertions.assertFalse(session.stepFrame());
-                Assertions.assertNull(session.getSelectedPlacement());
-                Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
-
-                session.reset();
-
-                Assertions.assertSame(target, session.getPendingTarget());
-            }
-        }
     }
 
 
@@ -1209,7 +854,7 @@ final class ClientSessionTest {
             session.startReplay();
 
             Assertions.assertNull(session.getFailureBoundary(), session.getStatus());
-            // The human of the mission is player 4 (player slot 3), the native replay local player of the viewer.
+            // The human of the mission is player 4 (player slot 3), the local player of the replay.
             Assertions.assertEquals(REPLAY_LOCAL_PLAYER, session.getTriggerLocalPlayer());
             // A 768 x 480 screen (a 1280 x 800 window at the native 480 rows) with (3360,3760) in the middle of its width and play view: the local
             // view the triggers read starts on it, and the client's camera takes it.
@@ -1273,7 +918,7 @@ final class ClientSessionTest {
 
             Assertions.assertNotNull(pacer);
 
-            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+            long loopsMilliseconds = (long) pacer.getTickRate().getMillis() * PAUSED_LOOPS;
             int[] gateCalls = {0};
 
             Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
@@ -1404,7 +1049,7 @@ final class ClientSessionTest {
 
             Assertions.assertNotNull(pacer);
 
-            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+            long loopsMilliseconds = (long) pacer.getTickRate().getMillis() * PAUSED_LOOPS;
 
             Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
 
@@ -1425,10 +1070,10 @@ final class ClientSessionTest {
     }
 
     /**
-     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop.
+     * The listener of the changes that were not presented receives the restore of a seek back and the end of each seek after its last game loop.
      */
     @Test
-    void seek_end_is_heard_by_the_resync_listener() throws IOException {
+    void resync_listener_receives_the_end_of_a_seek() throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
 
         try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
@@ -1542,6 +1187,7 @@ final class ClientSessionTest {
             Assertions.assertTrue(session.hasPlaybackFailure());
             Assertions.assertFalse(session.canStep());
             Assertions.assertTrue(session.canSeekBackPastFailure(), session.getStatus());
+            Assertions.assertInstanceOf(IllegalStateException.class, requireFailure(session).getException());
 
             session.requestSeek(AFTER_FAILURE_FRAME);
 
@@ -1552,6 +1198,7 @@ final class ClientSessionTest {
 
             Assertions.assertFalse(session.hasPlaybackFailure(), session.getStatus());
             Assertions.assertNull(session.getFailureBoundary());
+            Assertions.assertNull(session.findFailure());
             Assertions.assertTrue(session.canStep(), session.getStatus());
 
             advanceToFrame(session, AFTER_FAILURE_FRAME, true);
@@ -1613,6 +1260,17 @@ final class ClientSessionTest {
             for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
                 Assertions.assertFalse(isMarked(sprites.getSprite(poolIndex)), "No selection circle stays marked.");
             }
+        }
+    }
+
+    @Test
+    void start_campaign_should_use_the_given_seed_on_a_borrowed_installation() throws IOException {
+        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute());
+             ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), gameDirectory, installation, CAMPAIGN_MISSION, PLAYER_NAME,
+                                                                 FASTEST_SPEED, 0, LOCALE)) {
+            Assertions.assertEquals(0, session.getReplay().getHeader().getRandomSeed());
         }
     }
 
@@ -1782,6 +1440,7 @@ final class ClientSessionTest {
 
             Assertions.assertTrue(completed < MAXIMUM_STOP_FRAMES, "the simulation stopped");
             Assertions.assertNotNull(session.getFailureBoundary(), session.getStatus());
+            Assertions.assertInstanceOf(UnsupportedOperationException.class, requireFailure(session).getException());
 
             long lastFrame = session.getLastCompletedFrame();
 
@@ -1857,158 +1516,5 @@ final class ClientSessionTest {
             Assertions.assertEquals(EUD_FAILURE_FRAME, viewer.getLastCompletedFrame());
             TriggerEventsAssert.assertEudFailureNotices(triggers.getEvents(), EUD_FAILURE_CODE);
         }
-    }
-
-    /**
-     * A saved game resumes at its saved frame and two loads continue with matching observable-state digests; the frame at which the loaded
-     * game leaves the live game is reported separately.
-     */
-    @Test
-    void saved_game_loads_at_saved_frame_and_two_loads_continue_alike(@TempDir @NotNull Path folder) throws IOException {
-        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP_FILE);
-
-        MeleeGameSetup setup = MeleeGameSetup.load(LocalFile.of(map), MELEE_PLAYER_NAME, SAVED_GAME_PLAYER_RACE, COMPUTER_RACE, 0, FASTEST_SPEED);
-
-        try (ScrInstallation installation = ScrInstallation.open(gameDirectory, TestWorkUtils.getCompute())) {
-            List<Long> stateDigests = new ArrayList<>();
-            int savedFrame;
-            Path file = folder.resolve(SAVE_NAME + SaveGameKind.of(setup.isExpansion(), false).getExtension());
-
-            try (ClientSession live = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, installation, LocalFile.of(map), setup,
-                                                               ClientSessionScenario.GAME_SEED, null)) {
-                live.setSaveDirectory(LocalFolder.of(folder));
-                live.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
-                live.startReplay();
-
-                while (live.getGame().getCurrentFrame() < SAVE_FRAME) {
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                }
-
-                Assertions.assertTrue(live.canOpenSaveDialog(0));
-
-                live.requestSaveGame(SAVE_NAME.getBytes(StandardCharsets.UTF_8), 0);
-
-                int waited = 0;
-                int frameBeforeStep = live.getGame().getCurrentFrame();
-
-                while (!Files.isRegularFile(file) && waited++ < SAVE_WAIT_FRAMES) {
-                    frameBeforeStep = live.getGame().getCurrentFrame();
-
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                }
-
-                Assertions.assertTrue(Files.isRegularFile(file), "the Save Game command wrote the file");
-                Assertions.assertNull(live.takeSaveFailure());
-
-                // The file holds the game as the command found it: before the game update of the frame whose turn ran it.
-                savedFrame = frameBeforeStep;
-                stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
-
-                for (int frame = 0; frame < CONTINUE_FRAMES; frame++) {
-                    Assertions.assertTrue(live.stepFrame(false), live.getStatus());
-                    stateDigests.add(StateDigestCheck.digestObservableState(live.getGame()));
-                }
-            }
-
-            List<Long> loadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
-            List<Long> reloadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
-
-            Assertions.assertEquals(loadedStateDigests, reloadedStateDigests, "two loads of the file continue alike");
-
-            int departure = -1;
-
-            for (int frame = 0; frame < stateDigests.size() && departure < 0; frame++) {
-                if (!stateDigests.get(frame).equals(loadedStateDigests.get(frame))) {
-                    departure = savedFrame + frame + 1;
-                }
-            }
-
-            System.out.println("SAVED GAME SESSION: the loaded game leaves the saved game's observable state at frame " + departure);
-        }
-    }
-
-    private @NotNull ClientSession loadSession(int commandType, int commandFrame) throws IOException {
-        return this.loadSession(commandType, commandFrame, 0, new byte[0]);
-    }
-
-    private @NotNull ClientSession loadSession(int commandType, int commandFrame, int recordedIssuer, byte @NotNull [] payload) throws IOException {
-        return this.loadSession(commandType, commandFrame, recordedIssuer, payload, SYNTHETIC_RECORD_INDEX, SYNTHETIC_RECORD_INDEX);
-    }
-
-    /**
-     * Encodes a command block with its issuer mapping and loads the synthetic replay.
-     *
-     * @param commandType         the recorded command opcode
-     * @param commandFrame        the recorded command frame
-     * @param recordedIssuer      the recorded issuer byte
-     * @param payload             the command payload
-     * @param commandPlayerIndex  the player index of the synthetic record
-     * @param recordedPlayerValue the value in that player record
-     * @return the loaded client session
-     * @throws IOException if the replay cannot be written or loaded
-     */
-    private @NotNull ClientSession loadSession(int commandType, int commandFrame,
-                                               int recordedIssuer,
-                                               byte @NotNull [] payload,
-                                               int commandPlayerIndex, int recordedPlayerValue) throws IOException {
-        ByteBuffer commands = ByteBuffer.allocate(COMMAND_BLOCK_HEADER_SIZE + payload.length).order(ByteOrder.LITTLE_ENDIAN);
-
-        commands.putInt(commandFrame).put((byte) (COMMAND_PREFIX_SIZE + payload.length)).put((byte) recordedIssuer).put((byte) commandType)
-                .put(payload);
-
-        return this.loadSession(commands.array(), commandPlayerIndex, recordedPlayerValue);
-    }
-
-    /**
-     * Writes the synthetic header, command block and map into a checksummed replay.
-     *
-     * @param commands            the encoded command block
-     * @param commandPlayerIndex  the player index of the synthetic record
-     * @param recordedPlayerValue the value in that player record
-     * @return the loaded client session
-     * @throws IOException if the replay cannot be written or loaded
-     */
-    private @NotNull ClientSession loadSession(byte @NotNull [] commands, int commandPlayerIndex, int recordedPlayerValue) throws IOException {
-        ByteBuffer header = ByteBuffer.allocate(REPLAY_HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        header.put(ENGINE_OFFSET, (byte) BROOD_WAR_ENGINE);
-        header.putInt(FRAME_COUNT_OFFSET, REPLAY_FRAMES);
-        header.putShort(MAP_WIDTH_OFFSET, (short) MAP_SIZE_TILES);
-        header.putShort(MAP_HEIGHT_OFFSET, (short) MAP_SIZE_TILES);
-
-        for (int recordIndex = 0; recordIndex < PLAYER_RECORD_COUNT; recordIndex++) {
-            header.putInt(PLAYER_INDEXES_OFFSET + recordIndex * PLAYER_RECORD_SIZE,
-                          recordIndex == SYNTHETIC_RECORD_INDEX ? commandPlayerIndex : recordIndex);
-            header.putInt(PLAYER_VALUES_OFFSET + recordIndex * PLAYER_RECORD_SIZE,
-                          recordIndex == SYNTHETIC_RECORD_INDEX ? recordedPlayerValue : recordIndex);
-        }
-
-        ByteBuffer map = ByteBuffer.allocate(MAP_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        map.put(DIMENSION_SECTION.getBytes(StandardCharsets.US_ASCII)).putInt(DIMENSION_SECTION_SIZE)
-           .putShort((short) MAP_SIZE_TILES).putShort((short) MAP_SIZE_TILES);
-        map.put(TILESET_SECTION.getBytes(StandardCharsets.US_ASCII)).putInt(TILESET_SECTION_SIZE).putShort((short) BADLANDS_TILESET);
-        map.put(TILE_SECTION.getBytes(StandardCharsets.US_ASCII)).putInt(TILE_SECTION_SIZE);
-        map.position(map.position() + TILE_SECTION_SIZE);
-        map.put(UNIT_SECTION.getBytes(StandardCharsets.US_ASCII)).putInt(UNIT_RECORD_SIZE);
-
-        int unitOffset = map.position();
-
-        map.putInt(unitOffset, UNIT_SERIAL);
-        map.putShort(unitOffset + UNIT_X_OFFSET, (short) SYNTHETIC_UNIT_POSITION);
-        map.putShort(unitOffset + UNIT_Y_OFFSET, (short) SYNTHETIC_UNIT_POSITION);
-        map.putShort(unitOffset + UNIT_TYPE_OFFSET, (short) SYNTHETIC_UNIT_TYPE);
-        map.put(unitOffset + UNIT_OWNER_OFFSET, (byte) NEUTRAL_PLAYER);
-
-        Path replayDirectory = this.temporaryDirectory;
-
-        Assertions.assertNotNull(replayDirectory);
-
-        Path replayPath = replayDirectory.resolve(REPLAY_FILE_NAME);
-
-        Files.write(replayPath, ReplayFileScenario.encode(header.array(), commands, map.array()));
-
-        return ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()), LocalFile.of(replayPath));
     }
 }

@@ -8,8 +8,10 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -19,7 +21,6 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
-import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
@@ -82,14 +83,16 @@ public final class LanClient implements ScrRoomClient {
      * @param work       the scope the discovery's and the games' work scopes are opened in, such as the client's scope
      * @param playerName the player's name
      * @param network    the network of the run
+     * @param address    the IPv4 address of this machine that the games use, or that of every interface ({@link NetworkAddress#ofEveryInterface}), at any port
      * @param mapFolders the map folders a joiner searches for the game's map and saved game and downloads a missing map into
      * @param files      the files of the mod, among which the map of a joiner's saved game is found
      * @return the created {@link LanClient} instance
-     * @throws IOException if the multicast socket cannot be opened
+     * @throws IOException if the multicast socket cannot be opened or no interface has the address
      */
-    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName, @NotNull NetworkAccess network,
+    public static @NotNull LanClient open(@NotNull WorkScope work, @NotNull String playerName,
+                                          @NotNull NetworkAccess network, @NotNull NetworkAddress address,
                                           @NotNull MapFolders mapFolders, @NotNull ModFiles files) throws IOException {
-        return open(work, playerName, LocalNetworkProvider.open(work, network), mapFolders, files);
+        return open(work, playerName, LocalNetworkProvider.open(work, network, address), mapFolders, files);
     }
 
     /**
@@ -145,6 +148,7 @@ public final class LanClient implements ScrRoomClient {
 
     private @NotNull State state;
     private ProviderSession.@Nullable JoinState joinFailure;
+    private @Nullable JoinRefusal joinRefusal;
 
     /**
      * The game flags a hosted game is created with ({@link #setGameFlags}).
@@ -202,6 +206,7 @@ public final class LanClient implements ScrRoomClient {
 
         this.state       = State.BROWSING;
         this.joinFailure = null;
+        this.joinRefusal = null;
 
         this.gameFlags = 0;
         this.turnRate  = DEFAULT_TURN_RATE;
@@ -261,6 +266,14 @@ public final class LanClient implements ScrRoomClient {
     @Override
     public ProviderSession.@Nullable JoinState getJoinFailure() {
         return this.joinFailure;
+    }
+
+    /**
+     * @return why the host refused the join, or {@code null} without a refused join or a reason of the host
+     */
+    @Override
+    public @Nullable JoinRefusal getJoinRefusal() {
+        return this.joinRefusal;
     }
 
     /**
@@ -472,7 +485,8 @@ public final class LanClient implements ScrRoomClient {
      * @param map      the map
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     @Override
     public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
@@ -487,7 +501,8 @@ public final class LanClient implements ScrRoomClient {
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @param port     the game port
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     @Override
     public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException {
@@ -555,8 +570,7 @@ public final class LanClient implements ScrRoomClient {
         // The lobby counts its slots, and the advertisement follows them.
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
-        this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+        this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.lobby.shareMap(map.getPath());
         this.advertise();
@@ -628,8 +642,7 @@ public final class LanClient implements ScrRoomClient {
         // The lobby counts its slots, and the advertisement follows them.
         this.lobby = new LanLobby(created, NetworkTimingUtils::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
-        this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+        this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.advertise();
 
@@ -637,14 +650,16 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
-     * Joins a listed game; {@link #update()} then follows the join until the lobby opens or the join fails.
+     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails. On the local network the client uses
+     * the game port, or a free port if the game port cannot be opened.
      *
      * @param game the listed game
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException if no port can be opened
      */
     @Override
     public void join(@NotNull ListedGame game) throws IOException {
-        this.join(game, GameProxySocket.GAME_PORT);
+        this.leave();
+        this.join(game, this.openJoinSocket());
     }
 
     /**
@@ -657,8 +672,10 @@ public final class LanClient implements ScrRoomClient {
     @Override
     public void join(@NotNull ListedGame game, int port) throws IOException {
         this.leave();
+        this.join(game, this.network.openGameSocket(port));
+    }
 
-        GameProxySocket opened = this.network.openGameSocket(port);
+    private void join(@NotNull ListedGame game, @NotNull GameProxySocket opened) {
         ProviderSession created = this.createSession(opened);
 
         // The join request goes out once the network reached the host: at once on the local network.
@@ -675,8 +692,26 @@ public final class LanClient implements ScrRoomClient {
         this.joinedGame       = connected == null ? game : connected;
         this.joinStarted      = connected != null;
         this.joinFailure      = null;
+        this.joinRefusal      = null;
         this.savedGameMissing = false;
         this.state            = State.JOINING;
+    }
+
+    /**
+     * Opens the socket of a join on the game port, or on a free port if the game port cannot be opened, for example because another client on this
+     * machine uses it.
+     *
+     * @return the opened socket
+     * @throws IOException if no port can be opened
+     */
+    private @NotNull GameProxySocket openJoinSocket() throws IOException {
+        try {
+            return this.network.openGameSocket(GameProxySocket.GAME_PORT);
+        } catch (IOException exception) {
+            LOGGER.info("LAN JOIN: the game port cannot be opened, a free port is used: " + exception.getMessage());
+
+            return this.network.openGameSocket(NetworkAddress.ANY_PORT);
+        }
     }
 
     /**
@@ -705,6 +740,7 @@ public final class LanClient implements ScrRoomClient {
                 this.joinStarted = true;
             } else if (failure != null) {
                 this.joinFailure = failure;
+                this.joinRefusal = this.network.getJoinRefusal();
                 this.state       = State.FAILED;
 
                 this.closeSession();
@@ -746,8 +782,7 @@ public final class LanClient implements ScrRoomClient {
                 }
 
                 this.lobby.setMapFolders(this.mapFolders);
-                this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
-                this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+                this.lobby.setComputersInHumanSlotsAllowed(ScrSimulationExtensionUtils.allowsComputersInHumanSlots());
 
                 GameInformation joined = this.getGameInformation();
 
@@ -945,6 +980,15 @@ public final class LanClient implements ScrRoomClient {
      */
     @Override
     public void leave() {
+        this.leave(LEAVE_REASON);
+    }
+
+    /**
+     * Leaves the lobby or game and withdraws the hosted game.
+     *
+     * @param reason the departure reason that every player receives
+     */
+    private void leave(int reason) {
         this.stopNetworkThread();
 
         LanLobby lobbyLeft = this.lobby;
@@ -956,7 +1000,7 @@ public final class LanClient implements ScrRoomClient {
         ProviderSession current = this.session;
 
         if (current != null && current.getLocalId() != ProviderPeer.UNKNOWN_ID) {
-            current.leave(LEAVE_REASON);
+            current.leave(reason);
         }
 
         this.pump();
@@ -1043,12 +1087,6 @@ public final class LanClient implements ScrRoomClient {
 
 
     private void closeSession() {
-        LanLobby current = this.lobby;
-
-        if (current != null) {
-            current.closeMapDownloader();
-        }
-
         LanGameAdvertisement hosted = this.advertisement;
         GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
@@ -1077,12 +1115,12 @@ public final class LanClient implements ScrRoomClient {
      * Closes the client: leaves the room or game, withdraws the hosted game, stops the network thread and closes the network the client owns
      * ({@link ScrRoomClients#open}).
      *
-     * @implSpec Leaves the game and closes the network; a failed leave is logged.
+     * @implSpec Leaves with reason {@link LiveGame#LEAVE_REASON} and closes the network; a failed leave is logged.
      */
     @Override
     public void close() {
         try {
-            this.leave();
+            this.leave(LiveGame.LEAVE_REASON.getCode());
         } catch (RuntimeException exception) {
             LOGGER.warning("LAN LEAVE FAILED: " + exception.getMessage());
         }

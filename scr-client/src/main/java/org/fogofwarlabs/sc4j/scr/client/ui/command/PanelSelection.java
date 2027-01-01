@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -17,7 +18,7 @@ import java.util.Arrays;
  * The copy follows the local selection only while the selection refresh BYTE is nonzero ({@link #refresh}). Until then it keeps its units, count
  * and leading unit; a direct write to a slot of the copy changes only the unit of that slot.
  */
-public final class PanelSelection implements SelectedUnits {
+public final class PanelSelection implements SelectedUnits, StatePart {
     private final @NotNull ScrGameView view;
     private final @NotNull LocalInterfaceState localInterface;
     private final @NotNull InterfaceSelection localSelection;
@@ -60,7 +61,7 @@ public final class PanelSelection implements SelectedUnits {
     }
 
     /**
-     * @return the number of selections made; a change tells that the console was recomputed for a new selection
+     * @return the number of selections made, which grows when the console is recomputed for a new selection
      * @implSpec Counts the copies of the local selection.
      */
     @Override
@@ -127,5 +128,19 @@ public final class PanelSelection implements SelectedUnits {
 
         this.localInterface.setInterfaceSelection(slots, leader);
         this.selectionCount++;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the number of the copies made. The copy is part of the local interface state.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int savedSelections = this.selectionCount;
+
+        return () -> this.selectionCount = savedSelections;
     }
 }

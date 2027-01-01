@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodec;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
@@ -19,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * Issues the commands of the SC:R game interface as an engine {@link CommandIssuer}: the native command types of a command registry
  * ({@link #getCommandType}), submitted for the console's command player ({@link ConsoleModel#getCommandPlayer()}). The steps from input to command
  * are those of one engine {@link StandardCommandIssuer} over the console's selection, the interface mode's targeting and the SC:R picker. The
- * standard issuer asks for the player at each use, so it follows a change of the local player and a console that shows another player (a replay
+ * standard issuer reads the player at each use, so it follows a change of the local player and a console that shows another player (a replay
  * viewer switching players).
  * <p>
  * The command card, the map clicks, the hotkeys, the minimap pings and the selections submit through it; the sink decides where the commands
@@ -193,5 +194,17 @@ public final class ScrCommandIssuer implements CommandIssuer {
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
         return this.issuer.handleInput(event);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the pending action, which waits in the targeting mode of the console.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.issuer.saveValues();
     }
 }

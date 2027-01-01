@@ -138,11 +138,6 @@ final class SaveGameTest {
 
     private static final int SETTINGS_COUNT = 19;
 
-    /**
-     * The mask of the unit type WORD of a secondary thingy's life.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-
     private static final @NotNull Set<String> TRIGGERS_AND_SETTINGS = Set.of("forces", "triggers", "settings");
     private static final @NotNull Set<String> ALL_PARTS = Set.of("random", "resources", "forces", "units", "bullets", "orders", "triggers",
                                                                  "pathing", "computer", "settings");
@@ -336,7 +331,7 @@ final class SaveGameTest {
         for (int poolIndex = thingies.getFirstActiveIndex(); poolIndex >= 0; poolIndex = thingies.getNextIndex(poolIndex)) {
             SpriteEffect thingy = thingies.getSpriteEffect(poolIndex);
 
-            fogSprites.put(thingy.getSprite().getPoolIndex(), thingy.getLife() & WORD_MASK);
+            fogSprites.put(thingy.getSprite().getPoolIndex(), thingy.getRememberedUnitTypeId());
         }
 
         return fogSprites;

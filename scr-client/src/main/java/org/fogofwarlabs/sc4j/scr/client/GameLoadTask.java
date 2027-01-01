@@ -1,26 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Loads the game that waits for its load ({@link Main#loadPendingGame}) as one step, once the user answered whether the client may read its
- * files ({@link Main#requestFiles}). A file that he refused fails the load.
+ * Loads the pending game ({@link SessionLoader#loadPending}) as one step, once the user answered whether the client may read its
+ * files ({@link SessionLoader#requestFiles}). A refused file fails the load.
  */
 final class GameLoadTask implements LoadingTask {
-    private final @NotNull Main main;
+    private final @NotNull SessionLoader loader;
     private final @NotNull PendingGame game;
     private final @NotNull String title;
 
     /**
-     * The user's answer about the files of the game, or {@code null} before he is asked.
+     * The user's answer about the files of the game, or {@code null} before the user is asked.
      */
     private @Nullable CompletableFuture<@NotNull PermissionStatus> answer;
     private boolean finished;
@@ -28,13 +25,13 @@ final class GameLoadTask implements LoadingTask {
     /**
      * Creates a {@link GameLoadTask} instance.
      *
-     * @param main the client that loads the game
-     * @param game the game to load
+     * @param loader loads the game
+     * @param game   the game to load
      */
-    GameLoadTask(@NotNull Main main, @NotNull PendingGame game) {
-        this.main  = main;
-        this.game  = game;
-        this.title = "Loading " + game.getName();
+    GameLoadTask(@NotNull SessionLoader loader, @NotNull PendingGame game) {
+        this.loader = loader;
+        this.game   = game;
+        this.title  = "Loading " + game.getName();
 
         this.answer   = null;
         this.finished = false;
@@ -62,7 +59,6 @@ final class GameLoadTask implements LoadingTask {
      *
      * @param budgetNanoseconds the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
-     * @throws UncheckedIOException if the load fails in a run with a frame limit
      * @implSpec Loads the whole game, which takes longer than the budget, or nothing while the user has not answered yet.
      */
     @Override
@@ -72,7 +68,7 @@ final class GameLoadTask implements LoadingTask {
         }
 
         if (this.answer == null) {
-            this.answer = this.main.requestFiles(this.game);
+            this.answer = this.loader.requestFiles(this.game);
         }
 
         if (!this.answer.isDone()) {
@@ -81,11 +77,7 @@ final class GameLoadTask implements LoadingTask {
 
         this.finished = true;
 
-        try {
-            this.main.loadPendingGame();
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
+        this.loader.loadPending();
 
         return 1;
     }

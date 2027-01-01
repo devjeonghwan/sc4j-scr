@@ -294,7 +294,7 @@ final class LossyNetworkSessionTest {
                     Assertions.assertEquals(frames, scenario.getGame(peer).getCurrentFrame(), "peer " + peer);
                     Assertions.assertEquals(scenario.getConfirmedHashes(0), scenario.getConfirmedHashes(peer), "peer " + peer);
                     Assertions.assertArrayEquals(waiting.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-                    Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+                    Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
                 }
             }
         }
@@ -345,7 +345,7 @@ final class LossyNetworkSessionTest {
                 Assertions.assertEquals(presentEffects(perfectSinks.get(peer), false), presentEffects(lossySinks.get(peer), false), "peer " + peer);
                 Assertions.assertEquals(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT), lossySinks.get(peer).countPlayed(RerunScenario.TEXT),
                                         "the texts peer " + peer + " presents");
-                Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+                Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
 
                 if (choices.get(peer).getMode() == InputMode.ROLLBACK) {
                     Assertions.assertTrue(lossy.getSession(peer).getStatistics().getRollbackCount() > 0, "peer " + peer + " ran ticks again");

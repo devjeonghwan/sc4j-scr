@@ -2,11 +2,12 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps the pointer of the client in framebuffer pixels, and the mouse button WORD.
+ * Keeps the pointer of the client in framebuffer pixels and the mouse button WORD.
  * <p>
  * The stored position is the one the game interface reads: the cursor, the hover, the placement box and every press. Every event of the pointer
  * device stores the position of the device. A write of the simulation changes the stored position alone ({@link #store}): the device stays where it
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
  * pointer move of the device at once, so the moved bit is set only by a write of the simulation, for which the next input dispatch owes a pointer
  * move ({@link #takeMove()}).
  */
-final class MousePointer {
+final class MousePointer implements StatePart {
     /**
      * The bit of a pointer move that is not dispatched yet.
      */
@@ -133,28 +134,17 @@ final class MousePointer {
 
 
     /**
-     * Places the pointer where no device reports it, for a fixed pointer.
-     *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
-     */
-    void place(float x, float y) {
-        this.deviceX = x;
-        this.deviceY = y;
-
-        this.storeDevice();
-    }
-
-    /**
      * Records a position the window or an input script reported and stores it.
      *
      * @param x the framebuffer column
      * @param y the framebuffer row
      */
     void move(float x, float y) {
-        this.known = true;
+        this.deviceX = x;
+        this.deviceY = y;
+        this.known   = true;
 
-        this.place(x, y);
+        this.storeDevice();
     }
 
     /**
@@ -219,5 +209,28 @@ final class MousePointer {
         this.buttons &= ~MOVED_BIT;
 
         return moved;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves a written position. Without one the restored position is that of the device at that time. The mouse button WORD and the position of the
+     * device follow the device and stay as they are.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        boolean savedWritten = this.written;
+        float savedX = this.x;
+        float savedY = this.y;
+
+        return () -> {
+            if (savedWritten) {
+                this.store(savedX, savedY);
+            } else {
+                this.storeDevice();
+            }
+        };
     }
 }

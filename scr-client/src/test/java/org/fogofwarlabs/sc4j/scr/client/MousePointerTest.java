@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -81,5 +82,27 @@ final class MousePointerTest {
         Assertions.assertTrue(pointer.takeMove());
         Assertions.assertEquals(MousePointer.LEFT_BIT, pointer.getButtons());
         Assertions.assertFalse(pointer.takeMove());
+    }
+
+    @Test
+    void restored_values_should_hold_a_written_position_or_follow_the_device() {
+        MousePointer pointer = new MousePointer();
+        StatePart.SavedValues unwritten = pointer.saveValues();
+
+        pointer.store(WRITTEN_X, WRITTEN_Y);
+
+        StatePart.SavedValues written = pointer.saveValues();
+
+        pointer.move(DEVICE_X, DEVICE_Y);
+        written.restore();
+
+        Assertions.assertTrue(pointer.isWritten());
+        Assertions.assertEquals(WRITTEN_X, pointer.getX());
+        Assertions.assertEquals(DEVICE_X, pointer.getDeviceX());
+
+        unwritten.restore();
+
+        Assertions.assertFalse(pointer.isWritten());
+        Assertions.assertEquals(DEVICE_X, pointer.getX());
     }
 }

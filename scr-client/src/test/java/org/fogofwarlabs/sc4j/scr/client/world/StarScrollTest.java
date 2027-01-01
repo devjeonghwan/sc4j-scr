@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,25 @@ final class StarScrollTest {
         scroll.jump(DISTANCE, 0);
 
         Assertions.assertEquals(-NEAREST_MOVE, scroll.getOffsetX(NEAREST_LAYER), "the same position moves nothing");
+    }
+
+    @Test
+    void restored_values_hold_the_offsets_and_the_camera_they_follow() {
+        StarScroll scroll = new StarScroll(VIEW_WIDTH, VIEW_HEIGHT);
+
+        scroll.jump(DISTANCE, 0);
+
+        StatePart.SavedValues saved = scroll.saveValues();
+
+        scroll.jump(0, DISTANCE);
+        saved.restore();
+
+        Assertions.assertEquals(-NEAREST_MOVE, scroll.getOffsetX(NEAREST_LAYER));
+        Assertions.assertEquals(0, scroll.getOffsetY(NEAREST_LAYER));
+
+        scroll.jump(DISTANCE, 0);
+
+        Assertions.assertEquals(-NEAREST_MOVE, scroll.getOffsetX(NEAREST_LAYER));
     }
 
     @Test

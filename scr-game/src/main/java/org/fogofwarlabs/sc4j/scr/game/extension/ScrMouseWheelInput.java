@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 /**
- * A mouse wheel movement of the local player over the map that a game plugin sees ({@link ScrGamePlugin#onMouseWheelInput}), with the map position
+ * A mouse wheel movement of the local player over the map that a game plugin sees ({@link ScrInputPlugin#onMouseWheelInput}), with the map position
  * under the pointer.
  */
 public final class ScrMouseWheelInput {

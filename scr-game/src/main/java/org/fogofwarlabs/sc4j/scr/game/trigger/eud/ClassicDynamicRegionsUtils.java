@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -22,7 +24,7 @@ import java.util.List;
 /**
  * Creates classic pointer regions, their storage and the optional map string, count-grid and script regions.
  * Unbound buffers read zero and ignore writes; unsupported host buffers reject access. Map-dependent regions follow
- * the string section at aligned addresses. Available game data supplies the three converted wireframe buffers.
+ * the string section at aligned addresses. Available game data supplies the three wireframe buffers.
  */
 public final class ClassicDynamicRegionsUtils {
     /**
@@ -150,11 +152,6 @@ public final class ClassicDynamicRegionsUtils {
     private static final int HOSTLESS_ROW_SIZE = 3;
 
     /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
      * A four-byte region over its own DWORD.
      */
     private static final class StorageDword implements ClassicRegion {
@@ -209,16 +206,16 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the DWORD.
+         * Mixes the DWORD.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            return HASH_MULTIPLIER * hash + this.value;
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.value);
         }
 
         /**
@@ -350,17 +347,6 @@ public final class ClassicDynamicRegionsUtils {
             return this.reach;
         }
 
-        /**
-         * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
-         * life of the region; the address space reads it when the region is added.
-         *
-         * @return {@code true} if writes are ignored, {@code false} otherwise; always {@code true} for an unbound buffer
-         */
-        @Override
-        public boolean isWriteIgnored() {
-            return true;
-        }
-
 
         /**
          * Reads the unsigned byte at an offset.
@@ -384,7 +370,18 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
+         * Returns whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+         * life of the region; the address space reads it when the region is added.
+         *
+         * @return {@code true} if writes are ignored, {@code false} otherwise; always {@code true} for an unbound buffer
+         */
+        @Override
+        public boolean isWriteIgnored() {
+            return true;
+        }
+
+        /**
+         * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
          * emulation's own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
          *
          * @return {@code true} if the region is emulation storage, {@code false} otherwise; always {@code true} for an unbound buffer
@@ -402,7 +399,7 @@ public final class ClassicDynamicRegionsUtils {
         private final @NotNull MapStringSection strings;
 
         /**
-         * The digest of the section bytes ({@link #computeStateHash}), current while the change count of the section is
+         * The digest of the section bytes ({@link #contributeStateHash}), current while the change count of the section is
          * {@link #digestChangeCount}.
          */
         private int digest;
@@ -440,7 +437,7 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
+         * Returns whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
          * and a range read give what the byte reads give.
          *
          * @return {@code true} if the region's bytes are plain memory, {@code false} otherwise; always {@code true} for the string section
@@ -546,14 +543,16 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds a digest of the section bytes, which the snapshot of the map string section holds, to a diagnostic hash. The digest is computed
-         * again only after a write changed a byte ({@link #getChangeCount()}).
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
+         * <p>
+         * Mixes the hash of the section bytes, which the snapshot of the map string section holds. It is computed again only after a write changed a
+         * byte ({@link #getChangeCount()}).
          *
-         * @param hash the hash so far
-         * @return the hash with the digest of the section bytes mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             long changeCount = this.strings.getChangeCount();
 
             if (changeCount != this.digestChangeCount) {
@@ -561,7 +560,7 @@ public final class ClassicDynamicRegionsUtils {
                 this.digestChangeCount = changeCount;
             }
 
-            return HASH_MULTIPLIER * hash + this.digest;
+            hash.mix(this.digest);
         }
     }
 
@@ -576,7 +575,7 @@ public final class ClassicDynamicRegionsUtils {
     }
 
     /**
-     * Tells whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
+     * Returns whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
      * links in.
      *
      * @param region a region
@@ -598,7 +597,7 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * Creates the pointer regions, the unbound pointee buffers, the map string section region and, with the game data,
-     * the three wireframe buffers, copies of the GRP files ({@link ClassicWireframeRegion}).
+     * the three wireframe buffers in the memory layout of the game data, copies of the GRP files ({@link ClassicWireframeRegion}).
      *
      * @param strings  the map string section, or {@code null}
      * @param gameData the installed game data, or {@code null} to leave the wireframe copies unrepresented

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
@@ -38,11 +40,6 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
      * The first unsigned value that a write keeps from the host.
      */
     private static final int HOST_VALUE_LIMIT = 8;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
 
     /**
@@ -151,19 +148,19 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds whether the region is shadowed and the shadow, which start from the host DWORD of the machine.
+     * Mixes whether the region is shadowed and the shadow, which start from the host DWORD of the machine, so only the full pass mixes them.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's machine state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeMachineStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.shadowed ? 1 : 0);
-
-        return HASH_MULTIPLIER * hash + this.shadow;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        if (scope == StateScope.MACHINE) {
+            hash.mixBoolean(this.shadowed);
+            hash.mix(this.shadow);
+        }
     }
 
     /**

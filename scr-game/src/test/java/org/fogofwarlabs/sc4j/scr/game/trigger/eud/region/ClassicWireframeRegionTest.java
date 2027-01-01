@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +64,7 @@ final class ClassicWireframeRegionTest {
 
     @BeforeEach
     void create_region() throws IOException {
-        this.region = new ClassicWireframeRegion(BASE, COPY_SIZE, createFile());
+        this.region = new ClassicWireframeRegion(BASE, COPY_SIZE, createFile(), MemoryLayout.X64);
     }
 
     /**
@@ -111,16 +114,35 @@ final class ClassicWireframeRegionTest {
     }
 
     @Test
+    void the_copy_of_the_32_bit_layout_holds_the_file_and_shows_the_frames_of_its_entries() throws IOException {
+        byte[] file = createFile();
+        ClassicWireframeRegion copy = new ClassicWireframeRegion(BASE, FILE_SIZE + 1, file, MemoryLayout.X86);
+
+        for (int offset = 0; offset < FILE_SIZE; offset++) {
+            Assertions.assertEquals(file[offset] & 0xFF, copy.readByte(offset));
+        }
+
+        Assertions.assertEquals(0, copy.readByte(FILE_SIZE), "The copy is padded with zeros.");
+
+        copy.writeByte(HEADER_SIZE + FILE_ENTRY_SIZE + ENTRY_DATA_OFFSET, HEADER_SIZE + FRAME_COUNT * FILE_ENTRY_SIZE);
+
+        Assertions.assertEquals(0, copy.findShownFrame(0), "An unchanged entry keeps its frame.");
+        Assertions.assertEquals(0, copy.findShownFrame(1), "The entry of frame 1 has the data of frame 0.");
+    }
+
+    @Test
     void a_snapshot_restores_the_shown_frames() throws IOException {
         this.writeEntry(1, 0);
 
-        ClassicWireframeRegion restored = new ClassicWireframeRegion(BASE, COPY_SIZE, createFile());
+        ClassicWireframeRegion restored = new ClassicWireframeRegion(BASE, COPY_SIZE, createFile(), MemoryLayout.X64);
 
-        Assertions.assertNotEquals(this.region.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(this.region::contributeStateHash, StateScope.SHARED),
+                                   StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
 
         SystemSnapshotScenario.copySnapshot(this.region, restored);
 
         Assertions.assertEquals(0, restored.findShownFrame(1));
-        Assertions.assertEquals(this.region.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(this.region::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
     }
 }

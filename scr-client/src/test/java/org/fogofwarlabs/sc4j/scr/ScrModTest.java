@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
+import org.fogofwarlabs.sc4j.scr.game.test.UnitColumnExtension;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -61,10 +64,11 @@ final class ScrModTest {
     }
 
     @Test
-    void manifest_names_this_entry_and_declares_the_installation_and_locale_settings() throws IOException, ManifestException {
+    void manifest_names_this_entry_and_declares_its_settings() throws IOException, ManifestException {
         ModManifest manifest = ScrModTestResources.readManifest();
         DirectorySetting folder = (DirectorySetting) manifest.getSettings().findDefinition(ScrMod.GAME_FOLDER_SETTING);
         ChoiceSetting locale = (ChoiceSetting) manifest.getSettings().findDefinition(ScrMod.LOCALE_SETTING);
+        ChoiceSetting memoryLayout = (ChoiceSetting) manifest.getSettings().findDefinition(ScrMod.MEMORY_LAYOUT_SETTING);
 
         Assertions.assertEquals("scr", manifest.getId());
         Assertions.assertEquals(ScrMod.class.getName(), manifest.getEntry());
@@ -84,6 +88,9 @@ final class ScrModTest {
         Assertions.assertEquals("koKR", locale.findOption(Locale.KOREA));
         Assertions.assertEquals("koKR", locale.withLocale(Locale.KOREA).findDefaultValue());
         Assertions.assertEquals("enUS", locale.withLocale(Locale.of("fi", "FI")).findDefaultValue());
+        Assertions.assertNotNull(memoryLayout);
+        Assertions.assertEquals("x64", memoryLayout.findDefaultValue());
+        Assertions.assertEquals(Set.of("x86", "x64"), Set.copyOf(memoryLayout.getOptions()));
 
         for (String image : manifest.getImages().getEntries()) {
             try (InputStream input = ScrModTest.class.getClassLoader().getResourceAsStream(image)) {
@@ -151,6 +158,7 @@ final class ScrModTest {
             Assertions.assertNotNull(host.findClient(), "the client");
             Assertions.assertArrayEquals(expected.getDataDigest(), run.getIdentity().getDataDigest(), "the build is the identity data");
             Assertions.assertEquals(ImagesDat.IMAGE_COUNT, content.getTypes(VisualType.KIND).getCount(), "the installed images are the content");
+            Assertions.assertEquals(List.of(UnitColumnExtension.KEY), run.getGameDefinition().getColumns(Unit.KIND), "the simulation extension");
             Assertions.assertInstanceOf(ScrResourceProvider.class, run.findResourceProvider());
             Assertions.assertInstanceOf(LcgRandom.class, run.getGameDefinition().getRandomFactory().create(1L));
             Assertions.assertEquals(1, run.getReplays().getFormats().size());

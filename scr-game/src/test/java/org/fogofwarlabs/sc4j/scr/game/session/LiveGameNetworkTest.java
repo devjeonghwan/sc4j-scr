@@ -618,7 +618,7 @@ final class LiveGameNetworkTest {
             Assertions.assertEquals(NETWORK_PLAYER_COUNT, scenario.getPeerCount());
             Assertions.assertNotEquals(scenario.getLiveGame(0).getLocalPlayer(), scenario.getLiveGame(1).getLocalPlayer());
             Assertions.assertEquals(scenario.getGame(0).getCurrentFrame(), scenario.getGame(1).getCurrentFrame());
-            Assertions.assertEquals(0, scenario.getSyncMismatches());
+            Assertions.assertEquals(0, scenario.getDesyncCount());
 
             UnitPool first = scenario.getGame(0).getUnitSystem().requireUnitPool();
             UnitPool second = scenario.getGame(1).getUnitSystem().requireUnitPool();

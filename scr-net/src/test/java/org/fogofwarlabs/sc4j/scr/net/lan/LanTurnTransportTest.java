@@ -46,9 +46,17 @@ final class LanTurnTransportTest {
      */
     private static final int WAIT_DELAY_MILLISECONDS = 2500;
     /**
-     * The waiting dialog's countdown.
+     * The waiting dialog's countdown without a network extension that gives one.
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
+    /**
+     * A dialog that opens at most this long after the previous one closed continues its countdown.
+     */
+    private static final int WAIT_RESUME_MILLISECONDS = 120_000;
+    /**
+     * A countdown given to the transport.
+     */
+    private static final int SHORT_COUNTDOWN_SECONDS = 5;
     /**
      * The countdown of the waiting state once the peer is overdue: the dialog's countdown.
      */
@@ -516,6 +524,52 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
     }
 
+    /**
+     * Checks the count at which the host's waiting dialog opens while the joiner's turn is late, then sends the turn, which closes the dialog.
+     *
+     * @param transport the host's transport
+     * @param lateness  the milliseconds the joiner's turn is late
+     * @param expected  the expected count in seconds
+     */
+    private void assertWaitOpensAt(@NotNull LanTurnTransport transport, int lateness, int expected) {
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += lateness;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(expected, getCountdownSeconds(transport));
+
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+    }
+
+    @Test
+    void cleared_wait_opens_the_dialog_after_the_full_delay_with_the_full_countdown() {
+        this.joinClients();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+
+        this.waitForSilentJoiners(transport, List.of(this.joiner));
+        transport.clear();
+
+        Assertions.assertFalse(transport.isWaiting());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+
+        // Each clear starts the delay again.
+        this.now += WAIT_DELAY_MILLISECONDS;
+        transport.clear();
+        this.now += WAIT_DELAY_MILLISECONDS - 1;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+
+        this.now += 1;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
+    }
 
     @Test
     void silent_peer_is_waited_for_then_dropped_and_leaves_the_game() {
@@ -587,6 +641,88 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
         Assertions.assertFalse(transport.hasLeft());
         Assertions.assertNull(transport.findLocalDeparture(), "a press of the responding majority keeps the local player in the game");
+    }
+
+    /**
+     * Checks that the client with the shorter countdown drops the silent player for a client whose countdown still runs, at the same turn.
+     */
+    @Test
+    void shorter_countdown_of_one_client_drops_the_silent_player_for_all_clients() {
+        this.joinClients();
+        this.joinSecondClient();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, new Object(), null, SHORT_COUNTDOWN_SECONDS);
+        LanTurnTransport otherTransport = new LanTurnTransport(this.secondJoiner, this::deliver);
+
+        for (ProviderSession session : List.of(this.host, this.joiner, this.secondJoiner)) {
+            session.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        }
+
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertNotNull(otherTransport.receiveTurns());
+
+        this.silent.add(JOINER);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.secondJoiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += WAIT_DELAY_MILLISECONDS;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertNull(otherTransport.receiveTurns());
+        Assertions.assertEquals(SHORT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(otherTransport));
+
+        for (int second = SHORT_COUNTDOWN_SECONDS - 1; second >= 0; second--) {
+            // A press before the end of the countdown drops nobody.
+            transport.dropWaitingPeers();
+
+            this.now += COUNTDOWN_STEP_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertNull(otherTransport.receiveTurns());
+            Assertions.assertEquals(second, getCountdownSeconds(transport));
+        }
+
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - SHORT_COUNTDOWN_SECONDS, getCountdownSeconds(otherTransport));
+
+        transport.dropWaitingPeers();
+
+        List<PeerTurn> turns = transport.receiveTurns();
+        List<PeerTurn> otherTurns = otherTransport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertNotNull(otherTurns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, otherTurns.getFirst().getTurn());
+
+        for (LanTurnTransport current : List.of(transport, otherTransport)) {
+            List<PeerDeparture> departures = current.takeDepartures();
+
+            Assertions.assertEquals(1, departures.size());
+            Assertions.assertSame(NetworkPeerUtils.getPeer(JOINER_PLAYER), departures.getFirst().getPeer());
+            Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
+            Assertions.assertFalse(current.hasLeft());
+        }
+    }
+
+    /**
+     * Checks that each dialog opened within the resume time starts two seconds below the last count of the previous one, at least at zero, and
+     * that a later one starts at the full count.
+     */
+    @Test
+    void repeated_waits_continue_a_short_countdown_down_to_zero() {
+        this.joinClients();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, new Object(), null, SHORT_COUNTDOWN_SECONDS);
+
+        for (int expected : new int[]{SHORT_COUNTDOWN_SECONDS, 3, 1, 0, 0}) {
+            this.assertWaitOpensAt(transport, WAIT_DELAY_MILLISECONDS, expected);
+        }
+
+        this.assertWaitOpensAt(transport, WAIT_RESUME_MILLISECONDS, 0);
+        this.assertWaitOpensAt(transport, WAIT_RESUME_MILLISECONDS + 1, SHORT_COUNTDOWN_SECONDS);
     }
 
     @Test

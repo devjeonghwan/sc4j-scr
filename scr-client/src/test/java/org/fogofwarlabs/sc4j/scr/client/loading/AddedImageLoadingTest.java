@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSceneExtraction;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
@@ -122,8 +123,8 @@ final class AddedImageLoadingTest {
 
         try (ClientHost host = platform.createHost();
              ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
-            HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
-                                                                .build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
+                                                          .build());
 
             // Registers the added images as a mod's content extension does when the installation opens, before the client opens.
             GameData gameData = installation.getGameData();
@@ -135,6 +136,8 @@ final class AddedImageLoadingTest {
                                                            InstallLayout.of(access.getFiles()), access.getPermissions(), access.getNetwork(),
                                                            installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
+                                                           new InputMethod(() -> null, event -> {
+                                                           }),
                                                            null,
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
@@ -175,7 +178,7 @@ final class AddedImageLoadingTest {
                         world.loadMap(client.getResources(), content, map.getTileset(), map.getWidth(), map.getHeight(), tiles);
 
                         HdSceneRenderer scene = skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images,
-                                                                 new ScrGameView(game).createTileReader(), false, true);
+                                                                 new ScrGameView(game).createTileReader(), false);
 
                         loading.enqueue(new HdTerrainLoadTask(skin, scene));
 
@@ -209,7 +212,7 @@ final class AddedImageLoadingTest {
                         Assertions.assertEquals(textureBytes, images.getTextureBytes(), "HD2: the first frame uploads no image.");
 
                         world.setRenderScaleLimit(1);
-                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getResources(), map.getTileset()), game, added, "SD");
+                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getResources()), game, added, "SD");
                     } finally {
                         skin.closeHdScene();
                         skin.closeClassicScene();

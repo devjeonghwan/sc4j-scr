@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
 import org.fogofwarlabs.sc4j.scr.game.session.DisconnectResult;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -373,6 +374,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     private final @NotNull NativeCodeConstants codeConstants;
 
     private final @NotNull HostButtonSets hostButtonSets;
+    private final @NotNull HostStatusTable hostStatusTable;
     /**
      * The minimap color BYTE of visible tiles; EUD writes change it.
      */
@@ -431,6 +433,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         }
 
         this.hostButtonSets  = new HostButtonSets();
+        this.hostStatusTable = new HostStatusTable();
         this.visibleFogLevel = DEFAULT_VISIBLE_FOG_LEVEL;
         this.lastErrorBytes  = null;
 
@@ -838,7 +841,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Tells whether the game lists its source file as a Storm archive: the path the game context holds
+     * Returns whether the game lists its source file as a Storm archive: the path the game context holds
      * ({@link #setMapArchive}) is not empty and converts to a file name ({@link FileNameUtils#readFileName}), and the file
      * was read. A path whose cut splits a character does not convert, so it names no file.
      *
@@ -1055,6 +1058,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      */
     public @NotNull HostButtonSets getHostButtonSets() {
         return this.hostButtonSets;
+    }
+
+    /**
+     * @return the status panel table of the game, which the snapshot of the classic address space holds, not the snapshot of this context
+     */
+    public @NotNull HostStatusTable getHostStatusTable() {
+        return this.hostStatusTable;
     }
 
     /**

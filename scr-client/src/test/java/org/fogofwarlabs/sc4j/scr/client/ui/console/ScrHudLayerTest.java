@@ -80,7 +80,7 @@ final class ScrHudLayerTest {
     }
 
     private static @NotNull ScrHudLayer createHud(@Nullable ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
-        return new ScrHudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
+        return new ScrHudLayer(new Theme.Builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
     }
 
     @Test

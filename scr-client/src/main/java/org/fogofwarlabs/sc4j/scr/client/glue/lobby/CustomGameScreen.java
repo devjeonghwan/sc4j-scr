@@ -4,12 +4,12 @@ import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lists custom-game maps, game types and player-slot choices, then builds the selected game request. Where a client extension allows it
- * ({@link ScrClientExtensionUtils#allowsComputersInHumanSlots()}), a Use Map Settings map's other human slots can take computers.
+ * Lists custom-game maps, game types and player-slot choices, then builds the selected game request. Where a simulation extension allows it
+ * ({@link ScrSimulationExtensionUtils#allowsComputersInHumanSlots()}), a Use Map Settings map's other human slots can take computers.
  */
 public final class CustomGameScreen extends FileBrowserScreen {
     private static final @NotNull Logger LOGGER = Logger.of(CustomGameScreen.class);
@@ -91,7 +91,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
         this.startSlots     = 0;
         this.humanSlotRaces = new int[0];
 
-        this.computersInHumanSlots = ScrClientExtensionUtils.allowsComputersInHumanSlots();
+        this.computersInHumanSlots = ScrSimulationExtensionUtils.allowsComputersInHumanSlots();
         this.humanSlotRows         = false;
     }
 

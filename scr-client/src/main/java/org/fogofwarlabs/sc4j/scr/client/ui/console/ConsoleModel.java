@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
@@ -29,7 +30,7 @@ import java.util.Arrays;
  * health bars and selection circles of the game's selection images and copies the selection for the panels ({@link PanelSelection}).
  * Each refresh copies it again if the local interface state asks for it, then reads the unit statuses and updates the command card.
  */
-public final class ConsoleModel {
+public final class ConsoleModel implements StatePart {
     /**
      * The {@link #ownLocalPlayer} value that turns off the own local selection.
      */
@@ -430,6 +431,39 @@ public final class ConsoleModel {
                                 replayPaused, speedSetting, replaySpeed,
                                 this.mode.getPlacementType() >= 0,
                                 this.mode.isTargeting());
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the selection and its source, the own local player, the command card and the interface mode. The other values are read again
+     * at the next update.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues selected = this.selection.saveValues();
+        StatePart.SavedValues panels = this.panelSelection.saveValues();
+        StatePart.SavedValues card = this.commandCard.saveValues();
+        StatePart.SavedValues waiting = this.mode.saveValues();
+
+        int savedOwnPlayer = this.ownLocalPlayer;
+        boolean savedLocal = this.localSelection;
+        boolean savedPending = this.pendingSelection;
+        int savedFrame = this.pendingFrame;
+
+        return () -> {
+            selected.restore();
+            panels.restore();
+            card.restore();
+            waiting.restore();
+
+            this.ownLocalPlayer   = savedOwnPlayer;
+            this.localSelection   = savedLocal;
+            this.pendingSelection = savedPending;
+            this.pendingFrame     = savedFrame;
+        };
     }
 
     /**

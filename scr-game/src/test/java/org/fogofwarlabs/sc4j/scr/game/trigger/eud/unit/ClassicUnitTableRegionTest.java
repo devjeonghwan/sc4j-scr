@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
@@ -45,15 +47,16 @@ final class ClassicUnitTableRegionTest {
         ClassicUnitTableRegion restored = restore(region, new ClassicUnitTableRegion(pool));
 
         Assertions.assertEquals(0x0002_050C, restored.readDword(ENTRY_OFFSET + OWNER));
-        Assertions.assertEquals(region.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(region::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
 
-        int shadowedHash = region.computeStateHash(0);
+        long shadowedHash = StateHashTestUtils.compute(region::contributeStateHash, StateScope.SHARED);
 
         region.writeByte(ENTRY_OFFSET + OWNER, 11);
 
         Assertions.assertEquals(11, unit.getOwnerIndex());
         Assertions.assertEquals(0x0002_050B, region.readDword(ENTRY_OFFSET + OWNER));
-        Assertions.assertNotEquals(shadowedHash, region.computeStateHash(0));
+        Assertions.assertNotEquals(shadowedHash, StateHashTestUtils.compute(region::contributeStateHash, StateScope.SHARED));
     }
 
     @Test
@@ -72,7 +75,8 @@ final class ClassicUnitTableRegionTest {
         ClassicUnitTableRegion restored = restore(region, new ClassicUnitTableRegion(pool));
 
         Assertions.assertEquals(0x1234_00E4, restored.readDword(ENTRY_OFFSET + UNIT_TYPE));
-        Assertions.assertEquals(region.computeStateHash(0), restored.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(region::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(restored::contributeStateHash, StateScope.SHARED));
 
         region.writeDword(ENTRY_OFFSET + UNIT_TYPE, 0x0001_0025);
 

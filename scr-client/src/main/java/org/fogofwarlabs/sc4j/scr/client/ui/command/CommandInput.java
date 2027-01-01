@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -300,7 +300,7 @@ public final class CommandInput {
     }
 
     /**
-     * Presses a command card slot. The game plugins see the press of an enabled button first ({@link ScrGamePlugin#onButtonInput}); a press a
+     * Presses a command card slot. The game plugins see the press of an enabled button first ({@link ScrInputPlugin#onButtonInput}); a press a
      * plugin consumes runs no action.
      *
      * @param slot   the slot from {@code 0} through {@code 8}
@@ -405,7 +405,7 @@ public final class CommandInput {
 
     /**
      * Submits a targeting click, using the order fog-type rule, then clears the targeting mode. The targeting of a plugin target
-     * button hands the target to the game plugins instead ({@link ScrGamePlugin#onButtonInput}): a target a plugin consumes keeps the mode.
+     * button passes the target to the game plugins instead ({@link ScrInputPlugin#onButtonInput}): a target a plugin consumes keeps the mode.
      *
      * @param issuer    the issuer of the click
      * @param positionX the target map x coordinate

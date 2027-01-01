@@ -1,18 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /**
- * Checks that the client finds a mod's keyed text in the text language it asks for, and no text for a key the mod lacks, and that it takes the
- * commands and the launch options of the mod.
+ * Verifies what the client uses of a mod's client extensions: the keyed texts in the requested language, no text for a key the mod lacks, the
+ * slash commands, and one shared instance of a class that is named for two extension points.
  */
 final class ScrClientExtensionUtilsTest {
     private static final int HELP_PAGE_LINES = 10;
@@ -36,11 +34,9 @@ final class ScrClientExtensionUtilsTest {
     }
 
     @Test
-    void create_launch_schema_should_add_the_options_of_the_mod_behind_those_of_the_client() {
-        List<SettingDefinition<?>> expected = new ArrayList<>(ScrLaunchOptions.SCHEMA.getDefinitions());
+    void load_should_share_one_instance_of_a_class_named_for_two_extension_points() {
+        ScrClientExtension client = ScrExtensionUtils.load(ScrClientExtension.class).getFirst();
 
-        expected.add(TextGivingClientExtension.LAUNCH_OPTION);
-
-        Assertions.assertEquals(expected, ScrClientExtensionUtils.createLaunchSchema().getDefinitions());
+        Assertions.assertTrue(ScrExtensionUtils.load(ScrSimulationExtension.class).stream().anyMatch(extension -> extension == client));
     }
 }

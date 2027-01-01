@@ -144,7 +144,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
 
     /**
      * Holds each command of the session as a command of its issuer's network player ID: the type byte and the payload. A player's departure
-     * ({@link DepartureCommandType}) is not held: the departure listener records the departed player's Leave Game command ({@link #onDeparture}).
+     * ({@link DepartureCommandType}) is not held: the departure listener records the departed player's Leave Game command ({@link #onDeparted}).
      */
     private final class CommandCollector implements CommandSink {
         /**
@@ -400,7 +400,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      * @param tick      the tick about to run, the same on every machine for another participant's departure
      */
     @Override
-    public void onDeparture(@NotNull PeerDeparture departure, int tick) {
+    public void onDeparted(@NotNull PeerDeparture departure, int tick) {
         if (departure.getPeer() != this.peerIds.getLocalPeer()) {
             this.departures.add(new LoggedDeparture(departure, tick));
         }

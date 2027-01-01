@@ -188,14 +188,6 @@ public final class UnitSelection implements SnapshotContributor {
         return index;
     }
 
-    private static long mix(long hash, int @NotNull [] values) {
-        for (int value : values) {
-            hash = (hash ^ Integer.toUnsignedLong(value)) * StateHash.PRIME;
-        }
-
-        return hash;
-    }
-
 
     private final @NotNull UnitPool unitPool;
     private final boolean scopeAccountingEnabled;
@@ -797,61 +789,43 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Computes a diagnostic hash of the selection context and storage, as the pass of a scope holds it; the local player index differs between
+     * Mixes the selection context and storage into the state hash, as the pass of a scope holds it; the local player index differs between
      * machines and stays out. The production statistics and the selection scope totals and changes are machine state, which only the full pass
      * mixes.
      *
+     * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the diagnostic hash
      */
-    public long computeStateHash(@NotNull StateScope scope) {
-        long hash = StateHash.OFFSET_BASIS;
-
-        hash = (hash ^ this.unitPool.getCapacity()) * StateHash.PRIME;
-        hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * StateHash.PRIME;
-        hash = (hash ^ this.teamSize) * StateHash.PRIME;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.unitPool.getCapacity());
+        hash.mixBoolean(this.scopeAccountingEnabled);
+        hash.mix(this.teamSize);
 
         if (scope == StateScope.MACHINE && this.statistics != null) {
-            hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * StateHash.PRIME;
+            this.statistics.contributeStateHash(hash);
         }
 
         for (int[] selection : this.selections) {
-            hash = mix(hash, selection);
+            hash.mixArray(selection);
         }
+
+        hash.mixInts(this.records, 0, this.records.length);
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
             for (int groupIndex = 0; groupIndex < CONTROL_GROUP_COUNT; groupIndex++) {
-                int base = (playerIndex * RECORDS_PER_PLAYER + groupIndex) * RECORD_SIZE;
-
-                hash = mix(hash, Arrays.copyOfRange(this.records, base, base + RECORD_SIZE));
+                hash.mix(this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex));
             }
         }
 
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            for (int groupIndex = 0; groupIndex < CONTROL_GROUP_COUNT; groupIndex++) {
-                hash = (hash ^ this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex)) * StateHash.PRIME;
-            }
-        }
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            int base = (playerIndex * RECORDS_PER_PLAYER + CONTROL_GROUP_COUNT) * RECORD_SIZE;
-
-            hash = mix(hash, Arrays.copyOfRange(this.records, base, base + HISTORY_COUNT * RECORD_SIZE));
-        }
-
-        hash = mix(hash, this.timestamps);
+        hash.mixArray(this.timestamps);
 
         if (scope == StateScope.MACHINE) {
-            hash = mix(hash, this.scopeTotals);
-            hash = mix(hash, this.scopeChanges);
+            hash.mixArray(this.scopeTotals);
+            hash.mixArray(this.scopeChanges);
 
-            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * StateHash.PRIME;
-                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * StateHash.PRIME;
-            }
+            hash.mixFloats(this.scopeFloatTotals, 0, this.scopeFloatTotals.length);
+            hash.mixFloats(this.scopeFloatChanges, 0, this.scopeFloatChanges.length);
         }
-
-        return hash;
     }
 
     /**

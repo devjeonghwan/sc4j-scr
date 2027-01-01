@@ -32,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
  * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}); the transport, the messages and the
  * start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop ({@link ScrSessionLoop})
- * as its inputs wrapper and recorder, and with the attached state hash history; the owner adds the receivers of the desyncs and departures to
- * the network game ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}).
+ * as its inputs wrapper and recorder, and with the attached state hash history; the owner adds the listeners of the desyncs and departures to
+ * the network game ({@link NetworkGame#getEvents()}).
  * <p>
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every

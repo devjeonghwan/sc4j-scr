@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.StarFieldFile;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The offsets belong to the client's display and carry over from game to game.
  */
-public final class StarScroll {
+public final class StarScroll implements StatePart {
     /**
      * The pixels by which the wrapped area exceeds the view on each axis.
      */
@@ -92,6 +93,30 @@ public final class StarScroll {
         this.limitY = calculateLimit(viewHeight);
     }
 
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the offsets of the layers and the position of the camera they follow. The size of the view stays as it is.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int[] savedOffsetsX = this.offsetsX.clone();
+        int[] savedOffsetsY = this.offsetsY.clone();
+
+        int savedCameraX = this.cameraX;
+        int savedCameraY = this.cameraY;
+
+        return () -> {
+            System.arraycopy(savedOffsetsX, 0, this.offsetsX, 0, savedOffsetsX.length);
+            System.arraycopy(savedOffsetsY, 0, this.offsetsY, 0, savedOffsetsY.length);
+
+            this.cameraX = savedCameraX;
+            this.cameraY = savedCameraY;
+        };
+    }
 
     /**
      * Scrolls the layers for a camera that was set to a position; nothing moves for the position it has.

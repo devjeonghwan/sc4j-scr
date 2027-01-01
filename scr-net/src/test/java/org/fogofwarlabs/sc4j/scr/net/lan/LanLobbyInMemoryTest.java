@@ -662,7 +662,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a message.
+     * Returns whether a client sent a message.
      *
      * @param network the network
      * @param client  the client
@@ -680,7 +680,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether one of a client's turns holds a command.
+     * Returns whether one of a client's turns holds a command.
      *
      * @param network the network
      * @param client  the client
@@ -706,7 +706,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
+     * Returns whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
      *
      * @param network     the network
      * @param client      the client
@@ -829,6 +829,38 @@ final class LanLobbyInMemoryTest {
         Assertions.assertEquals(BRIEFING_NONE, network.requireJoinerLobby().getBriefingState());
         Assertions.assertTrue(network.briefingEnd[HOST_CLIENT] > 0);
         Assertions.assertEquals(network.briefingEnd[HOST_CLIENT], network.briefingEnd[JOINER_CLIENT], "both rooms end after the same turn");
+    }
+
+    /**
+     * Checks a start right after a join: the joiner that receives the start before its room slot cannot start the game.
+     */
+    @Test
+    void start_reaches_a_joiner_after_its_slot_only_if_the_slots_are_sent() {
+        for (boolean waiting : new boolean[]{false, true}) {
+            InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
+
+            network.latency = LATENCY;
+            network.host(LanTestResources.createCapturedLobbySetup("host"), GAME_DATA, null);
+
+            LanLobby host = requireLobby(network, HOST_CLIENT);
+
+            // The host starts in the step in which it gives the joiner a slot, or in the first step after it with all slots sent.
+            network.afterStep = () -> {
+                if (host.getPlayerSlot(JOINER_PLAYER) >= 0 && (!waiting || host.areSlotsSent())) {
+                    host.startGame();
+
+                    network.afterStep = () -> {
+                    };
+                }
+            };
+
+            network.join(JOINER_CLIENT, null, null);
+            network.run(LOBBY_SETTLE_MILLISECONDS);
+
+            LanLobby joiner = requireLobby(network, JOINER_CLIENT);
+
+            Assertions.assertEquals(waiting ? null : ScrGameRoom.LobbyError.UNJOINABLE, joiner.getLobbyError(), "waiting: " + waiting);
+        }
     }
 
     /**
@@ -1538,8 +1570,17 @@ final class LanLobbyInMemoryTest {
 
         network.runUntil(JOIN_COMMAND_MILLISECONDS, lan -> joiner.getState().compareTo(ScrGameRoom.State.JOINED) >= 0);
         host.swapSlots(HOST_SLOT, JOINER_SLOT);
+        network.runUntil(SETTLE_MILLISECONDS, lan -> {
+            boolean executed = host.getPlayerSlot(HOST_PLAYER) != HOST_SLOT;
+
+            Assertions.assertTrue(executed || host.hasPendingSlots(), "the swap is pending until it is executed, also while a player joins");
+
+            return executed;
+        });
         network.waitForSlot(JOINER_CLIENT);
         network.run(SETTLE_MILLISECONDS);
+
+        Assertions.assertFalse(host.hasPendingSlots());
 
         for (LanLobby lobby : new LanLobby[]{host, joiner}) {
             Assertions.assertEquals(JOINER_SLOT, lobby.getPlayerSlot(HOST_PLAYER), "the host took the slot it swapped with");

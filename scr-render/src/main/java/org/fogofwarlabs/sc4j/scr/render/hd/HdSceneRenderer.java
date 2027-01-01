@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimLights;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
@@ -31,7 +33,8 @@ import java.util.function.IntUnaryOperator;
  * Draws HD or HD2 terrain, images and overlays into colour and effect targets, then resolves them into the world frame.
  * <p>
  * The optional deferred path adds lighting and bloom; terrain effects are drawn over masked terrain. Anim textures come from a shared or owned
- * {@link HdImageSet}. Preloading completes the image set and uploads map megatiles; otherwise images can stream and megatiles upload on first use.
+ * {@link HdImageSet}. Preloading completes the image set and uploads map megatiles; otherwise an image is drawn once it is prepared and
+ * uploaded, and megatiles upload on first use.
  */
 public final class HdSceneRenderer implements SceneRenderer {
     /**
@@ -411,10 +414,10 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                    frag_color = vec4(0.0);
                                                                    frag_effect = vec4(0.0, 1.0, 0.0, spriteColor.a * shaderParameter);
                                                                } else if (mode == 15) {
-                                                                   // sprite_solid_frag.glsl: solid color (0, 0, 0, shaderParameter), multiply color alpha 0
+                                                                   // sprite_solid_frag.glsl: shadow color, alpha shaderParameter, multiply color alpha 0
                                                                    // (the effect and G-buffer targets are left as they are).
                                                                    if (spriteColor.a == 0.0) discard;
-                                                                   frag_color = vec4(0.0, 0.0, 0.0, spriteColor.a * shaderParameter);
+                                                                   frag_color = vec4(teamColor, spriteColor.a * shaderParameter);
                                                                    frag_effect = vec4(0.0);
                                                                } else if (mode == 4) {
                                                                    frag_color = vec4(0.0);
@@ -451,6 +454,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                      uniform sampler2D spriteTex;
                                                                      uniform sampler2D teamcolorTex;
                                                                      uniform float spriteWidth;
+                                                                     uniform vec4 shadowColor;
                                                                      layout(location = 0) out vec4 frag_color;
                                                                      layout(location = 1) out vec4 frag_effect;
                                                                      void main() {
@@ -467,7 +471,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                          } else {
                                                                              spriteColor = texture(spriteTex, vec2(texCoord.x + warpOffset, texCoord.y));
                                                                          }
-                                                                         frag_color = vec4(spriteColor.rgb * (1.0 - effect.g * 0.5), 1.0);
+                                                                         frag_color = vec4(mix(spriteColor.rgb, shadowColor.rgb, effect.g * 0.5), 1.0);
                                                                          frag_effect = vec4(0.0);
                                                                      }
                                                                      """;
@@ -518,7 +522,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private final @NotNull HdRenderAssets assets;
     private final @NotNull HdImageSet imageSet;
     private final boolean ownsImageSet;
-    private final boolean compressedTextures;
 
     /**
      * Flushes the pending vertices before an image upload ({@link #beforeImageUpload}).
@@ -529,7 +532,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private int lightingDebugView;
     private boolean smoothTurning;
     private boolean environmentEffects;
-    private boolean streaming;
 
     /**
      * The scene time of the drawn frame in milliseconds, which the terrain effect animates by ({@link #setSceneTime}).
@@ -549,6 +551,10 @@ public final class HdSceneRenderer implements SceneRenderer {
     private float @NotNull [] maskedTileRectangles;
 
     private final float @NotNull [] teamColor;
+    /**
+     * The colour of shadows of the current scene.
+     */
+    private final float @NotNull [] shadowColor;
     /**
      * The team colours of the live player colour rows.
      */
@@ -593,6 +599,14 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable IntFunction<byte @Nullable []> terrainMegatiles;
     private @Nullable IntFunction<@Nullable Picture> terrainPictures;
 
+    /**
+     * The colours {@link #sheetTextures} and {@link #megatileTextures} were made with and the change counts of their shown palette without colour
+     * cycles and of their written palette.
+     */
+    private @NotNull ColorTables texturePalette;
+    private long textureShownPaletteChange;
+    private long texturePaletteChange;
+
     private boolean fogRequested;
     private @Nullable IntUnaryOperator fogTileFlags;
     private int fogVisionMask;
@@ -627,6 +641,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     private final @NotNull ShaderProgram compositeProgram;
     private final @NotNull Vector2Uniform compositeFramebufferUniform;
     private final @NotNull FloatUniform spriteWidthUniform;
+    private final @NotNull Vector4Uniform compositeShadowUniform;
 
     /**
      * The vertex ring: each flush writes behind the previous one and the storage is replaced only when it wraps.
@@ -712,11 +727,10 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                          imageSet.getQuality(), assets.getQuality());
         }
 
-        this.world              = world;
-        this.assets             = assets;
-        this.imageSet           = imageSet;
-        this.ownsImageSet       = ownsImageSet;
-        this.compressedTextures = world.getDevice().getCapabilities().isNative(TexelFormat.BC1);
+        this.world        = world;
+        this.assets       = assets;
+        this.imageSet     = imageSet;
+        this.ownsImageSet = ownsImageSet;
 
         this.imageUploadPreparation = this::beforeImageUpload;
 
@@ -724,7 +738,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.lightingDebugView  = 0;
         this.smoothTurning      = true;
         this.environmentEffects = true;
-        this.streaming          = false;
 
         this.sceneTime           = 0L;
         this.imageOverlayOffsets = null;
@@ -741,6 +754,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.maskedTileRectangles = new float[0];
 
         this.teamColor        = new float[HdRenderAssets.COLOR_COMPONENTS];
+        this.shadowColor      = new float[HdRenderAssets.COLOR_COMPONENTS];
         this.playerTeamColors = new float[PLAYER_COLOR_ROWS * HdRenderAssets.COLOR_COMPONENTS];
 
         this.foliageLoaded       = false;
@@ -759,6 +773,10 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.megatileTextures = new HashMap<>();
         this.megatilePictures = new HashMap<>();
+
+        this.texturePalette            = world.getColorTables();
+        this.textureShownPaletteChange = this.texturePalette.getFixedShownPaletteChangeCount();
+        this.texturePaletteChange      = this.texturePalette.getPaletteChangeCount();
 
         this.terrainMegatiles = null;
         this.terrainPictures  = null;
@@ -799,6 +817,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.compositeProgram            = compileProgram(this.device, COMPOSITE_FRAGMENT_SHADER);
             this.compositeFramebufferUniform = this.compositeProgram.getVector2Uniform("framebufferSize");
             this.spriteWidthUniform          = this.compositeProgram.getFloatUniform("spriteWidth");
+            this.compositeShadowUniform      = this.compositeProgram.getVector4Uniform("shadowColor");
 
             this.vertexBuffer = this.device.createVertexBuffer(VertexLayout.of(ATTRIBUTE_SIZES), VertexBufferUsage.STREAM);
             this.vertexBuffer.allocate(MAXIMUM_VERTICES * VERTEX_RING_BATCHES);
@@ -828,15 +847,10 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.megatileArrayCount = 0;
 
             this.overlay = new OverlayPass(world);
-            this.water   = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.device, this.compressedTextures) : null;
+            this.water   = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.device) : null;
 
             this.barLayout = new HealthBarLayout();
-            this.barSink   = (left, top, width, height, colorIndex) ->
-                    this.fillBarRectangle(this.barLeft + left,
-                                          this.barTop + top,
-                                          width,
-                                          height,
-                                          this.assets.getOverlayAssets().getBarColor(colorIndex));
+            this.barSink   = this::fillBarPart;
 
             this.barLeft = 0;
             this.barTop  = 0;
@@ -858,7 +872,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.closed = false;
 
             for (int frame = 0; frame < this.creepEdgeTextures.length; frame++) {
-                this.creepEdgeTextures[frame] = this.uploadTexture(creepEdges.getFrame(frame));
+                this.creepEdgeTextures[frame] = DdsTextureUtils.createTexture(this.device, creepEdges.getFrame(frame), TextureSampling.LINEAR);
             }
         } catch (IOException | RuntimeException exception) {
             this.close();
@@ -949,9 +963,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     @Override
     public void setPlayerColorRows(byte @NotNull [] rows) {
         for (int player = 0; player < PLAYER_COLOR_ROWS; player++) {
-            this.assets.copyPaletteColor(rows[player * RenderAssets.REMAP_INDEX_COUNT] & BYTE_MASK,
-                                         this.playerTeamColors,
-                                         player * HdRenderAssets.COLOR_COMPONENTS);
+            this.setTeamColor(player, this.world.getColorTables().getPaletteColor(rows[player * RenderAssets.REMAP_INDEX_COUNT] & BYTE_MASK));
         }
     }
 
@@ -1054,16 +1066,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         if (this.lighting != null) {
             this.lighting.setDebugView(view);
         }
-    }
-
-    /**
-     * Sets whether new HD images use background preparation and a bounded upload time per frame. An image is skipped until ready; disabling
-     * streaming makes its first draw wait for preparation.
-     *
-     * @param streaming {@code true} to stream, {@code false} to wait
-     */
-    public void setStreaming(boolean streaming) {
-        this.streaming = streaming;
     }
 
 
@@ -1433,7 +1435,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIOException("A megatile picture has {0} pixels.", picture.length);
         }
 
-        byte[] palette = this.world.copyPlayerColorPalette(0);
+        byte[] palette = this.world.copyTerrainPalette();
 
         if (palette == null) {
             throw Exceptions.newIOException("The megatile picture needs a loaded map palette.");
@@ -1761,10 +1763,10 @@ public final class HdSceneRenderer implements SceneRenderer {
                 throw Exceptions.newIOException("The foliage anim entry {0} has no diffuse layer.", entryIndex);
             }
 
-            // The upload rebinds textures and resets the batch texture: draw the pending terrain batch first.
-            this.flush();
+            // The upload rebinds textures: draw the pending terrain batch first.
+            this.beforeImageUpload();
 
-            texture                                     = this.uploadTexture(diffuse);
+            texture                                     = DdsTextureUtils.createTexture(this.device, diffuse, TextureSampling.LINEAR);
             textures[entryIndex]                        = texture;
             sizes[entryIndex * FOLIAGE_SIZE_VALUES]     = diffuse.getWidth();
             sizes[entryIndex * FOLIAGE_SIZE_VALUES + 1] = diffuse.getHeight();
@@ -2037,6 +2039,32 @@ public final class HdSceneRenderer implements SceneRenderer {
         return texture;
     }
 
+    /**
+     * Closes the textures made in palette colours if a palette they show changed since then: the shown palette without the colour cycles, and
+     * for the image sheets also the written palette.
+     */
+    private void deleteOldPaletteTextures() {
+        ColorTables colors = this.world.getColorTables();
+        long shownChange = colors.getFixedShownPaletteChangeCount();
+        long change = colors.getPaletteChangeCount();
+
+        if (colors == this.texturePalette && shownChange == this.textureShownPaletteChange && change == this.texturePaletteChange) {
+            return;
+        }
+
+        boolean shownChanged = colors != this.texturePalette || shownChange != this.textureShownPaletteChange;
+
+        this.texturePalette            = colors;
+        this.textureShownPaletteChange = shownChange;
+        this.texturePaletteChange      = change;
+
+        this.deleteSheetTextures();
+
+        if (shownChanged) {
+            this.deleteMegatileTextures();
+        }
+    }
+
     private void deleteSheetTextures() {
         for (Texture[] textures : this.sheetTextures.values()) {
             closeTextures(textures);
@@ -2131,8 +2159,8 @@ public final class HdSceneRenderer implements SceneRenderer {
      * multiply alpha is that image's data (the warp texture frame) over the frame count of the Warp Texture's anim
      * ({@link SceneRenderer#getShadowWarpAlpha}).
      * <p>
-     * This backend draws stacked shadows as solid black at alpha {@code 0.5} per shadow. Otherwise it writes the effect-target shadow with the
-     * warp-frame multiply alpha.
+     * This backend draws stacked shadows in {@link SharedColor#BLACK} at alpha {@code 0.5} per shadow. Otherwise it writes the effect-target shadow
+     * with the warp-frame multiply alpha.
      *
      * @param imageIndex       the image ID
      * @param frameIndex       the image frame
@@ -2147,6 +2175,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.beginScene();
 
         if (this.world.isShadowStacking()) {
+            this.copyShadowColor(this.teamColor);
             this.drawFrame(imageIndex, frameIndex, MODE_STACKED_SHADOW, STACKED_SHADOW_ALPHA, worldX, worldY, flipped, -1);
 
             return;
@@ -2191,50 +2220,46 @@ public final class HdSceneRenderer implements SceneRenderer {
      * Draws a selection circle centered at a sprite's circle position; the caller draws it at the place the circle keeps among the images of the
      * selected sprite.
      * <p>
-     * The ring uses the HD frame alpha with one solid relation colour.
+     * The ring uses the HD frame alpha with the solid colour of the circle group.
      *
      * @param circleImage the circle image: {@code 561 + sprites.dat selection circle} (dashed circles follow at {@code 571})
-     * @param relation    {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
+     * @param circleGroup the circle group ({@link ColorTables#getCircleColor})
      * @param worldX      the sprite x coordinate
      * @param worldY      the sprite y coordinate plus the {@code sprites.dat} selection-circle vertical offset
      * @throws IOException if the circle image is not a selection circle or cannot be loaded
      */
     @Override
-    public void drawSelectionCircle(int circleImage, int relation, int worldX, int worldY) throws IOException {
+    public void drawSelectionCircle(int circleImage, int circleGroup, int worldX, int worldY) throws IOException {
         if (circleImage < OverlayAssets.FIRST_CIRCLE_IMAGE || circleImage >= OverlayAssets.FIRST_CIRCLE_IMAGE + OverlayAssets.CIRCLE_IMAGE_COUNT) {
             throw Exceptions.newIOException("Invalid selection circle {0}", circleImage);
         }
 
-        this.drawRelationImage(circleImage, 0, relation, worldX, worldY, false);
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
-     * Draws an image with draw function {@code 13}: the frame's shape in one solid colour, the relation colour of the player in the image's modifier
+     * Draws an image with draw function {@code 13}: the frame's shape in one solid colour, the colour of the circle group in the image's modifier
      * data. Selection circles are such images, and EUD maps can give any image this draw function.
      * <p>
-     * This backend draws the HD frame alpha in the relation colour.
+     * This backend draws the HD frame alpha in the colour of the circle group.
      *
-     * @param imageIndex the image ID
-     * @param frameIndex the image frame
-     * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
-     * @param worldX     the canvas center world coordinate
-     * @param worldY     the canvas center world coordinate
-     * @param flipped    whether the image is horizontally flipped
-     * @throws IOException if the image cannot be loaded or the relation is invalid
+     * @param imageIndex  the image ID
+     * @param frameIndex  the image frame
+     * @param circleGroup the circle group of the image's modifier data ({@link ColorTables#getCircleColor})
+     * @param worldX      the canvas center world coordinate
+     * @param worldY      the canvas center world coordinate
+     * @param flipped     whether the image is horizontally flipped
+     * @throws IOException if the image cannot be loaded
      */
     @Override
-    public void drawRelationImage(int imageIndex, int frameIndex, int relation, int worldX, int worldY, boolean flipped) throws IOException {
-        if (relation < 0 || relation > RELATION_ENEMY) {
-            throw Exceptions.newIOException("Invalid relation {0}", relation);
-        }
-
+    public void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
         this.beginScene();
-        this.setTeamColor(this.assets.getOverlayAssets().getRelationColor(relation));
+        this.setTeamColor(this.world.getColorTables().getCircleColor(circleGroup) >>> Byte.SIZE);
         this.drawFrame(imageIndex, frameIndex, MODE_TINT, 0, worldX, worldY, flipped, -1);
     }
 
     /**
-     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
+     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link SharedColor#GREEN}. The frame image itself is not
      * drawn.
      *
      * @param imageIndex the image ID
@@ -2260,11 +2285,12 @@ public final class HdSceneRenderer implements SceneRenderer {
         float width = rectangle[RECTANGLE_WIDTH];
         float height = rectangle[RECTANGLE_HEIGHT];
         float sideHeight = height - OUTLINE_ROWS * OUTLINE_WIDTH;
+        int color = this.world.getColorTables().getSharedColor(SharedColor.GREEN) >>> Byte.SIZE;
 
-        this.fillBarRectangle(left, top, width, OUTLINE_WIDTH, UPDATE_RECTANGLE_COLOR);
-        this.fillBarRectangle(left, top + height - OUTLINE_WIDTH, width, OUTLINE_WIDTH, UPDATE_RECTANGLE_COLOR);
-        this.fillBarRectangle(left, top + OUTLINE_WIDTH, OUTLINE_WIDTH, sideHeight, UPDATE_RECTANGLE_COLOR);
-        this.fillBarRectangle(left + width - OUTLINE_WIDTH, top + OUTLINE_WIDTH, OUTLINE_WIDTH, sideHeight, UPDATE_RECTANGLE_COLOR);
+        this.fillBarRectangle(left, top, width, OUTLINE_WIDTH, color);
+        this.fillBarRectangle(left, top + height - OUTLINE_WIDTH, width, OUTLINE_WIDTH, color);
+        this.fillBarRectangle(left, top + OUTLINE_WIDTH, OUTLINE_WIDTH, sideHeight, color);
+        this.fillBarRectangle(left + width - OUTLINE_WIDTH, top + OUTLINE_WIDTH, OUTLINE_WIDTH, sideHeight, color);
     }
 
     /**
@@ -2293,6 +2319,12 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.barLayout.emit(this.barSink);
     }
 
+    private void fillBarPart(int left, int top, int width, int height, int colorIndex) {
+        int color = this.world.getColorTables().getPaletteColor(this.assets.getOverlayAssets().getBarPaletteIndex(colorIndex)) >>> Byte.SIZE;
+
+        this.fillBarRectangle(this.barLeft + left, this.barTop + top, width, height, color);
+    }
+
     private void fillBarRectangle(float left, float top, float width, float height, int color) {
         this.setTeamColor(color);
         this.selectBatch(MODE_SOLID, this.blackTexture, this.blackTexture, null);
@@ -2310,6 +2342,19 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
+     * Copies the colour of shadows, {@link SharedColor#BLACK}.
+     *
+     * @param destination the array receiving three components
+     */
+    private void copyShadowColor(float @NotNull [] destination) {
+        ColorTables colors = this.world.getColorTables();
+
+        destination[0]                      = colors.getSharedChannel(SharedColor.BLACK, ColorTables.RED);
+        destination[OverlayPass.RGBA_GREEN] = colors.getSharedChannel(SharedColor.BLACK, ColorTables.GREEN);
+        destination[OverlayPass.RGBA_BLUE]  = colors.getSharedChannel(SharedColor.BLACK, ColorTables.BLUE);
+    }
+
+    /**
      * Sets the team colour of a player colour: a colour index's, or a player's live row ({@link #setPlayerColorRows}).
      *
      * @param playerColor the player colour index, or {@link #PLAYER_COLOR}{@code + player}
@@ -2322,7 +2367,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                              0,
                              HdRenderAssets.COLOR_COMPONENTS);
         } else {
-            this.assets.copyTeamColor(playerColor, this.teamColor, 0);
+            this.setTeamColor(this.world.getColorTables().getPaletteColor(this.assets.getTeamPaletteIndex(playerColor)) >>> Byte.SIZE);
         }
     }
 
@@ -2619,7 +2664,10 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The HD scene has no target.");
         }
 
+        this.copyShadowColor(this.shadowColor);
+
         if (this.lightingEnabled && this.lighting != null) {
+            this.lighting.setShadowColor(this.shadowColor);
             this.lighting.resolve(sceneColor, sceneEffect, worldTarget, this.world.getViewWidth(), this.world.getViewHeight(), this.scale);
             this.finishFog();
 
@@ -2628,6 +2676,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.compositeFramebufferUniform.set(this.sceneWidth, this.sceneHeight);
         this.spriteWidthUniform.set(1.0f / this.sceneWidth);
+        this.compositeShadowUniform.set(this.shadowColor[0], this.shadowColor[OverlayPass.RGBA_GREEN], this.shadowColor[OverlayPass.RGBA_BLUE], 1);
         this.vertices.clear();
         this.appendQuad(0, 0, this.sceneWidth, this.sceneHeight, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0);
         this.vertices.flip();
@@ -2721,11 +2770,12 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The HD renderer is closed.");
         }
 
+        this.deleteOldPaletteTextures();
         this.world.beginExternalWorldPass();
 
         this.sceneActive = true;
 
-        this.imageSet.beginFrame(this.streaming, this.imageUploadPreparation);
+        this.imageSet.beginFrame(this.imageUploadPreparation);
 
         this.fogRequested = false;
 
@@ -2831,7 +2881,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         int arrayIndex = this.megatileCount / ARRAY_LAYERS;
         int layer = this.megatileCount % ARRAY_LAYERS;
         DdsFile texture = this.assets.getMegatiles().getFrame(megatile);
-        TexelFormat format = this.getUploadFormat(texture);
         TextureArray[] arrays = this.megatileArrays;
 
         if (arrays == null) {
@@ -2839,8 +2888,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         if (arrayIndex == this.megatileArrayCount) {
-            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS, format,
-                                                                TextureSampling.LINEAR);
+            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS,
+                                                                DdsTextureUtils.getTexelFormat(texture), TextureSampling.LINEAR);
 
             this.megatileArrayCount++;
         }
@@ -2851,7 +2900,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The megatile array {0} is missing.", arrayIndex);
         }
 
-        array.writeLayer(layer, this.readLevel(texture, format));
+        array.writeLayer(layer, DdsTextureUtils.readTexels(texture));
 
         slot                         = arrayIndex << SLOT_ARRAY_SHIFT | layer;
         this.megatileSlots[megatile] = slot;
@@ -2860,49 +2909,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.batchTexture = null;
 
         return slot;
-    }
-
-    /**
-     * Returns the format a DDS texture is uploaded in: its S3TC blocks as they are where the device stores them, else decoded RGBA pixels.
-     *
-     * @param texture the texture
-     * @return the compressed format of the texture's blocks, or {@link TexelFormat#RGBA8} for decoded pixels
-     */
-    private @NotNull TexelFormat getUploadFormat(@NotNull DdsFile texture) {
-        TexelFormat format = this.compressedTextures ? AnimTextureUtils.toTexelFormat(texture.getFormat()) : null;
-
-        return format != null ? format : TexelFormat.RGBA8;
-    }
-
-    /**
-     * Reads level {@code 0} of a DDS texture in an upload format: its compressed blocks, or its decoded RGBA pixels.
-     *
-     * @param texture the texture
-     * @param format  the upload format ({@link #getUploadFormat})
-     * @return the texels
-     */
-    private @NotNull ByteBuffer readLevel(@NotNull DdsFile texture, @NotNull TexelFormat format) {
-        if (format == TexelFormat.RGBA8) {
-            return ByteBuffer.wrap(texture.decodeRgba());
-        }
-
-        ByteBuffer upload = ByteBuffer.allocateDirect(texture.getLevelSize(0));
-
-        texture.copyLevel(0, upload);
-        upload.flip();
-
-        return upload;
-    }
-
-    private @NotNull Texture uploadTexture(@NotNull DdsFile texture) {
-        TexelFormat format = this.getUploadFormat(texture);
-        Texture uploaded = this.device.createTexture(texture.getWidth(), texture.getHeight(), format, TextureSampling.LINEAR);
-
-        uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), this.readLevel(texture, format));
-
-        this.batchTexture = null;
-
-        return uploaded;
     }
 
     private void selectBatch(int mode, @Nullable SampledTexture texture, @Nullable SampledTexture secondTexture,

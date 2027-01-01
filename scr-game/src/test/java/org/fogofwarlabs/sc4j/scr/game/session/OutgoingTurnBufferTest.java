@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -235,5 +236,19 @@ final class OutgoingTurnBufferTest {
         SystemSnapshotScenario.copySnapshot(source, target);
 
         Assertions.assertEquals(CHANGED_SYNC_BYTE, target.send()[SYNC_COMMAND_LENGTH - 1], "The changed Sync command is sent as written.");
+    }
+
+    @Test
+    void saved_values_should_keep_a_changed_sync_command() {
+        OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        buffer.writeByte(SYNC_COMMAND_LENGTH - 1, CHANGED_SYNC_BYTE);
+
+        StatePart.SavedValues saved = buffer.saveValues();
+
+        buffer.send();
+        saved.restore();
+
+        Assertions.assertEquals(CHANGED_SYNC_BYTE, buffer.send()[SYNC_COMMAND_LENGTH - 1], "the changed Sync command is sent as written");
     }
 }

@@ -106,13 +106,18 @@ public final class UnitTurret {
      * destroys the turret.
      *
      * @param unit the dying main unit
-     * @throws IllegalStateException if a turret exists without a sprite, or a transferred main image requires an absent main-unit sprite
+     * @throws IllegalStateException if the unit is itself the turret of its subunit, a turret exists without a sprite, or a transferred main image
+     *                               requires an absent main-unit sprite
      */
     public void detachForDeath(@NotNull Unit unit) {
         Unit turret = unit.getSubunit();
 
         if (turret == null) {
             return;
+        }
+
+        if (this.getTurret(turret) == unit) {
+            throw Exceptions.newIllegalStateException("Turret {0} cannot die without its main unit {1}.", unit.getIndex(), turret.getIndex());
         }
 
         Sprite turretSprite = turret.requireSprite();

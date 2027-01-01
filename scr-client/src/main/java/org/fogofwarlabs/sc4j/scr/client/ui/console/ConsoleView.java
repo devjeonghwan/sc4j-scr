@@ -13,14 +13,15 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
-import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
@@ -31,7 +32,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.MessagingDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.VisionDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapImage;
-import org.fogofwarlabs.sc4j.scr.client.ui.minimap.RememberedBuildings;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitStatic;
@@ -45,6 +45,9 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
@@ -69,7 +72,6 @@ import org.fogofwarlabs.sc4j.scr.render.ui.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -83,7 +85,7 @@ import java.util.function.LongSupplier;
  * Loaded control IDs select status values, wireframes, production icons, tooltips and dialog state.
  */
 public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines,
-                                          ScrSideBarArea.Bar {
+                                          ScrSideBarArea.Bar, StatePart {
     /**
      * The colour of {@link #ATTACK_ALERT_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: red, as its {@code tblink} row.
      */
@@ -585,10 +587,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int VISION_ROWS = 9;
     /**
-     * The light minimap border palette target.
+     * The colours of the light and the dark sides of the minimap border.
      */
-    private static final int MINIMAP_BORDER_LIGHT = 0xD0D0D0;
-    private static final int MINIMAP_BORDER_DARK = 0xA0A0A0;
+    private static final @NotNull NearestColor MINIMAP_BORDER_LIGHT = NearestColor.GRAY_D0;
+    private static final @NotNull NearestColor MINIMAP_BORDER_DARK = NearestColor.GRAY_A0;
     /**
      * The HD video and static offset below the portrait control top ({@code 5} pixels).
      */
@@ -790,6 +792,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
 
     private @Nullable InterfaceAssets assets;
+    /**
+     * The packed colours of the text colour codes of the shown game ({@link #setColorTables}).
+     */
+    private int @NotNull [] codeColors;
     private @Nullable ConsoleLayout layout;
     private @Nullable ConsoleLayout sdLayout;
     private float layoutWidth;
@@ -810,7 +816,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
      */
     private int portraitMode;
-    private int @Nullable [] portraitNoiseColors;
     private @Nullable PortraitPlayer portraitPlayer;
     /**
      * Whether the last client frame showed a portrait (the portrait timers act only then).
@@ -941,10 +946,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable Texture @NotNull [] resourceIconTextures;
 
     /**
-     * The game view whose plugins give the pictures of the console art and the resource icons, and the textures of those pictures.
+     * The game view whose plugins give the pictures of the console art and the resource icons.
      */
     private @Nullable ScrGameView pictureView;
-    private final @NotNull PictureTextureCache pictureTextures;
 
     /**
      * The renderer's layer textures: terrain with creep, fog (one texel per tile) and dots.
@@ -973,7 +977,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private boolean minimapTerrain;
 
-    private final @NotNull RememberedBuildings rememberedBuildings;
     private final @NotNull MinimapPings minimapPings;
     private final @NotNull Map<Integer, int[]> minimapBlinks;
     private boolean minimapBlinkPhase;
@@ -1022,6 +1025,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
+    /**
+     * The textures of the pictures that the plugins give for the console art and the resource icons.
+     */
+    private final @NotNull PluginPictures pictures;
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFont smallFont;
     private final @NotNull InterfaceFont normalFont;
@@ -1041,6 +1048,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The client's player colour mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
      */
     private final @NotNull PlayerColorMode playerColorMode;
+    private final @NotNull InputMethod inputMethod;
 
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
@@ -1060,19 +1068,22 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Creates a {@link ConsoleView} instance.
      *
-     * @param resources  the resources the console reads its dialogs and observer page images from
-     * @param renderer   the client's interface renderer on the client's graphics device
-     * @param fonts      the client's game font set, shared and not closed here
-     * @param cursor     the client's game cursor, shared and not closed here
-     * @param text       the interface strings
-     * @param timers     the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
-     * @param sceneClock the scene clock of the client's frames in milliseconds
-     * @param records    the client's classic frame records of the dialog sheets, shared with the glue
-     * @param tilesets   the client's interface data per tileset, kept for the run
-     * @param colorMode  the client's player colour mode, kept for the run
+     * @param resources   the resources the console reads its dialogs and observer page images from
+     * @param renderer    the client's interface renderer on the client's graphics device
+     * @param pictures    the textures of the pictures of the game's plugins, shared and not closed here
+     * @param fonts       the client's game font set, shared and not closed here
+     * @param cursor      the client's game cursor, shared and not closed here
+     * @param text        the interface strings
+     * @param timers      the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
+     * @param sceneClock  the scene clock of the client's frames in milliseconds
+     * @param records     the client's classic frame records of the dialog sheets, shared with the glue
+     * @param tilesets    the client's interface data per tileset, kept for the run
+     * @param colorMode   the client's player colour mode, kept for the run
+     * @param inputMethod the client's input method, whose language and composition the chat box shows
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
+                       @NotNull PluginPictures pictures,
                        @NotNull InterfaceFonts fonts,
                        @NotNull GameCursor cursor,
                        @NotNull StatText text,
@@ -1080,8 +1091,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets,
-                       @NotNull PlayerColorMode colorMode) {
+                       @NotNull PlayerColorMode colorMode,
+                       @NotNull InputMethod inputMethod) {
         this.assets       = null;
+        this.codeColors   = InterfaceText.GAME_CODE_COLORS;
         this.layout       = null;
         this.sdLayout     = null;
         this.layoutWidth  = 0.0f;
@@ -1095,10 +1108,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.leaderboardLayout  = null;
         this.leaderboardCreated = null;
 
-        this.portraitMode        = PORTRAITS_ANIMATED;
-        this.portraitNoiseColors = null;
-        this.portraitPlayer      = null;
-        this.portraitShown       = false;
+        this.portraitMode   = PORTRAITS_ANIMATED;
+        this.portraitPlayer = null;
+        this.portraitShown  = false;
 
         this.portraitStillClock    = 0L;
         this.portraitStillUnit     = null;
@@ -1182,8 +1194,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.resourceIconPalette  = new int[RESOURCE_ICON_COLORS];
         this.resourceIconTextures = new Texture[0];
 
-        this.pictureView     = null;
-        this.pictureTextures = new PictureTextureCache();
+        this.pictureView = null;
 
         this.minimapTerrainTexture = null;
         this.minimapFogTexture     = null;
@@ -1203,10 +1214,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.minimapTerrain = true;
 
-        this.rememberedBuildings = new RememberedBuildings();
-        this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
-        this.minimapBlinks       = new HashMap<>();
-        this.minimapBlinkPhase   = false;
+        this.minimapPings      = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
+        this.minimapBlinks     = new HashMap<>();
+        this.minimapBlinkPhase = false;
 
         this.chatLayout       = null;
         this.chatLayoutRace   = "";
@@ -1234,6 +1244,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.resources       = resources;
         this.renderer        = renderer;
+        this.pictures        = pictures;
         this.fonts           = fonts;
         this.smallFont       = fonts.getFont(InterfaceFonts.SMALL);
         this.normalFont      = fonts.getFont(InterfaceFonts.NORMAL);
@@ -1244,6 +1255,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.sceneClock      = sceneClock;
         this.tilesetAssets   = tilesets;
         this.playerColorMode = colorMode;
+        this.inputMethod     = inputMethod;
 
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
@@ -1649,7 +1661,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param height  the interface height of the box
      */
     private void drawResourceIconPicture(@NotNull Picture picture, float left, float top, float width, float height) {
-        this.painter.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), left, top, width, height, WHITE_RGBA);
+        this.painter.drawTexture(this.pictures.getTexture(picture), left, top, width, height, WHITE_RGBA);
     }
 
     /**
@@ -2155,6 +2167,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public @Nullable GluText getGluText() {
         return this.gluText;
+    }
+
+    /**
+     * Sets the colours of the shown game, which the console draws with. The caller calls it before each frame, after {@link #loadTileset}.
+     *
+     * @param colors the colours of the shown game
+     */
+    public void setColorTables(@NotNull ColorTables colors) {
+        this.codeColors = colors.copyTextColors();
+        this.painter.setCodeColors(this.codeColors);
+
+        if (this.assets != null) {
+            this.assets.setColorTables(colors);
+        }
     }
 
     /**
@@ -2687,8 +2713,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // Text path, shared with the renderer's developer text.
         this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
 
-        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
-
         if (this.layout == null) {
             return;
         }
@@ -2855,7 +2879,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String text = Integer.toString(this.apmValue);
         float left = kind.calculateApmTextRight(interfaceWidth) - font.measure(text, true);
 
-        InterfaceText.drawAt(this.renderer, console, font, text, left, kind.getApmPenY(), interfaceWidth - 1, this.apmColorCode);
+        InterfaceText.drawAt(this.renderer, console, font, text, left, kind.getApmPenY(), interfaceWidth - 1, this.apmColorCode, this.codeColors);
     }
 
     /**
@@ -2875,7 +2899,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                   clipRight, ConsoleLayout.INTERFACE_HEIGHT - 1);
         int left = layout.calculateTextLeft(bounds.getWidth());
 
-        InterfaceText.drawAt(this.renderer, transform, font, text, left, layout.getTop(), clipRight, SELECTED_FONT_COLOR_CODE);
+        InterfaceText.drawAt(this.renderer, transform, font, text, left, layout.getTop(), clipRight, SELECTED_FONT_COLOR_CODE, this.codeColors);
     }
 
     /**
@@ -2967,6 +2991,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                right - penX, control.getHeight(),
                                RESOURCE_TEXT_FORMAT,
                                RESOURCE_TEXT_COLOR_CODE,
+                               this.codeColors,
                                true);
         }
     }
@@ -3090,6 +3115,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            control.getWidth() - shiftLeft, control.getHeight(),
                            LEADERBOARD_TEXT_FORMAT,
                            LEADERBOARD_TEXT_COLOR_CODE,
+                           this.codeColors,
                            true);
     }
 
@@ -3136,7 +3162,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         ScrUnitTypeView units = model.getView().requireGameData().getUnitTypes();
-        Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, model.getView().getUnitQueries()::getMaximumHitPoints);
+        Wireframe wireframe = Wireframe.createStatusWireframe(selection,
+                                                              units,
+                                                              loaded.getColorTables(),
+                                                              model.getView().getUnitQueries()::getMaximumHitPoints);
 
         if (wireframe != null && this.isConsoleControlDrawn(panel, MAIN_WIREFRAME_CONTROL)) {
             DialogLayout.Control control = panel.getControl(MAIN_WIREFRAME_CONTROL);
@@ -3230,7 +3259,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String sheet = isStandardDefinition(loaded) ? cargo ? TRANSPORT_SHEET : GROUP_SHEET : WIREFRAME_SHEET;
         float x = control.getX() + (control.getWidth() - boxWidth) / 2f;
         float y = control.getY() + (control.getHeight() - boxHeight) / 2f;
-        Wireframe wireframe = Wireframe.createSlotWireframe(unit, units, model.getView().getUnitQueries()::getMaximumHitPoints);
+        Wireframe wireframe = Wireframe.createSlotWireframe(unit,
+                                                            units,
+                                                            loaded.getColorTables(),
+                                                            model.getView().getUnitQueries()::getMaximumHitPoints);
 
         this.drawWireframe(console,
                            loaded,
@@ -3243,7 +3275,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the colour of its {@code twire.pcx} entry; the strip
+     * Draws the six cells of a wireframe strip: each cell is a white part mask tinted with the colour of its wireframe entry; the strip
      * frame and the cell entries come from the {@link Wireframe}.
      */
     private void drawWireframe(@NotNull ConsoleLayout console,
@@ -3270,6 +3302,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int cellPixels = stripSize.getHeight();
         int cells = stripSize.getWidth() / Math.max(1, cellPixels);
         float scale = console.getScale();
+        ColorTables colors = loaded.getColorTables();
 
         for (int cell = 0; cell < Math.min(Wireframe.CELL_COUNT, cells); cell++) {
             int entry = wireframe.getCellEntry(cell);
@@ -3278,7 +3311,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 continue;
             }
 
-            int color = entry < 0 ? Wireframe.NO_SHIELD_COLOR : loaded.getWireframeColor(entry);
+            int color = entry < 0 ? colors.getSharedColor(SharedColor.BLACK) : colors.getWireframeColor(entry);
             // The cell UV is inset by half a texel: linear filtering at the exact cell edge samples the neighboring cell.
             float left = (cell * cellPixels + HALF_TEXEL) / stripSize.getWidth();
             float right = ((cell + 1) * cellPixels - HALF_TEXEL) / stripSize.getWidth();
@@ -3362,7 +3395,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float x = right - font.measure(value, true);
         float y = IconTextUtils.calculateTop(bottom, nudge, font.getMeasuredHeight(value), font.isTrueType(value), font.getMinimumTop(value));
 
-        InterfaceText.drawAt(this.renderer, console, font, value, x + shiftX, y + shiftY, right + shiftX, Tooltip.TEXT_COLOR_CODE);
+        InterfaceText.drawAt(this.renderer, console, font, value, x + shiftX, y + shiftY, right + shiftX, Tooltip.TEXT_COLOR_CODE, this.codeColors);
     }
 
     private void drawSheetFrame(@NotNull ConsoleLayout console,
@@ -3677,6 +3710,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                rightX - startX + 1, bottom - top + 1,
                                MENU_BUTTON_FORMAT,
                                menuHovered ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON,
+                               this.codeColors,
                                false);
         }
     }
@@ -3734,7 +3768,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             InterfaceText.drawAt(this.renderer, console,
                                  font, prompt,
                                  label.getX(), label.getY(), label.getX() + label.getWidth() - 1,
-                                 DialogPainter.CODE_TEXT);
+                                 DialogPainter.CODE_TEXT,
+                                 this.codeColors);
         }
 
         float editLeft = editControl.getX() + (float) Math.ceil(font.measure(prompt, true) + font.measure(" ", true));
@@ -3751,6 +3786,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ControlPainterUtils.drawEditText(this.painter,
                                          this.painter.getControlFontSlot(editDefinition),
                                          edit,
+                                         this.inputMethod,
                                          mode,
                                          editLeft, editControl.getY(),
                                          editControl.getX() + editControl.getWidth() - 1, editControl.getHeight(),
@@ -3869,7 +3905,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float textY = label.getY();
         float textRight = label.getX() + label.getWidth() - 1 + label.getHeight() + PLAYER_LABEL_GAP;
 
-        InterfaceText.drawAt(this.renderer, console, this.bigFont, entry.getName(), textX, textY, textRight, DialogPainter.CODE_TEXT);
+        InterfaceText.drawAt(this.renderer, console,
+                             this.bigFont, entry.getName(),
+                             textX, textY, textRight,
+                             DialogPainter.CODE_TEXT,
+                             this.codeColors);
     }
 
     private void drawVisionCheckBox(@NotNull ScrDialog popup,
@@ -4510,6 +4550,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            control.getWidth(), control.getHeight(),
                            format,
                            colorCode,
+                           this.codeColors,
                            false);
     }
 
@@ -4599,7 +4640,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             int lineColor = substitute == null ? lines.getColor(line) : substitute.getColor();
             int style = substitute == null ? lines.getStyle(line) : substitute.getStyle();
             // A chat line starts in the sender's player colour (its colour struct), others in their style code.
-            int color = lineColor != 0 ? lineColor : InterfaceFont.getCodeColor(style);
+            int color = lineColor != 0 ? lineColor : InterfaceText.getCodeColor(this.codeColors, style);
 
             InterfaceText.drawColored(this.renderer,
                                       console,
@@ -4609,7 +4650,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                       width - MESSAGE_WIDTH_MARGIN + 1, MessageAreaUtils.ROW_STEP,
                                       LTEXT_FORMAT,
                                       color,
-                                      InterfaceText.GAME_CODE_COLORS,
+                                      this.codeColors,
                                       true);
         }
 
@@ -4624,6 +4665,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                0, MessageAreaUtils.STATUS_ROW, console.getInterfaceWidth(), MessageAreaUtils.ROW_STEP,
                                CTEXT_FORMAT,
                                MessageLines.STYLE_SYSTEM_LINE,
+                               this.codeColors,
                                false);
         }
     }
@@ -4711,17 +4753,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         InterfaceAssets loaded = this.assets;
 
-        if (loaded != null && this.portraitNoiseColors == null) {
-            // The colour table: the palette entries nearest to 16 grays.
-            int[] colors = new int[PortraitStatic.GRAYS.length];
-
-            for (int index = 0; index < colors.length; index++) {
-                colors[index] = loaded.getNearestPaletteColor(PortraitStatic.GRAYS[index]);
-            }
-
-            this.portraitNoiseColors = colors;
-
-            player.getStatic().setColors(colors);
+        if (loaded != null) {
+            player.getStatic().setColors(loaded.getColorTables());
         }
 
         // A still portrait shows its clip at the time the unit or portrait came up.
@@ -4859,7 +4892,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
             }
         } else {
-            this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), x, y, width, height, WHITE_RGBA);
+            this.renderer.drawTexture(this.pictures.getTexture(picture), x, y, width, height, WHITE_RGBA);
         }
     }
 
@@ -4891,7 +4924,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture),
+        this.renderer.drawTexture(this.pictures.getTexture(picture),
                                   console.toScreenX(x), console.toScreenY(y),
                                   image.getWidth() * scale, image.getHeight() * scale,
                                   WHITE_RGBA);
@@ -4909,8 +4942,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceAssets styleAssets = this.assets;
 
         if (styleAssets != null) {
-            this.tooltip.setStyle(styleAssets.getNearestPaletteColor(Tooltip.FILL_TARGET),
-                                  styleAssets.getNearestPaletteColor(Tooltip.BORDER_TARGET),
+            ColorTables colors = styleAssets.getColorTables();
+
+            this.tooltip.setStyle(colors.getNearestColor(NearestColor.BLACK), colors.getNearestColor(NearestColor.BLUE), this.codeColors,
                                   !isStandardDefinition(styleAssets));
         }
 
@@ -5082,7 +5116,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                     left + Tooltip.PEN_START_X, top,
                                     left + clipRight,
                                     LTEXT_FORMAT,
-                                    Tooltip.TEXT_COLOR_CODE);
+                                    Tooltip.TEXT_COLOR_CODE,
+                                    this.codeColors);
 
         float costY = top + text.getBottom();
         float costPen = Tooltip.PEN_START_X;
@@ -5100,7 +5135,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             String amount = Integer.toString(cost.getAmount());
             float numberPen = costPen + iconSize.getInterfaceWidth() + COST_NUMBER_GAP;
 
-            InterfaceText.drawAt(this.renderer, console, font, amount, left + numberPen, costY, left + clipRight, Tooltip.TEXT_COLOR_CODE);
+            InterfaceText.drawAt(this.renderer, console,
+                                 font, amount,
+                                 left + numberPen, costY, left + clipRight,
+                                 Tooltip.TEXT_COLOR_CODE,
+                                 this.codeColors);
 
             costPen = this.getCostNumberRight(font, cost.getAmount(), numberPen, clipRight);
         }
@@ -5130,7 +5169,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                     loaded,
                                                     model.getPlayer(),
                                                     this.minimapTerrain,
-                                                    this.rememberedBuildings.getGhosts(),
                                                     this.playerColorMode.getMode(),
                                                     this.minimapBlinks, this.minimapBlinkPhase,
                                                     this.minimapState == view ? this.minimapImage : null);
@@ -5155,14 +5193,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float left = getMinimapLeft(area, image, minimapScale);
         float top = getMinimapTop(area, image, minimapScale);
         float scale = console.getScale() * minimapScale;
-        // Black, then each layer texture stretched into the bitmap box (terrain and creep unless Tab hid
-        // them, the linearly filtered fog, the dots); the layers are uploaded only when refreshed.
+        // Each layer texture stretched into the bitmap box (terrain and creep unless Tab hid them, the linearly filtered fog of the HD graphics,
+        // the dots), in the HD graphics over black; the layers are uploaded only when refreshed.
         float boxX = console.toScreenX(left);
         float boxY = console.toScreenY(top);
         float boxWidth = image.getWidth() * scale;
         float boxHeight = image.getHeight() * scale;
 
-        this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
+        if (loaded.getAssetSet().isHd()) {
+            this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
+        }
 
         Texture terrain = this.minimapTerrainTexture;
         Texture fog = this.minimapFogTexture;
@@ -5376,8 +5416,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private void drawMinimapBorder(@NotNull ConsoleLayout console, float left, float top, int width, int height, float minimapScale,
                                    @NotNull InterfaceAssets loaded) {
         float scale = console.getScale();
-        int light = loaded.getNearestPaletteColor(MINIMAP_BORDER_LIGHT);
-        int dark = loaded.getNearestPaletteColor(MINIMAP_BORDER_DARK);
+        int light = loaded.getColorTables().getNearestColor(MINIMAP_BORDER_LIGHT);
+        int dark = loaded.getColorTables().getNearestColor(MINIMAP_BORDER_DARK);
         float drawnWidth = width * minimapScale;
         float drawnHeight = height * minimapScale;
 
@@ -5510,6 +5550,39 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public void blinkUnit(int poolIndex, int count, int paletteIndex) {
         this.minimapBlinks.put(poolIndex, new int[]{count, paletteIndex});
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the shown resource counts, the pressed command buttons and the talking portrait, which talks for the rest of its time after the
+     * restore. The restore ends the pings and the blinking dots of the minimap and draws the minimap again.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues counts = this.resourceBar.saveValues();
+        StatePart.SavedValues press = this.hotkeyPress.saveValues();
+
+        int savedType = this.transmissionType;
+        long savedDuration = this.transmissionEnd - this.sceneClock.getAsLong();
+
+        return () -> {
+            counts.restore();
+            press.restore();
+
+            this.endTransmission();
+
+            if (savedType >= 0 && savedDuration > 0) {
+                this.showTransmission(savedType, savedDuration, this.sceneClock.getAsLong());
+            }
+
+            this.minimapPings.clear();
+            this.minimapBlinks.clear();
+
+            this.minimapRefresh = true;
+        };
     }
 
     /**
@@ -6005,15 +6078,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
-            BufferedImage image = WebImageUtils.read(this.resources.readFile("webui/dist/lib/images/" + name));
-
-            if (image == null) {
-                throw Exceptions.newIOException("Unreadable observer image {0}", name);
-            }
-
-            return WebImageUtils.toInterfaceImage(image);
-        }).getTexture();
+        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> WebImageUtils.read(this.resources, name)).getTexture();
 
         this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
     }
@@ -6144,10 +6209,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     private void releaseTextures() {
+        // The assets are shared with the map previews of the menus.
+        if (this.assets != null) {
+            this.assets.setColorTables(null);
+        }
+
         IgnoreException.execute(
                 this::releaseMinimapTextures,
                 this::releaseConsoleArt,
-                this.pictureTextures::close,
                 this.gameCursor::release,
                 this.painter::release,
                 this.images::releaseAll

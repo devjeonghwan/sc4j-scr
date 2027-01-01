@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -36,6 +37,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -90,17 +92,17 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private static final int NO_MODIFIERS = 0;
 
     /**
-     * Hands the glue the input the client's layer stack hands an open dialog, as the client's dialog input procedure does: the pending event
+     * Passes the glue the input the client's layer stack routes to an open dialog, as the client's dialog input procedure does: the pending event
      * goes to the glue with the dialog, and a pointer move hovers the dialog's control.
      */
     private final class GlueDialogInput implements ScrDialog.InputProcedure {
         /**
-         * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+         * Handles an input event the layer stack routes to a dialog: a pointer, key or character event, a wheel movement, dropped files no control
          * takes, or the composition of the input method while the client's own text route takes text.
          * <p>
          * Leaves a composition to what lies under the dialog and takes every other event.
          *
-         * @param dialog the dialog the stack hands the event to
+         * @param dialog the dialog the stack routes the event to
          * @param event  the event, pointer positions in the dialog's space
          * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
          */
@@ -141,7 +143,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
         /**
          * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
-         * input method compose text and hands the composition to the procedure.
+         * input method compose text and passes the composition to the procedure.
          *
          * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
          */
@@ -256,8 +258,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         ClientHost host = platform.createHost();
 
         try {
-            HostWindow window = host.createWindow(WindowSettings.builder(BeaconLinkGlueScenario.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT)
-                                                                .build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(BeaconLinkGlueScenario.class.getSimpleName(),
+                                                                             WINDOW_WIDTH, WINDOW_HEIGHT).build());
 
             return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(),
                                               access, locale,
@@ -315,6 +317,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             this.client = ClientContext.open(platform, TestWorkUtils.getScope(), device,
                                              layout, access.getPermissions(), access.getNetwork(), this.installation, locale,
                                              new UiLayerStack(), () -> null,
+                                             new InputMethod(() -> null, this::routeComposed),
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundCodecs()),
                                              new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
@@ -507,6 +510,16 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     }
 
     /**
+     * Shows a changed composition of the window's input method in the edit control that takes text, through the layer stack.
+     *
+     * @param text the composed text, without clauses
+     * @return {@code true} if an edit control took the composition, {@code false} otherwise
+     */
+    public boolean compose(@NotNull String text) {
+        return this.client.getLayers().handleInput(InputEvent.createCompositionChanged(new TextComposition(text, 0, 0, 0)));
+    }
+
+    /**
      * Presses and releases a key and draws until the screen settled.
      *
      * @param key the key, for example {@link Key#ENTER}
@@ -540,6 +553,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         if (!taken && pending != null) {
             this.glue.handleInput(pending);
         }
+    }
+
+    /**
+     * Routes a key or a typed character of a composition update past the layers to the glue, as the client does.
+     *
+     * @param event the key event or typed character
+     */
+    private void routeComposed(@NotNull InputEvent event) {
+        this.glue.handleInput(event);
     }
 
     private @Nullable InputEvent takePendingInput() {

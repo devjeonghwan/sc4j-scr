@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.CompositionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
@@ -20,7 +20,7 @@ import java.util.Set;
 
 /**
  * Keeps the chat edit control and routes client commands locally before live game text. The line takes Backspace and Delete; with the caret
- * keys on ({@link #ChatPrompt(boolean, CompositionState)}) it also takes Left, Right, Home and End as an edit control does, else it leaves them
+ * keys on ({@link #ChatPrompt(boolean, InputMethod)}) it also takes Left, Right, Home and End as an edit control does, else it leaves them
  * to the map's key scroll. A key the line took stays held by the line until its release or its next press ({@link #isHoldingKey}).
  */
 public final class ChatPrompt {
@@ -70,10 +70,6 @@ public final class ChatPrompt {
      * The route of a typed line: a local command, live game text or no action.
      */
     enum Route {
-        /**
-         * A Beacon.Link community command ({@link GameCommunityChat#isCommand}): run by the channel chat.
-         */
-        COMMUNITY,
         /**
          * A client command: run locally, never sent.
          */
@@ -127,20 +123,14 @@ public final class ChatPrompt {
     }
 
     /**
-     * Chooses the route of a typed line. A community command goes to the channel chat while the game has one; any other {@code /} line is a local
-     * command.
+     * Chooses the route of a typed line. A line whose first word starts with {@code /} is a local command.
      *
-     * @param line      the typed line
-     * @param live      whether a live game runs
-     * @param community whether the game has the Beacon.Link community ({@link ClientSession#hasCommunityChat})
+     * @param line the typed line
+     * @param live whether a live game runs
      * @return the line's route
      */
-    static @NotNull Route route(@NotNull String line, boolean live, boolean community) {
-        if (community && GameCommunityChat.isCommand(line)) {
-            return Route.COMMUNITY;
-        }
-
-        if (ConsoleCommandRegistry.isCommand(line)) {
+    static @NotNull Route route(@NotNull String line, boolean live) {
+        if (ConsoleCommandRegistry.isCommand(line.strip())) {
             return Route.COMMAND;
         }
 
@@ -151,10 +141,7 @@ public final class ChatPrompt {
      * Whether the open line takes Left, Right, Home and End.
      */
     private final boolean caretKeys;
-    /**
-     * Tells whether the window's input method shows a composition in the line.
-     */
-    private final @NotNull CompositionState composition;
+    private final @NotNull InputMethod inputMethod;
 
     /**
      * The keys whose last press or repeat the line took, until their release or their next press.
@@ -172,11 +159,11 @@ public final class ChatPrompt {
      * Creates a {@link ChatPrompt} instance with no open line.
      *
      * @param caretKeys   whether the open line takes Left, Right, Home and End ({@link ScrClientExtensionUtils#allowsChatCaretKeys()})
-     * @param composition tells whether the window's input method shows a composition in the line
+     * @param inputMethod the client's input method, which shows a composition in the line
      */
-    ChatPrompt(boolean caretKeys, @NotNull CompositionState composition) {
+    ChatPrompt(boolean caretKeys, @NotNull InputMethod inputMethod) {
         this.caretKeys   = caretKeys;
-        this.composition = composition;
+        this.inputMethod = inputMethod;
 
         this.heldKeys = EnumSet.noneOf(Key.class);
 
@@ -219,7 +206,7 @@ public final class ChatPrompt {
     }
 
     /**
-     * Tells whether the line holds a key: its last press or repeat went to the open line ({@link #pressKey}) and it was not released or pressed
+     * Returns whether the line holds a key: its last press or repeat went to the open line ({@link #pressKey}) and it was not released or pressed
      * again since ({@link #releaseKey}), also after the line closed. A scroll key the line holds does not scroll the map.
      *
      * @param key the key
@@ -238,7 +225,7 @@ public final class ChatPrompt {
 
 
     /**
-     * Opens the prompt and enables text input. Live chat is limited to {@code 78} UTF-8 bytes; client commands and text outside
+     * Opens the prompt, which takes text while it is open. Live chat is limited to {@code 78} UTF-8 bytes; client commands and text outside
      * a live game use the command limit.
      *
      * @param initial the initial text
@@ -250,8 +237,6 @@ public final class ChatPrompt {
         this.text = new EditText(initial, COMMAND_MAXIMUM_LENGTH, "");
         this.text.setAcceptance(next -> !live || ConsoleCommandRegistry.isCommand(next) ||
                                         next.getBytes(StandardCharsets.UTF_8).length <= CHAT_MAXIMUM_BYTES);
-
-        InputMethod.setTextInput(true);
     }
 
     /**
@@ -282,13 +267,25 @@ public final class ChatPrompt {
 
         // A refused character rejects the pending IME insertion.
         if (!line.type(codePoint, hostTimeMilliseconds)) {
-            InputMethod.rejectInsertion();
+            this.inputMethod.rejectInsertion();
         }
     }
 
     /**
+     * Shows an event of the window's composition in the open line ({@link InputMethod#handleComposition}).
+     *
+     * @param event the event
+     * @return {@code true} if the open line took the composition event, {@code false} while the prompt is closed and for another event
+     */
+    boolean handleComposition(@NotNull InputEvent event) {
+        EditText line = this.text;
+
+        return line != null && this.inputMethod.handleComposition(line, event);
+    }
+
+    /**
      * Applies a key press or repeat to the open line: Backspace and Delete, and with the caret keys on Left, Right, Home and End, which extend
-     * the selection while Shift is held. While the input method shows a composition ({@link CompositionState#isComposing}), the caret keys go to
+     * the selection while Shift is held. While the input method shows a composition ({@link InputMethod#isComposing}), the caret keys go to
      * the input method: the line takes them and leaves its caret. The line holds a key it takes ({@link #isHoldingKey}).
      *
      * @param key                  the key
@@ -318,7 +315,7 @@ public final class ChatPrompt {
             return false;
         }
 
-        if (!caretKey || !this.composition.isComposing()) {
+        if (!caretKey || !this.inputMethod.isComposing(line)) {
             line.press(editing, KeyModifier.SHIFT.isIn(modifiers), hostTimeMilliseconds);
         }
 
@@ -355,7 +352,5 @@ public final class ChatPrompt {
     void close() {
         this.text = null;
         this.mode = MODE_CLOSED;
-
-        InputMethod.setTextInput(false);
     }
 }

@@ -7,15 +7,15 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Counts down a waiting dialog in whole seconds while a lockstep transport waits for overdue participants, for a network whose dialog counts
- * on its own rule rather than to the drop time of the transport's {@link WaitingPeers}. The transport
- * advances the countdown at every receive that waits for an overdue participant and closes it at the receive that takes every turn.
+ * on its own rule rather than to the drop time of the transport's {@link WaitingPeers}. The transport advances the countdown at every receive
+ * that waits for an overdue participant and closes it at the receive that takes every turn.
  * <p>
  * The first advance opens the dialog. When the clock passed the stamp of the last close by more than the resume time, it starts with the full
  * count; otherwise it continues from the last count less the resume reduction, at least {@code 0} and at most the full count. Every later advance
  * more than one step time after the previous count counts one second down, down to {@code 0}, at which the dialog allows a player to drop the
  * overdue participants ({@link LockstepTransport#dropWaitingPeers()}). The countdown never drops anybody by itself. A transport that holds the
  * countdown ({@link #hold(long)}) instead of advancing it keeps the count and restarts its second, so the first advance after the hold counts down
- * only a full step time after the last hold.
+ * only a full step time after the last hold. After a reset ({@link #reset()}) the next dialog starts at the full count.
  * <p>
  * The count and the stamp of the last close are {@link WaitDialogValues}: the countdown's own until {@link #setValues} supplies others, so that a
  * change of them between two dialogs decides how the next one starts.
@@ -101,6 +101,10 @@ public final class WaitCountdown {
     private @NotNull WaitDialogValues values;
 
     private boolean open;
+    /**
+     * Whether the next dialog starts at the full count ({@link #reset()}).
+     */
+    private boolean restarted;
     private long stepTime;
 
     /**
@@ -126,8 +130,9 @@ public final class WaitCountdown {
         // The first dialog continues from a last count that gives the full count.
         this.values = new StoredValues(seconds + resumeReductionSeconds);
 
-        this.open     = false;
-        this.stepTime = 0L;
+        this.open      = false;
+        this.restarted = false;
+        this.stepTime  = 0L;
     }
 
     /**
@@ -172,8 +177,9 @@ public final class WaitCountdown {
         if (!this.open) {
             this.values.setCount(this.findStartCount(now));
 
-            this.open     = true;
-            this.stepTime = now;
+            this.open      = true;
+            this.restarted = false;
+            this.stepTime  = now;
 
             return true;
         }
@@ -198,7 +204,8 @@ public final class WaitCountdown {
      * @return the count
      */
     private int findStartCount(long now) {
-        if (Integer.compareUnsigned((int) (this.values.getCloseStamp() + this.resumeMillis), this.values.readClock(now)) < 0) {
+        if (this.restarted ||
+            Integer.compareUnsigned((int) (this.values.getCloseStamp() + this.resumeMillis), this.values.readClock(now)) < 0) {
             return this.seconds;
         }
 
@@ -217,6 +224,14 @@ public final class WaitCountdown {
         if (this.open) {
             this.stepTime = now;
         }
+    }
+
+    /**
+     * Closes the dialog without a count to continue: the next dialog starts at the full count.
+     */
+    public void reset() {
+        this.open      = false;
+        this.restarted = true;
     }
 
     /**

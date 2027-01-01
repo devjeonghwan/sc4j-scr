@@ -19,7 +19,7 @@ public interface SelectedUnits {
     int getCount();
 
     /**
-     * @return the number of selections made; a change tells that the console was recomputed for a new selection
+     * @return the number of selections made, which grows when the console is recomputed for a new selection
      */
     int getSelectionCount();
 

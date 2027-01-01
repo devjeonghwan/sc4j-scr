@@ -36,6 +36,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -74,20 +75,6 @@ final class ScrSimulationExtensionTest {
      * The base damage a decision gives a hit, with eight fractional bits: more than any Zergling has hit points.
      */
     private static final int LETHAL_DAMAGE = 1000 << 8;
-
-    /**
-     * The range an adjustment adds to a weapon, in map pixels.
-     */
-    private static final int RANGE_BONUS = 64;
-    /**
-     * The speed an adjusted unit is asked for, and the factor of its adjustment.
-     */
-    private static final int ADJUSTED_SPEED = 0x100;
-    private static final int SPEED_FACTOR = 2;
-    /**
-     * The adjusted maximum hit points, with eight fractional bits: more than a Marine has.
-     */
-    private static final int MAXIMUM_HIT_POINTS = 100 << 8;
 
     private static final byte @NotNull [] MOD_COMMAND_DATA = {0x53, 0x43, 0x34, 0x4A};
 
@@ -251,16 +238,16 @@ final class ScrSimulationExtensionTest {
 
     /**
      * A layout of the native game parts that keeps what the game holds when its parts are created and read: the state hash when the parts are
-     * created, the first created unit when the leading parts are read and the first psi provider when the trailing parts are read.
+     * created, the number of units when the leading parts are read and the first psi provider when the trailing parts are read.
      */
     private static final class ProbingPartLayout implements SaveLayout {
         private long createdStateHash;
-        private int leadingUnitIndex;
+        private int leadingUnitCount;
         private int trailingProviderIndex;
 
         private ProbingPartLayout() {
             this.createdStateHash      = 0L;
-            this.leadingUnitIndex      = -1;
+            this.leadingUnitCount      = -1;
             this.trailingProviderIndex = -1;
         }
 
@@ -283,7 +270,7 @@ final class ScrSimulationExtensionTest {
 
         @Override
         public void readLeadingModParts(@NotNull SaveGameContext context, @NotNull SaveGameFile file) {
-            this.leadingUnitIndex = context.getGame().getUnitSystem().requireUnitPool().getFirstCreatedIndex(true);
+            this.leadingUnitCount = context.getGame().getUnitSystem().requireUnitPool().getAllocatedCount();
         }
 
         @Override
@@ -434,6 +421,7 @@ final class ScrSimulationExtensionTest {
 
                 Assertions.assertTrue(runtime.step(0));
                 Assertions.assertEquals(frame + 1, game.getCurrentFrame());
+                Assertions.assertEquals(frame + 1, recording.getFrames().getLast());
                 Assertions.assertEquals(starts + 1, recording.getFrameValues().size());
                 Assertions.assertEquals(countdown, recording.getFrameValues().getLast(), "the frame start precedes the trigger step");
                 Assertions.assertNotEquals(countdown, triggers.getClockCountdown(), "the trigger step of the frame ran");
@@ -538,46 +526,7 @@ final class ScrSimulationExtensionTest {
     }
 
     @Test
-    void adjustments_change_the_weapon_range_the_speed_and_the_maximum_hit_points(@NotNull InstallationTestResources resources) throws Throwable {
-        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
-
-        RecordingSimulationPluginSource.record(recording, () -> {
-            ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData());
-            Game game = runtime.getGame();
-            Unit marine = createUnit(runtime, ScrUnitIds.TERRAN_MARINE, 0, RunningGameScenario.HUMAN);
-            int range = game.getUnitTargeting().getWeaponMaximumRange(marine, ScrWeaponIds.GAUSS_RIFLE);
-            int speed = game.getUnitSpeed().calculateModifiedSpeed(marine, ADJUSTED_SPEED);
-
-            recording.setAdjuster(new ScrSimulationPlugin() {
-                @Override
-                public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
-                    return unit == marine ? range + RANGE_BONUS : range;
-                }
-
-                @Override
-                public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
-                    return unit == marine ? speed * SPEED_FACTOR : speed;
-                }
-
-                @Override
-                public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
-                    return unit == marine ? MAXIMUM_HIT_POINTS : maximumHitPoints;
-                }
-            });
-
-            Assertions.assertEquals(range + RANGE_BONUS, game.getUnitTargeting().getWeaponMaximumRange(marine, ScrWeaponIds.GAUSS_RIFLE));
-            Assertions.assertEquals(speed * SPEED_FACTOR, game.getUnitSpeed().calculateModifiedSpeed(marine, ADJUSTED_SPEED));
-            Assertions.assertEquals(MAXIMUM_HIT_POINTS >> Byte.SIZE, game.getUnitQueries().getMaximumHitPoints(marine));
-
-            RunningGameScenario.runInCommandDispatch(runtime, () -> game.getUnitHealth().setHitPoints(marine, MAXIMUM_HIT_POINTS + 1,
-                                                                                                      RunningGameScenario.INSTRUCTION_LIMIT));
-
-            Assertions.assertEquals(MAXIMUM_HIT_POINTS, marine.getHitPoints(), "the hit points stop at the adjusted maximum");
-        });
-    }
-
-    @Test
-    void order_decision_rejects_or_changes_an_issued_order(@NotNull InstallationTestResources resources) throws Throwable {
+    void order_decision_cancels_or_changes_an_issued_order(@NotNull InstallationTestResources resources) throws Throwable {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         RecordingSimulationPluginSource.record(recording, () -> {
@@ -596,12 +545,12 @@ final class ScrSimulationExtensionTest {
             recording.getEvents().clear();
             recording.setDecider(decision -> {
                 if (decision instanceof OrderDecision order && order.getOrderId() == ScrOrderIds.MOVE) {
-                    order.setRejected(true);
+                    order.setCancelled(true);
                 }
             });
             RunningGameScenario.runInCommandDispatch(runtime, move);
 
-            Assertions.assertEquals(idleOrder, marine.getPrimaryOrder(), "a rejected order leaves the orders unchanged");
+            Assertions.assertEquals(idleOrder, marine.getPrimaryOrder(), "a cancelled order leaves the orders unchanged");
             Assertions.assertTrue(recording.findEvents(OrderIssuedEvent.class).stream().noneMatch(event -> event.getOrderId() == ScrOrderIds.MOVE));
 
             recording.setDecider(decision -> {
@@ -670,7 +619,7 @@ final class ScrSimulationExtensionTest {
     }
 
     @Test
-    void inserted_order_decision_leaves_a_rejected_order_out_of_the_queue(@NotNull InstallationTestResources resources) throws Throwable {
+    void inserted_order_decision_leaves_a_cancelled_order_out_of_the_queue(@NotNull InstallationTestResources resources) throws Throwable {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         RecordingSimulationPluginSource.record(recording, () -> {
@@ -689,7 +638,7 @@ final class ScrSimulationExtensionTest {
 
                 if (order.isInserted()) {
                     order.setOrderId(insertedOrder[0]);
-                    order.setRejected(insertedOrder[0] == ScrOrderIds.PATROL);
+                    order.setCancelled(insertedOrder[0] == ScrOrderIds.PATROL);
                 }
             });
             RunningGameScenario.runInCommandDispatch(runtime, () -> game.getOrders().issue(marine,
@@ -713,7 +662,7 @@ final class ScrSimulationExtensionTest {
             Assertions.assertEquals(1, decisions.size());
             Assertions.assertTrue(decisions.getFirst().isInserted());
             Assertions.assertEquals(POSITION_X, decisions.getFirst().getRequestedPositionX());
-            Assertions.assertNull(marine.getLastOrder(), "a rejected inserted order is not queued");
+            Assertions.assertNull(marine.getLastOrder(), "a cancelled inserted order is not queued");
             Assertions.assertTrue(recording.findEvents(OrderIssuedEvent.class).isEmpty(), "an inserted order reports no issued order");
 
             insertedOrder[0] = ScrOrderIds.HOLD_POSITION;
@@ -1061,10 +1010,13 @@ final class ScrSimulationExtensionTest {
 
             LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
             ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+            UnitPool units = loaded.getGame().getUnitSystem().requireUnitPool();
+            int startedUnitCount = units.getAllocatedCount();
 
             SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
 
-            Assertions.assertEquals(0, layout.leadingUnitIndex, "the leading parts are read before the pool parts create the units");
+            Assertions.assertEquals(startedUnitCount, layout.leadingUnitCount, "the leading parts are read before the pool parts replace the units");
+            Assertions.assertNotEquals(startedUnitCount, units.getAllocatedCount(), "the pool parts replace the units of the started game");
             Assertions.assertEquals(0, layout.trailingProviderIndex, "the trailing parts are read before the Pylons join the provider list");
             Assertions.assertNotEquals(0, loaded.getGame().getPsi().getFirstProviderIndex(), "the saved Pylon joins the provider list");
         });

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -238,11 +239,13 @@ final class ScrTriggerContextSystemTest {
      * @param name    the name of the change in the failure message
      */
     private static void assertChangesStateHash(@NotNull ScrTriggerContext context, @NotNull Runnable change, @NotNull String name) {
-        int before = context.computeStateHash(0);
+        long before = StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED);
 
         change.run();
 
-        Assertions.assertNotEquals(before, context.computeStateHash(0), name + " changes the state hash.");
+        Assertions.assertNotEquals(before,
+                                   StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED),
+                                   name + " changes the state hash.");
     }
 
     /**
@@ -385,7 +388,7 @@ final class ScrTriggerContextSystemTest {
     }
 
     @Test
-    void compute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
+    void contribute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
         try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createWormStarter(gameData).start();
             ScrTriggerContext context = requireContext(runtime);
@@ -402,13 +405,14 @@ final class ScrTriggerContextSystemTest {
                 }
             }
 
-            int stateHash = space.computeStateHash(0);
-            int machineStateHash = space.computeMachineStateHash(0);
+            long stateHash = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
+            long fullStateHash = StateHashTestUtils.compute(space::contributeStateHash, StateScope.MACHINE);
 
             space.writeDword(LOCAL_PLAYER, WRITTEN_VALUE);
 
-            Assertions.assertEquals(stateHash, space.computeStateHash(0), "The shadow of the local player follows the machine.");
-            Assertions.assertNotEquals(machineStateHash, space.computeMachineStateHash(0));
+            Assertions.assertEquals(stateHash, StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED),
+                                    "The shadow of the local player follows the machine.");
+            Assertions.assertNotEquals(fullStateHash, StateHashTestUtils.compute(space::contributeStateHash, StateScope.MACHINE));
 
             assertChangesStateHash(context, () -> space.writeDword(IMAGES_ISCRIPT, INVALID_ISCRIPT), "The invalid iscript id");
             assertChangesStateHash(context, () -> space.writeDword(firstNode + Integer.BYTES, WRITTEN_VALUE), "The node link");

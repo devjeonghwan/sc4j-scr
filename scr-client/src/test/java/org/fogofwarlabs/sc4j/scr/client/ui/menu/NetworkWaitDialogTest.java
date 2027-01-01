@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrWaitDialogPlugin;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -160,7 +160,7 @@ final class NetworkWaitDialogTest {
                 drops[0]++;
             }
         };
-        ScrGamePlugin ignoring = new ScrGamePlugin() {
+        ScrWaitDialogPlugin ignoring = new ScrWaitDialogPlugin() {
             @Override
             public boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester networkRequester) {
                 pressed.add(-control);
@@ -168,7 +168,7 @@ final class NetworkWaitDialogTest {
                 return false;
             }
         };
-        ScrGamePlugin leaving = new ScrGamePlugin() {
+        ScrWaitDialogPlugin leaving = new ScrWaitDialogPlugin() {
             @Override
             public boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester networkRequester) {
                 pressed.add(control);
@@ -182,7 +182,7 @@ final class NetworkWaitDialogTest {
                 return true;
             }
         };
-        ScrGamePlugin[] plugins = {ignoring, leaving};
+        ScrWaitDialogPlugin[] plugins = {ignoring, leaving};
 
         Assertions.assertTrue(wait.press(NetworkWaitDialog.DROP, plugins, requester));
         Assertions.assertEquals(1, drops[0]);
@@ -198,7 +198,7 @@ final class NetworkWaitDialogTest {
 
     @Test
     void describe_players_should_take_the_first_plugin_line_or_the_name() {
-        ScrGamePlugin states = new ScrGamePlugin() {
+        ScrWaitDialogPlugin states = new ScrWaitDialogPlugin() {
             @Override
             public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
                 return connectionState == ConnectionState.CONNECTED ? null : name + " (" + connectionState + ")";
@@ -207,16 +207,16 @@ final class NetworkWaitDialogTest {
         List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", ConnectionState.CONNECTING),
                                               new WaitingPlayer("Player C", ConnectionState.CONNECTED));
 
-        Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[0], Locale.US),
+        Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrWaitDialogPlugin[0], Locale.US),
                                 "the native lines are the names");
         Assertions.assertEquals(List.of("Player B (CONNECTING)", "Player C"),
-                                NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{states}, Locale.US));
+                                NetworkWaitDialog.describePlayers(players, new ScrWaitDialogPlugin[]{states}, Locale.US));
     }
 
     @Test
     void describe_players_should_give_the_plugins_the_text_language_of_the_client() {
         List<Locale> targets = new ArrayList<>();
-        ScrGamePlugin recording = new ScrGamePlugin() {
+        ScrWaitDialogPlugin recording = new ScrWaitDialogPlugin() {
             @Override
             public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
                 targets.add(target);
@@ -226,7 +226,7 @@ final class NetworkWaitDialogTest {
         };
         List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", ConnectionState.DISCONNECTED));
 
-        NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{recording}, Locale.KOREA);
+        NetworkWaitDialog.describePlayers(players, new ScrWaitDialogPlugin[]{recording}, Locale.KOREA);
 
         Assertions.assertEquals(List.of(Locale.KOREA), targets);
     }

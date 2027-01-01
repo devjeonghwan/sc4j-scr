@@ -335,7 +335,7 @@ final class LanGameCaptureTest {
             }
 
             Assertions.assertNotNull(live);
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
         }
 
         List<ProviderPacket> nativePackets = new ArrayList<>();

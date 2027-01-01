@@ -107,7 +107,7 @@ public final class ScrCombatSystem implements CombatSystem {
             return 0;
         }
 
-        return this.requireGame().requireGameData().getUnitTypes().getHitPoints(Unit.of(unit).getUnitId());
+        return this.requireGame().getUnitHealth().getMaximumHitPoints(Unit.of(unit));
     }
 
     /**

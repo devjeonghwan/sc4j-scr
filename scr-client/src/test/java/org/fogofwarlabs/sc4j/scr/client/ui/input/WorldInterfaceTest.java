@@ -116,7 +116,6 @@ final class WorldInterfaceTest {
     private static final int WORKER_BUTTON_SET = 7;
 
     private static final int BYTE_MASK = 0xFF;
-    private static final int WORD_MASK = 0xFFFF;
     private static final int ALL_PLAYER_VISION_MASK = 0xFF;
 
     private static final int PLACEMENT_HALF_DIVISOR = 2;
@@ -781,7 +780,7 @@ final class WorldInterfaceTest {
             for (int index = remembered.getFirstActiveIndex(); index != -1; index = remembered.getNextIndex(index)) {
                 SpriteEffect candidate = remembered.getSpriteEffect(index);
 
-                if ((candidate.getLife() & WORD_MASK) == COMMAND_CENTER && candidate.getSprite().getX() == enemySprite.getX() &&
+                if (candidate.getRememberedUnitTypeId() == COMMAND_CENTER && candidate.getSprite().getX() == enemySprite.getX() &&
                     candidate.getSprite().getY() == enemySprite.getY()) {
                     ghost = candidate;
                 }
@@ -789,7 +788,7 @@ final class WorldInterfaceTest {
 
             Assertions.assertNotNull(ghost, "the remembered Command Center lies at its position");
 
-            int type = ghost.getLife() & WORD_MASK;
+            int type = ghost.getRememberedUnitTypeId();
             Sprite sprite = ghost.getSprite();
             DatTable units = game.requireGameData().getUnits();
             // The box ends at the sprite position plus half the placement box and spans the sprite's width.

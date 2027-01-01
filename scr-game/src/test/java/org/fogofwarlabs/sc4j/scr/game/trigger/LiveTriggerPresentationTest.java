@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.jetbrains.annotations.NotNull;
@@ -529,6 +531,37 @@ final class LiveTriggerPresentationTest {
         }
 
         Assertions.assertEquals(1, context.getVictoryCountdown());
+    }
+
+    @Test
+    void defeat_of_the_replay_player_reloads_the_victory_countdown() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+
+        writeCondition(record, TriggerConditionIds.ALWAYS, 0, 0, 0, 0);
+        writeAction(record, 0, TriggerActionIds.VICTORY, 0, 0, 0, 0, 0, 0, 0);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
+
+        Player[] players = createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                                                   PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE});
+        ScrTriggerContext context = createContext(players, records, 0, REPLAY_OBSERVER);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.getUnitSystem().initializeUnitPool(1);
+        world.setGameSettings(new GameSettings(VictoryCondition.MELEE.getValue(), 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0));
+
+        for (int player = 0; player < players.length; player++) {
+            world.getPlayerTable().setPlayer(player, players[player]);
+        }
+
+        context.setReplayPlayer(1);
+
+        for (int call = 0; call < UPDATE_CALL_LIMIT && context.getPlayerResult(1) == TriggerPlayerResults.NONE; call++) {
+            ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0, world, 0);
+        }
+
+        Assertions.assertEquals(TriggerPlayerResults.DEFEAT, context.getPlayerResult(1));
+        Assertions.assertEquals(VICTORY_COUNTDOWN_RELOAD, context.getVictoryCountdown());
     }
 
     @Test

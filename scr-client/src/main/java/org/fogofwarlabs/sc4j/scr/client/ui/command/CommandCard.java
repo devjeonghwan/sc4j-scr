@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -28,7 +29,7 @@ import java.util.*;
  * A replay set or an interface set comes before a mixed-selection set and the active unit's set. The refresh tests the conditions in table order
  * to fill each position, and an icon change cancels a held slot press. The model changes only local interface state.
  */
-public final class CommandCard {
+public final class CommandCard implements StatePart {
     /**
      * The number of command card slots.
      */
@@ -406,6 +407,48 @@ public final class CommandCard {
      */
     public void changeButtons(int set) {
         this.interfaceSet = set < ButtonSetTable.SET_COUNT ? set : ButtonSetTable.NO_SET;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the shown sets and slots, and the selection they were refreshed for.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int savedInterfaceSet = this.interfaceSet;
+        int savedMixedSet = this.mixedSelectionSet;
+        int savedDisplayedSet = this.displayedSet;
+        int savedIcon = this.highlightedIcon;
+
+        ButtonDefinition[] savedButtons = this.slotButtons.clone();
+        int[] savedStates = this.slotStates.clone();
+        int[] savedStrings = this.slotDisabledStrings.clone();
+        int[] savedIcons = this.shownIcons.clone();
+        int[] savedCancellations = this.pressCancellations.clone();
+
+        Unit savedActiveUnit = this.lastActiveUnit;
+        int savedSelectionCount = this.lastSelectionCount;
+        int savedSelections = this.lastSelections;
+
+        return () -> {
+            this.interfaceSet      = savedInterfaceSet;
+            this.mixedSelectionSet = savedMixedSet;
+            this.displayedSet      = savedDisplayedSet;
+            this.highlightedIcon   = savedIcon;
+
+            System.arraycopy(savedButtons, 0, this.slotButtons, 0, SLOT_COUNT);
+            System.arraycopy(savedStates, 0, this.slotStates, 0, SLOT_COUNT);
+            System.arraycopy(savedStrings, 0, this.slotDisabledStrings, 0, SLOT_COUNT);
+            System.arraycopy(savedIcons, 0, this.shownIcons, 0, SLOT_COUNT);
+            System.arraycopy(savedCancellations, 0, this.pressCancellations, 0, SLOT_COUNT);
+
+            this.lastActiveUnit     = savedActiveUnit;
+            this.lastSelectionCount = savedSelectionCount;
+            this.lastSelections     = savedSelections;
+        };
     }
 
     /**

@@ -365,7 +365,7 @@ final class LanMeleeSameFrameGameTest {
                     Assertions.assertEquals(reference.get(index).getTypeId(), history.get(index).getTypeId());
                 }
 
-                Assertions.assertEquals(0, client.live.getSyncMismatches());
+                Assertions.assertEquals(0, client.live.getNetworkEvents().getDesyncCount());
             }
 
             // One frame's commands run from the highest network player ID down (the executor's order).

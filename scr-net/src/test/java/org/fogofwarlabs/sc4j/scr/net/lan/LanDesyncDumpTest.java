@@ -171,7 +171,7 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = this.play(folder, false);
 
         for (LiveGame live : games) {
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
         }
 
         Assertions.assertEquals(List.of(), listDumps(folder));
@@ -182,7 +182,7 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = this.play(folder, true);
 
         for (LiveGame live : games) {
-            Assertions.assertTrue(live.getSyncMismatches() > 0);
+            Assertions.assertTrue(live.getNetworkEvents().getDesyncCount() > 0);
         }
 
         long deadline = System.currentTimeMillis() + DUMP_WAIT_MILLISECONDS;
@@ -288,7 +288,7 @@ final class LanDesyncDumpTest {
                     ReplayRuntime runtime = runtimes.get(player);
                     Game game = runtime.getGame();
 
-                    if (game.getCurrentFrame() >= FRAMES || change && live.getSyncMismatches() > 0) {
+                    if (game.getCurrentFrame() >= FRAMES || change && live.getNetworkEvents().getDesyncCount() > 0) {
                         continue;
                     }
 

@@ -152,7 +152,7 @@ public final class GlueResume {
      */
     private static GlueNavigator.@NotNull Destination getDefaultDestination(GlueGameRequest.@NotNull Kind kind) {
         return switch (kind) {
-            case CAMPAIGN, MELEE, USE_MAP_SETTINGS, SAVED_GAME -> GlueNavigator.Destination.CAMPAIGN;
+            case CAMPAIGN, MELEE, USE_MAP_SETTINGS, LAUNCH, SAVED_GAME -> GlueNavigator.Destination.CAMPAIGN;
             case REPLAY -> GlueNavigator.Destination.REPLAY_LIST;
             case NETWORK -> GlueNavigator.Destination.GAME_LIST;
         };

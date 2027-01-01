@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.junit.jupiter.api.Assertions;
@@ -83,6 +85,8 @@ final class ClassicStorageRegionTest {
         Assertions.assertEquals(LocalDisplay.CLASSIC_HEIGHT << Short.SIZE | LocalDisplay.CLASSIC_WIDTH, classic.readDword(SCREEN_SIZE));
         Assertions.assertEquals(LocalDisplay.CLASSIC_HEIGHT << Short.SIZE | WIDE_INTERFACE_WIDTH, wide.readDword(SCREEN_SIZE));
         Assertions.assertEquals(0, wide.readDword(SCREEN_SIZE + Integer.BYTES));
-        Assertions.assertEquals(classic.computeStateHash(0), wide.computeStateHash(0), "The screen size follows the machine.");
+        Assertions.assertEquals(StateHashTestUtils.compute(classic::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(wide::contributeStateHash, StateScope.SHARED),
+                                "The screen size follows the machine.");
     }
 }

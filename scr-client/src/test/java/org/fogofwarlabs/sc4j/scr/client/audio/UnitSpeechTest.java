@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -194,11 +196,11 @@ final class UnitSpeechTest {
             Assertions.assertEquals(254, restartedActive.getAlertMark());
             Assertions.assertEquals(252, active.getAlertMark(), "The current world receives the write.");
 
-            SoundSettings settings = new SoundSettings();
+            OptionStore silenced = OptionStore.createDefaults();
 
-            settings.setUnitSpeech(false);
+            silenced.getOptions().set(ScrOptions.UNIT_SPEECH, false);
 
-            UnitSpeech muted = new UnitSpeech(SoundTable.load(session.getResources()), settings);
+            UnitSpeech muted = new UnitSpeech(SoundTable.load(session.getResources()), new SoundSettings(silenced));
             Recorder output = new Recorder();
 
             muted.requestAttackAlert(restartedActive, ZERG_RACE, output);
@@ -287,11 +289,11 @@ final class UnitSpeechTest {
             Assertions.assertEquals(count, output.sounds.size(), "no response for another player's unit or in a replay");
 
             // Unit noise off: the unit's selection and acknowledgement play nothing and the selection does not talk.
-            SoundSettings quiet = new SoundSettings();
+            OptionStore quiet = OptionStore.createDefaults();
 
-            quiet.setUnitAcknowledgments(false);
+            quiet.getOptions().set(ScrOptions.UNIT_ACKNOWLEDGMENTS, false);
 
-            UnitSpeech muted = new UnitSpeech(SoundTable.load(session.getResources()), quiet);
+            UnitSpeech muted = new UnitSpeech(SoundTable.load(session.getResources()), new SoundSettings(quiet));
             Recorder silent = new Recorder();
 
             muted.requestSelectionResponse(new ScrGameView(game), new ScrPresentation(game), worker, LOCAL_PLAYER, false, silent);

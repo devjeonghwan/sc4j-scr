@@ -41,8 +41,9 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     private static final int OPTIONS = ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - HEADER_OFFSET;
 
+
     /**
-     * Tells whether a byte of the block belongs to the turn rate DWORD.
+     * Returns whether a byte of the block belongs to the turn rate DWORD.
      *
      * @param offset the byte offset, below {@link #SIZE}
      * @return {@code true} if the byte belongs to the turn rate DWORD, {@code false} otherwise

@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -39,6 +38,11 @@ public final class ScrWorldPass {
      * The name of the profile section of the scene finish layer.
      */
     public static final @NotNull String FINISH_SECTION = "scene finish";
+
+    /**
+     * The tileset index of the space platform.
+     */
+    private static final int SPACE_PLATFORM_TILESET = 1;
 
     /**
      * What the SC:R world layers read from the client for a frame, the colours the players are shown with included.
@@ -99,8 +103,7 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the star background below the terrain while the tileset of the game context is the space platform
-     * ({@link PaletteAnimation#SPACE_PLATFORM_TILESET}).
+     * Draws the star background below the terrain while the tileset of the game context is the space platform.
      */
     private final class StarLayer implements WorldLayer {
         /**
@@ -112,7 +115,7 @@ public final class ScrWorldPass {
         public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
 
-            if (client.getView().getGameContext().getContextTileset() != PaletteAnimation.SPACE_PLATFORM_TILESET) {
+            if (client.getView().getGameContext().getContextTileset() != SPACE_PLATFORM_TILESET) {
                 return;
             }
 
@@ -144,7 +147,7 @@ public final class ScrWorldPass {
 
                 ScrWorldPass.this.requireRenderer().setMapSize(view.getShownMapWidth(), view.getShownMapHeight());
 
-                if (view.hasPlugins()) {
+                if (view.getGamePlugins().getTerrainPlugins().length != 0) {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds);
@@ -172,7 +175,7 @@ public final class ScrWorldPass {
             Context client = ScrWorldPass.this.context;
             ScrGameView view = client.getView();
 
-            if (!client.isPlaybackRequested() || !view.hasPlugins() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
+            if (!client.isPlaybackRequested() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
                 return;
             }
 
@@ -287,7 +290,11 @@ public final class ScrWorldPass {
      * @param clientLayers the layers drawn after the SC:R layers, in order
      */
     public ScrWorldPass(@NotNull Context context, @NotNull List<WorldLayer> clientLayers) {
-        List<WorldLayer> layers = new ArrayList<>(List.of(new StarLayer(), new TerrainLayer(), new GroundLayer(), new SceneLayer(), new SceneFinishLayer()));
+        List<WorldLayer> layers = new ArrayList<>(List.of(new StarLayer(),
+                                                          new TerrainLayer(),
+                                                          new GroundLayer(),
+                                                          new SceneLayer(),
+                                                          new SceneFinishLayer()));
 
         layers.addAll(clientLayers);
 

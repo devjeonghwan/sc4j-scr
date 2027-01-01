@@ -181,10 +181,10 @@ final class LanObserverGameTest {
             }
 
             Assertions.assertEquals(OBSERVER_LEAVE_FRAME, observer.game.getCurrentFrame(), "the observer's game ran until it left");
-            Assertions.assertEquals(0, observer.live.getSyncMismatches());
+            Assertions.assertEquals(0, observer.live.getNetworkEvents().getDesyncCount());
             Assertions.assertEquals(FRAMES, game.getCurrentFrame(), "the host's game ran on with the observer and after it left");
             Assertions.assertEquals(NO_COUNTDOWN, host.live.getWaitCountdown(), "no waiting for players");
-            Assertions.assertEquals(0, host.live.getSyncMismatches());
+            Assertions.assertEquals(0, host.live.getNetworkEvents().getDesyncCount());
         }
     }
 

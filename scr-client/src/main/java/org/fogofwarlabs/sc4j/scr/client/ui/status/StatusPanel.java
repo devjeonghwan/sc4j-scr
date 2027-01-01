@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
@@ -696,17 +698,33 @@ public final class StatusPanel {
         } else if (selection.getCount() != 1) {
             this.populateMultiSelectionView(selection);
         } else {
-            switch (StatusPanelKind.of(active.getUnitId())) {
-                case UNIT -> this.populateUnitView(active);
-                case BUILDING -> this.populateBuildingView(active);
-                case HANGAR -> this.populateHangarView(active);
-                case EGG -> this.populateEggView(active);
-                case ARCHON -> this.populateArchonView(active);
-                case OVERLORD -> this.populateOverlordView(active);
-                case TRANSPORT -> this.populateTransportView(active);
-                case ITEM -> this.populateItemView(active);
-                case NAME_OF_UNIT, NAME_OF_BUILDING, FIXED_NAME -> this.populateEmptyView(active);
-            }
+            int row = ScrUnitIds.requireValidOrAdded(active.getUnitId());
+            // A type without a row shows the unit view.
+            StatusFunction function = row == ScrUnitIds.NONE ? StatusFunction.DRAW_UNIT
+                                                             : view.getGameContext().getHostStatusTable().getDrawFunction(row);
+
+            this.populateView(active, function);
+        }
+    }
+
+    /**
+     * Populates the view of a draw function of the status panel table ({@link HostStatusTable}). Another function leaves the panel empty.
+     *
+     * @param unit     the displayed unit
+     * @param function the function
+     */
+    private void populateView(@NotNull Unit unit, @NotNull StatusFunction function) {
+        switch (function) {
+            case DRAW_NAME -> this.populateEmptyView(unit);
+            case DRAW_ITEM -> this.populateItemView(unit);
+            case DRAW_UNIT -> this.populateUnitView(unit);
+            case DRAW_EGG -> this.populateEggView(unit);
+            case DRAW_ARCHON -> this.populateArchonView(unit);
+            case DRAW_HANGAR -> this.populateHangarView(unit);
+            case DRAW_BUILDING -> this.populateBuildingView(unit);
+            case DRAW_TRANSPORT -> this.populateTransportView(unit);
+            case DRAW_OVERLORD -> this.populateOverlordView(unit);
+            default -> this.mode = NO_MODE;
         }
     }
 

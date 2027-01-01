@@ -105,6 +105,22 @@ final class WaitCountdownTest {
     }
 
     @Test
+    void reset_should_close_the_dialog_and_start_the_next_one_at_the_full_count() {
+        WaitCountdown countdown = new WaitCountdown(SECONDS, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS);
+
+        countdown.advance(0L);
+        countdown.advance(STEP_MILLIS + 1L);
+
+        Assertions.assertEquals(SECONDS - 1, countdown.getCount());
+
+        countdown.reset();
+
+        Assertions.assertFalse(countdown.isOpen());
+        Assertions.assertTrue(countdown.advance(STEP_MILLIS + 2L));
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+    }
+
+    @Test
     void advance_should_continue_below_the_last_count_within_the_resume_time() {
         WaitCountdown countdown = new WaitCountdown(SECONDS, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS);
 
@@ -146,6 +162,31 @@ final class WaitCountdownTest {
         Assertions.assertEquals(clock[0], local.getStallStamp());
         Assertions.assertEquals(SECONDS - 1, local.getStallCountdown(), "the closed dialog leaves its last count");
         Assertions.assertEquals(WaitCountdown.CLOSED, countdown.getCount());
+    }
+
+    @Test
+    void reset_should_leave_the_local_interface_values_and_start_one_dialog_at_the_full_count() {
+        InterfaceLink link = createLink();
+        LocalInterfaceState local = link.getLocalInterface();
+        int[] clock = {START_CLOCK};
+        WaitCountdown countdown = createInterfaceCountdown(link, clock);
+
+        countdown.advance(0L);
+        local.setStallStamp(clock[0]);
+        local.setStallCountdown(1 + RESUME_REDUCTION_SECONDS);
+        countdown.reset();
+
+        Assertions.assertEquals(clock[0], local.getStallStamp());
+        Assertions.assertEquals(1 + RESUME_REDUCTION_SECONDS, local.getStallCountdown());
+
+        countdown.advance(0L);
+
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+
+        countdown.close(0L);
+        countdown.advance(0L);
+
+        Assertions.assertEquals(SECONDS - RESUME_REDUCTION_SECONDS, countdown.getCount(), "the dialog after it continues the count");
     }
 
     @Test

@@ -139,7 +139,7 @@ final class SessionDesyncDumpTest {
                 Path peerFolder = folder.resolve(Integer.toString(peer));
                 long deadline = System.currentTimeMillis() + DUMP_WAIT_MILLISECONDS;
 
-                Assertions.assertTrue(scenario.getLiveGame(peer).getSyncMismatches() > 0, "peer " + peer);
+                Assertions.assertTrue(scenario.getLiveGame(peer).getNetworkEvents().getDesyncCount() > 0, "peer " + peer);
 
                 // Each peer writes its dump on a background thread.
                 while (listDumps(peerFolder).isEmpty() && System.currentTimeMillis() < deadline) {

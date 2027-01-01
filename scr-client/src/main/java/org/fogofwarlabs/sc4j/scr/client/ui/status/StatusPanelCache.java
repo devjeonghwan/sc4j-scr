@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -24,8 +26,9 @@ import java.util.Arrays;
  * Holds the values of the displayed units that the status panel recorded when it was built, and finds the changes for which it is built again.
  * The hit points are in the status panel cache of the local interface state ({@link LocalInterfaceState#getStatusPanelCacheEntry}).
  * <p>
- * Each view records only its own values, and each kind of unit compares only its own ({@link StatusPanelKind}): a value that a view did not
- * record stays from the views before it. A change of any other value, such as the kills, shows with the next panel that is built.
+ * Each view records only its own values, and each check function of the status panel table ({@link HostStatusTable}) compares only its own: a
+ * value that a view did not record stays from the views before it. A change of any other value, such as the kills, shows with the next panel that
+ * is built.
  */
 final class StatusPanelCache {
     /**
@@ -165,26 +168,32 @@ final class StatusPanelCache {
 
 
     /**
-     * Tests whether a value that the panel of a single unit compares changed since it was recorded.
+     * Tests whether a value that the check function of a single unit's type compares changed since it was recorded.
      *
      * @param unit  the displayed unit
      * @param owned whether the local player owns the unit or replay viewing is active
      * @return {@code true} if the panel has to be built again, {@code false} otherwise
      */
     boolean isUnitChanged(@NotNull Unit unit, boolean owned) {
-        return switch (StatusPanelKind.of(unit.getUnitId())) {
-            case UNIT, NAME_OF_UNIT -> this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
-            case BUILDING, NAME_OF_BUILDING -> this.isLifeChanged(unit) ||
-                                               owned && (this.isEnergyChanged(unit) || this.isBusy(unit, true) || this.isSpecialChanged(unit) || this.busy);
-            case HANGAR -> owned && UnitQueries.hasQueuedUnit(this.getUnitTypes(), unit, 0) ||
-                           this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
-            case EGG -> owned || this.isLifeChanged(unit);
-            case ARCHON -> unit.getPrimaryOrder() == ScrOrderIds.COMPLETING_ARCHON_SUMMON ||
-                           this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
-            case OVERLORD -> this.isLifeChanged(unit) || owned && this.isOverlordChanged(unit);
-            case TRANSPORT -> owned && this.isCargoChanged(unit) || this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
-            case ITEM -> unit.getHitPoints() != this.getRecordedHitPoints(UNIT_ENTRY);
-            case FIXED_NAME -> false;
+        int row = ScrUnitIds.requireValidOrAdded(unit.getUnitId());
+        // A type without a row is checked as a unit.
+        StatusFunction function = row == ScrUnitIds.NONE ? StatusFunction.CHECK_UNIT
+                                                         : this.view.getGameContext().getHostStatusTable().getCheckFunction(row);
+
+        return switch (function) {
+            case CHECK_UNIT -> this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
+            case CHECK_BUILDING -> this.isLifeChanged(unit) ||
+                                   owned && (this.isEnergyChanged(unit) || this.isBusy(unit, true) || this.isSpecialChanged(unit) || this.busy);
+            case CHECK_HANGAR -> owned && UnitQueries.hasQueuedUnit(this.getUnitTypes(), unit, 0) ||
+                                 this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
+            case CHECK_EGG -> owned || this.isLifeChanged(unit);
+            case CHECK_ARCHON -> unit.getPrimaryOrder() == ScrOrderIds.COMPLETING_ARCHON_SUMMON ||
+                                 this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
+            case CHECK_OVERLORD -> this.isLifeChanged(unit) || owned && this.isOverlordChanged(unit);
+            case CHECK_TRANSPORT -> owned && this.isCargoChanged(unit) || this.isLifeChanged(unit) || owned && this.areOwnValuesChanged(unit);
+            case CHECK_ITEM -> unit.getHitPoints() != this.getRecordedHitPoints(UNIT_ENTRY);
+            // The check of a name compares nothing, and another function checks nothing.
+            default -> false;
         };
     }
 

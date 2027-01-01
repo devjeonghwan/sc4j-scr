@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.util.Objects;
 
 /**
- * Checks the orders a tank and its turret take when the tank changes mode or loses a target.
+ * Checks the orders a tank and its turret take when the tank changes mode or loses a target, and the death of a turret.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -303,6 +303,26 @@ final class UnitTurretTest {
                                                                                           tankPlayerType,
                                                                                           RunningGameScenario.INSTRUCTION_LIMIT));
                 }
+            });
+        }
+    }
+
+    @Test
+    void turret_cannot_die_without_its_main_unit(@NotNull InstallationTestResources resources) throws IOException {
+        try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                Game game = runtime.getGame();
+                Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE, TANK_X, TANK_Y, RunningGameScenario.HUMAN);
+                Unit turret = Objects.requireNonNull(tank.getSubunit());
+
+                Assertions.assertThrows(IllegalStateException.class,
+                                        () -> game.getUnitLifecycle().die(turret, RunningGameScenario.INSTRUCTION_LIMIT));
+                Assertions.assertNotNull(tank.getSpriteOrNull());
+
+                game.getUnitLifecycle().die(tank, RunningGameScenario.INSTRUCTION_LIMIT);
+
+                Assertions.assertNull(turret.getSpriteOrNull());
+                Assertions.assertNull(tank.getSubunit());
             });
         }
     }

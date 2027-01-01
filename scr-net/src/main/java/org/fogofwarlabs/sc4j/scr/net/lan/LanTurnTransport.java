@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderChannel;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -41,17 +43,19 @@ import java.util.List;
  * <p>
  * The transport is its own waiting state ({@link #findWaitingState()}). The players a waiting receive misses are its awaited participants,
  * whose wait counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds.
- * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at {@value #WAIT_COUNTDOWN_SECONDS} seconds, or two
- * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's
- * local interface once the game started ({@link #setWaitDialogValues}). At zero the dialog enables its Drop Players button; only its press
- * ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or every other player when fewer players respond than stall, after
- * which the game goes on with the local player alone; it leaves instead while the local network is offline
- * ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the drop of a single
- * participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
+ * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at its full count, or two less than the last
+ * countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's local interface
+ * once the game started ({@link #setWaitDialogValues}). The full count is the countdown of the mod's network extensions
+ * ({@link ScrNetworkExtension#findWaitCountdownSeconds()}), otherwise {@value #WAIT_COUNTDOWN_SECONDS} seconds as in StarCraft: Remastered.
+ * At zero the dialog enables its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or
+ * every other player when fewer players respond than stall, after which the game goes on with the local player alone; it leaves instead while
+ * the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the
+ * drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
- * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns.
+ * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns. A game that does
+ * not advance ends the wait ({@link #clear()}), so the time without receives does not count.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
@@ -74,7 +78,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      */
     private static final int WAIT_DELAY_MILLISECONDS = 2500;
     /**
-     * The waiting dialog's countdown.
+     * The waiting dialog's countdown in a mod whose network extensions give none.
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
     /**
@@ -123,6 +127,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         return (channel.isRelayed() ? " relayed " : " direct ") + (delay.isKnown() ? delay.getRoundTripMillis() + " ms" : "-");
     }
 
+    /**
+     * Finds the waiting dialog's countdown of the running mod: that of its network extensions, otherwise {@link #WAIT_COUNTDOWN_SECONDS}.
+     *
+     * @return the countdown in seconds
+     * @throws IllegalStateException if the countdown of the network extensions is negative
+     */
+    private static int findWaitCountdownSeconds() {
+        Integer found = ScrNetworkExtensionUtils.findWaitCountdownSeconds();
+
+        return found == null ? WAIT_COUNTDOWN_SECONDS : found;
+    }
+
 
     private final @NotNull ProviderSession session;
     private final @NotNull Runnable pump;
@@ -146,6 +162,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final @NotNull LateTurnCounts lateTurns;
 
     private volatile long lastExchange;
+    /**
+     * The session clock time the wait counts from: of the last receive that took every turn, or of a later {@link #clear()}.
+     */
     private int lastCompleted;
 
     /**
@@ -200,24 +219,42 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final boolean @NotNull [] silent;
 
     /**
-     * Creates a {@link LanTurnTransport} instance.
+     * Creates a {@link LanTurnTransport} instance with the waiting dialog's countdown of the running mod.
      *
      * @param session the session the lobby ran on
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump) {
         this(session, pump, new Object(), null);
     }
 
     /**
-     * Creates a {@link LanTurnTransport} instance whose session accesses hold a lock shared with a network thread.
+     * Creates a {@link LanTurnTransport} instance with the waiting dialog's countdown of the running mod, whose session accesses hold a lock
+     * shared with a network thread.
      *
      * @param session the session the lobby ran on
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
      * @param lock    the session lock
      * @param client  the client, for its packet counts in the report, or {@code null}
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump, @NotNull Object lock, @Nullable LanClient client) {
+        this(session, pump, lock, client, findWaitCountdownSeconds());
+    }
+
+    /**
+     * Creates a {@link LanTurnTransport} instance whose session accesses hold a lock shared with a network thread.
+     *
+     * @param session              the session the lobby ran on
+     * @param pump                 the network pump, which reads the socket into the session and updates it before each receive and while leaving
+     * @param lock                 the session lock
+     * @param client               the client, for its packet counts in the report, or {@code null}
+     * @param waitCountdownSeconds the full count of the waiting dialog in seconds, {@code 0} or more
+     * @throws IllegalArgumentException if the count is negative
+     */
+    LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump, @NotNull Object lock, @Nullable LanClient client,
+                     int waitCountdownSeconds) {
         this.session = session;
         this.pump    = pump;
         this.lock    = lock;
@@ -239,10 +276,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         this.time     = 0L;
         this.lastTick = this.lastCompleted;
 
-        this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
+        this.countdown     = new WaitCountdown(waitCountdownSeconds, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
         this.waitingPeers  = new WaitingPeers(new WaitingTimes(WAIT_DELAY_MILLISECONDS, 0L,
-                                                               WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS));
+                                                               WAIT_DELAY_MILLISECONDS + waitCountdownSeconds * (long) WAIT_STEP_MILLISECONDS));
         this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitPolicy    = new NativeWaitPolicy();
         this.countdownHeld = false;
@@ -666,6 +703,22 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {
         return false;
+    }
+
+    /**
+     * Ends the wait. A participant whose turn the next receive misses is awaited from that receive on.
+     *
+     * @implSpec The wait counts from now instead of the last receive that took every turn, and the next waiting dialog starts at its
+     *         full count.
+     */
+    @Override
+    public void clear() {
+        synchronized (this.lock) {
+            this.lastCompleted = this.session.getTime();
+            this.waitingPeers.clear();
+            this.countdown.reset();
+            this.countdownHeld = false;
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,7 +49,7 @@ final class GameContextFields {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Tells whether this class serves a byte of the game-data block.
+     * Returns whether this class serves a byte of the game-data block.
      *
      * @param offset a game-context offset
      * @return {@code true} if this class serves the byte, {@code false} otherwise
@@ -65,18 +66,34 @@ final class GameContextFields {
                offset >= GameStructureView.EXPANSION_OFFSET && offset < CONTEXT_END;
     }
 
+    /**
+     * Creates a {@link GameContextFields} instance without changing the world: over a copy of its context storage, into which the game-start
+     * snapshots are stored if the world has none, and over colour rows that the world does not store ({@link PlayerTable#readPlayerColorRows()}).
+     *
+     * @param world the world
+     * @return the created {@link GameContextFields} instance
+     * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
+     */
+    static @NotNull GameContextFields createTemporary(@NotNull Game world) {
+        GameContextFields fields = new GameContextFields(world, new byte[GameContext.CONTEXT_SIZE]);
+
+        fields.refresh();
+
+        return fields;
+    }
+
 
     private final @NotNull Game world;
     /**
-     * The world's context storage ({@link GameContext#getContextStorage()}), indexed by context offset.
+     * The world's context storage ({@link GameContext#getContextStorage()}) or a copy of it ({@link #createTemporary}), indexed by context offset.
      */
     private final byte @NotNull [] storage;
 
-    private final @Nullable PlayerColorRows colorRows;
+    private @Nullable PlayerColorRows colorRows;
 
     /**
-     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game takes the
-     * game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
+     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game stores
+     * the game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
      *
      * @param world       the world
      * @param localPlayer the local player, or {@code -1} when unknown
@@ -106,9 +123,52 @@ final class GameContextFields {
         }
     }
 
+    private GameContextFields(@NotNull Game world, byte @NotNull [] storage) {
+        this.world   = world;
+        this.storage = storage;
+
+        this.colorRows = null;
+    }
+
     /**
-     * Stores the game-start snapshots into the world's context storage, once per game: the local player, the player types,
-     * races, colours, forces and the single-player byte.
+     * @return the context storage the fields are served from, shared and mutable
+     */
+    byte @NotNull [] getStorage() {
+        return this.storage;
+    }
+
+
+    /**
+     * Updates temporary fields ({@link #createTemporary}) with the current context storage and colour rows of the world.
+     *
+     * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
+     */
+    void refresh() {
+        Game world = this.world;
+        ScrTriggerContext triggers = world.getTriggerContext();
+
+        System.arraycopy(world.getGameContext().getContextStorage(), 0, this.storage, 0, this.storage.length);
+
+        if (!world.getGameContext().hasContextSnapshots()) {
+            this.takeSnapshots(triggers == null ? -1 : triggers.getSessionPlayer());
+        }
+
+        if (world.getGameData() == null) {
+            return;
+        }
+
+        PlayerColorRows rows = world.getPlayerTable().readPlayerColorRows();
+
+        if (rows == null) {
+            throw Exceptions.newUnsupportedOperationException("A player color lies outside the remapping tables.");
+        }
+
+        this.colorRows = rows;
+    }
+
+    /**
+     * Stores the game-start snapshots into the context storage: the local player, the player types, races, colours, forces and the single-player
+     * byte.
      *
      * @param localPlayer the local player, or {@code -1} when unknown
      */

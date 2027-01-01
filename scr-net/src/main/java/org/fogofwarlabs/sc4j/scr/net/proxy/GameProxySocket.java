@@ -66,17 +66,16 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
     /**
-     * Creates a {@link GameProxySocket} instance bound to a UDP port on every IPv4 interface: an engine UDP endpoint
-     * ({@link UdpDatagramEndpoint}) whose system buffers keep the datagrams that arrive between two polls.
+     * Creates a {@link GameProxySocket} instance bound to a local IPv4 address: an engine UDP endpoint ({@link UdpDatagramEndpoint}) whose
+     * system buffers keep the datagrams that arrive between two polls.
      *
      * @param network the network of the run
-     * @param port    the local port, {@link #GAME_PORT} for a game, {@code 0} for any free port
+     * @param address the local address, of one interface or of every interface ({@link NetworkAddress#ofEveryInterface}), with the port {@link #GAME_PORT} for a game or {@code 0} for any free port
      * @return the created {@link GameProxySocket} instance
-     * @throws IOException if the port cannot be bound
+     * @throws IOException if the address cannot be bound
      */
-    public static @NotNull GameProxySocket open(@NotNull NetworkAccess network, int port) throws IOException {
-        EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(port)).setMaximumDatagramLength(MAXIMUM_DATAGRAM)
-                                                                                                       .build();
+    public static @NotNull GameProxySocket open(@NotNull NetworkAccess network, @NotNull NetworkAddress address) throws IOException {
+        EndpointSettings settings = new EndpointSettings.Builder(address).setMaximumDatagramLength(MAXIMUM_DATAGRAM).build();
         UdpDatagramEndpoint endpoint = network.openEndpoint(settings);
 
         return open(endpoint, endpoint.getLocalAddress().getPort());

@@ -66,11 +66,11 @@ final class InterfaceFontTest {
     void measure_should_match_the_engine_font_and_the_scaled_style_without_kerning() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        TextStyle gameStyle = TextStyle.builder()
-                                       .setColors(new InterfaceCodeColors(InterfaceText.GAME_CODE_COLORS))
-                                       .setKerning(false)
-                                       .setScale(STYLE_SCALE)
-                                       .build();
+        TextStyle gameStyle = new TextStyle.Builder()
+                .setColors(new InterfaceCodeColors(InterfaceText.GAME_CODE_COLORS))
+                .setKerning(false)
+                .setScale(STYLE_SCALE)
+                .build();
 
         HiddenContextScenario.run(SIZE, SIZE, "Interface font as engine font", device -> {
             try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());

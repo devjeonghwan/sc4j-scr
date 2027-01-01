@@ -938,7 +938,7 @@ public final class IscriptExecutor {
 
             this.game.getSelectionImages().updateFlash(sprite, sprite.getOwner());
 
-            int unitType = spriteEffect.getLife() & WORD_MASK;
+            int unitType = spriteEffect.getRememberedUnitTypeId();
             int boxWidth = (short) this.game.requireGameData().getUnitTypes().getPlacementWidth(unitType);
             int boxHeight = (short) this.game.requireGameData().getUnitTypes().getPlacementHeight(unitType);
             int firstColumn = (short) (((short) sprite.getX() - boxWidth / PLACEMENT_BOX_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE);

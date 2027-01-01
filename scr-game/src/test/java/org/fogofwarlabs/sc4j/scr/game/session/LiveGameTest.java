@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InMemorySavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
@@ -272,6 +273,10 @@ final class LiveGameTest {
         @Override
         public boolean requestDrop(@NotNull LockstepPeer peer) {
             return false;
+        }
+
+        @Override
+        public void clear() {
         }
     }
 
@@ -918,7 +923,12 @@ final class LiveGameTest {
 
     @Test
     void network_turn_step_should_drop_the_players_whose_turn_has_no_marker_but_not_the_departed_ones() throws IOException {
-        LiveGame game = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER);
+        LobbyResolution.Table table = createTable();
+
+        setRecord(table, SECOND_WAITING_SLOT, SECOND_PLAYER, MeleeGameSetup.TYPE_HUMAN, SECOND_NAME);
+        setRecord(table, THIRD_WAITING_SLOT, THIRD_PLAYER, MeleeGameSetup.TYPE_HUMAN, THIRD_NAME);
+
+        LiveGame game = new LiveGame(createSetup(table), SEED, HOST_PLAYER);
         LockstepPeer departed = NetworkPeerUtils.getPeer(THIRD_PLAYER);
         LockstepPeer faulty = NetworkPeerUtils.getPeer(SECOND_PLAYER);
         List<PeerTurn> turns = List.of(new PeerTurn(departed, new byte[]{ReplayCommandIds.LEAVE_GAME, 3}),
@@ -928,6 +938,7 @@ final class LiveGameTest {
         DroppingTransport transport = new DroppingTransport(turns, List.of(departure));
 
         game.attachNetwork(transport, TURNS_IN_TRANSIT);
+        game.startSession(Game.create(null, new GameMap(1, 1, 0, new int[1]), 0), new GameSpeed(GameSpeed.FASTEST, 1, 0, 0));
         game.exchangeTurn(0);
 
         Assertions.assertEquals(List.of(faulty), transport.dropped);

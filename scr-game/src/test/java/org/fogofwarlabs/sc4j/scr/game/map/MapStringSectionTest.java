@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -191,8 +192,10 @@ final class MapStringSectionTest {
         second.registerString(encode("text"));
         other.registerString(encode("other"));
 
-        Assertions.assertEquals(first.computeRegisteredStringHash(0), second.computeRegisteredStringHash(0));
-        Assertions.assertNotEquals(first.computeRegisteredStringHash(0), other.computeRegisteredStringHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeRegisteredStringHash),
+                                StateHashTestUtils.compute(second::contributeRegisteredStringHash));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeRegisteredStringHash),
+                                   StateHashTestUtils.compute(other::contributeRegisteredStringHash));
     }
 
     @Test
@@ -294,7 +297,8 @@ final class MapStringSectionTest {
 
         Assertions.assertArrayEquals(source.toByteArray(), target.toByteArray());
         Assertions.assertEquals(1, target.getRegisteredStringCount());
-        Assertions.assertEquals(source.computeRegisteredStringHash(0), target.computeRegisteredStringHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeRegisteredStringHash),
+                                StateHashTestUtils.compute(target::contributeRegisteredStringHash));
         Assertions.assertArrayEquals(snapshot, SystemSnapshotScenario.captureSnapshot(new SectionPart(target)));
 
         MapStringSection created = new MapStringSection(payload, false);

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -178,7 +179,7 @@ final class LanSavedGameTest {
     private static @NotNull LanClient openClient(@NotNull String playerName, @NotNull Path maps) throws IOException {
         TestModAccess access = TestModAccess.createAllowing(maps);
 
-        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(),
+        return LanClient.open(TestWorkUtils.getScope(), playerName, access.getNetwork(), NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT),
                               MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER), access.getFiles());
     }
 
@@ -632,8 +633,8 @@ final class LanSavedGameTest {
 
             Assertions.assertEquals(END_FRAME, originalA.getFrame());
             Assertions.assertEquals(END_FRAME, originalB.getFrame());
-            Assertions.assertEquals(0, originalA.live.getSyncMismatches());
-            Assertions.assertEquals(0, originalB.live.getSyncMismatches());
+            Assertions.assertEquals(0, originalA.live.getNetworkEvents().getDesyncCount());
+            Assertions.assertEquals(0, originalB.live.getNetworkEvents().getDesyncCount());
 
             Path fileA = savesA.resolve(SAVE_NAME + SaveGameKind.MULTIPLAYER.getExtension());
             Path fileB = savesB.resolve(SAVE_NAME + SaveGameKind.MULTIPLAYER.getExtension());
@@ -763,8 +764,8 @@ final class LanSavedGameTest {
 
             Assertions.assertNotEquals(loadedHashes.get(0).get(savedFrame + 1), loadedHashes.get(0).get(END_FRAME),
                                        "the units changed after the load");
-            Assertions.assertEquals(0, loadedA.live.getSyncMismatches(), "no Sync mismatch after the load");
-            Assertions.assertEquals(0, loadedB.live.getSyncMismatches(), "no Sync mismatch after the load");
+            Assertions.assertEquals(0, loadedA.live.getNetworkEvents().getDesyncCount(), "no Sync mismatch after the load");
+            Assertions.assertEquals(0, loadedB.live.getNetworkEvents().getDesyncCount(), "no Sync mismatch after the load");
             Assertions.assertEquals(SyncChecksumUtils.calculateUnitHash(loadedA.runtime.getGame()),
                                     SyncChecksumUtils.calculateUnitHash(loadedB.runtime.getGame()));
             Assertions.assertEquals(SyncChecksumUtils.calculateResourceHash(loadedA.runtime.getGame()),

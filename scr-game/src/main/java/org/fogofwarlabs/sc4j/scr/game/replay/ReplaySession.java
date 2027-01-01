@@ -254,7 +254,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private int savePointIndex;
 
     /**
-     * The last completed frame; another thread (a client's stall watchdog) reads it while the game thread steps.
+     * The last completed frame; another thread (that of a client's tick watch) reads it while the game thread steps.
      */
     private volatile int lastCompletedFrame;
 
@@ -280,9 +280,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      */
     private final @Nullable LoopbackTurns loopbackTurns;
     /**
-     * The network player ID and the player slot the received turns of replay playback run as: the replay's local player, the
-     * first human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), whose slot the replay load also stores as the
-     * local network player ID.
+     * The player slot the received turns of replay playback run as and the issuer of their commands: the local player of the
+     * session ({@link ScrTriggerContext#getSessionPlayer()}).
      */
     private final int loopbackPlayerId;
     /**
@@ -369,7 +368,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         LoopbackTurns loopbackTurns = outgoingTurn == null ? null : new LoopbackTurns(outgoingTurn);
 
         this.loopbackTurns    = loopbackTurns;
-        this.loopbackPlayerId = ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader());
+        this.loopbackPlayerId = frameRunner.getTriggerContext().getSessionPlayer();
         this.syncRing         = outgoingTurn == null ? null : new SyncRing(this.loopbackPlayerId, false);
 
         this.latency         = 0;
@@ -643,7 +642,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
      * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
-     * for the last completed frame. Closing the start closes the simulation plugins of the session's game ({@link Game#closeSimulationPlugins()}):
+     * for the last completed frame. Closing the start closes the session's game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}):
      * the player closes the start it replaces by a restart and its last start when it is closed ({@link ReplayPlayer#close()}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
@@ -657,7 +656,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         simulation.addTickListener(this);
 
-        return new ReplayStart(simulation, this, this, this.game::closeSimulationPlugins);
+        return new ReplayStart(simulation, this, this, this.game.getEngineGame()::close);
     }
 
     /**
@@ -1002,7 +1001,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
             this.runDueCommands(Math.min(startupEnd, this.dueCommands.size()));
 
-            this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+            this.restoreActivePlayers();
 
             this.exchangeLoopbackTurn();
             this.game.incrementTurnCount();
@@ -1012,7 +1011,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.runDueCommands(this.dueCommands.size());
 
         if (commandsProcessed) {
-            this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+            this.restoreActivePlayers();
         }
 
         this.saveAtSavePoints(Integer.MAX_VALUE);
@@ -1031,6 +1030,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         if (executed != null) {
             executed.run();
         }
+    }
+
+    /**
+     * Makes the local player the active one after the commands of a turn, in the player IDs of the local machine and in those of the session.
+     */
+    private void restoreActivePlayers() {
+        this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+        this.frameRunner.getTriggerContext().getSessionPlayerIds().restoreActive();
     }
 
     /**

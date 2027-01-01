@@ -416,21 +416,6 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Writes the ID of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
-     * does not ({@link #setTileListener}).
-     *
-     * @param tileIndex the row-major tile index
-     * @param tileId    the tile WORD
-     */
-    public void setTileId(int tileIndex, int tileId) {
-        if (this.isOutsideStorage(tileIndex)) {
-            return;
-        }
-
-        this.tileIds[tileIndex] = tileId & WORD_MASK;
-    }
-
-    /**
      * @return {@code true} if terrain overlays have been initialized, {@code false} otherwise
      */
     public boolean hasOverlayTiles() {
