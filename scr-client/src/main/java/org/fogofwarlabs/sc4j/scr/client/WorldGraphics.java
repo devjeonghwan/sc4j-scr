@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
@@ -157,6 +158,36 @@ final class WorldGraphics implements GlueState.GraphicsSelection, AutoCloseable 
 
         this.skin.setQuality(this.options.getSceneQuality(device.getCapabilities().getVideoMemory()));
         this.renderer = new WorldRenderer(device);
+    }
+
+    /**
+     * Creates the world renderer of a started session's map, which is not set yet ({@link #setRenderer}).
+     *
+     * @param session the session
+     * @return the created {@link WorldRenderer} instance, closed by the caller until it is set
+     * @throws IOException if the client resources cannot be opened or the map cannot be loaded; no renderer stays open
+     */
+    @NotNull WorldRenderer createRenderer(@NotNull ClientSession session) throws IOException {
+        GameMap map = session.getView().getMap();
+        IntUnaryOperator tileIds = session.getView().createTileReader();
+        int[] tiles = new int[map.getWidth() * map.getHeight()];
+
+        for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
+            tiles[tileIndex] = tileIds.applyAsInt(tileIndex);
+        }
+
+        WorldRenderer created = new WorldRenderer(this.client.getDisplay().getWindow().getGraphicsDevice());
+
+        try {
+            created.loadMap(this.contexts.require().getResources(), session.getGameData().getGameDefinition().getContentDefinition(),
+                            map.getTileset(), map.getWidth(), map.getHeight(), tiles);
+        } catch (IOException | RuntimeException exception) {
+            created.close();
+
+            throw exception;
+        }
+
+        return created;
     }
 
     /**

@@ -20,11 +20,17 @@ import org.jetbrains.annotations.Nullable;
  * the shown game.
  */
 final class ViewGeometry {
+    /**
+     * The index of the map column in a start screen ({@link #showStartScreen}).
+     */
+    static final int START_SCREEN_X_INDEX = 0;
+    /**
+     * The index of the map row in a start screen ({@link #showStartScreen}).
+     */
+    static final int START_SCREEN_Y_INDEX = 1;
+
     private static final int INITIAL_WIDTH = 1280;
     private static final int INITIAL_HEIGHT = 800;
-
-    private static final int START_SCREEN_X_INDEX = 0;
-    private static final int START_SCREEN_Y_INDEX = 1;
 
     private final @NotNull SceneClient client;
     private final @NotNull ClientOptions options;

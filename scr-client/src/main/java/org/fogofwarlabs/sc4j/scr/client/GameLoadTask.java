@@ -8,11 +8,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Loads the game that waits for its load ({@link Main#loadPendingGame}) as one step, once the user answered whether the client may read its
- * files ({@link Main#requestFiles}). A file that he refused fails the load.
+ * Loads the game that waits for its load ({@link SessionLoader#loadPending}) as one step, once the user answered whether the client may read its
+ * files ({@link SessionLoader#requestFiles}). A file that he refused fails the load.
  */
 final class GameLoadTask implements LoadingTask {
-    private final @NotNull Main main;
+    private final @NotNull SessionLoader loader;
     private final @NotNull PendingGame game;
     private final @NotNull String title;
 
@@ -25,13 +25,13 @@ final class GameLoadTask implements LoadingTask {
     /**
      * Creates a {@link GameLoadTask} instance.
      *
-     * @param main the client that loads the game
-     * @param game the game to load
+     * @param loader loads the game
+     * @param game   the game to load
      */
-    GameLoadTask(@NotNull Main main, @NotNull PendingGame game) {
-        this.main  = main;
-        this.game  = game;
-        this.title = "Loading " + game.getName();
+    GameLoadTask(@NotNull SessionLoader loader, @NotNull PendingGame game) {
+        this.loader = loader;
+        this.game   = game;
+        this.title  = "Loading " + game.getName();
 
         this.answer   = null;
         this.finished = false;
@@ -68,7 +68,7 @@ final class GameLoadTask implements LoadingTask {
         }
 
         if (this.answer == null) {
-            this.answer = this.main.requestFiles(this.game);
+            this.answer = this.loader.requestFiles(this.game);
         }
 
         if (!this.answer.isDone()) {
@@ -77,7 +77,7 @@ final class GameLoadTask implements LoadingTask {
 
         this.finished = true;
 
-        this.main.loadPendingGame();
+        this.loader.loadPending();
 
         return 1;
     }

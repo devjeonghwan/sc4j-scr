@@ -165,6 +165,33 @@ final class LoadingSceneTest {
     }
 
     @Test
+    void a_replay_that_cannot_be_read_leaves_the_running_game_loaded(@TempDir @NotNull Path directory) throws Exception {
+        Path replay = Files.writeString(directory.resolve("unreadable.rep"), "not a replay");
+
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, Map.of("renderer", GRAPHICS))) {
+            Main main = scenario.getMain();
+
+            scenario.runToMenus();
+            scenario.dropFile(GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT));
+            scenario.runFrame();
+
+            ClientSession running = main.games.requireSession();
+
+            scenario.dropFile(replay);
+            scenario.runFrame();
+
+            Assertions.assertSame(running, main.games.findSession(), "the failed load does not replace the game");
+            Assertions.assertFalse(running.isClosed());
+
+            scenario.dropFile(GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT));
+            scenario.runFrame();
+
+            Assertions.assertNotSame(running, main.games.requireSession(), "the next replay replaces the game");
+            Assertions.assertTrue(running.isClosed());
+        }
+    }
+
+    @Test
     void a_replay_that_cannot_be_read_ends_with_a_load_error_in_a_controlled_run(@TempDir @NotNull Path directory) throws Exception {
         Path replay = Files.writeString(directory.resolve("unreadable.rep"), "not a replay");
 
