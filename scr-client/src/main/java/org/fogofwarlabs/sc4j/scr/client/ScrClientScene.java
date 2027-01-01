@@ -96,7 +96,7 @@ public abstract class ScrClientScene implements ClientScene {
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
         ClientControl control = client.findControl();
-        Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
+        Main main = Main.create(client, client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
                                 request);
 
         if (control != null) {
@@ -104,6 +104,19 @@ public abstract class ScrClientScene implements ClientScene {
         }
 
         return new GameScene(main);
+    }
+
+    /**
+     * Finds the scene of the SC:R client that the window shows, also under a loading scene ({@link LoadingScene}).
+     *
+     * @param client the engine client
+     * @return the scene, or {@code null} without a scene of the SC:R client
+     */
+    static @Nullable ScrClientScene find(@NotNull SceneClient client) {
+        ClientScene covered = client.getScenes().findCoveredScene();
+        ClientScene shown = covered != null ? covered : client.getScenes().findScene();
+
+        return shown instanceof ScrClientScene scene ? scene : null;
     }
 
 
@@ -216,7 +229,7 @@ public abstract class ScrClientScene implements ClientScene {
         }
 
         this.client = context;
-        this.main.openScene(context);
+        this.main.openScene();
 
         try {
             this.enter();

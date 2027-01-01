@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
@@ -113,7 +115,7 @@ final class GameClientState implements ClientState {
          */
         @Override
         public float getX() {
-            return this.main.pointerHorizontal;
+            return this.main.windowPointer.getX();
         }
 
         /**
@@ -121,7 +123,7 @@ final class GameClientState implements ClientState {
          */
         @Override
         public float getY() {
-            return this.main.pointerVertical;
+            return this.main.windowPointer.getY();
         }
     }
 
@@ -184,6 +186,7 @@ final class GameClientState implements ClientState {
     private final @NotNull Map<ScrDialog, ConsoleDialog> consoleDialogs;
 
     private final @NotNull Main main;
+    private final @NotNull ClientGames games;
 
     private final @NotNull UnitInspection inspection;
     private final @NotNull ChatPrompt chatPrompt;
@@ -234,7 +237,8 @@ final class GameClientState implements ClientState {
         this.gameDialogLayers = new ArrayList<>();
         this.consoleDialogs   = new IdentityHashMap<>();
 
-        this.main = main;
+        this.main  = main;
+        this.games = main.games;
 
         this.inspection  = new UnitInspection();
         this.chatPrompt  = new ChatPrompt(chatCaretKeys, main.getInputMethod());
@@ -310,7 +314,7 @@ final class GameClientState implements ClientState {
      * @return the pointer capture of the client's layers, which runs the drags of the game interface, or {@code null} without the client's context
      */
     private @Nullable PointerCapture findCapture() {
-        ClientContext context = this.main.clientContext;
+        ClientContext context = this.main.contexts.find();
 
         return context == null ? null : context.getLayers().getPointerCapture();
     }
@@ -361,7 +365,7 @@ final class GameClientState implements ClientState {
             return chosen;
         }
 
-        return this.main.session != null && !this.main.requireSession().isLive();
+        return this.games.isLoaded() && !this.games.requireSession().isLive();
     }
 
     /**
@@ -467,7 +471,7 @@ final class GameClientState implements ClientState {
 
         if (hovered != null && hovered.getLayout() == layout.getCommandButtons() && control != null && control.getId() >= 1 &&
             control.getId() <= CommandCard.SLOT_COUNT) {
-            this.main.requireConsoleView().setHoveredSlot(control.getId() - 1);
+            this.games.requireConsoleView().setHoveredSlot(control.getId() - 1);
         }
     }
 
@@ -505,10 +509,10 @@ final class GameClientState implements ClientState {
      * Hands the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
      * parts take the buttons on them ({@link ScrHudLayer}), the cover of a game popup every button, the replay side bar a left button, the console
      * plate every button on the console art ({@link ScrConsolePlate}) while the play view ends at the console, also while the game's plugins hide
-     * the console, and the minimap of the drawn console the buttons on its bitmap ({@link Main#findMinimapGeometry}); the other buttons go on to
+     * the console, and the minimap of the drawn console the buttons on its bitmap ({@link ClientGames#findMinimapGeometry}); the other buttons go on to
      * the map step. While no game popup is open, a press on the minimap goes on to the map step's minimap, and the middle button to the map
      * step's camera pan, which starts anywhere in the window. Without a game screen there is no HUD: an open game popup takes every button, and
-     * the other buttons go on to the map step, which has no map view then ({@link Main#isOnMapView}).
+     * the other buttons go on to the map step, which has no map view then ({@link GamePointer#isOnMapView}).
      *
      * @param event   the event
      * @param hudStep the HUD step of the game screen, or {@code null} without a game screen
@@ -517,7 +521,7 @@ final class GameClientState implements ClientState {
     private boolean handleConsoleStep(@NotNull InputEvent event, @Nullable InputHandler hudStep) {
         PointerButton button = findButton(event);
 
-        if (button == null || !this.main.isConsoleShown()) {
+        if (button == null || !this.games.isConsoleShown()) {
             return false;
         }
 
@@ -527,7 +531,7 @@ final class GameClientState implements ClientState {
             return popupOpen;
         }
 
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.games.findMinimapGeometry(this.main.windowPointer.getX(), this.main.windowPointer.getY());
         boolean minimapPress = event.getType() == InputEvent.Type.BUTTON_PRESSED && ConsoleView.isInsideMinimap(minimap);
 
         if (!popupOpen && (button == PointerButton.MIDDLE || minimapPress)) {
@@ -573,13 +577,13 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the press started a camera pan, selected or seeked, {@code false} otherwise
      */
     private boolean handleViewButton(@NotNull PointerButton button, boolean pressed) {
-        boolean panning = this.dragPan && !this.main.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL);
+        boolean panning = this.dragPan && !this.games.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL);
 
         // With /pan on, the middle button drags the camera (a client feature); the right button only without the game console:
         // with the console, a right press the interface did not take has no action on the console panel.
-        if (panning && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.main.isConsoleShown())) {
-            if (pressed && this.main.pointerHorizontal < this.main.gameViewport.getWindowWidth() &&
-                this.main.pointerVertical < this.main.gameViewport.getWindowHeight()) {
+        if (panning && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.games.isConsoleShown())) {
+            if (pressed && this.main.windowPointer.getX() < this.main.gameViewport.getWindowWidth() &&
+                this.main.windowPointer.getY() < this.main.gameViewport.getWindowHeight()) {
                 this.cameraPanDrag.start(button);
                 this.beginDrag(this.cameraPanDrag);
 
@@ -590,8 +594,8 @@ final class GameClientState implements ClientState {
                 return true;
             }
 
-            if (this.main.session != null) {
-                this.main.requireSession().selectAtScreen(this.main.pointerHorizontal, this.main.pointerVertical);
+            if (this.games.isLoaded()) {
+                this.games.requireSession().selectAtScreen(this.main.windowPointer.getX(), this.main.windowPointer.getY());
                 this.inspection.clear();
 
                 return true;
@@ -609,6 +613,8 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface), {@code false} otherwise
      */
     boolean onKeyEvent(@NotNull InputEvent event) {
+        WorldInterface world = this.games.findWorldInterface();
+        ConsoleView console = this.games.findConsoleView();
         Key key = event.getKey();
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
@@ -626,13 +632,13 @@ final class GameClientState implements ClientState {
         TextEditOperation operation = TextEditOperation.ofKey(key, modifiers);
 
         if (this.chatPrompt.isOpen() && operation != null) {
-            this.chatPrompt.apply(operation, this.main.getClipboard(), this.main.getSceneTime());
+            this.chatPrompt.apply(operation, this.main.getClipboard(), this.main.getSceneClient().getTime());
 
             return true;
         }
 
         // Routes accelerators before dialogs and the typed line.
-        if (this.main.session != null && this.main.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED)) {
+        if (this.games.isLoaded() && this.main.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED)) {
             return true;
         }
 
@@ -641,7 +647,7 @@ final class GameClientState implements ClientState {
             boolean editing = this.chatPrompt.isOpen();
 
             if (editing) {
-                this.chatPrompt.pressKey(key, modifiers, this.main.getSceneTime());
+                this.chatPrompt.pressKey(key, modifiers, this.main.getSceneClient().getTime());
             }
 
             return editing;
@@ -649,7 +655,7 @@ final class GameClientState implements ClientState {
 
         // The client's own features have no keys: they are chat-line commands (/help lists them).
         // In-game popups (game menu, outcome box) take keys first, in games and in the replay viewer.
-        if (!this.chatPrompt.isOpen() && this.main.session != null && (this.main.isGamePopupOpen() || key == Key.F10) &&
+        if (!this.chatPrompt.isOpen() && this.games.isLoaded() && (this.main.isGamePopupOpen() || key == Key.F10) &&
             this.main.handleGameMenuKey(key)) {
             return true;
         }
@@ -676,7 +682,7 @@ final class GameClientState implements ClientState {
 
         // Applies the active game or replay escape action.
         if (key == Key.ESCAPE) {
-            if (this.main.session != null) {
+            if (this.games.isLoaded()) {
                 this.main.pressEscape();
             }
 
@@ -685,10 +691,10 @@ final class GameClientState implements ClientState {
 
         if (key == Key.TAB) {
             // Tab toggles terrain; Shift+Tab cycles the player colour mode.
-            if (this.main.consoleView != null && !KeyModifier.SHIFT.isIn(modifiers)) {
-                this.main.consoleView.toggleMinimapTerrain();
-            } else if (this.main.consoleView != null && this.main.session != null) {
-                this.main.consoleView.cycleMinimapColorMode(this.main.requireSession().getView().getLocalVision().isReplayOrObserver());
+            if (console != null && !KeyModifier.SHIFT.isIn(modifiers)) {
+                console.toggleMinimapTerrain();
+            } else if (console != null && this.games.isLoaded()) {
+                console.cycleMinimapColorMode(this.games.requireSession().getView().getLocalVision().isReplayOrObserver());
             }
 
             return true;
@@ -696,10 +702,10 @@ final class GameClientState implements ClientState {
 
         if (key == Key.SPACE) {
             // Centers on the active unit before changing replay playback.
-            boolean centered = this.main.consoleReplayControls && this.main.worldInterface != null && this.main.worldInterface.centerOnActiveUnit();
+            boolean centered = this.games.isReplayControls() && world != null && world.centerOnActiveUnit();
 
             if (!centered) {
-                this.main.playing = this.main.session != null && this.main.requireSession().canStep() && !this.main.playing;
+                this.main.playback.setPlaying(this.games.isLoaded() && this.games.requireSession().canStep() && !this.main.playback.isPlaying());
             }
 
             return true;
@@ -726,7 +732,7 @@ final class GameClientState implements ClientState {
 
         boolean typing = this.chatPrompt.isOpen();
 
-        this.chatPrompt.type(codePoint, this.main.getSceneTime());
+        this.chatPrompt.type(codePoint, this.main.getSceneClient().getTime());
 
         return typing;
     }
@@ -744,9 +750,9 @@ final class GameClientState implements ClientState {
         }
 
         // Enabled client wheel zoom animates about the pointer, unless the game's plugins block the zoom.
-        if (this.isWheelZoom() && !this.main.isCameraInputBlocked(ScrCameraInput.ZOOM) && this.main.session != null && this.isPointerInView()) {
-            this.main.requireSession().getCamera().zoomToward((float) Math.pow(WHEEL_ZOOM_STEP, verticalOffset),
-                                                              this.main.pointerHorizontal, this.main.pointerVertical);
+        if (this.isWheelZoom() && !this.games.isCameraInputBlocked(ScrCameraInput.ZOOM) && this.games.isLoaded() && this.isPointerInView()) {
+            this.games.requireSession().getCamera().zoomToward((float) Math.pow(WHEEL_ZOOM_STEP, verticalOffset),
+                                                               this.main.windowPointer.getX(), this.main.windowPointer.getY());
 
             return true;
         }
@@ -758,12 +764,12 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the pointer lies inside the game view, {@code false} otherwise
      */
     private boolean isPointerInView() {
-        return this.main.pointerHorizontal < this.main.viewWidth && this.main.pointerVertical < this.main.viewHeight;
+        return this.main.windowPointer.getX() < this.main.viewWidth && this.main.windowPointer.getY() < this.main.viewHeight;
     }
 
     /**
      * Opens, edits, submits or closes the typed line according to the current session and modifier keys; the line does not open while the game's
-     * plugins hide the text box ({@link Main#isTextBoxHidden}).
+     * plugins hide the text box ({@link ClientGames#isTextBoxHidden}).
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -772,11 +778,11 @@ final class GameClientState implements ClientState {
     private boolean handlePromptKey(@NotNull Key key, int modifiers) {
         if (!this.chatPrompt.isOpen()) {
             // Both Enter keys open the typed line, unless the text box is hidden.
-            if ((key != Key.ENTER && key != Key.KEYPAD_ENTER) || this.main.isTextBoxHidden()) {
+            if ((key != Key.ENTER && key != Key.KEYPAD_ENTER) || this.games.isTextBoxHidden()) {
                 return false;
             }
 
-            ClientSession opening = this.main.session;
+            ClientSession opening = this.games.findSession();
             int mode;
 
             if (opening != null && !opening.isLive()) {
@@ -788,7 +794,11 @@ final class GameClientState implements ClientState {
             }
 
             this.chatPrompt.open("", mode, opening != null && opening.isLive());
-            this.main.showChatLabel(mode);
+            GameInterface shown = this.games.findInterface();
+
+            if (shown != null) {
+                shown.showChatLabel(mode);
+            }
 
             return true;
         }
@@ -796,7 +806,7 @@ final class GameClientState implements ClientState {
         switch (key) {
             case ESCAPE -> this.chatPrompt.close();
             case ENTER, KEYPAD_ENTER -> this.submitTypedLine(this.chatPrompt.take());
-            default -> this.chatPrompt.pressKey(key, modifiers, this.main.getSceneTime());
+            default -> this.chatPrompt.pressKey(key, modifiers, this.main.getSceneClient().getTime());
         }
 
         return true;
@@ -808,11 +818,11 @@ final class GameClientState implements ClientState {
      * @param line the submitted line
      */
     private void submitTypedLine(@NotNull String line) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
 
         switch (ChatPrompt.route(line, session != null && session.isLive())) {
             case COMMAND -> this.main.runTypedCommand(line);
-            case GAME_TEXT -> this.submitGameText(this.main.requireSession(), line);
+            case GAME_TEXT -> this.submitGameText(this.games.requireSession(), line);
             case DROPPED -> {
             }
         }
@@ -869,11 +879,11 @@ final class GameClientState implements ClientState {
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
     private boolean pressPluginKey(@NotNull Key key, int virtualKey, int modifiers) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
         GameAcceleratorHandler accelerators = this.main.acceleratorHandler;
         boolean triggerPaused = accelerators.isTriggerPauseOnly();
 
-        if (session == null || virtualKey < 0 || key == Key.ENTER || key == Key.KEYPAD_ENTER || key == Key.F10 || !this.main.isConsoleShown() ||
+        if (session == null || virtualKey < 0 || key == Key.ENTER || key == Key.KEYPAD_ENTER || key == Key.F10 || !this.games.isConsoleShown() ||
             this.main.isNetworkWaitDialogOpen() || accelerators.getMode() != GameAccelerators.Mode.PLAY && !triggerPaused) {
             return false;
         }
@@ -900,7 +910,7 @@ final class GameClientState implements ClientState {
      * @param modifiers  the modifier mask ({@link KeyModifier#getMask()} bits)
      */
     private void releasePluginKey(int virtualKey, int modifiers) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
 
         if (session == null || virtualKey < 0) {
             return;
@@ -917,7 +927,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Delivers a mouse button press to the game's plugins while the pointer is on the map view ({@link Main#isOnMapView()}), with the map position
+     * Delivers a mouse button press to the game's plugins while the pointer is on the map view ({@link GamePointer#isOnMapView()}), with the map position
      * under the pointer.
      *
      * @param button    the button
@@ -925,10 +935,10 @@ final class GameClientState implements ClientState {
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
     private boolean pressPluginButton(@NotNull PointerButton button, int modifiers) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
         ScrMouseInput.Button pluginButton = toPluginButton(button);
 
-        if (session == null || pluginButton == null || !this.main.isOnMapView()) {
+        if (session == null || pluginButton == null || !this.main.gamePointer.isOverMap()) {
             return false;
         }
 
@@ -940,8 +950,8 @@ final class GameClientState implements ClientState {
 
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.pressButton(plugins, pluginButton, toPluginModifiers(modifiers),
-                                                        camera.getMapPixelX(this.main.pointerHorizontal),
-                                                        camera.getMapPixelY(this.main.pointerVertical));
+                                                        camera.getMapPixelX(this.main.windowPointer.getX()),
+                                                        camera.getMapPixelY(this.main.windowPointer.getY()));
 
         this.main.applyLocalViewWrite();
 
@@ -956,7 +966,7 @@ final class GameClientState implements ClientState {
      * @return {@code true} if a plugin consumed the button's press, so the game does not see the release, {@code false} otherwise
      */
     private boolean releasePluginButton(@NotNull PointerButton button, int modifiers) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
         ScrMouseInput.Button pluginButton = toPluginButton(button);
 
         if (session == null || pluginButton == null) {
@@ -971,8 +981,8 @@ final class GameClientState implements ClientState {
 
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.releaseButton(plugins, pluginButton, toPluginModifiers(modifiers),
-                                                          camera.getMapPixelX(this.main.pointerHorizontal),
-                                                          camera.getMapPixelY(this.main.pointerVertical));
+                                                          camera.getMapPixelX(this.main.windowPointer.getX()),
+                                                          camera.getMapPixelY(this.main.windowPointer.getY()));
 
         this.main.applyLocalViewWrite();
 
@@ -996,7 +1006,7 @@ final class GameClientState implements ClientState {
      * Takes this state's dialogs off the client's dialog stack (the console closes).
      */
     void closeDialogs() {
-        ClientContext context = this.main.clientContext;
+        ClientContext context = this.main.contexts.find();
 
         if (context != null) {
             for (ScrDialog layer : this.gameDialogLayers) {
@@ -1038,7 +1048,7 @@ final class GameClientState implements ClientState {
      * Updates the camera from the minimap drag; the pointer clip keeps the pointer on the minimap bitmap ({@link #findMinimapDragClip}).
      */
     private void followMinimapDrag() {
-        if (this.main.consoleView == null || this.main.session == null) {
+        if (this.games.findConsoleView() == null || !this.games.isLoaded()) {
             return;
         }
 
@@ -1051,8 +1061,8 @@ final class GameClientState implements ClientState {
      * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run or without a drawn console or minimap
      */
     private @Nullable PointerClip findMinimapDragClip() {
-        ConsoleView console = this.main.consoleView;
-        PointerClip minimap = console != null && this.main.isConsoleDrawn() ? console.getMinimapClip() : null;
+        ConsoleView console = this.games.findConsoleView();
+        PointerClip minimap = console != null && this.games.isConsoleDrawn() ? console.getMinimapClip() : null;
 
         return minimap != null ? this.main.findDragClip(minimap) : null;
     }
@@ -1074,13 +1084,13 @@ final class GameClientState implements ClientState {
      * @param vertical   the vertical distance in framebuffer pixels
      */
     private void panCamera(float horizontal, float vertical) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.games.findSession();
 
         if (session == null) {
             return;
         }
 
-        if (this.main.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL)) {
+        if (this.games.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL)) {
             this.cancelDrag(this.cameraPanDrag);
 
             return;
@@ -1094,19 +1104,19 @@ final class GameClientState implements ClientState {
      * the game's plugins that block the minimap camera moves end the minimap drag.
      */
     private void followMinimap() {
-        if (this.main.cameraDriver.isCenterViewActive() || this.main.isCameraInputBlocked(ScrCameraInput.MINIMAP)) {
+        if (this.main.cameraDriver.isCenterViewActive() || this.games.isCameraInputBlocked(ScrCameraInput.MINIMAP)) {
             this.cancelDrag(this.minimapDrag);
 
             return;
         }
 
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.games.findMinimapGeometry(this.main.windowPointer.getX(), this.main.windowPointer.getY());
 
         if (minimap == null) {
             return;
         }
 
-        ClientCamera camera = this.main.requireSession().getCamera();
+        ClientCamera camera = this.games.requireSession().getCamera();
         GameViewport viewport = this.main.gameViewport;
         int viewWidth = viewport.getViewTileWidth(camera.getZoom());
         int viewHeight = viewport.getViewTileHeight(camera.getZoom());
@@ -1131,13 +1141,13 @@ final class GameClientState implements ClientState {
     private void followPointer() {
         this.main.supplyInterfacePointer();
 
-        ConsoleView console = this.main.consoleView;
+        ConsoleView console = this.games.findConsoleView();
 
         if (console == null) {
             return;
         }
 
-        console.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
+        console.setPointer(this.main.windowPointer.getX(), this.main.windowPointer.getY());
         console.setHoveredSlot(-1);
 
         this.syncDialogs();
@@ -1153,6 +1163,7 @@ final class GameClientState implements ClientState {
      * @return {@code true} if a plugin consumed the button's press, the seek bar or the Messaging list took the button, {@code false} otherwise
      */
     private boolean handleLeadingButton(@NotNull InputEvent event) {
+        ConsoleView console = this.games.findConsoleView();
         PointerButton button = event.findButton();
 
         if (button == null) {
@@ -1165,8 +1176,8 @@ final class GameClientState implements ClientState {
             this.lastPressDouble = event.isDoublePress();
         }
 
-        if (button == PointerButton.LEFT && this.main.consoleView != null) {
-            this.main.consoleView.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
+        if (button == PointerButton.LEFT && console != null) {
+            console.setPointer(this.main.windowPointer.getX(), this.main.windowPointer.getY());
         }
 
         if (!pressed && this.releasePluginButton(button, event.getModifiers())) {
@@ -1184,23 +1195,23 @@ final class GameClientState implements ClientState {
             }
         }
 
-        if (!this.main.isConsoleShown()) {
+        if (!this.games.isConsoleShown()) {
             return false;
         }
 
         this.main.ensureConsoleModel();
 
-        ConsoleLayout layout = this.main.requireConsoleView().getLayout();
+        ConsoleLayout layout = this.games.requireConsoleView().getLayout();
 
         if (button != PointerButton.LEFT || layout == null) {
             return false;
         }
 
-        if (pressed && this.main.consoleReplayControls && this.isPointerInView() && this.seekOnReplayBar(layout)) {
+        if (pressed && this.games.isReplayControls() && this.isPointerInView() && this.seekOnReplayBar(layout)) {
             return true;
         }
 
-        if (this.main.worldInterface == null) {
+        if (this.games.findWorldInterface() == null) {
             return false;
         }
 
@@ -1208,9 +1219,9 @@ final class GameClientState implements ClientState {
 
         // The Messaging dialog's open list takes the press first (the list control keeps the capture while open).
         try {
-            return pressed && this.main.consoleView.pressMessagingList(this.main.pointerHorizontal, this.main.pointerVertical);
+            return pressed && console.pressMessagingList(this.main.windowPointer.getX(), this.main.windowPointer.getY());
         } catch (IOException exception) {
-            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+            this.main.warnings.show(DIALOGS_WARNING_PREFIX + exception.getMessage());
 
             return false;
         }
@@ -1221,22 +1232,22 @@ final class GameClientState implements ClientState {
      * view ({@link GameViewport#getPlayClip}), else the pointer on the map view.
      */
     private void moveMapPointer() {
-        WorldInterface world = this.main.worldInterface;
+        WorldInterface world = this.games.findWorldInterface();
 
-        if (world == null || !this.main.isConsoleShown()) {
+        if (world == null || !this.games.isConsoleShown()) {
             return;
         }
 
         boolean boxOpen = world.isDragSelecting();
 
-        if (!boxOpen && !this.main.isOnMapView()) {
+        if (!boxOpen && !this.main.gamePointer.isOverMap()) {
             return;
         }
 
         try {
-            ClientCamera camera = this.main.requireSession().getCamera();
-            float pointerX = this.main.pointerHorizontal;
-            float pointerY = this.main.pointerVertical;
+            ClientCamera camera = this.games.requireSession().getCamera();
+            float pointerX = this.main.windowPointer.getX();
+            float pointerY = this.main.windowPointer.getY();
 
             if (boxOpen) {
                 PointerClip play = this.main.gameViewport.getPlayClip();
@@ -1247,7 +1258,7 @@ final class GameClientState implements ClientState {
 
             world.handlePointerMove(camera.getMapPixelX(pointerX), camera.getMapPixelY(pointerY), pointerX, -1);
         } catch (IOException exception) {
-            this.main.setAssetWarning(POINTER_WARNING_PREFIX + exception.getMessage());
+            this.main.warnings.show(POINTER_WARNING_PREFIX + exception.getMessage());
         }
     }
 
@@ -1261,12 +1272,15 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the interface consumed the button, {@code false} otherwise
      */
     private boolean handleInterfaceButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
-        if (!this.main.isConsoleShown()) {
+        WorldInterface world = this.games.findWorldInterface();
+        ConsoleModel model = this.games.findConsoleModel();
+
+        if (!this.games.isConsoleShown()) {
             return false;
         }
 
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.games.findMinimapGeometry(this.main.windowPointer.getX(), this.main.windowPointer.getY());
         boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
         // The game's plugins see a press over the map view before the map interaction.
@@ -1278,7 +1292,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        ClientCamera camera = this.main.requireSession().getCamera();
+        ClientCamera camera = this.games.requireSession().getCamera();
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
@@ -1291,51 +1305,51 @@ final class GameClientState implements ClientState {
                          minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
             int pointY = Math.clamp(minimap[ConsoleView.MINIMAP_LOCAL_Y_INDEX], 0, minimap[ConsoleView.MINIMAP_HEIGHT_INDEX] - 1) *
                          minimap[ConsoleView.MINIMAP_PIXEL_SCALE_INDEX];
-            boolean targeting = this.main.consoleModel != null && this.main.consoleModel.getMode().isTargeting();
-            boolean placing = this.main.worldInterface != null && this.main.worldInterface.getPlacementType() >= 0;
+            boolean targeting = model != null && model.getMode().isTargeting();
+            boolean placing = world != null && world.getPlacementType() >= 0;
             boolean alternateHeld = KeyModifier.ALT.isIn(modifiers);
 
-            if (button == PointerButton.LEFT && targeting && this.main.worldInterface != null) {
-                LOGGER.debug("UI MINIMAP TARGET: " + this.main.worldInterface.handleMinimapTarget(pointX, pointY, shift));
-            } else if (button == PointerButton.LEFT && alternateHeld && this.main.worldInterface != null && this.main.requireSession().isLive()) {
-                LOGGER.debug("UI MINIMAP PING: " + this.main.worldInterface.handleMinimapPing(pointX, pointY));
+            if (button == PointerButton.LEFT && targeting && world != null) {
+                LOGGER.debug("UI MINIMAP TARGET: " + world.handleMinimapTarget(pointX, pointY, shift));
+            } else if (button == PointerButton.LEFT && alternateHeld && world != null && this.games.requireSession().isLive()) {
+                LOGGER.debug("UI MINIMAP PING: " + world.handleMinimapPing(pointX, pointY));
             } else if (button == PointerButton.LEFT || targeting || placing) {
                 // A navigation press follows the pointer while the button is held.
                 this.beginDrag(this.minimapDrag);
                 this.followMinimap();
-            } else if (this.main.worldInterface != null) {
-                LOGGER.debug("UI MINIMAP ORDER: " + this.main.worldInterface.handleMinimapRightClick(pointX, pointY, shift));
+            } else if (world != null) {
+                LOGGER.debug("UI MINIMAP ORDER: " + world.handleMinimapRightClick(pointX, pointY, shift));
             }
 
             return true;
         }
 
-        int mapX = camera.getMapPixelX(this.main.pointerHorizontal);
-        int mapY = camera.getMapPixelY(this.main.pointerVertical);
+        int mapX = camera.getMapPixelX(this.main.windowPointer.getX());
+        int mapY = camera.getMapPixelY(this.main.windowPointer.getY());
 
         try {
-            if (button == PointerButton.LEFT && pressed && this.main.isOnMapView()) {
+            if (button == PointerButton.LEFT && pressed && this.main.gamePointer.isOverMap()) {
                 boolean doublePress = this.lastPressDouble;
 
-                LOGGER.debug("UI LEFT PRESS: " + this.main.requireWorldInterface().handleLeftPress(mapX, mapY, shift));
+                LOGGER.debug("UI LEFT PRESS: " + this.games.requireWorldInterface().handleLeftPress(mapX, mapY, shift));
 
                 // Keeps whether the current game-view press was a double press; the selection box drag takes the release (SelectionBoxDrag).
-                this.pendingDoubleClick = this.main.worldInterface.isDragSelecting() && doublePress;
+                this.pendingDoubleClick = world.isDragSelecting() && doublePress;
 
-                if (this.main.worldInterface.isDragSelecting()) {
+                if (world.isDragSelecting()) {
                     this.beginDrag(this.selectionBoxDrag);
                 }
 
                 return true;
             }
 
-            if (button == PointerButton.RIGHT && pressed && this.main.isOnMapView()) {
-                LOGGER.debug("UI RIGHT CLICK: " + this.main.requireWorldInterface().handleRightClick(mapX, mapY, shift));
+            if (button == PointerButton.RIGHT && pressed && this.main.gamePointer.isOverMap()) {
+                LOGGER.debug("UI RIGHT CLICK: " + this.games.requireWorldInterface().handleRightClick(mapX, mapY, shift));
 
                 return true;
             }
         } catch (IOException exception) {
-            this.main.setAssetWarning(POINTER_WARNING_PREFIX + exception.getMessage());
+            this.main.warnings.show(POINTER_WARNING_PREFIX + exception.getMessage());
 
             return true;
         }
@@ -1351,8 +1365,8 @@ final class GameClientState implements ClientState {
      */
     private void selectWithBox(@NotNull InputEvent event) {
         boolean doubleClick = this.pendingDoubleClick;
-        ClientSession session = this.main.session;
-        WorldInterface world = this.main.worldInterface;
+        ClientSession session = this.games.findSession();
+        WorldInterface world = this.games.findWorldInterface();
 
         this.pendingDoubleClick = false;
 
@@ -1364,8 +1378,8 @@ final class GameClientState implements ClientState {
         ClientCamera camera = session.getCamera();
         GameViewport viewport = this.main.gameViewport;
         PointerClip play = viewport.getPlayClip();
-        float pointerX = Math.max(play.getLeft(), Math.min(this.main.pointerHorizontal, play.getRight() - 1));
-        float pointerY = Math.max(play.getTop(), Math.min(this.main.pointerVertical, play.getBottom() - 1));
+        float pointerX = Math.max(play.getLeft(), Math.min(this.main.windowPointer.getX(), play.getRight() - 1));
+        float pointerY = Math.max(play.getTop(), Math.min(this.main.windowPointer.getY(), play.getBottom() - 1));
         int left = camera.getMapPixelX(viewport.getGameLeft());
         int top = camera.getMapPixelY(0);
 
@@ -1383,7 +1397,7 @@ final class GameClientState implements ClientState {
 
             LOGGER.debug("UI SELECT: " + result);
         } catch (IOException exception) {
-            this.main.setAssetWarning(POINTER_WARNING_PREFIX + exception.getMessage());
+            this.main.warnings.show(POINTER_WARNING_PREFIX + exception.getMessage());
         }
     }
 
@@ -1391,7 +1405,7 @@ final class GameClientState implements ClientState {
      * Closes the open selection box without a selection or a command.
      */
     private void closeSelectionBox() {
-        WorldInterface world = this.main.worldInterface;
+        WorldInterface world = this.games.findWorldInterface();
 
         this.pendingDoubleClick = false;
 
@@ -1404,9 +1418,9 @@ final class GameClientState implements ClientState {
      * @return the console's layout while the console takes input: it is shown, laid out and has the game's interface, {@code null} otherwise
      */
     private @Nullable ConsoleLayout findInteractiveConsoleLayout() {
-        ConsoleView console = this.main.consoleView;
+        ConsoleView console = this.games.findConsoleView();
 
-        if (console == null || this.main.worldInterface == null || !this.main.isConsoleShown()) {
+        if (console == null || this.games.findWorldInterface() == null || !this.games.isConsoleShown()) {
             return null;
         }
 
@@ -1425,7 +1439,7 @@ final class GameClientState implements ClientState {
         try {
             this.syncGameDialogs();
         } catch (IOException exception) {
-            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+            this.main.warnings.show(DIALOGS_WARNING_PREFIX + exception.getMessage());
         }
     }
 
@@ -1438,7 +1452,8 @@ final class GameClientState implements ClientState {
      * @throws IOException if a dialog asset cannot be loaded
      */
     private void syncGameDialogs() throws IOException {
-        ClientContext context = this.main.clientContext;
+        ConsoleView console = this.games.findConsoleView();
+        ClientContext context = this.main.contexts.find();
 
         if (context == null) {
             return;
@@ -1449,7 +1464,7 @@ final class GameClientState implements ClientState {
         this.gameDialogLayers.clear();
         this.consoleDialogs.clear();
 
-        ConsoleLayout layout = this.main.consoleView == null ? null : this.main.consoleView.getLayout();
+        ConsoleLayout layout = console == null ? null : console.getLayout();
 
         if (layout != null) {
             this.collectGameDialogs(layout);
@@ -1488,32 +1503,34 @@ final class GameClientState implements ClientState {
      * @throws IOException if a dialog asset cannot be loaded
      */
     private void collectGameDialogs(@NotNull ConsoleLayout layout) throws IOException {
+        ConsoleView console = this.games.findConsoleView();
+
         // A dialog the console placement hides and a replay's hidden pane are not in the list (ConsoleView.isConsoleDialogShown).
         for (ConsoleDialog dialog : layout.getDialogs()) {
-            if (this.main.consoleView.isConsoleDialogShown(dialog.getLayout())) {
+            if (console.isConsoleDialogShown(dialog.getLayout())) {
                 this.addConsoleDialog(dialog);
             }
         }
 
-        ConsoleDialog textBox = this.main.consoleView.getTextBoxLayer(this.chatPrompt.isOpen());
+        ConsoleDialog textBox = console.getTextBoxLayer(this.chatPrompt.isOpen());
 
-        if (textBox != null && this.main.consoleView.isConsoleDialogShown(textBox.getLayout())) {
+        if (textBox != null && console.isConsoleDialogShown(textBox.getLayout())) {
             this.addConsoleDialog(textBox);
         }
 
-        ScrDialog vision = this.main.consoleView.getVisionLayer();
+        ScrDialog vision = console.getVisionLayer();
 
         if (vision != null) {
             this.gameDialogLayers.add(vision);
         }
 
-        ScrDialog alliance = this.main.consoleView.getAllianceLayer();
+        ScrDialog alliance = console.getAllianceLayer();
 
         if (alliance != null) {
             this.gameDialogLayers.add(alliance);
         }
 
-        ScrDialog messaging = this.main.consoleView.getMessagingLayer();
+        ScrDialog messaging = console.getMessagingLayer();
 
         if (messaging != null) {
             this.gameDialogLayers.add(messaging);
@@ -1522,14 +1539,14 @@ final class GameClientState implements ClientState {
         ScrDialog popup = this.main.getOpenGamePopup();
 
         if (popup != null) {
-            this.gameDialogLayers.add(this.main.consoleView.getPopupLayer(popup));
+            this.gameDialogLayers.add(console.getPopupLayer(popup));
         }
 
         // The waiting-for-players modal layer appears above the console.
         ScrDialog waiting = this.main.networkWaitDialog == null ? null : this.main.networkWaitDialog.getOpenDialog();
 
         if (waiting != null) {
-            this.gameDialogLayers.add(this.main.consoleView.getPopupLayer(waiting));
+            this.gameDialogLayers.add(console.getPopupLayer(waiting));
         }
 
         // The glue's popups over the game (the options popup and its confirmations), modal dialogs on top.
@@ -1555,8 +1572,9 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the dialog took the event, {@code false} if the rest of the interface handles it
      */
     private boolean handleDialogButton(@NotNull InputEvent event, @NotNull ScrDialog layer, @NotNull InputEvent dialogEvent) {
+        WorldInterface world = this.games.findWorldInterface();
         ConsoleLayout layout = this.findInteractiveConsoleLayout();
-        ClientContext context = this.main.clientContext;
+        ClientContext context = this.main.contexts.find();
 
         if (layout == null || context == null) {
             return false;
@@ -1570,6 +1588,7 @@ final class GameClientState implements ClientState {
                 return false;
             }
 
+            ConsoleView view = this.games.requireConsoleView();
             // Marks the dialog control under the pointer.
             ScrControl pressedControl = layer.pressControl(dialogEvent);
             ConsoleDialog console = this.consoleDialogs.get(layer);
@@ -1577,8 +1596,8 @@ final class GameClientState implements ClientState {
             if (pressedControl != null && console != null) {
                 if (console.getLayout() == layout.getCommandButtons()) {
                     // A command button marks its press and acts on release.
-                    this.main.consoleView.getHotkeyPress().pressMouse(this.main.requireConsoleModel().getCommandCard()::getPressCancellations,
-                                                                      pressedControl.getId() - 1);
+                    view.getHotkeyPress().pressMouse(this.games.requireConsoleModel().getCommandCard()::getPressCancellations,
+                                                     pressedControl.getId() - 1);
                 } else {
                     int control = pressedControl.getId();
                     DialogLayout dialog = console.getLayout();
@@ -1586,36 +1605,37 @@ final class GameClientState implements ClientState {
                     if (dialog == layout.getSelectionPanel()) {
                         if (control <= CommandInput.EGG_ADDON_CONTROL) {
                             // Status controls cancel pending unit operations.
-                            CommandInput commandInput = this.main.worldInterface.getCommandInput();
-                            CommandInput.Result status = commandInput.activateStatusControl(control, this.main.consoleView.getStatusMode());
+                            CommandInput commandInput = world.getCommandInput();
+                            CommandInput.Result status = commandInput.activateStatusControl(control, view.getStatusMode());
 
                             LOGGER.debug("UI STATUS BUTTON: " + control + " " + status);
 
                             return true;
                         }
 
-                        Unit unit = this.main.consoleView.getPanelControlUnit(control);
+                        Unit unit = view.getPanelControlUnit(control);
 
                         if (unit == null) {
                             return true;
                         }
 
                         if (control <= LAST_CARGO_CONTROL) {
-                            LOGGER.debug("UI UNLOAD: " + this.main.worldInterface.getCommandInput().unload(unit));
+                            LOGGER.debug("UI UNLOAD: " + world.getCommandInput().unload(unit));
 
                             return true;
                         }
 
-                        boolean controlHeld = this.main.isWindowKeyDown(Key.LEFT_CONTROL) || this.main.isWindowKeyDown(Key.RIGHT_CONTROL);
-                        boolean alternateHeld = this.main.isWindowKeyDown(Key.LEFT_ALT) || this.main.isWindowKeyDown(Key.RIGHT_ALT);
+                        SceneClient client = this.main.getSceneClient();
+                        boolean controlHeld = client.isKeyDown(Key.LEFT_CONTROL) || client.isKeyDown(Key.RIGHT_CONTROL);
+                        boolean alternateHeld = client.isKeyDown(Key.LEFT_ALT) || client.isKeyDown(Key.RIGHT_ALT);
 
-                        CommandInput.Result selection = this.main.worldInterface.selectFromPanel(unit, this.main.consoleView.getPanelUnits(),
-                                                                                                 queued, controlHeld, alternateHeld);
+                        CommandInput.Result selection = world.selectFromPanel(unit, view.getPanelUnits(),
+                                                                              queued, controlHeld, alternateHeld);
 
                         LOGGER.debug("UI PANEL SELECT: " + selection);
-                    } else if (dialog == layout.getPortrait() && !this.main.consoleReplayControls && this.main.consoleModel != null &&
+                    } else if (dialog == layout.getPortrait() && !this.games.isReplayControls() && this.games.findConsoleModel() != null &&
                                !this.main.transmissionTimer.isArmed()) {
-                        this.main.worldInterface.centerOnActiveUnit();
+                        world.centerOnActiveUnit();
                     }
                 }
             }
@@ -1630,12 +1650,12 @@ final class GameClientState implements ClientState {
 
         if (releasedConsole != null && releasedConsole.getLayout() == layout.getCommandButtons()) {
             // A command action requires a retained press and the pointer over its control; Shift is read on release.
-            HotkeyPress press = this.main.consoleView.getHotkeyPress();
+            HotkeyPress press = this.games.requireConsoleView().getHotkeyPress();
 
             if (releasedControl != null &&
-                press.isMousePressKept(this.main.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
+                press.isMousePressKept(this.games.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
                 int slot = releasedControl.getId() - 1;
-                boolean ran = this.main.worldInterface.getCommandButtons().pressButton(slot, queued);
+                boolean ran = world.getCommandButtons().pressButton(slot, queued);
 
                 LOGGER.debug("UI BUTTON: slot " + releasedControl.getId() + (ran ? " ran" : " ignored"));
             }
@@ -1651,13 +1671,13 @@ final class GameClientState implements ClientState {
 
                 if (releasedConsole != null) {
                     if (releasedConsole.getLayout() == layout.getMenu()) {
-                        if (control == CONSOLE_MENU_BUTTON && this.main.gameMenu != null && this.main.session != null) {
+                        if (control == CONSOLE_MENU_BUTTON && this.main.gameMenu != null && this.games.isLoaded()) {
                             this.main.gameMenu.toggle();
                         }
                     } else if (releasedConsole.getLayout() == layout.getMinimap()) {
                         if (control == MINIMAP_TERRAIN_BUTTON) {
-                            this.main.consoleView.toggleMinimapTerrain();
-                        } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.main.consoleReplayControls) {
+                            this.games.requireConsoleView().toggleMinimapTerrain();
+                        } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.games.isReplayControls()) {
                             this.main.openAllianceDialog();
                         } else if (control == MINIMAP_MESSAGE_BUTTON) {
                             this.main.openMessagingDialog();
@@ -1668,11 +1688,11 @@ final class GameClientState implements ClientState {
                 }
 
                 try {
-                    if (layer == this.main.consoleView.getAllianceLayer()) {
-                        if (this.main.consoleView.activateAllianceControl(control) && this.main.worldInterface != null) {
-                            AllianceDialog alliance = this.main.consoleView.getAllianceDialog();
+                    if (layer == this.games.requireConsoleView().getAllianceLayer()) {
+                        if (this.games.requireConsoleView().activateAllianceControl(control) && world != null) {
+                            AllianceDialog alliance = this.games.requireConsoleView().getAllianceDialog();
 
-                            this.main.worldInterface.submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
+                            world.submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
                             LOGGER.debug("UI ALLIANCE: " + Integer.toHexString(alliance.getPackedAlliances()) + " vision " +
                                          Integer.toHexString(alliance.getVision()));
                         }
@@ -1680,19 +1700,19 @@ final class GameClientState implements ClientState {
                         return true;
                     }
 
-                    if (layer == this.main.consoleView.getMessagingLayer()) {
-                        int recipient = this.main.consoleView.activateMessagingControl(control);
+                    if (layer == this.games.requireConsoleView().getMessagingLayer()) {
+                        int recipient = this.games.requireConsoleView().activateMessagingControl(control);
 
-                        if (recipient >= 0 && this.main.session != null) {
-                            this.main.requireSession().setChatRecipient(recipient);
+                        if (recipient >= 0 && this.games.isLoaded()) {
+                            this.games.requireSession().setChatRecipient(recipient);
                         }
 
                         return true;
                     }
 
-                    if (layer == this.main.consoleView.getVisionLayer()) {
-                        if (this.main.consoleView.activateVisionControl(control) && this.main.session != null) {
-                            LocalVision replayVision = this.main.requireSession().getView().getLocalVision();
+                    if (layer == this.games.requireConsoleView().getVisionLayer()) {
+                        if (this.games.requireConsoleView().activateVisionControl(control) && this.games.isLoaded()) {
+                            LocalVision replayVision = this.games.requireSession().getView().getLocalVision();
 
                             LOGGER.debug("UI VISION: mask " + Integer.toHexString(replayVision.getReplayMask()) + " revealed " +
                                          replayVision.isRevealed());
@@ -1701,7 +1721,7 @@ final class GameClientState implements ClientState {
                         return true;
                     }
                 } catch (IOException exception) {
-                    this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+                    this.main.warnings.show(DIALOGS_WARNING_PREFIX + exception.getMessage());
 
                     return true;
                 }
@@ -1710,8 +1730,8 @@ final class GameClientState implements ClientState {
 
                 if (waiting != null && waiting.getOpenDialog() != null && layer == waiting.getOpenDialog()) {
                     // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
-                    if (this.main.session != null) {
-                        waiting.press(control, this.main.requireSession().getView().getPlugins(), this.main.getNetworkRequester());
+                    if (this.games.isLoaded()) {
+                        waiting.press(control, this.games.requireSession().getView().getPlugins(), this.main.getNetworkRequester());
                     }
 
                     return true;
@@ -1741,7 +1761,7 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the pointer was on the seek bar, {@code false} otherwise
      */
     private boolean seekOnReplayBar(@NotNull ConsoleLayout layout) {
-        if (!this.main.requireConsoleView().isConsoleDialogShown(layout.getCommandButtons())) {
+        if (!this.games.requireConsoleView().isConsoleDialogShown(layout.getCommandButtons())) {
             return false;
         }
 
@@ -1753,8 +1773,8 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        float interfaceX = layout.toInterfaceX(this.main.pointerHorizontal);
-        float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
+        float interfaceX = layout.toInterfaceX(this.main.windowPointer.getX());
+        float interfaceY = layout.toInterfaceY(this.main.windowPointer.getY());
         int right = bar.getX() + bar.getWidth() - 1;
 
         if (interfaceX < bar.getX() + REPLAY_SEEK_LEFT_PADDING || interfaceX > right - REPLAY_SEEK_RIGHT_PADDING ||
@@ -1762,16 +1782,16 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        long end = this.main.requireSession().getReplay().getHeader().getFrames();
+        long end = this.games.requireSession().getReplay().getHeader().getFrames();
         int width = right - bar.getX();
         long frame = width > 0 ? Math.min(end, (long) (end * (interfaceX - bar.getX()) / width))
-                               : this.main.requireSession().getLastCompletedFrame();
+                               : this.games.requireSession().getLastCompletedFrame();
         // The bar consumes the click even when the seek command is not sent.
-        boolean sent = this.main.playback.canSendReplaySeek(frame, this.main.requireSession().getLastCompletedFrame(), end,
-                                                            this.main.requireSession().getReplay().getHeader().getSpeed());
+        boolean sent = this.main.playback.canSendReplaySeek(frame, this.games.requireSession().getLastCompletedFrame(), end,
+                                                            this.games.requireSession().getReplay().getHeader().getSpeed());
 
         if (sent) {
-            this.main.requireSession().seekReplay((int) frame);
+            this.games.requireSession().seekReplay((int) frame);
         }
 
         LOGGER.debug("UI SEEK: frame " + frame + (sent ? "" : " (not sent)"));
@@ -1787,12 +1807,14 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the key was the bar's, {@code false} otherwise
      */
     private boolean pressSideBarKey(@NotNull Key key, int modifiers) {
-        if (this.main.consoleView == null || this.main.session == null || this.main.requireSession().isLive() ||
-            !this.main.consoleReplayControls || !this.main.isConsoleShown()) {
+        ConsoleView console = this.games.findConsoleView();
+
+        if (console == null || !this.games.isLoaded() || this.games.requireSession().isLive() ||
+            !this.games.isReplayControls() || !this.games.isConsoleShown()) {
             return false;
         }
 
-        ReplaySideBar.Action action = this.main.consoleView.getReplaySideBar().pressKey(key, modifiers);
+        ReplaySideBar.Action action = console.getReplaySideBar().pressKey(key, modifiers);
 
         this.performSideBarAction(action);
 
@@ -1810,7 +1832,7 @@ final class GameClientState implements ClientState {
             case OPEN_DIPLOMACY -> this.main.openVisionDialog();
             case OPEN_MENU -> this.main.openGameMenuPage(GameMenu.Page.GAME);
             case TOGGLED -> {
-                if (!this.main.requireConsoleView().getReplaySideBar().isShown(ReplaySideBar.Pane.MINIMAP)) {
+                if (!this.games.requireConsoleView().getReplaySideBar().isShown(ReplaySideBar.Pane.MINIMAP)) {
                     this.cancelDrag(this.minimapDrag);
                 }
 

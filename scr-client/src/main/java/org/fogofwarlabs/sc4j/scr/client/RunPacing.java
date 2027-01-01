@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.function.Supplier;
-
 /**
  * Determines which clock the games of a run follow, when their playback starts and whether it ends the run. The games of a normal run follow the
  * host time. In a controlled run ({@code --control}) they follow the client time, which the control holds and advances.
@@ -15,15 +13,15 @@ import java.util.function.Supplier;
 final class RunPacing {
     private final boolean controlled;
 
-    private final @NotNull Supplier<@NotNull SceneClient> client;
+    private final @NotNull SceneClient client;
 
     /**
      * Creates a {@link RunPacing} instance.
      *
      * @param options the options of the run
-     * @param client  returns the engine client; it is called only after the engine client is open
+     * @param client  the engine client
      */
-    RunPacing(@NotNull ClientOptions options, @NotNull Supplier<@NotNull SceneClient> client) {
+    RunPacing(@NotNull ClientOptions options, @NotNull SceneClient client) {
         this.controlled = options.isControlled();
 
         this.client = client;
@@ -58,13 +56,11 @@ final class RunPacing {
      * @return the host tick clock
      */
     @NotNull HostTickClock createTickClock() {
-        SceneClient current = this.client.get();
-
         if (this.controlled) {
-            return () -> (int) current.getTime();
+            return () -> (int) this.client.getTime();
         }
 
-        HostTickClock tickClock = current.getPlatform().getExtras().findTickClock();
+        HostTickClock tickClock = this.client.getPlatform().getExtras().findTickClock();
 
         return tickClock != null ? tickClock : new MonotonicHostTickClock();
     }

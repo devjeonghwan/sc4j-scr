@@ -119,11 +119,11 @@ final class GameSceneTest {
             main.presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             this.runFrames(client, (int) ((OutcomeBox.DEFEAT_CLOSE_MILLISECONDS + CLOSE_MARGIN_MILLISECONDS) / FRAME_MILLISECONDS),
-                           () -> main.session == null);
+                           () -> !main.games.isLoaded());
 
             ClientScene shown = client.getScenes().requireScene();
 
-            Assertions.assertNull(main.session, "the defeat box's close ends the game");
+            Assertions.assertNull(main.games.findSession(), "the defeat box's close ends the game");
             Assertions.assertInstanceOf(GlueScene.class, shown, "the glue shows the score screen: " + shown);
             Assertions.assertFalse(client.isQuitRequested(), "the client goes on in the glue");
         }
@@ -137,7 +137,7 @@ final class GameSceneTest {
             HostWindow window = client.getDisplay().getWindow();
             PointerClip screen = main.gameViewport.getScreenClip();
             PointerClip play = main.gameViewport.getPlayClip();
-            PointerClip minimap = main.requireConsoleView().getMinimapClip();
+            PointerClip minimap = main.games.requireConsoleView().getMinimapClip();
 
             Assertions.assertNotNull(minimap);
             Assertions.assertNotEquals(screen, play);
@@ -182,7 +182,7 @@ final class GameSceneTest {
 
         Main main = ((ScrClientScene) client.getScenes().requireScene()).getMain();
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.session != null && main.isConsoleShown());
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.games.isLoaded() && main.games.isConsoleShown());
 
         // The startup tips pause the single-player game; Escape closes them.
         if (main.isSinglePlayerPaused()) {
@@ -190,9 +190,9 @@ final class GameSceneTest {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
         }
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.games.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
 
-        Assertions.assertTrue(main.requireSession().isLive(), main.requireSession().getStatus());
+        Assertions.assertTrue(main.games.requireSession().isLive(), main.games.requireSession().getStatus());
 
         return main;
     }

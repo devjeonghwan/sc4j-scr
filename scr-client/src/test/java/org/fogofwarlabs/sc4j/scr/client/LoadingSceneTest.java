@@ -62,7 +62,7 @@ final class LoadingSceneTest {
      */
     private static void assertReplayLoadsWhileLoading(@NotNull ClientSceneScenario scenario) throws Exception {
         Main main = scenario.getMain();
-        ClientSession previous = main.session;
+        ClientSession previous = main.games.findSession();
         EndlessTask task = new EndlessTask();
 
         main.getLoading().enqueue(task);
@@ -77,7 +77,7 @@ final class LoadingSceneTest {
         scenario.runFrame();
 
         Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
-        Assertions.assertNotSame(previous, main.requireSession(), "the pass loads the replay");
+        Assertions.assertNotSame(previous, main.games.requireSession(), "the pass loads the replay");
         Assertions.assertFalse(main.isLoadPending());
         Assertions.assertInstanceOf(LoadingScene.class, scenario.getScene(), "the client's loading shows again");
         Assertions.assertInstanceOf(GameScene.class, scenario.getCoveredScene(), "the loading covers the game");
@@ -97,16 +97,16 @@ final class LoadingSceneTest {
             scenario.runFrame();
 
             GameScene game = Assertions.assertInstanceOf(GameScene.class, scenario.getCoveredScene());
-            ClientSession session = main.requireSession();
+            ClientSession session = main.games.requireSession();
 
             Assertions.assertInstanceOf(LoadingScene.class, scenario.getScene(), "the graphics load once the game is loaded");
             Assertions.assertEquals(FrameContext.GAME, scenario.getScene().getFrameContext());
-            Assertions.assertSame(game, main.findGameScene(), "the window shows the game under the loading scene");
+            Assertions.assertSame(game, GameScene.find(main.getSceneClient()), "the window shows the game under the loading scene");
 
             scenario.runFrames(() -> scenario.getCoveredScene() == null);
 
             Assertions.assertSame(game, scenario.getScene(), "the loading scene hands over to the game scene");
-            Assertions.assertSame(session, main.session);
+            Assertions.assertSame(session, main.games.findSession());
             Assertions.assertFalse(main.getLoading().isLoading());
         }
     }
@@ -126,7 +126,7 @@ final class LoadingSceneTest {
             Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
             Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
             Assertions.assertNull(scenario.getCoveredScene(), "no loading scene stays over the game");
-            Assertions.assertFalse(main.requireSession().isLive());
+            Assertions.assertFalse(main.games.requireSession().isLive());
             Assertions.assertFalse(main.isLoadPending());
         }
     }

@@ -4,13 +4,15 @@ import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,9 +38,21 @@ final class GameClientStateTest {
      */
     private static final float AREA_SIZE = 100.0f;
 
+    private MainScenario scenario;
+
+    @BeforeEach
+    void openScenario(@TempDir @NotNull Path directory) throws Exception {
+        this.scenario = new MainScenario(directory);
+    }
+
+    @AfterEach
+    void closeScenario() {
+        this.scenario.close();
+    }
+
     @Test
     void input_route_leaves_unused_events_to_later_handlers() throws SettingValuesException {
-        Main client = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(HIDDEN_CLIENT_ARGUMENTS), null);
+        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
         ScreenInput route = client.gameClientState.getInputRoute();
         List<InputEvent> followed = new ArrayList<>();
         InputEvent unboundKey = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.F7, NO_MODIFIERS);
@@ -61,8 +75,8 @@ final class GameClientStateTest {
     @Test
     void hidden_run_never_clips_the_pointer_during_a_drag() throws SettingValuesException {
         PointerClip area = PointerClip.of(0.0f, 0.0f, AREA_SIZE, AREA_SIZE);
-        Main hidden = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(HIDDEN_CLIENT_ARGUMENTS), null);
-        Main shown = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(SHOWN_CLIENT_ARGUMENTS), null);
+        Main hidden = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
+        Main shown = this.scenario.createMain(SHOWN_CLIENT_ARGUMENTS);
 
         Assertions.assertNull(hidden.findDragClip(area));
         Assertions.assertEquals(area, shown.findDragClip(area));
@@ -70,7 +84,7 @@ final class GameClientStateTest {
 
     @Test
     void chat_line_holds_a_caret_key_until_its_release_or_next_press() throws SettingValuesException {
-        Main client = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(HIDDEN_CLIENT_ARGUMENTS), null);
+        Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = new GameClientState(client, true);
         ChatPrompt prompt = state.getChatPrompt();
 

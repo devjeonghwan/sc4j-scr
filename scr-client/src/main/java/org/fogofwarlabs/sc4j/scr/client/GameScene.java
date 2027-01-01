@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -27,6 +28,16 @@ import java.util.List;
  * open. Without a game its pass updates the glue, which opens its menus as scenes of their own.
  */
 final class GameScene extends ScrClientScene {
+    /**
+     * Finds the game scene that the window shows, also under a loading scene ({@link LoadingScene}).
+     *
+     * @param client the engine client
+     * @return the game scene, or {@code null} if the window shows another scene
+     */
+    static @Nullable GameScene find(@NotNull SceneClient client) {
+        return ScrClientScene.find(client) instanceof GameScene scene ? scene : null;
+    }
+
     private @Nullable GameScreen screen;
     private @Nullable ConsoleView screenConsole;
     private final @NotNull List<@NotNull ConsoleCommand> screenCommands;
@@ -53,7 +64,7 @@ final class GameScene extends ScrClientScene {
      */
     @Override
     public @NotNull FrameContext getFrameContext() {
-        return this.getMain().session != null ? FrameContext.GAME : FrameContext.MENU;
+        return this.getMain().games.isLoaded() ? FrameContext.GAME : FrameContext.MENU;
     }
 
     /**
@@ -79,7 +90,7 @@ final class GameScene extends ScrClientScene {
      */
     @Nullable GameScreen getScreen() {
         GameScreen built = this.screen;
-        ClientSession shown = this.getMain().session;
+        ClientSession shown = this.getMain().games.findSession();
 
         return built != null && shown != null && built.getSession() == shown.getGameSession() ? built : null;
     }
@@ -123,7 +134,7 @@ final class GameScene extends ScrClientScene {
 
         if (this.prepareLoading()) {
             // The loading frames show the console of this update; no frame runs while the loading scene covers the game.
-            if (main.isConsoleShown()) {
+            if (main.games.isConsoleShown()) {
                 main.updateConsole();
             }
 
@@ -197,17 +208,17 @@ final class GameScene extends ScrClientScene {
      */
     private void ensureScreen() {
         Main main = this.getMain();
-        ClientSession shown = main.session;
+        ClientSession shown = main.games.findSession();
         GameSession gameSession = shown != null ? shown.getGameSession() : null;
 
-        if (shown == null || gameSession == null || main.clientContext == null) {
+        if (shown == null || gameSession == null || main.contexts.find() == null) {
             return;
         }
 
         main.ensureConsoleModel();
 
-        WorldInterface world = main.worldInterface;
-        ConsoleView console = main.isConsoleShown() ? main.consoleView : null;
+        WorldInterface world = main.games.findWorldInterface();
+        ConsoleView console = main.games.isConsoleShown() ? main.games.findConsoleView() : null;
         GameScreen built = this.screen;
 
         if (world == null ||
@@ -233,7 +244,7 @@ final class GameScene extends ScrClientScene {
                 this.screenCommands.add(command);
             }
         } catch (IOException | RuntimeException exception) {
-            main.setAssetWarning("Console: " + exception);
+            main.warnings.show("Console: " + exception);
         }
     }
 

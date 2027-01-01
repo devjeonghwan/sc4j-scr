@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -134,7 +135,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
      * @param scene the scene that loaded
      * @param time  the client time in milliseconds
      * @implSpec Uncovers the covered scene ({@link SceneSwitcher#uncover}), which closes this scene, and continues the pass in the covered
-     *         scene ({@link ScrClientScene#continuePass}) at the client's scene time ({@link Main#getSceneTime}), which a loaded game can change.
+     *         scene ({@link ScrClientScene#continuePass}) at the client's scene time ({@link SceneClient#getTime}), which a loaded game can change.
      */
     @Override
     protected final void finishLoading(@NotNull ClientScene scene, long time) {
@@ -142,7 +143,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
 
         this.requireClient().getScenes().uncover();
 
-        covered.continuePass(this.main.getSceneTime());
+        covered.continuePass(this.main.getSceneClient().getTime());
     }
 
     /**

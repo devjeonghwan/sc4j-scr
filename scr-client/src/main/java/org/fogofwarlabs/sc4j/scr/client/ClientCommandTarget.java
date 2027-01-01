@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
 import org.fogofwarlabs.sc4j.scr.client.debug.ConsoleCommands;
 import org.fogofwarlabs.sc4j.scr.client.debug.PreviewCommands;
 import org.fogofwarlabs.sc4j.scr.client.debug.ReplayCommands;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
@@ -40,7 +41,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isLiveGame() {
-        return this.main.session != null && this.main.requireSession().isLive();
+        return this.main.games.isLoaded() && this.main.games.requireSession().isLive();
     }
 
     /**
@@ -84,15 +85,15 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasGameView() {
-        return this.main.session != null;
+        return this.main.games.isLoaded();
     }
 
     /**
-     * @return {@code true} if the running game's plugins block the client's zoom ({@link Main#isCameraInputBlocked}), {@code false} otherwise
+     * @return {@code true} if the running game's plugins block the client's zoom ({@link ClientGames#isCameraInputBlocked}), {@code false} otherwise
      */
     @Override
     public boolean isZoomLocked() {
-        return this.main.isCameraInputBlocked(ScrCameraInput.ZOOM);
+        return this.main.games.isCameraInputBlocked(ScrCameraInput.ZOOM);
     }
 
     /**
@@ -100,7 +101,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getZoomPercent() {
-        ClientCamera camera = this.main.requireSession().getCamera();
+        ClientCamera camera = this.main.games.requireSession().getCamera();
 
         return Math.round(camera.getTargetZoom() / camera.getNativeZoom() * PERCENT);
     }
@@ -114,7 +115,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setZoomPercent(int percent) {
-        ClientCamera camera = this.main.requireSession().getCamera();
+        ClientCamera camera = this.main.games.requireSession().getCamera();
         GameViewport viewport = this.main.gameViewport;
         float zoom = camera.getNativeZoom() * percent / PERCENT;
 
@@ -126,7 +127,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public int getConsolePlayer() {
-        return this.main.consolePlayer;
+        return this.main.games.getConsolePlayer();
     }
 
     /**
@@ -136,7 +137,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setConsolePlayer(int player) {
-        this.main.consolePlayer = player;
+        this.main.games.setConsolePlayer(player);
     }
 
     /**
@@ -144,7 +145,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isReplayControls() {
-        return this.main.consoleReplayControls;
+        return this.main.games.isReplayControls();
     }
 
     /**
@@ -154,7 +155,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setReplayControls(boolean shown) {
-        this.main.consoleReplayControls = shown;
+        this.main.games.setReplayControls(shown);
     }
 
     /**
@@ -162,7 +163,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasPlacement() {
-        return this.main.session != null && this.main.requireSession().getSelectedPlacement() != null;
+        return this.main.games.isLoaded() && this.main.games.requireSession().getSelectedPlacement() != null;
     }
 
     /**
@@ -217,7 +218,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean fitMap() {
-        if (this.main.session == null) {
+        if (!this.main.games.isLoaded()) {
             return false;
         }
 
@@ -233,11 +234,13 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean followRecordedSelection() {
-        if (this.main.consoleModel == null) {
+        ConsoleModel model = this.main.games.findConsoleModel();
+
+        if (model == null) {
             return false;
         }
 
-        this.main.consoleModel.followSynchronizedSelection();
+        model.followSynchronizedSelection();
 
         return true;
     }
@@ -249,11 +252,11 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean startPreview() {
-        if (!this.main.gameClientState.getInspection().startPreview(this.main.session)) {
+        if (!this.main.gameClientState.getInspection().startPreview(this.main.games.findSession())) {
             return false;
         }
 
-        this.main.playing = false;
+        this.main.playback.setPlaying(false);
 
         return true;
     }
@@ -276,7 +279,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     public int changeFrame(int delta) {
         UnitInspection inspection = this.main.gameClientState.getInspection();
 
-        inspection.changeFrame(this.main.session, delta);
+        inspection.changeFrame(this.main.games.findSession(), delta);
 
         return inspection.getFrame();
     }

@@ -668,7 +668,7 @@ final class ScrSessionGameTest {
             try {
                 scenario.runFrame();
 
-                ClientSession session = main.requireSession();
+                ClientSession session = main.games.requireSession();
 
                 Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
                 Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
@@ -678,7 +678,7 @@ final class ScrSessionGameTest {
                 Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = main.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }
@@ -708,10 +708,10 @@ final class ScrSessionGameTest {
             scenario.startGame(request);
 
             try {
-                scenario.runFrames(() -> main.session != null);
+                scenario.runFrames(() -> main.games.isLoaded());
                 scenario.runToHeldGame();
 
-                Assertions.assertSame(main.requireSession().getGameSession(), scenario.getStage().findSession());
+                Assertions.assertSame(main.games.requireSession().getGameSession(), scenario.getStage().findSession());
                 Assertions.assertEquals(0, scenario.getStage().getTick());
 
                 control.advance(advance);
@@ -723,7 +723,7 @@ final class ScrSessionGameTest {
                 Assertions.assertEquals(SimulationControl.State.HELD, control.getState());
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = main.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }

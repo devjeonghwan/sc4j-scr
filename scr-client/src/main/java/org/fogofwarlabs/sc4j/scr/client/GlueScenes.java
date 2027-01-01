@@ -73,13 +73,13 @@ final class GlueScenes implements GlueScreenSwitch {
      * screen, if any. The glue's empty screen stays entered over the game ({@link GlueInterface#enterGame}).
      *
      * @implSpec Drops the pending scene and shows a game scene ({@link GameScene}) unless the window shows the game scene
-     *         ({@link Main#findGameScene}: the glue opened over a game of the launch options).
+     *         ({@link GameScene#find}: the glue opened over a game of the launch options).
      */
     @Override
     public void showGame() {
         this.clearPendingScreen();
 
-        if (this.main.findGameScene() == null) {
+        if (GameScene.find(this.main.getSceneClient()) == null) {
             this.scenes.switchTo(new GameScene(this.main));
         }
     }

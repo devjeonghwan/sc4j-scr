@@ -1,0 +1,519 @@
+package org.fogofwarlabs.sc4j.scr.client;
+
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.GameChatTexts;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.HdConsoleLayout;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.LocalViewAlertPosition;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
+import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
+import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
+import org.fogofwarlabs.sc4j.scr.client.world.ClientCameraZoom;
+import org.fogofwarlabs.sc4j.scr.client.world.GameScreenCamera;
+import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
+import org.fogofwarlabs.sc4j.scr.client.world.LockableCameraControl;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.Locale;
+import java.util.function.IntPredicate;
+
+/**
+ * Represents the interface of a loaded game: its console view, and the console model and the world interface of the game's present state. The
+ * view and the sound names live until the interface closes; {@link #follow} builds the model and the world interface again when a reset of the
+ * session gives the game another state. The interface has no console view if the view cannot be opened.
+ */
+final class GameInterface implements AutoCloseable {
+    private static final @NotNull Logger LOGGER = Logger.of(GameInterface.class);
+
+    /**
+     * The number of camera slots (F2, F3, F4).
+     */
+    private static final int CAMERA_SLOT_COUNT = 3;
+    /**
+     * The alignment of a centered camera position in pixels.
+     */
+    private static final int VIEW_SNAP = 8;
+
+    private final @NotNull ClientSession session;
+    private final @NotNull SceneClient client;
+    private final @NotNull ClientContext context;
+    private final @NotNull ClientOptions options;
+
+    private final @NotNull GameViewport viewport;
+    private final @NotNull GamePointer pointer;
+    private final @NotNull ReplayPlayback playback;
+    private final @NotNull AssetWarnings warnings;
+
+    private @Nullable ConsoleView consoleView;
+    /**
+     * The sound names of the session ({@code rez/sfx.json}), or {@code null} if they could not be loaded.
+     */
+    private @Nullable SoundTable soundTable;
+    /**
+     * The textures of the pictures of the game's plugins, or {@code null} before their first use.
+     */
+    private @Nullable PluginPictures pluginPictures;
+
+    private @Nullable ConsoleModel consoleModel;
+    private @Nullable WorldInterface worldInterface;
+    private @Nullable ScrCursorResolver cursorResolver;
+    private @Nullable ViewJumps viewJumps;
+
+    /**
+     * The message history, which every state of a live game starts anew.
+     */
+    private @NotNull ChatHistory chatHistory;
+    /**
+     * The shown texts of the game's chat lines, which listen to the chat of its message lines.
+     */
+    private @Nullable GameChatTexts chatTexts;
+
+    /**
+     * Creates a {@link GameInterface} instance without a console view and a console model.
+     *
+     * @param session  the session of the game
+     * @param client   the engine client
+     * @param context  the client resources
+     * @param options  the options of the run
+     * @param viewport the screen geometry of the game
+     * @param pointer  the pointer over the game, whose place chooses the cursor
+     * @param playback the playback that the commands of a replay control
+     * @param warnings shows the parts of the interface that cannot be opened
+     */
+    GameInterface(@NotNull ClientSession session, @NotNull SceneClient client, @NotNull ClientContext context, @NotNull ClientOptions options,
+                  @NotNull GameViewport viewport, @NotNull GamePointer pointer, @NotNull ReplayPlayback playback, @NotNull AssetWarnings warnings) {
+        this.session = session;
+        this.client  = client;
+        this.context = context;
+        this.options = options;
+
+        this.viewport = viewport;
+        this.pointer  = pointer;
+        this.playback = playback;
+        this.warnings = warnings;
+
+        this.consoleView    = null;
+        this.soundTable     = null;
+        this.pluginPictures = null;
+
+        this.consoleModel   = null;
+        this.worldInterface = null;
+        this.cursorResolver = null;
+        this.viewJumps      = null;
+
+        this.chatHistory = new ChatHistory();
+        this.chatTexts   = null;
+    }
+
+    /**
+     * @return the console view, or {@code null} without one
+     */
+    @Nullable ConsoleView findConsoleView() {
+        return this.consoleView;
+    }
+
+    /**
+     * @return the sound names of the session, or {@code null} if they could not be loaded
+     */
+    @Nullable SoundTable findSoundTable() {
+        return this.soundTable;
+    }
+
+    /**
+     * @return the textures of the pictures of the game's plugins, or {@code null} before their first use
+     */
+    @Nullable PluginPictures findPluginPictures() {
+        return this.pluginPictures;
+    }
+
+    /**
+     * @return the console model of the game's state, or {@code null} before {@link #follow}
+     */
+    @Nullable ConsoleModel findConsoleModel() {
+        return this.consoleModel;
+    }
+
+    /**
+     * @return the world interface of the game's state, or {@code null} before {@link #follow}
+     */
+    @Nullable WorldInterface findWorldInterface() {
+        return this.worldInterface;
+    }
+
+    /**
+     * @return the resolver of the cursor over the game, or {@code null} before {@link #follow}
+     */
+    @Nullable ScrCursorResolver findCursorResolver() {
+        return this.cursorResolver;
+    }
+
+    /**
+     * @return the stored views and the jumps to them, or {@code null} before {@link #follow}
+     */
+    @Nullable ViewJumps findViewJumps() {
+        return this.viewJumps;
+    }
+
+    /**
+     * @return the message history of the game
+     */
+    @NotNull ChatHistory getChatHistory() {
+        return this.chatHistory;
+    }
+
+    /**
+     * @return the shown texts of the game's chat lines, or {@code null} before {@link #follow}
+     */
+    @Nullable GameChatTexts findChatTexts() {
+        return this.chatTexts;
+    }
+
+    /**
+     * Opens the console view; its textures follow the palette of the map's tileset. If the view cannot be opened, the warnings say so. The view
+     * draws its message area again after a change of the game that was not presented ({@link ClientSession#setResyncListener}).
+     *
+     * @param tileset the tileset of the map
+     */
+    void open(int tileset) {
+        this.session.setResyncListener(this::redrawMessages);
+
+        try {
+            // The client data (text tables, sound table, portrait and panel tables) loaded at the client start: a game start reads only its
+            // map and tileset.
+            TextTables text = this.context.getTextTables(this.session.getLocale());
+
+            this.consoleView = new ConsoleView(this.context.getResources(),
+                                               this.context.getInterfaceRenderer(),
+                                               this.preparePluginPictures(),
+                                               this.context.getGameFonts(),
+                                               this.context.getCursor(),
+                                               text.getStatText(),
+                                               this.context.getTimers(),
+                                               this.client::getTime,
+                                               this.context.getSheetFrameRecords(),
+                                               this.context::getTilesetAssets,
+                                               this.context.getPlayerColorMode(),
+                                               this.context.getInputMethod());
+            this.consoleView.setGluText(text.getGluText());
+            this.consoleView.setTextLocale(this.session.getLocale());
+            this.consoleView.setHotkeyProfile(HotkeyProfile.selectForGame(this.options.getHotkeyProfile(), this.session.getGameFlags()),
+                                              this.options.getHotkeys());
+            this.consoleView.setSkin(this.options.getHdSkin());
+            this.consoleView.setControlText(text.getControl());
+            this.consoleView.setNetworkText(text.getNetwork());
+
+            // The sound names of sfx.json, for the sounds played by name in games and replays alike.
+            this.soundTable = this.context.getSoundTable();
+
+            try {
+                this.consoleView.setObserverProduction(this.context.getObserverProduction());
+            } catch (IOException | RuntimeException exception) {
+                this.warnings.show("Production panel unavailable: " + exception.getMessage());
+            }
+
+            try {
+                this.consoleView.setPortraitPlayer(
+                        new PortraitPlayer(this.context.getWork(), this.session.getResources(), this.context.getPortraitTables(),
+                                           VideoClipDecoder.of(this.client.getPlatform().getVideoDecoder()))
+                );
+            } catch (IOException | RuntimeException | LinkageError exception) {
+                this.warnings.show("Portraits unavailable: " + exception.getMessage());
+            }
+
+            this.consoleView.setHdVariant(this.options.getInterfaceSettings().isConsoleSplit()
+                                          ? HdConsoleLayout.Variant.WIDE
+                                          : HdConsoleLayout.Variant.CENTERED);
+            this.consoleView.loadTileset(tileset);
+        } catch (IOException | RuntimeException exception) {
+            this.close();
+            this.warnings.show("Console: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Builds the console model and the world interface if the session has another game state than theirs. The world interface of a live game
+     * sends its commands to the session; the commands of a replay's interface are reported and not executed.
+     *
+     * @return {@code true} if they were built, {@code false} if they are those of the session's state
+     */
+    boolean follow() {
+        ScrGameView state = this.session.getView();
+
+        if (this.consoleModel != null && this.consoleModel.getView() == state) {
+            return false;
+        }
+
+        // The camera jumps of keys and clicks leave the camera where it is while the game's plugins block them.
+        CameraControl jumpCamera = new LockableCameraControl(GameScreenCamera.ofPlayView(this.session.getCamera(), this.viewport),
+                                                             () -> state.isCameraInputBlocked(ScrCameraInput.HOTKEYS));
+
+        InterfaceLink link = this.session.getPresentation().getInterfaceLink();
+        ConsoleModel model = new ConsoleModel(state, this.session.getPresentation());
+        ViewJumps jumps = new ViewJumps(jumpCamera, new LocalViewAlertPosition(link.getLocalView()), CAMERA_SLOT_COUNT, VIEW_SNAP);
+
+        this.consoleModel = model;
+        this.viewJumps    = jumps;
+
+        if (!link.getLocalView().isAlertKnown()) {
+            jumps.startAlert();
+        }
+
+        // The game's plugins read and set the zoom of the shown game's camera.
+        link.setCameraZoom(new ClientCameraZoom(this.session.getCamera()));
+
+        ScrTextPresenter textPresenter = this.context.getTextPresenter();
+        Locale textTarget = GameLocaleUtils.toLocale(this.session.getLocale());
+        boolean live = this.session.isLive();
+        IntPredicate humanSenders = sender -> {
+            if (PlayerTable.isObserverSlot(sender)) {
+                return true;
+            }
+
+            Player player = sender >= 0 && sender < PlayerTable.PLAYER_SLOTS ? state.getPlayerTable().getPlayer(sender) : null;
+
+            return player != null && player.getType() == PlayerTypes.HUMAN;
+        };
+
+        state.setTextPresenter(textPresenter, textTarget);
+
+        if (live) {
+            this.chatHistory = new ChatHistory();
+        }
+
+        // The chat of the other human players and the whispers they and players outside the game send show as the presenter chooses, in
+        // the chat history and the message area alike.
+        GameChatTexts chatTexts = new GameChatTexts(textPresenter, textTarget, live ? ScrChatSurface.GAME : ScrChatSurface.REPLAY,
+                                                    humanSenders, live ? this.chatHistory : null);
+
+        link.getMessageLines().setChatListener(chatTexts);
+        this.chatTexts = chatTexts;
+
+        if (this.consoleView != null) {
+            this.consoleView.installMessageLines(model.getPresentation(), textPresenter, textTarget, chatTexts);
+        }
+
+        // The interface issues the command types of the running game; a game that has not started issues those of a dispatcher of its own.
+        CommandRegistry<ScrCommandType<?>> runningTypes = this.session.getCommandTypes();
+        CommandRegistry<ScrCommandType<?>> commandTypes = runningTypes != null ? runningTypes : new ReplayCommandExecutor().getCommandTypes();
+        CommandSink sink = live ? this.createLiveSink() : this.createReplaySink();
+        WorldInterface world = new WorldInterface(model, sink, commandTypes, live, this.client::getTime);
+
+        this.worldInterface = world;
+        this.cursorResolver = new ScrCursorResolver(world, this.pointer);
+
+        world.setViewJumps(jumps);
+        link.setLocalSelection(world);
+
+        if (live) {
+            this.session.setLocalInterfaceMode(world);
+            model.setOwnLocalSelection(this.session.getLocalPlayer());
+            world.setAltKey(() -> this.client.isKeyDown(Key.LEFT_ALT) || this.client.isKeyDown(Key.RIGHT_ALT));
+        } else {
+            // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
+            link.setSaveRequester(this.session.createReplaySaveRequester());
+            this.session.setLocalInterfaceMode(world);
+            this.connectReplayControls(world);
+        }
+
+        return true;
+    }
+
+    /**
+     * Creates the command sink of a live game: a command goes into the turn buffer of the session and executes at the next frame.
+     *
+     * @return the command sink
+     */
+    private @NotNull CommandSink createLiveSink() {
+        return new EncodedCommandSink((player, typeId, payload) -> {
+            if (!this.session.submitLocalCommand(player, typeId, payload)) {
+                LOGGER.debug("UI COMMAND: 0x" + Integer.toHexString(typeId) + " is not recorded in live play");
+            }
+        });
+    }
+
+    /**
+     * Creates the command sink of a replay: a command is logged and shown as a warning, and does not execute.
+     *
+     * @return the command sink
+     */
+    private @NotNull CommandSink createReplaySink() {
+        return new EncodedCommandSink((player, typeId, payload) -> {
+            StringBuilder bytes = new StringBuilder();
+
+            for (byte value : payload) {
+                bytes.append(String.format(Locale.ROOT, " %02X", Byte.toUnsignedInt(value)));
+            }
+
+            String message = String.format(Locale.ROOT, "UI command 0x%02X of player %d not executed during replay playback:%s",
+                                           typeId, player, bytes);
+
+            LOGGER.debug("UI COMMAND: " + message);
+            this.warnings.show(message);
+        });
+    }
+
+    /**
+     * Connects the replay controls of the console with the session, and the replay commands of the session with the playback.
+     *
+     * @param world the world interface whose commands control the replay
+     */
+    private void connectReplayControls(@NotNull WorldInterface world) {
+        world.getCommandInput().setReplayControls(new CommandInput.ReplayControls() {
+            /**
+             * Toggles replay playback.
+             */
+            @Override
+            public void playOrPause() {
+                GameInterface.this.session.playOrPauseReplay();
+            }
+
+            /**
+             * Decreases replay speed.
+             */
+            @Override
+            public void decreaseSpeed() {
+                GameInterface.this.session.decreaseReplaySpeed();
+            }
+
+            /**
+             * Increases replay speed.
+             */
+            @Override
+            public void increaseSpeed() {
+                GameInterface.this.session.increaseReplaySpeed();
+            }
+        });
+
+        this.session.setReplayPlaybackControl(new ReplayCommandExecutor.PlaybackControl() {
+            /**
+             * @return {@code true} if the viewer's playback is paused, {@code false} otherwise
+             */
+            @Override
+            public boolean isPlaybackPaused() {
+                return !GameInterface.this.playback.isPlaying();
+            }
+
+            /**
+             * Sets whether the viewer's playback is paused.
+             *
+             * @param paused whether playback pauses
+             */
+            @Override
+            public void setPlaybackPaused(boolean paused) {
+                GameInterface.this.playback.setPlaying(!paused && GameInterface.this.session.canStep());
+            }
+
+            /**
+             * Seeks the viewer's playback to a frame: a frame before the current one restores the game from a snapshot first, or restarts a
+             * replay whose game cannot snapshot.
+             *
+             * @param targetFrame the frame to reach, the replay's frame count at most
+             */
+            @Override
+            public void seekReplay(int targetFrame) {
+                GameInterface.this.playback.requestSeek(Integer.toUnsignedLong(targetFrame));
+            }
+        });
+    }
+
+    /**
+     * Returns the textures of the pictures of the game's plugins, created at the first call.
+     *
+     * @return the textures, which close with the interface
+     */
+    @NotNull PluginPictures preparePluginPictures() {
+        PluginPictures pictures = this.pluginPictures;
+
+        if (pictures == null) {
+            pictures            = new PluginPictures(this.context.getInterfaceRenderer(), this.context.getResources(), this.client.getUploads());
+            this.pluginPictures = pictures;
+        }
+
+        return pictures;
+    }
+
+    /**
+     * Draws the message area again from the line memory of the game's message lines after a change of the game that was not presented, a
+     * restore or a seek ({@link ClientSession#setResyncListener}).
+     */
+    private void redrawMessages() {
+        if (this.consoleView != null) {
+            this.consoleView.redrawMessages();
+        }
+    }
+
+    /**
+     * Formats a recipient or observer label and installs it for the opened chat mode.
+     *
+     * @param mode the opened chat mode
+     */
+    void showChatLabel(int mode) {
+        ConsoleView console = this.consoleView;
+
+        if (console == null) {
+            return;
+        }
+
+        try {
+            String label = null;
+
+            if (mode == ChatPrompt.MODE_RECIPIENT && this.session.isNetworkGame()) {
+                this.session.formatChatLabel(console.getChatRecipientFormat());
+                label = this.session.getChatLabel();
+            } else if (mode == ChatPrompt.MODE_OBSERVERS) {
+                TextTables text = this.context.getTextTables(this.session.getLocale());
+
+                label = text.getControl().get("textbox-6").replace("{name}", text.getGluText().get("lobbyScreen_observers"));
+            }
+
+            console.setChatLabel(mode, label);
+        } catch (IOException exception) {
+            this.warnings.show("Chat box: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Closes the console view and the textures of the plugins' pictures.
+     */
+    @Override
+    public void close() {
+        if (this.consoleView != null) {
+            this.consoleView.close();
+        }
+
+        if (this.pluginPictures != null) {
+            this.pluginPictures.close();
+        }
+
+        this.consoleView    = null;
+        this.pluginPictures = null;
+    }
+}

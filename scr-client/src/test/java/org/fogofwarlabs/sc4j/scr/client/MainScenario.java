@@ -1,0 +1,83 @@
+package org.fogofwarlabs.sc4j.scr.client;
+
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
+import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.jetbrains.annotations.NotNull;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+
+/**
+ * Creates {@link Main} instances on an offscreen engine client that runs a mod without content. The client never opens, so no installation is
+ * needed.
+ */
+final class MainScenario implements AutoCloseable {
+    private static final @NotNull String MANIFEST = """
+                                                    {"format": 1, "id": "empty", "name": {"en": "Empty"}, "version": "1.0.0", "engine": "%s",
+                                                     "entry": "org.example.EmptyMod"}
+                                                    """.formatted(EngineVersion.CURRENT);
+    private static final int FRAME_WIDTH = 640;
+    private static final int FRAME_HEIGHT = 480;
+
+    private static final class EmptyMod implements Mod {
+        @Override
+        public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    private final @NotNull ModHost host;
+    private final @NotNull SceneClient client;
+
+    /**
+     * Creates a {@link MainScenario} instance.
+     *
+     * @param directory the folder of the mod's files
+     * @throws Exception if the mod cannot be opened
+     */
+    MainScenario(@NotNull Path directory) throws Exception {
+        this.host   = TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new EmptyMod(), directory);
+        this.client = new SceneClient(this.host.getRun(), LaunchRequest.CLIENT, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
+                                      new AudioMixer(new SilentAudioDevice(() -> 0)));
+    }
+
+    /**
+     * @return the engine client
+     */
+    @NotNull SceneClient getClient() {
+        return this.client;
+    }
+
+    /**
+     * Creates a {@link Main} instance without an installation and a Beacon.Link.
+     *
+     * @param arguments the command line arguments of the options
+     * @return the created {@link Main} instance
+     * @throws SettingValuesException if an argument is no launch option or a value fails its option's checks
+     */
+    @NotNull Main createMain(@NotNull String @NotNull ... arguments) throws SettingValuesException {
+        return new Main(this.client, ClientLaunchScenario.createOptions(arguments), null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED, "");
+    }
+
+    @Override
+    public void close() {
+        this.client.close();
+        this.host.close();
+    }
+}

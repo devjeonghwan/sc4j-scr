@@ -353,7 +353,7 @@ final class ControlledLanGameTest {
         }
 
         private @NotNull ClientSession requireSession() {
-            return this.scenario.getMain().requireSession();
+            return this.scenario.getMain().games.requireSession();
         }
 
         private int getTick() {

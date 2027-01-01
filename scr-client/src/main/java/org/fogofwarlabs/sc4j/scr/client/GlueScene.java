@@ -71,7 +71,7 @@ final class GlueScene extends ScrClientScene {
     void runPass(long time) {
         Main main = this.getMain();
 
-        if (main.session != null) {
+        if (main.games.isLoaded()) {
             this.glue.enterGame();
 
             if (this.handOver(time)) {

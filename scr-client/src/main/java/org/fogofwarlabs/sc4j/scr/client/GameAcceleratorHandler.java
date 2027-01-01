@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
@@ -51,7 +52,7 @@ final class GameAcceleratorHandler {
      * @return popup mode while a game popup, the menus' popup over the game or a trigger pause is active, chat mode while the prompt is open, or play mode
      */
     @NotNull GameAccelerators.Mode getMode() {
-        ClientSession session = this.main.session;
+        ClientSession session = this.main.games.findSession();
 
         if (this.main.isGamePopupOpen() || this.main.isGluePopupOverGame() || session != null && session.isTriggerPaused()) {
             return GameAccelerators.Mode.POPUP;
@@ -70,7 +71,7 @@ final class GameAcceleratorHandler {
      * @return {@code true} if the triggers pause the game and nothing else takes the keys, {@code false} otherwise
      */
     boolean isTriggerPauseOnly() {
-        ClientSession session = this.main.session;
+        ClientSession session = this.main.games.findSession();
 
         return session != null && session.isTriggerPaused() && !this.main.isGamePopupOpen() && !this.main.isGluePopupOverGame() &&
                !this.main.gameClientState.getChatPrompt().isOpen();
@@ -111,7 +112,7 @@ final class GameAcceleratorHandler {
      */
     boolean isInterfaceAccelerator(@NotNull Key key, int modifiers) {
         GameAccelerators.Entry entry = GameAccelerators.find(GameAccelerators.Mode.PLAY, key, modifiers, false);
-        ClientSession session = this.main.session;
+        ClientSession session = this.main.games.findSession();
 
         return entry != null && !GameAccelerators.isGameAction(resolvePlayAction(entry.getId(), session != null && session.isNetworkGame()));
     }
@@ -138,7 +139,7 @@ final class GameAcceleratorHandler {
      * @param id the accelerator ID
      */
     private void runPlay(int id) {
-        ClientSession session = this.main.session;
+        ClientSession session = this.main.games.findSession();
 
         if (session == null) {
             return;
@@ -218,6 +219,8 @@ final class GameAcceleratorHandler {
      * @param multiplayer whether the session is a network game
      */
     private void runInGame(@NotNull ClientSession session, int id, boolean multiplayer) {
+        WorldInterface world = this.main.games.findWorldInterface();
+
         if (GameAccelerators.isInGroupRange(id, GameAccelerators.GROUP_ADD)) {
             this.pressControlGroupKey(GameAccelerators.getGroupDigit(id, GameAccelerators.GROUP_ADD), false, true, false);
 
@@ -250,23 +253,23 @@ final class GameAcceleratorHandler {
 
         switch (id) {
             case GameAccelerators.CENTER_ON_UNIT -> {
-                if (this.main.worldInterface != null) {
-                    this.main.worldInterface.centerOnActiveUnit();
+                if (world != null) {
+                    world.centerOnActiveUnit();
                 }
             }
             // Live speed changes work only outside network games; replay keys press the viewer's Speed Up and Slow Down.
             case GameAccelerators.INCREASE_SPEED -> {
                 if (!session.isLive()) {
                     session.increaseReplaySpeed();
-                } else if (!multiplayer && session.getGameSpeed() < GameSpeed.FASTEST && this.main.worldInterface != null) {
-                    this.main.worldInterface.submitGameSpeed(session.getGameSpeed() + 1);
+                } else if (!multiplayer && session.getGameSpeed() < GameSpeed.FASTEST && world != null) {
+                    world.submitGameSpeed(session.getGameSpeed() + 1);
                 }
             }
             case GameAccelerators.DECREASE_SPEED -> {
                 if (!session.isLive()) {
                     session.decreaseReplaySpeed();
-                } else if (!multiplayer && session.getGameSpeed() != SLOWEST_SPEED && this.main.worldInterface != null) {
-                    this.main.worldInterface.submitGameSpeed(session.getGameSpeed() - 1);
+                } else if (!multiplayer && session.getGameSpeed() != SLOWEST_SPEED && world != null) {
+                    world.submitGameSpeed(session.getGameSpeed() - 1);
                 }
             }
             default -> {
@@ -283,8 +286,10 @@ final class GameAcceleratorHandler {
      * @param alt     whether the camera centers on the group
      */
     private void pressControlGroupKey(int digit, boolean control, boolean shift, boolean alt) {
-        if (this.main.isConsoleShown() && this.main.worldInterface != null) {
-            CommandInput.Result result = this.main.worldInterface.handleControlGroupKey(digit, control, shift, alt, this.main.getSceneTime());
+        WorldInterface world = this.main.games.findWorldInterface();
+
+        if (this.main.games.isConsoleShown() && world != null) {
+            CommandInput.Result result = world.handleControlGroupKey(digit, control, shift, alt, this.main.getSceneClient().getTime());
 
             LOGGER.debug("UI CONTROL GROUP: " + result);
         }

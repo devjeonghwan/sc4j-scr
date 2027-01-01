@@ -99,6 +99,7 @@ public final class ReplayPlayback {
         throw Exceptions.newIllegalArgumentException("Unsupported playback speed: {0} (use x1/4, x1/2, x1, x2, x4, x8, x16 or max).", value);
     }
 
+    private boolean playing;
     private int speedIndex;
 
     /**
@@ -110,17 +111,32 @@ public final class ReplayPlayback {
     private boolean seekStartPending;
 
     /**
-     * Creates a {@link ReplayPlayback} instance without a pacer and without a pending seek.
+     * Creates a {@link ReplayPlayback} instance that is paused, without a pacer and without a pending seek.
      *
      * @param speedIndex the initial speed index from {@link #parseSpeed(String)}
      */
     ReplayPlayback(int speedIndex) {
+        this.playing    = false;
         this.speedIndex = Math.clamp(speedIndex, 0, SPEEDS.length - 1);
 
         this.pacer = null;
 
         this.seekTarget       = NO_PENDING_SEEK_TARGET;
         this.seekStartPending = false;
+    }
+
+    /**
+     * @return {@code true} if the frames of the game run, {@code false} if the playback is paused
+     */
+    boolean isPlaying() {
+        return this.playing;
+    }
+
+    /**
+     * @param playing {@code true} to run the frames of the game, {@code false} to pause the playback
+     */
+    void setPlaying(boolean playing) {
+        this.playing = playing;
     }
 
     /**

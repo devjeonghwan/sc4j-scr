@@ -68,14 +68,14 @@ final class ClientGameListenerTest {
     private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario, @NotNull List<@NotNull ClientSession> previous) throws IOException {
         Main main = scenario.getMain();
 
-        scenario.runFrames(() -> main.session != null && !previous.contains(main.session) && main.isConsoleShown());
+        scenario.runFrames(() -> main.games.isLoaded() && !previous.contains(main.games.findSession()) && main.games.isConsoleShown());
 
         if (main.isSinglePlayerPaused()) {
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, 0));
         }
 
-        return main.requireSession();
+        return main.games.requireSession();
     }
 
     @Test
@@ -96,7 +96,7 @@ final class ClientGameListenerTest {
             Assertions.assertTrue(first.isClosed());
 
             scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
-            scenario.runFrames(() -> scenario.getMain().session == null);
+            scenario.runFrames(() -> !scenario.getMain().games.isLoaded());
 
             Assertions.assertTrue(second.isClosed());
         }
