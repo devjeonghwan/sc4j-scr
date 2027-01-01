@@ -60,7 +60,7 @@ final class LocalInputTest {
             Assertions.assertEquals(0, state.getMouseButtons());
             Assertions.assertEquals(0, keys.getState(virtualKey));
 
-            main.applyInterfaceWrite(WRITTEN_BUTTONS, ChatPrompt.MODE_OBSERVERS, state.getGluePalette(), state.getDisplayedButtonSet());
+            main.localInput.applyInterfaceWrite(WRITTEN_BUTTONS, ChatPrompt.MODE_OBSERVERS, state.getGluePalette(), state.getDisplayedButtonSet());
             main.localInput.supplyView();
 
             Assertions.assertEquals(WRITTEN_BUTTONS, state.getMouseButtons(), "the written buttons replace the recorded ones");

@@ -563,13 +563,13 @@ final class ControlledLanGameTest {
         Main client = host.scenario.getMain();
         OutcomeDialogs outcomes = client.games.requireOutcomes();
 
-        client.presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
+        client.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
 
         Assertions.assertTrue(outcomes.isOpen());
         Assertions.assertTrue(outcomes.press(OutcomeBox.SECOND_BUTTON));
         Assertions.assertFalse(outcomes.isOpen());
 
-        client.presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
+        client.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
 
         Assertions.assertFalse(outcomes.isOpen(), "the player already chose to continue");
 

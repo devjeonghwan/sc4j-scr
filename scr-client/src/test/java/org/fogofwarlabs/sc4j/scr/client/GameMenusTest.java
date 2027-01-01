@@ -45,7 +45,7 @@ final class GameMenusTest {
             Assertions.assertFalse(client.dialogs.isOpen());
 
             menus.openPage(GameMenu.Page.HELP);
-            client.presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            client.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             Assertions.assertFalse(menus.isOpen(), "the outcome box closes the menu");
             Assertions.assertSame(client.games.requireOutcomes().findDialog(), menus.findPopup());
@@ -69,7 +69,7 @@ final class GameMenusTest {
 
             menus.openPage(GameMenu.Page.GAME);
 
-            Assertions.assertTrue(client.resetSession());
+            Assertions.assertTrue(client.commandTarget.restart());
 
             scenario.runFrames(RESTARTED_FRAMES);
 

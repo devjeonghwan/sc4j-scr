@@ -192,7 +192,7 @@ final class ControlledGameEndTest {
             ClientSession session = scenario.getMain().games.requireSession();
 
             scenario.advance(ADVANCE_TICKS);
-            scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scenario.getMain().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, requireEnd(scenario).getReason());
             Assertions.assertEquals(SimulationEnd.ofOutcome(PlayerOutcome.DEFEAT).getDetails(), requireEnd(scenario).getDetails());

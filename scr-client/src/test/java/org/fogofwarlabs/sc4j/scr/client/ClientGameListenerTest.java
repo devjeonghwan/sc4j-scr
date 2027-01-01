@@ -95,7 +95,7 @@ final class ClientGameListenerTest {
 
             Assertions.assertTrue(first.isClosed());
 
-            scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scenario.getMain().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
             scenario.runFrames(() -> !scenario.getMain().games.isLoaded());
 
             Assertions.assertTrue(second.isClosed());

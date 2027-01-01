@@ -316,7 +316,7 @@ final class ControlledScriptTest {
     void the_memory_of_the_last_game_can_be_read_in_the_menus(@TempDir @NotNull Path directory) throws Exception {
         this.startGame(directory);
 
-        this.scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+        this.scenario.getMain().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
         this.scenario.getControl().resume();
         this.scenario.runFrames(() -> !this.scenario.getMain().games.isLoaded());
 

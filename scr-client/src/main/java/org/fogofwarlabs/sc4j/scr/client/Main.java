@@ -23,31 +23,27 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
-import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.debug.CommandFeed;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
-import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.MessageAreaUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
-import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.session.*;
+import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
+import org.fogofwarlabs.sc4j.scr.game.session.DesyncReport;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
@@ -64,57 +60,24 @@ import java.io.IOException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntUnaryOperator;
 
 /**
  * Runs the SC:R client: its menus, rendering resources, game sessions and replay controls. It presents the presentation effects of the running
  * game's frames as the game's presentation sink ({@link ClientSession#setPresentationSink}).
  */
-public final class Main implements PresentationSink {
+public final class Main {
     private static final @NotNull Logger LOGGER = Logger.of(Main.class);
-
-    /**
-     * The unsupported-region failure message key.
-     */
-    private static final @NotNull String EUD_UNSUPPORTED_TEXT = "strERROR_NOT_SUPPORTED_EUD_MAP";
-    /**
-     * The fully unsupported-region failure message key.
-     */
-    private static final @NotNull String EUD_UNSUPPORTED_AT_ALL_TEXT = "strERROR_NOT_SUPPORTED_AT_ALL_EUD_MAP";
-    /**
-     * The second-string format of a region failure box.
-     */
-    private static final @NotNull String EUD_ERROR_FORMAT = "EUD ERROR: 0x%08X";
 
     /**
      * The default turns in transit for new and saved LAN games.
      */
     private static final int DEFAULT_NETWORK_TURNS_IN_TRANSIT = 3;
 
-    private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
-
-    /**
-     * What a due frame of the playback did ({@link #runDueFrame}): it ran and playback goes on, a network game waits for a player's turn, or the
-     * playback stops.
-     */
-    private static final int FRAME_RAN = 0;
-    private static final int FRAME_WAITING = 1;
-    private static final int FRAME_STOPPED = 2;
-
     /**
      * Milliseconds in one game-clock or host-clock second.
      */
     private static final int MILLISECONDS_PER_SECOND = 1000;
-
-    /**
-     * The longest elapsed time in milliseconds one pass measures from the scene time; a longer pause between passes counts as this.
-     */
-    private static final long MAXIMUM_PASS_MILLISECONDS = 100;
-    /**
-     * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
-     */
-    private static final int MAXIMUM_INTERFACE_TICKS = 4;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
 
@@ -392,13 +355,6 @@ public final class Main implements PresentationSink {
     final @NotNull ReplayPlayback playback;
 
     /**
-     * The scene time of the previous pass in milliseconds, which the next pass measures its elapsed time from, and whether a game load or a
-     * loading step of the last pass ran after its scene time was taken, so the next pass measures from its own scene time.
-     */
-    private long previousPassTime;
-    private boolean passClockStale;
-
-    /**
      * The game that waits for its load and the request of the played one.
      */
     final @NotNull GameRequests requests;
@@ -411,26 +367,10 @@ public final class Main implements PresentationSink {
      */
     private final TickWatch.@NotNull Listener stallListener;
 
-    private @Nullable String liveStopMessage;
-
-    /**
-     * Whether the session ends once the open fatal notice closes: a network game that a simulation failure stopped (it left already), or a game
-     * that an EUD failure ended.
-     */
-    private boolean sessionEndsWithNotice;
-
-    private boolean automaticPlaybackStarted;
     /**
      * The run's build identity, which the desync dumps of network games name.
      */
     private final @NotNull String build;
-
-    /**
-     * The interface scroll ticks this pass runs, and whether a game started during the blocking load of the last pass, which stamped its
-     * interface clock at the scene time from before the load ({@link ClientSession#stampInterfaceClock}).
-     */
-    private int interfaceTicksDue;
-    private boolean interfaceClockStale;
 
     final @NotNull UnitInspection inspection;
     private final @NotNull InterfaceCapture capture;
@@ -466,11 +406,6 @@ public final class Main implements PresentationSink {
      */
     final @NotNull ClientStage clientStage;
     /**
-     * The game speed option last applied to a running single-player game ({@link #applyGameSpeedOption()}).
-     */
-    private int appliedGameSpeedOption;
-
-    /**
      * The layer of the world pass that draws the map placements of a preview.
      */
     private final @NotNull PlacementPreviewLayer placementLayer;
@@ -485,11 +420,13 @@ public final class Main implements PresentationSink {
     final @NotNull ClientFrame frame;
 
     /**
-     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}).
+     * The time of the client's passes.
      */
-    private int pacedFrames;
-    private int pacedResult;
+    final @NotNull PassClock passClock;
     private final @NotNull RunPacing runPacing;
+    private final @NotNull EndNotice endNotice;
+    private final @NotNull ReplaySeek seek;
+    private final @NotNull SessionPlayback sessionPlayback;
 
     final @NotNull DeveloperHud developerHud;
     final @NotNull ClientCommands commands;
@@ -552,20 +489,9 @@ public final class Main implements PresentationSink {
         this.requests      = new GameRequests(sceneClient, options);
         this.replayWriter  = new LiveReplayWriter(options);
         this.stallListener = new StallListener();
-
-        this.previousPassTime = 0;
-        this.passClockStale   = false;
-
-        this.liveStopMessage = null;
-
-        this.sessionEndsWithNotice = false;
-
-        this.automaticPlaybackStarted = false;
-
-        this.build = build;
-
-        this.interfaceTicksDue   = 0;
-        this.interfaceClockStale = false;
+        this.build         = build;
+        this.passClock     = new PassClock(sceneClient, this.games);
+        this.runPacing     = new RunPacing(options, sceneClient);
 
         this.glueState     = new GlueState(options, this.games, this.contexts, this.warnings, this.graphics);
         this.stagedLatency = new StagedLatency(this.games, this.glueState);
@@ -590,28 +516,22 @@ public final class Main implements PresentationSink {
         this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, this.requests, this.exit);
 
         GameViewport viewport = this.geometry.getViewport();
-        MouseCamera mouseCamera = new MouseCamera(this.games, this.geometry, this.windowPointer, this.capture);
-
-        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, mouseCamera, this.requests,
-                                                     this::resetSession);
-
-        this.screens     = new GameScreenFactory(sceneClient, options, this.games, this.contexts, this.geometry, this.windowPointer, this.cursor,
-                                                 this.dialogs, this.chatPrompt, this.capture, this.commandTarget);
-        this.gamePointer = new GamePointer(sceneClient, this.games, this.windowPointer, viewport, this.screens.getCameraDriver());
-
-        this.appliedGameSpeedOption = options.getGameSpeed();
-
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
-
-        this.runPacing = new RunPacing(options, sceneClient);
-
         StatusOverlay statusOverlay = new StatusOverlay();
 
         this.developerHud = new DeveloperHud(options, this.games, this.playback, this.inspection, this.warnings, this.contexts,
                                              this.graphics.getSkin(), viewport, this.windowPointer, statusOverlay);
-        this.commands     = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
-                                               this.commandTarget);
+        this.seek         = new ReplaySeek(this.games, this.geometry, this.graphics, this.playback, this.inspection, this.developerHud);
+
+        MouseCamera mouseCamera = new MouseCamera(this.games, this.geometry, this.windowPointer, this.capture);
+
+        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, mouseCamera, this.requests,
+                                                     this.seek);
+
+        this.screens     = new GameScreenFactory(sceneClient, options, this.games, this.contexts, this.geometry, this.windowPointer, this.cursor,
+                                                 this.dialogs, this.chatPrompt, this.capture, this.commandTarget);
+        this.gamePointer = new GamePointer(sceneClient, this.games, this.windowPointer, viewport, this.screens.getCameraDriver());
+        this.commands    = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
+                                              this.commandTarget);
 
         PendingInput pendingInput = new PendingInput(sceneClient, this.windowPointer);
 
@@ -640,6 +560,10 @@ public final class Main implements PresentationSink {
         this.frame          = new ClientFrame(sceneClient, options, this.loading, this.games, this.contexts, this.warnings, this.graphics,
                                               this.geometry, worldPass, this.consolePainter, this.glueState, this.developerHud, statusOverlay,
                                               this.clientProfile);
+
+        this.endNotice       = new EndNotice(this.games, this.contexts, this.glueState);
+        this.sessionPlayback = new SessionPlayback(options, this.games, this.clientStage, this.playback, this.seek, this.localInput, this.glueState,
+                                                   this.dialogs, this.requests, this.exit, this.endNotice, this.replayWriter);
     }
 
     /**
@@ -758,7 +682,7 @@ public final class Main implements PresentationSink {
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription() + ", video memory " +
                      (videoMemory >> HdImageSet.MEBIBYTE_SHIFT) + " MiB");
 
-        this.previousPassTime = client.getTime();
+        this.passClock.finish(client.getTime());
     }
 
     /**
@@ -771,15 +695,10 @@ public final class Main implements PresentationSink {
     void beginPass(long time) {
         this.clientProfile.follow(this.games.findSession());
 
-        this.restartStaleClocks(time);
-
-        this.interfaceTicksDue = !this.games.isLoaded()
-                                 ? 0
-                                 : this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
-                                       .advanceInterfaceTicks((int) this.sceneClient.getTime(), MAXIMUM_INTERFACE_TICKS);
+        this.passClock.begin(time);
 
         this.display.update();
-        this.applyGameSpeedOption();
+        this.sessionPlayback.applyGameSpeedOption();
 
         this.geometry.update();
         // The screen geometry of this pass, before input reads it (edge scroll, minimap, camera jumps).
@@ -787,26 +706,6 @@ public final class Main implements PresentationSink {
 
         this.display.applyGamma();
         this.graphics.applySettings();
-    }
-
-    /**
-     * Restarts the clocks that a game load or a loading step marked as stale: the pass clock, and the interface clock of a loaded game.
-     *
-     * @param time the scene time in milliseconds
-     */
-    private void restartStaleClocks(long time) {
-        ClientSession started = this.games.findSession();
-
-        if (this.interfaceClockStale && started != null && started.isPlaybackRequested()) {
-            started.stampInterfaceClock();
-        }
-
-        if (this.passClockStale) {
-            this.previousPassTime = time;
-        }
-
-        this.interfaceClockStale = false;
-        this.passClockStale      = false;
     }
 
     /**
@@ -828,8 +727,7 @@ public final class Main implements PresentationSink {
 
         boolean loaded = this.loadReplay(game);
 
-        this.interfaceClockStale = true;
-        this.passClockStale      = true;
+        this.passClock.markLoaded();
 
         if (this.options.getSeekFrame() >= 0 && this.games.isLoaded() && this.games.requireSession().isPlaybackRequested()) {
             this.playback.requestSeek(this.options.getSeekFrame());
@@ -837,7 +735,7 @@ public final class Main implements PresentationSink {
 
         if (this.options.isPlayRequested() && this.games.isLoaded() && this.games.requireSession().canStep()) {
             this.playback.setPlaying(true);
-            this.automaticPlaybackStarted = true;
+            this.runPacing.markPlaybackStarted();
         }
 
         if (loaded) {
@@ -846,16 +744,14 @@ public final class Main implements PresentationSink {
             this.clientStage.load(this.games.requireSession());
 
             if (this.sceneClient.isTimeHeld()) {
-                this.interfaceTicksDue = 0;
-
-                this.restartStaleClocks(this.sceneClient.getTime());
+                this.passClock.restartHeld();
             }
         }
     }
 
     /**
      * Runs the client's steps of a pass without loading: the session pass of a running game ({@link #updateInput}: its camera, screen parts
-     * and playback), the sound and the pointer speed, for the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}.
+     * and playback), the sound and the pointer speed, for the scene time since the previous pass ({@link PassClock#measure}).
      * A pass whose frame is not drawn (a live game under its draw throttle before the next client frame, a graphics load the pass started) skips
      * the frame ({@link SceneClient#skipFrame}): the engine client neither draws nor presents it and runs the next frame at once.
      *
@@ -863,13 +759,11 @@ public final class Main implements PresentationSink {
      * @return {@code true} if the engine client draws the frame of the pass, {@code false} if the pass skipped it or the window has no framebuffer
      */
     boolean updateClient(long time) {
-        long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
-
-        this.updateInput(elapsed);
+        this.updateInput(this.passClock.measure(time));
         this.sound.update();
         this.cursor.updateSpeed();
 
-        this.previousPassTime = time;
+        this.passClock.finish(time);
 
         if (!this.geometry.hasFramebuffer()) {
             return false;
@@ -903,8 +797,7 @@ public final class Main implements PresentationSink {
         shown.drawFrame();
         this.frame.complete();
 
-        return this.automaticPlaybackStarted && !this.playback.isPlaying() && this.playback.getSeekTarget() < 0 &&
-               this.runPacing.isEndingWithPlayback();
+        return this.runPacing.isEndingWithPlayback() && !this.playback.isPlaying() && this.playback.getSeekTarget() < 0;
     }
 
     /**
@@ -915,7 +808,7 @@ public final class Main implements PresentationSink {
 
         ClientSession finished = this.games.findSession();
 
-        if (this.automaticPlaybackStarted && finished != null) {
+        if (this.runPacing.isPlaybackStarted() && finished != null) {
             if (finished.isFinished() || finished.getFailureBoundary() != null) {
                 LOGGER.info("PLAYBACK END: completed frame " + finished.getLastCompletedFrame() + ", status " + finished.getStatus());
             } else {
@@ -1073,6 +966,7 @@ public final class Main implements PresentationSink {
         double elapsedSeconds = elapsedMilliseconds / (double) MILLISECONDS_PER_SECOND;
         ClientCamera camera = this.games.requireSession().getCamera();
         GameScreen screen = GameScene.findScreen(this.sceneClient);
+        int interfaceTicks = this.passClock.getInterfaceTicks();
 
         // The client's animated zoom (wheel zoom, /zoom) advances on the scene time before the scroll reads the camera.
         camera.advanceZoom(elapsedSeconds);
@@ -1083,12 +977,12 @@ public final class Main implements PresentationSink {
         // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer,
         // and cycle the display palette. Without a game screen the camera does not scroll.
         if (screen != null) {
-            screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
+            screen.updateParts(elapsedMilliseconds, interfaceTicks);
         }
 
-        if (this.interfaceTicksDue > 0) {
+        if (interfaceTicks > 0) {
             LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
-                               " ticks " + this.interfaceTicksDue +
+                               " ticks " + interfaceTicks +
                                " edge " + this.screens.getCameraDriver().getScrollEdgeX() + "," +
                                this.screens.getCameraDriver().getScrollEdgeY() +
                                " pointer " + this.windowPointer.getX() + "," + this.windowPointer.getY() +
@@ -1096,7 +990,7 @@ public final class Main implements PresentationSink {
                                " view " + this.geometry.getViewWidth() + "x" + this.geometry.getViewHeight());
         }
 
-        this.advancePlayback(elapsedMilliseconds);
+        this.sessionPlayback.advance(elapsedMilliseconds);
 
         this.clientStage.checkEnd();
 
@@ -1115,336 +1009,6 @@ public final class Main implements PresentationSink {
                 this.consolePainter.prepareInterface();
             }
         }
-    }
-
-    private void advancePlayback(long elapsedMilliseconds) {
-        // A session game's network game answers the other machines between the frames, also after the local leave. The network session, which this
-        // call creates, is shown before its first tick.
-        this.games.requireSession().updateNetworkGame();
-        this.clientStage.update();
-
-        if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
-            // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
-            this.sessionEndsWithNotice = false;
-            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
-
-            return;
-        }
-
-        ScrTriggerContext triggers = this.games.requireSession().getView().getTriggerContext();
-
-        if (this.games.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.sessionEndsWithNotice && triggers != null) {
-            // A step that did not present its trigger events (a seek, a preview step) ended the game: its notice shows now.
-            this.showEudFailureNotice(false, ~triggers.getEudFailureAddress());
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.RESTART && this.games.requireSession().isLive()) {
-            this.exit.restart();
-
-            return;
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.RESTART) {
-            // A Restart Game command ended the replay: its scenario reload from the replay file fails, so the main menu shows the
-            // scenario load error.
-            this.exit.returnToMenus(GlueResume.createAfterFatalNotice(this.requests.findPlayed()));
-            this.glueState.showReplayLoadError();
-
-            return;
-        }
-
-        if (this.games.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
-            // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
-            // the disconnected box leads to the score screen.
-            this.games.requireOutcomes().openDisconnected();
-            this.playback.resetClock();
-
-            return;
-        }
-
-        this.localInput.supplyKeyStates();
-
-        GameInterface shown = this.games.findInterface();
-
-        if (shown != null) {
-            shown.pollHotkeyPress();
-        }
-
-        this.games.requirePresenter().update();
-
-        this.playback.setPacer(this.games.requireSession().getPacer());
-
-        long seekTarget = this.playback.getSeekTarget();
-
-        if (seekTarget >= 0) {
-            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restored snapshot.
-            if (this.playback.takeSeekStart()) {
-                try {
-                    this.startSeek(seekTarget);
-                } catch (IOException | RuntimeException exception) {
-                    this.developerHud.showError("Seek restart failed: " + exception.getMessage());
-                    this.games.requireSession().cancelSeek();
-                    this.playback.finishSeek();
-
-                    return;
-                }
-            }
-
-            this.games.requireSession().updateSeek();
-
-            if (!this.games.requireSession().isSeeking()) {
-                this.playback.finishSeek();
-            }
-
-            return;
-        }
-
-        if (!this.games.requireSession().isLive()) {
-            this.games.requireSession().setReplayPaused(!this.playback.isPlaying());
-        }
-
-        boolean replayPopupOpen = !this.games.requireSession().isLive() && (this.games.isPopupOpen() || this.glueState.isPopupOverGame());
-
-        if (!this.playback.isPlaying() && !this.games.requireSession().isLive() && !replayPopupOpen) {
-            this.runPausedReplayLoops(elapsedMilliseconds);
-
-            return;
-        }
-
-        if (!this.playback.isPlaying() || this.dialogs.isSinglePlayerPaused() || replayPopupOpen) {
-            this.playback.resetClock();
-
-            return;
-        }
-
-        this.games.requirePresenter().receiveChat();
-
-        boolean live = this.games.requireSession().isLive();
-        boolean unlimited = this.playback.isUnlimited();
-        long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
-
-        // A held game takes no turns, so its time does not count as waiting for the other players.
-        if (live && this.playback.isHeld()) {
-            this.games.requireSession().endWait();
-        }
-
-        if (live && this.games.requireSession().isSessionGame()) {
-            this.runSessionFrames(elapsedMilliseconds, unlimited, deadline);
-        } else if (!this.playback.hasPacer()) {
-            this.stopGameWithoutPacer();
-        } else if (unlimited) {
-            this.runUnpacedFrames(false, deadline);
-        } else if (live) {
-            this.runLiveFrames(elapsedMilliseconds, deadline);
-        } else {
-            this.runPacedFrames(elapsedMilliseconds, deadline);
-        }
-    }
-
-    /**
-     * Runs the frames of a session game due through its network game's pacer ({@link ClientSession#runSessionFrames}), each with its
-     * presentation ({@link #runPacedFrame}), silent while unpaced. A frame that waits for a player's turn keeps its time, so the game catches up
-     * once the turn arrived.
-     *
-     * @param elapsedMilliseconds the scene time since the previous pass
-     * @param unpaced             whether the frames run without host-clock pacing (the unlimited playback speed)
-     * @param deadline            the host time in nanoseconds when the playback budget is spent
-     */
-    private void runSessionFrames(long elapsedMilliseconds, boolean unpaced, long deadline) {
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
-
-        this.games.requireSession().runSessionFrames(elapsedMilliseconds, unpaced, () -> this.runPacedFrame(!unpaced, deadline));
-    }
-
-    /**
-     * Ends the playback of a game without a replay player, whose start or restart failed: its step runs no frame, stops the playback and
-     * shows why ({@link #runDueFrame}).
-     *
-     * @throws IllegalStateException if the game can still step: a running game always has the pacer of its replay player
-     */
-    private void stopGameWithoutPacer() {
-        if (this.games.requireSession().canStep()) {
-            throw Exceptions.newIllegalStateException("The running game has no pacer.");
-        }
-
-        this.runDueFrame(true);
-    }
-
-    /**
-     * Runs the frames of replay playback due at the playback speed through the pacer of the replay player ({@link ReplayPlayback#runDueFrames}),
-     * each with its presentation ({@link #runPacedFrame}), until the pacer has run the due frames, a frame cannot run or the playback budget is
-     * spent (after at least one frame).
-     *
-     * @param elapsedMilliseconds the scene time since the previous pass
-     * @param deadline            the host time in nanoseconds when the playback budget is spent
-     */
-    private void runPacedFrames(long elapsedMilliseconds, long deadline) {
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
-
-        this.playback.runDueFrames(elapsedMilliseconds, this.games.requireSession().getFrameDuration(), () -> this.runPacedFrame(true, deadline));
-
-        if (this.pacedResult == FRAME_WAITING) {
-            this.playback.resetClock();
-        }
-    }
-
-    /**
-     * Runs the frames of a live game due by its native frame schedule through the pacer of the game's replay player
-     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}); a session game runs the same schedule through its
-     * network game ({@link #runSessionFrames}). A frame that waits for a player's turn keeps the time of itself and of the later due frames, so the
-     * game catches up once the turn arrived; a spent playback budget keeps the time of the frames it did not run.
-     *
-     * @param elapsedMilliseconds the scene time since the previous pass
-     * @param deadline            the host time in nanoseconds when the playback budget is spent
-     */
-    private void runLiveFrames(long elapsedMilliseconds, long deadline) {
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
-
-        this.playback.runLiveFrames(elapsedMilliseconds, this.games.requireSession().getLivePacing(), () -> this.runPacedFrame(true, deadline));
-    }
-
-    /**
-     * Runs frames without host-clock pacing (the unlimited playback speed) through the pacer of the game's replay player
-     * ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the playback
-     * budget is spent (after at least one frame).
-     *
-     * @param audible  whether the frames' sound events are played
-     * @param deadline the host time in nanoseconds when the playback budget is spent
-     */
-    private void runUnpacedFrames(boolean audible, long deadline) {
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
-
-        this.playback.runUnpacedFrames(() -> this.runPacedFrame(audible, deadline));
-
-        if (this.pacedResult == FRAME_WAITING) {
-            this.playback.resetClock();
-        }
-    }
-
-    /**
-     * Runs one frame of a paced pass ({@link #runDueFrame}) unless the playback budget is spent after the pass's first frame.
-     *
-     * @param audible  whether the frame's sound events are played
-     * @param deadline the host time in nanoseconds when the playback budget is spent
-     * @return {@code true} if the frame ran and the pass goes on, {@code false} if the pass stops
-     */
-    private boolean runPacedFrame(boolean audible, long deadline) {
-        if (this.pacedFrames > 0 && System.nanoTime() >= deadline) {
-            return false;
-        }
-
-        this.pacedFrames++;
-        this.pacedResult = this.runDueFrame(audible);
-
-        return this.pacedResult == FRAME_RAN;
-    }
-
-    /**
-     * Runs one due frame of the session ({@link ClientSession#stepFrame}), whose step presents the loop it ran through this presentation sink,
-     * then presents a live game's saved game commands; a staged saved-game load stops the running pass. A frame that ends or stops the playback
-     * shows why (the replay's victory box, the stop message of a live game).
-     *
-     * @param audible whether the frame's sound events are played
-     * @return what the frame did: {@link #FRAME_RAN}, {@link #FRAME_WAITING} or {@link #FRAME_STOPPED}
-     */
-    private int runDueFrame(boolean audible) {
-        ClientSession current = this.games.requireSession();
-        ClientContext client = this.contexts.find();
-
-        // A network game goes on under the victory or defeat box: the turns keep flowing until the player leaves (the session's close sends the
-        // Storm leave).
-        if (current.isLive() && current.getLiveOutcome() != 0 && !current.isNetworkGame()) {
-            this.playback.setPlaying(false);
-
-            return FRAME_STOPPED;
-        }
-
-        this.localInput.supplyView();
-
-        boolean stepped = current.stepFrame(audible);
-
-        if (current.isLive() && this.exit.loadRequestedSave()) {
-            return FRAME_STOPPED;
-        }
-
-        if (!stepped && current.isWaitingForTurns()) {
-            // A network game waits for a player's turn: no frame ran; retry on the next update.
-            return FRAME_WAITING;
-        }
-
-        if (!stepped) {
-            this.playback.setPlaying(false);
-            this.playback.resetClock();
-
-            if (current.isLive() && current.getEnd() == GameEnd.RESTART) {
-                this.clientStage.leave();
-            }
-
-            if (!current.isLive() && current.isFinished()) {
-                this.games.requireOutcomes().openReplayFinished();
-            }
-
-            if (current.isLive() && current.getLiveOutcome() == 0 && !current.isEnded()) {
-                // The simulation stopped (for example an unimplemented trigger): the game shows why.
-                String boundary = current.getFailureBoundary();
-
-                this.liveStopMessage = "Game stopped: " + (boundary != null ? boundary : current.getStatus());
-                LOGGER.info("LIVE STOPPED: " + this.liveStopMessage);
-                // The game ends here: its replay holds every command executed up to the stop, as at a normal end.
-                this.replayWriter.saveAtEnd(current);
-
-                if (current.isNetworkGame()) {
-                    current.leaveNetwork();
-                    this.sessionEndsWithNotice = true;
-
-                    if (client != null && this.glueState.openOverGame()) {
-                        this.glueState.showFatal(this.liveStopMessage, null, client.getGameFonts());
-                    }
-                }
-            }
-
-            return FRAME_STOPPED;
-        }
-
-        // A recorded Pause command paused the replay's playback (ReplayCommandExecutor.PlaybackControl).
-        if (!this.playback.isPlaying()) {
-            this.playback.resetClock();
-
-            return FRAME_STOPPED;
-        }
-
-        return FRAME_RAN;
-    }
-
-    /**
-     * Runs the game loops of a paused replay that are due at the playback speed, without frames, through the update of the replay player
-     * ({@link ClientSession#updatePausedReplay}) paced by its pacer ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's
-     * controls, which may continue the playback. Before each loop the gate gives the player the viewer's pause, as the start of each update does,
-     * so a loop that continued the playback ends the update; the gate also stops it once the playback budget is spent. Unpaced playback runs one
-     * loop per update; a replay without a replay player, whose start failed, runs none.
-     *
-     * @param elapsedMilliseconds the scene time since the previous pass
-     */
-    private void runPausedReplayLoops(long elapsedMilliseconds) {
-        if (!this.games.requireSession().hasFrameTiming() || !this.playback.hasPacer()) {
-            this.playback.resetClock();
-
-            return;
-        }
-
-        ClientSession current = this.games.requireSession();
-        long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
-        BooleanSupplier tickGate = () -> {
-            current.setReplayPaused(!this.playback.isPlaying());
-
-            return System.nanoTime() < deadline;
-        };
-
-        this.playback.runPausedLoops(elapsedMilliseconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
     }
 
     /**
@@ -1634,7 +1198,8 @@ public final class Main implements PresentationSink {
             this.triggerSounds.stop();
 
             GamePresenter presenter = new GamePresenter(loadedSession, loadedRenderer, this.sceneClient, this.options, this.games, viewport,
-                                                        this.screens.getCameraDriver(), this.triggerSounds, this.localInput);
+                                                        this.screens.getCameraDriver(), this.triggerSounds, this.localInput,
+                                                        this.clientStage, this.endNotice);
 
             OutcomeDialogs outcomes = new OutcomeDialogs(loadedSession, this.sceneClient, this.games, this.contexts, this.triggerSounds,
                                                          this.warnings, this.scoreScreens);
@@ -1649,7 +1214,7 @@ public final class Main implements PresentationSink {
             this.games.setGame(loadedGame);
             this.graphics.setRenderer(loadedRenderer);
 
-            loadedSession.setPresentationSink(this);
+            loadedSession.setPresentationSink(presenter);
 
             this.replayWriter.startSession();
 
@@ -1670,7 +1235,6 @@ public final class Main implements PresentationSink {
 
             this.sound.startGameMusic(loadedSession);
             this.gameClientState.resetGameInterface();
-            this.liveStopMessage = null;
 
             this.games.resetConsole();
 
@@ -1837,93 +1401,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Restarts the session from its first frame, paused ({@code /replay restart}).
-     *
-     * @return {@code true} if the session restarted, {@code false} otherwise
-     */
-    boolean resetSession() {
-        this.playback.setPlaying(false);
-
-        if (!this.games.isLoaded()) {
-            return false;
-        }
-
-        try {
-            this.restartAtStartScreen();
-            this.inspection.clear();
-            this.developerHud.clearError();
-
-            return true;
-        } catch (IOException | RuntimeException exception) {
-            this.developerHud.showError("Reset failed: " + exception.getMessage());
-
-            return false;
-        }
-    }
-
-    /**
-     * Restarts the session ({@link ClientSession#reset}) with the displayed game screen size ({@link ClientSession#setScreenSize}): a restarted
-     * replay starts on the start screen of that size, which the camera then shows at its current scale.
-     *
-     * @throws IOException if the embedded map cannot be loaded
-     */
-    private void restartAtStartScreen() throws IOException {
-        ClientCamera camera = this.games.requireSession().getCamera();
-        GameViewport viewport = this.geometry.getViewport();
-        int screenWidth = viewport.getViewTileWidth(camera.getZoom());
-        int screenHeight = viewport.getViewTileHeight(camera.getZoom());
-
-        this.games.requireSession().setScreenSize(screenWidth, screenHeight);
-        this.games.requireSession().reset();
-
-        if (!this.games.requireSession().isPlaybackRequested()) {
-            return;
-        }
-
-        this.showStartScreen(screenWidth, screenHeight);
-    }
-
-    /**
-     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot, or restarts a
-     * replay whose game cannot snapshot and runs forward from its start, and goes on unpaused, with the loaded palette; the camera stays where it
-     * is. A seek back after a game loop that failed in the simulation's tick runner restores a snapshot before the failed loop, which ends the
-     * failure ({@link ClientSession#canSeekBackPastFailure()}). A seek back after any other failure that stopped the playback (a failed restore or
-     * start) restarts the session on the start screen first ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
-     *
-     * @param seekTarget the frame to reach
-     * @throws IOException if the restarted replay does not start
-     */
-    private void startSeek(long seekTarget) throws IOException {
-        ClientSession current = this.games.requireSession();
-        boolean back = seekTarget < current.getLastCompletedFrame();
-
-        if (back && current.hasPlaybackFailure() && !current.canSeekBackPastFailure()) {
-            this.restartAtStartScreen();
-        }
-
-        current.requestSeek(seekTarget);
-
-        // A seek back that did not fail goes on unpaused.
-        if (back && !current.hasPlaybackFailure()) {
-            this.graphics.requireRenderer().setPaletteGrayscale(false);
-        }
-    }
-
-    /**
-     * Shows the game start's screen of the started game ({@link ClientSession#placeStartScreen}) with the camera at its current scale.
-     *
-     * @param screenWidth  the displayed game screen width in map pixels
-     * @param screenHeight the displayed game screen height in map pixels
-     */
-    private void showStartScreen(int screenWidth, int screenHeight) {
-        int[] start = this.games.requireSession().placeStartScreen(screenWidth, screenHeight);
-
-        if (start != null) {
-            this.setCameraTopLeft(start[START_SCREEN_X_INDEX], start[START_SCREEN_Y_INDEX]);
-        }
-    }
-
-    /**
      * Starts the live camera at the native scale on the game start's screen of the local player
      * ({@link ClientSession#placeStartScreen}), which keeps the whole-tile snap.
      */
@@ -1983,151 +1460,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Makes the next pass restart the pass clock at its own scene time, after a loading step that ran once the scene time of its pass was taken.
-     */
-    void restartPassClock() {
-        this.passClockStale = true;
-    }
-
-    /**
-     * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
-     *
-     * @param path the sound file path
-     * @return the handle that stops the sound
-     */
-    @Override
-    public @NotNull Handle playTriggerSound(byte @NotNull [] path) {
-        return this.triggerSounds.play(path);
-    }
-
-    /**
-     * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
-     *
-     * @param unitType             the unit type of the portrait
-     * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
-     * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
-     * @param durationMilliseconds the duration of the transmission
-     * @return the handle that ends the transmission
-     */
-    @Override
-    public @NotNull Handle showTransmission(int unitType, int positionX, int positionY, int durationMilliseconds) {
-        return this.games.requirePresenter().showTransmission(unitType, positionX, positionY, durationMilliseconds);
-    }
-
-    /**
-     * Presents a command error.
-     *
-     * @param event the error
-     * @param unit  the unit of the error, or {@code null} for an error without an allocated unit or without a unit pool
-     */
-    @Override
-    public void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
-        this.games.requirePresenter().presentCommandError(event, unit);
-    }
-
-    /**
-     * Presents a unit notification.
-     *
-     * @param event the notification
-     * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
-     */
-    @Override
-    public void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
-        this.games.requirePresenter().presentNotification(event, unit);
-    }
-
-    /**
-     * Presents a minimap ping command.
-     *
-     * @param player    the player who pinged
-     * @param positionX the horizontal map position
-     * @param positionY the vertical map position
-     */
-    @Override
-    public void presentMinimapPing(int player, int positionX, int positionY) {
-        this.games.requirePresenter().presentMinimapPing(player, positionX, positionY);
-    }
-
-    /**
-     * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
-     * <p>
-     * The EUD failure notice ends the session; the other kinds show in the game ({@link GamePresenter#presentTriggerEvent}).
-     *
-     * @param kind   the event kind ({@link TriggerEvents})
-     * @param first  the first value
-     * @param second the second value
-     * @param third  the third value
-     * @param fourth the fourth value
-     */
-    @Override
-    public void presentTriggerEvent(int kind, int first, int second, int third, int fourth) {
-        if (kind == TriggerEvents.EUD_FAILURE_NOTICE) {
-            this.showEudFailureNotice(first != 0, second);
-        } else {
-            this.games.requirePresenter().presentTriggerEvent(kind, first, second, third);
-        }
-    }
-
-    /**
-     * Cancels placement and targeting, closes game popups, and shows the EUD failure notice and code. The failure ended the game, so the session ends
-     * once the notice closes.
-     *
-     * @param unsupportedAtAll whether the failed region carries the unsupported-region flag
-     * @param code             the failure value displayed by the notice
-     */
-    private void showEudFailureNotice(boolean unsupportedAtAll, int code) {
-        ClientContext client = this.contexts.find();
-        WorldInterface world = this.games.findWorldInterface();
-
-        this.sessionEndsWithNotice = true;
-
-        if (world != null) {
-            world.cancelMode();
-        }
-
-        this.games.closeMenuPage();
-
-        if (client != null && this.glueState.openOverGame()) {
-            this.glueState.showFatal(unsupportedAtAll ? EUD_UNSUPPORTED_AT_ALL_TEXT : EUD_UNSUPPORTED_TEXT, String.format(EUD_ERROR_FORMAT, code),
-                                     client.getGameFonts());
-        }
-    }
-
-    /**
-     * Presents an under-attack alert.
-     *
-     * @param owner     the owner of the damaged unit
-     * @param poolIndex the pool slot of the damaged unit
-     * @param unit      the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
-     * @param positionX the horizontal map position of the alert
-     * @param positionY the vertical map position of the alert
-     */
-    @Override
-    public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
-        this.games.requirePresenter().presentAttackAlert(owner, poolIndex, unit, positionX, positionY);
-    }
-
-    /**
-     * Presents a latency setting.
-     *
-     * @param notice the latency setting
-     */
-    @Override
-    public void presentLatencyNotice(@NotNull LatencyNotice notice) {
-        this.games.requirePresenter().presentLatencyNotice(notice);
-    }
-
-    /**
-     * Presents a pause or resume.
-     *
-     * @param notice the pause or resume
-     */
-    @Override
-    public void presentPauseNotice(@NotNull PauseNotice notice) {
-        this.games.requirePresenter().presentPauseNotice(notice);
-    }
-
-    /**
      * Pans a restored session to its saved screen position.
      *
      * @param restored the restored session
@@ -2136,132 +1468,6 @@ public final class Main implements PresentationSink {
         LocalView view = restored.getPresentation().getInterfaceLink().getLocalView();
 
         GameScreenCamera.ofPlayView(restored.getCamera(), this.geometry.getViewport()).moveTo(view.getScreenX(), view.getScreenY());
-    }
-
-    /**
-     * Applies a changed configured speed to a live single-player game.
-     */
-    private void applyGameSpeedOption() {
-        int speed = this.options.getGameSpeed();
-
-        if (speed == this.appliedGameSpeedOption) {
-            return;
-        }
-
-        this.appliedGameSpeedOption = speed;
-
-        if (this.games.isLoaded() && this.games.requireSession().isLive() && !this.games.requireSession().isNetworkGame()) {
-            this.games.requireSession().applyGameSpeedSetting(speed);
-        }
-    }
-
-    /**
-     * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
-     * <p>
-     * The live game retains the first outcome ({@link LiveGame#retainOutcome}), whose box opens once ({@link OutcomeDialogs#openOutcome}).
-     *
-     * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
-     */
-    @Override
-    public void presentOutcome(int outcome) {
-        LiveGame live = this.games.requireSession().getLiveGame();
-
-        if (live == null) {
-            return;
-        }
-
-        live.retainOutcome(outcome);
-
-        this.clientStage.end(ScrSimulationEndUtils.createOutcome(this.games.requireSession(), outcome));
-        this.games.requireOutcomes().openOutcome();
-    }
-
-    /**
-     * Presents a notification of the message lines.
-     *
-     * @param report the notification with the values of its write
-     */
-    @Override
-    public void presentText(@NotNull TextReport report) {
-        this.games.requirePresenter().presentText(report);
-    }
-
-    /**
-     * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
-     * building type ({@link LocalInterfaceMode#recheckPlacement}).
-     */
-    @Override
-    public void recheckPlacement() {
-        WorldInterface world = this.games.findWorldInterface();
-
-        if (world != null) {
-            world.recheckPlacement();
-        }
-    }
-
-    /**
-     * Leaves building placement ({@link LocalInterfaceMode#leavePlacement}).
-     */
-    @Override
-    public void leavePlacement() {
-        WorldInterface world = this.games.findWorldInterface();
-
-        if (world != null) {
-            world.leavePlacement();
-        }
-    }
-
-    /**
-     * Leaves building placement and targeting ({@link LocalInterfaceMode#leaveModes}).
-     */
-    @Override
-    public void leaveModes() {
-        WorldInterface world = this.games.findWorldInterface();
-
-        if (world != null) {
-            world.leaveModes();
-        }
-    }
-
-    /**
-     * Presents a completed frame.
-     *
-     * @param frame the frame
-     */
-    @Override
-    public void framePlayed(int frame) {
-        this.games.requirePresenter().framePlayed(frame);
-    }
-
-    /**
-     * Applies a write of the simulation to the local interface values that the client supplies before every tick.
-     * <p>
-     * The written values replace the mouse button word, the chat mode, the glue palette and the displayed button set the client supplies.
-     *
-     * @param mouseButtons       the mouse button state
-     * @param chatMode           the chat mode
-     * @param gluePalette        the glue palette
-     * @param displayedButtonSet the displayed button set
-     */
-    @Override
-    public void applyInterfaceWrite(int mouseButtons, int chatMode, int gluePalette, int displayedButtonSet) {
-        this.localInput.applyInterfaceWrite(mouseButtons, chatMode, gluePalette, displayedButtonSet);
-    }
-
-    /**
-     * Moves the local view after a write of the simulation to it.
-     * <p>
-     * Moves the play view camera to the written screen position and, when the written mouse position differs from the supplied one, the pointer
-     * through the current layout.
-     *
-     * @param screenX the horizontal screen position
-     * @param screenY the vertical screen position
-     * @param mouseX  the horizontal mouse position
-     * @param mouseY  the vertical mouse position
-     */
-    @Override
-    public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
-        this.localInput.moveView(screenX, screenY, mouseX, mouseY);
     }
 
 }

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
@@ -26,11 +27,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
-import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PresentedUnit;
-import org.fogofwarlabs.sc4j.scr.game.presentation.TextReport;
+import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
@@ -52,9 +49,11 @@ import java.util.Locale;
 
 /**
  * Presents the events of the loaded game to the local player: its texts and notices, the transmissions, the command errors, the unit
- * notifications and the alerts, with their sounds, talking portraits and minimap pings.
+ * notifications and the alerts, with their sounds, talking portraits and minimap pings. It is the presentation sink of the game's session
+ * ({@link ClientSession#setPresentationSink}), whose writes to the local input and the local view it passes on, and it ends the game on the stage with
+ * the outcome of the local player.
  */
-final class GamePresenter {
+final class GamePresenter implements PresentationSink {
     /**
      * The unit types with a {@code units.dat} ready sound (types {@code 0..105}).
      */
@@ -166,6 +165,8 @@ final class GamePresenter {
     private final @NotNull ScrCameraDriver cameraDriver;
     private final @NotNull TriggerSounds triggerSounds;
     private final @NotNull LocalInput localInput;
+    private final @NotNull ClientStage stage;
+    private final @NotNull EndNotice endNotice;
 
     /**
      * The speech of the units of a live game, or {@code null} in a replay, without a sound table and before the interface of the game is built.
@@ -194,11 +195,13 @@ final class GamePresenter {
      * @param viewport      the screen geometry of the game
      * @param cameraDriver  the camera driver, which scrolls to the places the triggers show
      * @param triggerSounds the trigger sounds, which end with the skipped transmissions
-     * @param localInput    the input state of the game, whose mouse moves to the middle of the game screen
+     * @param localInput    the input state of the game, which takes the writes of the simulation
+     * @param stage         the stage that shows the game, which the outcome ends
+     * @param endNotice     the fatal notice, which an EUD failure shows
      */
     GamePresenter(@NotNull ClientSession session, @NotNull WorldRenderer renderer, @NotNull SceneClient client, @NotNull ClientOptions options,
                   @NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ScrCameraDriver cameraDriver,
-                  @NotNull TriggerSounds triggerSounds, @NotNull LocalInput localInput) {
+                  @NotNull TriggerSounds triggerSounds, @NotNull LocalInput localInput, @NotNull ClientStage stage, @NotNull EndNotice endNotice) {
         this.session  = session;
         this.renderer = renderer;
 
@@ -209,6 +212,8 @@ final class GamePresenter {
         this.cameraDriver  = cameraDriver;
         this.triggerSounds = triggerSounds;
         this.localInput    = localInput;
+        this.stage         = stage;
+        this.endNotice     = endNotice;
 
         this.speech = null;
 
@@ -298,23 +303,27 @@ final class GamePresenter {
     }
 
     /**
-     * Tells the game's plugins that the client played a frame ({@link ScrGamePlugin#onFramePlayed}).
+     * Presents a completed frame.
      *
      * @param frame the frame
+     * @implSpec Calls the plugins of the game ({@link ScrGamePlugin#onFramePlayed}).
      */
-    void framePlayed(int frame) {
+    @Override
+    public void framePlayed(int frame) {
         for (ScrGamePlugin plugin : this.session.getView().getPlugins()) {
             plugin.onFramePlayed(frame);
         }
     }
 
     /**
-     * Presents a notification of the message lines: the chat listener ({@link GameChatTexts}) and the message area of the console
-     * ({@link ConsoleView#getMessageTextListener}) receive it.
+     * Presents a notification of the message lines.
      *
      * @param report the notification with the values of its write
+     * @implSpec The chat listener ({@link GameChatTexts}) and the message area of the console ({@link ConsoleView#getMessageTextListener}) receive
+     *         the notification.
      */
-    void presentText(@NotNull TextReport report) {
+    @Override
+    public void presentText(@NotNull TextReport report) {
         GameInterface shown = this.games.findInterface();
         ConsoleView console = this.games.findConsoleView();
 
@@ -322,11 +331,13 @@ final class GamePresenter {
     }
 
     /**
-     * Names the sender of an executed Latency command ({@code strFIRSTLATENCY_s}, {@code _s-1}, {@code _s-2}) in a game message.
+     * Presents a latency setting.
      *
      * @param notice the latency setting
+     * @implSpec Names the sender of an executed Latency command ({@code strFIRSTLATENCY_s}, {@code _s-1}, {@code _s-2}) in a game message.
      */
-    void presentLatencyNotice(@NotNull LatencyNotice notice) {
+    @Override
+    public void presentLatencyNotice(@NotNull LatencyNotice notice) {
         ConsoleView console = this.games.findConsoleView();
 
         if (console == null) {
@@ -340,11 +351,13 @@ final class GamePresenter {
     }
 
     /**
-     * Applies the pause palette and names the player of a pause or resume in a game message, in the text a game plugin gives or the native one.
+     * Presents a pause or resume.
      *
      * @param notice the pause or resume
+     * @implSpec Applies the pause palette and names the player in a game message, in the text that a plugin of the game gives or the native one.
      */
-    void presentPauseNotice(@NotNull PauseNotice notice) {
+    @Override
+    public void presentPauseNotice(@NotNull PauseNotice notice) {
         ConsoleView console = this.games.findConsoleView();
 
         this.renderer.setPaletteGrayscale(notice.isPaused());
@@ -369,15 +382,18 @@ final class GamePresenter {
     }
 
     /**
-     * Presents a trigger event for the local player: a camera move, a minimap ping or the pointer move to the middle of the game screen at a
-     * resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds do nothing.
+     * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
      *
      * @param kind   the event kind ({@link TriggerEvents})
      * @param first  the first value
      * @param second the second value
      * @param third  the third value
+     * @param fourth the fourth value
+     * @implSpec Shows a camera move, a minimap ping, the pointer move to the middle of the game screen at a resume of the triggers
+     *         ({@link #isPointerRecentredAtUnpause}) and the notice of an EUD failure, which ends the game; other kinds do nothing.
      */
-    void presentTriggerEvent(int kind, int first, int second, int third) {
+    @Override
+    public void presentTriggerEvent(int kind, int first, int second, int third, int fourth) {
         switch (kind) {
             case TriggerEvents.CENTER_VIEW -> {
                 if (third == SMOOTH_CENTER_VIEW_FLAG) {
@@ -399,22 +415,25 @@ final class GamePresenter {
                     this.localInput.moveMouse(this.viewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
+            case TriggerEvents.EUD_FAILURE_NOTICE -> this.endNotice.showEudFailure(first != 0, second);
             default -> {
             }
         }
     }
 
     /**
-     * Shows the talking portrait of a transmission and arms its timer; a speaking unit with a position pings the minimap there and stores the
-     * alert.
+     * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
      *
      * @param unitType             the unit type of the portrait
      * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
      * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
      * @param durationMilliseconds the duration of the transmission
-     * @return the handle that ends the transmission while no later transmission replaced it
+     * @return the handle that ends the transmission
+     * @implSpec Arms the timer of the transmission. A speaking unit with a position pings the minimap there and stores the alert. The handle does
+     *         nothing once a later transmission replaced this one.
      */
-    PresentationSink.@NotNull Handle showTransmission(int unitType, int positionX, int positionY, int durationMilliseconds) {
+    @Override
+    public @NotNull Handle showTransmission(int unitType, int positionX, int positionY, int durationMilliseconds) {
         ConsoleView console = this.games.findConsoleView();
         Object shown = new Object();
 
@@ -464,6 +483,104 @@ final class GamePresenter {
     }
 
     /**
+     * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
+     *
+     * @param path the sound file path
+     * @return the handle that stops the sound
+     */
+    @Override
+    public @NotNull Handle playTriggerSound(byte @NotNull [] path) {
+        return this.triggerSounds.play(path);
+    }
+
+    /**
+     * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
+     *
+     * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
+     * @implSpec The live game retains the first outcome ({@link LiveGame#retainOutcome}), whose box opens once
+     *         ({@link OutcomeDialogs#openOutcome}). The game ends on the stage with the outcome. A replay shows nothing.
+     */
+    @Override
+    public void presentOutcome(int outcome) {
+        LiveGame live = this.session.getLiveGame();
+
+        if (live == null) {
+            return;
+        }
+
+        live.retainOutcome(outcome);
+
+        this.stage.end(ScrSimulationEndUtils.createOutcome(this.session, outcome));
+        this.games.requireOutcomes().openOutcome();
+    }
+
+    /**
+     * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
+     * building type ({@link LocalInterfaceMode#recheckPlacement}).
+     */
+    @Override
+    public void recheckPlacement() {
+        WorldInterface world = this.games.findWorldInterface();
+
+        if (world != null) {
+            world.recheckPlacement();
+        }
+    }
+
+    /**
+     * Leaves building placement ({@link LocalInterfaceMode#leavePlacement}).
+     */
+    @Override
+    public void leavePlacement() {
+        WorldInterface world = this.games.findWorldInterface();
+
+        if (world != null) {
+            world.leavePlacement();
+        }
+    }
+
+    /**
+     * Leaves building placement and targeting ({@link LocalInterfaceMode#leaveModes}).
+     */
+    @Override
+    public void leaveModes() {
+        WorldInterface world = this.games.findWorldInterface();
+
+        if (world != null) {
+            world.leaveModes();
+        }
+    }
+
+    /**
+     * Applies a write of the simulation to the local interface values that the client supplies before every tick.
+     *
+     * @param mouseButtons       the mouse button state
+     * @param chatMode           the chat mode
+     * @param gluePalette        the glue palette
+     * @param displayedButtonSet the displayed button set
+     * @implSpec The written values replace the supplied ones ({@link LocalInput#applyInterfaceWrite}).
+     */
+    @Override
+    public void applyInterfaceWrite(int mouseButtons, int chatMode, int gluePalette, int displayedButtonSet) {
+        this.localInput.applyInterfaceWrite(mouseButtons, chatMode, gluePalette, displayedButtonSet);
+    }
+
+    /**
+     * Moves the local view after a write of the simulation to it.
+     *
+     * @param screenX the horizontal screen position
+     * @param screenY the vertical screen position
+     * @param mouseX  the horizontal mouse position
+     * @param mouseY  the vertical mouse position
+     * @implSpec Moves the camera to the written screen position and, if the written mouse position differs from the supplied one, the pointer
+     *         ({@link LocalInput#moveView}).
+     */
+    @Override
+    public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
+        this.localInput.moveView(screenX, screenY, mouseX, mouseY);
+    }
+
+    /**
      * Ends the running transmission: its timer stops and the console hides the talking portrait.
      */
     private void endTransmission() {
@@ -477,14 +594,16 @@ final class GamePresenter {
     }
 
     /**
-     * Presents an error that every player sees, or in a live game an error of the local player, unless the error names a text key: its status
-     * line and its sound. An error of a unit speaks with the unit and stores the unit's position as the alert; the unit speaks only while its
-     * pool slot still holds it.
+     * Presents a command error.
      *
      * @param event the error
      * @param unit  the unit of the error, or {@code null} for an error without an allocated unit or without a unit pool
+     * @implSpec Shows the status line and plays the sound of an error that every player sees, or in a live game of an error of the local player, unless
+     *         the error names a text key. An error of a unit speaks with the unit and stores the unit's position as the alert; the unit speaks
+     *         only while its pool slot still holds it.
      */
-    void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
+    @Override
+    public void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
         boolean everyPlayer = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER;
 
         if (!everyPlayer && (!this.session.isLive() || event.getPlayer() != this.session.getLocalPlayer()) || event.getTextKey() != null) {
@@ -561,14 +680,16 @@ final class GamePresenter {
     }
 
     /**
-     * Presents a notification of a live game's local player whose unit was allocated when its frame raised it: its sound, the talking portrait
-     * and the alert indicators. The unit speaks only while its pool slot still holds it.
+     * Presents a unit notification.
      *
      * @param event the notification
      * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
      * @throws NullPointerException if the world was built without game data
+     * @implSpec Shows the talking portrait and the alert indicators and plays the sound of a notification of a live game's local player whose unit was
+     *         allocated when its frame raised it. The unit speaks only while its pool slot still holds it.
      */
-    void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
+    @Override
+    public void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
         LocalUnitSpeech speech = this.speech;
         SoundSettings sound = this.options.getSoundSettings();
 
@@ -662,17 +783,19 @@ final class GamePresenter {
     }
 
     /**
-     * Presents an under-attack alert of a live game's local player: the damaged unit blinks, and an alert outside the camera's view shows on the
-     * minimap and speaks. The cooldown, the screen margin and the alert marks of nearby units keep a later alert of the same area silent. The
-     * damaged unit's alert mark and speech count while its pool slot holds no other unit, also after a later hit of the alert's frame killed it.
+     * Presents an under-attack alert.
      *
      * @param owner     the owner of the damaged unit
      * @param poolIndex the pool slot of the damaged unit
-     * @param damaged   the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
-     * @param x         the horizontal map position of the alert
-     * @param y         the vertical map position of the alert
+     * @param unit      the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
+     * @param positionX the horizontal map position of the alert
+     * @param positionY the vertical map position of the alert
+     * @implSpec The damaged unit of a live game's local player blinks, and an alert outside the camera's view shows on the minimap and speaks. The
+     *         cooldown, the screen margin and the alert marks of nearby units keep a later alert of the same area silent. The damaged unit's
+     *         alert mark and speech count while its pool slot holds no other unit, also after a later hit of the alert's frame killed it.
      */
-    void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit damaged, int x, int y) {
+    @Override
+    public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
         ConsoleModel model = this.games.findConsoleModel();
         ConsoleView console = this.games.findConsoleView();
 
@@ -685,9 +808,9 @@ final class GamePresenter {
         console.blinkUnit(poolIndex, ATTACK_UNIT_BLINK_COUNT, ATTACK_UNIT_BLINK_COLOR);
 
         LocalUnitSpeech speech = this.speech;
-        Unit unit = damaged == null ? null : damaged.findUnit();
+        Unit damaged = unit == null ? null : unit.findUnit();
 
-        if ((speech != null ? speech.isAlertCoolingDown() : frame < this.alertCooldownEnd) || unit != null && unit.getAlertMark() != 0) {
+        if ((speech != null ? speech.isAlertCoolingDown() : frame < this.alertCooldownEnd) || damaged != null && damaged.getAlertMark() != 0) {
             return;
         }
 
@@ -697,31 +820,33 @@ final class GamePresenter {
         float top = camera.getY() - ATTACK_ALERT_CAMERA_MARGIN;
         float bottom = camera.screenToWorldY(this.viewport.getWindowHeight()) + ATTACK_ALERT_CAMERA_MARGIN;
 
-        if (x >= left && x < right && y >= top && y < bottom) {
+        if (positionX >= left && positionX < right && positionY >= top && positionY < bottom) {
             return;
         }
 
         this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
-        this.session.getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
+        this.session.getPresentation().getLocalInterfaceEffects().markAttackAlertArea(positionX, positionY);
 
-        this.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
+        this.addMinimapPing(positionX, positionY, ConsoleView.ATTACK_ALERT_PING);
         console.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
-        this.storeAlert(x, y);
+        this.storeAlert(positionX, positionY);
 
-        if (speech != null && unit != null) {
-            speech.respondToAttack(unit, model == null ? 0 : model.getRace());
+        if (speech != null && damaged != null) {
+            speech.respondToAttack(damaged, model == null ? 0 : model.getRace());
         }
     }
 
     /**
-     * Presents an in-bounds minimap ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's
-     * players), or of an allied live sender as an alert ping of the local player's own or an ally ping.
+     * Presents a minimap ping command.
      *
      * @param player    the player who pinged
      * @param positionX the horizontal map position
      * @param positionY the vertical map position
+     * @implSpec Presents an in-bounds minimap ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's
+     *         players), or of an allied live sender as an alert ping of the local player's own or an ally ping.
      */
-    void presentMinimapPing(int player, int positionX, int positionY) {
+    @Override
+    public void presentMinimapPing(int player, int positionX, int positionY) {
         if (this.games.findConsoleView() == null) {
             return;
         }

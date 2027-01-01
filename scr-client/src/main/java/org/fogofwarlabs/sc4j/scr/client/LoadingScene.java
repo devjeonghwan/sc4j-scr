@@ -123,7 +123,7 @@ class LoadingScene extends org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene {
             return false;
         }
 
-        this.main.restartPassClock();
+        this.main.passClock.markStale();
         this.main.updateGlue(time, true);
 
         return true;

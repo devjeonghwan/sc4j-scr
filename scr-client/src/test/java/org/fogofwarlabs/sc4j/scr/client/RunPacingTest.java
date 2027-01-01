@@ -32,11 +32,15 @@ final class RunPacingTest {
     }
 
     @Test
-    void a_normal_run_starts_no_playback_on_load_and_ends_with_a_playback() throws SettingValuesException {
+    void a_normal_run_starts_no_playback_on_load_and_ends_with_a_playback_of_its_options() throws SettingValuesException {
         RunPacing pacing = this.createPacing("--replay", "a.rep");
 
         Assertions.assertFalse(pacing.isPlayingOnLoad());
         Assertions.assertFalse(pacing.isPreparingInterface());
+        Assertions.assertFalse(pacing.isEndingWithPlayback(), "a playback that the user started does not end the run");
+
+        pacing.markPlaybackStarted();
+
         Assertions.assertTrue(pacing.isEndingWithPlayback());
     }
 
@@ -46,6 +50,9 @@ final class RunPacingTest {
 
         Assertions.assertTrue(pacing.isPlayingOnLoad());
         Assertions.assertTrue(pacing.isPreparingInterface());
+
+        pacing.markPlaybackStarted();
+
         Assertions.assertFalse(pacing.isEndingWithPlayback());
     }
 }

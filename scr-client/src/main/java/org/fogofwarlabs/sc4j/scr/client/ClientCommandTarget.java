@@ -11,8 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.function.BooleanSupplier;
-
 /**
  * Connects the client's camera, replay, console and preview commands ({@code /zoom}, {@code /pan}, {@code /replay}, {@code /console},
  * {@code /preview}) to the running client.
@@ -34,30 +32,30 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     private final @NotNull MouseCamera mouseCamera;
 
     private final @NotNull GameRequests requests;
-    private final @NotNull BooleanSupplier sessionReset;
+    private final @NotNull ReplaySeek seek;
 
     /**
      * Creates a {@link ClientCommandTarget} instance.
      *
-     * @param games        the client's loaded game
-     * @param viewport     the screen geometry of the game
-     * @param playback     the playback, which a started preview pauses
-     * @param inspection   the developer inspection of the clicked map placement
-     * @param mouseCamera  the wheel zoom and the drag panning
-     * @param requests     opens the file dialog that chooses a replay to load
-     * @param sessionReset restarts the session from its first frame, and returns whether it restarted
+     * @param games       the client's loaded game
+     * @param viewport    the screen geometry of the game
+     * @param playback    the playback, which a started preview pauses
+     * @param inspection  the developer inspection of the clicked map placement
+     * @param mouseCamera the wheel zoom and the drag panning
+     * @param requests    opens the file dialog that chooses a replay to load
+     * @param seek        restarts the session from its first frame
      */
     ClientCommandTarget(@NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ReplayPlayback playback,
                         @NotNull UnitInspection inspection, @NotNull MouseCamera mouseCamera,
-                        @NotNull GameRequests requests, @NotNull BooleanSupplier sessionReset) {
+                        @NotNull GameRequests requests, @NotNull ReplaySeek seek) {
         this.games       = games;
         this.viewport    = viewport;
         this.playback    = playback;
         this.inspection  = inspection;
         this.mouseCamera = mouseCamera;
 
-        this.requests     = requests;
-        this.sessionReset = sessionReset;
+        this.requests = requests;
+        this.seek     = seek;
     }
 
     /**
@@ -231,7 +229,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean restart() {
-        return this.sessionReset.getAsBoolean();
+        return this.seek.restart();
     }
 
     /**

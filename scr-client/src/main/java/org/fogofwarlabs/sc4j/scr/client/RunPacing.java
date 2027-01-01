@@ -16,6 +16,11 @@ final class RunPacing {
     private final @NotNull SceneClient client;
 
     /**
+     * Whether the options of the run started the playback ({@code --play}).
+     */
+    private boolean playbackStarted;
+
+    /**
      * Creates a {@link RunPacing} instance.
      *
      * @param options the options of the run
@@ -25,6 +30,8 @@ final class RunPacing {
         this.controlled = options.isControlled();
 
         this.client = client;
+
+        this.playbackStarted = false;
     }
 
     /**
@@ -42,10 +49,24 @@ final class RunPacing {
     }
 
     /**
-     * @return {@code true} if the run ends when a playback that the options started stops, {@code false} otherwise
+     * @return {@code true} if the options of the run started a playback, {@code false} otherwise
+     */
+    boolean isPlaybackStarted() {
+        return this.playbackStarted;
+    }
+
+    /**
+     * @return {@code true} if the run ends when its playback stops, because the options started the playback, {@code false} otherwise
      */
     boolean isEndingWithPlayback() {
-        return !this.controlled;
+        return this.playbackStarted && !this.controlled;
+    }
+
+    /**
+     * Marks that the options of the run started a playback.
+     */
+    void markPlaybackStarted() {
+        this.playbackStarted = true;
     }
 
 

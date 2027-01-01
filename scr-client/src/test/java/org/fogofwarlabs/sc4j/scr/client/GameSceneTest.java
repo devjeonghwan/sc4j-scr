@@ -121,7 +121,7 @@ final class GameSceneTest {
              SceneClient client = createClient(host)) {
             Main main = this.startGame(client, host);
 
-            main.presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            main.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             this.runFrames(client, (int) ((OutcomeBox.DEFEAT_CLOSE_MILLISECONDS + CLOSE_MARGIN_MILLISECONDS) / FRAME_MILLISECONDS),
                            () -> !main.games.isLoaded());

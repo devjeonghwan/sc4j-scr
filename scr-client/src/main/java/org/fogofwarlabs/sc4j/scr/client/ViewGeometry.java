@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
+import org.fogofwarlabs.sc4j.scr.client.world.GameScreenCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
 import org.jetbrains.annotations.NotNull;
@@ -21,6 +22,9 @@ import org.jetbrains.annotations.Nullable;
 final class ViewGeometry {
     private static final int INITIAL_WIDTH = 1280;
     private static final int INITIAL_HEIGHT = 800;
+
+    private static final int START_SCREEN_X_INDEX = 0;
+    private static final int START_SCREEN_Y_INDEX = 1;
 
     private final @NotNull SceneClient client;
     private final @NotNull ClientOptions options;
@@ -193,6 +197,23 @@ final class ViewGeometry {
     void attachCamera(@NotNull ClientCamera camera) {
         this.viewport.setSurface(this.surface);
         camera.setViewport(this.viewport);
+    }
+
+    /**
+     * Moves the camera of a started game to its start screen ({@link ClientSession#placeStartScreen}) at the camera's scale.
+     *
+     * @param session the session of the game
+     * @return the map column and the map row of the start screen's top-left corner, or {@code null} if the game has no start screen
+     */
+    int @Nullable [] showStartScreen(@NotNull ClientSession session) {
+        ClientCamera camera = session.getCamera();
+        int[] start = session.placeStartScreen(this.viewport.getViewTileWidth(camera.getZoom()), this.viewport.getViewTileHeight(camera.getZoom()));
+
+        if (start != null) {
+            GameScreenCamera.ofPlayView(camera, this.viewport).moveTo(start[START_SCREEN_X_INDEX], start[START_SCREEN_Y_INDEX]);
+        }
+
+        return start;
     }
 
     /**
