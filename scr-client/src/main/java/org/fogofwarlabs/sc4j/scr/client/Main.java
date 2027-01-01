@@ -13,18 +13,13 @@ import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
-import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
-import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -47,8 +42,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.PlacementPreview;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
@@ -63,8 +56,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
-import org.fogofwarlabs.sc4j.scr.game.extension.*;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrScreenOverlay;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
@@ -77,8 +71,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
@@ -111,18 +103,6 @@ import java.util.function.IntUnaryOperator;
 public final class Main implements PresentationSink {
     private static final @NotNull Logger LOGGER = Logger.of(Main.class);
 
-    private static final int LEFT_MOUSE_BUTTON_MASK = 0x02;
-    private static final int RIGHT_MOUSE_BUTTON_MASK = 0x08;
-    private static final int MIDDLE_MOUSE_BUTTON_MASK = 0x20;
-
-    /**
-     * The native key state of a held key.
-     */
-    private static final byte KEY_DOWN = 1;
-    /**
-     * The native key state of a released key.
-     */
-    private static final byte KEY_UP = 0;
     /**
      * The unsupported-region failure message key.
      */
@@ -178,19 +158,6 @@ public final class Main implements PresentationSink {
      * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
-
-    /**
-     * The number of digit keys, {@code 0..9}.
-     */
-    private static final int DIGIT_KEY_COUNT = 10;
-    /**
-     * The virtual key of the digit {@code 9}, the last digit key after {@link VirtualKeys#DIGIT_0}.
-     */
-    private static final int LAST_DIGIT_VIRTUAL_KEY = VirtualKeys.DIGIT_0 + DIGIT_KEY_COUNT - 1;
-    /**
-     * The last virtual key of the asynchronous key range that starts at {@link VirtualKeys#DIGIT_0}.
-     */
-    private static final int LAST_ASYNC_VIRTUAL_KEY = 0x3B;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
 
@@ -497,9 +464,9 @@ public final class Main implements PresentationSink {
      */
     private final @NotNull InputMethod inputMethod;
     /**
-     * The system clipboard of the client window.
+     * The typed line of the game: chat text or a command.
      */
-    private final @NotNull TextClipboard clipboard;
+    final @NotNull ChatPrompt chatPrompt;
     /**
      * The client's loading service: startup, graphics changes (F5, glue included) and game start run their tasks here.
      */
@@ -553,22 +520,6 @@ public final class Main implements PresentationSink {
      * The listener of the client's tick watch, which writes the running game's replay for a tick that does not return.
      */
     private final TickWatch.@NotNull Listener stallListener;
-
-    /**
-     * The supplied local-interface mouse-button word.
-     */
-    private int mouseButtonsWord;
-    /**
-     * The mouse position supplied to the local view this frame, in game-surface pixels.
-     */
-    private int suppliedMouseX;
-    private int suppliedMouseY;
-
-    /**
-     * The supplied local-interface chat mode.
-     */
-    private int chatModeByte;
-    private boolean chatWasOpen;
 
     private @Nullable String liveStopMessage;
 
@@ -627,7 +578,7 @@ public final class Main implements PresentationSink {
     private boolean frameComposed;
 
     final @NotNull UnitInspection inspection;
-    final @NotNull GameClientState gameClientState;
+    private final @NotNull InterfaceCapture capture;
 
     /**
      * The target of the client's camera, replay, console and preview commands.
@@ -643,11 +594,6 @@ public final class Main implements PresentationSink {
     private final @NotNull TriggerSounds triggerSounds;
     final @NotNull ClientSound sound;
     private final @NotNull ScoreScreens scoreScreens;
-
-    /**
-     * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
-     */
-    private final byte @NotNull [] keyStates;
 
     /**
      * The textures of the drawn screen overlay and of the console dialog pictures ({@link #drawScreenOverlay}), and the palette of this frame.
@@ -672,31 +618,6 @@ public final class Main implements PresentationSink {
 
     final @NotNull GameDialogs dialogs;
     final @NotNull PlayerDialogs playerDialogs;
-
-    /**
-     * The running game accelerator handler.
-     */
-    final @NotNull GameAcceleratorHandler acceleratorHandler;
-
-    /**
-     * The client-wide input handlers of the engine client ({@link SceneClient#addInputHandler}), added when the client opens and removed when it
-     * closes: the recorder of the pointer, the buttons and the native key states ({@link #recordInput}), the client-wide hotkeys
-     * ({@link #handleClientKey}) and the steps of the active client state that the native order puts before the dialogs
-     * ({@link #routeLeadingInput}).
-     */
-    private final @NotNull InputHandler inputRecorder;
-    private final @NotNull InputHandler clientKeys;
-    private final @NotNull InputHandler leadingInput;
-
-    /**
-     * The input event of the engine client the recorder took last, in framebuffer pixels, until the active client state handles it: the open
-     * dialog the layer stack hands the event to, or else the scene, routes it once ({@link #takePendingInput}).
-     */
-    private @Nullable InputEvent pendingInput;
-    /**
-     * Whether the client hands an event again at its own pointer ({@link #routeAtPointer}), which the recorder lets pass as it is.
-     */
-    private boolean pointerRouting;
 
     /**
      * The listener of the games the client plays ({@link #setGameListener}).
@@ -739,6 +660,13 @@ public final class Main implements PresentationSink {
     final @NotNull ClientCommands commands;
 
     /**
+     * The input state that the interface of the running game reads and writes.
+     */
+    final @NotNull LocalInput localInput;
+    final @NotNull GameClientState gameClientState;
+    final @NotNull ClientInput input;
+
+    /**
      * Creates a {@link Main} instance on an engine client. The client opens with its first scene ({@link #openScene}).
      *
      * @param sceneClient   the engine client the client runs on
@@ -757,13 +685,13 @@ public final class Main implements PresentationSink {
         this.openScenes = 0;
 
         this.inputMethod = new InputMethod(this.hostWindow::getTextInputMethod, this::routeComposedInput);
-        this.clipboard   = new WindowClipboard(() -> this.hostWindow);
+        this.chatPrompt  = new ChatPrompt(ScrClientExtensionUtils.allowsChatCaretKeys(), this.inputMethod);
         this.loading     = new LoadingService();
 
         this.games    = new ClientGames(options);
         this.warnings = new AssetWarnings();
         this.contexts = new ClientContextSource(sceneClient, options, this.games, this.loading, installation, beaconLink, textPresenter,
-                                                this.inputMethod, this.createDialogInput());
+                                                this.inputMethod);
 
         this.graphics      = new WorldGraphics(sceneClient, options, this.games, this.warnings, this.loading, this.contexts);
         this.windowPointer = new WindowPointer(options, sceneClient::isInputScripted, sceneClient::canClipPointer);
@@ -782,13 +710,6 @@ public final class Main implements PresentationSink {
 
         this.replayWriter  = new LiveReplayWriter(options);
         this.stallListener = new StallListener();
-
-        this.mouseButtonsWord = 0;
-        this.suppliedMouseX   = 0;
-        this.suppliedMouseY   = 0;
-
-        this.chatModeByte = 0;
-        this.chatWasOpen  = false;
 
         this.liveStopMessage = null;
 
@@ -822,24 +743,23 @@ public final class Main implements PresentationSink {
         this.dialogs       = new GameDialogs(sceneClient, this.games, this.glueState, this::openGlueOverGame);
         this.playerDialogs = new PlayerDialogs(this.games);
 
-        this.inspection      = new UnitInspection();
-        this.gameClientState = new GameClientState(this, this.inspection, ScrClientExtensionUtils.allowsChatCaretKeys());
+        this.inspection = new UnitInspection();
+        this.capture    = new InterfaceCapture(this.contexts);
 
         GameViewport viewport = this.geometry.getViewport();
+        MouseCamera mouseCamera = new MouseCamera(this.games, this.geometry, this.windowPointer, this.capture);
 
-        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, this.gameClientState,
+        this.commandTarget = new ClientCommandTarget(this.games, viewport, this.playback, this.inspection, mouseCamera,
                                                      this::chooseReplay, this::resetSession);
 
         this.screens     = new GameScreenFactory(sceneClient, options, this.games, this.contexts, this.geometry, this.windowPointer, this.cursor,
-                                                 this.dialogs, this.gameClientState, this.commandTarget);
+                                                 this.dialogs, this.chatPrompt, this.capture, this.commandTarget);
         this.gamePointer = new GamePointer(sceneClient, this.games, this.windowPointer, viewport, this.screens.getCameraDriver());
 
         this.triggerSounds = new TriggerSounds(options, this.games);
         this.sound         = new ClientSound(sceneClient, options, this.games, this.contexts, this.triggerSounds);
         this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, () -> this.sessionGlueRequest,
                                               this::returnToGlue);
-
-        this.keyStates = new byte[LocalKeyStates.SIZE];
 
         this.screenOverlay       = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
         this.consoleSurfaces     = new ScreenOverlayTexture(ColorTables.PALETTE_ENTRIES);
@@ -851,15 +771,6 @@ public final class Main implements PresentationSink {
         this.glueState.setOptionAvailability(this::isOptionAvailable);
         // The Network tab's latency radio: the running game's latency (a staged choice shows at once), sent at the close.
         this.glueState.setLatencyAccess(this.stagedLatency::getShown, this.stagedLatency::stage);
-
-        this.acceleratorHandler = new GameAcceleratorHandler(this, this.glueState, this.display);
-
-        this.inputRecorder = this::recordInput;
-        this.clientKeys    = this::handleClientKey;
-        this.leadingInput  = this::routeLeadingInput;
-
-        this.pendingInput   = null;
-        this.pointerRouting = false;
 
         this.gameListener = ClientGameListener.NONE;
         this.clientStage  = null;
@@ -974,6 +885,25 @@ public final class Main implements PresentationSink {
                                              this.graphics.getSkin(), viewport, this.windowPointer, this.statusOverlay);
         this.commands     = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
                                                this.commandTarget);
+
+        PendingInput pendingInput = new PendingInput(sceneClient, this.windowPointer);
+
+        this.localInput = new LocalInput(sceneClient, this.games, this.geometry, this.windowPointer, pendingInput, this.glueState, this.chatPrompt);
+
+        GameAcceleratorHandler accelerators = new GameAcceleratorHandler(sceneClient, this.games, this.chatPrompt, this.glueState, this.dialogs,
+                                                                         this.display);
+        ChatInput chatInput = new ChatInput(sceneClient, this.games, this.chatPrompt, this.localInput, this.commands, this.sound,
+                                            this::chooseTypedMission);
+
+        this.gameClientState = new GameClientState(sceneClient, this.games, this.contexts, this.warnings, this.geometry, this.windowPointer,
+                                                   this.gamePointer, this.screens.getCameraDriver(), mouseCamera, this.capture, this.chatPrompt,
+                                                   chatInput, this.localInput, accelerators, this.glueState, this.playerDialogs, this.playback,
+                                                   this.inspection, this.developerHud, this::ensureConsoleModel);
+        this.input           = new ClientInput(sceneClient, this.games, this.contexts, this.display, this.geometry, this.windowPointer,
+                                               this.glueState, this.gameClientState, accelerators, this.chatPrompt, this.localInput, pendingInput,
+                                               this::loadDroppedFile);
+
+        this.contexts.setDialogInput(this.input);
     }
 
     /**
@@ -1076,28 +1006,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Returns the client state that owns the window's input: the one the current scene picks ({@link ScrClientScene#getInputState}), or the
-     * one over a game without a scene ({@link #getGameInputState}).
-     *
-     * @return the client state that owns the window's input
-     */
-    private @NotNull ClientState getInputState() {
-        ScrClientScene scene = ScrClientScene.find(this.sceneClient);
-
-        return scene != null ? scene.getInputState() : this.getGameInputState();
-    }
-
-    /**
-     * Returns the client state that owns the window's input over a game: the glue while its popup (the options popup, a modal dialog) is open
-     * over the game, otherwise the game.
-     *
-     * @return the client state that owns the window's input over a game
-     */
-    @NotNull ClientState getGameInputState() {
-        return this.glueState.isPopupOverGame() ? this.glueState : this.gameClientState;
-    }
-
-    /**
      * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
      * @throws IOException if the world renderer cannot be created
@@ -1131,9 +1039,9 @@ public final class Main implements PresentationSink {
     /**
      * Opens the client on the engine client: applies the display options to its window, selects the starting graphics and creates the world
      * renderer ({@link WorldGraphics#open}), creates the SC:R sections of the frame profile ({@link ClientProfile}), registers the frame profile
-     * command ({@link ClientCommands#open}) and adds the client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys},
-     * {@link #leadingInput}) and the listener of the ticks that do not return ({@link StallListener}); compositions and dropped files arrive as
-     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     * command ({@link ClientCommands#open}) and adds the client-wide input handlers ({@link ClientInput#open}) and the listener of the ticks that
+     * do not return ({@link StallListener}); compositions and dropped files arrive as input events. The client's scenes run the passes and render
+     * the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @throws IOException if the world renderer cannot be created
      */
@@ -1161,9 +1069,7 @@ public final class Main implements PresentationSink {
         // A double press needs the second press on the same pixel, as in the native client.
         client.getDoublePresses().setDistanceLimit(0);
 
-        client.addInputHandler(this.inputRecorder);
-        client.addInputHandler(this.clientKeys);
-        client.addInputHandler(this.leadingInput);
+        this.input.open();
 
         client.getTickWatch().addListener(this.stallListener);
 
@@ -1335,38 +1241,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Hands an input event of the scene to the client: the pending event of the client-wide input ({@link #recordInput}) goes to the active
-     * client state ({@link #routePendingInput}). An event of the window's composition goes to the chat prompt, the scene's text input
-     * ({@link ChatPrompt#handleComposition}). A composition event the chat prompt does not take and an event the client routed already are not
-     * used.
-     *
-     * @param event the event, its pointer position in logical units
-     * @return {@code true} if the client used the event, {@code false} otherwise
-     */
-    boolean handleInput(@NotNull InputEvent event) {
-        if (event.isCompositionEvent()) {
-            return this.handleComposition(event);
-        }
-
-        return this.routePendingInput();
-    }
-
-    /**
-     * Returns whether the chat prompt is open and the game has the window's input ({@link #getInputState}): the scene and the open dialogs
-     * without a text input control of their own then route the composition of the input method to it
-     * ({@link ScrDialog.InputProcedure#isTakingText}).
-     *
-     * @return {@code true} if the chat prompt takes typed text, {@code false} otherwise
-     */
-    boolean isTakingText() {
-        return this.gameClientState.getChatPrompt().isOpen() && this.getInputState() == this.gameClientState;
-    }
-
-    private boolean handleComposition(@NotNull InputEvent event) {
-        return this.isTakingText() && this.gameClientState.getChatPrompt().handleComposition(event);
-    }
-
-    /**
      * Finishes a run whose frame loop ended normally: saves the live game's replay and reports the automatic playback's end.
      */
     void finishRun() {
@@ -1424,9 +1298,7 @@ public final class Main implements PresentationSink {
      * Removes the client-wide input handlers and the listener of the tick watch from the engine client.
      */
     private void removeClientListeners() {
-        this.sceneClient.removeInputHandler(this.inputRecorder);
-        this.sceneClient.removeInputHandler(this.clientKeys);
-        this.sceneClient.removeInputHandler(this.leadingInput);
+        this.input.close();
 
         this.sceneClient.getTickWatch().removeListener(this.stallListener);
     }
@@ -1449,434 +1321,21 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Records the input state of an event of the engine client before the layers and the scene see it, as a client-wide input handler
-     * ({@link SceneClient#addInputHandler}): the pointer position of a pointer move, the held-button bits of a button and the native key state of a
-     * key press or release, in framebuffer pixels, which the client's screens work in. The event becomes the pending event, which the open dialog
-     * the layer stack hands it to, or else the scene, routes to the active client state ({@link #takePendingInput}). A button the window
-     * reports away from the client's pointer (a pointer a script moved) goes on at the client's pointer ({@link #routeAtPointer}); an event the client
-     * passes at its pointer goes on as it is. Every other event goes on to the client-wide hotkeys, the layers and the scene.
-     *
-     * @param event the event, its pointer position in logical units
-     * @return {@code true} for a button passed on at the client's pointer, {@code false} otherwise
-     */
-    private boolean recordInput(@NotNull InputEvent event) {
-        InputEvent routed = this.toFramebufferEvent(event);
-
-        if (!this.pointerRouting) {
-            switch (routed.getType()) {
-                case POINTER_MOVED -> this.windowPointer.setPosition(routed.getX(), routed.getY());
-                case BUTTON_PRESSED, BUTTON_RELEASED -> {
-                    this.recordButton(routed);
-
-                    if (routed.getX() != this.windowPointer.getX() || routed.getY() != this.windowPointer.getY()) {
-                        this.routeAtPointer(routed.createAt(this.windowPointer.getX(), this.windowPointer.getY()));
-
-                        return true;
-                    }
-                }
-                case KEY_PRESSED, KEY_RELEASED -> this.recordKey(routed);
-                default -> {
-                }
-            }
-        }
-
-        this.pendingInput = routed;
-
-        return false;
-    }
-
-    /**
-     * Hands an event to the engine client again at the client's pointer, through the client-wide input handlers, the layers and the scene; the
-     * recorder lets it pass as it is. A route that runs while the client routes
-     * another event (a step that moves the pointer) leaves that event pending as it found it.
-     *
-     * @param event the event, its pointer position in framebuffer pixels
-     */
-    private void routeAtPointer(@NotNull InputEvent event) {
-        InputEvent pending = this.pendingInput;
-        boolean routing = this.pointerRouting;
-
-        this.pointerRouting = true;
-
-        try {
-            this.sceneClient.handleInput(event);
-        } finally {
-            this.pointerRouting = routing;
-            this.pendingInput   = pending;
-        }
-    }
-
-    /**
-     * Takes the client-wide hotkeys of an event of the engine client before the layers and the scene, as a client-wide input handler
-     * ({@link SceneClient#addInputHandler}): the display keys and the popup accelerators ({@link #handleDisplayKey}).
-     *
-     * @param event the event
-     * @return {@code true} if the event is a hotkey that ran, {@code false} otherwise
-     */
-    private boolean handleClientKey(@NotNull InputEvent event) {
-        if (!this.handleDisplayKey(event)) {
-            return false;
-        }
-
-        this.pendingInput = null;
-
-        return true;
-    }
-
-    /**
-     * Runs the steps of the active client state that the native order puts before the dialogs on the pending event, as a client-wide input
-     * handler after the client-wide hotkeys ({@link ClientState#handleLeadingInput}); a pointer event that goes on to the layers finds the open
-     * dialogs at their anchors ({@link ClientContext#moveDialogsToAnchors}).
-     *
-     * @param event the event, its pointer position in logical units
-     * @return {@code true} if a step took the event, {@code false} otherwise
-     */
-    private boolean routeLeadingInput(@NotNull InputEvent event) {
-        InputEvent pending = this.pendingInput;
-        InputEvent routed = pending == null ? null : this.toStateEvent(pending);
-
-        if (routed != null && this.getInputState().handleLeadingInput(routed)) {
-            this.pendingInput = null;
-
-            return true;
-        }
-
-        ClientContext context = this.contexts.find();
-
-        if (context != null && event.hasPosition()) {
-            context.moveDialogsToAnchors();
-        }
-
-        return false;
-    }
-
-    /**
-     * Creates the input procedure of the dialogs, which hands the events of the layer stack to the client's input.
-     *
-     * @return the created {@link ScrDialog.InputProcedure} instance
-     */
-    private ScrDialog.@NotNull InputProcedure createDialogInput() {
-        return new ScrDialog.InputProcedure() {
-            /**
-             * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no
-             * control takes, or the composition of the input method while the client's own text route takes text.
-             *
-             * @param dialog the dialog the stack hands the event to
-             * @param event  the event, pointer positions in the dialog's space
-             * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
-             */
-            @Override
-            public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
-                return Main.this.routeDialogInput(dialog, event);
-            }
-
-            /**
-             * Handles a pointer move while a dialog holds a press and the hover goes on to another layer
-             * ({@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}): the move drags the pressed control,
-             * and the dialog's hover stays as the stack set it.
-             *
-             * @param dialog the dialog that holds the press
-             * @param event  the pointer move, its position in the dialog's space
-             */
-            @Override
-            public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
-                Main.this.routeHeldMove(dialog, event);
-            }
-
-            /**
-             * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets
-             * the input method compose text and hands the composition to the procedure.
-             *
-             * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
-             */
-            @Override
-            public boolean isTakingText() {
-                return Main.this.isTakingText();
-            }
-        };
-    }
-
-    /**
-     * Runs the native procedures for an event the layer stack hands an open dialog, as the input procedure of the dialogs
-     * ({@link ClientContext#setDialogInput}): an event of the window's composition goes to the chat prompt ({@link ChatPrompt#handleComposition});
-     * the pending event goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), and a pointer move hovers the
-     * dialog's control ({@link ClientState#hoverDialog}). An open dialog takes every event the stack hands it but a composition event.
-     *
-     * @param dialog the dialog the layer stack hands the event to
-     * @param event  the event, its pointer position in the dialog's space
-     * @return {@code true} if the event is no composition event or the chat prompt took the composition, {@code false} otherwise
-     */
-    private boolean routeDialogInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
-        if (event.isCompositionEvent()) {
-            return this.handleComposition(event);
-        }
-
-        ClientState state = this.getInputState();
-        InputEvent routed = this.takePendingInput();
-
-        if (routed != null) {
-            state.handleDialogInput(routed, dialog, event);
-        }
-
-        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-            state.hoverDialog(dialog, event);
-        }
-
-        return true;
-    }
-
-    /**
-     * Runs the native procedures for a pointer move while an open dialog holds a press and the hover goes on to another layer, as the input
-     * procedure of the dialogs: the pending move goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), which
-     * drags the pressed control; the hover stays as the stack set it.
-     *
-     * @param dialog the dialog that holds the press
-     * @param event  the pointer move, its position in the dialog's space
-     */
-    private void routeHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
-        InputEvent routed = this.takePendingInput();
-
-        if (routed != null) {
-            this.getInputState().handleDialogInput(routed, dialog, event);
-        }
-    }
-
-    /**
-     * Routes the pending event of the client-wide input ({@link #recordInput}) to the active client state once, as no layer took it
-     * ({@link #takePendingInput}).
-     *
-     * @return {@code true} if an event was pending, {@code false} if the client routed it already
-     */
-    private boolean routePendingInput() {
-        boolean pending = this.pendingInput != null;
-        InputEvent routed = this.takePendingInput();
-
-        if (routed != null) {
-            this.getInputState().onInput(routed);
-        }
-
-        return pending;
-    }
-
-    /**
-     * Takes the pending event of the client-wide input ({@link #recordInput}) once, as the active client state sees it
-     * ({@link #toStateEvent}); the first dropped file becomes the next game to load (a replay or a map).
-     *
-     * @return the event, or {@code null} if the client routed it already, for dropped files and for a button event that names no button
-     */
-    private @Nullable InputEvent takePendingInput() {
-        InputEvent event = this.pendingInput;
-
-        this.pendingInput = null;
-
-        if (event == null) {
-            return null;
-        }
-
-        if (event.getType() == InputEvent.Type.FILES_DROPPED) {
-            this.dropFiles(event.getFiles());
-
-            return null;
-        }
-
-        return this.toStateEvent(event);
-    }
-
-    /**
-     * Gives an event of the client-wide input as the active client state sees it: a pointer move and a button at the recorded pointer position,
-     * a button press with the double press of the window's detector, and every other event as it is.
-     *
-     * @param event the event, its pointer position in framebuffer pixels
-     * @return the event, or {@code null} for dropped files, which go to no client state, and for a button event that names no button
-     */
-    private @Nullable InputEvent toStateEvent(@NotNull InputEvent event) {
-        PointerButton button = event.findButton();
-
-        return switch (event.getType()) {
-            case POINTER_MOVED -> InputEvent.createPointerMoved(this.windowPointer.getX(), this.windowPointer.getY());
-            case BUTTON_PRESSED -> button == null
-                                   ? null
-                                   : InputEvent.createButtonPressed(button, event.getModifiers(), this.windowPointer.getX(), this.windowPointer.getY(),
-                                                                    event.isDoublePress());
-            case BUTTON_RELEASED -> button == null
-                                    ? null
-                                    : InputEvent.createButtonReleased(button, event.getModifiers(), this.windowPointer.getX(), this.windowPointer.getY());
-            case FILES_DROPPED -> null;
-            default -> event;
-        };
-    }
-
-    /**
-     * Routes a key or a typed character of a composition update ({@link InputMethod}) the way the window's keys go past the layers: its native
-     * key state, the client-wide hotkeys, the steps before the dialogs, then the active client state.
+     * Routes a key or a typed character of a composition update to the input of the client ({@link ClientInput#routeComposedInput}).
      *
      * @param event the key event or typed character
      */
     private void routeComposedInput(@NotNull InputEvent event) {
-        this.recordInput(event);
-
-        if (!this.handleClientKey(event) && !this.routeLeadingInput(event)) {
-            this.routePendingInput();
-        }
+        this.input.routeComposedInput(event);
     }
 
     /**
-     * Converts the pointer position of a pointer or wheel event from the logical units of the client's surface to framebuffer pixels; other
-     * events, and every event while the surface is pixel-exact or not yet placed, keep their position.
+     * Makes a dropped file the next game to load, a replay or a map.
      *
-     * @param event an event of the engine client, its pointer position in the logical units of the client's surface
-     * @return the event with its pointer position in framebuffer pixels, which the client's screens work in
+     * @param file the file
      */
-    private @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
-        UiSurface surface = this.sceneClient.findSurface();
-
-        if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
-            return event;
-        }
-
-        float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
-        float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
-
-        return event.createAt(event.getX() * scaleX, event.getY() * scaleY);
-    }
-
-    /**
-     * Finds the clip the engine client holds the pointer in during a drag of the game interface ({@link PointerDrag#findClip}). A hidden run
-     * never clips the platform pointer.
-     *
-     * @param clip the rectangle of the drag in framebuffer pixels
-     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
-     */
-    @Nullable PointerClip findDragClip(@NotNull PointerClip clip) {
-        if (this.options.isHidden()) {
-            return null;
-        }
-
-        UiSurface surface = this.sceneClient.findSurface();
-
-        if (surface == null || surface.isPixelExact()) {
-            return clip;
-        }
-
-        return PointerClip.of(surface.toLogicalX(clip.getLeft()), surface.toLogicalY(clip.getTop()),
-                              surface.toLogicalX(clip.getRight()), surface.toLogicalY(clip.getBottom()));
-    }
-
-    /**
-     * Takes the global display keys of a window or scripted key before the active client state: Alt+Enter, F5 in the glue, the status toggles
-     * and the game popup's accelerators.
-     *
-     * @param event the event
-     * @return {@code true} if the event is a display key that ran, {@code false} otherwise
-     */
-    private boolean handleDisplayKey(@NotNull InputEvent event) {
-        if (!event.isKeyEvent()) {
-            return false;
-        }
-
-        Key key = event.getKey();
-        InputEvent.Type type = event.getType();
-        int modifiers = event.getModifiers();
-        int held = modifiers & (KeyModifier.SHIFT.getMask() | KeyModifier.CONTROL.getMask() | KeyModifier.ALT.getMask());
-
-        if (type == InputEvent.Type.KEY_PRESSED && (key == Key.ENTER || key == Key.KEYPAD_ENTER) && held == KeyModifier.ALT.getMask()) {
-            this.display.toggleWindowMode();
-
-            return true;
-        }
-
-        ScrClientScene scene = ScrClientScene.find(this.sceneClient);
-
-        if (scene != null && scene.isShowingMenus() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
-            this.glueState.toggleGraphics();
-
-            return true;
-        }
-
-        // The status toggles work on every screen, ahead of the screen's own keys: in a session with the game's active accelerator table (the popup
-        // table has no Ctrl+Alt+T), else with the play table.
-        GameAccelerators.Mode mode = !this.games.isLoaded() ? GameAccelerators.Mode.PLAY : this.acceleratorHandler.getMode();
-        int toggle = type == InputEvent.Type.KEY_RELEASED
-                     ? GameAccelerators.NONE
-                     : StatusOverlay.findToggle(mode, key, modifiers, type == InputEvent.Type.KEY_REPEATED);
-
-        if (toggle == GameAccelerators.SHOW_FPS) {
-            this.acceleratorHandler.toggleShowFrameRate();
-
-            return true;
-        }
-
-        if (toggle == GameAccelerators.SHOW_TURN_RATE) {
-            this.acceleratorHandler.toggleShowTurnRate();
-
-            return true;
-        }
-
-        // The menus' popup over a game is a game popup: the popup table's accelerators run before it sees the key (its edit operations go to the
-        // popup's focused edit).
-        return this.glueState.isPopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
-               this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED);
-    }
-
-    /**
-     * Records a pointer move of the local view and routes it at the client's pointer ({@link #routeAtPointer}), in framebuffer pixels.
-     *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
-     */
-    private void dispatchPointer(float x, float y) {
-        this.windowPointer.setPosition(x, y);
-        this.routeAtPointer(InputEvent.createPointerMoved(x, y));
-    }
-
-    /**
-     * Records the held-button bits of a window button.
-     *
-     * @param event the button event
-     */
-    private void recordButton(@NotNull InputEvent event) {
-        PointerButton button = event.findButton();
-
-        if (button == null) {
-            return;
-        }
-
-        int mask = switch (button) {
-            case LEFT -> LEFT_MOUSE_BUTTON_MASK;
-            case RIGHT -> RIGHT_MOUSE_BUTTON_MASK;
-            case MIDDLE -> MIDDLE_MOUSE_BUTTON_MASK;
-            default -> 0;
-        };
-
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
-            this.mouseButtonsWord |= mask;
-        } else {
-            this.mouseButtonsWord &= ~mask;
-        }
-    }
-
-    /**
-     * Records the native key state of a key press or release.
-     *
-     * @param event the key press or release
-     */
-    private void recordKey(@NotNull InputEvent event) {
-        int virtualKey = VirtualKeys.of(event.getKey());
-
-        if (virtualKey >= 0 && virtualKey < LocalKeyStates.SIZE) {
-            this.keyStates[virtualKey] = event.getType() == InputEvent.Type.KEY_PRESSED ? KEY_DOWN : KEY_UP;
-        }
-    }
-
-    /**
-     * Makes the first dropped file the next game to load, a replay or a map.
-     *
-     * @param files the dropped files in the platform's order
-     */
-    private void dropFiles(@NotNull List<@NotNull LocalFile> files) {
-        if (!files.isEmpty()) {
-            this.pendingGame = PendingGame.ofFile(files.getFirst());
-        }
+    private void loadDroppedFile(@NotNull LocalFile file) {
+        this.pendingGame = PendingGame.ofFile(file);
     }
 
     /**
@@ -2163,14 +1622,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        LocalKeyStates keys = this.games.requireSession().getPresentation().getInterfaceLink().getLocalKeyStates();
-
-        keys.setStates(this.keyStates.clone());
-
-        for (int virtualKey = VirtualKeys.DIGIT_0; virtualKey <= LAST_ASYNC_VIRTUAL_KEY; virtualKey++) {
-            keys.setAsyncPressed(virtualKey,
-                                 virtualKey <= LAST_DIGIT_VIRTUAL_KEY && this.sceneClient.isKeyDown(Key.ofDigit(virtualKey - VirtualKeys.DIGIT_0)));
-        }
+        this.localInput.supplyKeyStates();
 
         GameInterface shown = this.games.findInterface();
 
@@ -2371,7 +1823,7 @@ public final class Main implements PresentationSink {
             return FRAME_STOPPED;
         }
 
-        this.supplyLocalView();
+        this.localInput.supplyView();
 
         boolean stepped = current.stepFrame(audible);
 
@@ -2646,7 +2098,7 @@ public final class Main implements PresentationSink {
             this.triggerSounds.stop();
 
             GamePresenter presenter = new GamePresenter(loadedSession, loadedRenderer, this.sceneClient, this.options, this.games, viewport,
-                                                        this.screens.getCameraDriver(), this.triggerSounds, this::moveMouseToSurface);
+                                                        this.screens.getCameraDriver(), this.triggerSounds, this.localInput);
 
             OutcomeDialogs outcomes = new OutcomeDialogs(loadedSession, this.sceneClient, this.games, this.contexts, this.triggerSounds,
                                                          this.warnings, this.scoreScreens);
@@ -3144,20 +2596,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the client's input method, which shows compositions in the edit controls and the chat line
-     */
-    @NotNull InputMethod getInputMethod() {
-        return this.inputMethod;
-    }
-
-    /**
-     * @return the system clipboard of the client window; without the window it holds nothing
-     */
-    @NotNull TextClipboard getClipboard() {
-        return this.clipboard;
-    }
-
-    /**
      * Queues what the client's scenes have to load: a game that waits for its load ({@link GameLoadTask}). Without one, and while the window's
      * framebuffer has a size, makes sure the image set of the selected graphics loads (at startup and after a graphics change) and creates the HD
      * scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the loading frame ({@link LoadingScene})
@@ -3404,10 +2842,10 @@ public final class Main implements PresentationSink {
 
             if (this.cursor.takeFocusLoss()) {
                 // The window's focus loss ends the running drag.
-                this.gameClientState.cancelPointerCapture();
+                this.capture.cancel();
             }
 
-            this.updatePointerTarget();
+            this.input.updatePointerTarget();
             this.cursor.placeGameCursor();
             this.contexts.findInterfaceRenderer().end();
         } catch (IOException | RuntimeException exception) {
@@ -3473,7 +2911,7 @@ public final class Main implements PresentationSink {
             }
 
             this.prepareConsole(console, model);
-            this.updatePointerTarget();
+            this.input.updatePointerTarget();
         } catch (IOException | RuntimeException exception) {
             this.warnings.show("Console: " + exception);
         }
@@ -3636,16 +3074,6 @@ public final class Main implements PresentationSink {
         float left = viewport.getGameLeft() + (viewport.getGameWidth() - drawnWidth) / CENTER_FLOAT_DIVISOR;
 
         interfaceRenderer.drawTexture(drawn, left, 0, drawnWidth, this.geometry.getViewHeight(), OPAQUE_WHITE_COLOR);
-    }
-
-    /**
-     * Routes the current pointer position to the game's input again, which updates the dialogs' hover, the running drag and the map pointer after
-     * the elements under the pointer moved.
-     */
-    private void updatePointerTarget() {
-        if (this.getInputState() == this.gameClientState) {
-            this.routeAtPointer(InputEvent.createPointerMoved(this.windowPointer.getX(), this.windowPointer.getY()));
-        }
     }
 
     /**
@@ -3994,62 +3422,11 @@ public final class Main implements PresentationSink {
      *
      * @param line the typed line
      */
-    void chooseTypedMission(@NotNull String line) {
+    private void chooseTypedMission(@NotNull String line) {
         CampaignEpisodes.Entry mission = CampaignEpisodes.findTypedMission(line);
 
         if (mission != null) {
             this.endWithoutScore(mission);
-        }
-    }
-
-    /**
-     * Handles the live keys that are no accelerator table entry ({@link GameAcceleratorHandler} runs those first): Esc cancels targeting and
-     * placement or skips transmissions, Space jumps to the last alert; the replay viewer's keys are ignored.
-     *
-     * @param key the key
-     * @return {@code true} if the key was consumed, {@code false} otherwise
-     */
-    boolean handleLiveKey(@NotNull Key key) {
-        if (!this.games.isLoaded() || !this.games.requireSession().isLive()) {
-            return false;
-        }
-
-        return switch (key) {
-            case ESCAPE -> {
-                this.pressEscape();
-
-                yield true;
-            }
-
-            case SPACE -> {
-                if (this.games.findViewJumps() != null) {
-                    this.games.findViewJumps().jumpToAlert();
-                }
-
-                yield true;
-            }
-
-            // The key live play shares with the viewer: Tab (minimap terrain / colour mode).
-            case TAB -> false;
-            // Every other key ends here in live play.
-            default -> true;
-        };
-    }
-
-    /**
-     * Cancels targeting or placement; otherwise skips the current transmissions.
-     */
-    void pressEscape() {
-        WorldInterface world = this.games.findWorldInterface();
-        ConsoleModel model = this.games.findConsoleModel();
-        boolean targetingOrPlacing = world != null &&
-                                     (world.getPlacementType() >= 0 ||
-                                      model != null && model.getMode().isTargeting());
-
-        if (targetingOrPlacing) {
-            world.cancelMode();
-        } else {
-            this.games.requirePresenter().skipTransmissions();
         }
     }
 
@@ -4083,8 +3460,7 @@ public final class Main implements PresentationSink {
         // The Center View scroll belongs to the game's interface: a scroll of the previous game does not carry into this one.
         this.screens.getCameraDriver().reset();
 
-        this.chatModeByte = 0;
-        this.chatWasOpen  = false;
+        this.localInput.resetChatMode();
 
         // The previous game's menu.
         this.closeGameMenus();
@@ -4178,12 +3554,11 @@ public final class Main implements PresentationSink {
      * Draws the mode prompt or the open chat box above the console, while the console is drawn ({@link ClientGames#isConsoleDrawn}).
      */
     private void drawPrompt() {
-        ChatPrompt prompt = this.gameClientState.getChatPrompt();
-        EditText line = prompt.getText();
+        EditText line = this.chatPrompt.getText();
         String modePrompt = this.getModePromptKey();
 
-        if (line == null && this.chatModeByte == 0 && modePrompt != null && this.games.isLoaded() && this.games.requireSession().isLive() &&
-            this.games.isConsoleDrawn()) {
+        if (line == null && this.localInput.getChatMode() == 0 && modePrompt != null && this.games.isLoaded() &&
+            this.games.requireSession().isLive() && this.games.isConsoleDrawn()) {
             // Targeting / placement: the text-box dialog's status control 6, shown while the chat box is closed.
             try {
                 this.games.requireConsoleView().drawModePrompt(modePrompt);
@@ -4195,7 +3570,7 @@ public final class Main implements PresentationSink {
         if (line != null && this.games.isLoaded() && this.games.isConsoleDrawn()) {
             try {
                 // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
-                this.games.requireConsoleView().drawChatBox(line, prompt.getScrollMode(), this.sceneClient.getTime());
+                this.games.requireConsoleView().drawChatBox(line, this.chatPrompt.getScrollMode(), this.sceneClient.getTime());
             } catch (IOException exception) {
                 this.warnings.show("Chat box: " + exception.getMessage());
             }
@@ -4260,93 +3635,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Supplies the pointer position in interface units, the units of the screen space of the plugins' draw lists, to the running game.
-     */
-    void supplyInterfacePointer() {
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        LocalDisplay display = this.games.requireSession().getPresentation().getInterfaceLink().getLocalDisplay();
-        GameViewport viewport = this.geometry.getViewport();
-
-        display.setPointer(viewport.toInterfaceX(this.windowPointer.getX()), viewport.toInterfaceY(this.windowPointer.getY()));
-    }
-
-    /**
-     * Supplies camera geometry, interface pointer coordinates and the displayed local-interface state to the running game.
-     */
-    private void supplyLocalView() {
-        ConsoleModel model = this.games.findConsoleModel();
-        ConsoleView console = this.games.findConsoleView();
-
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        this.supplyInterfacePointer();
-
-        ClientCamera camera = this.games.requireSession().getCamera();
-        int viewX = camera.getGameScreenMapX();
-        int viewY = camera.getGameScreenMapY();
-
-        boolean gameScreenKnown = (console != null && console.getLayout() != null) || !camera.isNativeZoom();
-        int mouseX = gameScreenKnown ? camera.screenToGameScreenX(this.windowPointer.getX()) : (int) Math.floor(this.windowPointer.getX());
-        int mouseY = gameScreenKnown ? camera.screenToGameScreenY(this.windowPointer.getY()) : (int) Math.floor(this.windowPointer.getY());
-
-        this.suppliedMouseX = mouseX;
-        this.suppliedMouseY = mouseY;
-
-        LocalView localView = this.games.requireSession().getPresentation().getInterfaceLink().getLocalView();
-        GameViewport viewport = this.geometry.getViewport();
-        int screenHeight = viewport.getViewTileHeight(camera.getZoom());
-        int playViewRows = this.games.isPlayViewFullHeight() ? screenHeight : LocalView.calculatePlayViewRows(screenHeight);
-
-        localView.setView(viewX, viewY, mouseX, mouseY);
-        // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent), and the
-        // play view rows the Center View centers in, the whole height while the console covers none.
-        localView.setScreenGeometry(viewport.getViewTileWidth(camera.getZoom()), screenHeight, playViewRows,
-                                    Math.round(camera.getMaximumScreenX()), Math.round(camera.getMaximumScreenY()));
-
-        ChatPrompt chatPrompt = this.gameClientState.getChatPrompt();
-        boolean chatOpen = chatPrompt.isOpen();
-
-        if (chatOpen != this.chatWasOpen) {
-            this.chatWasOpen  = chatOpen;
-            this.chatModeByte = chatPrompt.getMode();
-        }
-
-        LocalInterfaceState local = this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
-
-        local.setMouseButtons(this.mouseButtonsWord);
-        local.setChatMode(this.chatModeByte);
-        local.setGluePalette(this.glueState.getGluePalette());
-        local.setDisplayedButtonSet(model == null ? ButtonSetTable.NO_SET : model.getCommandCard().getDisplayedSet());
-    }
-
-    /**
-     * Applies the EUD interface and view writes made between frames, such as by the input of the game's plugins, for the next render
-     * ({@link #applyInterfaceWrite}, {@link #moveView}); the writes of a frame come as presentation effects of the frame.
-     */
-    void applyLocalViewWrite() {
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        LocalInterfaceState local = this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
-
-        if (local.takeWritten()) {
-            this.applyInterfaceWrite(local.getMouseButtons(), local.getChatMode(), local.getGluePalette(), local.getDisplayedButtonSet());
-        }
-
-        LocalView view = this.games.requireSession().getPresentation().getInterfaceLink().getLocalView();
-
-        if (view.takeWritten()) {
-            this.moveView(view.getScreenX(), view.getScreenY(), view.getMouseX(), view.getMouseY());
-        }
-    }
-
-    /**
      * Applies a write of the simulation to the local interface values that the client supplies before every tick.
      * <p>
      * The written values replace the mouse button word, the chat mode, the glue palette and the displayed button set the client supplies.
@@ -4358,15 +3646,7 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void applyInterfaceWrite(int mouseButtons, int chatMode, int gluePalette, int displayedButtonSet) {
-        ConsoleModel model = this.games.findConsoleModel();
-
-        this.mouseButtonsWord = mouseButtons;
-        this.chatModeByte     = chatMode;
-        this.glueState.setGluePalette(gluePalette);
-
-        if (model != null) {
-            model.getCommandCard().setDisplayedSet(displayedButtonSet);
-        }
+        this.localInput.applyInterfaceWrite(mouseButtons, chatMode, gluePalette, displayedButtonSet);
     }
 
     /**
@@ -4382,33 +3662,7 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
-        LOGGER.debug(() -> "CAMERA EUD WRITE: screen " + screenX + "," + screenY + " at frame " +
-                           this.games.requireSession().getView().getCurrentFrame());
-        GameScreenCamera.ofPlayView(this.games.requireSession().getCamera(), this.geometry.getViewport()).moveTo(screenX, screenY);
-
-        if (mouseX != this.suppliedMouseX || mouseY != this.suppliedMouseY) {
-            this.moveMouseToSurface(mouseX, mouseY);
-        }
-    }
-
-    /**
-     * Routes written surface coordinates through the current layout and moves the focused visible window pointer.
-     *
-     * @param surfaceX the written surface column
-     * @param surfaceY the written surface row
-     */
-    private void moveMouseToSurface(int surfaceX, int surfaceY) {
-        ConsoleView console = this.games.findConsoleView();
-        ConsoleLayout layout = console == null ? null : console.getLayout();
-        float x = layout != null ? layout.toScreenX(surfaceX) : surfaceX;
-        float y = layout != null ? layout.toScreenY(surfaceY) : surfaceY;
-
-        LOGGER.debug(() -> "MOUSE EUD WRITE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
-        this.dispatchPointer(x, y);
-
-        if (this.windowPointer.mayConfine(this.hostWindow.isFocused())) {
-            this.geometry.moveWindowPointer(x, y);
-        }
+        this.localInput.moveView(screenX, screenY, mouseX, mouseY);
     }
 
     /**

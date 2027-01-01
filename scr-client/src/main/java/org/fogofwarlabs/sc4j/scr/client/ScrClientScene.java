@@ -271,13 +271,13 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
-     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}): the client routes the event its client-wide input recorded
+     * @implSpec Hands every event to the SC:R client ({@link ClientInput#handleInput(InputEvent)}): the client routes the event its client-wide input recorded
      *         to the client state the scene picks ({@link #getInputState}) unless an open dialog routed it, and hands a composition event to the
      *         chat prompt.
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
-        return this.main.handleInput(event);
+        return this.main.input.handleInput(event);
     }
 
     /**
@@ -293,7 +293,7 @@ public abstract class ScrClientScene implements ClientScene {
      */
     @Override
     public final boolean isTakingText() {
-        return this.main.isTakingText();
+        return this.main.input.isTakingText();
     }
 
     /**

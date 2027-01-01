@@ -43,7 +43,8 @@ final class GameScreenFactory {
     private final @NotNull WindowPointer pointer;
     private final @NotNull WindowCursor cursor;
     private final @NotNull GameDialogs dialogs;
-    private final @NotNull GameClientState clientState;
+    private final @NotNull ChatPrompt chatPrompt;
+    private final @NotNull InterfaceCapture capture;
 
     /**
      * The camera driver of the game screens, which also steps the Center View scroll of the triggers.
@@ -65,23 +66,25 @@ final class GameScreenFactory {
      * @param pointer       the client's pointer
      * @param cursor        the cursor of the window, whose presenter shows the cursor of the screens
      * @param dialogs       the dialogs over the game, which pause the scrolls
-     * @param clientState   the client state over the game, which handles the input of the screens
+     * @param chatPrompt    the typed line, whose held keys do not scroll
+     * @param capture       the drags of the game interface, which pause the scrolls while they confine the pointer
      * @param commandTarget where the zoom and drag panning commands act
      */
     GameScreenFactory(@NotNull SceneClient client, @NotNull ClientOptions options, @NotNull ClientGames games,
                       @NotNull ClientContextSource contexts, @NotNull ViewGeometry geometry, @NotNull WindowPointer pointer,
-                      @NotNull WindowCursor cursor, @NotNull GameDialogs dialogs, @NotNull GameClientState clientState,
-                      CameraCommands.@NotNull Target commandTarget) {
+                      @NotNull WindowCursor cursor, @NotNull GameDialogs dialogs, @NotNull ChatPrompt chatPrompt,
+                      @NotNull InterfaceCapture capture, CameraCommands.@NotNull Target commandTarget) {
         this.client   = client;
         this.options  = options;
         this.games    = games;
         this.contexts = contexts;
 
-        this.geometry    = geometry;
-        this.pointer     = pointer;
-        this.cursor      = cursor;
-        this.dialogs     = dialogs;
-        this.clientState = clientState;
+        this.geometry   = geometry;
+        this.pointer    = pointer;
+        this.cursor     = cursor;
+        this.dialogs    = dialogs;
+        this.chatPrompt = chatPrompt;
+        this.capture    = capture;
 
         ScrScrollStepTable scrollSteps = new ScrScrollStepTable(
                 () -> games.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
@@ -121,7 +124,7 @@ final class GameScreenFactory {
             public boolean isScrollPaused() {
                 ConsoleLayout layout = GameScreenFactory.this.games.findConsoleView() == null ? null : GameScreenFactory.this.games.requireConsoleView().getLayout();
 
-                return layout == null || GameScreenFactory.this.clientState.isPointerConfined();
+                return layout == null || GameScreenFactory.this.capture.isPointerConfined();
             }
 
             /**
@@ -150,7 +153,7 @@ final class GameScreenFactory {
             @Override
             public boolean isScrollKeyDown(@NotNull Key key) {
                 return (GameScreenFactory.this.games.requireSession().isLive() || key != Key.HOME) && GameScreenFactory.this.client.isKeyDown(key) &&
-                       !GameScreenFactory.this.clientState.getChatPrompt().isHoldingKey(key);
+                       !GameScreenFactory.this.chatPrompt.isHoldingKey(key);
             }
 
             /**
@@ -231,11 +234,12 @@ final class GameScreenFactory {
      * @param gameSession the engine game session of the shown session
      * @param world       the world interface of the shown game state
      * @param console     the shown console, whose panels the HUD's parts show, or {@code null} while the console does not show
+     * @param clientState the client state over the game, which handles the input of the screen
      * @return the created {@link GameScreen} instance
      * @throws IOException if the text tables cannot be read
      */
     @NotNull GameScreen create(@NotNull ClientSession shown, @NotNull GameSession gameSession, @NotNull WorldInterface world,
-                               @Nullable ConsoleView console) throws IOException {
+                               @Nullable ConsoleView console, @NotNull GameClientState clientState) throws IOException {
         ClientContext context = this.contexts.require();
         ScrGameView view = shown.getView();
         ClientCamera camera = shown.getCamera();
@@ -247,11 +251,11 @@ final class GameScreenFactory {
                                                     GameLocaleUtils.toLocale(shown.getLocale()))
                 .setCamera(camera.getCamera())
                 .setCameraDriver(part -> this.cameraDriver)
-                .setSelection(part -> new ScrScreenSelection(world, selection, camera, this.clientState::cancelSelectionBox))
+                .setSelection(part -> new ScrScreenSelection(world, selection, camera, clientState::cancelSelectionBox))
                 .setIssuer(part -> world.getIssuer())
                 .setWorldView(part -> new WorldView(List.of(this.createColorCycleLayer(shown))))
-                .setHud(part -> this.createHud(part, shown, console, view))
-                .setInput(this.clientState::createInputRoute)
+                .setHud(part -> this.createHud(part, shown, console, view, clientState))
+                .setInput(clientState::createInputRoute)
                 .setPointer(this.scrollPointer)
                 .setWaitingDialogShown(false)
                 .build();
@@ -276,10 +280,11 @@ final class GameScreenFactory {
      * @param session the shown session
      * @param console the console that draws the panels, or {@code null} while the console does not show
      * @param view    the game view of the shown game
+     * @param state   the client state over the game, which runs the actions of the replay side bar
      * @return the created {@link HudLayer} instance
      */
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
-                                        @Nullable ConsoleView console, @NotNull ScrGameView view) {
+                                        @Nullable ConsoleView console, @NotNull ScrGameView view, @NotNull GameClientState state) {
         Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
         ScrGamePopupCover popupCover = new ScrGamePopupCover(this.games::isPopupOpen);
 
@@ -287,7 +292,7 @@ final class GameScreenFactory {
             return new ScrHudLayer(theme, context.getTexts(), null, popupCover);
         }
 
-        ScrSideBarArea sideBar = new ScrSideBarArea(console, this.clientState::performSideBarAction);
+        ScrSideBarArea sideBar = new ScrSideBarArea(console, state::performSideBarAction);
         HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, popupCover);
 
         created.setHudLayout(new ScrHudLayout(this.geometry.getViewport(), console, this.games::isConsoleShown, this.games::isConsoleDrawn));

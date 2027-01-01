@@ -29,11 +29,11 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * @return the client state that takes the window's input while the scene is current
-     * @implSpec The glue while it shows its menus, else the client state over the game the glue asked for ({@link Main#getGameInputState}).
+     * @implSpec The glue while it shows its menus, else the client state over the game the glue asked for ({@link ClientInput#getGameInputState}).
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.isShowingMenus() ? this.glue : this.getMain().getGameInputState();
+        return this.isShowingMenus() ? this.glue : this.getMain().input.getGameInputState();
     }
 
     /**

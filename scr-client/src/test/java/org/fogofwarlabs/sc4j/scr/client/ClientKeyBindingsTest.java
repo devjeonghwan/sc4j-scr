@@ -92,7 +92,7 @@ final class ClientKeyBindingsTest {
         Assertions.assertEquals(consolePlayer, client.games.getConsolePlayer(), "G no longer cycles the console player");
         Assertions.assertEquals(replayControls, client.games.isReplayControls(), "V no longer toggles the replay controls");
         Assertions.assertEquals(animation, client.inspection.getRequestedAnimation(), "J and K no longer choose an animation");
-        Assertions.assertFalse(state.getChatPrompt().isOpen());
+        Assertions.assertFalse(client.chatPrompt.isOpen());
     }
 
     /**
@@ -118,27 +118,27 @@ final class ClientKeyBindingsTest {
     @Test
     void wheel_zoom_and_drag_pan_start_off_until_enabled_by_command() throws SettingValuesException {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
-        GameClientState state = client.gameClientState;
+        ClientCommandTarget target = client.commandTarget;
 
         Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.commands.getRegistry().run("/zoom on"),
                                 "no game screen, no camera commands");
 
         ConsoleCommandRegistry screenCommands = DebugCommands.createRegistry();
 
-        CameraCommands.register(screenCommands, client.commandTarget);
+        CameraCommands.register(screenCommands, target);
 
         for (ConsoleCommand command : screenCommands.getCommands()) {
             client.commands.getRegistry().register(command);
         }
 
-        Assertions.assertFalse(state.isWheelZoom());
-        Assertions.assertFalse(state.isDragPan());
+        Assertions.assertFalse(target.isWheelZoom());
+        Assertions.assertFalse(target.isDragPan());
         Assertions.assertEquals("Wheel zoom on.", client.commands.getRegistry().run("/zoom on"));
         Assertions.assertEquals("Drag panning on.", client.commands.getRegistry().run("/pan on"));
-        Assertions.assertTrue(state.isWheelZoom());
-        Assertions.assertTrue(state.isDragPan());
+        Assertions.assertTrue(target.isWheelZoom());
+        Assertions.assertTrue(target.isDragPan());
         Assertions.assertEquals("Wheel zoom off.", client.commands.getRegistry().run("/zoom off"), "without a game view there is no zoom to reset");
-        Assertions.assertFalse(state.isWheelZoom());
+        Assertions.assertFalse(target.isWheelZoom());
 
         for (ConsoleCommand command : screenCommands.getCommands()) {
             Assertions.assertTrue(client.commands.getRegistry().unregister(command));

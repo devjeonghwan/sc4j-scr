@@ -81,11 +81,11 @@ final class GameScene extends ScrClientScene {
 
     /**
      * @return the client state that takes the window's input while the scene is current
-     * @implSpec The client state over the game ({@link Main#getGameInputState}).
+     * @implSpec The client state over the game ({@link ClientInput#getGameInputState}).
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.getMain().getGameInputState();
+        return this.getMain().input.getGameInputState();
     }
 
     /**
@@ -241,7 +241,7 @@ final class GameScene extends ScrClientScene {
         this.closeScreen();
 
         try {
-            GameScreen created = main.screens.create(shown, gameSession, world, console);
+            GameScreen created = main.screens.create(shown, gameSession, world, console, main.gameClientState);
 
             this.screen        = created;
             this.screenConsole = console;

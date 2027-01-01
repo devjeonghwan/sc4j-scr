@@ -31,7 +31,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     private final @NotNull GameViewport viewport;
     private final @NotNull ReplayPlayback playback;
     private final @NotNull UnitInspection inspection;
-    private final @NotNull GameClientState gameClientState;
+    private final @NotNull MouseCamera mouseCamera;
 
     private final @NotNull BooleanSupplier replayChooser;
     private final @NotNull BooleanSupplier sessionReset;
@@ -39,22 +39,22 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     /**
      * Creates a {@link ClientCommandTarget} instance.
      *
-     * @param games           the client's loaded game
-     * @param viewport        the screen geometry of the game
-     * @param playback        the playback, which a started preview pauses
-     * @param inspection      the developer inspection of the clicked map placement
-     * @param gameClientState the input of the game, which holds the wheel zoom and drag panning switches
-     * @param replayChooser   opens the file dialog that chooses a replay to load, and returns whether the dialog was shown
-     * @param sessionReset    restarts the session from its first frame, and returns whether it restarted
+     * @param games         the client's loaded game
+     * @param viewport      the screen geometry of the game
+     * @param playback      the playback, which a started preview pauses
+     * @param inspection    the developer inspection of the clicked map placement
+     * @param mouseCamera   the wheel zoom and the drag panning
+     * @param replayChooser opens the file dialog that chooses a replay to load, and returns whether the dialog was shown
+     * @param sessionReset  restarts the session from its first frame, and returns whether it restarted
      */
     ClientCommandTarget(@NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ReplayPlayback playback,
-                        @NotNull UnitInspection inspection, @NotNull GameClientState gameClientState,
+                        @NotNull UnitInspection inspection, @NotNull MouseCamera mouseCamera,
                         @NotNull BooleanSupplier replayChooser, @NotNull BooleanSupplier sessionReset) {
-        this.games           = games;
-        this.viewport        = viewport;
-        this.playback        = playback;
-        this.inspection      = inspection;
-        this.gameClientState = gameClientState;
+        this.games       = games;
+        this.viewport    = viewport;
+        this.playback    = playback;
+        this.inspection  = inspection;
+        this.mouseCamera = mouseCamera;
 
         this.replayChooser = replayChooser;
         this.sessionReset  = sessionReset;
@@ -73,7 +73,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isWheelZoom() {
-        return this.gameClientState.isWheelZoom();
+        return this.mouseCamera.isWheelZoom();
     }
 
     /**
@@ -83,7 +83,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setWheelZoom(boolean enabled) {
-        this.gameClientState.setWheelZoom(enabled);
+        this.mouseCamera.setWheelZoom(enabled);
     }
 
     /**
@@ -91,7 +91,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean isDragPan() {
-        return this.gameClientState.isDragPan();
+        return this.mouseCamera.isDragPan();
     }
 
     /**
@@ -101,7 +101,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public void setDragPan(boolean enabled) {
-        this.gameClientState.setDragPan(enabled);
+        this.mouseCamera.setDragPan(enabled);
     }
 
     /**

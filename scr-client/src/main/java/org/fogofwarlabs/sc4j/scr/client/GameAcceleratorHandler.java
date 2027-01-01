@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
@@ -37,34 +38,44 @@ final class GameAcceleratorHandler {
         return id;
     }
 
-    private final @NotNull Main main;
+    private final @NotNull SceneClient client;
+    private final @NotNull ClientGames games;
+    private final @NotNull ChatPrompt chatPrompt;
     private final @NotNull GlueState glueState;
+    private final @NotNull GameDialogs dialogs;
     private final @NotNull WindowDisplay display;
 
     /**
      * Creates a {@link GameAcceleratorHandler} instance.
      *
-     * @param main      the client that owns the session and the interface
-     * @param glueState the menus, whose options keep the toggled settings
-     * @param display   the display of the window, whose full screen always confines the pointer
+     * @param client     the engine client, whose time a control group key carries
+     * @param games      the client's loaded game
+     * @param chatPrompt the typed line, whose opening selects the chat mode
+     * @param glueState  the menus, whose options keep the toggled settings
+     * @param dialogs    the dialogs over the game
+     * @param display    the display of the window, whose full screen always confines the pointer
      */
-    GameAcceleratorHandler(@NotNull Main main, @NotNull GlueState glueState, @NotNull WindowDisplay display) {
-        this.main      = main;
-        this.glueState = glueState;
-        this.display   = display;
+    GameAcceleratorHandler(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ChatPrompt chatPrompt, @NotNull GlueState glueState,
+                           @NotNull GameDialogs dialogs, @NotNull WindowDisplay display) {
+        this.client     = client;
+        this.games      = games;
+        this.chatPrompt = chatPrompt;
+        this.glueState  = glueState;
+        this.dialogs    = dialogs;
+        this.display    = display;
     }
 
     /**
      * @return popup mode while a game popup, the menus' popup over the game or a trigger pause is active, chat mode while the prompt is open, or play mode
      */
     @NotNull GameAccelerators.Mode getMode() {
-        ClientSession session = this.main.games.findSession();
+        ClientSession session = this.games.findSession();
 
-        if (this.main.games.isPopupOpen() || this.glueState.isPopupOverGame() || session != null && session.isTriggerPaused()) {
+        if (this.games.isPopupOpen() || this.glueState.isPopupOverGame() || session != null && session.isTriggerPaused()) {
             return GameAccelerators.Mode.POPUP;
         }
 
-        if (this.main.gameClientState.getChatPrompt().isOpen()) {
+        if (this.chatPrompt.isOpen()) {
             return GameAccelerators.Mode.CHAT;
         }
 
@@ -77,10 +88,10 @@ final class GameAcceleratorHandler {
      * @return {@code true} if the triggers pause the game and nothing else takes the keys, {@code false} otherwise
      */
     boolean isTriggerPauseOnly() {
-        ClientSession session = this.main.games.findSession();
+        ClientSession session = this.games.findSession();
 
-        return session != null && session.isTriggerPaused() && !this.main.games.isPopupOpen() && !this.glueState.isPopupOverGame() &&
-               !this.main.gameClientState.getChatPrompt().isOpen();
+        return session != null && session.isTriggerPaused() && !this.games.isPopupOpen() && !this.glueState.isPopupOverGame() &&
+               !this.chatPrompt.isOpen();
     }
 
     /**
@@ -118,7 +129,7 @@ final class GameAcceleratorHandler {
      */
     boolean isInterfaceAccelerator(@NotNull Key key, int modifiers) {
         GameAccelerators.Entry entry = GameAccelerators.find(GameAccelerators.Mode.PLAY, key, modifiers, false);
-        ClientSession session = this.main.games.findSession();
+        ClientSession session = this.games.findSession();
 
         return entry != null && !GameAccelerators.isGameAction(resolvePlayAction(entry.getId(), session != null && session.isNetworkGame()));
     }
@@ -148,7 +159,7 @@ final class GameAcceleratorHandler {
      * @param id the accelerator ID
      */
     private void runPlay(int id) {
-        ClientSession session = this.main.games.findSession();
+        ClientSession session = this.games.findSession();
 
         if (session == null) {
             return;
@@ -159,13 +170,13 @@ final class GameAcceleratorHandler {
 
         this.runAlways(action);
 
-        if (this.main.games.isWaitDialogOpen()) {
+        if (this.games.isWaitDialogOpen()) {
             return;
         }
 
         this.runMenus(action);
 
-        if (session.isGamePaused() || this.main.dialogs.isSinglePlayerPaused()) {
+        if (session.isGamePaused() || this.dialogs.isSinglePlayerPaused()) {
             return;
         }
 
@@ -212,7 +223,7 @@ final class GameAcceleratorHandler {
     /**
      * Toggles the stored pointer confinement while the window is not full screen.
      */
-    void toggleMouseConfine() {
+    private void toggleMouseConfine() {
         if (this.display.isFullScreen()) {
             return;
         }
@@ -224,7 +235,7 @@ final class GameAcceleratorHandler {
      * Toggles the stored display of turns per second during a network game.
      */
     void toggleShowTurnRate() {
-        ClientSession session = this.main.games.findSession();
+        ClientSession session = this.games.findSession();
 
         if (session == null || !session.isNetworkGame()) {
             return;
@@ -244,7 +255,7 @@ final class GameAcceleratorHandler {
      * Toggles the player rows of the leaderboard.
      */
     private void toggleLeaderboardPlayers() {
-        GameInterface shown = this.main.games.findInterface();
+        GameInterface shown = this.games.findInterface();
 
         if (shown != null) {
             shown.toggleLeaderboardPlayers();
@@ -255,7 +266,7 @@ final class GameAcceleratorHandler {
      * Resets the camera zoom.
      */
     private void resetZoom() {
-        GameInterface shown = this.main.games.findInterface();
+        GameInterface shown = this.games.findInterface();
 
         if (shown != null) {
             shown.resetZoom();
@@ -266,7 +277,7 @@ final class GameAcceleratorHandler {
      * Opens the message history of a network game.
      */
     private void openChatHistory() {
-        GameMenus menus = this.main.games.findMenus();
+        GameMenus menus = this.games.findMenus();
 
         if (menus != null) {
             menus.openChatHistory();
@@ -279,7 +290,7 @@ final class GameAcceleratorHandler {
      * @param page the page
      */
     private void openMenuPage(GameMenu.@NotNull Page page) {
-        GameMenus menus = this.main.games.findMenus();
+        GameMenus menus = this.games.findMenus();
 
         if (menus != null) {
             menus.openPage(page);
@@ -295,12 +306,12 @@ final class GameAcceleratorHandler {
         switch (id) {
             case GameAccelerators.EXIT_PROGRAM -> this.openMenuPage(GameMenu.Page.EXIT_PROGRAM);
             case GameAccelerators.QUIT_MISSION -> this.openMenuPage(GameMenu.Page.QUIT_MISSION);
-            case GameAccelerators.OPTIONS -> this.main.dialogs.openOptions();
+            case GameAccelerators.OPTIONS -> this.dialogs.openOptions();
             case GameAccelerators.HELP -> this.openMenuPage(GameMenu.Page.HELP);
             case GameAccelerators.LEADERBOARD_PLAYERS -> this.toggleLeaderboardPlayers();
             // Save and load dialogs open at depth one so Cancel closes them.
-            case GameAccelerators.SAVE_GAME -> this.main.dialogs.openSaveGame(false);
-            case GameAccelerators.LOAD_GAME -> this.main.dialogs.openLoadGame(false);
+            case GameAccelerators.SAVE_GAME -> this.dialogs.openSaveGame(false);
+            case GameAccelerators.LOAD_GAME -> this.dialogs.openLoadGame(false);
             case GameAccelerators.GAME_MENU -> this.openMenuPage(GameMenu.Page.GAME);
             case GameAccelerators.RESET_ZOOM -> this.resetZoom();
             // The provider-specific action has no handler here.
@@ -319,8 +330,8 @@ final class GameAcceleratorHandler {
      * @param multiplayer whether the session is a network game
      */
     private void runInGame(@NotNull ClientSession session, int id, boolean multiplayer) {
-        GameInterface shown = this.main.games.findInterface();
-        WorldInterface world = this.main.games.findWorldInterface();
+        GameInterface shown = this.games.findInterface();
+        WorldInterface world = this.games.findWorldInterface();
 
         if (GameAccelerators.isInGroupRange(id, GameAccelerators.GROUP_ADD)) {
             this.pressControlGroupKey(GameAccelerators.getGroupDigit(id, GameAccelerators.GROUP_ADD), false, true, false);
@@ -391,10 +402,10 @@ final class GameAcceleratorHandler {
      * @param alt     whether the camera centers on the group
      */
     private void pressControlGroupKey(int digit, boolean control, boolean shift, boolean alt) {
-        WorldInterface world = this.main.games.findWorldInterface();
+        WorldInterface world = this.games.findWorldInterface();
 
-        if (this.main.games.isConsoleShown() && world != null) {
-            CommandInput.Result result = world.handleControlGroupKey(digit, control, shift, alt, this.main.getSceneClient().getTime());
+        if (this.games.isConsoleShown() && world != null) {
+            CommandInput.Result result = world.handleControlGroupKey(digit, control, shift, alt, this.client.getTime());
 
             LOGGER.debug("UI CONTROL GROUP: " + result);
         }

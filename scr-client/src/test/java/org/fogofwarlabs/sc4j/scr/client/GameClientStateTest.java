@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
-import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -18,7 +17,7 @@ import java.util.List;
 
 /**
  * Tests the input route of the game interface: a step takes the events it used and leaves the others to the handlers after it, and the chat
- * line holds a key it took until the key's release or next press. The drags of a hidden run never clip the pointer.
+ * line holds a key it took until the key's release or next press.
  */
 final class GameClientStateTest {
     private static final int NO_MODIFIERS = 0;
@@ -29,14 +28,6 @@ final class GameClientStateTest {
      * The launch options of a hidden replay client that never finds its replay.
      */
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0"};
-    /**
-     * The launch options of a client with a window, which the test never opens.
-     */
-    private static final @NotNull String @NotNull [] SHOWN_CLIENT_ARGUMENTS = {"--replay", "absent.rep"};
-    /**
-     * The width and height of a drag's area in framebuffer pixels.
-     */
-    private static final float AREA_SIZE = 100.0f;
 
     private MainScenario scenario;
 
@@ -68,39 +59,29 @@ final class GameClientStateTest {
         Assertions.assertFalse(route.handleInput(unboundKey), "a key without action goes on along the route");
         Assertions.assertFalse(route.handleInput(wheel), "a wheel movement that neither scrolls nor zooms goes on along the route");
         Assertions.assertTrue(route.handleInput(enter), "Enter opens the typed line");
-        Assertions.assertTrue(client.gameClientState.getChatPrompt().isOpen());
+        Assertions.assertTrue(client.chatPrompt.isOpen());
         Assertions.assertEquals(List.of(unboundKey, wheel), followed);
     }
 
     @Test
-    void hidden_run_never_clips_the_pointer_during_a_drag() throws SettingValuesException {
-        PointerClip area = PointerClip.of(0.0f, 0.0f, AREA_SIZE, AREA_SIZE);
-        Main hidden = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
-        Main shown = this.scenario.createMain(SHOWN_CLIENT_ARGUMENTS);
-
-        Assertions.assertNull(hidden.findDragClip(area));
-        Assertions.assertEquals(area, shown.findDragClip(area));
-    }
-
-    @Test
-    void chat_line_holds_a_caret_key_until_its_release_or_next_press() throws SettingValuesException {
+    void chat_line_holds_an_editing_key_until_its_release_or_next_press() throws SettingValuesException {
         Main client = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS);
-        GameClientState state = new GameClientState(client, client.inspection, true);
-        ChatPrompt prompt = state.getChatPrompt();
+        GameClientState state = client.gameClientState;
+        ChatPrompt prompt = client.chatPrompt;
 
         prompt.open("hello", ChatPrompt.MODE_SINGLE_PLAYER, false);
-        prompt.pressKey(Key.LEFT, NO_MODIFIERS, TIME);
-        prompt.pressKey(Key.RIGHT, NO_MODIFIERS, TIME);
+        prompt.pressKey(Key.BACKSPACE, NO_MODIFIERS, TIME);
+        prompt.pressKey(Key.DELETE, NO_MODIFIERS, TIME);
         prompt.close();
 
-        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_REPEATED, Key.LEFT, NO_MODIFIERS));
+        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_REPEATED, Key.BACKSPACE, NO_MODIFIERS));
 
-        Assertions.assertTrue(prompt.isHoldingKey(Key.LEFT), "a repeat after the line closed keeps the hold");
+        Assertions.assertTrue(prompt.isHoldingKey(Key.BACKSPACE), "a repeat after the line closed keeps the hold");
 
-        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.LEFT, NO_MODIFIERS));
-        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, NO_MODIFIERS));
+        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.BACKSPACE, NO_MODIFIERS));
+        state.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.DELETE, NO_MODIFIERS));
 
-        Assertions.assertFalse(prompt.isHoldingKey(Key.LEFT), "the release ends the hold");
-        Assertions.assertFalse(prompt.isHoldingKey(Key.RIGHT), "a press the closed line does not take ends the hold");
+        Assertions.assertFalse(prompt.isHoldingKey(Key.BACKSPACE), "the release ends the hold");
+        Assertions.assertFalse(prompt.isHoldingKey(Key.DELETE), "a press the closed line does not take ends the hold");
     }
 }

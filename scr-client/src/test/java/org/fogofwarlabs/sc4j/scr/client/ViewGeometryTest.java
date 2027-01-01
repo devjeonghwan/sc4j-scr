@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -14,7 +15,7 @@ import java.nio.file.Path;
 
 /**
  * Tests the sizes a client measures of its window, before and after the window opens, and the positions it converts between the window and the
- * framebuffer.
+ * framebuffer. The drags of a hidden run never clip the pointer.
  */
 final class ViewGeometryTest {
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
@@ -26,6 +27,11 @@ final class ViewGeometryTest {
 
     private static final int POINTER_X = 160;
     private static final int POINTER_Y = 120;
+
+    /**
+     * The width and height of a drag's area in framebuffer pixels.
+     */
+    private static final float AREA_SIZE = 100.0f;
 
     private MainScenario scenario;
 
@@ -75,5 +81,15 @@ final class ViewGeometryTest {
         Assertions.assertEquals(POINTER_Y, shown.windowPointer.getY(), DELTA);
         Assertions.assertEquals(0, hidden.windowPointer.getX(), DELTA);
         Assertions.assertEquals(0, hidden.windowPointer.getY(), DELTA);
+    }
+
+    @Test
+    void hidden_run_never_clips_the_pointer_during_a_drag() throws SettingValuesException {
+        PointerClip area = PointerClip.of(0.0f, 0.0f, AREA_SIZE, AREA_SIZE);
+        ViewGeometry hidden = this.scenario.createMain(HIDDEN_CLIENT_ARGUMENTS).geometry;
+        ViewGeometry shown = this.scenario.createMain(SHOWN_CLIENT_ARGUMENTS).geometry;
+
+        Assertions.assertNull(hidden.findDragClip(area));
+        Assertions.assertEquals(area, shown.findDragClip(area));
     }
 }

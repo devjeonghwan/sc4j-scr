@@ -40,7 +40,10 @@ final class ClientContextSource implements AutoCloseable {
     private final @NotNull ScrTextPresenter textPresenter;
 
     private final @NotNull InputMethod inputMethod;
-    private final ScrDialog.@NotNull InputProcedure dialogInput;
+    /**
+     * The input procedure of the dialogs ({@link #setDialogInput}).
+     */
+    private ScrDialog.@Nullable InputProcedure dialogInput;
 
     /**
      * The installation opened from the game directory with the resources, or {@code null} for none.
@@ -59,11 +62,10 @@ final class ClientContextSource implements AutoCloseable {
      * @param beaconLink    the access to the run's Beacon.Link
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param inputMethod   the input method of the edit controls
-     * @param dialogInput   the input procedure of the dialogs
      */
     ClientContextSource(@NotNull SceneClient client, @NotNull ClientOptions options, @NotNull ClientGames games, @NotNull LoadingService loading,
                         @Nullable ScrInstallation installation, @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
-                        @NotNull InputMethod inputMethod, ScrDialog.@NotNull InputProcedure dialogInput) {
+                        @NotNull InputMethod inputMethod) {
         this.client  = client;
         this.options = options;
         this.games   = games;
@@ -74,7 +76,7 @@ final class ClientContextSource implements AutoCloseable {
         this.textPresenter = textPresenter;
 
         this.inputMethod = inputMethod;
-        this.dialogInput = dialogInput;
+        this.dialogInput = null;
 
         this.openedInstallation = null;
         this.context            = null;
@@ -101,6 +103,15 @@ final class ClientContextSource implements AutoCloseable {
      */
     @Nullable ClientContext find() {
         return this.context;
+    }
+
+    /**
+     * Sets the input procedure of the dialogs, which the resources get when they open ({@link ClientContext#setDialogInput}).
+     *
+     * @param dialogInput the input procedure
+     */
+    void setDialogInput(ScrDialog.@NotNull InputProcedure dialogInput) {
+        this.dialogInput = dialogInput;
     }
 
     /**

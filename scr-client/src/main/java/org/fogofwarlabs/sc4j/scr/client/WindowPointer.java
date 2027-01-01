@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
  * input script or a control port the client also uses its pointer while the window's pointer is outside the window or the window has no input
  * focus. A hidden run and a controlled run neither confine nor move the window's pointer.
  */
-final class WindowPointer {
+final class WindowPointer implements CameraPanDrag.Pointer {
     private final boolean hidden;
     private final boolean controlled;
 
@@ -47,16 +47,18 @@ final class WindowPointer {
     }
 
     /**
-     * @return the framebuffer column of the pointer
+     * @return the pointer column in framebuffer pixels
      */
-    float getX() {
+    @Override
+    public float getX() {
         return this.x;
     }
 
     /**
-     * @return the framebuffer row of the pointer
+     * @return the pointer row in framebuffer pixels
      */
-    float getY() {
+    @Override
+    public float getY() {
         return this.y;
     }
 

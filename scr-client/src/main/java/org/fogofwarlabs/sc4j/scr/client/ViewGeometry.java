@@ -4,11 +4,15 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSkin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Measures the window and places the game and its interface in it: the framebuffer, the interface surface at the display scale, and the viewport of
@@ -101,6 +105,13 @@ final class ViewGeometry {
      */
     int getViewHeight() {
         return this.surface.getFramebufferHeight();
+    }
+
+    /**
+     * @return {@code true} if the client's pointer lies left of the right edge and above the bottom edge of the interface surface, {@code false} otherwise
+     */
+    boolean isPointerInView() {
+        return this.pointer.getX() < this.getViewWidth() && this.pointer.getY() < this.getViewHeight();
     }
 
     /**
@@ -219,5 +230,47 @@ final class ViewGeometry {
      */
     float toWindowFraction(int height) {
         return (float) height / Math.max(1, this.framebufferHeight);
+    }
+
+    /**
+     * Converts the pointer position of a pointer or wheel event from the logical units of the client's surface to framebuffer pixels; other
+     * events, and every event while the surface is pixel-exact or not yet placed, keep their position.
+     *
+     * @param event an event of the engine client, its pointer position in the logical units of the client's surface
+     * @return the event with its pointer position in framebuffer pixels, which the client's screens work in
+     */
+    @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
+        UiSurface surface = this.client.findSurface();
+
+        if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
+            return event;
+        }
+
+        float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
+        float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
+
+        return event.createAt(event.getX() * scaleX, event.getY() * scaleY);
+    }
+
+    /**
+     * Finds the clip the engine client holds the pointer in during a drag of the game interface ({@link PointerDrag#findClip}). A hidden run
+     * never clips the platform pointer.
+     *
+     * @param clip the rectangle of the drag in framebuffer pixels
+     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
+     */
+    @Nullable PointerClip findDragClip(@NotNull PointerClip clip) {
+        if (this.options.isHidden()) {
+            return null;
+        }
+
+        UiSurface surface = this.client.findSurface();
+
+        if (surface == null || surface.isPixelExact()) {
+            return clip;
+        }
+
+        return PointerClip.of(surface.toLogicalX(clip.getLeft()), surface.toLogicalY(clip.getTop()),
+                              surface.toLogicalX(clip.getRight()), surface.toLogicalY(clip.getBottom()));
     }
 }

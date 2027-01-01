@@ -117,20 +117,6 @@ final class GamePresenter {
     private static final int CENTER_DIVISOR = 2;
 
     /**
-     * Moves the pointer.
-     */
-    @FunctionalInterface
-    interface PointerMover {
-        /**
-         * Moves the pointer to a position of the game screen.
-         *
-         * @param surfaceX the horizontal position in interface pixels
-         * @param surfaceY the vertical position in interface pixels
-         */
-        void movePointer(int surfaceX, int surfaceY);
-    }
-
-    /**
      * Finds the game message of an executed pause or resume that a game's plugins show instead of the native one
      * ({@link ScrGamePlugin#findPauseNoticeText}).
      *
@@ -179,7 +165,7 @@ final class GamePresenter {
     private final @NotNull GameViewport viewport;
     private final @NotNull ScrCameraDriver cameraDriver;
     private final @NotNull TriggerSounds triggerSounds;
-    private final @NotNull PointerMover pointerMover;
+    private final @NotNull LocalInput localInput;
 
     /**
      * The speech of the units of a live game, or {@code null} in a replay, without a sound table and before the interface of the game is built.
@@ -208,11 +194,11 @@ final class GamePresenter {
      * @param viewport      the screen geometry of the game
      * @param cameraDriver  the camera driver, which scrolls to the places the triggers show
      * @param triggerSounds the trigger sounds, which end with the skipped transmissions
-     * @param pointerMover  moves the pointer to the middle of the game screen
+     * @param localInput    the input state of the game, whose mouse moves to the middle of the game screen
      */
     GamePresenter(@NotNull ClientSession session, @NotNull WorldRenderer renderer, @NotNull SceneClient client, @NotNull ClientOptions options,
                   @NotNull ClientGames games, @NotNull GameViewport viewport, @NotNull ScrCameraDriver cameraDriver,
-                  @NotNull TriggerSounds triggerSounds, @NotNull PointerMover pointerMover) {
+                  @NotNull TriggerSounds triggerSounds, @NotNull LocalInput localInput) {
         this.session  = session;
         this.renderer = renderer;
 
@@ -222,7 +208,7 @@ final class GamePresenter {
         this.viewport      = viewport;
         this.cameraDriver  = cameraDriver;
         this.triggerSounds = triggerSounds;
-        this.pointerMover  = pointerMover;
+        this.localInput    = localInput;
 
         this.speech = null;
 
@@ -410,8 +396,7 @@ final class GamePresenter {
             case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
             case TriggerEvents.GAME_PAUSE -> {
                 if (first == 0 && isPointerRecentredAtUnpause(this.session.getView().getPlugins())) {
-                    this.pointerMover.movePointer(this.viewport.getInterfaceWidth() / CENTER_DIVISOR,
-                                                  GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
+                    this.localInput.moveMouse(this.viewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
             default -> {

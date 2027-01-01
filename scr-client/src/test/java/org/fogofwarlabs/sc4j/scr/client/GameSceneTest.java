@@ -159,7 +159,7 @@ final class GameSceneTest {
 
             assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the selection box");
 
-            main.acceleratorHandler.toggleMouseConfine();
+            main.glueState.toggleMouseConfine();
             this.runFrame(client);
 
             Assertions.assertNull(window.findPointerClip(), "the pointer is free without confinement");
