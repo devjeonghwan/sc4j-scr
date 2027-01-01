@@ -237,7 +237,7 @@ final class CampaignMissionsTest {
     }
 
     @Test
-    void cow_level_cheat_wins_the_mission_but_not_for_the_replay_observer() throws IOException {
+    void cow_level_cheat_wins_the_mission_also_in_its_replay() throws IOException {
         try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
@@ -298,10 +298,10 @@ final class CampaignMissionsTest {
             Assertions.assertNull(playback.getFailure());
             Assertions.assertEquals(state.getCurrentFrame(), playback.getGame().getCurrentFrame());
 
-            Player observerPlayer = playback.getGame().getPlayerTable().getPlayer(game.getLocalPlayer());
+            Player replayedPlayer = playback.getGame().getPlayerTable().getPlayer(game.getLocalPlayer());
 
-            Assertions.assertNotNull(observerPlayer);
-            Assertions.assertEquals(0, observerPlayer.getVictoryState());
+            Assertions.assertNotNull(replayedPlayer);
+            Assertions.assertEquals(WON_VICTORY_STATE, replayedPlayer.getVictoryState());
         }
     }
 
