@@ -582,8 +582,7 @@ final class GameInterface implements AutoCloseable {
             String label = null;
 
             if (mode == ChatPrompt.MODE_RECIPIENT && this.session.isNetworkGame()) {
-                this.session.formatChatLabel(console.getChatRecipientFormat());
-                label = this.session.getChatLabel();
+                label = this.session.getChat().formatLabel(console.getChatRecipientFormat());
             } else if (mode == ChatPrompt.MODE_OBSERVERS) {
                 TextTables text = this.context.getTextTables(this.session.getLocale());
 

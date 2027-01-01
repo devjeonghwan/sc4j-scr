@@ -984,7 +984,7 @@ final class ScrSessionGameTest {
                 }
 
                 if (frame == CHAT_FRAME && machine == this.machines.getFirst() && machine.commandedFrames.add(frame)) {
-                    session.sendNetworkChat(CHAT_TEXT, ChatPrompt.MODE_ALL);
+                    session.getChat().send(CHAT_TEXT, ChatPrompt.MODE_ALL);
                 }
 
                 if (frame == LEAVE_FRAME && machine == leaver) {
@@ -1019,7 +1019,7 @@ final class ScrSessionGameTest {
 
         Assertions.assertTrue(session.canStep() || session.getEnd() != null, () -> machine.name + ": " + session.getStatus());
 
-        session.receiveNetworkChat();
+        session.getChat().receive();
         session.updateNetworkGame();
 
         return machine.getFrame() >= FRAMES;

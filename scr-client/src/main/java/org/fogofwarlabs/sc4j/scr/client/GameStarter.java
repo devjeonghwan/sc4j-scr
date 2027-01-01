@@ -180,7 +180,7 @@ final class GameStarter {
         GameCommunityChat communityChat = request.getCommunityChat();
 
         if (communityChat != null) {
-            started.attachCommunityChat(communityChat);
+            started.getChat().attachCommunity(communityChat);
         }
 
         started.setGameFlags(gameFlags);
@@ -197,10 +197,10 @@ final class GameStarter {
      * @param communityChat the community part of the game, or {@code null}
      */
     private static void attachChats(@NotNull ClientSession started, @NotNull LanClient lanClient, @Nullable GameCommunityChat communityChat) {
-        started.attachNetworkChat(lanClient, new LanGameChat(lanClient));
+        started.getChat().attach(lanClient, new LanGameChat(lanClient));
 
         if (communityChat != null) {
-            started.attachCommunityChat(communityChat);
+            started.getChat().attachCommunity(communityChat);
         }
     }
 

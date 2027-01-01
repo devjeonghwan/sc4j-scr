@@ -139,6 +139,6 @@ final class PlayerDialogs {
             }
         }
 
-        console.getMessagingDialog().open(current.getChatRecipient(), listed, current.areAlliancesAllowed(), current.isLocalObserver());
+        console.getMessagingDialog().open(current.getChat().getRecipient(), listed, current.areAlliancesAllowed(), current.isLocalObserver());
     }
 }

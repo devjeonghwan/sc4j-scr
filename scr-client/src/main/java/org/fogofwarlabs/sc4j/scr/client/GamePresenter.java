@@ -290,7 +290,7 @@ final class GamePresenter implements PresentationSink {
      */
     void receiveChat() {
         if (this.session.isNetworkGame()) {
-            this.session.receiveNetworkChat();
+            this.session.getChat().receive();
         }
 
         int sounds = this.session.getPresentation().getInterfaceLink().getMessageLines().takeTransmissionSounds();

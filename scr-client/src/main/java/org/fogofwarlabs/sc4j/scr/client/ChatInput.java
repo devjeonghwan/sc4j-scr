@@ -153,7 +153,7 @@ final class ChatInput {
         if (session != null && !session.isLive()) {
             mode = ChatPrompt.MODE_OBSERVERS;
         } else if (session != null && session.isNetworkGame()) {
-            mode = ChatPrompt.chooseMode(true, session.isLocalObserver(), modifiers, session.areAlliancesAllowed(), session.getChatRecipient());
+            mode = ChatPrompt.chooseMode(true, session.isLocalObserver(), modifiers, session.areAlliancesAllowed(), session.getChat().getRecipient());
         } else {
             mode = ChatPrompt.MODE_SINGLE_PLAYER;
         }
@@ -211,7 +211,7 @@ final class ChatInput {
         int result = session.submitChat(line);
 
         if (result == LiveGame.TEXT_DISCARDED && session.isNetworkGame()) {
-            session.sendNetworkChat(line, mode);
+            session.getChat().send(line, mode);
         } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
             CampaignEpisodes.Entry mission = CampaignEpisodes.findTypedMission(line);
 

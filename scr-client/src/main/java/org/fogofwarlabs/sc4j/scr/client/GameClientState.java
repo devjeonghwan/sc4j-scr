@@ -1315,7 +1315,7 @@ final class GameClientState implements ClientState {
                         int recipient = this.games.requireConsoleView().activateMessagingControl(control);
 
                         if (recipient >= 0 && this.games.isLoaded()) {
-                            this.games.requireSession().setChatRecipient(recipient);
+                            this.games.requireSession().getChat().setRecipient(recipient);
                         }
 
                         return true;

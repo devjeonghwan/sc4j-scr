@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -74,18 +73,21 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
-import org.fogofwarlabs.sc4j.scr.net.room.*;
+import org.fogofwarlabs.sc4j.scr.net.room.EngineRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrNetworkGameFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.function.*;
-import java.util.stream.IntStream;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntUnaryOperator;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 /**
  * Runs one game of the client over the common replay runtime: a replay, a single-player melee game, a campaign mission, a saved game or a network
@@ -114,14 +116,6 @@ public final class ClientSession implements AutoCloseable {
      * The separator between the race and the name index of a computer nation name key.
      */
     private static final @NotNull String NATION_NAME_KEY_SEPARATOR = "_";
-    /**
-     * The network text key of the received whisper format.
-     */
-    private static final @NotNull String WHISPER_FROM_KEY = "strWHISPER_FROM";
-    /**
-     * The placeholder of the recipient name in the chat label format.
-     */
-    private static final @NotNull String CHAT_LABEL_PLACEHOLDER = "%s";
 
     /**
      * The separator between the campaign directory and a map file name.
@@ -131,43 +125,6 @@ public final class ClientSession implements AutoCloseable {
      * The runtime phase reported before the runtime exists.
      */
     private static final @NotNull String CONSTRUCTION_PHASE = "construction";
-
-    /**
-     * The ordinary chat message kind byte.
-     */
-    private static final int CHAT_KIND = 0;
-    /**
-     * The whisper message kind byte.
-     */
-    private static final int WHISPER_KIND = 1;
-    /**
-     * All sixteen chat recipient bits.
-     */
-    private static final int CHAT_ALL_RECIPIENTS_MASK = 0xFFFF;
-    /**
-     * The chat mask bit selecting observer recipients.
-     */
-    private static final int CHAT_OBSERVER_RECIPIENT_MASK = 0x8000;
-    /**
-     * The player ID nibble used for chat recipient bits.
-     */
-    private static final int CHAT_PLAYER_ID_MASK = 0xF;
-    /**
-     * The two prefix bytes preceding network chat text.
-     */
-    private static final int CHAT_TEXT_OFFSET = 2;
-    /**
-     * The prefix plus one zero terminator in a chat packet.
-     */
-    private static final int CHAT_PACKET_OVERHEAD = CHAT_TEXT_OFFSET + 1;
-    /**
-     * The exclusive ordinary player recipient ID limit.
-     */
-    private static final int CHAT_PLAYER_RECIPIENT_LIMIT = 15;
-    /**
-     * The receive text byte limit, including its terminator.
-     */
-    private static final int CHAT_RECEIVE_LIMIT = 0x50;
 
     /**
      * The script, movement and local animation invocation budget.
@@ -747,11 +704,10 @@ public final class ClientSession implements AutoCloseable {
         session.mapCompatibility = setup.isMapCompatibility();
         session.openedMapArchive = setup.getMapArchive();
 
-        session.roomClient     = client;
         session.sessionNetwork = network;
         session.sessionLatency = liveGame.getLatency();
 
-        session.selectChatRecipient();
+        session.chat.attach(client);
 
         return session;
     }
@@ -1022,13 +978,8 @@ public final class ClientSession implements AutoCloseable {
     private @NotNull SoundPathResolver mapFilePaths;
 
     private final @NotNull SessionSaves saves;
+    private final @NotNull SessionChat chat;
 
-    /**
-     * The room client of a network game, whose monitor the community chat is attached under.
-     */
-    private @Nullable ScrRoomClient roomClient;
-    private @Nullable ScrGameChat gameChat;
-    private @Nullable GameCommunityChat communityChat;
     private int gameFlags;
     /**
      * The engine network game of a session game ({@link #startSession}), or {@code null} for every other game.
@@ -1038,15 +989,6 @@ public final class ClientSession implements AutoCloseable {
      * The Latency menu's choice of a session game, which only this machine's input delay follows.
      */
     private int sessionLatency;
-
-    /**
-     * The recipient slot, force or special chat target.
-     */
-    private int chatRecipient;
-    /**
-     * The formatted chat recipient label.
-     */
-    private @NotNull String chatLabel;
 
     private @Nullable ReplayCommandIssuer pendingCommandIssuer;
     private @Nullable ReplayCommand pendingCommand;
@@ -1155,16 +1097,11 @@ public final class ClientSession implements AutoCloseable {
         this.mapFilePaths      = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
 
         this.saves = new SessionSaves(this, this.installation);
+        this.chat  = new SessionChat(this);
 
-        this.roomClient     = null;
-        this.gameChat       = null;
-        this.communityChat  = null;
         this.gameFlags      = 0;
         this.sessionNetwork = null;
         this.sessionLatency = 0;
-
-        this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
-        this.chatLabel     = "";
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;
@@ -1449,6 +1386,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public @NotNull SessionSaves getSaves() {
         return this.saves;
+    }
+
+    /**
+     * @return the chat of this session's network game
+     */
+    @NotNull SessionChat getChat() {
+        return this.chat;
     }
 
     /**
@@ -2310,104 +2254,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the current chat recipient slot, force or special recipient value
-     */
-    public int getChatRecipient() {
-        return this.chatRecipient;
-    }
-
-    /**
-     * Sets the chat recipient slot, force or special recipient value.
-     *
-     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}
-     */
-    public void setChatRecipient(int recipient) {
-        this.chatRecipient = recipient;
-    }
-
-    /**
-     * @return the formatted label of the chosen recipient
-     */
-    public @NotNull String getChatLabel() {
-        return this.chatLabel;
-    }
-
-    /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
-     * bit {@code 15} selects observers.
-     *
-     * @param mode the chat mode
-     * @return the mask
-     * @throws IllegalStateException if this session has no live game
-     */
-    public int getRecipientMask(int mode) {
-        LiveGame game = this.requireLiveGame();
-        int local = game.getLocalPlayer();
-        boolean team = game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
-        int mask = 0;
-
-        switch (mode) {
-            case ChatPrompt.MODE_ALL -> mask = CHAT_ALL_RECIPIENTS_MASK;
-            case ChatPrompt.MODE_OBSERVERS -> mask = CHAT_OBSERVER_RECIPIENT_MASK;
-            case ChatPrompt.MODE_ALLIES -> {
-                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-                    if (this.state.getPlayerTable().requirePlayerRelations().getAlliance(local, slot) == 0) {
-                        continue;
-                    }
-
-                    if (team) {
-                        mask |= this.getForceMask(this.state.getPlayerTable().requirePlayer(slot).getTeam());
-                    } else {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            case ChatPrompt.MODE_RECIPIENT -> {
-                if (team) {
-                    mask = this.getForceMask(this.state.getPlayerTable().requirePlayer(local).getTeam()) | this.getForceMask(this.chatRecipient);
-                } else {
-                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_ID_MASK);
-
-                    if (this.chatRecipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_ID_MASK);
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-
-        return mask & CHAT_ALL_RECIPIENTS_MASK;
-    }
-
-    /**
-     * Builds the chat recipient mask of the human players belonging to a force.
-     *
-     * @param force the force
-     * @return the recipient bits of the force's human players
-     */
-    private int getForceMask(int force) {
-        int mask = 0;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Player player = this.state.getPlayerTable().requirePlayer(slot);
-
-            if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & CHAT_PLAYER_ID_MASK);
-            }
-        }
-
-        return mask;
-    }
-
-    /**
      * @return {@code true} if a network Top vs Bottom game or a network game with more than one known player runs, {@code false} otherwise
      */
     public boolean hasMultiplayerMinimapButtons() {
-        ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (chat == null || game == null || !game.isNetworkGame()) {
+        if (!this.chat.hasGameChat() || game == null || !game.isNetworkGame()) {
             return false;
         }
 
@@ -2415,7 +2267,7 @@ public final class ClientSession implements AutoCloseable {
             return true;
         }
 
-        return chat.getPlayerCount() > 1;
+        return this.chat.getPlayerCount() > 1;
     }
 
 
@@ -2507,7 +2359,7 @@ public final class ClientSession implements AutoCloseable {
             }
 
             if (network != null && this.liveGame != null && commandTypes != null && this.runtime.getFailure() == null) {
-                this.gameChat = network.take(this.runtime, this.liveGame);
+                this.chat.setGameChat(network.take(this.runtime, this.liveGame));
                 this.followGame(this.runtime.getSimulation(), commandTypes, soundPlayer);
             }
 
@@ -3681,241 +3533,6 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
-     * Then selects the allies as the chat recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @param client the room client whose network the game runs on
-     * @param chat   the game messages of the game
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void attachNetworkChat(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
-        this.roomClient = client;
-        this.gameChat   = chat;
-
-        this.selectChatRecipient();
-    }
-
-    /**
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @throws IllegalStateException if this session has no live game
-     */
-    private void selectChatRecipient() {
-        LiveGame game = this.requireLiveGame();
-        int[] options = game.getSetup().getTemplateOptions();
-        boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
-
-        this.chatRecipient = teams && this.areAlliancesAllowed() ? ChatPrompt.RECIPIENT_ALLIES : ChatPrompt.RECIPIENT_ALL;
-    }
-
-    /**
-     * Attaches the Beacon.Link community to the network game's message area and chat box, under the room client's monitor
-     * ({@link #attachNetworkChat} or {@link #startSession} first).
-     *
-     * @param chat the community part of the game
-     * @throws IllegalStateException if this session has no room client
-     */
-    public void attachCommunityChat(@NotNull GameCommunityChat chat) {
-        ScrRoomClient client = this.roomClient;
-
-        if (client == null) {
-            throw Exceptions.newIllegalStateException("The community chat needs the room client.");
-        }
-
-        synchronized (client) {
-            chat.attach();
-        }
-
-        this.communityChat = chat;
-    }
-
-    /**
-     * Registers the slash commands of the attached Beacon.Link community ({@link GameCommunityChat#registerCommands}); without one it does nothing.
-     *
-     * @param registry the registry of the client's slash commands
-     */
-    void registerCommunityCommands(@NotNull ConsoleCommandRegistry registry) {
-        GameCommunityChat chat = this.communityChat;
-
-        if (chat != null) {
-            chat.registerCommands(registry, this::submitCommunityCommand);
-        }
-    }
-
-    /**
-     * Runs a community command in the attached channel chat; without one it does nothing.
-     *
-     * @param line the command line
-     */
-    private void submitCommunityCommand(@NotNull String line) {
-        ScrRoomClient client = this.roomClient;
-        GameCommunityChat chat = this.communityChat;
-
-        if (client == null || chat == null) {
-            return;
-        }
-
-        synchronized (client) {
-            chat.submit(line);
-        }
-    }
-
-    /**
-     * Formats the chosen recipient's player or force name and copies the label into the local interface buffer.
-     *
-     * @param format the box's format
-     */
-    public void formatChatLabel(@NotNull String format) {
-        String recipient = this.isTeamGame() ? this.getForceDisplayName(this.chatRecipient) : this.getPlayerName(this.chatRecipient);
-
-        this.chatLabel = format.replace(CHAT_LABEL_PLACEHOLDER, recipient);
-
-        byte[] bytes = this.chatLabel.getBytes(StandardCharsets.UTF_8);
-        byte[] live = this.state.getInterfaceLink().getLocalInterface().getChatLabel();
-
-        // The buffer is the readable start of the game's longer label buffer; a label that fills it is cut at a byte, without a terminator.
-        Arrays.fill(live, (byte) 0);
-        System.arraycopy(bytes, 0, live, 0, Math.min(bytes.length, live.length));
-    }
-
-    /**
-     * @return the log label of the game messages: {@code SESSION GAME} for a session game, {@code LAN GAME} otherwise
-     */
-    private @NotNull String getChatLogLabel() {
-        return this.sessionNetwork != null ? "SESSION GAME" : "LAN GAME";
-    }
-
-    /**
-     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
-     *
-     * @param line the typed line
-     * @param mode the chat mode the box was open in
-     */
-    public void sendNetworkChat(@NotNull String line, int mode) {
-        ScrGameChat chat = this.gameChat;
-        LiveGame game = this.liveGame;
-
-        if (chat == null || game == null) {
-            return;
-        }
-
-        byte[] text = line.getBytes(StandardCharsets.UTF_8);
-        int kind = mode == ChatPrompt.MODE_RECIPIENT ? WHISPER_KIND : CHAT_KIND;
-        byte[] message = new byte[text.length + CHAT_PACKET_OVERHEAD];
-
-        message[0] = (byte) kind;
-        System.arraycopy(text, 0, message, CHAT_TEXT_OFFSET, text.length);
-
-        int local = game.getLocalPlayer();
-        // Bit 15 stands for the observers (IDs 0x80..0x83).
-        int mask = this.getRecipientMask(mode);
-        boolean sent = mask == CHAT_ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
-
-        if (!sent) {
-            return;
-        }
-
-        LOGGER.info(this.getChatLogLabel() + " CHAT SENT: kind " + kind + ", mode " + mode + ", " + text.length + " bytes");
-
-        MessageLines lines = this.state.getInterfaceLink().getMessageLines();
-
-        lines.writeChat(local, text);
-
-        if (kind == WHISPER_KIND) {
-            return;
-        }
-
-        game.recordChat(local, text, this.state.getCurrentFrame());
-    }
-
-    /**
-     * Lists the network player IDs of a chat recipient mask: those of bits {@code 0} to {@code 14} and, for bit {@code 15}, the observers' IDs.
-     *
-     * @param mask the recipient mask ({@link #getRecipientMask})
-     * @return the ids in ascending order
-     */
-    private static int @NotNull [] getRecipientIds(int mask) {
-        IntStream players = IntStream.range(0, CHAT_PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
-        IntStream observers = (mask & CHAT_OBSERVER_RECIPIENT_MASK) == 0
-                              ? IntStream.empty()
-                              : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
-
-        return IntStream.concat(players, observers).toArray();
-    }
-
-    /**
-     * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
-     * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
-     * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
-     */
-    public void receiveNetworkChat() {
-        ScrRoomClient client = this.roomClient;
-        ScrGameChat chat = this.gameChat;
-        LiveGame game = this.liveGame;
-        GameCommunityChat community = this.communityChat;
-
-        if (client == null || chat == null || game == null) {
-            return;
-        }
-
-        List<Consumer<MessageLines>> communityWrites;
-
-        synchronized (client) {
-            communityWrites = community == null ? List.of() : community.takeWrites();
-        }
-
-        List<ScrGameChat.Message> messages = chat.receive();
-        MessageLines lines = this.state.getInterfaceLink().getMessageLines();
-        String label = this.getChatLogLabel();
-
-        for (Consumer<MessageLines> write : communityWrites) {
-            write.accept(lines);
-        }
-
-        for (ScrGameChat.Message message : messages) {
-            byte[] data = message.getData();
-            // Diagnostics without the text: the kind and X bytes, the length and the sender of every game message.
-            String received = "kind " + (data.length > 0 ? Byte.toUnsignedInt(data[0]) : -1) + ", " +
-                              "x " + (data.length > 1 ? Byte.toUnsignedInt(data[1]) : -1) + ", " +
-                              data.length + " bytes from player " + message.getSender();
-
-            if (data.length < CHAT_TEXT_OFFSET || (data[0] != CHAT_KIND && data[0] != WHISPER_KIND)) {
-                LOGGER.info(label + " MESSAGE DROPPED (not chat or whisper): " + received);
-
-                continue;
-            }
-
-            int end = CHAT_TEXT_OFFSET;
-
-            while (end < data.length && end - CHAT_TEXT_OFFSET < CHAT_RECEIVE_LIMIT && data[end] != 0) {
-                end++;
-            }
-
-            int slot = game.findChatSlot(message.getSender());
-
-            if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
-                LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
-
-                continue;
-            }
-
-            byte[] text = Arrays.copyOfRange(data, CHAT_TEXT_OFFSET, end);
-
-            LOGGER.info(label + " CHAT: " + received + " (slot " + slot + "), text " + text.length + " bytes, shown as " +
-                        (data[0] == WHISPER_KIND ? "whisper" : "chat"));
-
-            if (data[0] == WHISPER_KIND) {
-                TextTables tables = this.textTables;
-
-                lines.writeWhisper(tables == null ? "" : tables.getNetwork().get(WHISPER_FROM_KEY), slot, text);
-            } else {
-                lines.writeChat(slot, text);
-                game.recordChat(slot, text, this.state.getCurrentFrame());
-            }
-        }
-    }
-
-    /**
      * Leaves an active network game. Closing the session also leaves it.
      */
     public void leaveNetwork() {
@@ -4246,7 +3863,7 @@ public final class ClientSession implements AutoCloseable {
             IgnoreException.execute(
                     this::leaveNetworkGame,
                     this::closeSessionNetwork,
-                    this::detachCommunityChat,
+                    this.chat::detachCommunity,
                     this.state.getEngineGame()::close,
                     this::closeSoundPlayback,
                     this::closeGameSession,
@@ -4287,22 +3904,6 @@ public final class ClientSession implements AutoCloseable {
 
         if (network != null) {
             network.close();
-        }
-    }
-
-    /**
-     * Detaches the community chat from the room client, if both exist.
-     */
-    private void detachCommunityChat() {
-        ScrRoomClient client = this.roomClient;
-        GameCommunityChat community = this.communityChat;
-
-        if (client != null && community != null) {
-            synchronized (client) {
-                community.detach();
-            }
-
-            this.communityChat = null;
         }
     }
 
