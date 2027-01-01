@@ -19,8 +19,8 @@ final class UnpausePointerTest {
             }
         };
 
-        Assertions.assertTrue(Main.isPointerRecentredAtUnpause(new ScrInputPlugin[0]), "the native recenter");
-        Assertions.assertTrue(Main.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain}));
-        Assertions.assertFalse(Main.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain, keeping}));
+        Assertions.assertTrue(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[0]), "the native recenter");
+        Assertions.assertTrue(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain}));
+        Assertions.assertFalse(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain, keeping}));
     }
 }

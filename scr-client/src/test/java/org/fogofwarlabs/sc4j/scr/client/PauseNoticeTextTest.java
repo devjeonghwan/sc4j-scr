@@ -40,8 +40,9 @@ final class PauseNoticeTextTest {
         };
         PauseNotice notice = new PauseNotice(PAUSING_SLOT, true, PAUSES_LEFT);
 
-        Assertions.assertEquals("Player B ko-KR", Main.findPauseNoticeText(new ScrMessagePlugin[]{silent, naming}, notice, "Player B", Locale.KOREA));
+        Assertions.assertEquals("Player B ko-KR",
+                                GamePresenter.findPauseNoticeText(new ScrMessagePlugin[]{silent, naming}, notice, "Player B", Locale.KOREA));
         Assertions.assertEquals(List.of(Locale.KOREA, Locale.KOREA), targets);
-        Assertions.assertNull(Main.findPauseNoticeText(new ScrMessagePlugin[]{silent}, notice, "Player B", Locale.US), "the native message");
+        Assertions.assertNull(GamePresenter.findPauseNoticeText(new ScrMessagePlugin[]{silent}, notice, "Player B", Locale.US), "the native message");
     }
 }

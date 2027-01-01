@@ -494,6 +494,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return {@code true} if every simulation plugin of the game allows a save ({@link Game#isSaveAllowed()}), {@code false} otherwise
+     */
+    public boolean isSaveAllowed() {
+        return this.game.isSaveAllowed();
+    }
+
+    /**
      * Returns a read-only view of the game's EUD memory ({@link Game#getMemoryView()}). Call it on the thread that runs the game. The view is
      * valid until the next tick.
      *

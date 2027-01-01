@@ -91,14 +91,13 @@ public final class WorldSkin {
 
 
     /**
-     * Returns the SD scene backend for the renderer, creating it again for the loaded map when the renderer changed.
+     * Returns the SD scene backend for the renderer, creating it again when the renderer changed.
      *
      * @param renderer  the world renderer in use
      * @param resources the game's resources, which the backend reads its images from (with the images the mods add)
-     * @param tileset   the loaded map's tileset
      * @return the SD scene backend
      */
-    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
+    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources) {
         if (this.classicScene == null || !this.classicScene.isDrawingWith(renderer)) {
             this.closeClassicScene();
             this.classicScene = new ClassicSceneRenderer(renderer, resources);

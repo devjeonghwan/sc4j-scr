@@ -10,11 +10,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Shows the loaded game on the stage of the engine client ({@link GameStage}) and measures it in the client's profile ({@link ShownSession}). It
- * reports the ends that the stage does not find itself, or finds without the SC:R details ({@link ScrSimulationEndUtils}).
+ * reports the ends that the stage does not find itself, or finds without the SC:R details ({@link ScrSimulationEndUtils}), and passes the sessions of
+ * the games to the listener of the client ({@link ClientGameListener}).
  */
 final class ClientStage {
     private final @NotNull GameStage stage;
     private final @NotNull ShownSession shownSession;
+    private @NotNull ClientGameListener listener;
 
     /**
      * The session of the loaded game, or {@code null} without a game.
@@ -33,15 +35,25 @@ final class ClientStage {
     ClientStage(@NotNull SceneClient client) {
         this.stage        = client.getStage();
         this.shownSession = new ShownSession(client);
+        this.listener     = ClientGameListener.NONE;
 
         this.session = null;
         this.ended   = false;
     }
 
+    /**
+     * Sets the listener of the games. The default is {@link ClientGameListener#NONE}.
+     *
+     * @param listener the listener, called for the games that the client loads afterwards
+     */
+    void setListener(@NotNull ClientGameListener listener) {
+        this.listener = listener;
+    }
+
 
     /**
-     * Shows a loaded game before its first tick, and reports the end of a game that failed at its start. The game before it must be left
-     * ({@link #leave()}).
+     * Passes a loaded game to the listener ({@link ClientGameListener#onGameLoaded}), then shows it before its first tick and reports the end of a
+     * game that failed at its start. The game before it must be left ({@link #leave()}).
      *
      * @param session the session of the game, which can have failed at its start ({@link ClientSession#findFailure()})
      */
@@ -50,6 +62,8 @@ final class ClientStage {
 
         this.session = session;
         this.ended   = false;
+
+        this.listener.onGameLoaded(session);
 
         this.update();
 
@@ -124,11 +138,33 @@ final class ClientStage {
     }
 
     /**
-     * Leaves the loaded game, if there is one. The session of the game must still be open.
+     * Leaves the loaded game and calls the listener ({@link ClientGameListener#onGameLeft}). The session of the game must still be open. Does nothing
+     * if the game was left before or no game was loaded.
      */
     void leave() {
+        if (this.session == null) {
+            return;
+        }
+
         this.session = null;
 
+        this.listener.onGameLeft();
         this.shownSession.close();
+    }
+
+    /**
+     * Passes the session of a game that was left to the listener, which closes it ({@link ClientGameListener#takeSession}).
+     *
+     * @param left the session
+     */
+    void passSession(@NotNull ClientSession left) {
+        this.listener.takeSession(left);
+    }
+
+    /**
+     * Reports to the listener that the client closes ({@link ClientGameListener#onClientClosed}). The loaded game must be left ({@link #leave()}).
+     */
+    void close() {
+        this.listener.onClientClosed();
     }
 }

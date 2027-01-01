@@ -558,12 +558,13 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Sets the cheat flags of the last game of this client process, read by the glue and kept in part by the next game.
+     * Keeps the random state and the cheat flags of an ending game, which the menus and the next game read.
      *
-     * @param cheatFlags the cheat flags at the end of the game
+     * @param session the open session of the game
      */
-    public void setCheatFlags(int cheatFlags) {
-        this.cheatFlags = cheatFlags;
+    void keepGlobalState(@NotNull ClientSession session) {
+        this.globalRandom.setState(session.getView().getRandomState());
+        this.cheatFlags = session.getView().getCheatFlags();
     }
 
     /**

@@ -8,19 +8,26 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.BooleanSupplier;
 
 /**
- * Determines how the client's pointer depends on the pointer of the window. In a run with an input script or a control port the client also
- * uses its pointer while the window's pointer is outside the window or the window has no input focus. A hidden run and a controlled run neither
- * confine nor move the window's pointer.
+ * Holds the position of the client's pointer in framebuffer pixels and determines how it depends on the pointer of the window. In a run with an
+ * input script or a control port the client also uses its pointer while the window's pointer is outside the window or the window has no input
+ * focus. A hidden run and a controlled run neither confine nor move the window's pointer.
  */
-final class WindowPointer {
+final class WindowPointer implements CameraPanDrag.Pointer {
     private final boolean hidden;
     private final boolean controlled;
 
     private final @NotNull BooleanSupplier inputScripted;
     private final @NotNull BooleanSupplier clipAllowed;
 
+    private float x;
+    private float y;
     /**
-     * Creates a {@link WindowPointer} instance.
+     * Whether the window or an input script reported a position.
+     */
+    private boolean known;
+
+    /**
+     * Creates a {@link WindowPointer} instance at {@code 0, 0} without a reported position.
      *
      * @param options       the options of the run
      * @param inputScripted returns {@code true} if an input script feeds the client's input
@@ -33,6 +40,26 @@ final class WindowPointer {
 
         this.inputScripted = inputScripted;
         this.clipAllowed   = clipAllowed;
+
+        this.x     = 0;
+        this.y     = 0;
+        this.known = false;
+    }
+
+    /**
+     * @return the pointer column in framebuffer pixels
+     */
+    @Override
+    public float getX() {
+        return this.x;
+    }
+
+    /**
+     * @return the pointer row in framebuffer pixels
+     */
+    @Override
+    public float getY() {
+        return this.y;
     }
 
     /**
@@ -57,23 +84,50 @@ final class WindowPointer {
     }
 
     /**
-     * Tests whether the pointer can be over the client area. The position of the pointer is tested by the caller.
+     * Sets the reported position of the pointer.
      *
-     * @param window the window
-     * @return {@code true} if the window's pointer is inside the window or the client's pointer does not depend on it, {@code false} otherwise
+     * @param x the framebuffer column
+     * @param y the framebuffer row
      */
-    boolean isInside(@NotNull HostWindow window) {
-        return this.isInputDriven() || window.isPointerInside();
+    void setPosition(float x, float y) {
+        this.x     = x;
+        this.y     = y;
+        this.known = true;
     }
 
     /**
-     * Tests whether the pointer scrolls the view at the edges of the window. The position of the pointer is tested by the caller.
+     * Tests whether the position lies in an area at {@code 0, 0}.
+     *
+     * @param width  the width of the area in pixels
+     * @param height the height of the area in pixels
+     * @return {@code true} if the position lies in the area, {@code false} otherwise
+     */
+    boolean isWithin(int width, int height) {
+        return this.x >= 0 && this.y >= 0 && this.x < width && this.y < height;
+    }
+
+    /**
+     * Tests whether the pointer is over the client area.
+     *
+     * @param window the window
+     * @param width  the width of the client area in pixels
+     * @param height the height of the client area in pixels
+     * @return {@code true} if the position lies in the client area and the window's pointer is inside the window or the client's pointer does not depend on it, {@code false} otherwise
+     */
+    boolean isInside(@NotNull HostWindow window, int width, int height) {
+        return (this.isInputDriven() || window.isPointerInside()) && this.isWithin(width, height);
+    }
+
+    /**
+     * Tests whether the pointer scrolls the view at the edges of the window.
      *
      * @param windowFocused {@code true} if the window has the input focus, {@code false} otherwise
-     * @return {@code true} if the window has the focus or the client's pointer does not depend on it, {@code false} otherwise
+     * @param width         the width of the client area in pixels
+     * @param height        the height of the client area in pixels
+     * @return {@code true} if a reported position lies in the client area and the window has the focus or the client's pointer does not depend on it, {@code false} otherwise
      */
-    boolean isScrolling(boolean windowFocused) {
-        return this.isInputDriven() || windowFocused;
+    boolean isScrolling(boolean windowFocused, int width, int height) {
+        return this.known && (this.isInputDriven() || windowFocused) && this.isWithin(width, height);
     }
 
     /**
@@ -82,7 +136,7 @@ final class WindowPointer {
      * @param windowFocused {@code true} if the window has the input focus, {@code false} otherwise
      * @return {@code true} if the client may confine and move the window's pointer, {@code false} otherwise
      */
-    boolean mayConfine(boolean windowFocused) {
+    boolean canConfine(boolean windowFocused) {
         return windowFocused && this.clipAllowed.getAsBoolean();
     }
 }

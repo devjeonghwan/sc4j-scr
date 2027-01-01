@@ -57,7 +57,7 @@ final class ControlledGameTest {
     }
 
     private static @NotNull GameSession requireGameSession(@NotNull ClientSceneScenario scenario) {
-        GameSession session = scenario.getMain().requireSession().getGameSession();
+        GameSession session = scenario.getScrClient().games.requireSession().getGameSession();
 
         Assertions.assertNotNull(session);
 
@@ -84,11 +84,11 @@ final class ControlledGameTest {
      */
     private static long playNormally(@NotNull Path directory, @NotNull Map<@NotNull String, @NotNull Object> options, int tick) throws Exception {
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
 
-            scenario.runFrames(() -> main.session != null && main.isConsoleShown());
+            scenario.runFrames(() -> scrClient.games.isLoaded() && scrClient.games.isConsoleShown());
 
-            if (main.isSinglePlayerPaused()) {
+            if (scrClient.dialogs.isSinglePlayerPaused()) {
                 scenario.pressKey(Key.ESCAPE);
             }
 
@@ -127,7 +127,7 @@ final class ControlledGameTest {
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(directory, options)) {
             playGame(scenario, idleFrames, states);
 
-            Objects.requireNonNull(scenario.getMain().requireSession().getLiveGame()).requestRestartGame();
+            Objects.requireNonNull(scenario.getScrClient().games.requireSession().getLiveGame()).requestRestartGame();
 
             Assertions.assertEquals(SimulationAdvance.Stop.ENDED, scenario.advance(Integer.MAX_VALUE).findStop());
 
@@ -146,7 +146,7 @@ final class ControlledGameTest {
         advance(scenario, CLOCK_TICKS);
 
         byte[] bytes = new byte[Integer.BYTES];
-        ClassicMemoryReader memory = scenario.getMain().requireSession().getView().getMemoryView();
+        ClassicMemoryReader memory = scenario.getScrClient().games.requireSession().getView().getMemoryView();
 
         Assertions.assertEquals(bytes.length, memory.read(LocalInterfaceState.INTERFACE_TICK_ADDRESS, bytes, 0, bytes.length));
 

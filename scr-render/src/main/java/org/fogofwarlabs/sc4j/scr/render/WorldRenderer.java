@@ -1445,20 +1445,6 @@ public final class WorldRenderer implements AutoCloseable {
         return this.sdPresentPending;
     }
 
-    /**
-     * @return the SD compose target's width in pixels
-     */
-    public int getSdInterfaceWidth() {
-        return this.sdTargetWidth;
-    }
-
-    /**
-     * @return the SD compose target's height in pixels
-     */
-    public int getSdInterfaceHeight() {
-        return this.sdTargetHeight;
-    }
-
 
     /**
      * Checks whether a frame index is a frame of the image's sprite sheet.
@@ -2913,7 +2899,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the SD compose target for the caller's interface drawing before presentation.
      *
-     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
+     * @return the target
      * @throws IllegalStateException if no SD present is pending
      */
     public @NotNull RenderTarget beginSdInterface() {
@@ -2932,7 +2918,7 @@ public final class WorldRenderer implements AutoCloseable {
      *
      * @param windowWidth  the window framebuffer width
      * @param windowHeight the window framebuffer height
-     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
+     * @return the target
      * @throws IllegalStateException if the renderer is closed or the window dimensions are invalid
      */
     public @NotNull RenderTarget beginSdFrame(int windowWidth, int windowHeight) {

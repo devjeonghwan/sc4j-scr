@@ -19,9 +19,12 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +39,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests that the game scene of the SC:R client, run headless on the engine's offscreen scene client, ends a live game in the score screen when
- * its defeat box closes on its timer, and that a minimap drag and a selection box keep the window's pointer in their area.
+ * its defeat box closes on its timer, that a minimap drag and a selection box keep the window's pointer in their area, and that a cancelled
+ * transmission ends only while it is the shown one.
  */
 @RequiresInstallation
 final class GameSceneTest {
@@ -61,6 +65,7 @@ final class GameSceneTest {
      * The client frames the game may take to load and to reach its played frames.
      */
     private static final int LOADING_FRAME_LIMIT = 1500;
+    private static final int TRANSMISSION_MILLISECONDS = 10_000;
     /**
      * The client time after the defeat box's close within which the score screen shows.
      */
@@ -114,16 +119,16 @@ final class GameSceneTest {
     void a_defeat_box_that_closes_on_its_timer_ends_the_game_in_the_score_screen(@TempDir @NotNull Path directory) throws Exception {
         try (ModHost host = openHost(directory);
              SceneClient client = createClient(host)) {
-            Main main = this.startGame(client, host);
+            ScrClient scrClient = this.startGame(client, host);
 
-            main.presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scrClient.games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
             this.runFrames(client, (int) ((OutcomeBox.DEFEAT_CLOSE_MILLISECONDS + CLOSE_MARGIN_MILLISECONDS) / FRAME_MILLISECONDS),
-                           () -> main.session == null);
+                           () -> !scrClient.games.isLoaded());
 
             ClientScene shown = client.getScenes().requireScene();
 
-            Assertions.assertNull(main.session, "the defeat box's close ends the game");
+            Assertions.assertNull(scrClient.games.findSession(), "the defeat box's close ends the game");
             Assertions.assertInstanceOf(GlueScene.class, shown, "the glue shows the score screen: " + shown);
             Assertions.assertFalse(client.isQuitRequested(), "the client goes on in the glue");
         }
@@ -133,11 +138,11 @@ final class GameSceneTest {
     void a_drag_keeps_the_pointer_in_its_area_with_and_without_mouse_confinement(@TempDir @NotNull Path directory) throws Exception {
         try (ModHost host = openHost(directory);
              SceneClient client = createClient(host)) {
-            Main main = this.startGame(client, host);
+            ScrClient scrClient = this.startGame(client, host);
             HostWindow window = client.getDisplay().getWindow();
-            PointerClip screen = main.gameViewport.getScreenClip();
-            PointerClip play = main.gameViewport.getPlayClip();
-            PointerClip minimap = main.requireConsoleView().getMinimapClip();
+            PointerClip screen = scrClient.geometry.getViewport().getScreenClip();
+            PointerClip play = scrClient.geometry.getViewport().getPlayClip();
+            PointerClip minimap = scrClient.games.requireConsoleView().getMinimapClip();
 
             Assertions.assertNotNull(minimap);
             Assertions.assertNotEquals(screen, play);
@@ -154,7 +159,7 @@ final class GameSceneTest {
 
             assertClip(screen, window.findPointerClip(), "the game screen's clip comes back after the selection box");
 
-            main.toggleMouseConfine();
+            scrClient.glueState.toggleMouseConfine();
             this.runFrame(client);
 
             Assertions.assertNull(window.findPointerClip(), "the pointer is free without confinement");
@@ -169,6 +174,26 @@ final class GameSceneTest {
         }
     }
 
+    @Test
+    void a_cancelled_transmission_ends_only_while_no_later_one_replaced_it(@TempDir @NotNull Path directory) throws Exception {
+        try (ModHost host = openHost(directory);
+             SceneClient client = createClient(host)) {
+            GamePresenter presenter = this.startGame(client, host).games.requirePresenter();
+            PresentationSink.Handle replaced = presenter.showTransmission(ScrUnitIds.TERRAN_MARINE, TriggerEvents.NO_POSITION,
+                                                                          TriggerEvents.NO_POSITION, TRANSMISSION_MILLISECONDS);
+            PresentationSink.Handle shown = presenter.showTransmission(ScrUnitIds.TERRAN_FIREBAT, TriggerEvents.NO_POSITION,
+                                                                       TriggerEvents.NO_POSITION, TRANSMISSION_MILLISECONDS);
+
+            replaced.cancel();
+
+            Assertions.assertTrue(presenter.isTransmissionShown(), "the later transmission goes on");
+
+            shown.cancel();
+
+            Assertions.assertFalse(presenter.isTransmissionShown());
+        }
+    }
+
     /**
      * Starts the client's game, closes its startup tips and runs it for {@value #PLAYED_GAME_FRAMES} game frames.
      *
@@ -177,24 +202,24 @@ final class GameSceneTest {
      * @return the SC:R client, which runs the live game
      * @throws Exception if the client cannot be started or a client frame fails
      */
-    private @NotNull Main startGame(@NotNull SceneClient client, @NotNull ModHost host) throws Exception {
+    private @NotNull ScrClient startGame(@NotNull SceneClient client, @NotNull ModHost host) throws Exception {
         client.start(host.findClient());
 
-        Main main = ((ScrClientScene) client.getScenes().requireScene()).getMain();
+        ScrClient scrClient = ((ScrClientScene) client.getScenes().requireScene()).getScrClient();
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.session != null && main.isConsoleShown());
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> scrClient.games.isLoaded() && scrClient.games.isConsoleShown());
 
         // The startup tips pause the single-player game; Escape closes them.
-        if (main.isSinglePlayerPaused()) {
+        if (scrClient.dialogs.isSinglePlayerPaused()) {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS));
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
         }
 
-        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> scrClient.games.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
 
-        Assertions.assertTrue(main.requireSession().isLive(), main.requireSession().getStatus());
+        Assertions.assertTrue(scrClient.games.requireSession().isLive(), scrClient.games.requireSession().getStatus());
 
-        return main;
+        return scrClient;
     }
 
     /**

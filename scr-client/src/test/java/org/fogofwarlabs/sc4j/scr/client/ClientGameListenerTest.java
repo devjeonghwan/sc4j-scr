@@ -70,17 +70,16 @@ final class ClientGameListenerTest {
     /**
      * Runs client frames until a game other than the previous one shows its console, and closes its startup tips with the Escape key.
      */
-    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario,
-                                                    @NotNull List<@NotNull ClientSession> previous) throws IOException {
-        Main main = scenario.getMain();
+    private static @NotNull ClientSession runToGame(@NotNull ClientSceneScenario scenario, @NotNull List<@NotNull ClientSession> previous) throws IOException {
+        ScrClient scrClient = scenario.getScrClient();
 
-        scenario.runFrames(() -> main.session != null && !previous.contains(main.session) && main.isConsoleShown());
+        scenario.runFrames(() -> scrClient.games.isLoaded() && !previous.contains(scrClient.games.findSession()) && scrClient.games.isConsoleShown());
 
-        if (main.isSinglePlayerPaused()) {
+        if (scrClient.dialogs.isSinglePlayerPaused()) {
             scenario.pressKey(Key.ESCAPE);
         }
 
-        return main.requireSession();
+        return scrClient.games.requireSession();
     }
 
     @Test
@@ -88,7 +87,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
-            scenario.getMain().setGameListener(listener);
+            scenario.getScrClient().clientStage.setListener(listener);
 
             ClientSession first = runToGame(scenario, List.of());
 
@@ -98,8 +97,8 @@ final class ClientGameListenerTest {
 
             Assertions.assertTrue(first.isClosed());
 
-            scenario.getMain().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
-            scenario.runFrames(() -> scenario.getMain().session == null);
+            scenario.getScrClient().games.requirePresenter().presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
+            scenario.runFrames(() -> !scenario.getScrClient().games.isLoaded());
 
             Assertions.assertTrue(second.isClosed());
         }
@@ -112,7 +111,7 @@ final class ClientGameListenerTest {
         RecordingListener listener = new RecordingListener();
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
-            scenario.getMain().setGameListener(listener);
+            scenario.getScrClient().clientStage.setListener(listener);
 
             runToGame(scenario, List.of());
         }
@@ -125,8 +124,8 @@ final class ClientGameListenerTest {
         Map<String, Object> options = Map.of("ums", directory.resolve("missing.scx").toString(), "skip-briefing", true, "renderer", "sd");
         RecordingListener listener = new RecordingListener();
 
-        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, options)) {
-            scenario.getMain().setGameListener(listener);
+        try (ClientSceneScenario scenario = new ClientSceneScenario(directory, createMeleeOptions())) {
+            scenario.getScrClient().clientStage.setListener(listener);
             scenario.runFrames(() -> scenario.getStage().findEnd() != null);
         }
 

@@ -32,12 +32,12 @@ import java.util.List;
  * <ul>
  * <li>replaces each changed tile ({@link GameMap#replaceTerrain}) with the terrain flags the map loader gives it (the tileset's walkability,
  * heights, sight blocking, buildability and creep bits, the bottom border rule), keeping the per-player visibility, the building occupancy and
- * the creep; a tile below creep keeps the creep and retains the new tile below it; the graphics cache of a tile without creep takes the new
+ * the creep; a tile below creep keeps the creep and retains the new tile below it; the graphics cache of a tile without creep gets the new
  * tile's megatile;</li>
  * <li>builds the terrain contours and regions of the whole map again from the terrain without creep, through the loader's
  * {@link TerrainContours#create}, keeps the footprint controls of the previous contours, and makes every unit that follows a path search a
  * new one;</li>
- * <li>moves each ground unit that the terrain under it no longer carries to the nearest free walkable position, searched in growing rectangles
+ * <li>moves each ground unit that cannot stand on its new terrain to the nearest free walkable position, searched in growing rectangles
  * around it over the whole map ({@link UnitRelocation#displace(Unit, int, int, int, int)}), in the order of the unit list, and restarts the
  * current order of a moved completed unit whose order can be interrupted (the order's first state); the queued orders stay.</li>
  * </ul>

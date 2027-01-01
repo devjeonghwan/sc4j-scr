@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
@@ -168,14 +169,6 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
      */
     void setCodeColors(int @NotNull [] codeColors) {
         this.codeColors = codeColors;
-    }
-
-    /**
-     * @param canvas a canvas
-     * @return {@code true} if the painter draws on the canvas, {@code false} otherwise
-     */
-    boolean isFor(@NotNull Canvas canvas) {
-        return this.canvas == canvas;
     }
 
     /**

@@ -654,13 +654,13 @@ final class ScrSessionGameTest {
                                                                 GlueNavigator.Destination.MAIN_MENU);
 
         try (ClientSceneScenario scenario = new ClientSceneScenario(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
 
             scenario.runToMenus();
             scenario.startGame(request);
             scenario.runFrame();
 
-            Assertions.assertTrue(main.isLoadPending(), "the room's game waits for the next pass");
+            Assertions.assertTrue(scrClient.requests.isPending(), "the room's game waits for the next pass");
             Assertions.assertNotNull(host.client.getNetworkGame(), "the room still holds its network game");
 
             int presented = scenario.getPresentedFrames();
@@ -668,7 +668,7 @@ final class ScrSessionGameTest {
             try {
                 scenario.runFrame();
 
-                ClientSession session = main.requireSession();
+                ClientSession session = scrClient.games.requireSession();
 
                 Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
                 Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
@@ -678,7 +678,7 @@ final class ScrSessionGameTest {
                 Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = scrClient.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }
@@ -700,7 +700,7 @@ final class ScrSessionGameTest {
                                                                 GlueNavigator.Destination.MAIN_MENU);
 
         try (ClientSceneScenario scenario = ClientSceneScenario.openControlled(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
-            Main main = scenario.getMain();
+            ScrClient scrClient = scenario.getScrClient();
             SimulationControl control = scenario.getControl();
             SimulationAdvance advance = new SimulationAdvance.Builder(ADVANCE_TICKS).setTimeLimit(ADVANCE_TIME_LIMIT).build();
 
@@ -708,10 +708,10 @@ final class ScrSessionGameTest {
             scenario.startGame(request);
 
             try {
-                scenario.runFrames(() -> main.session != null);
+                scenario.runFrames(() -> scrClient.games.isLoaded());
                 scenario.runToHeldGame();
 
-                Assertions.assertSame(main.requireSession().getGameSession(), scenario.getStage().findSession());
+                Assertions.assertSame(scrClient.games.requireSession().getGameSession(), scenario.getStage().findSession());
                 Assertions.assertEquals(0, scenario.getStage().getTick());
 
                 control.advance(advance);
@@ -723,7 +723,7 @@ final class ScrSessionGameTest {
                 Assertions.assertEquals(SimulationControl.State.HELD, control.getState());
             } finally {
                 // Close the game through the machine, whose clock the departure of the player needs.
-                host.session = main.session;
+                host.session = scrClient.games.findSession();
                 this.leaveGames();
                 host.session = null;
             }
@@ -984,7 +984,7 @@ final class ScrSessionGameTest {
                 }
 
                 if (frame == CHAT_FRAME && machine == this.machines.getFirst() && machine.commandedFrames.add(frame)) {
-                    session.sendNetworkChat(CHAT_TEXT, ChatPrompt.MODE_ALL);
+                    session.getChat().send(CHAT_TEXT, ChatPrompt.MODE_ALL);
                 }
 
                 if (frame == LEAVE_FRAME && machine == leaver) {
@@ -1019,7 +1019,7 @@ final class ScrSessionGameTest {
 
         Assertions.assertTrue(session.canStep() || session.getEnd() != null, () -> machine.name + ": " + session.getStatus());
 
-        session.receiveNetworkChat();
+        session.getChat().receive();
         session.updateNetworkGame();
 
         return machine.getFrame() >= FRAMES;
